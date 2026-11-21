@@ -102,7 +102,9 @@ export async function scoutTab(box, key0, name0) {
   // (update 900) phones: cards instead of wide tables, a sort menu instead of column headers
   const mq = window.matchMedia("(max-width: 640px)"), PH = () => mq.matches; let shown = 25; // (update 938: 25 at a time on a phone)
   try { mq.addEventListener("change", () => { if (wrap.isConnected) draw(); }); } catch { /* */ }
-  const lastYAll = String(Math.max(...field.flatMap((p) => p.rounds.map((r) => Number(PI.yrOf(r)) || 0))));
+  // (update 963) the largest of every round of every player by a loop: spread into Math.max (half a million numbers) it
+  // overflowed iPhone's stack ("Maximum call stack size exceeded") and Scouting wouldn't open
+  const lastYAll = String((() => { let m = 0; for (const p of field) for (const r of p.rounds) { const y = Number(PI.yrOf(r)) || 0; if (y > m) m = y; } return m; })());
   const thinMap = new Map(field.map((p) => [p.key, p.rounds.filter((r) => hasSg0(r) && Number(PI.yrOf(r)) >= Number(lastYAll) - 1).length])), thinN = (k) => thinMap.get(k) || 0;
   // (update 911) how the tours compare, from the players who crossed: everyone ranked on a tour one season and on the PGA
   // Tour the next (or on both in the same season). Their place on each, as a share of the way down that season's
@@ -147,7 +149,7 @@ export async function scoutTab(box, key0, name0) {
   // part of the game. "Rising" / "Slipping" only when the change is bigger than luck: round-to-round, a tour player's score
   // against the field swings by about 2.5-3 strokes (worked out from this file), so two averages of ~60 rounds differ by
   // chance by about ±0.5; the change has to clear about twice that to be called (about 95% sure), once to be "probably".
-  const END = Math.max(...field.flatMap((p) => p.rounds.map(dOf)).filter((t) => t > 0));
+  const END = (() => { let m = -Infinity; for (const p of field) for (const r of p.rounds) { const t = dOf(r); if (t > 0 && t > m) m = t; } return m; })(); // (update 963: a loop, as above)
   const winTxt = (a, b) => `${new Date(a + DAY).toLocaleDateString(undefined, { month: "short", year: "numeric" })} – ${new Date(b).toLocaleDateString(undefined, { month: "short", year: "numeric" })}`;
   const W1 = winTxt(END - YEAR, END), W0 = winTxt(END - 2 * YEAR, END - YEAR), MINW = 15;
   const sdMemo = new Map(); const sdOf = (T) => { if (sdMemo.has(T)) return sdMemo.get(T); let e = 0, n = 0; for (const p of build(T).P) { if (p.rs.length < 20) continue; const m = (p.cum.at(-1)) / p.rs.length; for (const x of p.rs) { e += (tot(x) - m) ** 2; n++; } } const v = n ? Math.sqrt(e / n) : 2.8; sdMemo.set(T, v); return v; };
