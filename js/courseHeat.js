@@ -368,6 +368,23 @@ export async function uploadHeatImages(file, onStatus = () => {}) {
 }
 
 /**
+ * (update 978) Admin: every course's hole images (and corners) deleted. A course with no shots goes entirely; one with shots
+ * keeps them (marked for rebuilding when its shots had been put on the images by corners). Returns how many courses.
+ */
+export async function deleteAllImages(onStatus = () => {}) {
+  const all = (await listHeatCourses(true)).filter((c) => Object.keys(c.holes || {}).length);
+  for (const [i, c] of all.entries()) {
+    onStatus(`Deleting ${c.name}\u2019s images (${i + 1} of ${all.length})\u2026`);
+    if (!c.dataChunks && !c.rawChunks) { await deleteHeatCourse(c.id); continue; }
+    for (const [h, H] of Object.entries(c.holes || {})) for (let k = 0; k < (H?.chunks || 0); k++) await deleteDoc(doc(db, "courseHeat", c.id, "chunks", `h${h}_${k}`)).catch(() => {});
+    const hadCorners = Object.values(c.holes || {}).some((H) => H?.corners);
+    await updateDoc(doc(db, "courseHeat", c.id), { holes: {}, ...(hadCorners && c.rawChunks ? { needsBuild: true } : {}) });
+  }
+  listCache = null;
+  return all.length;
+}
+
+/**
  * (update 977) Admin: an "images only" map's hole images (and corners) moved onto the map with that course's shots, and the
  * empty one deleted. The map is marked for rebuilding (its shots put on the images by the corners).
  */

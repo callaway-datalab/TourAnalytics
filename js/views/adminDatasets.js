@@ -173,6 +173,17 @@ function heatPanel(flash) {
     catch (err) { console.error(err); flash(err?.message || "Couldn\u2019t rebuild the maps.", "error"); }
     finally { rebuildBtn.textContent = "Rebuild maps"; drawList(); }
   });
+  // (update 978) Delete All Images: every course's hole images and corners (courses with shots keep them; image-only rows go)
+  const delAllImgs = (cs) => { const n = cs.filter((c) => Object.keys(c.holes || {}).length).length; if (!n) return "";
+    const b = el("button", { class: "link danger", type: "button" }, "Delete All Images");
+    b.addEventListener("click", async () => {
+      if (!confirmAction(`Delete the hole images (and corners) of all ${n} ${n === 1 ? "course" : "courses"}? Shots are kept; rows with only images go.`)) return;
+      b.disabled = true;
+      try { const { deleteAllImages } = await import("../courseHeat.js"); const k = await deleteAllImages((t) => { b.textContent = t; }); flash(`Deleted the images of ${k} ${k === 1 ? "course" : "courses"}.`, "ok"); }
+      catch (err) { console.error(err); flash("Couldn\u2019t delete them all. Republish the Firestore rules (update 456) and try again.", "error"); }
+      finally { drawList(); }
+    });
+    return b; };
   const drawList = async (fresh = true) => {
     const { listHeatCourses, deleteHeatCourse } = await import("../courseHeat.js");
     const cs = (await listHeatCourses(fresh)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -183,7 +194,7 @@ function heatPanel(flash) {
     if (noRaw.length) mount(rebuildNote, [rebuildNote.textContent, " ", el("span", { class: "muted" }, `No shots saved yet for ${noRaw.map((c) => c.name).join(", ")}: upload them once more (course_upload.py, update 496) so they can be rebuilt here.`)]);
     if (!cs.length) { mount(list, el("p", { class: "empty" }, "No courses yet.")); return; }
     mount(list, el("div", { class: "table-scroll" }, el("table", { class: "plain" }, [
-      el("thead", {}, el("tr", {}, ["Course", "Images", "Zones", "Updated", ""].map((h, i) => el("th", { class: i === 1 || i === 2 ? "num" : null }, h)))),
+      el("thead", {}, el("tr", {}, ["Course", "Images", "Zones", "Updated", ""].map((h, i) => el("th", { class: i === 1 || i === 2 ? "num" : i === 4 ? "actions" : null }, i === 4 ? delAllImgs(cs) : h)))),
       el("tbody", {}, cs.map((c) => {
         const del = el("button", { class: "link danger", type: "button" }, "Delete");
         del.addEventListener("click", async () => { if (!confirmAction(`Delete the Strategy Maps for ${c.name}? Its images and zones go.`)) return; del.disabled = true; try { await deleteHeatCourse(c.id); flash(`Deleted ${c.name}.`, "ok"); drawList(); } catch (err) { console.error(err); flash("Couldn’t delete that.", "error"); del.disabled = false; } });
