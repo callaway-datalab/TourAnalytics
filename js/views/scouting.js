@@ -99,6 +99,7 @@ export async function scoutTab(box, key0, name0) {
     const out = { P, years, season, lastY, lastDate, rows, rankAt, stdRankAt, hasOw: rows.some((r) => r.ow != null) }; memo.set(T, out); return out;
   }
 
+  const stale = (r) => { const B = build(r.T ?? null), t = r.p?.ds?.at(-1); return !!B && t != null && t < B.lastDate - YEAR; }; // (update 964: no round on this tour in the last 12 months)
   // (update 900) phones: cards instead of wide tables, a sort menu instead of column headers
   const mq = window.matchMedia("(max-width: 640px)"), PH = () => mq.matches; let shown = 25; // (update 938: 25 at a time on a phone)
   try { mq.addEventListener("change", () => { if (wrap.isConnected) draw(); }); } catch { /* */ }
@@ -221,7 +222,9 @@ export async function scoutTab(box, key0, name0) {
     function drawBoard() {
       // (update 910) every tour together: each player on his main tour; the forecasts all on the PGA Tour
       const qt = q.trim().toLowerCase(), list = allRows().filter((r) => r.nSeasons >= 1 && (!qt || r.nm.toLowerCase().includes(qt))); // (update 928: the search)
-      const S = (r) => modelOf(r.T).scout(r.k), rankNow = (r) => S(r)?.cur.rank ?? r.last ?? null, rnTxt = (r) => { const n = rankNow(r); if (!n) return "—"; const e = pgaEqK(r.k, r.T); return `${ord(n)} ${TS(r.T)}${e ? ` (≈${ord(e)} PGA)` : ""}`; };
+      // (update 964) "now" means now: a player with no round on that tour in the last 12 months has no rank now (he was
+      // listed 1st from his last season, 2022); he shows when he last played and sorts after everyone ranked
+      const S = (r) => modelOf(r.T).scout(r.k), rankNow = (r) => (stale(r) ? null : S(r)?.cur.rank ?? r.last ?? null), rnTxt = (r) => { if (stale(r)) return `\u2014 (last played ${PI.yrOf(r.p.rs.at(-1))})`; const n = rankNow(r); if (!n) return "—"; const e = pgaEqK(r.k, r.T); return `${ord(n)} ${TS(r.T)}${e ? ` (≈${ord(e)} PGA)` : ""}`; };
       const dirOf = (r) => { const t = trajOf(r.k); if (!t) return { k: "none", t: "\u2014", ch: null }; const [txt, k] = TRJ[t.k]; return { k, t: txt, ch: t.k === "new" ? null : t.change, tr: t }; }; // (update 928: his own last 12 months against the 12 before)
       if (!["rank", "dir", "next", "t1", "age", "nm"].includes(sortK)) { sortK = "next"; sortDir = 1; }
       const val = (r) => (sortK === "rank" ? rankNow(r) ?? 1e9 : sortK === "dir" ? -(dirOf(r).ch ?? -1e9) : sortK === "next" ? ensureFc(tour).map.get(r.k)?.years?.[0]?.rank ?? 1e9 : sortK === "t1" ? ensureFc(tour).map.get(r.k)?.years?.[2]?.rank ?? 1e9 : sortK === "age" ? r.age ?? 1e9 : r.nm);
@@ -307,7 +310,7 @@ export async function scoutTab(box, key0, name0) {
       if (!sc) { const F0 = ensureFc(tour), f0 = F0.map.get(r.k), n0 = r.p?.rs?.length || 0; // (update 909) not ranked here: say so, and show the forecast with its caveat
         return card(`${r.nm}`, "#ffcc00", [el("p", { class: "sc-verdict" }, `${lastName(r.nm)} isn't ranked on the ${tour || "tour"} yet: ${n0} round${n0 === 1 ? "" : "s"} here on record, and a player needs ${MINTXT} in a season to be ranked.`),
           f0?.years?.length ? el("p", {}, [el("b", {}, "Forecast, with little data on this tour: "), f0.years.map((y) => `${y.year} ≈${ord(y.rank)} (${sg2(y.total)} per round)`).join(" · "), el("small", { class: "muted", style: "display:block;margin-top:4px" }, `With only ${f0.flags?.toursRounds ?? n0} rounds here in the last two seasons, this leans on his results on other tours (adjusted for how strong those fields are) and on the tour average. Treat it as a rough guess.`)]) : F0.busy ? el("p", { class: "muted" }, "Working out the forecast…") : null]); }
-      const cur = sc.cur, G = sc.grades, of = cur.of, rk = cur.rank, so = cur.partial ? " this season so far" : ` in ${cur.y}`;
+      const cur = sc.cur, G = sc.grades, of = cur.of, rk = cur.rank, so = cur.partial ? " this season so far" : ` in ${cur.y}`, old = stale({ ...r, T: r.T ?? tour });
       const eqP = pgaEqK(r.k, tour); // (update 941) his tour's rank, in PGA terms (the forecaster's one scale)
       const level0 = rk <= 10 ? "an elite, top-10 player" : rk <= 25 ? "a top-25 player" : rk <= 50 ? "a top-50 player" : rk <= of / 2 ? "an above-average tour player" : "a below-average tour player";
       const level = eqP ? `${level0} on the ${TS(tour)} (about ${ord(eqP)}-on-the-PGA level: his rounds credited for how strong his fields were)` : level0;
@@ -343,9 +346,9 @@ export async function scoutTab(box, key0, name0) {
       const tile = (label, big0, sub, cls0 = "") => el("div", { class: `sc-tile ${cls0}` }, [el("span", { class: "sc-tl" }, label), el("b", {}, big0), sub ? el("small", {}, sub) : null]);
       const arrow = tj ? TRJ[tj.k][0] : "\u2014"; void dirTxtOld;
       return card(`${r.nm} · scouting report`, "#ffcc00", [
-        el("p", { class: "sc-verdict" }, `${last} is ${level} on the ${tour || "tour"} (${ord(rk)} of ${of}${so}) and is ${dirTxt}.`),
+        el("p", { class: "sc-verdict" }, old ? `${last} hasn\u2019t played on the ${tour || "tour"} in the last 12 months (last played ${PI.yrOf(r.p.rs.at(-1))}, when he was ${ord(rk)} of ${of}). There\u2019s no current rank, so treat the forecast below with care.` : `${last} is ${level} on the ${tour || "tour"} (${ord(rk)} of ${of}${so}) and is ${dirTxt}.`),
         el("div", { class: "sc-tiles" }, [
-          tile("Rank now", ord(rk), `of ${of}${so}${eqP ? ` on the ${TS(tour)} · ≈${ord(eqP)} on the PGA` : ""}`),
+          old ? tile("Rank now", "\u2014", `not playing (last: ${ord(rk)} of ${of} in ${cur.y})`) : tile("Rank now", ord(rk), `of ${of}${so}${eqP ? ` on the ${TS(tour)} · ≈${ord(eqP)} on the PGA` : ""}`),
           (() => { const g = stageOf(r); return g ? tile("Career stage", g.t, g.why, `st-${g.k}`) : null; })(),
           tile("Trajectory", tj && tj.k !== "new" ? `${arrow} ${sg2(tj.change)}` : arrow, tj && tj.k !== "new" ? `${sg2(tj.ago)} \u2192 ${sg2(tj.now)} per round (12 months before \u2192 last 12 months)` : "", `dir-${dir}`),
           y1 ? tile(`${y1.year} on the PGA Tour (best guess)`, `≈${ord(y1.rank)}`, tour !== FT ? `likely ${ord(y1.rankHi)}–${ord(y1.rankLo)} · ${y1.cardLevel != null ? `${Math.round(y1.cardLevel * 100)}% chance of a PGA card-level season` : "if he plays there"}` : `likely ${ord(y1.rankHi)}–${ord(y1.rankLo)}`) : tile("Next season (best guess)", "…", F.busy ? "working it out" : "not enough data"),

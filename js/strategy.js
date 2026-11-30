@@ -444,11 +444,13 @@ export function strategyOf(recs, par, geo = {}) {
       // (update 754) the lines by where it's played from (a distance and a lie) are left out: one lie with enough rounds made a
       // rule of it ("from 250-275 yds in a bunker, go for it"); the choice as a whole (above) and the lay-up distance stay
       if (par < 5) lines.sort((a, b) => b.gap - a.gap).slice(0, 2).forEach((x) => items.push({ k: goSt === 1 ? "tee" : "layup", h: x.go ? "Go for it" : "Lay up", t: x.t }));
-      // the best place to lay up to: the yards left after the lay-up
-      const lay = plays.filter((p) => !p.go && p.nx[4] != null), lb = 20;
-      const byLeft = group(lay.map((p) => ({ ...p.r, _l: p.nx[4] })), (r) => `${Math.floor(r._l / lb) * lb}`).sort((a, b) => a.avg - b.avg);
-      if (byLeft.length >= 2) items.push({ k: "layup", h: "Lay-up distance", t: `Laying up, leave ${byLeft[0].k}-${Number(byLeft[0].k) + lb} yds ${vn(byLeft[0].avg, byLeft[0].n)}.`, at: [circ(byLeft[0].rs, (r) => r.qs.find((q) => q[0] === goSt + 1), "good")].filter(Boolean) });
     }
+    // the best place to lay up to: the yards left after the lay-up
+    // (update 965) whenever enough players laid up, not only when enough went for it too: on a long par 5 nobody goes for
+    // it, and the lay-up zone is the whole read for the second shot (it had shown nothing)
+    if (goSt === 2) { const lay = plays.filter((p) => !p.go && p.nx[4] != null), lb = 20;
+      if (lay.length >= MIN_N) { const byLeft = group(lay.map((p) => ({ ...p.r, _l: p.nx[4] })), (r) => `${Math.floor(r._l / lb) * lb}`).sort((a, b) => a.avg - b.avg), b0 = byLeft[0], few = goN < MIN_N;
+        if (b0 && (byLeft.length >= 2 || few)) items.push({ k: "layup", h: "Lay-up distance", t: `${few ? `Almost everyone lays up here (${plays.length - goN} of ${plays.length}). ` : ""}Laying up, leave ${b0.k}-${Number(b0.k) + lb} yds ${vn(b0.avg, b0.n)}${byLeft.length >= 2 ? `; the next best, ${byLeft[1].k}-${Number(byLeft[1].k) + lb} yds (${f2(byLeft[1].avg)})` : ""}.`, at: [circ(b0.rs, (r) => r.qs.find((q) => q[0] === goSt + 1), "good")].filter(Boolean) }); } }
   }
   return items.length ? { base: Math.round(base * 100) / 100, n: done.length, items, ...(teeOpts ? { teeOpts } : {}), ...(layOpts ? { layOpts } : {}) } : null;
 }

@@ -411,8 +411,12 @@ export async function drawHeat(ctx, course) {
     const by = await rawIndex(); if (!by) return null;
     const n = st.hole, list = by.get(n)?.shots || [], ids = new Set(pinNow?.merged || [st.pin[n]]), k = kOf(n, par);
     // (update 747) every shot played from there, whatever its stroke number, scored as if you got there in k shots
-    const pool = !k ? list.filter((q) => ids.has(q.pid) && q.v != null) : list.filter((q) => ids.has(q.pid) && q.v != null && q.st >= 2).map((q) => ({ ...q, s: q.s == null ? null : q.s - q.st + k + 1, o: q }));
-    return { pool, ppy: ppyOf(n, list) };
+    // (update 965) only where shot k really finishes (within a 5-yd square, or the 8 round it, of a shot that was stroke k + 1),
+    // as the map is: on a par 5's Shot 1, a circle 99 yds out held third shots scored "as if you got here in 1 shot"
+    const ppy = ppyOf(n, list), A = 5 * (ppy || 3), on = new Set(); if (k) for (const q of list) if (ids.has(q.pid) && q.st === k + 1) on.add(`${Math.floor(q.x / A)}|${Math.floor(q.y / A)}`);
+    const inArea = (q) => { const cx = Math.floor(q.x / A), cy = Math.floor(q.y / A); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (on.has(`${cx + dx}|${cy + dy}`)) return true; return false; };
+    const pool = !k ? list.filter((q) => ids.has(q.pid) && q.v != null) : list.filter((q) => ids.has(q.pid) && q.v != null && q.st >= 2 && inArea(q)).map((q) => ({ ...q, s: q.s == null ? null : q.s - q.st + k + 1, o: q }));
+    return { pool, ppy };
   };
   function drawSpot() {
     while (spSvg.firstChild) spSvg.removeChild(spSvg.firstChild);
@@ -480,7 +484,7 @@ export async function drawHeat(ctx, course) {
     // if you're here in k shots, and which saves strokes
     const goBox = (() => {
       if (par < 5 || !k) return null; const ds0 = inside.map(ydOf).filter((v) => v != null), dMid = ds0.length ? ds0.reduce((t, v) => t + v, 0) / ds0.length : null;
-      if (dMid == null || dMid <= 30 || dMid > 300) return null;
+      if (dMid == null || dMid < 150 || dMid > 300) return null; // (update 965: from 150 yds in; at 95 yds every shot "went for it")
       const arr = (q) => [q.st, q.x, q.y, q.L, q.d];
       const go = [], lay = [];
       for (const p0 of inside) { const q = p0.o || p0; if (q.s == null || !q.nx) continue; const g = goOf(arr(q), arr(q.nx), par, ppy); if (!g) continue; (g === "go" ? go : lay).push(par + q.s - q.st + k + 1); }

@@ -135,7 +135,8 @@ function plan(H, openHole) {
     ["Go for it", "pos", "strokes saved going for it, against laying up", top(H, "go", 3, 0.05), (x) => [x.go.toFixed(2), "strokes", "saved going for it"]],
     ["Tee miss to avoid", "neg", "the costlier side to miss off the tee", H.filter((x) => x.miss && x.miss.by >= 0.1).sort((a, b) => b.miss.by - a.miss.by).slice(0, 3), (x) => [x.miss.worse === "left" ? "Left" : "Right", "miss", `+${x.miss.by.toFixed(2)} vs the other side`]],
   ].filter(([, , , list]) => list.length);
-  return sec("GAME PLAN", blocks.map(([t, tone, sub, list, val]) => el("div", { class: `ci2-blk ${tone}` }, [
+  // (update 965) two columns (Attack beside Play safe …), each hole a short row: less empty space
+  return sec("GAME PLAN", el("div", { class: "ci2-plan" }, blocks.map(([t, tone, sub, list, val]) => el("div", { class: `ci2-blk ${tone}` }, [
     el("div", { class: "ci2-blk-h" }, [el("h3", {}, t), el("span", { class: "muted small" }, sub)]),
     el("div", { class: "ci2-cards" }, list.map((x) => {
       const [big, unit, note] = val(x);
@@ -143,7 +144,7 @@ function plan(H, openHole) {
         el("span", { class: "ci2-big-v" }, [el("b", {}, big), ` ${unit}`]), el("span", { class: "ci2-big-s" }, note)]);
       b.addEventListener("click", () => openHole(x.h));
       return b;
-    }))])), "Tap a hole for its numbers.");
+    }))]))), "Tap a hole for its numbers.");
 }
 
 /* ---------------- (update 588) strategy: what every player's shots say to aim for and avoid, hole by hole (589: Cal's Read) ---------------- */
@@ -260,7 +261,7 @@ function faced2(I, all, meta, S, hereName, P) {
     list.append(row, det); }
   const up = [...rows].sort((a, b) => b.d - a.d)[0], dn = [...rows].sort((a, b) => a.d - b.d)[0], groupD = (re) => rows.filter((x) => re.test(x.b)).reduce((t, x) => t + x.d, 0);
   const lead = el("p", { class: "ci3-lead" }, [mineN ? `${P.label}: ` : "The field: ", up && up.d > 0.02 ? [el("b", { class: "pos" }, `${f2(up.d)} per round`), ` from ${up.b}`] : "no distance comes up much more", dn && dn.d < -0.02 ? ["; ", el("b", { class: "neg" }, `${f2(dn.d)}`), ` from ${dn.b}`] : "",
-    `. Approaches over 140 yds ${f2(groupD(/^(140|160|180|200)-|>220/))}, putts outside 15 ft ${f2(groupD(/^(15|20)-|>25 ft/))} per round.`]);
+    "."]); void groupD; // (update 965: just the biggest plus and the biggest minus)
   return sec("SHOTS YOU’LL FACE", [lead, el("div", { class: "ci3-head" }, [el("span", {}, "Distance"), el("span", {}, mineN ? `Extra shots per round for ${who}` : "Extra shots per round, here against an average course"), el("span", {}, "")]), list],
     mineN ? `Weighted to ${P.label}'s game: their own shots per round from each distance (last ${nR} rounds with shot detail, so their driving length and how close their approaches finish are in it), times how much more or less often the field faces that distance here than at the average of the ${all.length - 1} other courses with shot data. Tap a distance for the numbers.`
       : `The field's shots per round from each distance here against the average of the ${all.length - 1} other courses with shot data (not tee shots on par 4s and 5s). Pick a player to weight it to their game. Tap a distance for the numbers.`, "ci3-faced");

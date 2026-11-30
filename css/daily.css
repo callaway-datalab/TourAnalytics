@@ -1653,3 +1653,17 @@ html[data-theme="light"] .cf-more > summary { color: #7a5a22; }
   html.kb-open .entry-bar { bottom: 0 !important; }
   main:has(.entry-bar) { padding-bottom: calc(var(--botbar-h, 0px) + 96px) !important; }
 }
+/* (update 965) Course Prep's Game Plan: two columns of parts (Attack beside Play safe, Fairways beside Greens), each hole a
+   short row (its number, the number that matters, a note) instead of a tall card */
+.ci2-plan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.ci2-plan .ci2-blk { margin: 0 !important; min-width: 0; }
+.ci2-plan .ci2-blk-h { flex-direction: column; gap: 0; margin-bottom: 5px; }
+.ci2-plan .ci2-blk-h .muted { font-size: 0.72rem; line-height: 1.25; }
+.ci2-plan .ci2-cards { grid-template-columns: 1fr; gap: 5px; }
+.ci2-plan .ci2-big { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); grid-template-rows: auto auto auto; column-gap: 8px; align-items: center; padding: 6px 10px; border-radius: 10px; }
+.ci2-plan .ci2-big-n { grid-column: 1; grid-row: 1 / span 3; font-size: 1.7rem; margin: 0; text-align: center; }
+.ci2-plan .ci2-big-l { grid-column: 2; grid-row: 1; font-size: 0.62rem; }
+.ci2-plan .ci2-big-v { grid-column: 2; grid-row: 2; font-size: 0.8rem; line-height: 1.2; }
+.ci2-plan .ci2-big-v b { font-size: 0.98rem; }
+.ci2-plan .ci2-big-s { grid-column: 2; grid-row: 3; font-size: 0.66rem; margin: 0; }
+@media (max-width: 640px) { .ci2-plan { gap: 10px 8px; } .ci2-plan .ci2-big { padding: 5px 7px; column-gap: 6px; grid-template-columns: 1.9em minmax(0, 1fr); } .ci2-plan .ci2-big-n { font-size: 1.35rem; } .ci2-plan .ci2-big-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }

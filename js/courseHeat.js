@@ -568,6 +568,22 @@ function lieMap(img, zones, W, gw, gh, learn = null) {
     if (L === undefined) { let bd = Infinity; L = -1; const c = [px[o], px[o + 1], px[o + 2]]; let bq = null; for (const q of samples) { const d = d2(c, q.c); if (d < bd) { bd = d; L = q.L; bq = q; } } if (bq && bd > bq.tol) L = -1; cache.set(key, L); }
     cls[j * gw + i] = L;
   }
+  // (update 965) mowing stripes: a fairway's other shade (or the rough's) reads as no lie, as the lie's look is learned from
+  // the shots, which mostly sit on one shade; so the heat came out striped. A pixel with no lie, green-looking and not far
+  // off that lie's look, between two pixels of the same fairway or rough close by (along its row or its column), is that lie
+  { const grassL = lies.map((l, li) => (/^(fairway|rough)$/i.test(String(l)) ? li : -1)).filter((li) => li >= 0);
+    if (grassL.length) { const reach = Math.max(4, Math.round(gw * 0.012)), N0 = gw * gh, lo = new Int8Array(N0), ld = new Int16Array(N0), add = [];
+      const scan = (len, step, startOf, count) => { for (let a0 = 0; a0 < count; a0++) { const st0 = startOf(a0); let lastL = -1, lastD = 32000;
+          for (let t = 0; t < len; t++) { const k = st0 + t * step, c = cls[k]; if (c >= 0) { lastL = c; lastD = 0; } else lastD = Math.min(32000, lastD + 1); lo[k] = lastL; ld[k] = lastD; }
+          lastL = -1; let lastR = 32000;
+          for (let t = len - 1; t >= 0; t--) { const k = st0 + t * step, c = cls[k]; if (c >= 0) { lastL = c; lastR = 0; continue; } lastR = Math.min(32000, lastR + 1);
+            if (lastL >= 0 && lastL === lo[k] && grassL.includes(lastL) && ld[k] + lastR <= 2 * reach) add.push(k, lastL); } } };
+      scan(gw, 1, (j0) => j0 * gw, gh); // along each row
+      scan(gh, gw, (i0) => i0, gw);     // along each column
+      for (let q = 0; q < add.length; q += 2) { const k = add[q], L0 = add[q + 1]; if (cls[k] !== -1) continue; const o = k * 4;
+        if (px[o + 3] < 128 || px[o] + px[o + 1] + px[o + 2] < 45 || px[o + 1] < px[o] || px[o + 1] < px[o + 2]) continue; // (green-looking only: not sand, a path or water)
+        if (med[L0] && d2([px[o], px[o + 1], px[o + 2]], med[L0]) > 70 * 70) continue;
+        cls[k] = L0; } } }
   // tidy: a pixel takes the lie most of its neighbours have (mowing stripes and specks don't make edges)
   const out = new Int8Array(cls.length), cnt = new Int16Array(lies.length + 1);
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
@@ -583,6 +599,7 @@ function lieMap(img, zones, W, gw, gh, learn = null) {
   // stays no lie.
   const N = gw * gh, reach = new Int8Array(N).fill(-1), par = new Int32Array(N).fill(-1), queue = new Int32Array(N);
   const cd = (a, b) => { const x = a * 4, y = b * 4; return (px[x] - px[y]) ** 2 + (px[x + 1] - px[y + 1]) ** 2 + (px[x + 2] - px[y + 2]) ** 2; };
+  const grassSet = new Set(lies.map((l, li) => (/^(fairway|rough)$/i.test(String(l)) ? li : -1)).filter((li) => li >= 0)); // (update 965)
   const STEP = 26 * 26, STEP4 = 30 * 30; // (one pixel, and four back: a soft edge or a shaded lip adds up over a few pixels)
   for (let li = 0; li < lies.length; li++) {
     let qh = 0, qt = 0;
@@ -596,7 +613,8 @@ function lieMap(img, zones, W, gw, gh, learn = null) {
       const k = queue[qh++], i = k % gw, pk = par[par[par[k]]];
       for (const nk of [i > 0 ? k - 1 : -1, i < gw - 1 ? k + 1 : -1, k - gw, k + gw]) {
         if (nk < 0 || nk >= N || reach[nk] === li || out[nk] !== li) continue;
-        if (cd(k, nk) > STEP || cd(pk, nk) > STEP4) continue;
+        // (update 965) fairway and rough also cross a mowing stripe: a green-to-green change, moderate (not sand, a path or water)
+        if ((cd(k, nk) > STEP || cd(pk, nk) > STEP4) && !(grassSet.has(li) && cd(k, nk) <= 70 * 70 && px[nk * 4 + 1] >= px[nk * 4] && px[nk * 4 + 1] >= px[nk * 4 + 2])) continue;
         reach[nk] = li; par[nk] = k; queue[qt++] = nk;
       }
     }
@@ -662,18 +680,28 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   else { map = lieMap(img, zones, W, gw, gh, learn); if (mk) { if (lieMapMemo.size > (LOW_MEM ? 6 : 30)) lieMapMemo.clear(); lieMapMemo.set(mk, map); } }
   const px = img?.naturalWidth ? pixelsOf(img, gw, gh) : null; // (update 464: nothing outside the hole, even with one lie)
   const N = gw * gh, sum = new Float32Array(N), wt = new Float32Array(N), cov = new Float32Array(N), cnt = new Float32Array(N);
+  // (update 965) fairway and rough share where the other has no shots: a fairway's mowing stripes read as bands of fairway and
+  // rough on the image, and fairway shots only coloured the fairway bands, so the heat came out striped. A rough-looking
+  // band with no rough shots of its own near it takes the fairway's colour (and the other way round); real rough, with its
+  // own shots, keeps its own
+  const grass = map ? new Set(map.lies.map((l, i) => (/^(fairway|rough)$/i.test(String(l)) ? i : -1)).filter((i) => i >= 0)) : new Set();
+  const sum2 = grass.size > 1 ? new Float32Array(N) : null, wt2 = sum2 ? new Float32Array(N) : null, cov2 = sum2 ? new Float32Array(N) : null, cnt2 = sum2 ? new Float32Array(N) : null;
   for (const z of zones) {
     const zl = map ? map.lies.indexOf(z.L) : -1, R = z.rk * 2.2 * s, cx = z.x * s, cy = z.y * s, rk = z.rk * s;
     const val = mode === "zones" ? z.diff : z.v, nw = Math.sqrt(z.n || 1);
     const i0 = Math.max(0, Math.floor(cx - R)), i1 = Math.min(gw - 1, Math.ceil(cx + R)), j0 = Math.max(0, Math.floor(cy - R)), j1 = Math.min(gh - 1, Math.ceil(cy + R));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = j * gw + i;
-      if (map ? map.cls[k] !== zl : px && (px[k * 4 + 3] < 128 || px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2] < 45)) continue; // (only its own lie; never off the course)
+      const other = map && map.cls[k] !== zl;
+      if (other ? !(sum2 && grass.has(zl) && grass.has(map.cls[k])) : !map && px && (px[k * 4 + 3] < 128 || px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2] < 45)) continue; // (only its own lie, or the other grass; never off the course)
       const d = Math.hypot(i - cx, j - cy) / rk; if (d > 2.2) continue;
       const e = Math.exp(-0.9 * d * d);
+      if (other) { sum2[k] += e * nw * val; wt2[k] += e * nw; cov2[k] += e; cnt2[k] += e * (z.n || 1); continue; }
       sum[k] += e * nw * val; wt[k] += e * nw; cov[k] += e; cnt[k] += e * (z.n || 1);
     }
   }
+  // the other grass's colour only where a pixel has none of its own (its own lie's shots nearby always win)
+  if (sum2) for (let k = 0; k < N; k++) if (!wt[k] && wt2[k] && cov2[k] > 0.15) { sum[k] = sum2[k]; wt[k] = wt2[k]; cov[k] = cov2[k]; cnt[k] = cnt2[k]; }
   const g = off.getContext("2d"), im = g.createImageData(gw, gh);
   for (let k = 0; k < N; k++) {
     if (!wt[k]) continue;
