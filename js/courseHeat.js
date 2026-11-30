@@ -253,27 +253,57 @@ export async function unzip(buf) {
   }
   return out;
 }
-const IMG = /\.(png|jpe?g|webp)$/i;
-/** The zip's files → { course name: { hole: entry } } (folders, or a zip per course). */
+const IMG = /\.(png|jpe?g|webp)$/i, JSN = /\.json$/i;
+/**
+ * (update 971) A hole image's corners, from the json beside it ({ topLeft: { x, y }, topRight, bottomLeft, bottomRight }, in
+ * the shots' own x, y: feet): { tl: [x, y], tr, bl, br }, or null when it isn't that.
+ */
+export function readCorners(obj) {
+  if (!obj || typeof obj !== "object") return null;
+  const by = new Map(Object.entries(obj).map(([k, v]) => [String(k).toLowerCase().replace(/[^a-z]/g, ""), v]));
+  const pt = (k) => { const v = by.get(k); const x = Number(Array.isArray(v) ? v[0] : v?.x ?? v?.X), y = Number(Array.isArray(v) ? v[1] : v?.y ?? v?.Y); return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null; };
+  const c = { tl: pt("topleft"), tr: pt("topright"), bl: pt("bottomleft"), br: pt("bottomright") };
+  return c.tl && c.tr && c.bl && c.br ? c : null;
+}
+/**
+ * (update 971) The 4 corners → a function from the shots' x, y (feet) to pixels on the image (w × h, its original size):
+ * the exact perspective fit through the 4 corners (so a turned or slightly skewed image is fine). null if they don't fit.
+ */
+export function cornerFit(c, w, h) {
+  if (!c || !w || !h) return null;
+  const src = [c.tl, c.tr, c.br, c.bl], dst = [[0, 0], [w, 0], [w, h], [0, h]], A = [];
+  for (let i = 0; i < 4; i++) { const [X, Y] = src[i], [u, v] = dst[i]; A.push([X, Y, 1, 0, 0, 0, -u * X, -u * Y, u]); A.push([0, 0, 0, X, Y, 1, -v * X, -v * Y, v]); }
+  for (let col = 0; col < 8; col++) { // (Gaussian elimination, with the largest pivot)
+    let p = col; for (let r = col + 1; r < 8; r++) if (Math.abs(A[r][col]) > Math.abs(A[p][col])) p = r;
+    if (Math.abs(A[p][col]) < 1e-12) return null;
+    [A[col], A[p]] = [A[p], A[col]];
+    for (let r = 0; r < 8; r++) { if (r === col) continue; const f = A[r][col] / A[col][col]; if (f) for (let k = col; k < 9; k++) A[r][k] -= f * A[col][k]; }
+  }
+  const H = A.map((r, i) => r[8] / r[i]);
+  return (x, y) => { const d = H[6] * x + H[7] * y + 1; return [(H[0] * x + H[1] * y + H[2]) / d, (H[3] * x + H[4] * y + H[5]) / d]; };
+}
+/** The zip's files → { course name: { hole: { img, json } } } (folders, or a zip per course). (update 971: and each hole's corners json) */
 export async function imagesByCourse(entries) {
   const skip = (n) => /(^|\/)(__MACOSX|\.)/.test(n);
   const out = {};
   // (update 458) a hole: the image's own name (1.png, Hole 1.png) with its course the folder it's in, or a folder named for
   // the hole (1/Hole.png) with the course the folder above. The course folder: a course number or a course name.
   const place = (name, prefix = null) => {
-    const parts = name.split("/"), file = parts.at(-1).replace(IMG, "");
+    const parts = name.split("/"), file = parts.at(-1).replace(IMG, "").replace(JSN, "");
     const m = file.match(/(\d{1,2})(?!.*\d)/);
     let hole = null, course = null;
     if (m && +m[1] >= 1 && +m[1] <= 18 && (parts.length >= 2 || prefix)) { hole = +m[1]; course = parts.length >= 2 ? parts.at(-2) : prefix; }
     else if (parts.length >= 2 && /^\d{1,2}$/.test(parts.at(-2)) && +parts.at(-2) >= 1 && +parts.at(-2) <= 18) { hole = +parts.at(-2); course = parts.length >= 3 ? parts.at(-3) : prefix; }
     return hole && course ? { hole, course: String(course).trim() } : null;
   };
+  const put = (course, hole, x) => { const H = ((out[course] ||= {})[hole] ||= {}); H[JSN.test(x.name) ? "json" : "img"] = x; };
+  const ok = (q) => (IMG.test(q.name) || JSN.test(q.name)) && !skip(q.name);
   for (const z of entries.filter((x) => /\.zip$/i.test(x.name) && !skip(x.name))) {
     const course = z.name.split("/").pop().replace(/\.zip$/i, "");
     const inner = await unzip(await (await z.blob()).arrayBuffer());
-    for (const x of inner.filter((q) => IMG.test(q.name) && !skip(q.name))) { const p = place(x.name, course); if (p) (out[p.course === course || p.course === "CourseImages" ? course : p.course] ||= {})[p.hole] = x; }
+    for (const x of inner.filter(ok)) { const p = place(x.name, course); if (p) put(p.course === course || p.course === "CourseImages" ? course : p.course, p.hole, x); }
   }
-  for (const x of entries.filter((q) => IMG.test(q.name) && !skip(q.name))) { const p = place(x.name); if (p) (out[p.course] ||= {})[p.hole] = x; }
+  for (const x of entries.filter(ok)) { const p = place(x.name); if (p) put(p.course, p.hole, x); }
   return out;
 }
 /** An image file → webp (the same size, up to 2400 wide), as base64, with its original size (the zones' pixels). */
@@ -294,6 +324,7 @@ export async function uploadHeatImages(file, onStatus = () => {}) {
   const byCourse = await imagesByCourse(await unzip(await file.arrayBuffer()));
   const names = Object.keys(byCourse), shown = [];
   if (!names.length) throw new Error("No hole images found. Put each course in its own folder, with an image for each hole named by its number (1.png, 2.png …).");
+  const rebuild = [], cornerNote = []; // (update 971) maps to rebuild (their corners changed); holes whose json couldn't be read
   const existing = await listHeatCourses(true);
   for (const [ci, name] of names.entries()) {
     // (update 458) a folder named with a course number matches that number in the scoring file; else the course's name
@@ -305,19 +336,30 @@ export async function uploadHeatImages(file, onStatus = () => {}) {
     const id = old?.id || (cn != null ? `c${heatId(cn)}` : heatId(name));
     const holes = { ...(old?.holes || {}) };
     const nums = Object.keys(byCourse[name]).map(Number).sort((a, b) => a - b);
+    let moved = false;
     for (const [k, h] of nums.entries()) {
       onStatus(`${name}: hole ${h} (${k + 1} of ${nums.length}), course ${ci + 1} of ${names.length}…`);
-      const img = await toWebp(await byCourse[name][h].blob());
-      const chunks = await writeChunks(id, `h${h}`, img.b64, holes[h]?.chunks || 0);
-      holes[h] = { w: img.w, h: img.h, chunks, type: img.type, bytes: img.b64.length };
+      const E = byCourse[name][h], before = JSON.stringify(holes[h]?.corners ?? null);
+      if (E.img) {
+        const img = await toWebp(await E.img.blob());
+        const chunks = await writeChunks(id, `h${h}`, img.b64, holes[h]?.chunks || 0);
+        holes[h] = { w: img.w, h: img.h, chunks, type: img.type, bytes: img.b64.length, ...(holes[h]?.corners && !E.json ? { corners: holes[h].corners } : {}) };
+      }
+      // (update 971) the image's corners (feet), from the json beside it: the shots are put on the image with them
+      if (E.json && holes[h]) {
+        let c = null; try { c = readCorners(JSON.parse(await (await E.json.blob()).text())); } catch { /* (not json) */ }
+        if (c) holes[h] = { ...holes[h], corners: c }; else cornerNote.push(`${name} hole ${h}`);
+      }
+      if (JSON.stringify(holes[h]?.corners ?? null) !== before) moved = true;
     }
+    if (moved && old?.rawChunks) rebuild.push(id);
     const n = Math.max(...Object.keys(holes).map(Number));
     const par = Array.from({ length: n }, (_, k) => old?.par?.[k] || null);
-    await setDoc(doc(db, "courseHeat", id), { name: old?.name || (isNum ? `Course ${cn}` : name), ...(cn != null ? { courseNum: cn } : {}), holes, par: old?.par?.length ? old.par : par, imgAt: serverTimestamp() }, { merge: true });
+    await setDoc(doc(db, "courseHeat", id), { name: old?.name || (isNum ? `Course ${cn}` : name), ...(cn != null ? { courseNum: cn } : {}), holes, par: old?.par?.length ? old.par : par, imgAt: serverTimestamp(), ...(rebuild.includes(id) ? { needsBuild: true } : {}) }, { merge: true });
     shown.push(old?.name || (isNum ? `Course ${cn} (its name comes with the scoring file)` : name));
   }
   listCache = null;
-  return shown;
+  return Object.assign(shown, { rebuild, cornerNote });
 }
 
 /* ------------------------------------------------ the zones ------------------------------------------------ */

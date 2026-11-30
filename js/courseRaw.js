@@ -9,7 +9,7 @@
 import { doc, getDoc, setDoc, deleteDoc, Bytes } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
 import { chunkRowsZ, readChunk } from "./data.js";
-import { listHeatCourses, resetHeatList } from "./courseHeat.js";
+import { listHeatCourses, resetHeatList, cornerFit } from "./courseHeat.js";
 import { shotColumns, shotAggregator, uploadShotCourses, mapIdFor } from "./courseShots.js";
 
 /** Bumped when the analysis changes: maps built by an older version are offered a rebuild. */
@@ -66,8 +66,44 @@ const IDB = "ta-courseRaw", idbP = () => new Promise((ok, no) => { try { const r
 const idbDo = async (mode, fn) => { const dbi = await idbP(); return new Promise((ok, no) => { const tx = dbi.transaction("raw", mode), st = tx.objectStore("raw"), q = fn(st); tx.oncomplete = () => ok(q?.result); tx.onerror = () => no(tx.error); }); };
 const stamp = (meta) => `${meta.id}|${meta.rawAt?.toMillis?.() ?? meta.dataAt?.toMillis?.() ?? meta.rawAt ?? meta.dataAt ?? ""}|${meta.rawChunks || 0}`;
 const rawMemo = new Map();
+/**
+ * (update 971) Shots in feet put on the hole images: a hole whose image came with its 4 corners (the json beside it) has its
+ * shots' x, y and pin_x, pin_y turned into pixels on that image. A hole without corners is left as it is (x, y already pixels,
+ * as before). A check: if the shots land on the image better as they were than turned, they're left as they were (and said).
+ * rows.corners: { done: [holes], off: [holes] }.
+ */
+const cornerSig = (meta) => Object.entries(meta.holes || {}).filter(([, H]) => H?.corners).map(([h, H]) => `${h}:${H.w}x${H.h}:${Object.values(H.corners).flat().map((v) => Math.round(v * 100)).join(",")}`).join(";");
+function toPixels(meta, rows) {
+  const cols = meta.rawCols || RAW_COLS, at = (n) => cols.indexOf(n), iH = at("hole"), iX = at("x"), iY = at("y"), iPX = at("pin_x"), iPY = at("pin_y");
+  const info = { done: [], off: [] };
+  if (iH < 0 || iX < 0 || iY < 0) return info;
+  const byHole = new Map();
+  for (const r of rows) { const h = Number(r[iH]); if (!meta.holes?.[h]?.corners) continue; (byHole.get(h) || byHole.set(h, []).get(h)).push(r); }
+  for (const [h, rs] of byHole) {
+    const H = meta.holes[h], f = cornerFit(H.corners, H.w, H.h);
+    if (!f) { info.off.push(h); continue; }
+    const inside = ([x, y]) => x >= -0.05 * H.w && x <= 1.05 * H.w && y >= -0.05 * H.h && y <= 1.05 * H.h;
+    const sample = rs.filter((r, i) => i % Math.max(1, Math.floor(rs.length / 400)) === 0 && r[iX] != null && r[iY] != null);
+    const asIs = sample.filter((r) => inside([Number(r[iX]), Number(r[iY])])).length, turned = sample.filter((r) => inside(f(Number(r[iX]), Number(r[iY])))).length;
+    if (!sample.length || turned < 0.5 * sample.length || turned < asIs) { info.off.push(h); continue; }
+    for (const r of rs) {
+      if (r[iX] != null && r[iY] != null) { const [u, v] = f(Number(r[iX]), Number(r[iY])); r[iX] = u; r[iY] = v; }
+      if (iPX >= 0 && iPY >= 0 && r[iPX] != null && r[iPY] != null) { const [u, v] = f(Number(r[iPX]), Number(r[iPY])); r[iPX] = u; r[iPY] = v; }
+    }
+    info.done.push(h);
+  }
+  info.done.sort((a, b) => a - b); info.off.sort((a, b) => a - b);
+  if (info.off.length) console.warn(`${meta.name}: holes ${info.off.join(", ")} have corners, but the shots don't land on the image with them, so they were left as they were`);
+  return info;
+}
 export async function loadRaw(meta) {
-  const sk = stamp(meta); if (rawMemo.has(sk)) return rawMemo.get(sk);
+  const sig = cornerSig(meta), mk = `${stamp(meta)}#${sig}`; if (rawMemo.has(mk)) return rawMemo.get(mk);
+  // (the rows are a fresh copy each read, so the device's copy stays in feet)
+  const p = loadRawFeet(meta).then((rows) => { if (sig) rows.corners = toPixels(meta, rows); return rows; });
+  rawMemo.set(mk, p); p.catch(() => rawMemo.delete(mk)); if (rawMemo.size > 1) rawMemo.delete(rawMemo.keys().next().value); return p;
+}
+async function loadRawFeet(meta) {
+  const sk = stamp(meta);
   const p = (async () => {
     try { const hit = await idbDo("readonly", (st) => st.get(sk)); if (hit?.rows?.length) return hit.rows; } catch { /* (no IndexedDB here) */ }
     const snaps = await Promise.all(Array.from({ length: meta.rawChunks || 0 }, (_, i) => getDoc(doc(db, "courseHeat", meta.id, "chunks", `raw_${i}`))));
@@ -77,7 +113,7 @@ export async function loadRaw(meta) {
       const keys = await idbDo("readonly", (st) => st.getAllKeys()); const mine = (keys || []).filter((k) => String(k).startsWith(`${meta.id}|`) && k !== sk); for (const k of mine) await idbDo("readwrite", (st) => st.delete(k));
       const all = (await idbDo("readonly", (st) => st.getAllKeys())) || []; if (all.length > 3) for (const k of all.slice(0, all.length - 3)) if (k !== sk) await idbDo("readwrite", (st) => st.delete(k)); } catch { /* */ }
     return out; })();
-  rawMemo.set(sk, p); p.catch(() => rawMemo.delete(sk)); if (rawMemo.size > 1) rawMemo.delete(rawMemo.keys().next().value); return p;
+  return p;
 }
 
 /** Does a map need building (raw shots newer than its maps, or maps from an older version of the analysis)? */

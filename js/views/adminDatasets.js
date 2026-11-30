@@ -239,7 +239,21 @@ function heatPanel(flash) {
     try {
       const { uploadHeatImages } = await import("../courseHeat.js");
       const names = await uploadHeatImages(f, (t) => { zipBtn.textContent = t; });
-      flash(`Images saved for ${names.length} ${names.length === 1 ? "course" : "courses"}: ${names.join(", ")}.`, "ok"); zip.value = ""; drawList();
+      // (update 971) a course whose corners changed: its maps rebuilt now, with its shots put on the images by the corners
+      const notes = [];
+      if (names.cornerNote?.length) notes.push(`Couldn\u2019t read the corners json for ${names.cornerNote.join(", ")} (it needs topLeft, topRight, bottomLeft, bottomRight, each with x and y).`);
+      if (names.rebuild?.length) {
+        const R = await import("../courseRaw.js"), { listHeatCourses } = await import("../courseHeat.js");
+        const all = await listHeatCourses(true);
+        for (const id of names.rebuild) {
+          const meta = all.find((x) => x.id === id); if (!meta) continue;
+          await R.buildCourse(meta, (t) => { zipBtn.textContent = t; });
+          const info = (await R.loadRaw(meta)).corners;
+          if (info?.off?.length) notes.push(`${meta.name}: the shots don\u2019t land on the image with the corners for hole${info.off.length > 1 ? "s" : ""} ${info.off.join(", ")}, so ${info.off.length > 1 ? "those holes were" : "it was"} left as before. Check that json (the corners in the same feet as the shots\u2019 x, y).`);
+          else if (info?.done?.length) notes.push(`${meta.name}: shots placed by the corners on ${info.done.length} hole${info.done.length > 1 ? "s" : ""}.`);
+        }
+      }
+      flash(`Images saved for ${names.length} ${names.length === 1 ? "course" : "courses"}: ${names.join(", ")}.${notes.length ? ` ${notes.join(" ")}` : ""}`, notes.some((t) => /Couldn|don\u2019t land/.test(t)) ? "error" : "ok"); zip.value = ""; drawList();
     } catch (err) { console.error(err); flash(err?.message && !/permission/i.test(err.message) ? err.message : "Couldn’t save the images. Republish the Firestore rules (update 456) and try again.", "error"); }
     finally { zipBtn.disabled = false; zipBtn.textContent = "Upload images"; }
   });
@@ -249,9 +263,9 @@ function heatPanel(flash) {
     el("div", { class: "heat-rebuild" }, [rebuildBtn, rebuildNote]),
     el("p", { class: "muted small" }, "Each course’s hole images with its scoring zones over them, under Course Prep › the course › Strategy Maps. Image folders are matched to the scoring file by courseNum (or by course name)."),
     el("div", { class: "stack narrow" }, [
-      el("label", {}, ["Scoring (.parquet or .csv)", csv, el("small", {}, "One row per shot (every shot of every player): year, courseNum, course, player, playerID, round, hole, par, pin_id, lie, strokes, shot_for, hole_out, x, y, scoring_avg, pin_x, pin_y, distance. Its shots are kept on the site (a map for each courseNum), and the maps are built from them on this computer: the zones, each hole\u2019s scoring history, each player\u2019s own shots and Course Insights. When an update changes how the maps are worked out, press Rebuild maps (above): no need to upload again. course_upload.py (Python) sends the shots the same way. (A file of zones, one row per cluster, still works too.) x, y are the cluster center in pixels on that hole\u2019s image (shotStartX/Y_projected_Hole); pin_x, pin_y the pin. scoring_avg is the strokes to hole out from there; distance the distance from the pin (yards, feet on the green). The zones blend into each other and stop where the lie changes on the image. Uploading a course again replaces its zones.")]),
+      el("label", {}, ["Scoring (.parquet or .csv)", csv, el("small", {}, "One row per shot (every shot of every player): year, courseNum, course, player, playerID, round, hole, par, pin_id, lie, strokes, shot_for, hole_out, x, y, scoring_avg, pin_x, pin_y, distance. Its shots are kept on the site (a map for each courseNum), and the maps are built from them on this computer: the zones, each hole\u2019s scoring history, each player\u2019s own shots and Course Insights. When an update changes how the maps are worked out, press Rebuild maps (above): no need to upload again. course_upload.py (Python) sends the shots the same way. (A file of zones, one row per cluster, still works too.) x, y (and pin_x, pin_y) are in feet when the hole images come with their corners json (update 971), else pixels on that hole’s image (shotStartX/Y_projected_Hole). scoring_avg is the strokes to hole out from there; distance the distance from the pin (yards, feet on the green). The zones blend into each other and stop where the lie changes on the image. Uploading a course again replaces its zones.")]),
       el("div", {}, csvBtn),
-      el("label", {}, ["Hole images (.zip)", zip, el("small", {}, "A CourseImages folder with a folder for each course, named with its courseNum (or its course name), and in it an image for each hole named by its number (1.png, or 1/Hole.png). The same images the x, y were measured on. The site shows the course name from the scoring file.")]),
+      el("label", {}, ["Hole images (.zip)", zip, el("small", {}, "A CourseImages folder with a folder for each course, named with its courseNum (or its course name), and in it an image for each hole named by its number (1.png, or 1/Hole.png). Beside each image, a json of the same number (1.json) with its corners: topLeft, topRight, bottomLeft, bottomRight, each { x, y } in the same feet as the shots\u2019 x, y; the shots are then put on the image by them (and the maps rebuilt). Without a json, x, y are taken as pixels on the image, as before. The site shows the course name from the scoring file.")]),
       el("div", {}, zipBtn),
     ]),
     list,
