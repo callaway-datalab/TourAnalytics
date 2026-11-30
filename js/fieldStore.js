@@ -94,7 +94,7 @@ export async function publishFieldDetail(datasetId, players, sourceUploadedAt) {
     const list = await m.listAll(m.ref(s, `fieldDetail/${datasetId}`));
     for (const it of list.items) if (!paths.has(it.fullPath)) await m.deleteObject(it);
   } catch (err) { console.warn("Couldn't tidy old detail files", err); }
-  await setDoc(doc(db, "fieldStats", datasetId), { detail: { years, tours, sizes, sourceUploadedAt: sourceUploadedAt ?? null, bytes, format: FORMAT, builtAt: serverTimestamp() } }, { merge: true });
+  await setDoc(doc(db, "fieldStats", datasetId), { detail: { years, tours, sizes, parts: {}, sourceUploadedAt: sourceUploadedAt ?? null, bytes, format: FORMAT, builtAt: serverTimestamp() } }, { mergeFields: ["detail"] }); // (update 967: the whole entry replaced: no part count left from a cloud rebuild)
   return { years, bytes };
 }
 
@@ -150,7 +150,7 @@ export async function getFieldDetail(datasetId, uploadedAt, { onProgress = null,
       const sizeOfT = (t) => (d.tours[t] || []).reduce((n, y) => n + (d.sizes?.[`${t}|${y ?? ""}`] || 0), 0);
       const biggest = [...tourList].sort((a, b) => sizeOfT(b) - sizeOfT(a))[0];
       const pick = tour === "all" ? null : tour !== undefined && tour !== null && tourList.includes(String(tour)) ? String(tour) : phone ? (tourList.includes(activeTour()) ? activeTour() : biggest) : null;
-      want = (pick == null ? tourList : [pick]).flatMap((t) => (d.tours[t] || []).map((y) => ({ tour: t, year: y, path: pathOfT(datasetId, t, y), size: d.sizes?.[`${t}|${y ?? ""}`] || 0 })));
+      want = (pick == null ? tourList : [pick]).flatMap((t) => (d.tours[t] || []).map((y) => ({ tour: t, year: y, path: pathOfT(datasetId, t, y), size: d.sizes?.[`${t}|${y ?? ""}`] || 0, parts: d.parts?.[`${t}|${y ?? ""}`] || 1 }))); // (update 967: a season can be in parts)
       if (phone) {
         // the newest seasons first, while they fit
         const keep = [], newest = [...want].sort((a, b) => byYear(b.year, a.year));
@@ -183,19 +183,23 @@ export async function getFieldDetail(datasetId, uploadedAt, { onProgress = null,
         let paused = null;
         for (const [i, f] of want.entries()) {
           const year = f.year;
-          const key = `${datasetId}|${f.tour == null ? year : `${tourSlug(f.tour)}~${year}`}|${d.sourceUploadedAt}`;
-          let gz = await cacheGet(key);
-          if (!gz) {
-            paused ??= (await billingState()).paused;
-            if (paused) return { players: null, why: "paused" };
-            const { m, s: st } = await storage();
-            gz = new Uint8Array(await m.getBytes(m.ref(st, f.path)));
-            await cachePut(key, gz, datasetId);
+          // (update 967) a big rebuild's season comes in parts (the first at the usual name, then .p1, .p2 …): each read, all kept
+          for (let pi = 0; pi < (f.parts || 1); pi++) {
+            const pth = pi === 0 ? f.path : f.path.replace(/\.bin\.gz$/, `.p${pi}.bin.gz`);
+            const key = `${datasetId}|${f.tour == null ? year : `${tourSlug(f.tour)}~${year}`}${pi ? `|p${pi}` : ""}|${d.sourceUploadedAt}`;
+            let gz = await cacheGet(key);
+            if (!gz) {
+              paused ??= (await billingState()).paused;
+              if (paused) return { players: null, why: "paused" };
+              const { m, s: st } = await storage();
+              gz = new Uint8Array(await m.getBytes(m.ref(st, pth)));
+              await cachePut(key, gz, datasetId);
+            }
+            bootLog(`detail ${f.tour ? `${f.tour} ` : ""}${year}${f.parts > 1 ? ` part ${pi + 1} of ${f.parts}` : ""}: ${(gz.length / 1048576).toFixed(1)} MB packed, unpacking`); // (update 535)
+            const raw = await gunzip(gz); gz = null;
+            bootLog(`detail ${year}: ${(raw.length / 1048576).toFixed(1)} MB unpacked, reading`);
+            lists.push(decodeFieldDetail(raw));
           }
-          bootLog(`detail ${f.tour ? `${f.tour} ` : ""}${year}: ${(gz.length / 1048576).toFixed(1)} MB packed, unpacking`); // (update 535)
-          const raw = await gunzip(gz);
-          bootLog(`detail ${year}: ${(raw.length / 1048576).toFixed(1)} MB unpacked, reading`);
-          lists.push(decodeFieldDetail(raw));
           onProgress?.(i + 1, want.length);
         }
         const out = { players: mergeYears(lists), why: null, tour: tourOf, // (update 538: which tour; null: every tour)

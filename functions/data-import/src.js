@@ -176,7 +176,7 @@ async function rebuild(bucket, file, meta) {
       // the last run: the parts before this one, joined
       // (update 538) each tour's seasons apart: "tour\u0001year" -> [bytes, …]
       const tk = (t, y) => `${t || ""}\u0001${y ?? ""}`;
-      let players = summary, yearsMap = new Map(files.map((f) => [tk(f.tour, f.year), [f.bytes]]));
+      let players = summary, yearsMap = new Map(files.map((f) => [tk(f.tour, f.year), [{ bytes: f.bytes }]])); // (update 967: each part as it is)
       if (part > 0) {
         await set({ step: "Joining the parts" });
         players = [];
@@ -184,14 +184,16 @@ async function rebuild(bucket, file, meta) {
           const [buf] = await bucket.file(partPath(datasetId, runId, i, "summary.json")).download();
           const pj = JSON.parse(gunzipSync(buf).toString("utf8"));
           for (const p of pj.players) players.push(p);
-          for (const [t, y] of pj.files || []) { const [b] = await bucket.file(partPath(datasetId, runId, i, `${tourSlug(t)}~${y || "none"}.bin`)).download(); const u = new Uint8Array(gunzipSync(b)); const k = tk(t, y); (yearsMap.get(k) || yearsMap.set(k, []).get(k)).unshift(u); }
+          // (update 967) each part's detail file is copied into place as it is (unpacking every part and packing them into one,
+          // for a 9.8 million row file, ran out of memory, and the site was left with no lie / distance detail)
+          for (const [t, y] of pj.files || []) { const k = tk(t, y); (yearsMap.get(k) || yearsMap.set(k, []).get(k)).push({ from: partPath(datasetId, runId, i, `${tourSlug(t)}~${y || "none"}.bin`), at: i }); }
         }
         for (const p of summary) players.push(p);
       }
       await publishFieldStats(datasetId, { players }, Date.now());
       rankings = true;
       await set({ step: "Updating lie and distance detail" });
-      const out = [...yearsMap].map(([k, list]) => { const [tour, year] = k.split("\u0001"); return { tour, year: year === "" ? null : year, bytes: mergeDetailYears(list) }; });
+      const out = [...yearsMap].map(([k, list]) => { const [tour, year] = k.split("\u0001"); return { tour, year: year === "" ? null : year, parts: list.sort((a, b) => (a.at ?? 1e9) - (b.at ?? 1e9)) }; });
       yearsMap = null;
       detail = await publishFieldDetail(bucket, datasetId, out, Date.now());
       if (part > 0) { try { const [items] = await bucket.getFiles({ prefix: `rebuildParts/${datasetId}/` }); for (const it of items) await it.delete().catch(() => {}); } catch (e) { console.warn("Couldn't tidy the parts", e?.message); } }
@@ -294,7 +296,9 @@ async function publishFieldStats(datasetId, summary, sourceUploadedAt) {
   // (update 406) new pieces under new names, then the pointer, then the old ones go (readers never get half of each)
   const pieces = splitString(JSON.stringify(summary), DOC_CHUNK_CHARS), prefix = `${Date.now()}_`;
   await commitInChunks(pieces.map((data, i) => sized((b) => b.set(ref.collection("chunks").doc(`${prefix}${i}`), { data }), data.length)));
-  await ref.set({ chunkCount: pieces.length, chunkPrefix: prefix, sourceUploadedAt: sourceUploadedAt ?? null, publishedAt: FieldValue.serverTimestamp(), format: 3 });
+  // (update 967) merged: the lie / distance detail already saved stays until the new one is in (a rebuild that stopped while
+  // building it had wiped it, so the site said "rebuild the rankings" for ever)
+  await ref.set({ chunkCount: pieces.length, chunkPrefix: prefix, sourceUploadedAt: sourceUploadedAt ?? null, publishedAt: FieldValue.serverTimestamp(), format: 3 }, { merge: true });
   const op = old.exists ? old.data().chunkPrefix || "" : null;
   if (op !== null) for (let i = 0; i < (old.data().chunkCount || 0); i++) await ref.collection("chunks").doc(`${op}${i}`).delete().catch(() => {});
 }
@@ -341,15 +345,20 @@ async function publishFieldDetail(bucket, datasetId, files, sourceUploadedAt) {
   const billing = await db.doc("config/billing").get();
   if (billing.exists && billing.data().paused === true) return { skipped: "paused" };
   let bytes = 0;
-  const tours = {}, sizes = {}, paths = new Set();
+  const tours = {}, sizes = {}, parts = {}, paths = new Set();
+  // (update 967) a season can be in parts (a big rebuild's): the first at the usual name, the rest .p1, .p2 …; the site reads them all
   for (const f of files) {
-    const gz = await gzip(f.bytes);
-    bytes += gz.length;
-    const path = detailPath(datasetId, f.tour, f.year); paths.add(path);
-    await bucket.file(path).save(Buffer.from(gz), { contentType: "application/octet-stream", resumable: false });
+    const list = f.parts || [{ bytes: f.bytes }], path0 = detailPath(datasetId, f.tour, f.year); let size = 0;
+    for (const [j, pt] of list.entries()) {
+      const path = j === 0 ? path0 : path0.replace(/\.bin\.gz$/, `.p${j}.bin.gz`); paths.add(path);
+      if (pt.from) { await bucket.file(pt.from).copy(bucket.file(path)); const [md] = await bucket.file(path).getMetadata(); size += Number(md.size) || 0; }
+      else { const gz = await gzip(pt.bytes); size += gz.length; await bucket.file(path).save(Buffer.from(gz), { contentType: "application/octet-stream", resumable: false }); }
+    }
+    bytes += size;
     const t = f.tour || "";
     (tours[t] ||= []).push(f.year);
-    sizes[`${t}|${f.year ?? ""}`] = gz.length;
+    sizes[`${t}|${f.year ?? ""}`] = size;
+    if (list.length > 1) parts[`${t}|${f.year ?? ""}`] = list.length;
   }
   for (const t of Object.keys(tours)) tours[t].sort();
   const years = [...new Set(files.map((f) => f.year))].sort();
@@ -357,6 +366,6 @@ async function publishFieldDetail(bucket, datasetId, files, sourceUploadedAt) {
     const [items] = await bucket.getFiles({ prefix: `fieldDetail/${datasetId}/` });
     for (const it of items) if (!paths.has(it.name)) await it.delete(); // (the old files: before the split, or a season gone)
   } catch (err) { console.warn("Couldn't tidy old detail files", err?.message); }
-  await db.doc(`fieldStats/${datasetId}`).set({ detail: { years, tours, sizes, sourceUploadedAt: sourceUploadedAt ?? null, bytes, format: DETAIL_FORMAT, builtAt: FieldValue.serverTimestamp() } }, { merge: true });
+  await db.doc(`fieldStats/${datasetId}`).set({ detail: { years, tours, sizes, parts, sourceUploadedAt: sourceUploadedAt ?? null, bytes, format: DETAIL_FORMAT, builtAt: FieldValue.serverTimestamp() } }, { mergeFields: ["detail"] }); // (update 967: the whole detail entry replaced, so no old part count lingers)
   return { years, bytes };
 }

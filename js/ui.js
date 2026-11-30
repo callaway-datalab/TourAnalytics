@@ -201,6 +201,11 @@ function viewLink(a, view) {
   if (!view) return a;
   a.dataset.view = view;
   a.addEventListener("click", (e) => {
+    // (update 967) Player Stats with no player picked: there's nothing to show (it stayed on the Rankings leaderboard, so the
+    // click seemed to do nothing): the player search opens instead, and picking one opens their Player Stats
+    if (view === "full" && !currentPlayer()) { e.preventDefault(); closeBotPop(); const href = a.getAttribute("href");
+      let off = null; off = onCurrent((c) => { if (!c) return; off?.(); off = null; location.hash = href; }); setTimeout(() => { off?.(); off = null; }, 60000); // (a pick within the minute: their Player Stats)
+      openPalette("", { pick: true }); return; }
     if (!document.querySelector(".st-host") || !sameStatsHeader(view)) return; // (Stats isn't showing, or it's under the other header: a normal link)
     e.preventDefault(); history.replaceState(history.state, "", a.getAttribute("href"));
     window.dispatchEvent(new CustomEvent("ta-stats-view", { detail: { view } })); syncStatsNav(); closeBotPop();
@@ -208,7 +213,7 @@ function viewLink(a, view) {
   return a;
 }
 /** light the Stats view that's showing, in the row under the header and the phone's pop-up menu */
-export function syncStatsNav() { const v = statsViewNow(); document.querySelectorAll("a[data-view]").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
+export function syncStatsNav() { const v = statsViewNow(), none = !currentPlayer(); document.querySelectorAll("a[data-view]").forEach((a) => { if (a.dataset.view === v && !(none && v === "full")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); } // (update 967: Player Stats isn't lit with no player: that page is Rankings)
 /** (update 833) on a phone, Stats, Leaderboards and Play open their pages in a row above the bottom bar */
 let botPop = null;
 export function closeBotPop() { botPop?.remove(); botPop = null; document.querySelectorAll(".botbar .on-pop").forEach((x) => x.classList.remove("on-pop")); }
