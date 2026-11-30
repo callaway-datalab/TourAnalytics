@@ -524,10 +524,15 @@ export function shotAggregator() {
             const areaOf = (want) => { if (!want) return null; const A = 5 * ppy, on = new Set();
               for (let i = 0; i < P.shots.length; i += 6) if (P.shots[i + 5] === want) on.add(`${Math.floor(P.shots[i] / A)}|${Math.floor(P.shots[i + 1] / A)}`);
               return (x, y) => { const cx = Math.floor(x / A), cy = Math.floor(y / A); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (on.has(`${cx + dx}|${cy + dy}`)) return true; return false; }; };
+            // (update 974) and not back where shot k is played from: a shot farther from the pin than the middle of shot k's
+            // starting spots (on Shot 1, farther than 85% of the usual tee distance) is a re-tee or a drop, not where shot k
+            // finished (a par 4's Shot 2 had a red patch back in the drive zone, from shots after a ball lost off the tee)
+            const ydAt = (i) => { const d = P.shots[i + 3], L = P.shots[i + 2]; return d >= 0 ? (L === 4 ? d / 3 : d) : pinX != null ? Math.hypot(P.shots[i] - pinX, P.shots[i + 1] - pinY) / ppy : null; };
+            const backOf = (k) => { const ds = []; for (let i = 0; i < P.shots.length; i += 6) if (P.shots[i + 5] === k) { const y = ydAt(i); if (y != null) ds.push(y); } if (ds.length < 5) return Infinity; ds.sort((a, b) => a - b); const m = ds[Math.floor(ds.length / 2)]; return k === 1 ? 0.85 * m : m; };
             const zoneRows = (want) => {
-              const cells = new Map(), inArea = areaOf(want);
+              const cells = new Map(), inArea = areaOf(want), back = want ? backOf(want - 1) : Infinity;
               for (let i = 0; i < P.shots.length; i += 6) {
-                if (want && (!(P.shots[i + 5] >= 2) || !inArea(P.shots[i], P.shots[i + 1]))) continue;
+                if (want && (!(P.shots[i + 5] >= 2) || !inArea(P.shots[i], P.shots[i + 1]) || (ydAt(i) ?? 0) > back)) continue;
                 const x = P.shots[i], y = P.shots[i + 1], L = P.shots[i + 2], d = P.shots[i + 3], v = P.shots[i + 4];
                 const yd = d < 0 ? (pinX != null ? Math.hypot(x - pinX, y - pinY) / ppy : 50) : L === 4 ? d / 3 : d;
                 const band = yd < 15 ? 2 : yd < 40 ? 3 : yd < 90 ? 5 : yd < 170 ? 8 : 12, size = band * ppy;

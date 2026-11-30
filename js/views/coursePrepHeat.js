@@ -415,7 +415,10 @@ export async function drawHeat(ctx, course) {
     // as the map is: on a par 5's Shot 1, a circle 99 yds out held third shots scored "as if you got here in 1 shot"
     const ppy = ppyOf(n, list), A = 5 * (ppy || 3), on = new Set(); if (k) for (const q of list) if (ids.has(q.pid) && q.st === k + 1) on.add(`${Math.floor(q.x / A)}|${Math.floor(q.y / A)}`);
     const inArea = (q) => { const cx = Math.floor(q.x / A), cy = Math.floor(q.y / A); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (on.has(`${cx + dx}|${cy + dy}`)) return true; return false; };
-    const pool = !k ? list.filter((q) => ids.has(q.pid) && q.v != null) : list.filter((q) => ids.has(q.pid) && q.v != null && q.st >= 2 && inArea(q)).map((q) => ({ ...q, s: q.s == null ? null : q.s - q.st + k + 1, o: q }));
+    // (update 974) and not back where shot k is played from (as the map: re-tees and drops left out)
+    const yq = (q) => ydOf(q) ?? (q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null);
+    const back = (() => { if (!k) return Infinity; const ds = list.filter((q) => ids.has(q.pid) && q.st === k).map(yq).filter((y) => y != null).sort((a, b) => a - b); if (ds.length < 5) return Infinity; const m = ds[Math.floor(ds.length / 2)]; return k === 1 ? 0.85 * m : m; })();
+    const pool = !k ? list.filter((q) => ids.has(q.pid) && q.v != null) : list.filter((q) => ids.has(q.pid) && q.v != null && q.st >= 2 && inArea(q) && (yq(q) ?? 0) <= back).map((q) => ({ ...q, s: q.s == null ? null : q.s - q.st + k + 1, o: q }));
     return { pool, ppy };
   };
   function drawSpot() {
