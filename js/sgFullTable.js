@@ -5,6 +5,7 @@ import { CATEGORIES, LEVELS, PLAN_ADDED, applyFilters, distLead, drillFor, el, f
 import { formN } from "./defs.js"; // (update 814: the shared form window)
 
 // each row's value for a set of rounds: Map key → value
+const zeroLogged = new Set(); // (update 966)
 export function rowVals(S, rounds, cat) {
   const memo = S.rowMemo.get(rounds)?.get(cat);
   if (memo) return memo;
@@ -93,7 +94,10 @@ export function fullStatTable(S, mine, cat, slicedField = [], mode = "table") {
   const ranked = S.rankedField(slicedField).filter((p) => p.key !== S.me?.key);
   const fieldMaps = ranked.map((p) => S.rowVals(p.rounds, cat));
   const avg = (maps, k) => { const v = maps.map((m) => gv(m, k)).filter((x) => x != null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-  const rankOfRow = (k, v, higher) => { if (v == null || higher == null) return null; const vs = fieldMaps.map((m) => gv(m, k)).filter((x) => x != null && Number.isFinite(x)); if (!vs.length) return null; const better = vs.filter((x) => (higher ? x > v + 1e-12 : x < v - 1e-12)).length; return { rank: better + 1, of: vs.length + 1 }; };
+  // (update 966) a row where nearly the whole field is exactly 0.00 has nothing real to rank against (their distances weren't
+  // in the data loaded): every plus came out 1st and every minus last. No rank then, and the Performance log says which
+  const noData = (k, vs) => { if (vs.length < 10 || vs.filter((x) => Math.abs(x) < 1e-9).length < 0.8 * vs.length) return false; if (!zeroLogged.has(k)) { zeroLogged.add(k); import("./perf.js").then((m) => m.bootLog(`ranks: field all 0.00 for ${k} (${vs.length} players), rank left out`)).catch(() => {}); } return true; };
+  const rankOfRow = (k, v, higher) => { if (v == null || higher == null) return null; const vs = fieldMaps.map((m) => gv(m, k)).filter((x) => x != null && Number.isFinite(x)); if (!vs.length || noData(k, vs)) return null; const better = vs.filter((x) => (higher ? x > v + 1e-12 : x < v - 1e-12)).length; return { rank: better + 1, of: vs.length + 1 }; };
   // trend: the last 12 rounds against the 12 before (fewer: half and half, at least 3 each)
   const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   // (update 677) the DP World Tour: by event, the last 5 against the 5 before (each event's rows pooled)
@@ -140,7 +144,7 @@ export function fullStatTable(S, mine, cat, slicedField = [], mode = "table") {
       peak: stretchOn ? S.rowVals(peak.rounds, c) : null, rest: stretchOn ? S.rowVals(rest, c) : null, career: S.me?.rounds?.length ? S.rowVals(S.me.rounds, c) : null });
     return mapsMemo.get(c);
   };
-  const rankIn = (maps, k, v, higher) => { if (v == null || higher == null) return null; const vs = maps.map((m) => gv(m, k)).filter((x) => x != null && Number.isFinite(x)); if (!vs.length) return null; const better = vs.filter((x) => (higher ? x > v + 1e-12 : x < v - 1e-12)).length; return { rank: better + 1, of: vs.length + 1 }; };
+  const rankIn = (maps, k, v, higher) => { if (v == null || higher == null) return null; const vs = maps.map((m) => gv(m, k)).filter((x) => x != null && Number.isFinite(x)); if (!vs.length || noData(k, vs)) return null; const better = vs.filter((x) => (higher ? x > v + 1e-12 : x < v - 1e-12)).length; return { rank: better + 1, of: vs.length + 1 }; };
   const toggleCat = (k) => { const a = new Set(S.st.expCats || []); a.has(k) ? a.delete(k) : a.add(k); S.st.expCats = [...a]; S.draw(); };
   // (update 387) Show Attempts: a percentage with how many of how many, "50% (6/12)"
   const attOn = mode === "table" && !!S.st.showAtt;
