@@ -294,6 +294,9 @@ export async function drawHeat(ctx, course) {
     mount(legend, [el("span", { class: "sh-lg" }, [par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"]), el("span", { class: "muted small" }, `${kOf(st.hole, par) ? `Where shot ${kOf(st.hole, par)} finished. ` : ""}White is par (${par}); full blue ${par >= 5 ? `${par - 1} (eagle)` : `${par - 0.5}`} or better, full red ${par + 0.5} or worse. Blue leans toward ${par >= 5 ? "eagle" : "birdie"}, red toward bogey: the hole score from there${kOf(st.hole, par) ? "" : ", reached in regulation"}. ${Z?.hasN ? "Fainter: fewer shots from there." : ""}`)]);
   }
   const lieList = (z) => { const m = new Map(); for (const r of z.rows) m.set(r.lie || "Any lie", (m.get(r.lie || "Any lie") || 0) + (r.n || 1)); return [...m].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 2).join(" / "); };
+  // (update 752) a Cal tip's lie: a miss is never on the green ("If you miss the green" isn't its lie), so from the rest of
+  // the text ("miss" when it names none). (update 975: here, for the circle tool too)
+  const lieOfTip = (it) => { const t = String(it.t).replace(/miss(?:ing)? (?:it|the green)/gi, ""); if (it.k === "miss" && !/bunker|rough|fairway/i.test(t)) return "miss"; if (it.k === "tee" && /^Aim/.test(t)) return "fairway"; return /bunker/i.test(t) ? "bunker" : /rough/i.test(t) ? "rough" : /fairway/i.test(t) ? "fairway" : /green/i.test(t) ? "green" : null; };
   // tap: the zone under the finger
   cv.addEventListener("click", (e) => {
     if (!Z || !size.w || zm.moved) { zm.moved = false; return; }
@@ -306,8 +309,8 @@ export async function drawHeat(ctx, course) {
       // (update 754) its size in yds: kept on a recounted circle; else from its radius on the map (one the circle tool has).
       // (A circle that wasn't recounted keeps its outline's points there, which were shown as its size.)
       if (hit) { const miss = hit.it.k === "miss";
-        if (typeof hit.c[4] === "number") { st.spotR = hit.c[4]; st.spotOff = new Set(miss ? ["green"] : []); openSpot(hit.c[0], hit.c[1]); return; }
-        rawIndex().then((by) => { const list = by?.get(st.hole)?.shots || [], ppy = ppyOf(st.hole, list) || 3, yd = hit.c[2] / ppy; st.spotR = RAD.reduce((a, b) => (Math.abs(b - yd) < Math.abs(a - yd) ? b : a), RAD[0]); st.spotOff = new Set(miss ? ["green"] : []); openSpot(hit.c[0], hit.c[1]); });
+        if (typeof hit.c[4] === "number") { st.spotR = hit.c[4]; st.spotOff = new Set(miss ? ["green"] : []); st.spotOnly = miss ? lieOfTip(hit.it) : null; openSpot(hit.c[0], hit.c[1]); return; }
+        rawIndex().then((by) => { const list = by?.get(st.hole)?.shots || [], ppy = ppyOf(st.hole, list) || 3, yd = hit.c[2] / ppy; st.spotR = RAD.reduce((a, b) => (Math.abs(b - yd) < Math.abs(a - yd) ? b : a), RAD[0]); st.spotOff = new Set(miss ? ["green"] : []); st.spotOnly = miss ? lieOfTip(hit.it) : null; openSpot(hit.c[0], hit.c[1]); });
         return; } }
     if (meta.rawChunks) { openSpot(x, y); return; } // (update 500)
     const z = zoneAt(Z.zones, x, y, ov);
@@ -461,6 +464,9 @@ export async function drawHeat(ctx, course) {
     const avg = (l) => (l.length ? l.reduce((t, q) => t + q.v, 0) / l.length : null);
     const a = avg(inside), fmt = (v, n) => (n === 1 || Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2));
     spot.par0 = a != null ? Math.round(a) : null; // (the dots: their own strokes to hole out against the circle's usual)
+    // (update 975) a Cal miss circle that names a lie ("miss left in the rough"): only that lie picked, as its numbers are
+    // (tap a row for the others); one that names none ("miss long") keeps the green left out
+    if (st.spotOnly) { if (st.spotOnly !== "miss" && inside.some((q) => q.lie === st.spotOnly)) st.spotOff = new Set([...new Set(inside.map((q) => q.lie))].filter((l) => l !== st.spotOnly)); st.spotOnly = null; }
     drawSpot();
     const xb = el("button", { type: "button", class: "sh-pop-x", "aria-label": "Close" }, "\u2715"); xb.addEventListener("click", () => { pop.hidden = true; hideDot(); });
     const i = RAD.indexOf(st.spotR), less = el("button", { type: "button", class: "sh-zb sh-rad-b", "aria-label": "Smaller circle", disabled: i <= 0 }, "\u2212"), more = el("button", { type: "button", class: "sh-zb sh-rad-b", "aria-label": "Bigger circle", disabled: i >= RAD.length - 1 }, "+");
@@ -731,7 +737,6 @@ export async function drawHeat(ctx, course) {
     const by = await rawIndex(); if (!by) return null;
     const list = by.get(n)?.shots || [], ids = new Set(pinNow?.merged || [st.pin[n]]), ppyT = ppyOf(n, list);
     // (update 752) a miss is never on the green ("If you miss the green" isn't its lie): its lie from the rest of the text
-    const lieOfTip = (it) => { const t = String(it.t).replace(/miss(?:ing)? (?:it|the green)/gi, ""); if (it.k === "miss" && !/bunker|rough|fairway/i.test(t)) return "miss"; if (it.k === "tee" && /^Aim/.test(t)) return "fairway"; return /bunker/i.test(t) ? "bunker" : /rough/i.test(t) ? "rough" : /fairway/i.test(t) ? "fairway" : /green/i.test(t) ? "green" : null; };
     const nTxt = (m) => `${m < 15 ? "only " : ""}${m} sample${m === 1 ? "" : "s"}`;
     const items = read.r.items.map((it) => {
       // (update 738) a miss with no lie named ("miss long"): every shot in its circle that missed the green
