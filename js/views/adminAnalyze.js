@@ -376,7 +376,7 @@ export async function render(main, { flash, routeId }) {
     if (players?.length) { keepFew(detailCache, 1); detailCache.set(dk, { players, tour: got ?? null, partial: !!partial || got != null, years: years || [] }); for (const k of [...preparedCache.keys()]) if (k.startsWith("lite|")) preparedCache.delete(k); }
     // (update 566) in the start-up log: the detail in, and the page redrawn with it (with the memory used, where the browser says)
     const mem = () => (performance?.memory ? ` \u00b7 ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB` : "");
-    import("../perf.js").then((m) => m.bootLog(`stats: detail in (${players?.length || 0} players), redrawing${mem()}`)).catch(() => {});
+    import("../perf.js").then((m) => m.bootLog(`stats: detail in (${players?.length || 0} players${players?.length ? "" : `; why: ${why || "unknown"}${reason ? ` (${reason})` : ""}`}), redrawing${mem()}`)).catch(() => {});
     if (quiet) return;
     // (update 569) put in place on the dashboard on screen; only with nothing usable (a reason to show) is the page redrawn
     if (source === "tour" && fileId === ds.id) { if (players?.length && dash) await applyDetail(ds, dk, tour, wantYears); else await Promise.resolve(refresh()).catch(() => {}); }

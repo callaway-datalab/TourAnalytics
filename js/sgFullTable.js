@@ -5,7 +5,7 @@ import { CATEGORIES, LEVELS, PLAN_ADDED, applyFilters, distLead, drillFor, el, f
 import { formN } from "./defs.js"; // (update 814: the shared form window)
 
 // each row's value for a set of rounds: Map key → value
-const zeroLogged = new Set(); // (update 966)
+const zeroLogged = new Set(), distMemo = new WeakMap(); // (update 966; 968)
 export function rowVals(S, rounds, cat) {
   const memo = S.rowMemo.get(rounds)?.get(cat);
   if (memo) return memo;
@@ -47,11 +47,15 @@ export function fullStatTable(S, mine, cat, slicedField = [], mode = "table") {
   // "Other distances" holds the rest (bands with under 3 attempts, and shots with no distance), so the distance rows
   // sum to SG per round, for the player, the one they're compared with, and the difference between them
   const OTHER = "d:__other";
+  const hasDist = (m) => { let h = distMemo.get(m); if (h === undefined) { h = false; for (const k0 of m.keys()) if (k0.startsWith("d:")) { h = true; break; } distMemo.set(m, h); } return h; };
   const gv = (m, k) => {
     if (!m) return undefined;
     if (k === OTHER) { if (!m.has("sg")) return undefined; return m.get("sg") - dists.reduce((t, d) => t + (m.get(`d:${d}`) || 0), 0); }
     const v = m.get(k);
-    if (v == null && (k.startsWith("d:") ? m.has("sg") : k.startsWith("c:") ? m.has("c:TOTAL") : false)) return 0;
+    // (update 968) a distance with no shots counts as 0.00 only for a player whose rounds have distances at all: a player with
+    // none (the field's lie / distance detail not loaded) has no value there, and isn't ranked on it (it had made every
+    // distance rank 1st or last: everyone else at 0.00)
+    if (v == null && (k.startsWith("d:") ? m.has("sg") && hasDist(m) : k.startsWith("c:") ? m.has("c:TOTAL") : false)) return 0;
     return v;
   };
   // (update 365) the Diff column (kept less cut): a background that's brighter the bigger the difference, white text.
@@ -100,7 +104,7 @@ export function fullStatTable(S, mine, cat, slicedField = [], mode = "table") {
       // (update 968) what the field has, to find where the zeros come from: players with any distance shots, and one player's sample
       let withD = 0, sample = ""; try { for (const p of ranked) { let hit = null; for (const rd of p.rounds) { for (const x of rd.shots || []) if (x.dist) { hit = x; break; } if (hit) break; } if (hit) { withD++; if (!sample) { const xs = []; for (const rd of p.rounds.slice(-3)) for (const x of rd.shots || []) if (x.dist && xs.length < 4) xs.push(`${x.cat}/${x.dist}: sg ${x.sg}, w ${x.w}`); sample = `${p.label || p.key}, ${p.rounds.length} rounds${p.summaryOnly ? " (summary)" : ""}: ${xs.join("; ")}`; } } } } catch (e) { sample = `(couldn't read: ${e.message})`; }
       import("./perf.js").then((m) => m.bootLog(`ranks: field all 0.00 for ${k} (${vs.length} players), rank left out. Players with distance shots: ${withD} of ${ranked.length}. Sample: ${sample || "none"}`)).catch(() => {}); } return true; };
-  const rankOfRow = (k, v, higher) => { if (v == null || higher == null) return null; const vs = fieldMaps.map((m) => gv(m, k)).filter((x) => x != null && Number.isFinite(x)); if (!vs.length || noData(k, vs)) return null; const better = vs.filter((x) => (higher ? x > v + 1e-12 : x < v - 1e-12)).length; return { rank: better + 1, of: vs.length + 1 }; };
+  const rankOfRow = (k, v, higher) => { if (v == null || higher == null) return null; const vs = fieldMaps.map((m) => gv(m, k)).filter((x) => x != null && Number.isFinite(x)); if (vs.length < 10 || noData(k, vs)) return null; /* (update 968: 10 or more to rank against) */ const better = vs.filter((x) => (higher ? x > v + 1e-12 : x < v - 1e-12)).length; return { rank: better + 1, of: vs.length + 1 }; };
   // trend: the last 12 rounds against the 12 before (fewer: half and half, at least 3 each)
   const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   // (update 677) the DP World Tour: by event, the last 5 against the 5 before (each event's rows pooled)
@@ -147,7 +151,7 @@ export function fullStatTable(S, mine, cat, slicedField = [], mode = "table") {
       peak: stretchOn ? S.rowVals(peak.rounds, c) : null, rest: stretchOn ? S.rowVals(rest, c) : null, career: S.me?.rounds?.length ? S.rowVals(S.me.rounds, c) : null });
     return mapsMemo.get(c);
   };
-  const rankIn = (maps, k, v, higher) => { if (v == null || higher == null) return null; const vs = maps.map((m) => gv(m, k)).filter((x) => x != null && Number.isFinite(x)); if (!vs.length || noData(k, vs)) return null; const better = vs.filter((x) => (higher ? x > v + 1e-12 : x < v - 1e-12)).length; return { rank: better + 1, of: vs.length + 1 }; };
+  const rankIn = (maps, k, v, higher) => { if (v == null || higher == null) return null; const vs = maps.map((m) => gv(m, k)).filter((x) => x != null && Number.isFinite(x)); if (vs.length < 10 || noData(k, vs)) return null; const better = vs.filter((x) => (higher ? x > v + 1e-12 : x < v - 1e-12)).length; return { rank: better + 1, of: vs.length + 1 }; };
   const toggleCat = (k) => { const a = new Set(S.st.expCats || []); a.has(k) ? a.delete(k) : a.add(k); S.st.expCats = [...a]; S.draw(); };
   // (update 387) Show Attempts: a percentage with how many of how many, "50% (6/12)"
   const attOn = mode === "table" && !!S.st.showAtt;
