@@ -334,7 +334,10 @@ export async function uploadHeatImages(file, onStatus = () => {}) {
     // (update 486) a folder goes to the map with exactly that courseNum (each event keeps its own images), else one that has it
     // (update 487) first the map made for that courseNum (its id, c{courseNum}, which no upload ever relabels), then one with
     // exactly that courseNum
-    const old = (cn != null ? existing.find((c) => c.id === `c${heatId(cn)}`) || existing.find((c) => String(c.courseNum ?? "") === cn) : null) || (!isNum ? existing.find((c) => sameCourse(c.name, name)) : null);
+    // (update 977) a map with shots for that courseNum (its courseNum, or one of its courseNums) first: images went to a new,
+    // empty "Course 12" when the course's shots were in a map of another id
+    const hasNum = (c) => String(c.courseNum ?? "") === cn || (c.courseNums || []).map(String).includes(cn), hasData = (c) => !!(c.dataChunks || c.rawChunks);
+    const old = (cn != null ? existing.find((c) => hasData(c) && String(c.courseNum ?? "") === cn) || existing.find((c) => hasData(c) && hasNum(c)) || existing.find((c) => c.id === `c${heatId(cn)}`) || existing.find(hasNum) : null) || (!isNum ? existing.find((c) => sameCourse(c.name, name)) : null);
     const id = old?.id || (cn != null ? `c${heatId(cn)}` : heatId(name));
     const holes = { ...(old?.holes || {}) };
     const nums = Object.keys(byCourse[name]).map(Number).sort((a, b) => a - b);
@@ -362,6 +365,28 @@ export async function uploadHeatImages(file, onStatus = () => {}) {
   }
   listCache = null;
   return Object.assign(shown, { rebuild, cornerNote });
+}
+
+/**
+ * (update 977) Admin: an "images only" map's hole images (and corners) moved onto the map with that course's shots, and the
+ * empty one deleted. The map is marked for rebuilding (its shots put on the images by the corners).
+ */
+export async function attachImages(fromId, toId, onStatus = () => {}) {
+  const all = await listHeatCourses(true), from = all.find((c) => c.id === fromId), to = all.find((c) => c.id === toId);
+  if (!from || !to) throw new Error("One of those courses isn\u2019t there any more.");
+  const holes = { ...(to.holes || {}) }, nums = Object.keys(from.holes || {}).map(Number).sort((a, b) => a - b);
+  for (const [k, h] of nums.entries()) {
+    onStatus(`Moving hole ${h} (${k + 1} of ${nums.length})\u2026`);
+    const H = from.holes[h], str = await readChunks(fromId, `h${h}`, H.chunks || 0);
+    if (!str) continue;
+    const chunks = await writeChunks(toId, `h${h}`, str, holes[h]?.chunks || 0);
+    holes[h] = { ...H, chunks };
+  }
+  await setDoc(doc(db, "courseHeat", toId), { holes, imgAt: serverTimestamp(), ...(to.rawChunks ? { needsBuild: true } : {}) }, { merge: true });
+  onStatus("Removing the empty one\u2026");
+  await deleteHeatCourse(fromId);
+  listCache = null;
+  return to;
 }
 
 /* ------------------------------------------------ the zones ------------------------------------------------ */

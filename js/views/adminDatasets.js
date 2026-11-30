@@ -188,9 +188,21 @@ function heatPanel(flash) {
         const del = el("button", { class: "link danger", type: "button" }, "Delete");
         del.addEventListener("click", async () => { if (!confirmAction(`Delete the Strategy Maps for ${c.name}? Its images and zones go.`)) return; del.disabled = true; try { await deleteHeatCourse(c.id); flash(`Deleted ${c.name}.`, "ok"); drawList(); } catch (err) { console.error(err); flash("Couldn’t delete that.", "error"); del.disabled = false; } });
         const nImg = Object.keys(c.holes || {}).length;
+        // (update 977) images only: the map with that course's shots (same courseNum), and a button to move the images onto it
+        const imgOnly = !c.dataChunks && !c.rawChunks, cn0 = String(c.courseNum ?? "");
+        const target = imgOnly && cn0 ? cs.find((o) => o !== c && (o.dataChunks || o.rawChunks) && (String(o.courseNum ?? "") === cn0 || (o.courseNums || []).map(String).includes(cn0))) : null;
+        const attach = target ? el("button", { class: "link", type: "button", title: `Move these hole images onto ${target.name} (it has the shots for #${cn0}) and remove this empty row` }, `Attach to ${target.name}`) : null;
+        attach?.addEventListener("click", async () => {
+          attach.disabled = true;
+          try { const { attachImages } = await import("../courseHeat.js"); await attachImages(c.id, target.id, (t) => { attach.textContent = t; });
+            const meta = (await listHeatCourses(true)).find((x) => x.id === target.id);
+            if (meta?.rawChunks) await R.buildCourse(meta, (t) => { attach.textContent = t; });
+            flash(`Images moved onto ${target.name}${meta?.rawChunks ? " and its maps rebuilt" : ""}.`, "ok"); drawList(); }
+          catch (err) { console.error(err); flash(err?.message || "Couldn\u2019t move the images.", "error"); attach.disabled = false; attach.textContent = `Attach to ${target.name}`; }
+        });
         const when = [c.dataAt, c.imgAt].map((t) => t?.toMillis?.() ?? 0).reduce((a, b) => Math.max(a, b), 0);
-        return el("tr", {}, [el("td", {}, [el("strong", {}, c.name), " ", el("span", { class: "py-tag", title: c.shotLevel ? "Shot by shot: hole history and each player\u2019s past shots" : !c.dataChunks && !c.rawChunks ? "Hole images saved, but no shots with this courseNum have been uploaded: upload the scoring file (its courseNum column must match the folder name)" : "Zones (no hole history or past shots)" }, c.shotLevel ? `Shots \u00b7 ${Object.keys(c.players || {}).length} players` : !c.dataChunks && !c.rawChunks ? "Images only: no shots yet" /* (update 976) */ : "Zones"), R.needsBuild(c) ? el("span", { class: "py-tag warn" }, c.dataChunks ? "Needs rebuild" : "Not built yet") : null, c.courseNum ? el("span", { class: "muted small" }, ` #${[c.courseNum, ...(c.courseNums || []).filter((n) => String(n) !== String(c.courseNum))].join(", #")}`) : null]), el("td", { class: "num" }, nImg ? String(nImg) : "—"), el("td", { class: "num" }, c.zones ? num(c.zones) : "—"),
-          el("td", {}, when ? formatWhen(new Date(when)) : "—"), el("td", { class: "actions" }, del)]);
+        return el("tr", {}, [el("td", {}, [el("strong", {}, c.name), " ", el("span", { class: "py-tag", title: c.shotLevel ? "Shot by shot: hole history and each player\u2019s past shots" : imgOnly ? (target ? `Hole images saved on their own: ${target.name} has the shots for #${cn0}. Press Attach to put them together.` : `Hole images saved, but no course with shots has #${cn0 || "?"}: the scoring file\u2019s courseNum must match the folder name`) : "Zones (no hole history or past shots)" }, c.shotLevel ? `Shots \u00b7 ${Object.keys(c.players || {}).length} players` : imgOnly ? (target ? "Images only: shots are on another row" : "Images only: no shots yet") /* (update 976; 977) */ : "Zones"), R.needsBuild(c) ? el("span", { class: "py-tag warn" }, c.dataChunks ? "Needs rebuild" : "Not built yet") : null, c.courseNum ? el("span", { class: "muted small" }, ` #${[c.courseNum, ...(c.courseNums || []).filter((n) => String(n) !== String(c.courseNum))].join(", #")}`) : null]), el("td", { class: "num" }, nImg ? String(nImg) : "—"), el("td", { class: "num" }, c.zones ? num(c.zones) : "—"),
+          el("td", {}, when ? formatWhen(new Date(when)) : "—"), el("td", { class: "actions" }, [attach, attach ? " " : null, del])]);
       })),
     ])));
   };
