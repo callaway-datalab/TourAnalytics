@@ -315,7 +315,9 @@ export async function render(main, { flash, routeId }) {
     const note = !ranked ? "The rankings for this file haven\u2019t been built yet: use Rebuild rankings on Upload Data (it runs in the cloud). Here you can still pick a player to see their own numbers."
       : why === undefined || why === null ? (detailHere() ? "Loading lie and distance detail\u2026" : "")
       : why === "paused" ? "Lie and distance ranks are paused: this month\u2019s budget was reached."
-      : why === "none" || why === "stale" ? "Lie and distance ranks appear once the rankings are rebuilt (Upload Data \u2192 Rebuild rankings)."
+      // (update 969) which of the two, and where to look
+      : why === "stale" ? "The lie and distance detail is older than this file (it was uploaded again after the last rebuild): press Rebuild rankings on Upload Data and wait for \u201cdetail saved\u201d."
+      : why === "none" ? "No lie and distance detail is saved for this file. On Upload Data, the latest Rebuild rankings line says why (it should end \u201cdetail saved\u201d)."
       : why === "phone" || String(why).startsWith("phone:") ? (() => { // (update 537; 541: which reason)
         const r = String(why).slice(6);
         if (r === "notSplit") return "On a phone, lie and distance ranks need the rankings split by tour: redeploy the data-import function (update 538), then press Rebuild rankings on Upload Data. Until then this ranks by category.";
