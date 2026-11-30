@@ -284,12 +284,14 @@ export function cornerFit(c, w, h) {
 }
 /** The zip's files → { course name: { hole: { img, json } } } (folders, or a zip per course). (update 971: and each hole's corners json) */
 export async function imagesByCourse(entries) {
-  const skip = (n) => /(^|\/)(__MACOSX|\.)/.test(n);
+  // (update 973) p_hole01.jpg: the portrait copy of a hole (the site turns the landscape one itself on a phone), so not used
+  const skip = (n) => /(^|\/)(__MACOSX|\.)/.test(n) || /^p[_-]/i.test(n.split("/").pop());
   const out = {};
   // (update 458) a hole: the image's own name (1.png, Hole 1.png) with its course the folder it's in, or a folder named for
   // the hole (1/Hole.png) with the course the folder above. The course folder: a course number or a course name.
   const place = (name, prefix = null) => {
-    const parts = name.split("/"), file = parts.at(-1).replace(IMG, "").replace(JSN, "");
+    // (update 973) a folder of its own for the holes inside the course's (23/holes/hole01.jpg): the course is the one above
+    const parts = name.split("/").filter((s, i, a) => i === a.length - 1 || !/^(holes?|hole[ _-]?images?|images?|imgs?|pics?|photos?|jpgs?|pngs?)$/i.test(s)), file = parts.at(-1).replace(IMG, "").replace(JSN, "");
     const m = file.match(/(\d{1,2})(?!.*\d)/);
     let hole = null, course = null;
     if (m && +m[1] >= 1 && +m[1] <= 18 && (parts.length >= 2 || prefix)) { hole = +m[1]; course = parts.length >= 2 ? parts.at(-2) : prefix; }
