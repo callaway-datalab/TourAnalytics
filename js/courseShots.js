@@ -13,7 +13,7 @@
  */
 import { doc, setDoc } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
-import { listHeatCourses, writeChunks, readChunks, heatId, resetHeatList, lieName } from "./courseHeat.js";
+import { listHeatCourses, writeChunksZ, readChunks, heatId, resetHeatList, lieName } from "./courseHeat.js";
 import { sameCourse } from "./sg.js";
 import { clientKey } from "./data.js";
 import { strategyOf, goOf } from "./strategy.js"; // (update 588; 595: going for it or laying up, one rule)
@@ -23,7 +23,8 @@ const COLS = { year: ["year", "season"], courseNum: ["coursenum", "coursenumber"
   round: ["round", "rnd", "roundno"], hole: ["hole"], par: ["par", "holepar"], pin: ["pinid", "pin", "pinlocation"], lie: ["lie", "fromlocation"], strokes: ["strokes", "stroke", "shotnum", "shotnumber"],
   shotFor: ["shotfor"], holeOut: ["holeout"], x: ["x"], y: ["y"], v: ["scoringavg", "strokestoholeout"], pinX: ["pinx"], pinY: ["piny"], dist: ["distance", "dist"], event: ["tournament", "tournamentname", "event", "eventname"],
   skill: ["distance_range", "distancerange", "skill", "shotskill"],
-  trueDist: ["true_distance", "truedistance"] }; // (update 526: the distance shown on a past shot) // (update 512: the file's distance_range (its skill) for each shot, for the skills against the Top 10)
+  trueDist: ["true_distance", "truedistance"],
+  xPix: ["x_pix", "xpix"], yPix: ["y_pix", "ypix"], pinXPix: ["pin_x_pix", "pinxpix"], pinYPix: ["pin_y_pix", "pinypix"] }; // (update 979: pixels on the hole image, used where a hole has no corners json) // (update 526: the distance shown on a past shot) // (update 512: the file's distance_range (its skill) for each shot, for the skills against the Top 10)
 export function shotColumns(header) {
   const h = header.map(norm), ix = {};
   for (const [k, names] of Object.entries(COLS)) { const i = names.map((n) => h.indexOf(norm(n))).find((x) => x >= 0); if (i != null && i >= 0) ix[k] = i; }
@@ -591,18 +592,20 @@ export async function uploadShotCourses(list, onStatus = () => {}, { into = null
     // (update 487) first the map made for that courseNum (its id, c{courseNum}, which no upload ever relabels)
     // (update 496) a rebuild goes into the map its raw shots are kept in
     const { old, id } = into ? { old: existing.find((x) => x.id === into) || null, id: into } : mapIdFor(bn, c.name, existing);
-    const json = JSON.stringify(c.data), chunks = await writeChunks(id, "data", json, old?.dataChunks || 0);
+    const json = JSON.stringify(c.data), { n: chunks, bytes: dataZ } = await writeChunksZ(id, "data", json, old?.dataChunks || 0); // (update 985: gzipped)
+    let playersBytes = 0;
     const players = {};
     let k = 0;
     for (const [key, p] of c.players) {
       if (++k % 25 === 0) onStatus(`Saving ${c.name}: players ${k} of ${c.players.size}…`);
       const pj = JSON.stringify(p), safe = key.replace(/[^A-Za-z0-9_%-]/g, "_");
-      players[key] = { c: await writeChunks(id, `p_${safe}`, pj, old?.players?.[key]?.c || 0), n: p.trails.length, f: safe };
+      const w = await writeChunksZ(id, `p_${safe}`, pj, old?.players?.[key]?.c || 0); playersBytes += w.bytes;
+      players[key] = { c: w.n, n: p.trails.length, f: safe };
     }
     const holesN = Object.keys(c.data.holes).map(Number), n = Math.max(0, ...holesN);
     const par = Array.from({ length: n }, (_, i) => c.data.holes[i + 1]?.par || old?.par?.[i] || null), yards = Array.from({ length: n }, (_, i) => c.data.holes[i + 1]?.yards || old?.yards?.[i] || null);
     const zones = Object.values(c.data.holes).reduce((t, h) => t + Object.values(h.pins).reduce((u, p) => u + p.rows.length, 0), 0);
-    await setDoc(doc(db, "courseHeat", id), { name: c.name, ...(bn ? { courseNum: bn } : {}), courseNums: nums, events: c.events || [], attempts: c.data.insights?.attempts || {}, ...(c.data.insights?.fit ? { fit: c.data.insights.fit } : {}), /* (update 862: Course Fit's summary) */ /* (update 488: for the attempt distribution against every course) */ par, yards, dataChunks: chunks, dataBytes: json.length, dataAt: new Date(), zones, players, years: c.years, shotLevel: true,
+    await setDoc(doc(db, "courseHeat", id), { name: c.name, ...(bn ? { courseNum: bn } : {}), courseNums: nums, events: c.events || [], attempts: c.data.insights?.attempts || {}, ...(c.data.insights?.fit ? { fit: c.data.insights.fit } : {}), /* (update 862: Course Fit's summary) */ /* (update 488: for the attempt distribution against every course) */ par, yards, dataChunks: chunks, dataBytes: dataZ, playersBytes, dataAt: new Date(), zones, players, years: c.years, shotLevel: true,
       // (update 561) every pin's name from where it sits on the green (the course's own names, typed by hand, still come first)
       pinAuto: Object.fromEntries(Object.entries(c.data.insights?.holes || {}).flatMap(([h, X]) => Object.entries(X.pinAuto || {}).map(([pid, nm]) => [`${h}|${pid}`, nm]))) }, { merge: true });
   }

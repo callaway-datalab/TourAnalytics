@@ -11,7 +11,7 @@
  * Stored in Firestore like the reports (Cloud Storage would need billing): courseHeat/{id} (the course: holes, pars, image
  * sizes, chunk counts) and courseHeat/{id}/chunks/{file_i} (the data as JSON, each image as webp, in pieces).
  */
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp, Bytes } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
 
 import { courseKey, sameCourse } from "./sg.js";
@@ -35,9 +35,28 @@ export async function writeChunks(id, prefix, str, oldCount = 0) {
   for (let i = parts.length; i < oldCount; i++) await deleteDoc(doc(db, "courseHeat", id, "chunks", `${prefix}_${i}`)).catch(() => {});
   return parts.length;
 }
+/**
+ * (update 985) The built maps (a course's zones and Cal's strategy, each player's past shots) saved gzipped: they were plain
+ * text and a rebuild of every course took hundreds of MB. Returns { n: chunks, bytes }. readChunks reads either kind.
+ */
+const CHZ = 900000; // bytes a chunk
+const streamBytes = async (u8, tr) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(tr)).arrayBuffer());
+export async function writeChunksZ(id, prefix, str, oldCount = 0) {
+  const z = await streamBytes(new TextEncoder().encode(str), new CompressionStream("gzip"));
+  const n = Math.max(1, Math.ceil(z.length / CHZ));
+  for (let i = 0; i < n; i++) await setDoc(doc(db, "courseHeat", id, "chunks", `${prefix}_${i}`), { z: Bytes.fromUint8Array(z.subarray(i * CHZ, (i + 1) * CHZ)) });
+  for (let i = n; i < oldCount; i++) await deleteDoc(doc(db, "courseHeat", id, "chunks", `${prefix}_${i}`)).catch(() => {});
+  return { n, bytes: z.length };
+}
 export async function readChunks(id, prefix, n) {
   const snaps = await Promise.all(Array.from({ length: n }, (_, i) => getDoc(doc(db, "courseHeat", id, "chunks", `${prefix}_${i}`))));
-  return snaps.map((s) => (s.exists() ? s.data().data : "")).join("");
+  const ds = snaps.map((s) => (s.exists() ? s.data() : null));
+  if (ds.some((d) => d?.z != null)) { // (update 985: gzipped)
+    const parts = ds.map((d) => (d?.z?.toUint8Array ? d.z.toUint8Array() : d?.z instanceof Uint8Array ? d.z : new Uint8Array(0))), all = new Uint8Array(parts.reduce((t, p) => t + p.length, 0));
+    let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    return new TextDecoder().decode(await streamBytes(all, new DecompressionStream("gzip")));
+  }
+  return ds.map((d) => d?.data || "").join("");
 }
 const dataMemo = new Map(), imgMemo = new Map();
 import("./memory.js").then((m) => m.onFree("maps", "course maps", () => { dataMemo.clear(); imgMemo.clear(); lieMapMemo.clear(); })).catch(() => {}); // (update 556)
@@ -224,8 +243,8 @@ export async function uploadHeatScoring(rows, onStatus = () => {}) {
     const n = Math.max(holes.at(-1) || 0, Object.keys(old?.holes || {}).length);
     const par = Array.from({ length: n }, (_, k) => data.holes[k + 1]?.par || old?.par?.[k] || null);
     const yards = Array.from({ length: n }, (_, k) => data.holes[k + 1]?.yards || old?.yards?.[k] || null);
-    const json = JSON.stringify(data), chunks = await writeChunks(id, "data", json, old?.dataChunks || 0);
-    await setDoc(doc(db, "courseHeat", id), { name, ...(cn != null ? { courseNum: String(cn) } : {}), par, yards, dataChunks: chunks, dataBytes: json.length, /* (update 460: for Storage on Users) */ dataAt: serverTimestamp(), zones: Object.values(data.holes).reduce((t, h) => t + Object.values(h.pins).reduce((u, p) => u + p.rows.length, 0), 0) }, { merge: true });
+    const json = JSON.stringify(data), { n: chunks, bytes: zBytes } = await writeChunksZ(id, "data", json, old?.dataChunks || 0); // (update 985: gzipped)
+    await setDoc(doc(db, "courseHeat", id), { name, ...(cn != null ? { courseNum: String(cn) } : {}), par, yards, dataChunks: chunks, dataBytes: zBytes, /* (update 460: for Storage on Users) */ dataAt: serverTimestamp(), zones: Object.values(data.holes).reduce((t, h) => t + Object.values(h.pins).reduce((u, p) => u + p.rows.length, 0), 0) }, { merge: true });
   }
   listCache = null;
   return names;
