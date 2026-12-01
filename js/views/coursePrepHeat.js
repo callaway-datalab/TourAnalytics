@@ -73,7 +73,10 @@ export async function drawHeat(ctx, course) {
   const trKey = el("div", { class: "sh-legend sh-tr-key", hidden: true }); // (the past shots' colours)
   const dot = el("i", { class: "sh-dot", hidden: true, "aria-hidden": "true" });
   const zIn = el("button", { type: "button", class: "sh-zb", "aria-label": "Zoom in" }, "+"), zOut = el("button", { type: "button", class: "sh-zb", "aria-label": "Zoom out" }, "\u2212"), zFit = el("button", { type: "button", class: "sh-zb sh-zfit", "aria-label": "Whole hole", hidden: true }, "Fit");
-  const stage = el("div", { class: "sh-stage" }, [zoomBox, dot, pastBtn, el("div", { class: "sh-zbar" }, [zIn, zOut, zFit])]);
+  // (update 986) a hole with no picture (none uploaded, or it wouldn't load): said, not a blank box
+  const imgNote = el("p", { class: "sh-noimg-note", hidden: true });
+  const stage = el("div", { class: "sh-stage" }, [zoomBox, dot, pastBtn, el("div", { class: "sh-zbar" }, [zIn, zOut, zFit]), imgNote]);
+  const sayNoImg = (n, why) => { imgNote.hidden = !why; if (why) imgNote.textContent = why === "none" ? `No image for hole ${n} yet. ${ctx.state?.isAdmin && !effectiveTeam(ctx.state).preview ? `Upload this course\u2019s hole images on Upload Data \u2192 Strategy Maps (a folder named ${meta.courseNum || "with its courseNum"}).` : "It\u2019s on its way."}` : `Hole ${n}\u2019s image couldn\u2019t be loaded. Check your connection and open the hole again.`; };
   const stageWrap = el("div", { class: "sh-stage-wrap" }, [stage, pop]); // (update 501: the popup can sit above or below the map)
   const legend = el("div", { class: "sh-legend" });
   const keys = el("div", { class: "sh-keys" });
@@ -188,9 +191,11 @@ export async function drawHeat(ctx, course) {
         if (st.hole !== n) return;
         stage.classList.remove("loading");
         if (url) img.src = url;
+        sayNoImg(n, url ? null : "failed");
         const nx = holeNums[holeNums.indexOf(n) + 1]; if (nx) heatImage(meta, nx).catch(() => {}); // (the next one, ready)
       }
     } else { size = { w: 0, h: 0 }; img.removeAttribute("src"); imgFor = null; setGeom(); base.getContext("2d").clearRect(0, 0, base.width, base.height); }
+    if (!hm) sayNoImg(n, "none"); else if (imgFor === `${meta.id}|${n}` && img.getAttribute("src")) sayNoImg(n, null);
     stage.classList.toggle("noimg", !hm);
     paint();
   }
