@@ -50,8 +50,17 @@ const PHONE_PACKED_MAX = 5 * 1048576; // (a phone: at most this much packed deta
 
 /** { paused, period, cost, budget } — paused when the budget function has switched downloads off. */
 export async function billingState() {
-  try { const s = await getDoc(doc(db, "config", "billing")); return s.exists() ? { paused: s.data().paused === true, ...s.data() } : { paused: false }; }
-  catch { return { paused: false }; }
+  try {
+    const s = await getDoc(doc(db, "config", "billing")); if (!s.exists()) return { paused: false };
+    const d = s.data();
+    // (update 983) a pause from an earlier budget month: lifted (an admin's visit writes it; for anyone else it stays until
+    // then, as the storage rules read the same flag). It used to stay on until Resume was pressed.
+    if (d.paused === true && d.period) {
+      const p = new Date(d.period); if (!isNaN(p)) { const next = new Date(p); next.setUTCMonth(next.getUTCMonth() + 1);
+        if (Date.now() >= next.getTime() + 12 * 3600 * 1000) { try { await setDoc(doc(db, "config", "billing"), { paused: false, resumedPeriod: d.period, resumedAt: serverTimestamp(), autoResumed: true }, { merge: true }); return { ...d, paused: false }; } catch { /* (not an admin) */ } } }
+    }
+    return { ...d, paused: d.paused === true };
+  } catch { return { paused: false }; }
 }
 
 /** Admin: switch downloads back on. (The budget function won't pause again in the same budget month.) */

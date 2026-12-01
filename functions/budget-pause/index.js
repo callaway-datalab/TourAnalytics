@@ -24,10 +24,16 @@ functions.cloudEvent("budgetPause", async (event) => {
   const msg = JSON.parse(Buffer.from(raw, "base64").toString());
   const cost = Number(msg.costAmount), budget = Number(msg.budgetAmount), period = msg.costIntervalStart || null;
   console.log(`Budget "${msg.budgetDisplayName}": ${cost} of ${budget} (${period})`);
-  if (!(budget > 0) || !(cost >= budget)) return; // still under budget
-
   const ref = db.doc("config/billing");
   const cur = (await ref.get()).data() || {};
+  // (update 983) a new budget month under budget: a pause left from last month is lifted (it used to stay until Resume)
+  if (!(budget > 0) || !(cost >= budget)) {
+    if (cur.paused === true && period && cur.period && cur.period !== period) {
+      await ref.set({ paused: false, resumedPeriod: cur.period, resumedAt: FieldValue.serverTimestamp(), autoResumed: true }, { merge: true });
+      console.log("New budget month: downloads switched back on.");
+    }
+    return; // still under budget
+  }
   if (cur.paused === true) return; // already paused
   if (period && cur.resumedPeriod === period) { console.log("Resumed by the admin this month: not pausing again."); return; }
   await ref.set({ paused: true, period, cost, budget, at: FieldValue.serverTimestamp() }, { merge: true });
