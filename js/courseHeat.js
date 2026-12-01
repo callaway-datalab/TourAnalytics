@@ -272,7 +272,7 @@ export async function unzip(buf) {
   }
   return out;
 }
-const IMG = /\.(png|jpe?g|webp)$/i, JSN = /\.json$/i;
+const IMG = /\.(png|jpe?g|webp)$/i, JSN = /\.json$/i, ORIG = /\.orig\.json$/i; // (update 987: ORIG, a shrunk image's original size)
 /**
  * (update 971) A hole image's corners, from the json beside it ({ topLeft: { x, y }, topRight, bottomLeft, bottomRight }, in
  * the shots' own x, y: feet): { tl: [x, y], tr, bl, br }, or null when it isn't that.
@@ -310,14 +310,14 @@ export async function imagesByCourse(entries, zipName = null) { // (update 980: 
   // the hole (1/Hole.png) with the course the folder above. The course folder: a course number or a course name.
   const place = (name, prefix = null) => {
     // (update 973) a folder of its own for the holes inside the course's (23/holes/hole01.jpg): the course is the one above
-    const parts = name.split("/").filter((s, i, a) => i === a.length - 1 || !/^(holes?|hole[ _-]?images?|images?|imgs?|pics?|photos?|jpgs?|pngs?)$/i.test(s)), file = parts.at(-1).replace(IMG, "").replace(JSN, "");
+    const parts = name.split("/").filter((s, i, a) => i === a.length - 1 || !/^(holes?|hole[ _-]?images?|images?|imgs?|pics?|photos?|jpgs?|pngs?)$/i.test(s)), file = parts.at(-1).replace(IMG, "").replace(ORIG, "").replace(JSN, "");
     const m = file.match(/(\d{1,2})(?!.*\d)/);
     let hole = null, course = null;
     if (m && +m[1] >= 1 && +m[1] <= 18 && (parts.length >= 2 || prefix)) { hole = +m[1]; course = parts.length >= 2 ? parts.at(-2) : prefix; }
     else if (parts.length >= 2 && /^\d{1,2}$/.test(parts.at(-2)) && +parts.at(-2) >= 1 && +parts.at(-2) <= 18) { hole = +parts.at(-2); course = parts.length >= 3 ? parts.at(-3) : prefix; }
     return hole && course ? { hole, course: String(course).trim() } : null;
   };
-  const put = (course, hole, x) => { const H = ((out[course] ||= {})[hole] ||= {}); H[JSN.test(x.name) ? "json" : "img"] = x; };
+  const put = (course, hole, x) => { const H = ((out[course] ||= {})[hole] ||= {}); H[ORIG.test(x.name) ? "orig" : JSN.test(x.name) ? "json" : "img"] = x; };
   const ok = (q) => (IMG.test(q.name) || JSN.test(q.name)) && !skip(q.name);
   for (const z of entries.filter((x) => /\.zip$/i.test(x.name) && !skip(x.name))) {
     const course = z.name.split("/").pop().replace(/\.zip$/i, "");
@@ -369,6 +369,12 @@ export async function uploadHeatImages(file, onStatus = () => {}) {
         const img = await toWebp(await E.img.blob());
         const chunks = await writeChunks(id, `h${h}`, img.b64, holes[h]?.chunks || 0);
         holes[h] = { w: img.w, h: img.h, chunks, type: img.type, bytes: img.b64.length, ...(holes[h]?.corners && !E.json ? { corners: holes[h].corners } : {}) };
+      }
+      // (update 987) a shrunk image's original size (its .orig.json): the map works in the original's pixels, so x_pix / y_pix
+      // measured on it land in place (the picture is drawn to that size). Only when the shape is the same.
+      if (E.orig && holes[h]) {
+        try { const o = JSON.parse(await (await E.orig.blob()).text()), W0 = Number(o.originalWidth), H0 = Number(o.originalHeight);
+          if (W0 > 0 && H0 > 0 && Math.abs(W0 / H0 - holes[h].w / holes[h].h) < 0.02 * (holes[h].w / holes[h].h)) holes[h] = { ...holes[h], w: W0, h: H0 }; } catch { /* (not json) */ }
       }
       // (update 971) the image's corners (feet), from the json beside it: the shots are put on the image with them
       if (E.json && holes[h]) {

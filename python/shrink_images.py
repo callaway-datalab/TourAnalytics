@@ -3,12 +3,15 @@ Shrink a course_images folder for upload (update 972).
 
 Every hole image is made at most 2400 pixels wide (the site shrinks anything wider to that anyway) and saved as
 JPEG, quality 85. The corners json files are copied as they are: they still fit, because the whole image is
-scaled (nothing is cropped). The result is zipped, ready for Upload Data > Strategy Maps > Hole images.
+scaled (nothing is cropped). (update 987) A shrunk image also gets <name>.orig.json with its original size, so
+x_pix / y_pix measured on the original still land in the right place. The result is zipped, ready for Upload
+Data > Strategy Maps > Hole images.
 
 Use:  python shrink_images.py "C:\\path\\to\\course_images"
 Makes: course_images_small\\ (next to it) and course_images_small.zip
 Needs: pip install pillow
 """
+import json
 import os
 import shutil
 import sys
@@ -34,6 +37,8 @@ def main(src):
         for f in files:
             p = os.path.join(root, f)
             low = f.lower()
+            if low.endswith(".orig.json"):
+                continue  # (an earlier run's; made again below)
             if low.endswith(".json"):
                 shutil.copy2(p, os.path.join(out_dir, f))
                 n_json += 1
@@ -42,6 +47,9 @@ def main(src):
                 im = Image.open(p)
                 im = im.convert("RGB")  # (JPEG has no transparency)
                 if im.width > MAX_W:
+                    # (update 987) the original size, for the pixels (x_pix, y_pix) measured on it
+                    with open(os.path.join(out_dir, os.path.splitext(f)[0] + ".orig.json"), "w") as fh:
+                        json.dump({"originalWidth": im.width, "originalHeight": im.height}, fh)
                     im = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.LANCZOS)
                 q = os.path.join(out_dir, os.path.splitext(f)[0] + ".jpg")
                 im.save(q, "JPEG", quality=QUALITY, optimize=True)

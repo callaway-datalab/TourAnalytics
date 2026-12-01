@@ -531,7 +531,8 @@ export function shotAggregator() {
             const ydAt = (i) => { const d = P.shots[i + 3], L = P.shots[i + 2]; return d >= 0 ? (L === 4 ? d / 3 : d) : pinX != null ? Math.hypot(P.shots[i] - pinX, P.shots[i + 1] - pinY) / ppy : null; };
             const backOf = (k) => { const ds = []; for (let i = 0; i < P.shots.length; i += 6) if (P.shots[i + 5] === k) { const y = ydAt(i); if (y != null) ds.push(y); } if (ds.length < 5) return Infinity; ds.sort((a, b) => a - b); const m = ds[Math.floor(ds.length / 2)]; return k === 1 ? 0.85 * m : m; };
             const zoneRows = (want) => {
-              const cells = new Map(), inArea = areaOf(want), back = want ? backOf(want - 1) : Infinity;
+              // (update 987) the approach's tab (a par 4's Shot 2, a par 3's Shot 1, a par 5's Shot 3): only within 50 yds of the pin
+              const cells = new Map(), inArea = areaOf(want), back = !want ? Infinity : want - 1 === Math.max(1, (H.par || 4) - 2) ? Math.min(50, backOf(want - 1)) : backOf(want - 1);
               for (let i = 0; i < P.shots.length; i += 6) {
                 if (want && (!(P.shots[i + 5] >= 2) || !inArea(P.shots[i], P.shots[i + 1]) || (ydAt(i) ?? 0) > back)) continue;
                 const x = P.shots[i], y = P.shots[i + 1], L = P.shots[i + 2], d = P.shots[i + 3], v = P.shots[i + 4];
