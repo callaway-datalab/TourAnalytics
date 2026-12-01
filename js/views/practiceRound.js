@@ -212,7 +212,7 @@ async function drawHome(ctx) {
 
   // (update 461) a search box to find a course in the list (in place of Type in a course)
   const add = el("input", { type: "search", class: "pr-course-q", placeholder: "Search courses", "aria-label": "Search courses", autocomplete: "off" });
-  add.addEventListener("input", () => { const q = add.value.trim().toLowerCase(); let shown = 0; for (const b of cards?.querySelectorAll?.(".pr-course") || []) { const on = !q || b.dataset.name.includes(q); b.hidden = !on; if (on) shown++; } noHit.hidden = !q || shown > 0; });
+  add.addEventListener("input", () => applyView()); // (update 981: with the year picked; a search looks in every year)
   const noHit = el("p", { class: "muted small", hidden: true }, "No course by that name.");
   const cards = courses.length ? el("div", { class: "pr-course-grid" }, courses.map((c) => {
     const par = c.par.reduce((a, b) => a + (b || 0), 0), yds = c.yards.reduce((a, b) => a + (Number(b) || 0), 0);
@@ -279,12 +279,65 @@ async function drawHome(ctx) {
       b.querySelector(".pr-course-ev")?.remove();
       { const host = b.querySelector(".prc-body") || b; host.insertBefore(el("span", { class: "muted small pr-course-ev" }, list.join(" \u00b7 ")), host.children[1] || null); } // (update 615: inside the card's text)
       b.dataset.name += ` ${[...evs.keys()].join(" ").toLowerCase()}`; // (the search finds a course by its tournament too)
+      b.__evs = [...evs.keys()]; // (update 981: matched to the schedule)
     }
+    yearsReady(); // (update 981)
   }).catch(() => {});
+  // (update 981) a year picker: the year's courses in the order they're played (the schedule's dates); it starts on the newest
+  // year on the schedule. A search looks in every year. A course is in a year when an event on the schedule that year is
+  // played there, or its shots or your rounds there are from that year.
+  const cardList = [...(cards?.querySelectorAll?.(".pr-course") || [])];
+  const yearSel = el("select", { class: "pr-year-sel", "aria-label": "Year" });
+  let year = null, sched = [], yearsOk = false;
+  const md = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const evNames = (c, b) => [...(c.heat?.events || []).map((e) => e.name), ...(b.__evs || [])].filter(Boolean);
+  const infoOf = (b) => {
+    const c = b.__course, ys = new Set([...(c.heat?.years || []), ...(c.heat?.events || []).flatMap((e) => e.years || []), ...c.rounds.map((r) => String(r.date || "").slice(0, 4))].map(String).filter((y) => /^\d{4}$/.test(y)));
+    const when = new Map(); // year → [start, event name]
+    if (sched.length) { const names = evNames(c, b);
+      for (const e of sched) { const y = e.start.slice(0, 4); if (when.has(y) && when.get(y)[0] <= e.start) continue;
+        if ((names.length && sched.match(e.name, names)) || (e.course && sched.same(e.course, c.name))) when.set(y, [e.start, e.name]); } }
+    return { ys, when };
+  };
+  const drawYears = () => {
+    const ys = new Set(sched.map((e) => e.start.slice(0, 4))); for (const b of cardList) for (const y of b.__yi?.ys || []) ys.add(y);
+    const list = [...ys].sort((a, b) => b.localeCompare(a));
+    if (year == null || (year !== "all" && !list.includes(year))) year = (sched.length ? [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort().at(-1) : list[0]) || "all";
+    mount(yearSel, [...list.map((y) => el("option", { value: y, selected: y === year }, y)), el("option", { value: "all", selected: year === "all" }, "All years")]);
+    yearSel.hidden = !list.length;
+  };
+  function applyView() {
+    if (!cards || !cardList.length) return;
+    const q = add.value.trim().toLowerCase();
+    let order = cardList;
+    if (!q && yearsOk && year !== "all") {
+      const inY = cardList.filter((b) => b.__yi.when.has(year) || b.__yi.ys.has(year));
+      const dated = inY.filter((b) => b.__yi.when.has(year)).sort((a, b) => a.__yi.when.get(year)[0].localeCompare(b.__yi.when.get(year)[0]));
+      order = [...dated, ...inY.filter((b) => !b.__yi.when.has(year))]; // (no date that year: after, A to Z)
+    }
+    const on = new Set(order.filter((b) => !q || b.dataset.name.includes(q)));
+    for (const b of cardList) b.hidden = !on.has(b);
+    for (const b of order) cards.appendChild(b); // (the order shown)
+    // each card's date that year (the event and its start)
+    for (const b of cardList) { b.querySelector(".prc-when")?.remove(); const w = !q && year !== "all" ? b.__yi?.when.get(year) : null;
+      if (w) { const host = b.querySelector(".prc-body") || b; host.insertBefore(el("span", { class: "prc-when" }, `${md(w[0])} \u00b7 ${w[1]}`), host.children[1] || null); } }
+    noHit.hidden = on.size > 0; noHit.textContent = q ? "No course by that name." : `No courses for ${year}.`;
+    const n = ctx.body.querySelector(".prc-n"); if (n) n.textContent = String(on.size);
+  }
+  function yearsReady() { for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); applyView(); }
+  yearSel.addEventListener("change", () => { year = yearSel.value; applyView(); });
+  if (cardList.length) {
+    for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); // (the data's years first; the schedule when it's in)
+    Promise.all([import("../playerInsights.js"), import("../sg.js")]).then(async ([PI, { sameCourse }]) => {
+      const S = await PI.loadSchedule(); const rows = [];
+      for (const list of Object.values(S?.tours || {})) for (const e of list || []) if (e?.start && e.name) rows.push(e);
+      sched = rows; sched.match = PI.matchEventName; sched.same = sameCourse; yearsReady();
+    }).catch(() => {});
+  }
   // (update 160) a real course, then a random one (update 162: a course's reports are inside it, under Course Maps)
   mount(ctx.body, [
     ...resumeRows(ctx), // (update 601) no intro panel; the list is just "Courses"
-    el("section", { class: "panel prc-panel" }, [el("div", { class: "pr-sub prc-head" }, [el("div", {}, [el("p", { class: "prc-k" }, "COURSE PREP"), el("h2", {}, ["Courses", el("span", { class: "prc-n" }, String(courses.length))]), el("p", { class: "muted small" }, "Maps, Cal\u2019s strategy and your history for every course")]), add]), cards, noHit]),
+    el("section", { class: "panel prc-panel" }, [el("div", { class: "pr-sub prc-head" }, [el("div", {}, [el("p", { class: "prc-k" }, "COURSE PREP"), el("h2", {}, ["Courses", el("span", { class: "prc-n" }, String(courses.length))]), el("p", { class: "muted small" }, "Maps, Cal\u2019s strategy and your history for every course")]), el("div", { class: "pr-year-row" }, [yearSel, add])]), cards, noHit]),
     historyPanel(ctx), // (update 525: no "Simulate a random course" here)
   ]);
 }

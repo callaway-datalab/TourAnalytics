@@ -1667,3 +1667,10 @@ html[data-theme="light"] .cf-more > summary { color: #7a5a22; }
 .ci2-plan .ci2-big-v b { font-size: 0.98rem; }
 .ci2-plan .ci2-big-s { grid-column: 2; grid-row: 3; font-size: 0.66rem; margin: 0; }
 @media (max-width: 640px) { .ci2-plan { gap: 10px 8px; } .ci2-plan .ci2-big { padding: 5px 7px; column-gap: 6px; grid-template-columns: 1.9em minmax(0, 1fr); } .ci2-plan .ci2-big-n { font-size: 1.35rem; } .ci2-plan .ci2-big-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+
+/* (update 981) Course Prep: the year picker beside the search, and each card's date that year */
+.pr-year-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pr-year-row .pr-course-q { flex: 1 1 180px; }
+.pr-year-sel { flex: 0 0 auto; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); color: inherit; font: inherit; font-size: 0.9em; }
+html[data-theme="light"] .pr-year-sel { border-color: rgba(0,0,0,0.144); background: rgba(0,0,0,0.054); }
+.prc-when { display: block; font-size: 0.8em; font-weight: 600; color: var(--accent, #d4a95a); margin: 1px 0 2px; }
