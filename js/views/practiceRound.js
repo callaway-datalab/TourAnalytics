@@ -311,7 +311,8 @@ async function drawHome(ctx) {
     const q = add.value.trim().toLowerCase();
     let order = cardList;
     if (!q && yearsOk && year !== "all") {
-      const inY = cardList.filter((b) => b.__yi.when.has(year) || b.__yi.ys.has(year));
+      // (update 984) a course with no year at all (an older map, a course of your own): in every year, after the rest
+      const inY = cardList.filter((b) => b.__yi.when.has(year) || b.__yi.ys.has(year) || (!b.__yi.ys.size && !b.__yi.when.size));
       const dated = inY.filter((b) => b.__yi.when.has(year)).sort((a, b) => a.__yi.when.get(year)[0].localeCompare(b.__yi.when.get(year)[0]));
       order = [...dated, ...inY.filter((b) => !b.__yi.when.has(year))]; // (no date that year: after, A to Z)
     }
