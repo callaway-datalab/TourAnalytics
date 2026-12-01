@@ -283,7 +283,7 @@ export function cornerFit(c, w, h) {
   return (x, y) => { const d = H[6] * x + H[7] * y + 1; return [(H[0] * x + H[1] * y + H[2]) / d, (H[3] * x + H[4] * y + H[5]) / d]; };
 }
 /** The zip's files → { course name: { hole: { img, json } } } (folders, or a zip per course). (update 971: and each hole's corners json) */
-export async function imagesByCourse(entries) {
+export async function imagesByCourse(entries, zipName = null) { // (update 980: zipName, the course of files not in a course folder)
   // (update 973) p_hole01.jpg: the portrait copy of a hole (the site turns the landscape one itself on a phone), so not used
   const skip = (n) => /(^|\/)(__MACOSX|\.)/.test(n) || /^p[_-]/i.test(n.split("/").pop());
   const out = {};
@@ -305,7 +305,7 @@ export async function imagesByCourse(entries) {
     const inner = await unzip(await (await z.blob()).arrayBuffer());
     for (const x of inner.filter(ok)) { const p = place(x.name, course); if (p) put(p.course === course || p.course === "CourseImages" ? course : p.course, p.hole, x); }
   }
-  for (const x of entries.filter(ok)) { const p = place(x.name); if (p) put(p.course, p.hole, x); }
+  for (const x of entries.filter(ok)) { const p = place(x.name, zipName); if (p) put(p.course, p.hole, x); }
   return out;
 }
 /** An image file → webp (the same size, up to 2400 wide), as base64, with its original size (the zones' pixels). */
@@ -323,14 +323,15 @@ async function toWebp(blob) {
 /** Admin: the images zip. Each course in it gets (or replaces) its hole images. */
 export async function uploadHeatImages(file, onStatus = () => {}) {
   onStatus("Reading the zip…");
-  const byCourse = await imagesByCourse(await unzip(await file.arrayBuffer()));
+  const byCourse = await imagesByCourse(await unzip(await file.arrayBuffer()), String(file.name || "").replace(/\.zip$/i, "") || null);
   const names = Object.keys(byCourse), shown = [];
   if (!names.length) throw new Error("No hole images found. Put each course in its own folder, with an image for each hole named by its number (1.png, 2.png …).");
   const rebuild = [], cornerNote = []; // (update 971) maps to rebuild (their corners changed); holes whose json couldn't be read
   const existing = await listHeatCourses(true);
   for (const [ci, name] of names.entries()) {
     // (update 458) a folder named with a course number matches that number in the scoring file; else the course's name
-    const isNum = /^\d+(\.0+)?$/.test(name), cn = isNum ? String(Number(name)) : null;
+    // (update 980) a folder named with its courseNum and a word after it ("232_small", "232 - Albany") is that courseNum
+    const numM = /^(\d+)(?:\.0+)?(?:[ _-]+[a-z][^\/]*)?$/i.exec(name), isNum = !!numM, cn = isNum ? String(Number(numM[1])) : null;
     // (update 486) a folder goes to the map with exactly that courseNum (each event keeps its own images), else one that has it
     // (update 487) first the map made for that courseNum (its id, c{courseNum}, which no upload ever relabels), then one with
     // exactly that courseNum
