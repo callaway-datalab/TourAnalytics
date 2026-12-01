@@ -385,6 +385,14 @@ export async function deleteAllImages(onStatus = () => {}) {
   return all.length;
 }
 
+/** (update 982) Admin: every Strategy Maps course deleted: its images, corners, shots and maps. Returns how many. */
+export async function deleteAllCourses(onStatus = () => {}) {
+  const all = await listHeatCourses(true);
+  for (const [i, c] of all.entries()) { onStatus(`Deleting ${c.name} (${i + 1} of ${all.length})\u2026`); await deleteHeatCourse(c.id); }
+  listCache = null;
+  return all.length;
+}
+
 /**
  * (update 977) Admin: an "images only" map's hole images (and corners) moved onto the map with that course's shots, and the
  * empty one deleted. The map is marked for rebuilding (its shots put on the images by the corners).
