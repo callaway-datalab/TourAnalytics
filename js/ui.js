@@ -1,3 +1,4 @@
+import { VIEW_PATHS, internalHash, hashViewOf } from "./pageUrls.js"; // (update 1004)
 import { listener, canListen, whyNothing } from "./listen.js"; // (update 646: started straight from the touch)
 import { getPreviewTeam, effectiveTeam } from "./preview.js";
 import { portalName } from "./firebase-init.js";
@@ -123,7 +124,7 @@ const sectionsFor = (kind) => {
   const admin = kind === "admin", player = kind === "client";
   // (update 164) Watchlist: anyone with more than one player (Home for a player, or one player's coach)
   const multi = admin || (kind === "team" && teamCount() > 1);
-  const statsItem = ([v, label]) => [label, `${admin ? "#/admin/player-stats" : kind === "team" && teamCount() > 1 ? "#/player-stats" : "#/dashboard"}?view=${v}`,
+  const statsItem = ([v, label]) => [label, VIEW_PATHS[v] ? `#/${VIEW_PATHS[v]}` : `${admin ? "#/admin/player-stats" : kind === "team" && teamCount() > 1 ? "#/player-stats" : "#/dashboard"}?view=${v}`, /* (update 1004: the label addresses) */
     admin ? ["admin-player-stats"] : ["dashboard", "dataset", "player-stats"], { view: v }];
   const dataItems = [
     // (update 292) the Watchlist is the first page of Analyze (and what Analyze opens on)
@@ -133,7 +134,7 @@ const sectionsFor = (kind) => {
     // (update 833) Stats' views are its row of pages (the tabs that were on the page): each opens Stats on that view
     // (update 930) Rankings (the old Leaderboards › Historical) right after Player Stats; Tournament Results moved to Leaderboards as Historical
     ...STATS_VIEWS.filter(([v]) => v === "full").map(statsItem),
-    ["Rankings", admin ? "#/admin/analyze" : "#/leaderboards", admin ? ["admin-analyze"] : ["leaderboards"], { notView: "results" }],
+    ["Rankings", "#/rankings", admin ? ["admin-analyze"] : ["leaderboards"], { notView: "results" }],
     ...STATS_VIEWS.filter(([v]) => v !== "full" && !PLAY_VIEWS.includes(v) && !FOLLOW_VIEWS.includes(v) && (v !== "scout" || window.__taScout)).map(statsItem), /* (update 891: Scouting only with access) */ // (update 858: What's in the Bag and Practice & Goals are under Play)
     // (update 160) no Performance Reports page
     // (update 188) Comparisons: a player's rounds side by side (Live Feed moved up to the top bar)
@@ -149,11 +150,11 @@ const sectionsFor = (kind) => {
   const followItems = [
     // (update 931) Historical: the leaderboards' page with every tournament, the winners, wins and top 10s when no player is picked;
     // with a player picked it hands over to his Tournament Results (Stats' own view, under this header)
-    ["Historical", `${admin ? "#/admin/analyze" : "#/leaderboards"}?view=results`, admin ? ["admin-analyze", "admin-player-stats"] : ["leaderboards", "dashboard", "dataset", "player-stats"], { view: "results" }],
+    ["Historical", "#/historical", admin ? ["admin-analyze", "admin-player-stats"] : ["leaderboards", "dashboard", "dataset", "player-stats"], { view: "results" }],
     ["Live", "#/live", ["live"]],
   ];
   const planItems = [
-    ["Enter New Round", "#/entry", ["entry", "entry-new", "entry-round"]],
+    ["Enter New Round", "#/enter-new-round", ["entry", "entry-new", "entry-round"]],
     ["Course Prep", "#/course-prep", admin ? ["course-prep", "admin-documents", "admin-reports-view"] : ["course-prep"], {}], // (update 827)
     ...STATS_VIEWS.filter(([v]) => PLAY_VIEWS.includes(v)).map(statsItem), // (update 858: still Stats' own views, listed under Play)
   ];
@@ -178,8 +179,8 @@ export const sameStatsHeader = (view) => headerOfView(view) === headerOfView(sta
  * views: with no ?view= there it's "rankings", so Player Stats isn't lit, and the Stats links open their pages (not an in-place switch) */
 // (update 1003) by the page actually drawn (the router's route id), not the address: something can rewrite the address, and
 // Rankings' own Historical (?view=results) is still that view
-const hashView = () => new URLSearchParams(location.hash.split("?")[1] || "").get("view");
-export const onRankingsPage = () => (["leaderboards", "admin-analyze"].includes(window.__routeId) || /^#\/(leaderboards|admin\/analyze)(\?|$)/.test(location.hash)) && hashView() !== "results";
+const hashView = () => hashViewOf(); // (update 1004: the label addresses, read as the old route)
+export const onRankingsPage = () => (["leaderboards", "admin-analyze"].includes(window.__routeId) || /^#\/(leaderboards|admin\/analyze)(\?|$)/.test(internalHash())) && hashView() !== "results";
 export const statsViewNow = () => (onRankingsPage() ? "rankings" : hashView() || "full");
 const itemOn = (item, routeId) => {
   const [, , routes, opt = {}] = item;

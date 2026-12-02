@@ -2,6 +2,7 @@
 // published field summary of the newest strokes-gained file (the same numbers the Rankings table uses), with
 // lie / distance detail once it's loaded. Only your own name (a player) or your players' names (a coach)
 // open a player's view.
+import { internalHash, hashViewOf } from "../pageUrls.js"; // (update 1004)
 import { el, mount } from "../ui.js";
 import { getState } from "../auth.js";
 import { watchClientDatasets, getFieldStats } from "../store.js";
@@ -32,11 +33,11 @@ export async function render(main, { previewClient }) {
   const dashState = {};
   // (update 931) Leaderboards › Historical (?view=results): every tournament, the winners, wins and top 10s; with a player
   // picked in the header, his Tournament Results instead (and the moment one is picked)
-  if (new URLSearchParams(location.hash.split("?")[1] || "").get("view") === "results") {
+  if (hashViewOf() === "results") { /* (update 1004: read through the label addresses) */
     const C = await import("../current.js");
     if (C.currentPlayer()?.key) { location.replace(`${C.statsHref()}?view=results`); return; }
     dashState.view2 = "results";
-    const off = C.onCurrent((p) => { if (!location.hash.includes("view=results") || !location.hash.startsWith("#/leaderboards")) { off(); return; } if (p?.key) { off(); location.replace(`${C.statsHref()}?view=results`); } });
+    const off = C.onCurrent((p) => { if (!internalHash().includes("view=results") || !internalHash().startsWith("#/leaderboards")) { off(); return; } if (p?.key) { off(); location.replace(`${C.statsHref()}?view=results`); } });
   }
   let dash = null, shownVersion = null;
   const stop = () => { dash?.destroy(); dash = null; };

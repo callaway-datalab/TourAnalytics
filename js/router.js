@@ -4,6 +4,7 @@ import { teamLabels } from "./names.js";
 import { getUserProfile, getTeamRoster, fetchInvite } from "./store.js";
 import { whenReady, getState, subscribe } from "./auth.js";
 import { renderShell, sectionNav, flash, placeSubhead } from "./ui.js";
+import { toInternal, showPretty, setBases } from "./pageUrls.js"; // (update 1004)
 
 // [pattern, guard, loader, routeId] — routeId drives which nav item is "current".
 const ROUTES = [
@@ -212,7 +213,12 @@ async function render() {
   }
   // A team member whose access to this player was just removed goes back to their list.
   if (previewClient && !previewClient.self && !previewClient.teamSelf && team.isTeam && !team.teamAccess[previewClient.key]) previewClient = null;
-  const path = raw.split("?")[0];
+  // (update 1004) the label addresses (#/rankings, #/course-edge, …): routed on the old route this person uses, and every
+  // old route shown as its label address (old links and bookmarks still work)
+  { const adminFam = !!(state.isAdmin && !previewClient && !getPreviewTeam());
+    setBases({ stats: adminFam ? "/admin/player-stats" : (!state.isAdmin && team.isTeam && !previewClient) ? "/player-stats" : "/dashboard", rank: adminFam ? "/admin/analyze" : "/leaderboards" }); }
+  const innerRaw = toInternal(raw);
+  const path = innerRaw.split("?")[0];
   const found = match(path);
 
   if (!found) { navigate(homeFor(state)); return; }
@@ -278,6 +284,7 @@ async function render() {
     return;
   }
 
+  showPretty(innerRaw); // (update 1004: before the page draws: pages read the address through pageUrls.internalHash)
   if (currentCleanup) { try { currentCleanup(); } catch { /* noop */ } currentCleanup = null; }
 
   const root = document.getElementById("app");

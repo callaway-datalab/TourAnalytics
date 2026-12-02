@@ -2,6 +2,7 @@
  * The Stats page (sgDashboard). Split by section (see sgShared.js and the sg*.js modules next to it); this file keeps the
  * page's state, draw() and the small helpers every section shares.
  */
+import { internalHash, hashViewOf, showPretty } from "./pageUrls.js"; // (update 1004)
 import { productEditsOf } from "./sg.js";
 import { careerBlocks, statBlocksCmp, getState, drillFor, drillLine, practiceOpen, goalStatsFor, isMine, favoriteKeys, el, mount, loadScript, infoTip, CATEGORIES, applyFilters, roundFilter, filterOptions, sliceTotals, sgPerRound, sgBy, trend, statTable, statTableFull, shortDate, missSplit, leavePoints, leaveHistogram, rank, gradeColor, sgColor, fmtSG, defaultMinRounds, statRounds, statAgg, statDef, fmtStat, statsIn, groupObs, gearInfo, gearLabel, gearList, distLead, localDay, LEVELS, PLAN_ADDED, PLAN_SEEN, bucketsOf, groupSplit, kv, sgn2, splitOf, sumSplit, mixWords, mixLead, MIX_CAUSE, CHART_JS, SPANS, SUMMARY, BREAKDOWNS, LEAVE_SCALE, nf1, catName, peakNote, planEditor } from "./sgShared.js";
 import * as sgFilters from "./sgFilters.js";
@@ -223,7 +224,7 @@ export function sgDashboard(container, opts) {
         let tries = 0; const t = setInterval(() => { tries++; const hs = [...container.querySelectorAll("h3, .fx-eyebrow")].filter((h) => h.textContent.trim().toLowerCase().startsWith(String(pre.scroll).toLowerCase()));
           if (hs.length) { clearInterval(t); hs[0].scrollIntoView({ behavior: "smooth", block: "start" }); } else if (tries > 40) clearInterval(t); }, 250); } } } catch { /* */ }
   // (update 833) the view: ?view= in the address (Stats' row of pages), else what a preset asked for; switched in place
-  { const qv = new URLSearchParams(location.hash.split("?")[1] || "").get("view"); if (qv) st.view2 = qv === "overview" ? "full" : qv; /* (update 838: no Overview on Stats) */ else if (st.view2 && !opts.entered && !opts.emptyNote && !["leaderboards", "admin-analyze"].includes(window.__routeId)) { /* (update 1003: not on Rankings: it put ?view=full there, which lit Player Stats) */ try { const h = location.hash.split("?"), q = new URLSearchParams(h[1] || ""); q.set("view", st.view2); history.replaceState(history.state, "", `${h[0]}?${q}`); } catch { /* */ } }
+  { const qv = hashViewOf(); /* (update 1004: the label addresses) */ if (qv) st.view2 = qv === "overview" ? "full" : qv; /* (update 838: no Overview on Stats) */ else if (st.view2 && !opts.entered && !opts.emptyNote && !["leaderboards", "admin-analyze"].includes(window.__routeId)) { /* (update 1003: not on Rankings: it put ?view=full there, which lit Player Stats) */ try { const h = internalHash().split("?"), q = new URLSearchParams(h[1] || ""); q.set("view", st.view2); showPretty(`${h[0]}?${q}`); } catch { /* */ } }
     if (!st.view2 || st.view2 === "overview") st.view2 = "full"; // (update 838: Player Stats is what Stats opens on)
     container.classList.add("st-host"); import("./ui.js").then((m) => m.syncStatsNav()).catch(() => {});
     const onView = (e) => { if (!container.isConnected) { removeEventListener("ta-stats-view", onView); return; } st.view2 = e.detail.view; if (e.detail.sub) st.pgSub = e.detail.sub; draw(); window.scrollTo({ top: 0 }); };

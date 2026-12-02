@@ -2,6 +2,7 @@
 //   Leaderboards: the whole field (Tour Events only); tapping a name opens that player in Player Stats.
 //   Player Stats: starts with just the player search; pick a player for their stats (Tour Events,
 //   Entered Rounds or Practice). Players see the same dashboard on their own My Stats page (see sgDashboard.js).
+import { internalHash, hashViewOf } from "../pageUrls.js"; // (update 1004)
 import { el, mount, num, subNav, relocateSectionNav } from "../ui.js";
 import { adminAllClients, watchAdminDatasets, publishFieldStats, fieldStatsSource, getFieldStats } from "../store.js";
 import { loadDatasetPlayers, loadErrorText, reloadPlayerRows, isLiteDevice, setBigData } from "../fieldCache.js";
@@ -39,11 +40,11 @@ export async function render(main, { flash, routeId }) {
   const dashState = {};
   // (update 931) Leaderboards › Historical (?view=results) on the board: every tournament, the winners, wins and top 10s;
   // with a player picked in the header, his Tournament Results instead (and the moment one is picked)
-  if (board && new URLSearchParams(location.hash.split("?")[1] || "").get("view") === "results") {
+  if (board && hashViewOf() === "results") { /* (update 1004: read through the label addresses) */
     const C = await import("../current.js");
     if (C.currentPlayer()?.key) { location.replace(`${C.statsHref()}?view=results`); return; }
     dashState.view2 = "results";
-    const off = C.onCurrent((p) => { if (!location.hash.includes("view=results") || !location.hash.startsWith("#/admin/analyze")) { off(); return; } if (p?.key) { off(); location.replace(`${C.statsHref()}?view=results`); } });
+    const off = C.onCurrent((p) => { if (!internalHash().includes("view=results") || !internalHash().startsWith("#/admin/analyze")) { off(); return; } if (p?.key) { off(); location.replace(`${C.statsHref()}?view=results`); } });
   }            // filters survive switching players
   const enteredState = {};
   let source = "tour";             // "tour": uploaded Tour stats; "entered": rounds from Data Entry
@@ -63,10 +64,10 @@ export async function render(main, { flash, routeId }) {
   // Loaded on top of those pages' own work it ran the phone out of memory, and iPhone reloaded the page.
   const PHONE = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
   const NO_DETAIL = new Set(["results", "fit", "practice", "compare", "bag", "scout"]);
-  const viewNow = () => dashState.view2 || new URLSearchParams(location.hash.split("?")[1] || "").get("view") || "full";
+  const viewNow = () => dashState.view2 || hashViewOf() || "full";
   const detailHere = () => !PHONE || !NO_DETAIL.has(viewNow());
   let liteDs = null;
-  if (PHONE) { const here0 = location.hash.split("?")[0]; const onV = () => setTimeout(() => { if (location.hash.split("?")[0] !== here0) { removeEventListener("ta-stats-view", onV); return; }
+  if (PHONE) { const here0 = internalHash().split("?")[0]; const onV = () => setTimeout(() => { if (internalHash().split("?")[0] !== here0) { removeEventListener("ta-stats-view", onV); return; }
       const ds = liteDs; if (!ds || !detailHere() || fileId !== ds.id || source !== "tour") return;
       const tt = dashState.tour?.[0] ?? activeTour() ?? null, k = detailKeyOf(ds, tt); if (!detailCache.has(k) && detailWhy.get(k) === undefined) applyDetail(ds, k, tt, yearsWanted()); }, 80);
     addEventListener("ta-stats-view", onV); }

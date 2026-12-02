@@ -1,3 +1,4 @@
+import { internalHash, hashViewOf, showPretty } from "./pageUrls.js"; // (update 1004)
 // (update 816) The current player: picked once, carried to every page with a player (the header chip shows them).
 // Only { key, label } is kept (on the device, so it survives a reload), never their stats file.
 // Crash guard (update 533's lesson): a page that opens on the current player by itself marks it first; if the site
@@ -37,10 +38,10 @@ export function statsHref() {
   return "#/dashboard";
 }
 // (update 858) bag and practice are under Play: switching across Stats and Play reloads the page so the header redraws (as ui.js's sameStatsHeader)
-const samePlayHeader = (v) => { const P = ["bag", "practice"], F = ["results"], now = new URLSearchParams(location.hash.split("?")[1] || "").get("view") || "full", h = (x) => (P.includes(x) ? 1 : F.includes(x) ? 2 : 0); return h(v) === h(now); }; // (update 930: Historical is under Leaderboards)
+const samePlayHeader = (v) => { const P = ["bag", "practice"], F = ["results"], now = hashViewOf() || "full", /* (update 1004) */ h = (x) => (P.includes(x) ? 1 : F.includes(x) ? 2 : 0); return h(v) === h(now); }; // (update 930: Historical is under Leaderboards)
 export function openStatsTab(view2, sub = null) {
   // (update 833) Stats already showing: switch the view in place; else open Stats on it (?view= in the address)
-  if (document.querySelector(".st-host") && !["leaderboards", "admin-analyze"].includes(window.__routeId) && !/^#\/(leaderboards|admin\/analyze)(\?|$)/.test(location.hash) && samePlayHeader(view2)) { /* (update 1002/1003: not from the Rankings page: open the page) */ const h0 = location.hash.split("?"), q = new URLSearchParams(h0[1] || ""); q.set("view", view2); history.replaceState(history.state, "", `${h0[0]}?${q}`); window.dispatchEvent(new CustomEvent("ta-stats-view", { detail: { view: view2, sub } })); import("./ui.js").then((m) => m.syncStatsNav()).catch(() => {}); return; }
+  if (document.querySelector(".st-host") && !["leaderboards", "admin-analyze"].includes(window.__routeId) && !/^#\/(leaderboards|admin\/analyze)(\?|$)/.test(internalHash()) && samePlayHeader(view2)) { /* (update 1002/1003: not from the Rankings page: open the page) */ const h0 = internalHash().split("?"), q = new URLSearchParams(h0[1] || ""); q.set("view", view2); showPretty(`${h0[0]}?${q}`); /* (update 1004: shown as its label address) */ window.dispatchEvent(new CustomEvent("ta-stats-view", { detail: { view: view2, sub } })); import("./ui.js").then((m) => m.syncStatsNav()).catch(() => {}); return; }
   try { sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st: { view2, ...(sub ? { pgSub: sub } : {}) } })); } catch { /* */ }
   const h = `${statsHref()}?view=${view2}`; if (location.hash === h) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = h;
 }
