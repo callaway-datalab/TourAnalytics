@@ -769,8 +769,7 @@ function lieMap(img, zones, W, gw, gh, learn = null) {
       for (let t = 0; t < qh; t++) out[comp[t]] = L;
     }
   }
-  // (update 993) a smooth lie map: each pixel takes the lie most pixels within a few pixels of it have (a soft, wide vote),
-  // so specks, pinholes and ragged edges go; off the course (see-through or near-black) stays off
+  // (update 993) pinholes in the lie map filled from the lies around them; off the course (see-through or near-black) stays off
   {
     const r = Math.max(2, Math.round(gw * 0.003)), best = new Float32Array(N), sm = new Int8Array(N).fill(-1), m = new Float32Array(N);
     for (let li = 0; li < lies.length; li++) {
@@ -780,7 +779,9 @@ function lieMap(img, zones, W, gw, gh, learn = null) {
       boxBlur(m, gw, gh, r, 3);
       for (let k = 0; k < N; k++) if (m[k] > best[k]) { best[k] = m[k]; sm[k] = li; }
     }
-    for (let k = 0; k < N; k++) { const o = k * 4; out[k] = px[o + 3] < 128 || px[o] + px[o + 1] + px[o + 2] < 45 || best[k] < 0.3 ? -1 : sm[k]; }
+    // (update 994) only pinholes are filled (a pixel with no lie, mostly ringed by one lie): a pixel that has a lie keeps it.
+    // 993 let the vote change lies, so striped fairway became rough and took the rough's (worse) colour
+    for (let k = 0; k < N; k++) { if (out[k] !== -1) continue; const o = k * 4; if (px[o + 3] < 128 || px[o] + px[o + 1] + px[o + 2] < 45) continue; if (best[k] >= 0.6) out[k] = sm[k]; }
   }
   return { cls: out, lies };
 }
@@ -861,9 +862,10 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
     }
   }
   // the other grass's colour only where a pixel has none of its own (its own lie's shots nearby always win)
-  if (sum2) for (let k = 0; k < N; k++) if (!wt[k] && wt2[k] && cov2[k] > 0.15) { sum[k] = sum2[k]; wt[k] = wt2[k]; cov[k] = cov2[k]; cnt[k] = cnt2[k]; }
   // (update 993) smoothed within each lie (about 0.7% of the image's width, a soft window), so no specks or patchy edges
+  // (update 994) its own shots only, before the other grass's colour is borrowed (that mixed rough colour into the fairway)
   smoothByLie(map ? map.cls : null, map ? map.lies.length : 1, gw, gh, Math.max(2, Math.round(gw * 0.007)), [sum, wt, cov, cnt]);
+  if (sum2) for (let k = 0; k < N; k++) if (cov[k] < 0.02 && wt2[k] && cov2[k] > 0.15) { sum[k] = sum2[k]; wt[k] = wt2[k]; cov[k] = cov2[k]; cnt[k] = cnt2[k]; }
   const g = off.getContext("2d"), im = g.createImageData(gw, gh);
   for (let k = 0; k < N; k++) {
     if (!(wt[k] > 1e-4)) continue;
