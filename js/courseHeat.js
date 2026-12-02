@@ -783,6 +783,26 @@ function lieMap(img, zones, W, gw, gh, learn = null) {
     // 993 let the vote change lies, so striped fairway became rough and took the rough's (worse) colour
     for (let k = 0; k < N; k++) { if (out[k] !== -1) continue; const o = k * 4; if (px[o + 3] < 128 || px[o] + px[o + 1] + px[o + 2] < 45) continue; if (best[k] >= 0.6) out[k] = sm[k]; }
   }
+  // (update 995) fairway or rough from the shots, not the picture: on these course images fairway and rough are nearly the
+  // same green, so the fairway read as rough (red, with blue specks where a few pixels read as fairway). Near shots, each
+  // grass pixel (fairway, rough, or unread but grass-coloured) takes whichever of the two has more shots close by
+  // (a soft window about 1.2% of the image's width); away from shots the picture still decides
+  {
+    const fi = lies.findIndex((l) => /^fairway$/i.test(String(l))), ri = lies.findIndex((l) => /^rough$/i.test(String(l)));
+    if (fi >= 0 && ri >= 0) {
+      const vf = new Float32Array(N), vr = new Float32Array(N);
+      for (const z of zones) { const L = lies.indexOf(z.L); if (L !== fi && L !== ri) continue; const i = Math.round(z.x * s), j = Math.round(z.y * s); if (i < 0 || j < 0 || i >= gw || j >= gh) continue; (L === fi ? vf : vr)[j * gw + i] += 1; }
+      const r = Math.max(3, Math.round(gw * 0.012));
+      boxBlur(vf, gw, gh, r, 3); boxBlur(vr, gw, gh, r, 3);
+      const near = (c, li) => med[li] && d2(c, med[li]) <= 50 * 50;
+      for (let k = 0; k < N; k++) {
+        const t = vf[k] + vr[k]; if (t < 1e-5) continue;
+        const o = k * 4; if (px[o + 3] < 128 || px[o] + px[o + 1] + px[o + 2] < 45) continue;
+        if (out[k] !== fi && out[k] !== ri) { if (out[k] !== -1) continue; const c = [px[o], px[o + 1], px[o + 2]]; if (!near(c, fi) && !near(c, ri)) continue; } /* (unread: only when it looks like grass) */
+        out[k] = vf[k] >= vr[k] ? fi : ri;
+      }
+    }
+  }
   return { cls: out, lies };
 }
 /** (update 993) a box blur, done `passes` times (3 is close to a Gaussian), in place on one channel of w x h; zero outside */
