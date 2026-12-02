@@ -10,7 +10,7 @@
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export function clutchFrom(events) {
-  const P = new Map(), get = (pid, name) => P.get(pid) || P.set(pid, { pid, name, rounds: 0, gainSum: 0, cont: [], leads: 0, leadWins: 0, wins: 0, winsBehind: 0, maxBackWon: 0, blown: [], events: 0, winList: [] }).get(pid);
+  const P = new Map(), get = (pid, name) => P.get(pid) || P.set(pid, { pid, name, rounds: 0, gainSum: 0, byCode: {}, cont: [], leads: 0, leadWins: 0, wins: 0, winsBehind: 0, maxBackWon: 0, blown: [], events: 0, winList: [] }).get(pid);
   for (const ev of events) {
     const C = ev.cards; if (!C?.rounds) continue;
     const R = Object.keys(C.rounds).map(Number).filter((r) => Object.keys(C.rounds[r] || {}).length).sort((a, b) => a - b);
@@ -20,7 +20,7 @@ export function clutchFrom(events) {
     const tot = (r, pid) => { const s = C.rounds[r]?.[pid]; return s && s.length === 18 && s.every((v) => v > 0) ? s.reduce((a, b) => a + b, 0) : null; };
     // each round against its field
     const fieldAvg = {}; for (const r of R) { const xs = Object.keys(C.rounds[r]).map((p) => tot(r, p)).filter((v) => v != null); fieldAvg[r] = mean(xs); }
-    for (const r of R) for (const pid of Object.keys(C.rounds[r])) { const t = tot(r, pid); if (t == null || fieldAvg[r] == null) continue; const o = get(pid, nameOf(pid)); o.rounds++; o.gainSum += fieldAvg[r] - t; }
+    for (const r of R) for (const pid of Object.keys(C.rounds[r])) { const t = tot(r, pid); if (t == null || fieldAvg[r] == null) continue; const o = get(pid, nameOf(pid)); o.rounds++; o.gainSum += fieldAvg[r] - t; o.byCode[ev.code || "R"] = (o.byCode[ev.code || "R"] || 0) + 1; }
     // into the final round: the cut-makers' scores after the earlier rounds
     const made = Object.keys(C.rounds[fr]).filter((pid) => tot(fr, pid) != null && pre.every((r) => tot(r, pid) != null));
     if (made.length < 10) continue;
@@ -47,6 +47,8 @@ export function clutchFrom(events) {
   // the numbers each player gets
   for (const o of P.values()) {
     o.usual = o.rounds ? o.gainSum / o.rounds : null;
+    o.code = Object.entries(o.byCode).sort((a, b) => b[1] - a[1] || (a[0] === "R" ? -1 : 1))[0]?.[0] || "R"; // (update 1007: the tour he played most of these rounds on)
+    o.weight = o.cont.length ? o.cont.length / (o.cont.length + 3) : 0;
     const n = o.cont.length; o.contN = n;
     o.contGain = n ? mean(o.cont.map((c) => c.gain)) : null;
     const b9 = o.cont.map((c) => c.b9).filter((v) => v != null); o.b9Gain = b9.length ? mean(b9) : null;
@@ -58,6 +60,16 @@ export function clutchFrom(events) {
   return P;
 }
 
+/** (update 1007) every label and what earns it, in the order they're checked (a player gets the first that fits) */
+export const CLUTCH_TYPES = [
+  ["closer", "Closer", "Won at least 60% of his 54-hole leads (2 or more leads), and Clutch isn't negative."],
+  ["riser", "Rises to it", "In contention 4+ times and Clutch is +0.60 or better: he plays clearly better than usual on those Sundays."],
+  ["fader", "Struggles with the lead", "Had the 54-hole lead 2+ times and never converted it."],
+  ["fader", "Leads slip away", "Was 2+ shots clear during a final round and didn't win, 2+ times."],
+  ["fader", "Fades under pressure", "In contention 4+ times and Clutch is \u22120.60 or worse: clearly worse than usual on those Sundays."],
+  ["chaser", "Wins from behind", "Has won from behind, but hasn't converted any of his 54-hole leads."],
+  ["chaser", "Comes from behind", "Has 2+ wins from behind going into the final round."],
+];
 /** a plain-words label, only where the record is long enough to say it */
 export function labelOf(o) {
   if (o.leads >= 2 && o.leadWins / o.leads >= 0.6 && (o.clutch ?? 0) >= 0) return { k: "closer", t: "Closer", why: `Converted ${o.leadWins} of ${o.leads} 54-hole leads` };

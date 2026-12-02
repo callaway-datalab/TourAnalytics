@@ -1683,3 +1683,21 @@ html[data-theme="light"] .pr-year-sel { border-color: rgba(0,0,0,0.144); backgro
 .sc .sc-cl-how { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.75rem; border-radius: 10px; background: rgba(255, 159, 10, 0.08); border: 1px solid rgba(255, 159, 10, 0.25); line-height: 1.45; }
 /* (update 1005) Scouting's tour filter */
 .sc .sc-tourf { margin: 0 0 0.6rem; flex-wrap: wrap; }
+/* (update 1007) Clutch board: wider, fewer columns; the tour tag; the types list; the stage "Bouncing back" */
+.sc .sc-clt { min-width: 760px; }
+.sc .sc-clt th { white-space: nowrap; }
+.sc .sc-clt td { vertical-align: top; padding-top: 0.6rem; padding-bottom: 0.6rem; }
+.sc .sc-clt td.sc-nm { min-width: 13rem; }
+.sc .sc-cl-nm { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.25rem; font-weight: 600; }
+.sc .sc-clt td.sc-clv { font-size: 1.05rem; font-weight: 800; }
+.sc .sc-clt td.sc-clv .sc-sub { font-size: 0.72rem; }
+.sc .sc-tourtag { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.03em; background: rgba(255,255,255,0.08); color: var(--muted, #8e8e93); }
+html[data-theme="light"] .sc .sc-tourtag { background: rgba(0,0,0,0.06); }
+.sc .sc-cl-how p { margin: 0 0 0.35rem; } .sc .sc-cl-how p:last-child { margin: 0; }
+.sc .sc-cl-types { margin: 0 0 0.75rem; } .sc .sc-cl-types summary { cursor: pointer; font-weight: 600; padding: 0.3rem 0; }
+.sc .sc-cl-types li { margin: 0.35rem 0; line-height: 1.45; }
+.sc .sc-clc .sc-pc-top { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.sc .sc-clc-main { display: grid; gap: 0.15rem; margin: 0.35rem 0; text-align: left; }
+.sc .sc-clc .sc-clv { font-size: 1.25rem; font-weight: 800; }
+.sc .st-back { color: #64d2ff; } .sc .sc-tile.st-back b { color: #64d2ff; }
+html[data-theme="light"] .sc .st-back, html[data-theme="light"] .sc .sc-tile.st-back b { color: #0a7ea4; }
