@@ -1679,3 +1679,7 @@ html[data-theme="light"] .pr-year-sel { border-color: rgba(0,0,0,0.144); backgro
 .sh-stage { position: relative; }
 .sh-noimg-note { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: var(--muted, #8e8e93); font-size: 0.95em; pointer-events: none; }
 .sh-noimg-note[hidden] { display: none; }
+/* (update 1006) Clutch: where the number comes from */
+.sc .sc-cl-how { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.75rem; border-radius: 10px; background: rgba(255, 159, 10, 0.08); border: 1px solid rgba(255, 159, 10, 0.25); line-height: 1.45; }
+/* (update 1005) Scouting's tour filter */
+.sc .sc-tourf { margin: 0 0 0.6rem; flex-wrap: wrap; }
