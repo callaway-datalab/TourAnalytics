@@ -769,7 +769,46 @@ function lieMap(img, zones, W, gw, gh, learn = null) {
       for (let t = 0; t < qh; t++) out[comp[t]] = L;
     }
   }
+  // (update 993) a smooth lie map: each pixel takes the lie most pixels within a few pixels of it have (a soft, wide vote),
+  // so specks, pinholes and ragged edges go; off the course (see-through or near-black) stays off
+  {
+    const r = Math.max(2, Math.round(gw * 0.003)), best = new Float32Array(N), sm = new Int8Array(N).fill(-1), m = new Float32Array(N);
+    for (let li = 0; li < lies.length; li++) {
+      let any = false;
+      for (let k = 0; k < N; k++) { const v = out[k] === li ? 1 : 0; m[k] = v; if (v) any = true; }
+      if (!any) continue;
+      boxBlur(m, gw, gh, r, 3);
+      for (let k = 0; k < N; k++) if (m[k] > best[k]) { best[k] = m[k]; sm[k] = li; }
+    }
+    for (let k = 0; k < N; k++) { const o = k * 4; out[k] = px[o + 3] < 128 || px[o] + px[o + 1] + px[o + 2] < 45 || best[k] < 0.3 ? -1 : sm[k]; }
+  }
   return { cls: out, lies };
+}
+/** (update 993) a box blur, done `passes` times (3 is close to a Gaussian), in place on one channel of w x h; zero outside */
+function boxBlur(a, w, h, r, passes = 3) {
+  const buf = new Float32Array(Math.max(w, h)), inv = 1 / (2 * r + 1);
+  const line = (o, step, n) => {
+    for (let t = 0; t < n; t++) buf[t] = a[o + t * step];
+    let s = 0; for (let t = 0; t < Math.min(r, n); t++) s += buf[t];
+    for (let t = 0; t < n; t++) { if (t + r < n) s += buf[t + r]; if (t - r - 1 >= 0) s -= buf[t - r - 1]; a[o + t * step] = s * inv; }
+  };
+  for (let p = 0; p < passes; p++) { for (let j = 0; j < h; j++) line(j * w, 1, w); for (let i = 0; i < w; i++) line(i, w, h); }
+}
+/** (update 993) each lie's numbers (chs: same-size arrays) averaged over a soft window of that lie's own pixels only (never
+ *  across into another lie): a lone shot's dark dot and the gaps between zones blend in, and the colour still stops at the
+ *  lie's edge. cls: each pixel's lie (-1 none); null: one lie everywhere */
+function smoothByLie(cls, nLies, gw, gh, r, chs) {
+  const pad = 2 * r + 1;
+  for (let li = 0; li < Math.max(1, nLies); li++) {
+    let x0 = gw, y0 = gh, x1 = -1, y1 = -1;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const k = j * gw + i; if ((!cls || cls[k] === li) && chs[1][k] > 0) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } } /* (only where it has colour: chs[1] is the weight) */
+    if (x1 < 0) continue;
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(gw - 1, x1 + pad); y1 = Math.min(gh - 1, y1 + pad);
+    const rw = x1 - x0 + 1, rh = y1 - y0 + 1, M = new Float32Array(rw * rh), loc = chs.map(() => new Float32Array(rw * rh));
+    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) { const k = (j + y0) * gw + i + x0; if (cls && cls[k] !== li) continue; const q = j * rw + i; M[q] = 1; for (let c = 0; c < chs.length; c++) loc[c][q] = chs[c][k]; }
+    boxBlur(M, rw, rh, r, 2); for (const a of loc) boxBlur(a, rw, rh, r, 2); /* (two passes: a soft tent, quicker than three) */
+    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) { const k = (j + y0) * gw + i + x0; if (cls && cls[k] !== li) continue; const q = j * rw + i, m = M[q]; if (m < 1e-6) continue; for (let c = 0; c < chs.length; c++) chs[c][k] = loc[c][q] / m; }
+  }
 }
 /** (update 469) a light blur (two passes of a 3 x 3 box, on colour weighted by alpha): smooth edges, nothing spread far */
 function softenRGBA(d, w, h) {
@@ -823,9 +862,12 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   }
   // the other grass's colour only where a pixel has none of its own (its own lie's shots nearby always win)
   if (sum2) for (let k = 0; k < N; k++) if (!wt[k] && wt2[k] && cov2[k] > 0.15) { sum[k] = sum2[k]; wt[k] = wt2[k]; cov[k] = cov2[k]; cnt[k] = cnt2[k]; }
+  // (update 993) smoothed within each lie (about 0.7% of the image's width, a soft window), so no specks or patchy edges
+  smoothByLie(map ? map.cls : null, map ? map.lies.length : 1, gw, gh, Math.max(2, Math.round(gw * 0.007)), [sum, wt, cov, cnt]);
   const g = off.getContext("2d"), im = g.createImageData(gw, gh);
   for (let k = 0; k < N; k++) {
-    if (!wt[k]) continue;
+    if (!(wt[k] > 1e-4)) continue;
+    if (px && (px[k * 4 + 3] < 128 || px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2] < 45)) continue; /* (update 993: never off the course) */
     const v = sum[k] / wt[k], c = 1 - Math.exp(-(mode === "zones" ? 1.8 : 3) * cov[k]), o = k * 4;
     let rgb, a;
     if (mode === "zones") { const t = Math.min(1, Math.abs(v) / 0.25); rgb = v < 0 ? [48, 209, 88] : [255, 69, 58]; a = (0.12 + 0.68 * t) * c; }

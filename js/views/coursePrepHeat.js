@@ -786,11 +786,56 @@ export async function drawHeat(ctx, course) {
     }
     return { ...read, r: { ...read.r, items } };
   }
+  // (update 993) how Cal picks a target, in plain words, folded under the tips
+  const calHow = () => el("details", { class: "cal-read-how" }, [el("summary", {}, "How Cal picks a target"), el("ul", {}, [
+    "Cal draws a circle 8 or 10 yds from its middle to its edge (16 to 20 yds across).",
+    "The circle needs at least 10 shots from one lie, such as the fairway. If no spot on the hole has 10, 8 will do.",
+    "At least 60% of the shots inside the circle must be from that lie.",
+    "Off the tee, the circle must also be at a normal driving distance for this hole (the middle half of drives).",
+    "Missed greens count only within 30 yds of the green.",
+    "Under 15 shots, Cal says “only N samples”. Treat those as a rough guide.",
+  ].map((t) => el("li", {}, t)))]);
   function mountStrat(read) {
     stratBox.hidden = false;
     const has = read.r.items.some((it) => it.at?.length);
     // (update 600) the Reads switch in the header (no button under the tips): Cal's circles on the map, on or off
-    mount(stratBox, readCard(read, "", { collapsible: true, folded: !calOpen, onFold: (f) => { calOpen = !f; }, reads: { on: !!st.calOn && has, can: has, onToggle: (on) => { st.calOn = on; drawCal(); } } }));
+    const card = readCard(read, "", { collapsible: true, folded: !calOpen, foot: calHow(), onFold: (f) => { calOpen = !f; }, reads: { on: !!st.calOn && has, can: has, onToggle: (on) => { st.calOn = on; drawCal(); } } });
+    mount(stratBox, card);
+    whyNoTarget(read, card);
+  }
+  // (update 993) a shot with no target circle: one line saying why, from the shots themselves (how many, and how many sit
+  // in the busiest circle Cal could draw)
+  function whyNoTarget(read, card) {
+    const n = st.hole, k = kOf(n, par), items = read.r.items;
+    const teeShot = par >= 4 && (k === 1 || !k), appShot = !k || !(k === 1 && par >= 4);
+    const needTee = teeShot && !items.some((it) => it.k === "tee" && it.at?.length);
+    const needApp = appShot && !items.some((it) => it.k === "miss" && it.at?.length);
+    if (!needTee && !needApp) return;
+    const tok = (whyNoTarget.tok = (whyNoTarget.tok || 0) + 1);
+    rawIndex().then((by) => {
+      if (tok !== whyNoTarget.tok || !card.isConnected || !by) return;
+      const list = by.get(n)?.shots || [], ppyT = ppyOf(n, list) || 3, R = 10 * ppyT;
+      const allPins = read.all || items.some((it) => it.allPins), ids = new Set(pinNow?.merged || [st.pin[n]]);
+      // the most shots of one lie inside a 10 yd circle (centred on each shot in turn; 400 centres at most)
+      const busiest = (pts) => { let b = 0, lie = null; const step = Math.max(1, Math.floor(pts.length / 400));
+        for (let i = 0; i < pts.length; i += step) { const c = pts[i]; let m = 0; for (const p of pts) if (p.lie === c.lie && Math.abs(p.x - c.x) <= R && Math.abs(p.y - c.y) <= R && Math.hypot(p.x - c.x, p.y - c.y) <= R) m++; if (m > b) { b = m; lie = c.lie; } }
+        return { b, lie }; };
+      const lines = [];
+      if (needTee) {
+        const drives = list.filter((q) => q.st === 2 && (allPins || ids.has(q.pid)) && q.lie !== "green"), fw = drives.filter((q) => q.lie === "fairway"), { b } = busiest(fw);
+        lines.push(drives.length < 3 ? `Off the tee: only ${drives.length} drives recorded here, too few to circle.`
+          : b < 8 ? `Off the tee: ${drives.length} drives, but the busiest 10 yd fairway circle holds only ${b}. Cal needs 8 or more.`
+          : `Off the tee: the busiest 10 yd fairway circle holds ${b} drives, but it missed another check (60% fairway inside it, or a normal driving distance). If this course was built a while ago, try Upload Data → Rebuild maps.`);
+      }
+      if (needApp) {
+        const miss = list.filter((q) => (q.st || 0) >= 2 && ids.has(q.pid) && q.lie !== "green" && q.lie !== "water" && q.d != null && q.d <= 30), { b, lie } = busiest(miss);
+        lines.push(miss.length < 8 ? `Approach: only ${miss.length} missed greens within 30 yds recorded to this pin. Cal needs 8 or more in one spot.`
+          : b < 8 ? `Approach: ${miss.length} missed greens within 30 yds, but the busiest 10 yd circle of one lie holds only ${b}. Cal needs 8 or more.`
+          : `Approach: the busiest 10 yd circle holds ${b} misses (${lie}), but Cal also needs a second spot to compare it with, and a best miss can’t be mostly fringe, sit in front of a bunker, or score 0.35 strokes or more worse 3 yds away. If this course was built a while ago, try Upload Data → Rebuild maps.`);
+      }
+      const ul = card.querySelector(".cal-read-b > ul"); if (!ul) return;
+      for (const t of lines) ul.appendChild(el("li", { class: "cal-read-why" }, [el("span", { class: "cal-read-k" }, "No target"), el("span", {}, t)]));
+    }).catch((err) => console.warn("why no target", err));
   }
   // (update 592) Cal's spots circled; (594) lime: where to aim and the best miss, gold: the second best, red: where to stay
   // out of and the worst miss; what they mean in the key above the map (no names on the map)

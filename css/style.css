@@ -6993,3 +6993,12 @@ button.tr-best:hover { border-color: rgba(48, 209, 88, 0.6); }
 /* (update 778) the radar's values: a little smaller, each year's in its own color (this year gold, last year blue) */
 .mc .mc-ax-v { font-size: 8.5px; font-weight: 700; } .mc .mc-ax-v.v-b { fill: #f0b440; } .mc .mc-ax-v.v-a { fill: #4da3ff; }
 .fx-dist .hm-gh { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .fx-rmode .tr-rd { font-size: 0.78rem; padding: 4px 11px; } /* (update 811) */
+/* (update 993) Cal's card: how Cal picks a target (folded), and the "No target" line */
+.cal-read-how { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07); font-size: 0.8rem; color: #c7c7cc; }
+.cal-read-how summary { cursor: pointer; font-weight: 700; color: #d4b483; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+.cal-read-how summary::-webkit-details-marker { display: none; }
+.cal-read-how summary::before { content: "\25B8"; }
+.cal-read-how[open] summary::before { content: "\25BE"; }
+.cal-read-how ul { list-style: disc; padding-left: 1.2em; margin: 4px 0 0; }
+.cal-read .cal-read-how li { display: list-item; border-top: 0; padding: 2px 0; font-size: 0.8rem; }
+.cal-read-why .cal-read-k { color: #ff9f0a; }
