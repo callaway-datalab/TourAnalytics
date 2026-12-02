@@ -851,7 +851,7 @@ export const LOW_MEM = typeof navigator !== "undefined" && (/iphone|ipad|ipod|an
 /** (update 513) a canvas's memory handed back straight away (iPhones count canvas memory against a small limit and reload the page past it) */
 export const freeCanvases = (list) => { for (const c of list || []) if (c) { c.width = 0; c.height = 0; } };
 const lieMapMemo = new Map(); // (update 480) the lie map is the same for every pin on a hole: worked out once
-export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 1400 : 2400, learn = null, learnKey = null }) { // (update 513: smaller on a phone)
+export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 800 : 1100, learn = null, learnKey = null }) { // (update 513: smaller on a phone; 996: worked out at 800 px wide on a phone, 1100 on a computer, then scaled up smoothly: the heat is soft, so it looks the same and builds about 3 to 5 times faster)
   const gw = Math.max(40, Math.min(res, Math.round(W))), gh = Math.max(1, Math.round(H * gw / W)), s = gw / W;
   const off = document.createElement("canvas"); off.width = gw; off.height = gh;
   if (!zones.length) return { canvas: off, map: null, s };
@@ -869,14 +869,14 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   const sum2 = grass.size > 1 ? new Float32Array(N) : null, wt2 = sum2 ? new Float32Array(N) : null, cov2 = sum2 ? new Float32Array(N) : null, cnt2 = sum2 ? new Float32Array(N) : null;
   for (const z of zones) {
     const zl = map ? map.lies.indexOf(z.L) : -1, R = z.rk * 2.2 * s, cx = z.x * s, cy = z.y * s, rk = z.rk * s;
-    const val = mode === "zones" ? z.diff : z.v, nw = Math.sqrt(z.n || 1);
+    const val = mode === "zones" ? z.diff : z.v, nw = Math.sqrt(z.n || 1), irk2 = 1 / (rk * rk);
     const i0 = Math.max(0, Math.floor(cx - R)), i1 = Math.min(gw - 1, Math.ceil(cx + R)), j0 = Math.max(0, Math.floor(cy - R)), j1 = Math.min(gh - 1, Math.ceil(cy + R));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dd = ((i - cx) * (i - cx) + (j - cy) * (j - cy)) * irk2; if (dd > 4.84) continue; /* (update 996: the distance first, squared: quicker) */
       const k = j * gw + i;
       const other = map && map.cls[k] !== zl;
       if (other ? !(sum2 && grass.has(zl) && grass.has(map.cls[k])) : !map && px && (px[k * 4 + 3] < 128 || px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2] < 45)) continue; // (only its own lie, or the other grass; never off the course)
-      const d = Math.hypot(i - cx, j - cy) / rk; if (d > 2.2) continue;
-      const e = Math.exp(-0.9 * d * d);
+      const e = Math.exp(-0.9 * dd);
       if (other) { sum2[k] += e * nw * val; wt2[k] += e * nw; cov2[k] += e; cnt2[k] += e * (z.n || 1); continue; }
       sum[k] += e * nw * val; wt[k] += e * nw; cov[k] += e; cnt[k] += e * (z.n || 1);
     }
