@@ -796,7 +796,7 @@ export async function drawHeat(ctx, course) {
     "Cal draws a circle 8 or 10 yds from its middle to its edge (16 to 20 yds across).",
     "The circle needs at least 10 shots. If no spot on the hole has 10, 8 will do.",
     "Every shot inside the circle counts, whatever its lie (the green left out). Half rough and half bunker is judged on all of them together.",
-    "Off the tee, the circle must also be at a normal driving distance for this hole (the middle half of drives).",
+    "Off the tee, the circle must also be at a normal driving distance for this hole (the middle 80% of drives).",
     "Missed greens count only within 30 yds of the green.",
     "Under 15 shots, Cal says “only N samples”. Treat those as a rough guide.",
   ].map((t) => el("li", {}, t)))]);

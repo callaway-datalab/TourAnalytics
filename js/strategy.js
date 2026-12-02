@@ -178,7 +178,7 @@ export function strategyOf(recs, par, geo = {}) {
     // (update 715) never at the far end: the field's aim and avoid sit between the 25th and 75th percentile of how far
     // drives went on this hole (a player's own, where they're viewed: their 10th to 90th, from teeOpts)
     const dLen = dpts.map((p) => Math.hypot(p.x - p.d.q1[1], p.y - p.d.q1[2]) / geo.ppy).sort((a, b) => a - b), pq = (f) => dLen[Math.min(dLen.length - 1, Math.floor(f * dLen.length))];
-    const lo25 = dLen.length ? pq(0.25) : 0, hi75 = dLen.length ? pq(0.75) : Infinity, inBand = (g, lo, hi) => { const L = Math.hypot(g.x - tee0[0], g.y - tee0[1]) / geo.ppy; return L >= lo && L <= hi; };
+    const lo25 = dLen.length ? pq(0.1) : 0, hi75 = dLen.length ? pq(0.9) : Infinity, /* (update 998: the middle 80% of drives, 10th to 90th percentile; was 25th to 75th) */ inBand = (g, lo, hi) => { const L = Math.hypot(g.x - tee0[0], g.y - tee0[1]) / geo.ppy; return L >= lo && L <= hi; };
     // (update 718) 10 shots or more when there are such circles (else 8); an aim ranked on its worst nudge, an avoid on its best
     const atLeast = (fits) => { const a = tee0 ? spotsOf(dpts, fits, R_SET, MIN_T) : []; return a.length ? a : tee0 ? spotsOf(dpts, fits, R_SET, MIN_N) : []; };
     const aimAll = atLeast((l) => l === "fairway").sort((a, b) => adjT(a, a.hi) - adjT(b, b.hi) || b.n - a.n);

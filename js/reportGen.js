@@ -949,10 +949,8 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const best = parts[0], worst = parts.at(-1);
     if (best && best.ch > 0.005) lines.push([best.ch, `Biggest gain: ${best.name}, up ${best.ch.toFixed(2)} per round${best.prev < 0 && best.now >= 0 ? ", from losing strokes to gaining them" : ""}.`]);
     if (worst && worst !== best && worst.ch < -0.005) lines.push([worst.ch, `Biggest drop: ${worst.name}, down ${Math.abs(worst.ch).toFixed(2)} per round${worst.prev >= 0 && worst.now < 0 ? ", from gaining strokes to losing them" : ""}.`]);
-    const flips = parts.filter((r) => r !== best && r !== worst && Math.sign(r.now) !== Math.sign(r.prev) && Math.abs(r.ch) >= 0.05);
-    for (const r of flips.slice(0, 1)) lines.push([r.ch, `${r.name} has ${r.now >= 0 ? "turned into a strength" : "turned into a weakness"} (${fmtSG(r.prev)} \u2192 ${fmtSG(r.now)}).`]);
-    const steady = parts.filter((r) => Math.abs(r.ch) < 0.05);
-    if (steady.length && lines.length < 4) lines.push([0, `About the same: ${steady.map((r) => r.name).join(", ")}.`]);
+    // (update 998) only the overall change, the biggest gain and the biggest drop (no gain when everything dropped, no drop
+    // when everything gained); no "turned into a strength" or "About the same" lines
     // (update 565) each line beside a bar as tall as its text, the text centred on it; a line that won't fit is left off
     let top0 = ty + 24;
     const fs = 7.3, lh = 8.8;
@@ -1352,6 +1350,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     };
     // what's under a row's name
     const SUB = { prox: "lower is better", pinHigh: "+/- 10 ft Short or Long", onLine: "+/- 10 ft Left or Right" };
+    const SLIDERS = false; // (update 998) no field slider under each value in Additional Stats (true brings it back)
     const NAME_W = 92, ROW_H = 24;
     // a grid across the page: rows [{ name, sub, cells | note }], one heading per column
     // how a grid is laid out: no name column when its rows have no names (Scoring); as wide as its columns need,
@@ -1376,7 +1375,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       const fitsAt = (z) => { const k = (z - 9) / 5, ps = 5.6 + 1.6 * k;
         return rows.every((r) => (r.cells || []).every((b) => !b || 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + cntW(b, z) + 6 + (b.rank ? textWidth(`${b.rank} / ${b.of}`, ps, true) + ps * 1.8 : 0) + 8 <= cellW)); };
       let vs = VS ?? 14; while (vs > 8 && !fitsAt(vs)) vs -= 0.5; // (the page's size; smaller only if this grid can't fit it)
-      const rowH = Math.round(Math.max(9, vs) + 16 + 14), top = colHeads.every((h) => !h) ? 3 : 16; // (update 627: room for the field bar, every tour)
+      const rowH = Math.round(Math.max(9, vs) + 16), top = colHeads.every((h) => !h) ? 3 : 16; // (update 627: room for the field bar, every tour)
       return { nameW, pad, w, cellW, vs, rowH, top, gh: top + rows.length * rowH + 3 };
     };
     const gridBox = (colHeads, rows) => {
@@ -1404,7 +1403,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           pillAt(b, cx + cellW - 8, ry + 4 + vs * 0.8, 5.6 + 1.6 * k);
           // (update 678: no "Avg" under the value: the player's own numbers only)
           // (update 571) where they sit in the field: worst on the left, best on the right; the tick is the field's average
-          if (b.def.higher != null && b.lo != null && b.hi != null && b.hi > b.lo) { // (update 627: every tour, not only a short page)
+          if (SLIDERS && b.def.higher != null && b.lo != null && b.hi != null && b.hi > b.lo) { // (update 627: every tour, not only a short page; 998: off)
             const x0 = cx + 4 + 2 * k, x1 = cx + cellW - 12, by = ry + ROW_H - 16, pos = (v) => { const t = (v - b.lo) / (b.hi - b.lo); return x0 + (x1 - x0) * (b.def.higher === false ? 1 - t : t); };
             d.roundRect(x0, by - 1.5, x1 - x0, 3, 1.5, { fill: "#dcdce1" });
             if (b.fieldAvg != null) d.line(pos(b.fieldAvg), by - 3.5, pos(b.fieldAvg), by + 3.5, { color: P.grey, width: 0.8 });
