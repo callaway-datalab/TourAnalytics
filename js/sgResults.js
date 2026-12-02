@@ -241,7 +241,10 @@ export function resultsView(S, rounds, field) {
       let rd = o.me && rIds.includes(String(st.resRound)) ? String(st.resRound) : rIds[0], hole = null;
       if (o.me && st.resHole && rd === String(st.resRound) && myT.some((t) => String(t.rd) === rd && t.h === st.resHole)) { hole = st.resHole; st.resHole = null; } // (update 926: a shot picked in the pop-up)
       const tOf = (h) => myT.find((t) => String(t.rd) === rd && t.h === h);
-      const parOf = (h) => (C?.par?.[h - 1] > 0 ? C.par[h - 1] : tOf(h)?.par ?? tOf(h)?.meta?.par?.[h - 1] ?? null);
+      // (update 990) the par of the course played that round: a two-course week (Pebble Beach and Spyglass Hill) has one par
+      // list in the official scorecards (one course's), so the shots' own par, then that round's course's, come first
+      const rdMeta = () => myT.find((t) => String(t.rd) === rd)?.meta || null;
+      const parOf = (h) => { const t = tOf(h), m = rdMeta(); return t?.par || (m?.par?.[h - 1] > 0 ? m.par[h - 1] : null) || (C?.par?.[h - 1] > 0 ? C.par[h - 1] : null); };
       const scoreOf = (h) => { const v = C?.rounds?.[rd]?.[o.pid]?.[h - 1]; if (v > 0) return v; const t = tOf(h); return t?.s != null && parOf(h) != null ? parOf(h) + t.s : null; };
       const sgOf = (h) => { const t = tOf(h); return t ? t.qs.reduce((a, q) => a + (q.sg || 0), 0) : null; };
       const sgT = (v) => (matchMedia("(max-width: 520px)").matches ? `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(1)}` : fmtSG(v)); // (update 926: a phone's narrow cells, one decimal)
@@ -273,7 +276,8 @@ export function resultsView(S, rounds, field) {
           el("div", { class: "tr-hole-grid" }, [pic, el("table", { class: "tr-shots" }, [el("thead", {}, el("tr", {}, ["#", "Lie", "Distance", "SG", "Their rank"].map((x, i) => el("th", { class: i >= 3 ? "num" : null }, x)))), el("tbody", {}, rows)])])]);
         (async () => { try { const CH = await import("./courseHeat.js"), url = await CH.heatImage(t.meta, h); if (!url) throw new Error("no picture");
           const img = new Image(); img.src = url; await img.decode();
-          const Wd = img.naturalWidth, Hd = img.naturalHeight, NS = "http://www.w3.org/2000/svg", sv = (tag, a = {}) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) n.setAttribute(k, v); return n; };
+          // (update 990) the map's own size (the shots are in its pixels; the picture kept is often smaller, or was shrunk)
+          const hm = t.meta?.holes?.[String(h)] || t.meta?.holes?.[h], Wd = hm?.w || img.naturalWidth, Hd = hm?.h || img.naturalHeight, NS = "http://www.w3.org/2000/svg", sv = (tag, a = {}) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) n.setAttribute(k, v); return n; };
           const svg = sv("svg", { viewBox: `0 0 ${Wd} ${Hd}`, class: "tr-trail" }), pts = t.qs.filter((q) => q.x != null && q.y != null).map((q) => [q.x, q.y]), r0 = Math.max(Wd, Hd) / 110;
           if (t.s != null && t.px != null) pts.push([t.px, t.py]); // (the last putt: into the cup)
           svg.append(sv("polyline", { points: pts.map((q) => q.join(",")).join(" "), fill: "none", stroke: "#fff", "stroke-width": r0 * 0.45, "stroke-linejoin": "round", opacity: 0.95 }));
