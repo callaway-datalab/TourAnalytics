@@ -176,8 +176,11 @@ const headerOfView = (v) => (PLAY_VIEWS.includes(v) ? "plan" : FOLLOW_VIEWS.incl
 export const sameStatsHeader = (view) => headerOfView(view) === headerOfView(statsViewNow());
 /** (update 1002) the Rankings page (#/leaderboards, the admin's #/admin/analyze) is built on Stats' page but isn't one of its
  * views: with no ?view= there it's "rankings", so Player Stats isn't lit, and the Stats links open their pages (not an in-place switch) */
-export const onRankingsPage = () => /^#\/(leaderboards|admin\/analyze)(\?|$)/.test(location.hash);
-export const statsViewNow = () => new URLSearchParams(location.hash.split("?")[1] || "").get("view") || (onRankingsPage() ? "rankings" : "full");
+// (update 1003) by the page actually drawn (the router's route id), not the address: something can rewrite the address, and
+// Rankings' own Historical (?view=results) is still that view
+const hashView = () => new URLSearchParams(location.hash.split("?")[1] || "").get("view");
+export const onRankingsPage = () => (["leaderboards", "admin-analyze"].includes(window.__routeId) || /^#\/(leaderboards|admin\/analyze)(\?|$)/.test(location.hash)) && hashView() !== "results";
+export const statsViewNow = () => (onRankingsPage() ? "rankings" : hashView() || "full");
 const itemOn = (item, routeId) => {
   const [, , routes, opt = {}] = item;
   if (!routes.includes(routeId)) return false;
