@@ -292,6 +292,7 @@ export async function render(main) {
     mount(tourBox, el("div", { class: "lv-tour-box" }, [
       ...current.map(card), ...showing.map(card),
       !current.length ? el("div", { class: "lv-tour lv-tour-none" }, [el("span", { class: "lv-tour-n muted" }, "No Live Events"), nextLine(cur?.tour)]) : null, // (update 285; 1000: and the next event)
+      !current.length ? nextField(cur?.tour) : null, // (update 1000: and who's entered)
       arch,
     ]));
   }
@@ -627,6 +628,33 @@ export async function render(main) {
     const code = famOf(tourName || "PGA TOUR") === "kft" ? "H" : "R", today = new Date().toISOString().slice(0, 10);
     const nx = (sched?.tours?.[code] || []).filter((r) => r.start && r.start >= today && r.name).sort((p, q) => p.start.localeCompare(q.start))[0];
     return nx ? el("span", { class: "lv-tour-s muted" }, `Next: ${nx.name}, starts ${dayTxt(nx.start)}${nx.course ? ` \u00b7 ${nx.course}` : ""}. It shows here once it starts.`) : null;
+  }
+  // (update 1000) before it starts: the field (fields.json, saved by the live feed for events starting within 3 weeks)
+  let fieldsF = null, fq = "";
+  liveFile("fields.json").then((x) => { fieldsF = x; if (root.isConnected) drawTours(); }).catch(() => {});
+  function nextField(tourName) {
+    const code = famOf(tourName || "PGA TOUR") === "kft" ? "H" : "R", today = new Date().toISOString().slice(0, 10);
+    const ev = Object.values(fieldsF?.tours?.[code] || {}).filter((e) => (e.end || e.start || "") >= today && e.players?.length).sort((p, q) => String(p.start).localeCompare(String(q.start)))[0];
+    if (!ev) return null;
+    const ppl = [...ev.players].sort((a, b) => Number(isFav(b.name)) - Number(isFav(a.name)) || String(a.name).split(" ").slice(-1)[0].localeCompare(String(b.name).split(" ").slice(-1)[0]) || a.name.localeCompare(b.name));
+    const list = el("ul", { class: "lv-field-list" });
+    const fill = () => {
+      const toks = norm(fq).split(/\s+/).filter(Boolean);
+      const hits = ppl.filter((p) => { const w = norm(p.name).split(" "); return toks.every((t) => w.some((x) => x.startsWith(t))); });
+      mount(list, hits.length ? hits.map((p) => {
+        const fav = isFav(p.name), star = el("button", { type: "button", class: `lv-star${fav ? " on" : ""}`, "aria-pressed": String(fav), "aria-label": `${fav ? "Remove" : "Add"} ${p.name} ${fav ? "from" : "to"} favorites` }, fav ? "\u2605" : "\u2606");
+        star.addEventListener("click", () => { toggleFav(p.name); drawTours(); });
+        return el("li", {}, [star, el("span", {}, p.name)]);
+      }) : el("li", { class: "muted small" }, "No one by that name in the field."));
+    };
+    const q = el("input", { type: "search", class: "lv-field-q", placeholder: "Search the field\u2026", autocomplete: "off", "aria-label": "Search the field", value: fq });
+    q.addEventListener("input", () => { fq = q.value; fill(); });
+    fill();
+    const favN = ppl.filter((p) => isFav(p.name)).length;
+    return el("section", { class: "lv-field" }, [
+      el("h3", { class: "lv-field-h" }, `The field: ${ev.name}`),
+      el("p", { class: "muted small" }, `${ev.players.length} players${favN ? `, ${favN} of your favorites (listed first)` : ""}. Starts ${dayTxt(ev.start)}${ev.course ? ` \u00b7 ${ev.course}` : ""}. The leaderboard shows once round 1 starts. Tap \u2606 to add a favorite.`),
+      q, list]);
   }
   drawHead(); drawTools(); drawPlayer();
   const stopApi = watchLiveFile("current.json", (m) => { if (!root.isConnected) { stopApi?.(); return; } useApi(m); }); // (update 264)
