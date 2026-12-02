@@ -382,6 +382,7 @@ export async function uploadHeatImages(file, onStatus = () => {}) {
         if (c) holes[h] = { ...holes[h], corners: c }; else cornerNote.push(`${name} hole ${h}`);
       }
       if (JSON.stringify(holes[h]?.corners ?? null) !== before) moved = true;
+      moved = true; // (update 988) any new image: the course rebuilt, so its check against the pictures is current
     }
     if (moved && old?.rawChunks) rebuild.push(id);
     const n = Math.max(...Object.keys(holes).map(Number));
