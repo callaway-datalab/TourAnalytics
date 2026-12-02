@@ -1258,7 +1258,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
   if (CMP) {
     // (update 694) Compare: one table, a row a stat and a column a season (its value and its rank that season), the
     // better season's value highlighted, and the difference (the last season against the first)
-    const SHORT2 = { scoring: "Scoring Avg", eagles: "Eagles/Round", birdiesRd: "Birdies/Round", parsRd: "Pars/Round", bogeysRd: "Bogeys/Round", dblBogeysRd: "Dbl Bogeys/Round", birdie: "Birdie %", parOrBetter: "Par or Better %", bogey: "Bogey Avoidance", owgr: "OWGR" };
+    const SHORT2 = { scoring: "Scoring Avg", eagles: "Eagles/Round", birdiesRd: "Birdies/Round", parsRd: "Pars/Round", bogeysRd: "Bogeys/Round", dblBogeysRd: "Doubles+/Round", /* (update 1000: was Dbl Bogeys/Round) */ birdie: "Birdie %", parOrBetter: "Par or Better %", bogey: "Bogey Avoidance", owgr: "OWGR" };
     const SECS = ["Scoring", "Off-the-Tee", "Approach by distance", "Short game \u00b7 Proximity", "Short game \u00b7 Up & Down %", "Putting - Make %", "Other"];
     const statRows = (aa) => {
       const out = [], add = (sec, label, b) => { if (b && b.value != null && Number.isFinite(b.value)) out.push({ sec, id: `${sec}|${label}`, label, b }); };
@@ -1358,10 +1358,23 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     let VS = null; // one text size for every grid on the page: Approach by distance's (set below)
     let WIDE = false; // (update 571) a short page (DP World Tour data): every grid the page's width, rows taller, a field bar under each value
     // (update 704) after each value, what it's from: successes / attempts for a percentage, else the attempts
-    const cntOf = (b) => { const n = Math.round(b.att || 0); if (!n) return ""; return b.def.pct ? `${Math.round((b.value / 100) * n)}/${n}` : `${n}`; };
-    const cntZ = (z) => Math.max(5.4, z * 0.5);
-    const cntW = (b, z) => { const t = cntOf(b); return t ? textWidth(t, cntZ(z), false) + 3 : 0; };
-    const valueW = (b, z) => { const k = (z - 9) / 5, ps = 5.6 + 1.6 * k; return 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + cntW(b, z) + 6 + (b.rank ? textWidth(`${b.rank} / ${b.of}`, ps, true) + ps * 1.8 : 0) + 8; };
+    // (update 1000) each cell in two lines: the value and its rank on top, and under them what it's from in words ("9 eagles
+    // in 68 rds", "112 of 131", "672 drives"), so nothing runs into anything
+    const NOUN = { eagles: "eagles", birdiesRd: "birdies", parsRd: "pars", bogeysRd: "bogeys", dblBogeysRd: "doubles+" };
+    const fmtN = (x) => Math.round(x).toLocaleString("en-US");
+    const cntOf = (b) => {
+      const n = Math.round(b.att || 0), k = b.key;
+      if (NOUN[k]) { const rr = n || b.rounds || 0; return rr ? `${fmtN(b.value * rr)} ${NOUN[k]} in ${fmtN(rr)} rds` : ""; }
+      if (!n) return "";
+      if (b.def.pct) return `${fmtN((b.value / 100) * n)} of ${fmtN(n)}`;
+      if (k === "scoring") return `${fmtN(n)} rds`;
+      if (/^par[345]$/.test(k)) return `${fmtN(n)} holes`;
+      if (k === "drive" || k === "ballSpeed") return `${fmtN(n)} drives`;
+      if (k === "putts") return `${fmtN(n)} rds`;
+      return `${fmtN(n)} shots`;
+    };
+    const pillW = (b, ps) => (b.rank ? textWidth(`${b.rank} / ${b.of}`, ps, true) + ps * 1.8 : 0);
+    const valueW = (b, z) => { const k = (z - 9) / 5, ps = 5.6 + 1.6 * k; return 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + 8 + pillW(b, ps) + 8; };
     const layout = (colHeads, rows) => {
       const z0 = VS ?? 14;
       const nameW = rows.some((r) => r.name) ? Math.max(NAME_W, ...rows.map((r) => (r.name ? textWidth(r.name, z0 * 0.88, true) + 16 : 0))) : 0;
@@ -1373,9 +1386,9 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       const w = W, cellW = (w - nameW - 2 * pad) / colHeads.length; // (update 627: every tour the page's width, as the DP World Tour's)
       // the biggest size (9 to 14 pt) at which every value and its rank bubble fit side by side in their cell
       const fitsAt = (z) => { const k = (z - 9) / 5, ps = 5.6 + 1.6 * k;
-        return rows.every((r) => (r.cells || []).every((b) => !b || 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + cntW(b, z) + 6 + (b.rank ? textWidth(`${b.rank} / ${b.of}`, ps, true) + ps * 1.8 : 0) + 8 <= cellW)); };
+        return rows.every((r) => (r.cells || []).every((b) => !b || 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + 8 + pillW(b, ps) + 8 <= cellW)); };
       let vs = VS ?? 14; while (vs > 8 && !fitsAt(vs)) vs -= 0.5; // (the page's size; smaller only if this grid can't fit it)
-      const rowH = Math.round(Math.max(9, vs) + 16), top = colHeads.every((h) => !h) ? 3 : 16; // (update 627: room for the field bar, every tour)
+      const rowH = Math.round(Math.max(9, vs) + 24), top = colHeads.every((h) => !h) ? 3 : 16; // (update 627: room for the field bar, every tour)
       return { nameW, pad, w, cellW, vs, rowH, top, gh: top + rows.length * rowH + 3 };
     };
     const gridBox = (colHeads, rows) => {
@@ -1399,7 +1412,8 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           const cx = x + NAME_W + cellW * c;
           if (!b) { d.text("\u2014", cx + cellW / 2 - 3, ry + ROW_H / 2 + 3, { size: 8.5, color: P.faint, align: "center" }); return; }
           d.text(fmtStat(b.def, b.value), cx + 4 + 2 * k, ry + 4 + vs * 0.85, { size: vs, bold: true, color: P.ink }); // (colour is for the ranks)
-          { const ct = cntOf(b); if (ct) d.text(ct, cx + 4 + 2 * k + textWidth(fmtStat(b.def, b.value), vs, true) + 3, ry + 4 + vs * 0.85, { size: cntZ(vs), color: P.soft }); } // (update 704)
+          // (update 1000) what it's from, on its own line under the value (smaller when the cell is narrow; never into the next cell)
+          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, cx + 4 + 2 * k, ry + 4 + vs * 0.85 + z + 5, { size: z, color: P.soft }); } }
           pillAt(b, cx + cellW - 8, ry + 4 + vs * 0.8, 5.6 + 1.6 * k);
           // (update 678: no "Avg" under the value: the player's own numbers only)
           // (update 571) where they sit in the field: worst on the left, best on the right; the tick is the field's average
@@ -1429,7 +1443,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const pick = (keys) => keys.flatMap((k) => a.basics.filter((b) => b.key === k));
     const noteFor = (g) => (g.missing ? `No ${g.def.label} in this data file.` : g.overall ? `${fmtStat(g.def, g.overall.value)} overall (the data doesn't split this stat this way)` : "");
     // Scoring: one row, a column per stat
-    const SHORT = { scoring: "Scoring Avg", eagles: "Eagles/Round", birdiesRd: "Birdies/Round", parsRd: "Pars/Round", bogeysRd: "Bogeys/Round", dblBogeysRd: "Dbl Bogeys/Round",
+    const SHORT = { scoring: "Scoring Avg", eagles: "Eagles/Round", birdiesRd: "Birdies/Round", parsRd: "Pars/Round", bogeysRd: "Bogeys/Round", dblBogeysRd: "Doubles+/Round", /* (update 1000: was Dbl Bogeys/Round) */
       birdie: "Birdie %", parOrBetter: "Par or Better %", bogey: "Bogey Avoidance", owgr: "OWGR" };
     const scoring = pick(Object.keys(SHORT));
     section("Scoring", scoring.map((b) => SHORT[b.key]), scoring.length ? [{ name: "", cells: scoring }] : []);

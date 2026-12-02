@@ -4519,6 +4519,7 @@ main { padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
 .lv-tour.lv-tour-none { cursor: default; place-items: center; text-align: center; min-height: 5.6rem; border-style: dashed; background: transparent; }
 .lv-tour.lv-tour-none:hover { background: transparent; }
 .lv-tour-none .lv-tour-n { font-weight: 500; }
+.lv-tour-none .lv-tour-s { font-size: 0.82rem; line-height: 1.35; max-width: 34rem; }
 .lv-head-r .lv-status { min-width: 7rem; justify-content: center; } /* (update 285: Live, Final or Not live: the same width, so nothing shifts) */
 @media (max-width: 420px) { .lv-head h1 { font-size: var(--fs-2xl); } .lv-head-r .lv-status { min-width: 6.6rem; } }
 .lv-grid[hidden], .lv-rounds[hidden] { display: none !important; } /* (update 285: until a tournament is picked) */

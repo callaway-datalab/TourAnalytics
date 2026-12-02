@@ -114,12 +114,12 @@ export function filterBar(S, opt, { bare = false } = {}) {
   const span = el("select", { "aria-label": "Span" }, SPANS.map(([v, l]) => el("option", { value: v, selected: String(S.st.span) === v }, l)));
   // (a span reaches back across years, so it shows every year: the year pills would cut it short)
   span.addEventListener("change", () => { S.st.span = Number(span.value); if (S.st.span > 0) { S.st.year = []; S.st.yearKept = []; } S.draw(); });
-  const latest = [...opt.year].sort().pop();
+  const latest = S.st.yearAuto ?? [...opt.year].sort().pop(); // (update 1000: the latest year of the tour on screen)
   const active = ["event", "course", "roundNo", "lie", "dist", "club", "gear", "cats", "ptype"].some((k) => S.st[k].length) || Number(S.st.span) > 0
     || JSON.stringify(S.st.year) !== JSON.stringify(latest ? [latest] : []);
   const reset = el("button", { class: "link", type: "button", hidden: !active }, "Reset Filters");
   reset.addEventListener("click", () => {
-    Object.assign(S.st, { span: 0, year: latest ? [latest] : [], tour: [], event: [], course: [], roundNo: [], lie: [], dist: [], club: [], cats: [], ptype: [], openFilter: null });
+    Object.assign(S.st, { span: 0, year: [], yearStarted: false, yearAuto: null, tour: [], /* (update 1000: the year picked again for the tour) */ event: [], course: [], roundNo: [], lie: [], dist: [], club: [], cats: [], ptype: [], openFilter: null });
     S.draw();
   });
   // Distances, grouped under their category; with categories picked, only theirs show.

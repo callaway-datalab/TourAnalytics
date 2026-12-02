@@ -350,7 +350,6 @@ export function sgDashboard(container, opts) {
     if (st.cats.length) st.dist = st.dist.filter((d) => st.cats.includes(d.split("|")[0]));
     const baseSig = `${me ? `me:${me.key}` : "field"}|${statKey}`; // (update 328: the choices are worked out once per selection)
     const fullOpt = optsOnce(`full|${baseSig}|${st.cats.join(",")}`, () => filterOptions(base, st.cats));
-    if (!st.yearStarted && fullOpt.year.length) { st.yearStarted = true; if (!st.year.length) st.year = [[...fullOpt.year].sort().pop()]; } // the latest year to start
     // One tour at a time (each tour's numbers come from its own source and scale, so they're never mixed).
     // A player starts on the tour they have the most rounds on; with no player, the PGA TOUR (or the biggest).
     const tourCount = new Map(); for (const rd of base) tourCount.set(rd.tour || "", (tourCount.get(rd.tour || "") || 0) + 1);
@@ -368,6 +367,16 @@ export function sgDashboard(container, opts) {
         st.tour = [pga || byRounds[0]];
       } else st.tour = [st.tour[0]];
     } else st.tour = [];
+    // (update 1000) the year to start on: the latest year of the tour on screen (not of every tour: the DP World Tour's
+    // 2027 events had the PGA TOUR open on 2027, where it has no rounds yet). While the year is still the one picked for
+    // you, it follows the tour when you switch; once you pick a year yourself, it stays
+    if (fullOpt.year.length) {
+      const t0 = st.tour[0], yOf = (rd) => String(rd.year ?? String(rd.date || "").slice(0, 4));
+      const ys = [...new Set(base.filter((rd) => t0 == null || t0 === ALL_TOURS || (rd.tour || "") === t0).map(yOf))].filter((y) => fullOpt.year.map(String).includes(y)).sort();
+      const latest = ys.at(-1) ?? String([...fullOpt.year].sort().pop());
+      if (!st.yearStarted) { st.yearStarted = true; if (!st.year.length) { st.year = [latest]; st.yearAuto = latest; } }
+      else if (st.yearAuto != null && st.year.length === 1 && String(st.year[0]) === String(st.yearAuto) && latest !== String(st.yearAuto)) { st.year = [latest]; st.yearAuto = latest; }
+    }
     // (update 538) the tour on screen: remembered (the lie / distance detail loads only that tour's files), and the page
     // that drew this told when it changes, to load the new tour's
     if (st.tour[0] != null && st.tour[0] !== lastTourSeen) {

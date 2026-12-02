@@ -291,7 +291,7 @@ export async function render(main) {
     }
     mount(tourBox, el("div", { class: "lv-tour-box" }, [
       ...current.map(card), ...showing.map(card),
-      !current.length ? el("div", { class: "lv-tour lv-tour-none" }, el("span", { class: "lv-tour-n muted" }, "No Live Events")) : null, // (update 285)
+      !current.length ? el("div", { class: "lv-tour lv-tour-none" }, [el("span", { class: "lv-tour-n muted" }, "No Live Events"), nextLine(cur?.tour)]) : null, // (update 285; 1000: and the next event)
       arch,
     ]));
   }
@@ -619,6 +619,15 @@ export async function render(main) {
     } catch (err) { console.warn("Live data:", err); }
   }
 
+  // (update 1000) nothing on: the tour's next event from the schedule the live-feed function saves (schedule.json), so an
+  // empty feed between events says when it comes back
+  let sched = null;
+  liveFile("schedule.json").then((x) => { sched = x; if (root.isConnected) drawTours(); }).catch(() => {});
+  function nextLine(tourName) {
+    const code = famOf(tourName || "PGA TOUR") === "kft" ? "H" : "R", today = new Date().toISOString().slice(0, 10);
+    const nx = (sched?.tours?.[code] || []).filter((r) => r.start && r.start >= today && r.name).sort((p, q) => p.start.localeCompare(q.start))[0];
+    return nx ? el("span", { class: "lv-tour-s muted" }, `Next: ${nx.name}, starts ${dayTxt(nx.start)}${nx.course ? ` \u00b7 ${nx.course}` : ""}. It shows here once it starts.`) : null;
+  }
   drawHead(); drawTools(); drawPlayer();
   const stopApi = watchLiveFile("current.json", (m) => { if (!root.isConnected) { stopApi?.(); return; } useApi(m); }); // (update 264)
   const stop = watchNewestDataset(async (ds) => {
