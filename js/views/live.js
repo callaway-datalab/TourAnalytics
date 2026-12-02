@@ -133,6 +133,9 @@ export async function render(main) {
   let showRanks = ls.get("ranks2", true), minOn = true, wide = ls.get("wide2", false);
   let sel = { player: null, t: null, view: "latest" }, sortKey = "TOTAL", sortDir = -1;
   let colsOpen = false, pickerQ = "", q = "";
+  // (update 999) the admin sees how the live-feed function's last run went (liveData/status), so a broken feed says why
+  let feedStatus, stopStatus = null;
+  if (getState().isAdmin) stopStatus = watchLiveFile("status", (s) => { if (!root.isConnected) { stopStatus?.(); return; } feedStatus = s; try { drawHead(); } catch { /* (not drawn yet) */ } });
   const famOpen = {}, subOpen = {};
   let ranksCache = {};
 
@@ -187,6 +190,22 @@ export async function render(main) {
   // (the page is put together once the tour pills exist, below)
 
   // ------------------------------------------------------------------ header, tours, rounds, toolbar
+  // (update 999) the live-feed function's last run, for the admin: OK, failed (and why), stuck, or not running on schedule
+  function feedNote() {
+    if (!getState().isAdmin || feedStatus === undefined) return null;
+    const ms = (t) => (t?.toMillis ? t.toMillis() : t ? new Date(t).getTime() : null);
+    const S = feedStatus, fin = ms(S?.finishedAt), start = ms(S?.startedAt), log = String(S?.log || "");
+    const lastLine = log.split("\n").map((l) => l.trim()).filter((l) => /error|fail|denied|401|403|token|quota|timed out|validation/i.test(l)).slice(-1)[0] || "";
+    const dow = new Date().getUTCDay(), eventDay = [0, 1, 4, 5, 6].includes(dow);
+    let t, bad = true;
+    if (!S) t = "Live feed: it has never run (no liveData/status in Firestore). Check that the live-feed function is deployed and the Cloud Scheduler job exists (functions/live-feed/README.md).";
+    else if (S.running && start && Date.now() - start > 40 * 60000) t = `Live feed: a run started ${ago(start)} and never finished (it was probably cut off). The next scheduled run will start fresh.`;
+    else if (S.running) { t = `Live feed: updating now (started ${start ? ago(start) : "just now"}).`; bad = false; }
+    else if (S.ok === false) t = `Live feed: the last run failed ${fin ? ago(fin) : ""}: ${S.error || "no error saved"}.${lastLine && !String(S.error || "").includes(lastLine) ? ` Log: \u201c${lastLine.slice(0, 160)}\u201d` : ""}${/401|403|token|unauthor/i.test(`${S.error} ${lastLine}`) ? " This looks like the PGA Tour API token: check the pga-api-token secret in Secret Manager." : ""}`;
+    else if (fin && Date.now() - fin > (eventDay ? 3 : 4 * 24) * 3600000) t = `Live feed: the last run was ${ago(fin)}. It should run every 30 minutes Thursday to Monday, so the Cloud Scheduler job may be paused or failing (Cloud Scheduler \u2192 live-feed).`;
+    else { t = `Live feed OK: last run ${fin ? ago(fin) : "recently"}${S.seconds != null ? ` (${Math.round(S.seconds)} s)` : ""}.${/Validation failed/i.test(log) ? " The API\u2019s numbers didn\u2019t add up on the last run, so the previous copy was kept." : ""}`; bad = /Validation failed/i.test(log); }
+    return el("p", { class: `lv-feed-note${bad ? " bad" : ""}` }, t);
+  }
   function drawHead() {
     const st = sel.t ? statusOf(sel.t) : null;
     // (update 263) nothing in progress in the data: say how current it is, so an old tournament isn't taken for this week's
@@ -212,6 +231,7 @@ export async function render(main) {
       el("div", { class: "lv-head-r" }, [refreshing && refreshing !== "busy" ? el("span", { class: "muted small" }, refreshing) : null, again,
         el("span", { class: `lv-status${st === "live" ? " on" : ""}` }, [el("i", { "aria-hidden": "true" }), st === "live" ? (sel.t?.api ? "Live" : "In progress") : st === "upcoming" ? "Upcoming" : st ? "Final" : "Not live"])]),
       null, // (update 285: no "nothing in progress" note; the card says No Live Events)
+      feedNote(),
     ]);
   }
   // (update 283) tour pills (PGA TOUR / Korn Ferry) on top; under them the tour's current tournaments (in progress or

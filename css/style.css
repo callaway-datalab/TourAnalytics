@@ -7006,3 +7006,8 @@ button.tr-best:hover { border-color: rgba(48, 209, 88, 0.6); }
 .sh-heat-btn { position: absolute; left: 8px; bottom: 8px; z-index: 2; font: inherit; font-size: var(--fs-control); padding: var(--ctl-y) var(--ctl-x); border-radius: var(--ctl-r); border: 1px solid rgba(212,180,131,0.7); background: rgba(14,14,16,0.85); color: #f0d9a8; cursor: pointer; min-height: 36px; }
 .sh-heat-btn.on { background: #d4b483; color: #111; }
 .sh-cv { transition: opacity 0.15s; }
+/* (update 999) the live feed's last run, for the admin */
+.lv-feed-note { grid-column: 1 / -1; flex-basis: 100%; margin: 0.25rem 0 0; font-size: 0.8rem; color: #a1a1a6; }
+.lv-feed-note.bad { color: #ff9f0a; }
+/* (update 999) a page part that couldn't load */
+.ci2-fail { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

@@ -42,33 +42,57 @@ export async function drawInsights(ctx, course) {
   const yardsOf = (h) => data.holes?.[h]?.yards || meta.yards?.[h - 1] || null;
   if (!holeNums.includes(st.hole)) st.hole = null;
 
+  // (update 999) never a blank page under the header: the course's own sections draw straight away, the player's stats file
+  // loads after (30 s at most), each section is built on its own (one that fails says so; the rest still show), and any
+  // other error shows a Try again button (it used to stop silently and leave the page empty)
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("it took too long")), ms))]);
+  const safe = (name, f) => { try { return f(); } catch (err) { console.error(`Course Insights: ${name}`, err); return el("section", { class: "panel" }, el("p", { class: "muted small" }, `${name} couldn\u2019t load (${err?.message || err}).`)); } };
+  const retryBox = (msg) => { const b = el("button", { type: "button", class: "btn ghost small" }, "Try again"); b.addEventListener("click", () => draw()); return el("section", { class: "panel ci2-fail" }, [el("p", { class: "muted" }, msg), b]); };
+  let drawTok = 0;
   async function draw() {
+    const tok = ++drawTok;
+    try { await drawIn(tok); }
+    catch (err) { console.error("Course Insights", err); if (tok === drawTok) mount(body, retryBox(`Couldn\u2019t finish loading the course insights (${err?.message || err}).`)); }
+  }
+  async function drawIn(tok) {
+    const me = who;
     let mine = null;
-    if (who) { const tr = await playerTrails(meta, who.key).catch(() => null); mine = tr?.trails?.length ? tr.trails : null; }
-    const name = who && mine ? who.label : "Field", first = who && mine ? who.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) : "the field";
-    mount(sub, who && !mine ? `No shots for ${who.label} at this course: showing the field.` : `${who && mine ? who.label : "The field"} against the Top 10 finishers${I.events.length ? ` · ${I.events.map((e) => e.y).join(", ")}` : ""}`);
-    const S = subject(I, mine, who && mine ? who.key : null);
+    if (me) { const tr = await withTimeout(playerTrails(meta, me.key), 20000).catch(() => null); mine = tr?.trails?.length ? tr.trails : null; }
+    if (tok !== drawTok) return;
+    const name = me && mine ? me.label : "Field", first = me && mine ? me.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) : "the field";
+    mount(sub, me && !mine ? `No shots for ${me.label} at this course: showing the field.` : `${me && mine ? me.label : "The field"} against the Top 10 finishers${I.events.length ? ` \u00b7 ${I.events.map((e) => e.y).join(", ")}` : ""}`);
+    const S = subject(I, mine, me && mine ? me.key : null);
     const H = holeFacts(I, holeNums, yardsOf, S);
-    const openHole = (h) => { st.hole = h; drawHoles(); holesSec.scrollIntoView({ behavior: "smooth", block: "start" }); };
     const holesSec = el("section", { class: "panel ci2-sec" });
-    const drawHoles = () => mount(holesSec, holesBlock(H, S, name, (h) => { st.hole = st.hole === h ? null : h; drawHoles(); }, (h) => ctx.go({ name: "prepHeat", course: { ...course, startHole: h } })));
+    const openHole = (h) => { st.hole = h; drawHoles(); holesSec.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    const drawHoles = () => mount(holesSec, safe("The holes", () => holesBlock(H, S, name, (h) => { st.hole = st.hole === h ? null : h; drawHoles(); }, (h) => ctx.go({ name: "prepHeat", course: { ...course, startHole: h } }))));
     drawHoles();
-    // (update 594) a player picked: Cal's Read aims for their driving and their best approach range
-    let prof = null, pd = null;
-    if (who) { const me = who; try { pd = await playerData(me.key); prof = await playerProfileFrom(pd.rounds, me.label); } catch { prof = null; } if (who !== me) return; }
     const toMap = (h, pin = null) => ctx.go({ name: "prepHeat", course: { ...course, startHole: h, ...(pin ? { startPin: pin, calCircles: true } : {}) } }); // (update 592: a pin's read: that pin, Cal's circles on)
-    // (update 849) Course History is on this page now: the player's own rounds here (their finishes, each part of the game, against the field here)
-    const histSec = who && pd ? el("section", { class: "ci2-hist" }, [el("h2", { class: "ci2-h" }, `${who.label.toUpperCase()} AT ${course.name.toUpperCase()}`), historyBody(course, who, pd)]) : null;
-    if (histSec && pd?.ds && !PHONE_951) { const me = who; import("../fieldStore.js").then((m) => m.getFieldDetail(pd.ds.id, pd.ds.uploadedAt?.toMillis?.() ?? 0)).then((rr) => { if (who !== me || !rr?.players?.length || !histSec.isConnected) return; const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, historyBody(course, me, pd, ui, rr.players, redo)]); redo(); }).catch(() => {}); }
     // (update 862) how the course is won (better shots or more of them; a few holes or everywhere) and, with a player picked,
     // how their misses from every course on record suit it
     let fitSec = null;
     try { const FS = await import("../courseFitShots.js"), m0 = all.find((x) => x.id === meta.id) || meta;
-      if (FS.hasFit(m0)) { const metas = all.filter(FS.hasFit), prof = who ? FS.missProfile(who.key, metas) : null, mf = prof ? FS.missFit(prof, m0.fit, FS.usualExposure(metas)) : null, self = !!(who && /\(me\)$|^You$/.test(who.label));
-        const { fitShotsBlock } = await import("./fitShotsView.js"), b = fitShotsBlock(m0, { prof, mf, who: who ? who.label : null, self });
-        if (b) fitSec = sec(who ? `${who.label.toUpperCase()}\u2019${/S$/.test(who.label.toUpperCase()) ? "" : "S"} EDGE HERE` : "HOW IT'S WON", [b], who ? null : "Pick a player to see how their misses suit it."); }
-      else if (ctx.state?.isAdmin && meta.rawChunks) fitSec = sec("HOW IT'S WON", [el("p", { class: "muted" }, "Press Rebuild maps (Upload Data › Strategy Maps) to work out how this course is won and how each player's misses suit it.")]); } catch (e) { console.warn("fit shots", e); }
-    mount(body, [scores(I), faced2(I, all, meta, S, who && mine ? who.label : null, who ? { label: who.label, rounds: pd?.rounds || [] } : null), fitSec, plan(H, openHole), histSec, strategy(I, holeNums, toMap, meta, data, prof), holesSec, ...vsTop(H, S, name, first, openHole)].filter(Boolean));
+      if (FS.hasFit(m0)) { const metas = all.filter(FS.hasFit), mp = me ? FS.missProfile(me.key, metas) : null, mf = mp ? FS.missFit(mp, m0.fit, FS.usualExposure(metas)) : null, self = !!(me && /\(me\)$|^You$/.test(me.label));
+        const { fitShotsBlock } = await import("./fitShotsView.js"), b = fitShotsBlock(m0, { prof: mp, mf, who: me ? me.label : null, self });
+        if (b) fitSec = sec(me ? `${me.label.toUpperCase()}\u2019${/S$/.test(me.label.toUpperCase()) ? "" : "S"} EDGE HERE` : "HOW IT'S WON", [b], me ? null : "Pick a player to see how their misses suit it."); }
+      else if (ctx.state?.isAdmin && meta.rawChunks) fitSec = sec("HOW IT'S WON", [el("p", { class: "muted" }, "Press Rebuild maps (Upload Data \u203a Strategy Maps) to work out how this course is won and how each player's misses suit it.")]); } catch (e) { console.warn("fit shots", e); }
+    if (tok !== drawTok) return;
+    // the page, with the player's file (pd) and their aim (prof) when they've loaded; note: a line above it
+    const paint = (prof, pd, note) => {
+      // (update 849) Course History is on this page now: the player's own rounds here (their finishes, each part of the game, against the field here)
+      const histSec = me && pd ? el("section", { class: "ci2-hist" }, [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd))]) : null;
+      let vt = []; try { vt = vsTop(H, S, name, first, openHole); } catch (err) { vt = [safe("Against the Top 10", () => { throw err; })]; }
+      mount(body, [note, safe("Scores", () => scores(I)), safe("Shots you\u2019ll face", () => faced2(I, all, meta, S, me && mine ? me.label : null, me ? { label: me.label, rounds: pd?.rounds || [] } : null)), fitSec, safe("The plan", () => plan(H, openHole)), histSec, safe("Cal\u2019s strategy", () => strategy(I, holeNums, toMap, meta, data, prof)), holesSec, ...vt].filter(Boolean));
+      if (histSec && pd?.ds && !PHONE_951) import("../fieldStore.js").then((m) => m.getFieldDetail(pd.ds.id, pd.ds.uploadedAt?.toMillis?.() ?? 0)).then((rr) => { if (tok !== drawTok || !rr?.players?.length || !histSec.isConnected) return; const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, historyBody(course, me, pd, ui, rr.players, redo)]); redo(); }).catch(() => {});
+    };
+    paint(null, null, me ? el("p", { class: "muted small ta-loading" }, `Loading ${me.label}\u2019s stats\u2026`) : null);
+    if (!me) return;
+    // (update 594) a player picked: Cal's Read aims for their driving and their best approach range
+    let pd = null, prof = null;
+    try { pd = await withTimeout(playerData(me.key), 30000); prof = await playerProfileFrom(pd.rounds, me.label).catch(() => null); }
+    catch (err) { console.warn("player data", err); if (tok !== drawTok) return; paint(null, null, retryBox(`${me.label}\u2019s stats file didn\u2019t load (${err?.message || err}), so their history and aim are left out. The course parts below are complete.`)); return; }
+    if (tok !== drawTok) return;
+    paint(prof, pd, null);
   }
   ready = true;
   await draw();
