@@ -7002,3 +7002,7 @@ button.tr-best:hover { border-color: rgba(48, 209, 88, 0.6); }
 .cal-read-how ul { list-style: disc; padding-left: 1.2em; margin: 4px 0 0; }
 .cal-read .cal-read-how li { display: list-item; border-top: 0; padding: 2px 0; font-size: 0.8rem; }
 .cal-read-why .cal-read-k { color: #ff9f0a; }
+/* (update 997) the heatmap on/off button, bottom left of the map (the zoom buttons are bottom right) */
+.sh-heat-btn { position: absolute; left: 8px; bottom: 8px; z-index: 2; font: inherit; font-size: var(--fs-control); padding: var(--ctl-y) var(--ctl-x); border-radius: var(--ctl-r); border: 1px solid rgba(212,180,131,0.7); background: rgba(14,14,16,0.85); color: #f0d9a8; cursor: pointer; min-height: 36px; }
+.sh-heat-btn.on { background: #d4b483; color: #111; }
+.sh-cv { transition: opacity 0.15s; }

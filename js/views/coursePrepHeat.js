@@ -69,16 +69,21 @@ export async function drawHeat(ctx, course) {
   const calSvg = sv("svg", { class: "sh-trails sh-spot sh-cal", preserveAspectRatio: "none", "aria-hidden": "true" }); // (update 592: Cal's Read: its spots circled)
   const zoomBox = el("div", { class: "sh-zoom" }, [base, cv, trSvg, bdSvg, spSvg, msSvg, calSvg]);
   const pastBtn = el("button", { type: "button", class: "sh-past", hidden: true }, "Show Past Shots");
+  // (update 997) the heatmap on or off (on to start; kept while the page is open)
+  const heatBtn = el("button", { type: "button", class: "sh-heat-btn on", "aria-pressed": "true" }, "Heatmap: On");
+  const setHeat = () => { const on = st.heatOn !== false; heatBtn.classList.toggle("on", on); heatBtn.setAttribute("aria-pressed", String(on)); heatBtn.textContent = on ? "Heatmap: On" : "Heatmap: Off"; cv.style.opacity = on ? "" : "0"; legend.hidden = !on; };
+  heatBtn.addEventListener("click", (e) => { e.stopPropagation(); st.heatOn = st.heatOn === false; setHeat(); });
   const hist = el("div", { class: "sh-hist" });
   const trKey = el("div", { class: "sh-legend sh-tr-key", hidden: true }); // (the past shots' colours)
   const dot = el("i", { class: "sh-dot", hidden: true, "aria-hidden": "true" });
   const zIn = el("button", { type: "button", class: "sh-zb", "aria-label": "Zoom in" }, "+"), zOut = el("button", { type: "button", class: "sh-zb", "aria-label": "Zoom out" }, "\u2212"), zFit = el("button", { type: "button", class: "sh-zb sh-zfit", "aria-label": "Whole hole", hidden: true }, "Fit");
   // (update 986) a hole with no picture (none uploaded, or it wouldn't load): said, not a blank box
   const imgNote = el("p", { class: "sh-noimg-note", hidden: true });
-  const stage = el("div", { class: "sh-stage" }, [zoomBox, dot, pastBtn, el("div", { class: "sh-zbar" }, [zIn, zOut, zFit]), imgNote]);
+  const stage = el("div", { class: "sh-stage" }, [zoomBox, dot, pastBtn, heatBtn, el("div", { class: "sh-zbar" }, [zIn, zOut, zFit]), imgNote]);
   const sayNoImg = (n, why) => { imgNote.hidden = !why; if (why) imgNote.textContent = why === "none" ? `No image for hole ${n} yet. ${ctx.state?.isAdmin && !effectiveTeam(ctx.state).preview ? `Upload this course\u2019s hole images on Upload Data \u2192 Strategy Maps (a folder named ${meta.courseNum || "with its courseNum"}).` : "It\u2019s on its way."}` : `Hole ${n}\u2019s image couldn\u2019t be loaded. Check your connection and open the hole again.`; };
   const stageWrap = el("div", { class: "sh-stage-wrap" }, [stage, pop]); // (update 501: the popup can sit above or below the map)
   const legend = el("div", { class: "sh-legend" });
+  queueMicrotask(setHeat); /* (update 997: the button's state once everything's made) */
   const keys = el("div", { class: "sh-keys" });
   const calKey = el("div", { class: "sh-calkey", hidden: true }); // (update 594) what Cal's circles mean, above the map (600: only those drawn for the shot picked)
   const stratBox = el("div", { class: "sh-strat", hidden: true }); // (update 588) the strategy insights for this hole and pin (589: Cal\u2019s Read)
@@ -314,8 +319,8 @@ export async function drawHeat(ctx, course) {
       // (update 754) its size in yds: kept on a recounted circle; else from its radius on the map (one the circle tool has).
       // (A circle that wasn't recounted keeps its outline's points there, which were shown as its size.)
       if (hit) { const miss = hit.it.k === "miss";
-        if (typeof hit.c[4] === "number") { st.spotR = hit.c[4]; st.spotOff = new Set(miss ? ["green"] : []); st.spotOnly = miss ? lieOfTip(hit.it) : null; openSpot(hit.c[0], hit.c[1]); return; }
-        rawIndex().then((by) => { const list = by?.get(st.hole)?.shots || [], ppy = ppyOf(st.hole, list) || 3, yd = hit.c[2] / ppy; st.spotR = RAD.reduce((a, b) => (Math.abs(b - yd) < Math.abs(a - yd) ? b : a), RAD[0]); st.spotOff = new Set(miss ? ["green"] : []); st.spotOnly = miss ? lieOfTip(hit.it) : null; openSpot(hit.c[0], hit.c[1]); });
+        if (typeof hit.c[4] === "number") { st.spotR = hit.c[4]; st.spotOff = new Set(miss || hit.it.k === "tee" ? ["green"] : []); st.spotOnly = null; /* (update 997: every lie, as Cal counts it) */ openSpot(hit.c[0], hit.c[1]); return; }
+        rawIndex().then((by) => { const list = by?.get(st.hole)?.shots || [], ppy = ppyOf(st.hole, list) || 3, yd = hit.c[2] / ppy; st.spotR = RAD.reduce((a, b) => (Math.abs(b - yd) < Math.abs(a - yd) ? b : a), RAD[0]); st.spotOff = new Set(miss || hit.it.k === "tee" ? ["green"] : []); st.spotOnly = null; openSpot(hit.c[0], hit.c[1]); });
         return; } }
     if (meta.rawChunks) { openSpot(x, y); return; } // (update 500)
     const z = zoneAt(Z.zones, x, y, ov);
@@ -745,7 +750,7 @@ export async function drawHeat(ctx, course) {
     const nTxt = (m) => `${m < 15 ? "only " : ""}${m} sample${m === 1 ? "" : "s"}`;
     const items = read.r.items.map((it) => {
       // (update 738) a miss with no lie named ("miss long"): every shot in its circle that missed the green
-      const a = it.at?.[0], L = a ? lieOfTip(it) || (it.k === "miss" ? "miss" : null) : null; if (!a || !L) return it;
+      const a = it.at?.[0], L = a ? (it.k === "miss" || it.k === "tee" ? "miss" : lieOfTip(it)) : null; if (!a || !L) return it; /* (update 997: a target counts every shot off the green inside it, whatever its lie) */
       const kk = it.k === "tee" ? 1 : k && k > 1 ? k : Math.max(1, Math.min(2, par - 2)); // (the shot whose results the tip is about; update 747: a par 5's approach is Shot 2)
       const pool = list.filter((q) => ids.has(q.pid) && q.v != null && q.st >= 2).map((q) => ({ ...q, s: q.s == null ? null : q.s - q.st + kk + 1 })); // (update 747: every shot from there, as in regulation)
       const ry = [8, 10].sort((p, q) => Math.abs(p * ppyT - a[2]) - Math.abs(q * ppyT - a[2]))[0], R = ry * ppyT;
@@ -789,8 +794,8 @@ export async function drawHeat(ctx, course) {
   // (update 993) how Cal picks a target, in plain words, folded under the tips
   const calHow = () => el("details", { class: "cal-read-how" }, [el("summary", {}, "How Cal picks a target"), el("ul", {}, [
     "Cal draws a circle 8 or 10 yds from its middle to its edge (16 to 20 yds across).",
-    "The circle needs at least 10 shots from one lie, such as the fairway. If no spot on the hole has 10, 8 will do.",
-    "At least 60% of the shots inside the circle must be from that lie.",
+    "The circle needs at least 10 shots. If no spot on the hole has 10, 8 will do.",
+    "Every shot inside the circle counts, whatever its lie (the green left out). Half rough and half bunker is judged on all of them together.",
     "Off the tee, the circle must also be at a normal driving distance for this hole (the middle half of drives).",
     "Missed greens count only within 30 yds of the green.",
     "Under 15 shots, Cal says “only N samples”. Treat those as a rough guide.",
@@ -816,22 +821,22 @@ export async function drawHeat(ctx, course) {
       if (tok !== whyNoTarget.tok || !card.isConnected || !by) return;
       const list = by.get(n)?.shots || [], ppyT = ppyOf(n, list) || 3, R = 10 * ppyT;
       const allPins = read.all || items.some((it) => it.allPins), ids = new Set(pinNow?.merged || [st.pin[n]]);
-      // the most shots of one lie inside a 10 yd circle (centred on each shot in turn; 400 centres at most)
-      const busiest = (pts) => { let b = 0, lie = null; const step = Math.max(1, Math.floor(pts.length / 400));
-        for (let i = 0; i < pts.length; i += step) { const c = pts[i]; let m = 0; for (const p of pts) if (p.lie === c.lie && Math.abs(p.x - c.x) <= R && Math.abs(p.y - c.y) <= R && Math.hypot(p.x - c.x, p.y - c.y) <= R) m++; if (m > b) { b = m; lie = c.lie; } }
-        return { b, lie }; };
+      // the most shots inside a 10 yd circle (centred on each shot in turn; 400 centres at most)
+      const busiest = (pts) => { let b = 0; const step = Math.max(1, Math.floor(pts.length / 400));
+        for (let i = 0; i < pts.length; i += step) { const c = pts[i]; let m = 0; for (const p of pts) if (Math.abs(p.x - c.x) <= R && Math.abs(p.y - c.y) <= R && Math.hypot(p.x - c.x, p.y - c.y) <= R) m++; if (m > b) b = m; }
+        return { b }; };
       const lines = [];
       if (needTee) {
-        const drives = list.filter((q) => q.st === 2 && (allPins || ids.has(q.pid)) && q.lie !== "green"), fw = drives.filter((q) => q.lie === "fairway"), { b } = busiest(fw);
+        const drives = list.filter((q) => q.st === 2 && (allPins || ids.has(q.pid)) && q.lie !== "green"), { b } = busiest(drives);
         lines.push(drives.length < 3 ? `Off the tee: only ${drives.length} drives recorded here, too few to circle.`
-          : b < 8 ? `Off the tee: ${drives.length} drives, but the busiest 10 yd fairway circle holds only ${b}. Cal needs 8 or more.`
-          : `Off the tee: the busiest 10 yd fairway circle holds ${b} drives, but it missed another check (60% fairway inside it, or a normal driving distance). If this course was built a while ago, try Upload Data → Rebuild maps.`);
+          : b < 8 ? `Off the tee: ${drives.length} drives, but the busiest 10 yd circle holds only ${b}. Cal needs 8 or more.`
+          : `Off the tee: the busiest 10 yd circle holds ${b} drives, but it missed another check (mostly fairway inside it, or a normal driving distance). If this course was built a while ago, try Upload Data → Rebuild maps.`);
       }
       if (needApp) {
-        const miss = list.filter((q) => (q.st || 0) >= 2 && ids.has(q.pid) && q.lie !== "green" && q.lie !== "water" && q.d != null && q.d <= 30), { b, lie } = busiest(miss);
+        const miss = list.filter((q) => (q.st || 0) >= 2 && ids.has(q.pid) && q.lie !== "green" && q.lie !== "water" && q.d != null && q.d <= 30), { b } = busiest(miss);
         lines.push(miss.length < 8 ? `Approach: only ${miss.length} missed greens within 30 yds recorded to this pin. Cal needs 8 or more in one spot.`
-          : b < 8 ? `Approach: ${miss.length} missed greens within 30 yds, but the busiest 10 yd circle of one lie holds only ${b}. Cal needs 8 or more.`
-          : `Approach: the busiest 10 yd circle holds ${b} misses (${lie}), but Cal also needs a second spot to compare it with, and a best miss can’t be mostly fringe, sit in front of a bunker, or score 0.35 strokes or more worse 3 yds away. If this course was built a while ago, try Upload Data → Rebuild maps.`);
+          : b < 8 ? `Approach: ${miss.length} missed greens within 30 yds, but the busiest 10 yd circle holds only ${b}. Cal needs 8 or more.`
+          : `Approach: the busiest 10 yd circle holds ${b} misses, but Cal also needs a second spot to compare it with, and a best miss can’t be mostly fringe, sit in front of a bunker, or score 0.35 strokes or more worse 3 yds away. If this course was built a while ago, try Upload Data → Rebuild maps.`);
       }
       const ul = card.querySelector(".cal-read-b > ul"); if (!ul) return;
       for (const t of lines) ul.appendChild(el("li", { class: "cal-read-why" }, [el("span", { class: "cal-read-k" }, "No target"), el("span", {}, t)]));

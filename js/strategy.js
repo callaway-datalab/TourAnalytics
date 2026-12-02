@@ -36,7 +36,12 @@ export function goOf(q, nx, par, ppy = null) {
   return null;
 }
 const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const lieIn = (l) => ({ fairway: "in the fairway", rough: "in the rough", bunker: "in a bunker", green: "on the green", water: "in the water", tee: "on the tee box", other: "elsewhere" }[l] || "elsewhere");
+const lieIn1 = (l) => ({ fairway: "in the fairway", rough: "in the rough", bunker: "in a bunker", green: "on the green", water: "in the water", tee: "on the tee box", other: "elsewhere" }[l] || "elsewhere");
+// (update 997) a circle of mixed lies ("rough+bunker"): "in the rough or a bunker"
+const LIE_NM = { fairway: "the fairway", rough: "the rough", bunker: "a bunker", water: "the water", other: "other ground", tee: "the tee box", green: "the green" };
+const lieIn = (l) => (String(l).includes("+") ? `in ${String(l).split("+").map((x) => LIE_NM[x] || "other ground").join(" or ")}` : lieIn1(l));
+// (update 997) a circle's lie name: its main lie, or its two main lies when the second has a quarter or more of the shots
+const lieMix = (mem) => { const m = new Map(); for (const p of mem) m.set(p.lie, (m.get(p.lie) || 0) + 1); const a = [...m].sort((x, y) => y[1] - x[1]); if (!a.length) return "other"; return a[1] && a[1][1] >= 0.25 * mem.length ? `${a[0][0]}+${a[1][0]}` : a[0][0]; };
 
 export function strategyOf(recs, par, geo = {}) {
   const done = (recs || []).filter((r) => r.s != null && r.qs?.length);
@@ -91,7 +96,7 @@ export function strategyOf(recs, par, geo = {}) {
   // again; hi / lo: the worst and best of those (and the circle itself). A circle with a cluster just outside it (moving it a
   // little changes its average a lot) is then ranked on how it could be, not its lucky placement
   const steady = (G, x, y, rr, lie, avg, minN) => { let hi = avg, lo = avg; const d = 3 * PPY;
-    for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, m = G.near(x + d * Math.cos(a), y + d * Math.sin(a), rr, (p) => p.lie === lie);
+    for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, m = G.near(x + d * Math.cos(a), y + d * Math.sin(a), rr, lie == null ? null : (p) => p.lie === lie); /* (update 997: lie null: every shot) */
       if (m.length < Math.max(3, minN / 2)) continue; const v = mean(m.map(pv)); if (v > hi) hi = v; if (v < lo) lo = v; }
     return { hi, lo }; };
   const MIN_T = 10; // (update 718: a target holds 10 shots or more whenever there's a circle that can)
@@ -106,10 +111,12 @@ export function strategyOf(recs, par, geo = {}) {
         if (shift) for (let it = 0; it < 5; it++) { const m = G.near(x, y, rr, (p) => p.lie === c.lie); if (!m.length) break; const [nx, ny] = meanXY(m), mv = Math.hypot(nx - x, ny - y); x = nx; y = ny; if (mv < PPY * 0.5) break; }
         x = Math.round(x); y = Math.round(y); // (the centre as drawn, so what's counted is what's inside the circle on the map)
         const sig = `${c.lie}|${ry}|${Math.round(x / (2 * PPY))}|${Math.round(y / (2 * PPY))}`; if (seen.has(sig)) continue; seen.add(sig);
-        const inside = GF.near(x, y, rr), mem = inside.filter((p) => p.lie === c.lie);
-        if (mem.length < minN || mem.length < 0.6 * inside.length) continue;
+        // (update 997) judged on every shot inside it, whatever its lie (was: only the lie it started on, 60%+ of what's
+        // inside); named by its main lie, which has to fit (an aim mostly fairway, an avoid mostly rough or bunker)
+        const mem = GF.near(x, y, rr), lie = lieMix(mem).split("+")[0];
+        if (mem.length < minN || !fits(lie)) continue;
         const avg = mean(mem.map(pv));
-        out.push({ ry, x, y, lie: c.lie, mem, n: mem.length, avg, ...steady(GF, x, y, rr, c.lie, avg, minN) });
+        out.push({ ry, x, y, lie, mem, n: mem.length, avg, ...steady(GF, x, y, rr, null, avg, minN) });
       } }
     return out;
   };
@@ -279,12 +286,14 @@ export function strategyOf(recs, par, geo = {}) {
           if (moved < geo.ppy * 0.5) { inside = GAs.near(x, y, rr); break; }
         }
         x = Math.round(x); y = Math.round(y); inside = GA.near(x, y, rr); // (update 715: counted from the centre as drawn)
-        mem = inside.filter((p) => p.lie === c.lie);
-        if (mem.length < minN || (!loose && mem.length < 0.6 * inside.length)) continue;
+        // (update 997) every shot off the green inside it counts, whatever its lie (was: only the lie it started on, and
+        // that lie 60%+ of what's inside): half rough and half bunker is judged on all of them together
+        mem = inside;
+        if (mem.length < minN) continue;
         // (update 625) every circle size (not just the first that's big enough), so a tight cluster (the rough left of a
         // green) is a spot of its own rather than swallowed by a bigger one nearby
         const sig = `${c.lie}|${ry}|${Math.round(x / (3 * geo.ppy))}|${Math.round(y / (3 * geo.ppy))}`;
-        if (!seen.has(sig)) { seen.add(sig); const avg = mean(mem.map(pv)); out.push({ ry, x, y, mem, avg, ...steady(GA, x, y, rr, c.lie, avg, minN) }); }
+        if (!seen.has(sig)) { seen.add(sig); const avg = mean(mem.map(pv)); out.push({ ry, x, y, mem, avg, ...steady(GA, x, y, rr, null, avg, minN) }); }
         }
       }
       return out;
@@ -320,13 +329,13 @@ export function strategyOf(recs, par, geo = {}) {
     };
     // (update 657) named by the lie most of its misses are in; centred where the circle is drawn
     const lieMost = (mem) => { const m = new Map(); for (const p of mem) m.set(p.lie, (m.get(p.lie) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1])[0][0]; };
-    const nameAll = (cs) => cs.map((g) => ({ ...g, k: `${sideOf(g.mem)}|${lieMost(g.mem)}`, n: g.mem.length, cx: g.x, cy: g.y }));
+    const nameAll = (cs) => cs.map((g) => ({ ...g, k: `${sideOf(g.mem)}|${lieMix(g.mem)}`, n: g.mem.length, cx: g.x, cy: g.y })); // (update 997: its main lie, or two)
     const named = nameAll(cand);
     // (update 719) and the circles themselves apart on the map: overlapping by 2 yds at most (just touching is fine)
     // (update 865) circles of different lies may overlap: each counts only its own lie (a fairway circle reaching into a
     // bunker isn't that bunker), so only circles of the same lie have to be apart
     const apart = (a, b) => { const s0 = new Set(a.mem.map((p) => p.r)); const d = Math.hypot(a.cx - b.cx, a.cy - b.cy), over = (a.ry + b.ry) * geo.ppy - d;
-      return b.mem.filter((p) => s0.has(p.r)).length < 0.5 * Math.min(a.n, b.n) && (over <= 2 * geo.ppy || lieMost(a.mem) !== lieMost(b.mem)); }; // (update 724: two places can share a name, "long in the rough", when they're apart)
+      return b.mem.filter((p) => s0.has(p.r)).length < 0.5 * Math.min(a.n, b.n) && over <= 2 * geo.ppy; }; /* (update 997: every circle counts every lie, so none may overlap more than 2 yds) */ // (update 724: two places can share a name, "long in the rough", when they're apart)
     // (update 618) a place to aim has to be safe to aim at: not a sliver of rough or fairway beside a bunker that only
     // scored well by luck. Within 6 yds of a spot's middle, if a quarter or more of all the misses (any lie) are in a
     // bunker, it can't be the best or second best miss (it can still be the worst)
@@ -377,7 +386,7 @@ export function strategyOf(recs, par, geo = {}) {
   const circOf = (g) => (g.at ? g.at("ok") : circ(g.rs, apPt, "ok", TEE_LIM));
   const lieK = (g) => String(g?.k || "").split("|")[1] || null; // (update 865: a spot's lie, from its name key)
   const separate = (list) => { if (!list) return null; const out = [], cs = [];
-    for (const g of list) { const c = circOf(g), L = lieK(g); if (c && cs.some(([d, L2]) => (!L || !L2 || L === L2) && (c[2] + d[2]) - Math.hypot(c[0] - d[0], c[1] - d[1]) > 2 * PPY)) continue; out.push(g); if (c) cs.push([c, L]); }
+    for (const g of list) { const c = circOf(g), L = lieK(g); if (c && cs.some(([d]) => (c[2] + d[2]) - Math.hypot(c[0] - d[0], c[1] - d[1]) > 2 * PPY)) continue; out.push(g); if (c) cs.push([c, L]); } /* (update 997: apart whatever their lies) */
     return out.length >= 2 ? out : null; };
   const order = separate(ordered(spotOrder)) || separate(ordered(combos.length >= 2 ? combos.map((g) => ({ ...g, lab: lab(g.k) })) : null)) || separate(ordered(bySide.length >= 2 ? bySide : null));
     if (order) {
