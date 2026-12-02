@@ -174,7 +174,10 @@ export const PLAY_VIEWS = ["bag", "practice"];
 export const FOLLOW_VIEWS = ["results"]; // (update 930) Stats' views listed under Leaderboards
 const headerOfView = (v) => (PLAY_VIEWS.includes(v) ? "plan" : FOLLOW_VIEWS.includes(v) ? "follow" : "data");
 export const sameStatsHeader = (view) => headerOfView(view) === headerOfView(statsViewNow());
-export const statsViewNow = () => new URLSearchParams(location.hash.split("?")[1] || "").get("view") || "full";
+/** (update 1002) the Rankings page (#/leaderboards, the admin's #/admin/analyze) is built on Stats' page but isn't one of its
+ * views: with no ?view= there it's "rankings", so Player Stats isn't lit, and the Stats links open their pages (not an in-place switch) */
+export const onRankingsPage = () => /^#\/(leaderboards|admin\/analyze)(\?|$)/.test(location.hash);
+export const statsViewNow = () => new URLSearchParams(location.hash.split("?")[1] || "").get("view") || (onRankingsPage() ? "rankings" : "full");
 const itemOn = (item, routeId) => {
   const [, , routes, opt = {}] = item;
   if (!routes.includes(routeId)) return false;
@@ -206,7 +209,7 @@ function viewLink(a, view) {
     if (view === "full" && !currentPlayer()) { e.preventDefault(); closeBotPop(); const href = a.getAttribute("href");
       let off = null; off = onCurrent((c) => { if (!c) return; off?.(); off = null; location.hash = href; }); setTimeout(() => { off?.(); off = null; }, 60000); // (a pick within the minute: their Player Stats)
       openPalette("", { pick: true }); return; }
-    if (!document.querySelector(".st-host") || !sameStatsHeader(view)) return; // (Stats isn't showing, or it's under the other header: a normal link)
+    if (!document.querySelector(".st-host") || onRankingsPage() || !sameStatsHeader(view)) return; // (update 1002: or it's the Rankings page) (Stats isn't showing, or it's under the other header: a normal link)
     e.preventDefault(); history.replaceState(history.state, "", a.getAttribute("href"));
     window.dispatchEvent(new CustomEvent("ta-stats-view", { detail: { view } })); syncStatsNav(); closeBotPop();
   });
