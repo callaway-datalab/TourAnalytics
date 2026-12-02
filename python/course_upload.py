@@ -28,12 +28,14 @@ from tour_upload import _connect, chunk_rows_z
 
 # the columns kept, in order (as js/courseRaw.js RAW_COLS), and the names each is found under (as js/courseShots.js COLS)
 RAW_COLS = ["year", "courseNum", "course", "player", "playerID", "round", "hole", "par", "pin_id", "lie", "strokes", "shot_for",
-            "hole_out", "x", "y", "scoring_avg", "pin_x", "pin_y", "distance", "tournament", "distance_range"]
+            "hole_out", "x", "y", "scoring_avg", "pin_x", "pin_y", "distance", "tournament", "distance_range", "true_distance",
+            "x_pix", "y_pix", "pin_x_pix", "pin_y_pix"]  # (update 979: pixels on the hole image, used where a hole has no corners json)
 _NAMES = [["year", "season"], ["coursenum", "coursenumber", "courseid"], ["course", "coursename"], ["player", "playername", "name"],
           ["playerid", "player_id", "pid"], ["round", "rnd", "roundno"], ["hole"], ["par", "holepar"], ["pinid", "pin", "pinlocation"],
           ["lie", "fromlocation"], ["strokes", "stroke", "shotnum", "shotnumber"], ["shotfor"], ["holeout"], ["x"], ["y"],
           ["scoringavg", "strokestoholeout"], ["pinx"], ["piny"], ["distance", "dist"], ["tournament", "tournamentname", "event", "eventname"],
-          ["distance_range", "distancerange", "skill", "shotskill"]]
+          ["distance_range", "distancerange", "skill", "shotskill"], ["true_distance", "truedistance"],
+          ["xpix"], ["ypix"], ["pinxpix"], ["pinypix"]]
 _REQUIRED = {"course": 2, "hole": 6, "x": 13, "y": 14, "strokes": 10, "hole_out": 12}
 
 
@@ -127,6 +129,9 @@ def upload_course(data, course=None, key_path=None):
     missing = [k for k, i in _REQUIRED.items() if pos[i] is None]
     if missing:
         raise ValueError(f"The shot data is missing {', '.join(missing)}. Columns: {', '.join(map(str, df.columns))}")
+    # (update 989) which pixel columns were found: without them the site uses x, y as pixels
+    pix = {n: df.columns[pos[RAW_COLS.index(n)]] if pos[RAW_COLS.index(n)] is not None else None for n in ("x_pix", "y_pix", "pin_x_pix", "pin_y_pix")}
+    print("course_upload.py (update 989). Pixel columns: " + ", ".join(f"{n} {'found as ' + repr(c) if c is not None else 'NOT FOUND'}" for n, c in pix.items()), flush=True)
     ccol, ncol = df.columns[pos[2]], (df.columns[pos[1]] if pos[1] is not None else None)
     if course is not None:
         is_num = not isinstance(course, str) or re.fullmatch(r"\s*\d+(\.0+)?\s*", course)
