@@ -25,11 +25,14 @@ async function inline(inp, tour, players, lite = false) {
 // name. Without an age the forecaster can't apply aging, so every season after the next came out the same. Done once per field.
 const filled = new WeakSet();
 const isoOf = (b) => { const s0 = String(b || "").trim(); if (/^\d{4}-\d{2}-\d{2}/.test(s0)) return s0.slice(0, 10); const d = new Date(s0); return Number.isFinite(d.getTime()) && d.getFullYear() > 1900 ? d.toISOString().slice(0, 10) : null; };
+// (update 1010) no birthdate in the bio but an age (the API leaves some blank): a birthdate that age implies on the day the bio
+// was saved (to within half a year: plenty for the age curve)
+const fromAge = (bio) => { const a = Number(bio?.age); if (!(a > 10 && a < 80)) return null; const at = Date.parse(`${String(bio.at || "").slice(0, 10)}T12:00:00`) || Date.now(); return new Date(at - (a + 0.5) * 365.25 * 864e5).toISOString().slice(0, 10); };
 export async function fillBirths(field) {
   if (!Array.isArray(field) || filled.has(field)) return; filled.add(field);
   if (!field.some((p) => !p.birth)) return;
   try { const PI = await import("./playerInsights.js"); await Promise.race([PI.ensureBios(), new Promise((r) => setTimeout(r, 5000))]);
-    for (const p of field) if (!p.birth) { const b = isoOf(PI.bioSync(p.name)?.birth); if (b) p.birth = b; } } catch (e) { console.warn("births", e); }
+    for (const p of field) if (!p.birth) { const bio = PI.bioSync(p.name); const b = isoOf(bio?.birth) || fromAge(bio); if (b) p.birth = b; } } catch (e) { console.warn("births", e); }
 }
 const fieldIds = new WeakMap(); let nextFid = 1; const fidOf = (f) => fieldIds.get(f) || (fieldIds.set(f, nextFid++), fieldIds.get(f));
 export function runForecast(field, { tour = null, players = [], lite = false } = {}) { // (update 905) lite: no chances (a whole-field table)

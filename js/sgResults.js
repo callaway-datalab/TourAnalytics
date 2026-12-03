@@ -464,7 +464,8 @@ function raceChart(S) {
   const X = (c) => L + (c / Math.max(1, n - 1)) * (W - L - Rm), Y = (v) => T + (Math.min(v, cap) / cap) * (H - T - Bm);
   const COL = ["#ffcc00", "#64d2ff", "#30d158", "#bf5af2", "#ff9f0a"], g = [];
   for (let v = 0; v <= cap; v += cap > 8 ? 4 : 2) g.push(sv("line", { x1: L, x2: W - Rm, y1: Y(v), y2: Y(v), class: "tr-grid" }), sv("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", class: "tr-ax" }, v === 0 ? "Lead" : `+${v}`));
-  rounds.forEach((r, i) => { const x0 = X(i * 18); if (i) g.push(sv("line", { x1: x0, x2: x0, y1: T, y2: H - Bm, class: "tr-grid" })); g.push(sv("text", { x: X(i * 18 + 9), y: H - 6, "text-anchor": "middle", class: "tr-ax" }, `Round ${r}`)); });
+  /* (update 1011) point c is after hole c+1, so a round's line goes on its last hole (No. 18 = the score after the round), not one hole into the next */
+  rounds.forEach((r, i) => { const x0 = X(i * 18 - 1); if (i) g.push(sv("line", { x1: x0, x2: x0, y1: T, y2: H - Bm, class: "tr-grid" })); g.push(sv("text", { x: X(i * 18 + 8.5), y: H - 6, "text-anchor": "middle", class: "tr-ax" }, `Round ${r}`)); });
   const labs = [];
   lines.forEach((l, i) => { let d = "", pen = false; l.pts.forEach((v, c) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${X(c).toFixed(1)} ${Y(v).toFixed(1)} `; pen = true; });
     const lastI = l.pts.findLastIndex((v) => v != null), col = COL[i % COL.length];
