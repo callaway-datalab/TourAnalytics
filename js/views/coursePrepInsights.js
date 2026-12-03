@@ -83,7 +83,9 @@ export async function drawInsights(ctx, course) {
       let vt = []; try { vt = vsTop(H, S, name, first, openHole); } catch (err) { vt = [safe("Against the Top 10", () => { throw err; })]; }
       const histSec = me && pd ? el("section", { class: "panel ci2-hist ci2-one" }, /* (update 1025: one section: their edge, past results, then the strokes gained) */ [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd, undefined, null, undefined, fitSec)), ...vt]) : null; /* (update 1028: their SG vs the Top 10 at the end of this section) */ /* (update 1024: their Edge Here inside this section) */
       mount(body, [note, safe("Scores", () => scores(I)), safe("Approach distribution", () => appDist(I, meta, data, all)), holesSec, /* (update 1025: the expected shots are inside Hole by Hole now, one hole at a time) */ histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...(histSec ? [] : vt)].filter(Boolean));
-      if (histSec && pd?.ds && !PHONE_951) import("../fieldStore.js").then((m) => m.getFieldDetail(pd.ds.id, pd.ds.uploadedAt?.toMillis?.() ?? 0)).then((rr) => { if (tok !== drawTok || !rr?.players?.length || !histSec.isConnected) return; const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, historyBody(course, me, pd, ui, rr.players, redo, fitSec), ...vt]); redo(); }).catch(() => {});
+      /* (update 1030) the categories open and close in place (the field file the Avg Winner columns needed isn't loaded any more:
+         those columns are gone). Before, the open/close only worked once that file had loaded, so never on a phone. */
+      if (histSec) { const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, safe("Course history", () => historyBody(course, me, pd, ui, null, redo, fitSec)), ...vt]); redo(); }
     };
     paint(null, null, me ? el("p", { class: "muted small ta-loading" }, `Loading ${me.label}\u2019s stats\u2026`) : null);
     if (!me) return;
@@ -304,16 +306,18 @@ function holeShots(I, all, meta, S, P, h) {
     /* (update 1028) "To hole out" coloured on its own scale for each shot: a row belongs to the shot it's most likely to be
        (2nd, 3rd …), and goes from green (fewest strokes among that shot's rows) through amber to red (most) */
     const shotOf = (x) => x.p.indexOf(Math.max(...x.p));
-    const tone = () => "", toneStyle = (x) => { if (x.to == null) return null; const g = rows.filter((y) => y.to != null && shotOf(y) === shotOf(x)).map((y) => y.to), lo = Math.min(...g), hi = Math.max(...g);
+    const tone = () => "", toneStyle = (x) => { if (x.to == null) return null; const g = rows.filter((y) => y.to != null).map((y) => y.to) /* (update 1030: one scale for every row) */, lo = Math.min(...g), hi = Math.max(...g);
       const t = hi - lo < 0.01 ? 0 : (x.to - lo) / (hi - lo), hue = Math.round(135 - 133 * t);
       return `color:hsl(${hue} 80% var(--to-l, 58%));background:hsl(${hue} 75% 45% / 0.2)`; };
+    const colMax = COLS.map((_, i) => Math.max(...rows.filter((y) => y.b !== "Holed").map((y) => y.p[i]), 0.0001));
     const gridCols = `grid-template-columns: var(--hs-k, 7.5em) repeat(${COLS.length}, minmax(0, 1fr)) var(--hs-to, 5.4em)`;
     const list = el("div", { class: "ci3-rows" }); let open = null;
     for (const x of rows) {
       const row = el("button", { type: "button", class: `ci3-row ci5-row${x.b === "Holed" ? " ci5-holed" : ""}`, style: gridCols, "aria-expanded": "false" }, [
         el("span", { class: "ci3-k" }, x.b === "Holed" ? "Holed already" : x.b === "<3 ft" ? "<3 ft (tap-in)" : x.b),
-        ...x.p.map((v) => el("span", { class: "ci5-cell", title: `${pc(v) || "0%"}` }, [el("i", { style: `width:${Math.min(100, v * 100).toFixed(1)}%` }), el("b", {}, pc(v))])),
-        el("span", { class: `ci3-to${tone(x)}`, style: toneStyle(x), title: x.to == null ? null : `Strokes to hole out from here (coloured against the other ${ORD[COLS[shotOf(x)]]}-shot distances)` }, x.to == null ? "" : x.to.toFixed(2))]);
+        ...x.p.map((v, i) => { const hue = Math.round(130 * Math.min(1, v / (colMax[i] || 1))); /* (update 1030) 0% red, the column's highest green */
+          return el("span", { class: "ci5-cell", title: `${pc(v) || "0%"}` }, [el("i", { style: `width:${Math.min(100, v * 100).toFixed(1)}%;background:hsl(${hue} 70% 42% / 0.75)` }), el("b", {}, pc(v))]); }),
+        el("span", { class: `ci3-to${tone(x)}`, style: toneStyle(x), title: x.to == null ? null : "Strokes to hole out from here" }, x.to == null ? "" : x.to.toFixed(2))]);
       const det = el("div", { class: "ci3-det" }, [
         ...COLS.map((k, i) => el("div", {}, [el("span", {}, `${ORD[k]} shot from ${x.b === "Holed" ? "(holed already)" : x.b}`), el("b", {}, who ? `${pc(x.p[i]) || "0%"} (field ${pc(x.pf[i]) || "0%"})` : pc(x.p[i]) || "0%")])),
         x.to != null ? el("div", {}, [el("span", {}, `Strokes to hole out from ${x.b}${who ? ` (${last})` : ""}`), el("b", {}, x.to.toFixed(2))]) : null,
@@ -324,7 +328,7 @@ function holeShots(I, all, meta, S, P, h) {
     }
     const how = who && pinfo ? ` ${who}: ${pinfo.driveN ? `${pinfo.rawDrive >= 0 ? "+" : "−"}${Math.abs(pinfo.rawDrive).toFixed(0)} yds off the tee against the field (${pinfo.driveN} drives; ${pinfo.drive >= 0 ? "+" : "−"}${Math.abs(pinfo.drive).toFixed(0)} used, pulled toward the field's for a small sample)` : "no drives on record, so the field's length"}; how close they finish and how often they hole putts from their own shots on every course with shot data (${pinfo.nApp} shots, ${pinfo.nPutt} putts), pulled toward this course's field where they have few.` : "";
     mount(box, [el("p", { class: "muted small ci5-sub" }, `Where ${who || "the field"} plays each shot from, as a chance (each column adds to 100%).`), el("div", { class: "ci3-head ci5-head", style: gridCols }, [el("span", {}, "Distance"), ...COLS.map((k) => el("span", {}, `${ORD[k]} shot`)), el("span", {}, "To hole out")]), list,
-      info(`The hole played 2,000 times: the tee shot where the field's drives finished${who ? `, moved by ${last}'s extra length` : ""}; a par 5 goes for the green from as far as the field did, else lays up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline${Hs.green ? ` (${Math.round(Hs.green)} sq yds, measured on the map)` : ""}; putts holed as often as ${who ? "they hole" : "the field holes"} them from that length.${how} Each column: the chance that shot is played from each distance (Holed already: the hole was finished before it). No penalties or hole-outs from off the green. To hole out: the strokes it took on average to finish from that distance (that shot included); coloured separately for each shot: each distance goes with the shot it's most likely to be, then green = the fewest strokes among that shot's distances, red = the most. Tap a row for the numbers.`)]);
+      info(`The hole played 2,000 times: the tee shot where the field's drives finished${who ? `, moved by ${last}'s extra length` : ""}; a par 5 goes for the green from as far as the field did, else lays up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline${Hs.green ? ` (${Math.round(Hs.green)} sq yds, measured on the map)` : ""}; putts holed as often as ${who ? "they hole" : "the field holes"} them from that length.${how} Each column: the chance that shot is played from each distance (Holed already: the hole was finished before it). No penalties or hole-outs from off the green. To hole out: the strokes it took on average to finish from that distance (that shot included); green = the fewest strokes, red = the most. Each column's bars: green = that shot's most likely distance, red = 0%. Tap a row for the numbers.`)]);
   };
   import("../holeSim.js").then(async (Hm) => {
     draw(Hm, null, null);

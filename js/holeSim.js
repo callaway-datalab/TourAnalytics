@@ -143,7 +143,7 @@ export function simulateRound(sim, sk, n = 400, seed = 7, only = null) { /* (upd
     const w = Math.min(1, Math.abs(d - ybMid(i)) / Math.abs(ybMid(j) - ybMid(i))); return ((1 - w) * m0 + w * sk.app[j]) / 1.1774; };
   const pick = (qs) => { const u = R() * (qs.length + 1), i = Math.floor(u); const a = qs[Math.max(0, i - 1)], b = qs[Math.min(qs.length - 1, i)]; return i <= 0 ? qs[0] * (0.85 + 0.15 * R()) : i >= qs.length ? b + (b - a) * R() : a + (b - a) * (u - i); };
   const flush = () => { if (!seq.length) return; const off = seqPar >= 4 ? 2 : 1, total = seq.length + off - 1; /* (par 4s and 5s: seq starts at the 2nd shot) */
-    seq.forEach((b, i) => { if (b) { toS[b] = (toS[b] || 0) + seq.length - i; toN[b] = (toN[b] || 0) + 1; } const k = i + off; if (k <= 6) { const o = byShot[k] || (byShot[k] = {}), kb = b || "<3 ft"; o[kb] = (o[kb] || 0) + 1 / n; } });
+    seq.forEach((b, i) => { { const tb = b || "<3 ft"; toS[tb] = (toS[tb] || 0) + seq.length - i; toN[tb] = (toN[tb] || 0) + 1; } /* (update 1030: tap-ins too) */ const k = i + off; if (k <= 6) { const o = byShot[k] || (byShot[k] = {}), kb = b || "<3 ft"; o[kb] = (o[kb] || 0) + 1 / n; } });
     for (let k = total + 1; k <= 6; k++) { const o = byShot[k] || (byShot[k] = {}); o.Holed = (o.Holed || 0) + 1 / n; } };
   let holesN = 0;
   for (const [hk, H] of Object.entries(sim.holes || {})) {

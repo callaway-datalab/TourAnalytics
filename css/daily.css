@@ -1844,3 +1844,5 @@ html[data-theme="light"] .ci5-cell i { background: rgba(25, 132, 43, 0.35); }
 html[data-theme="light"] .ci3-to { --to-l: 32%; }
 /* SG/round vs the Top 10 inside the player's section */
 .ci2-one > .ci2-sec { margin: 12px 0 0 !important; border-top: 1px solid color-mix(in srgb, var(--line, #3a3a3c) 70%, transparent) !important; }
+/* (update 1030) the Edge's details: a line of space between its main parts */
+.cf-more .fs-blk + .fs-blk { margin-top: 1.4em !important; }

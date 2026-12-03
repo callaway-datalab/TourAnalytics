@@ -258,7 +258,7 @@ export async function drawHistory(ctx, course) {
     const ui = { open: new Set() };
     const draw = (detail) => mount(out, historyBody(course, me, data, ui, detail, () => draw(detail)));
     draw(null);
-    if (data.ds && !PHONE_951) import("../fieldStore.js").then((m) => m.getFieldDetail(data.ds.id, data.ds.uploadedAt?.toMillis?.() ?? 0)).then((r) => { if (who === me && r?.players?.length) draw(r.players); }).catch(() => {});
+    if (false && data.ds && !PHONE_951) /* (update 1030: off: only the Avg Winner columns, now gone, used it) */ import("../fieldStore.js").then((m) => m.getFieldDetail(data.ds.id, data.ds.uploadedAt?.toMillis?.() ?? 0)).then((r) => { if (who === me && r?.players?.length) draw(r.players); }).catch(() => {});
   }
   show();
 }
@@ -345,21 +345,19 @@ export function historyBody(course, who, { rounds, field, ds }, ui = { open: new
     ])),
     ])
     ]),
-    el("section", { class: "panel" }, [el("h2", {}, "By category"), el("p", { class: "muted small" }, "Tap a category for its distances. Avg Winner: strokes gained per round by the winner of each tournament here, averaged. Diff from Winner: here less the winner\u2019s."), el("div", { class: "table-scroll" }, el("table", { class: "plain ch-t" }, [
-      el("thead", {}, el("tr", {}, [el("th", {}, "Category"), el("th", { class: "num" }, "Here"), el("th", { class: "num" }, "Elsewhere"), el("th", { class: "num" }, "Diff"), el("th", { class: "num" }, "Avg Winner"), el("th", { class: "num" }, "Diff from Winner")])), // (update 506)
+    el("section", { class: "panel" }, [el("h2", {}, "By category"), el("p", { class: "muted small" }, "Tap a category for its distances." /* (update 1030: no Avg Winner / Diff from Winner columns) */), el("div", { class: "table-scroll" }, el("table", { class: "plain ch-t" }, [
+      el("thead", {}, el("tr", {}, [el("th", {}, "Category"), el("th", { class: "num" }, "Here"), el("th", { class: "num" }, "Elsewhere"), el("th", { class: "num" }, "Diff")])), // (update 506)
       el("tbody", {}, [[null, "Total"], ...CATEGORIES].flatMap(([k, l]) => {
-        const h = perRound(here, k), a = perRound(elsewhere, k), w = winAvg(k);
+        const h = perRound(here, k), a = perRound(elsewhere, k);
         const ds = k ? distsOf(here, k) : [];
         const open = k && ui.open.has(k);
         const tr = el("tr", { class: ds.length ? "sg-tap" : "", ...(ds.length ? { role: "button", tabindex: "0", "aria-expanded": String(!!open) } : {}) }, [
           el("td", {}, [ds.length ? el("span", { class: "sg-exp", "aria-hidden": "true" }, open ? "\u25BE " : "\u25B8 ") : null, l]),
-          el("td", { class: `num ${sgCls(h)}` }, fmtSG(h)), el("td", { class: `num ${sgCls(a)}` }, fmtSG(a)), el("td", { class: `num ch-fill ${sgCls(h - a)}` }, fmtSG(h - a)), el("td", { class: `num ${sgCls(w)}` }, fmtSG(w)), el("td", { class: `num ch-fill ${w == null || h == null ? "" : sgCls(h - w)}` }, w == null || h == null ? "\u2014" : fmtSG(h - w))]); /* (update 525: the two differences as filled cells) */
+          el("td", { class: `num ${sgCls(h)}` }, fmtSG(h)), el("td", { class: `num ${sgCls(a)}` }, fmtSG(a)), el("td", { class: `num ch-fill ${sgCls(h - a)}` }, fmtSG(h - a))]); /* (update 525: the two differences as filled cells) */
         if (ds.length) { const flip = () => { ui.open.has(k) ? ui.open.delete(k) : ui.open.add(k); redraw(); }; tr.addEventListener("click", flip); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } }); }
         if (!open) return [tr];
-        return [tr, ...ds.map((d) => { const hd = perRound(here, k, d), ad = perRound(elsewhere, k, d), wd = winAvg(k, d);
-          return el("tr", { class: "cmp-sub cmp-deep" }, [el("td", {}, d), el("td", { class: `num ${sgCls(hd)}` }, fmtSG(hd)), el("td", { class: `num ${sgCls(ad)}` }, fmtSG(ad)), el("td", { class: `num ch-fill ${sgCls(hd - ad)}` }, fmtSG(hd - ad)),
-            el("td", { class: `num ${sgCls(wd)}`, title: wd == null && !detail ? "Loading the field\u2019s distances\u2026" : null }, wd == null ? (detail ? "\u2014" : "\u2026") : fmtSG(wd)),
-            el("td", { class: `num ch-fill ${wd == null || hd == null ? "" : sgCls(hd - wd)}` }, wd == null || hd == null ? (detail ? "\u2014" : "\u2026") : fmtSG(hd - wd))]); })];
+        return [tr, ...ds.map((d) => { const hd = perRound(here, k, d), ad = perRound(elsewhere, k, d);
+          return el("tr", { class: "cmp-sub cmp-deep" }, [el("td", {}, d), el("td", { class: `num ${sgCls(hd)}` }, fmtSG(hd)), el("td", { class: `num ${sgCls(ad)}` }, fmtSG(ad)), el("td", { class: `num ch-fill ${sgCls(hd - ad)}` }, fmtSG(hd - ad))]); })];
       })),
     ]))]),
     // (update 511) the shots they're better and worse at here, against elsewhere (per round)
