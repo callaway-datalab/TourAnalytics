@@ -13,7 +13,8 @@ Google Cloud console → **Secret Manager** → **Create secret**:
 Cloud Run → **Write a function** (the same way as `insights`):
 - Service name `live-feed`, region `us-west1`, runtime **Python 3.12**, **Allow unauthenticated invocations**.
 - Source: replace `main.py` and `requirements.txt` with the ones here, then **add files** `pga.py`, `build_data.py`,
-  `checks.py` and `stats.json` with these contents. Function entry point: `live_feed`.
+  `checks.py`, `stats.json` and `scorecards.py` with these contents. (update 1029: `scorecards.py` writes the
+  scorecards, results/cards/…, that the Live Feed's round scores need; build_data.py calls it with the lines at the end of that file.) Function entry point: `live_feed`.
 - **Edit & deploy new revision → Container(s):** Request timeout **1800** seconds; Memory **1 GiB**.
 - **Variables & secrets:**
   - `PGA_API_TOKEN` → Reference a secret → `pga-api-token` (or `PGA_CLIENT_ID` / `PGA_CLIENT_SECRET` from theirs)
