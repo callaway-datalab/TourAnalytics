@@ -57,6 +57,8 @@ export function clutchFrom(events) {
       o.wk.push({ year: ev.year, holes: wk.length * 18, cont: w.n });
       if (w.n) o.cont.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, back, shared: back === 0 && nLead > 1, holes: w.n, wkH: wk.length * 18,
         byRound: wk.map((r) => w.by[r] || 0), rounds: wk, first: w.first, gainSum: w.g, gain: (w.g / w.n) * 18, fr: tot(fr, pid), par: parT, pos: posOf(pid), won: pid === winner }); }
+    // (update 1039) a missed cut is a weekend not in contention (no weekend holes, so the holes share is unchanged)
+    { const mk = new Set(made); for (const pid of Object.keys(C.rounds[R[0]] || {})) if (!mk.has(pid) && tot(R[0], pid) != null) get(pid, nameOf(pid)).wk.push({ year: ev.year, holes: 0, cont: 0, mc: true }); }
     // a lead let slip: held alone (going in, hole 0, or after any hole) by a player who didn't win (update 1010: was 2+ clear only)
     {      for (const [pid, s] of slip) get(pid, nameOf(pid)).blown.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, ...s, pos: posOf(pid) }); }
   }

@@ -207,7 +207,7 @@ export function resultsView(S, rounds, field) {
         const lds = cont.filter((c) => c.back === 0), wb = (o.winList || []).filter((w) => w.back > 0 && (st.resYear === "all" || w.year === st.resYear));
         mount(sumBox, [cardsEl = el("div", { class: "tr-sc-cards" }, [...base,
           (() => { const wkN = (o.wk || []).filter((x) => st.resYear === "all" || String(x.year) === String(st.resYear)).length; /* (update 1037: of the weekends he played) */
-            return card("Weekends in contention", wkN ? `${cont.length} of ${wkN}` : String(cont.length), `events where he was within 3 of the lead on at least 1 weekend hole · ${cont.filter((c) => c.won).length} won`, "", "cont"); })(),
+            return card("Weekends in contention", wkN ? `${cont.length} of ${wkN}` : String(cont.length), `events where he was within 3 of the lead on at least 1 weekend hole (missed cuts count as not) · ${cont.filter((c) => c.won).length} won`, "", "cont"); })(),
           (() => { const sh = M0.contShare?.(o, st.resYear); return sh ? card("Weekend holes in contention", `${(sh.pct * 100).toFixed(sh.pct > 0 && sh.pct < 0.1 ? 1 : 0)}%`, `${sh.cont} of ${sh.holes} weekend holes`, "", "cont") : null; })(),
           card("Clutch", f(o.clutch), o.contN ? `weekend holes in contention vs his usual (${o.contH} holes)` : "not in contention yet", (o.clutch ?? 0) >= 0.005 ? "pos" : (o.clutch ?? 0) <= -0.005 ? "neg" : "", "clutch"),
           card("54-hole leads", lds.length ? `${lds.filter((c) => c.won).length} of ${lds.length}` : "—", lds.length ? "converted" : "none", "", "leads"),
