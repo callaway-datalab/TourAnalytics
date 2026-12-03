@@ -1860,3 +1860,7 @@ html[data-theme="light"] .ci4-bar i b { color: #1c1c1e; text-shadow: none; }
 .ci4-bar.top .ci4-lab { font-weight: 800; }
 html[data-theme="light"] .ci4-lab { color: #1c1c1e; text-shadow: none; }
 @media (max-width: 640px) { .ci4-lab { font-size: 0.6rem; } }
+/* (update 1033) the player's own approach distances here: a gold dashed line */
+.ci4-avg.ci4-me { border-top: 3px dashed #ffb340; box-shadow: none; width: min(70%, 76px); }
+.ci4-key-me { border-top: 3px dashed #ffb340 !important; }
+html[data-theme="light"] .ci4-avg.ci4-me, html[data-theme="light"] .ci4-key-me { border-top-color: #b25f00 !important; }

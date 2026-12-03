@@ -82,7 +82,7 @@ export async function drawInsights(ctx, course) {
       // (update 849) Course History is on this page now: the player's own rounds here (their finishes, each part of the game, against the field here)
       let vt = []; try { vt = vsTop(H, S, name, first, openHole); } catch (err) { vt = [safe("Against the Top 10", () => { throw err; })]; }
       const histSec = me && pd ? el("section", { class: "panel ci2-hist ci2-one" }, /* (update 1025: one section: their edge, past results, then the strokes gained) */ [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd, undefined, null, undefined, fitSec)), ...vt]) : null; /* (update 1028: their SG vs the Top 10 at the end of this section) */ /* (update 1024: their Edge Here inside this section) */
-      mount(body, [note, safe("Scores", () => scores(I)), safe("Approach distribution", () => appDist(I, meta, data, all)), holesSec, /* (update 1025: the expected shots are inside Hole by Hole now, one hole at a time) */ histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...(histSec ? [] : vt)].filter(Boolean));
+      mount(body, [note, safe("Scores", () => scores(I)), safe("Approach distribution", () => appDist(I, meta, data, all, S, me && mine ? me.label : null)), holesSec, /* (update 1025: the expected shots are inside Hole by Hole now, one hole at a time) */ histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...(histSec ? [] : vt)].filter(Boolean));
       /* (update 1030) the categories open and close in place (the field file the Avg Winner columns needed isn't loaded any more:
          those columns are gone). Before, the open/close only worked once that file had loaded, so never on a phone. */
       if (histSec) { const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, safe("Course history", () => historyBody(course, me, pd, ui, null, redo, fitSec)), ...vt]); redo(); }
@@ -327,7 +327,7 @@ function holeShots(I, all, meta, S, P, h) {
       list.append(row, det);
     }
     const how = who && pinfo ? ` ${who}: ${pinfo.driveN ? `${pinfo.rawDrive >= 0 ? "+" : "−"}${Math.abs(pinfo.rawDrive).toFixed(0)} yds off the tee against the field (${pinfo.driveN} drives; ${pinfo.drive >= 0 ? "+" : "−"}${Math.abs(pinfo.drive).toFixed(0)} used, pulled toward the field's for a small sample)` : "no drives on record, so the field's length"}; how close they finish and how often they hole putts from their own shots on every course with shot data (${pinfo.nApp} shots, ${pinfo.nPutt} putts), pulled toward this course's field where they have few.` : "";
-    mount(box, [el("p", { class: "muted small ci5-sub" }, `Where ${who || "the field"} plays each shot from, as a chance (each column adds to 100%).`), el("div", { class: "ci3-head ci5-head", style: gridCols }, [el("span", {}, "Distance"), ...COLS.map((k) => el("span", {}, `${ORD[k]} shot`)), el("span", {}, "To hole out")]), list,
+    mount(box, [el("p", { class: "muted small ci5-sub" }, `Probability of where ${who || "the field"} will play each shot from.`), el("div", { class: "ci3-head ci5-head", style: gridCols }, [el("span", {}, "Distance"), ...COLS.map((k) => el("span", {}, `${ORD[k]} shot`)), el("span", {}, "To hole out")]), list,
       info(`The hole played 2,000 times: the tee shot where the field's drives finished${who ? `, moved by ${last}'s extra length` : ""}; a par 5 goes for the green from as far as the field did, else lays up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline${Hs.green ? ` (${Math.round(Hs.green)} sq yds, measured on the map)` : ""}; putts holed as often as ${who ? "they hole" : "the field holes"} them from that length.${how} Each column: the chance that shot is played from each distance (Holed already: the hole was finished before it). No penalties or hole-outs from off the green. To hole out: the strokes it took on average to finish from that distance (that shot included); green = the fewest strokes, red = the most. Each column's bars: green = that shot's most likely distance, red = 0%. Tap a row for the numbers.`)]);
   };
   import("../holeSim.js").then(async (Hm) => {
@@ -347,29 +347,33 @@ function holeShots(I, all, meta, S, P, h) {
 }
 
 /* ---------------- (update 1025) the approach distances, if every tee shot goes to Cal's Aim: a bar chart ---------------- */
-function appDist(I, meta, data, all = []) {
+function appDist(I, meta, data, all = [], S = null, who = null) {
   const sim = meta?.fit?.sim || I?.fit?.sim; if (!sim?.holes || !data) return null;
   const M = targetMix(I, sim, meta, data); if (!M?.app) return null;
   const R = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"], v = R.map((k) => M.app[k] || 0);
   // (update 1027) the average course on tour: each course's own approach shots (the field's, as played) in these ranges as shares, averaged with every course counting the same
   const tc = (all || []).map((c) => { const n = R.map((k) => c.attempts?.[k] || 0), t = n.reduce((a, b) => a + b, 0); return t >= 200 ? n.map((x) => (100 * x) / t) : null; }).filter(Boolean);
   const avg = tc.length >= 2 ? R.map((_, i) => tc.reduce((a, c) => a + c[i], 0) / tc.length) : null;
-  const top = Math.max(...v, ...(avg || [])), step = top > 40 ? 20 : top > 20 ? 10 : 5, yMax = Math.max(step, Math.ceil(top / step) * step + (top / (Math.ceil(top / step) * step) > 0.9 ? step : 0)) /* (update 1032: room above the tallest bar for its label) */, ticks = []; for (let t = 0; t <= yMax; t += step) ticks.push(t);
-  const best = v.indexOf(Math.max(...v)), aTxt = (i) => (avg ? ` (average course: ${avg[i].toFixed(1)}%)` : "");
+  // (update 1033) the player's own approach shots here, as played (their rounds at this course in the shot data), when there are 20 or more
+  const pN = who && S && !S.field ? R.map((k) => S.attempts?.[k] || 0) : null, pT = pN ? pN.reduce((a, b) => a + b, 0) : 0;
+  const mine = pT >= 20 ? pN.map((x) => (100 * x) / pT) : null, last = who ? who.split(" ").at(-1) : "";
+  const top = Math.max(...v, ...(avg || []), ...(mine || [])), step = top > 40 ? 20 : top > 20 ? 10 : 5, yMax = Math.max(step, Math.ceil(top / step) * step + (top / (Math.ceil(top / step) * step) > 0.9 ? step : 0)) /* (update 1032: room above the tallest bar for its label) */, ticks = []; for (let t = 0; t <= yMax; t += step) ticks.push(t);
+  const best = v.indexOf(Math.max(...v)), aTxt = (i) => [avg ? `average course: ${avg[i].toFixed(1)}%` : null, mine ? `${last} here: ${mine[i].toFixed(1)}%` : null].filter(Boolean).join("; ").replace(/^(.+)$/, " ($1)");
   const read = el("p", { class: "ci4-read" }, `Most from ${R[best]}: ${Math.round(v[best])}% of approach shots${aTxt(best)}. Tap a bar for its share.`);
   const plot = el("div", { class: "ci4-plot" }, [
     ...ticks.map((t) => el("div", { class: "ci4-grid", style: `bottom:${(t / yMax) * 100}%` }, el("span", {}, `${t}%`))),
     el("div", { class: "ci4-bars" }, R.map((k, i) => { const b = el("button", { type: "button", class: `ci4-bar${i === best ? " top" : ""}`, title: `${k}: ${v[i].toFixed(1)}%${aTxt(i)}`, "aria-label": `${k}: ${Math.round(v[i])}%${aTxt(i)}` }, [
       el("i", { style: `height:${((v[i] / yMax) * 100).toFixed(1)}%` }),
       /* (update 1032) every bar labelled at its end, above the tour-average dash when that's higher */
-      el("b", { class: "ci4-lab", style: `bottom:calc(${((Math.max(v[i], avg ? avg[i] : 0) / yMax) * 100).toFixed(1)}% + ${avg && avg[i] > v[i] ? 7 : 3}px)` }, `${v[i] > 0 && v[i] < 0.5 ? "<1" : Math.round(v[i])}%`),
-      avg ? el("s", { class: "ci4-avg", style: `bottom:${((avg[i] / yMax) * 100).toFixed(1)}%` }) : null]);
+      el("b", { class: "ci4-lab", style: `bottom:calc(${((v[i] / yMax) * 100).toFixed(1)}% + 3px)` } /* (update 1033: at the bar's end) */, `${v[i] > 0 && v[i] < 0.5 ? "<1" : Math.round(v[i])}%`),
+      avg ? el("s", { class: "ci4-avg", style: `bottom:${((avg[i] / yMax) * 100).toFixed(1)}%` }) : null,
+      mine ? el("s", { class: "ci4-avg ci4-me", style: `bottom:${((mine[i] / yMax) * 100).toFixed(1)}%` }) : null]);
       const show = () => { read.textContent = `${k}: ${v[i].toFixed(1)}% of approach shots${aTxt(i)}.`; };
       b.addEventListener("click", show); b.addEventListener("mouseenter", show); return b; }))]);
   const xs = el("div", { class: "ci4-x" }, R.map((k) => { const [a, b] = k.replace(" yds", "").split("-"); return el("span", {}, b ? `${a}\u2013${b}` : a); })); /* (update 1028: one line) */
   return sec("OPTIMAL APPROACH DISTRIBUTION", [el("p", { class: "muted small" }, `Following optimal tee shots (Cal’s Aim), over ${M.nH} hole${M.nH === 1 ? "" : "s"}. Share of approach shots from each distance (yds); adds to 100%.`),
     el("div", { class: "ci4-chart" }, [el("div", { class: "ci4-ylab" }, "Share of approach shots"), plot, xs, el("div", { class: "ci4-xlab" }, "Distance to the pin (yds)")]),
-    el("div", { class: "ci4-key" }, [el("span", {}, [el("i", { class: "ci4-key-bar" }), "This course, off Cal\u2019s Aim"]), avg ? el("span", {}, [el("i", { class: "ci4-key-avg" }), `Average course on tour (${tc.length} courses, the field\u2019s actual shots)`]) : null]), read],
+    el("div", { class: "ci4-key" }, [el("span", {}, [el("i", { class: "ci4-key-bar" }), "This course, off Cal\u2019s Aim"]), avg ? el("span", {}, [el("i", { class: "ci4-key-avg" }), `Average course on tour (${tc.length} courses, the field\u2019s actual shots)`]) : null, mine ? el("span", {}, [el("i", { class: "ci4-key-avg ci4-key-me" }), `${who} here (${pT} approach shots, as played)`]) : null]), read],
     `From the middle of Cal's Aim circle to the pin on the map, every pin on a hole shared equally. Par 3s from the tee; a par 5 goes for the green from the Aim when the field went for it from that far, else lays up where the field laid up.${M.noAim ? ` ${M.noAim} par-4/5 pin${M.noAim === 1 ? "" : "s"} with no Aim yet use where the field's drives finished.` : ""}`, "ci4-sec");
 }
 
