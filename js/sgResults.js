@@ -8,6 +8,7 @@
 // a picker to link the course.
 import { el, mount } from "./ui.js";
 import { fmtSG } from "./sg.js";
+import { currentPlayer } from "./current.js"; // (update 1048)
 
 const CATS = [["OTT", "Off-the-Tee"], ["APP", "Approach"], ["ARG", "Around-the-Green"], ["PUTT", "Putting"]];
 const CATN = Object.fromEntries(CATS);
@@ -332,7 +333,7 @@ export function resultsView(S, rounds, field) {
   // that week beside it where the stats file has them; without an official one (DP World Tour, or not saved yet), the
   // stats file's field ranked by strokes gained per round
   // (update 915) how it played out: the plain-words story and a race chart (the top five's strokes behind the lead, every hole)
-  const drawStory = (S2, B) => storyInto(storyBox, S2, B, ev); // (update 933: shared with Historical's tournament view)
+  const drawStory = (S2, B) => storyInto(storyBox, S2, B, ev, me?.label || null); /* (update 1048: his line always on the chart) */ // (update 933: shared with Historical's tournament view)
   (async () => {
     const sgOf = new Map(); // nameKey → { label, sg, n }
     // (update 844) the field's own names for the event can carry the year ("Baycurrent Classic 2026"), and its players their name as .name
@@ -485,26 +486,30 @@ export function resultsView(S, rounds, field) {
 }
 
 // (update 933) how a tournament played out, and its race chart: shared by a player's tournament and Historical's
-function storyInto(storyBox, S, B, ev) {
+function storyInto(storyBox, S, B, ev, focus = null) {
   const ICON = { lead: "\u{1F3C6}", comeback: "\u{1F4C8}", turn: "\u21AA", slip: "\u26A0", margin: "\u{1F3C1}", changes: "\u21C4", big: "\u2B06", charge: "\u{1F680}", low: "\u2B50" };
   const rl = el("div", { class: "tr-rl" }, S.roundLeaders.map((x) => el("div", { class: "tr-rl-c" }, [el("span", { class: "muted small" }, `After round ${x.r}`), el("b", {}, x.leaders.length > 2 ? `${x.leaders.length} tied` : x.leaders.map((n) => String(n).split(/\s+/).slice(-1)[0]).join(", ")),
     el("small", { class: "muted" }, `${x.score === 0 ? "E" : x.score > 0 ? `+${x.score}` : `\u2212${-x.score}`}${x.margin ? ` · by ${x.margin}` : x.leaders.length > 1 ? " · tied" : ""}${x.winnerBack ? ` · ${String(S.winnerName).split(/\s+/).slice(-1)[0]} ${x.winnerBack} back` : ""}`)])));
   storyBox.hidden = false;
   mount(storyBox, [el("p", { class: "fx-eyebrow" }, `How it played out · ${B.name || ev.event} ${ev.year}`), el("ul", { class: "tr-facts" }, S.facts.map((f) => el("li", { class: `tr-f tr-f-${f.k}` }, [el("span", { class: "tr-fi", "aria-hidden": "true" }, ICON[f.k] || "\u2022"), el("span", {}, f.t)]))),
-    rl, raceChart(S), el("p", { class: "muted small" }, "From every player's hole-by-hole scorecard. Holes are compared in number order (with two tees in the early rounds, \"after No. 9\" is the same hole for everyone, not the same moment).")]);
+    rl, raceChart(S, focus), el("p", { class: "muted small" }, "From every player's hole-by-hole scorecard. Holes are compared in number order (with two tees in the early rounds, \"after No. 9\" is the same hole for everyone, not the same moment).")]);
 }
-function raceChart(S) {
+// (update 1048) the player to always show: the one the page is about, else the header's player, else a player viewing their own
+const focusName = (x) => { if (x) return x; const c = currentPlayer(); if (c?.label) return c.label; const st = window.__authState || {}; return !st.isAdmin && !st.isTeam ? st.profile?.name || null : null; };
+function raceChart(S, focus = null) {
   // (update 1043) a toggle: score to par (the default) or strokes behind the lead; remembered on this device
   let mode = "tp"; try { mode = localStorage.getItem("ta.raceMode") === "lead" ? "lead" : "tp"; } catch { /* */ }
   const box = el("div", {}), btns = el("div", { class: "seg small tr-race-seg", role: "group", "aria-label": "Chart" }); /* (update 1047: the site's segmented toggle, as on Live's rounds) */
   const draw = () => { mount(btns, [["tp", "Score to par"], ["lead", "Behind the lead"]].map(([k, t]) => { const b = el("button", { type: "button", class: `seg-btn${mode === k ? " on" : ""}`, "aria-pressed": String(mode === k) }, t);
-    b.addEventListener("click", () => { if (mode === k) return; mode = k; try { localStorage.setItem("ta.raceMode", k); } catch { /* */ } draw(); }); return b; })); mount(box, raceSvg(S, mode)); };
+    b.addEventListener("click", () => { if (mode === k) return; mode = k; try { localStorage.setItem("ta.raceMode", k); } catch { /* */ } draw(); }); return b; })); mount(box, raceSvg(S, mode, focusName(focus))); };
   draw(); return el("div", { class: "tr-race-wrap" }, [btns, box]);
 }
-function raceSvg(S, mode) {
+function raceSvg(S, mode, focus = null) {
   // (update 1043) the y axis is each player's score to par after every hole (lower = higher on the chart), so a hole's move shows
   // what each player made there, not only the gap to the lead
-  const { n, lines, rounds } = S.series, W = window.innerWidth < 640 ? 420 : 720, H = window.innerWidth < 640 ? 280 : 260, L = 34, Rm = 110, T = 12, Bm = 26, NS = "http://www.w3.org/2000/svg";
+  const { n, rounds } = S.series, fPid = focus && S.series.pidOf ? S.series.pidOf(focus) : null, lines = [...S.series.lines];
+  if (fPid && !lines.some((l) => l.pid === fPid)) { const l = S.series.lineOf(fPid); if (l) lines.push({ ...l, me: true }); }
+  const W = window.innerWidth < 640 ? 420 : 720, H = window.innerWidth < 640 ? 280 : 260, L = 34, Rm = 110, T = 12, Bm = 26, NS = "http://www.w3.org/2000/svg";
   const sv = (t, a = {}, kids = []) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); for (const c of [].concat(kids)) if (c != null) e.append(c); return e; };
   const asTp = mode !== "lead" && lines.some((l) => l.tp), val = (l) => (asTp ? l.tp : l.pts) || l.pts, all = lines.flatMap((l) => val(l).filter((v) => v != null));
   let lo = asTp ? Math.min(0, ...all) : 0, hi = asTp ? Math.max(0, ...all) : Math.min(12, Math.max(4, ...all)); if (hi - lo < 4) hi = lo + 4;
@@ -520,13 +525,15 @@ function raceSvg(S, mode) {
   const labs = [];
   lines.forEach((l, i) => { const P = val(l); let d = "", pen = false; P.forEach((v, c) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${X(c).toFixed(1)} ${Y(v).toFixed(1)} `; pen = true; });
     const lastI = P.findLastIndex((v) => v != null), col = COL[i % COL.length];
-    g.push(sv("path", { d, fill: "none", stroke: col, "stroke-width": l.win ? 2.8 : 1.6, opacity: l.win ? 1 : 0.85 }));
-    if (lastI >= 0) labs.push({ x: X(lastI) + 6, y: Y(P[lastI]) + 4, col, t: `${String(l.name).split(/\s+/).slice(-1)[0]} ${asTp ? tpT(P[lastI]) : ""}`.trim() }); });
+    const isF = l.pid === fPid, colF = l.me ? "#f2f2f7" : col; /* (update 1048: the player picked, in white when not in the top five; always drawn on top) */
+    g.push(sv("path", { d, fill: "none", stroke: colF, "stroke-width": l.win || isF ? 2.8 : 1.6, opacity: l.win || isF ? 1 : 0.85, ...(l.me ? { "stroke-dasharray": "5 3" } : {}) }));
+    if (lastI >= 0) labs.push({ x: X(lastI) + 6, y: Y(P[lastI]) + 4, col: colF, t: `${String(l.name).split(/\s+/).slice(-1)[0]} ${asTp ? tpT(P[lastI]) : ""}`.trim() }); });
   // the names at the line ends, nudged apart so they never overlap
   labs.sort((a, b) => a.y - b.y); for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 13) labs[i].y = labs[i - 1].y + 13;
   for (const lb of labs) g.push(sv("text", { x: lb.x, y: lb.y, class: "tr-lbl", fill: lb.col }, lb.t));
   const what = asTp ? "Score to par after every hole (lower = higher on the chart; E dashed)" : "Strokes behind the lead after every hole (top of the chart = leading)";
-  return el("div", { class: "tr-race" }, [el("p", { class: "muted small" }, `${what}, the top five finishers`), sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "tr-race-svg", role: "img", "aria-label": what }, g)]);
+  const extra = lines.find((l) => l.me);
+  return el("div", { class: "tr-race" }, [el("p", { class: "muted small" }, `${what}, the top five finishers${extra ? `, and ${String(extra.name).split(/\s+/).slice(-1)[0]} (white, dashed)` : ""}`), sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "tr-race-svg", role: "img", "aria-label": what }, g)]);
 }
 
 /** (update 933) Leaderboards › Historical: a tournament opened from the list: how it played out (from the scorecards) and the
@@ -540,7 +547,7 @@ export function tournamentDetail({ event, year, tour, date = null, openName = nu
     const B = PI.officialBoard(event, String(year), code, date);
     if (!B) { mount(box, el("p", { class: "muted small" }, `The live feed hasn't saved an official leaderboard for ${event} ${year} yet.`)); return; }
     const C = B.tid ? await PI.loadCards(B.tid).catch(() => null) : null, S = C ? TS.tourneyStory(C, B.rows) : null;
-    const storyBox = el("section", { class: "panel tr-story", hidden: true }); if (S) storyInto(storyBox, S, B, { event, year: String(year) });
+    const storyBox = el("section", { class: "panel tr-story", hidden: true }); if (S) storyInto(storyBox, S, B, { event, year: String(year) }, openName);
     const nR = S ? Math.max(...S.series.rounds, 0) : 0, rCols = Array.from({ length: nR }, (_, i) => i + 1);
     const tp = (t) => (t == null || !Number.isFinite(Number(t)) ? "—" : Number(t) === 0 ? "E" : Number(t) > 0 ? `+${Number(t)}` : `−${-Number(t)}`);
     const pos = (p) => { const u = String(p || "").toUpperCase(); return /^(CUT|MC)$/.test(u) ? "MC" : u || "—"; };

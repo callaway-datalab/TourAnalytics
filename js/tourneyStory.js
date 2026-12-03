@@ -78,6 +78,11 @@ export function tourneyStory(cards, board = []) {
   const top = finished ? [...steps[NC - 1].field].slice(0, 5).map((x) => x[0]) : lastStep.field.slice(0, 5).map((x) => x[0]);
   if (!top.includes(W)) top.unshift(W);
   out.series = { n: NC, rounds: R, lines: top.slice(0, 5).map((pid) => ({ pid, name: nameOf(pid), win: pid === W, pts: steps.map((s, c) => (s && cum.get(pid)[c] != null ? cum.get(pid)[c] - s.best : null)), tp: steps.map((s, c) => (s && cum.get(pid)[c] != null ? cum.get(pid)[c] : null)) })) }; /* (update 1043: tp, the score to par after each hole) */
+  // (update 1048) any player's line, and a player's id from their name (for the player picked, added to the chart)
+  out.series.lineOf = (pid) => (cum.has(pid) ? { pid, name: nameOf(pid), win: pid === W, pts: steps.map((s, c) => (s && cum.get(pid)[c] != null ? cum.get(pid)[c] - s.best : null)), tp: steps.map((s, c) => (s && cum.get(pid)[c] != null ? cum.get(pid)[c] : null)) } : null);
+  out.series.pidOf = (label) => { const raw = String(label || ""), id = (/\((\d+)\)\s*$/.exec(raw) || [])[1]; if (id && cum.has(id)) return id;
+    const k = (x) => String(x || "").replace(/\s*\(.*\)\s*$/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\b(jr|sr|ii|iii|iv)\b/g, "").split(/\s+/).filter(Boolean).join(" ");
+    const want = k(raw); return want ? pids.find((p) => k(nameOf(p)) === want) || null : null; };
   out.roundsOf = (pid) => rnd.get(String(pid)) || null;
   out.par = parT;
   return out;
