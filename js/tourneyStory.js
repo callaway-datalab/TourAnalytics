@@ -77,7 +77,7 @@ export function tourneyStory(cards, board = []) {
   // the race chart: the top five finishers' strokes behind the lead after every hole
   const top = finished ? [...steps[NC - 1].field].slice(0, 5).map((x) => x[0]) : lastStep.field.slice(0, 5).map((x) => x[0]);
   if (!top.includes(W)) top.unshift(W);
-  out.series = { n: NC, rounds: R, lines: top.slice(0, 5).map((pid) => ({ pid, name: nameOf(pid), win: pid === W, pts: steps.map((s, c) => (s && cum.get(pid)[c] != null ? cum.get(pid)[c] - s.best : null)) })) };
+  out.series = { n: NC, rounds: R, lines: top.slice(0, 5).map((pid) => ({ pid, name: nameOf(pid), win: pid === W, pts: steps.map((s, c) => (s && cum.get(pid)[c] != null ? cum.get(pid)[c] - s.best : null)), tp: steps.map((s, c) => (s && cum.get(pid)[c] != null ? cum.get(pid)[c] : null)) })) }; /* (update 1043: tp, the score to par after each hole) */
   out.roundsOf = (pid) => rnd.get(String(pid)) || null;
   out.par = parT;
   return out;

@@ -489,23 +489,36 @@ function storyInto(storyBox, S, B, ev) {
     rl, raceChart(S), el("p", { class: "muted small" }, "From every player's hole-by-hole scorecard. Holes are compared in number order (with two tees in the early rounds, \"after No. 9\" is the same hole for everyone, not the same moment).")]);
 }
 function raceChart(S) {
-  const { n, lines, rounds } = S.series, W = window.innerWidth < 640 ? 420 : 720, H = window.innerWidth < 640 ? 260 : 240, L = 34, Rm = 110, T = 12, Bm = 22, NS = "http://www.w3.org/2000/svg";
+  // (update 1043) a toggle: score to par (the default) or strokes behind the lead; remembered on this device
+  let mode = "tp"; try { mode = localStorage.getItem("ta.raceMode") === "lead" ? "lead" : "tp"; } catch { /* */ }
+  const box = el("div", {}), btns = el("div", { class: "seg seg-sm tr-race-seg", role: "group", "aria-label": "Chart" });
+  const draw = () => { mount(btns, [["tp", "Score to par"], ["lead", "Behind the lead"]].map(([k, t]) => { const b = el("button", { type: "button", class: `seg-btn${mode === k ? " on" : ""}`, "aria-pressed": String(mode === k) }, t);
+    b.addEventListener("click", () => { if (mode === k) return; mode = k; try { localStorage.setItem("ta.raceMode", k); } catch { /* */ } draw(); }); return b; })); mount(box, raceSvg(S, mode)); };
+  draw(); return el("div", { class: "tr-race-wrap" }, [btns, box]);
+}
+function raceSvg(S, mode) {
+  // (update 1043) the y axis is each player's score to par after every hole (lower = higher on the chart), so a hole's move shows
+  // what each player made there, not only the gap to the lead
+  const { n, lines, rounds } = S.series, W = window.innerWidth < 640 ? 420 : 720, H = window.innerWidth < 640 ? 280 : 260, L = 34, Rm = 110, T = 12, Bm = 22, NS = "http://www.w3.org/2000/svg";
   const sv = (t, a = {}, kids = []) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); for (const c of [].concat(kids)) if (c != null) e.append(c); return e; };
-  const mx = Math.max(4, ...lines.flatMap((l) => l.pts.filter((v) => v != null))), cap = Math.min(mx, 12);
-  const X = (c) => L + (c / Math.max(1, n - 1)) * (W - L - Rm), Y = (v) => T + (Math.min(v, cap) / cap) * (H - T - Bm);
-  const COL = ["#ffcc00", "#64d2ff", "#30d158", "#bf5af2", "#ff9f0a"], g = [];
-  for (let v = 0; v <= cap; v += cap > 8 ? 4 : 2) g.push(sv("line", { x1: L, x2: W - Rm, y1: Y(v), y2: Y(v), class: "tr-grid" }), sv("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", class: "tr-ax" }, v === 0 ? "Lead" : `+${v}`));
+  const asTp = mode !== "lead" && lines.some((l) => l.tp), val = (l) => (asTp ? l.tp : l.pts) || l.pts, all = lines.flatMap((l) => val(l).filter((v) => v != null));
+  let lo = asTp ? Math.min(0, ...all) : 0, hi = asTp ? Math.max(0, ...all) : Math.min(12, Math.max(4, ...all)); if (hi - lo < 4) hi = lo + 4;
+  const step = hi - lo > 16 ? 4 : hi - lo > 8 ? 2 : 1; lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const X = (c) => L + (c / Math.max(1, n - 1)) * (W - L - Rm), Y = (v) => T + ((Math.min(v, hi) - lo) / (hi - lo)) * (H - T - Bm);
+  const COL = ["#ffcc00", "#64d2ff", "#30d158", "#bf5af2", "#ff9f0a"], g = [], tpT = (v) => (v === 0 ? "E" : v > 0 ? `+${v}` : `\u2212${-v}`), axT = (v) => (asTp ? tpT(v) : v === 0 ? "Lead" : `+${v}`);
+  for (let v = lo; v <= hi; v += step) g.push(sv("line", { x1: L, x2: W - Rm, y1: Y(v), y2: Y(v), class: "tr-grid", ...(v === 0 && asTp ? { "stroke-dasharray": "3 3" } : {}) }), sv("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", class: "tr-ax" }, axT(v)));
   /* (update 1011) point c is after hole c+1, so a round's line goes on its last hole (No. 18 = the score after the round), not one hole into the next */
   rounds.forEach((r, i) => { const x0 = X(i * 18 - 1); if (i) g.push(sv("line", { x1: x0, x2: x0, y1: T, y2: H - Bm, class: "tr-grid" })); g.push(sv("text", { x: X(i * 18 + 8.5), y: H - 6, "text-anchor": "middle", class: "tr-ax" }, `Round ${r}`)); });
   const labs = [];
-  lines.forEach((l, i) => { let d = "", pen = false; l.pts.forEach((v, c) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${X(c).toFixed(1)} ${Y(v).toFixed(1)} `; pen = true; });
-    const lastI = l.pts.findLastIndex((v) => v != null), col = COL[i % COL.length];
+  lines.forEach((l, i) => { const P = val(l); let d = "", pen = false; P.forEach((v, c) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${X(c).toFixed(1)} ${Y(v).toFixed(1)} `; pen = true; });
+    const lastI = P.findLastIndex((v) => v != null), col = COL[i % COL.length];
     g.push(sv("path", { d, fill: "none", stroke: col, "stroke-width": l.win ? 2.8 : 1.6, opacity: l.win ? 1 : 0.85 }));
-    if (lastI >= 0) labs.push({ x: X(lastI) + 6, y: Y(l.pts[lastI]) + 4, col, t: String(l.name).split(/\s+/).slice(-1)[0] }); });
+    if (lastI >= 0) labs.push({ x: X(lastI) + 6, y: Y(P[lastI]) + 4, col, t: `${String(l.name).split(/\s+/).slice(-1)[0]} ${asTp ? tpT(P[lastI]) : ""}`.trim() }); });
   // the names at the line ends, nudged apart so they never overlap
   labs.sort((a, b) => a.y - b.y); for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 13) labs[i].y = labs[i - 1].y + 13;
   for (const lb of labs) g.push(sv("text", { x: lb.x, y: lb.y, class: "tr-lbl", fill: lb.col }, lb.t));
-  return el("div", { class: "tr-race" }, [el("p", { class: "muted small" }, "Strokes behind the lead after every hole (top of the chart = leading), the top five finishers"), sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "tr-race-svg", role: "img", "aria-label": "Strokes behind the lead" }, g)]);
+  const what = asTp ? "Score to par after every hole (lower = higher on the chart; E dashed)" : "Strokes behind the lead after every hole (top of the chart = leading)";
+  return el("div", { class: "tr-race" }, [el("p", { class: "muted small" }, `${what}, the top five finishers`), sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "tr-race-svg", role: "img", "aria-label": what }, g)]);
 }
 
 /** (update 933) Leaderboards › Historical: a tournament opened from the list: how it played out (from the scorecards) and the

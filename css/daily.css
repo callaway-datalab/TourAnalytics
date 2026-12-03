@@ -1867,3 +1867,6 @@ html[data-theme="light"] .ci4-avg.ci4-me, html[data-theme="light"] .ci4-key-me {
 
 /* (update 1040) the Results card's note, shown when it's opened */
 .tr-det .tr-det-why { margin: 0 0 10px; font-size: 0.86rem; line-height: 1.45; color: var(--text, inherit); opacity: 0.9; }
+
+/* (update 1043) the race chart's toggle */
+.tr-race-seg { margin: 4px 0 6px; max-width: 380px; } .tr-race-seg .seg-btn { font-size: 0.85rem; min-height: 2.4rem; }
