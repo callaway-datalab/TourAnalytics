@@ -1932,3 +1932,8 @@ html[data-theme="light"] .ci4-avg.ci4-me, html[data-theme="light"] .ci4-key-me {
 .eq-t td.pos { color: #30d158; } .eq-t td.neg { color: #ff6961; }
 @media (max-width: 520px) { .eq-pt .eq-hide-s, .eq-pt th:nth-child(2), .eq-pt th:nth-child(4), .eq-pt th:nth-child(5), .eq-pt th:nth-child(7) { display: none; } .eq-tag.on.eq-intag { display: block; width: fit-content; margin: 3px 0 0; } .eq-pt td:first-child { white-space: normal; min-width: 7.5rem; } .eq-pt th { white-space: normal; } }
 .eq-bv small { display: inline !important; }
+/* (update 1053) Equipment: season and tournament at the top */
+.eq-topf { gap: 8px; } .eq-topf:empty { display: none; } .eq-topf .eq-sel:not(.eq-evsel) { flex: 0 0 auto; min-width: 8.5rem; } .eq-topf .eq-evsel { flex: 1 1 280px; max-width: 520px; }
+.eq-sub { margin: 0 0 4px; }
+@media (max-width: 520px) { .eq-topf .eq-sel, .eq-topf .eq-evsel { flex: 1 1 100%; max-width: none; } }
+@media (min-width: 521px) { .eq-topf .eq-sel { width: auto !important; } .eq-topf .eq-evsel { width: 100% !important; } }

@@ -45,7 +45,7 @@ async function loadData(tour) {
     for (const p0 of res.players) {
       const P = { key: p0.key, name: p0.name || p0.key, uses: new Map(), prod: new Map() }, by = new Map(); // by: evKey -> Map(val -> shots)
       // (1051) each product's usage and performance: events, rounds, shots, strokes gained on its shots, and its stats (yds, %, ft)
-      const PO = (v, ek, d) => { const o = P.prod.get(v) || P.prod.set(v, { val: v, evs: new Set(), rds: 0, shots: 0, sg: 0, sgN: 0, first: d, last: d, st: {} }).get(v); o.evs.add(ek); if (d && (!o.first || d < o.first)) o.first = d; if (d && (!o.last || d > o.last)) o.last = d; return o; };
+      const PO = (v, ek, d) => { const pm = P.prod.get(v) || P.prod.set(v, new Map()).get(v), o = pm.get(ek) || pm.set(ek, { rds: 0, shots: 0, sg: 0, sgN: 0, first: d, last: d, st: {} }).get(ek); if (d && (!o.first || d < o.first)) o.first = d; if (d && (!o.last || d > o.last)) o.last = d; return o; };
       for (const rd of p0.rounds) {
         const y = String(rd.year || String(rd.date || "").slice(0, 4)), ek = `${rd.event}|${y}`, d = String(rd.date || "").slice(0, 10);
         const E = events.get(ek) || events.set(ek, { key: ek, name: rd.event, year: y, start: d, end: d, tour: rd.tour || "" }).get(ek); if (d && d > E.end) E.end = d; if (d && d < E.start) E.start = d;
@@ -93,20 +93,33 @@ export function equipTab(box, me = null) {
       el("div", { class: "eq-top" }, [el("p", { class: "fx-eyebrow" }, "Equipment"), el("h2", { class: "eq-title" }, PAGES.find(([k]) => k === ST.page)[1])]),
       seg(PAGES, ST.page, (k) => { ST.page = k; save(); drawHead(); draw(); }, "Page", "eq-pages"),
       el("div", { class: "eq-kinds-wrap" }, seg(kinds, ST.kind, (k) => { ST.kind = k; ST.model = null; save(); drawHead(); draw(); }, "Product type", "eq-kinds")),
-      tourPills]);
+      tourPills, fbox]);
   };
+  const fbox = el("div", { class: "eq-filters eq-topf" });
   const load = async () => { mount(body, el("p", { class: "muted ta-loading" }, "Reading every player’s equipment…")); D = await loadData(ST.tour); if (!root.isConnected) return; drawHead(); draw(); };
-  const draw = () => { if (!D) return; if (D.why) { mount(body, el("div", { class: "panel eq-panel" }, el("p", { class: "muted" }, D.why))); return; }
+  const draw = () => { if (!D) return; if (!D.why) drawFilters(); if (D.why) { mount(body, el("div", { class: "panel eq-panel" }, el("p", { class: "muted" }, D.why))); return; }
     try { mount(body, [playerPanel(), ST.page === "changes" ? changesPage() : ST.page === "entry" ? entryPage() : countPage()]); } catch (e) { console.error(e); mount(body, el("p", { class: "muted" }, `This couldn’t be drawn (${e?.message || e}).`)); } };
   const meP = () => (me ? D?.players?.get(me.key) || D?.byName?.get(nk(me.label || String(me.key || "").replace(/^c_/, ""))) || null : null);
   const isMe = (P) => P && meP() === P;
   const sel = () => meP(); /* (1052) the site's player (top right) only */
   const tap = (tr) => tr;
 
+  // (1053) the filters at the top: season and tournament (Count and Changes); the entry list's tournament (Entry List)
+  const kindEvs = () => [...new Set([...D.players.values()].flatMap((P) => (P.uses.get(ST.kind) || []).map((u) => u.ek)))].filter(inYear).map((ek) => D.events.get(ek)).sort((a, b) => String(b.end).localeCompare(String(a.end)));
+  const evNow = () => { if (ST.page === "entry") return null; const evs = kindEvs(); if (ST.ev && !evs.some((e) => e.key === ST.ev)) ST.ev = null; return ST.ev || (ST.page === "changes" ? evs[0]?.key || null : null); };
+  const okEk = (ek) => { if (ST.page === "entry") return true; const e = evNow(); return e ? ek === e : inYear(ek); };
+  let entrySel = null;
+  const drawFilters = () => {
+    if (ST.page === "entry") { mount(fbox, entrySel || []); return; }
+    const evs = kindEvs(), cur = evNow();
+    const es = el("select", { class: "ip-sel eq-sel eq-evsel", "aria-label": "Tournament" }, [...(ST.page === "changes" ? [] : [el("option", { value: "", ...(!cur ? { selected: true } : {}) }, "All tournaments")]), ...evs.map((e) => el("option", { value: e.key, ...(e.key === cur ? { selected: true } : {}) }, `${e.name} · ${dTxt(e.end)}`))]);
+    es.addEventListener("change", () => { ST.ev = es.value || null; ST.model = null; draw(); });
+    mount(fbox, [yearSel(), evs.length ? es : null]);
+  };
   // the season picker (shared by Count and Changes)
   const yearSel = () => { if (!ST.year || !(ST.year === "all" || D.years.includes(ST.year))) ST.year = D.years[0] || "all";
     const s = el("select", { class: "ip-sel eq-sel", "aria-label": "Season" }, [...D.years.map((y) => el("option", { value: y, ...(y === ST.year ? { selected: true } : {}) }, y)), el("option", { value: "all", ...(ST.year === "all" ? { selected: true } : {}) }, "All seasons")]);
-    s.addEventListener("change", () => { ST.year = s.value; ST.ev = null; draw(); }); return s; };
+    s.addEventListener("change", () => { ST.year = s.value; ST.ev = null; ST.model = null; draw(); }); return s; };
   const inYear = (ek) => { if (!ST.year || !(ST.year === "all" || D.years.includes(ST.year))) ST.year = D.years[0] || "all"; return ST.year === "all" || D.events.get(ek)?.year === ST.year; };
   const tile = (label, big, sub, cls = "") => el("div", { class: `tr-sc-card eq-kpi ${cls}` }, [el("span", { class: "tr-sc-l" }, label), el("b", {}, big), sub ? el("small", {}, sub) : null]);
   const table = (heads, rows, numFrom = 99, cls = "") => el("div", { class: "tr-lb-wrap eq-tw" }, el("table", { class: `tr-lb-t eq-t ${cls}` }, [el("thead", {}, el("tr", {}, heads.map((h, i) => el("th", { class: i >= numFrom ? "num" : null }, h)))),
@@ -118,13 +131,18 @@ export function equipTab(box, me = null) {
       btn.addEventListener("click", () => onPick(b)); return btn; })); };
 
   // ---- (1051) the player picked: every product they've used, with its usage and performance ----
+  const filt = (cap) => { const e = evNow(), t = ST.page === "entry" ? "in every season loaded" : e ? `at ${D.events.get(e).name}` : ST.year === "all" ? "in every season loaded" : `in ${ST.year}`; return cap ? t[0].toUpperCase() + t.slice(1) : t; };
   function playerPanel() { /* (1052) the site's player only (top right), the product type picked only */
     if (!me) return null;
     const P = sel(), K = ST.kind, kT = KINDS.find(([k]) => k === K)?.[1] || K, nm = P?.name || me.label || "This player";
-    const list = P ? [...P.prod.values()].filter((o) => gearInfo(o.val).kind === K) : [];
+    const list = []; /* (1053) only the season and tournament picked */
+    if (P) for (const [v, pm] of P.prod) { if (gearInfo(v).kind !== K) continue; const o = { val: v, evs: new Set(), rds: 0, shots: 0, sg: 0, sgN: 0, first: null, last: null, st: {} };
+      for (const [ek, x] of pm) { if (!okEk(ek)) continue; o.evs.add(ek); o.rds += x.rds; o.shots += x.shots; o.sg += x.sg; o.sgN += x.sgN; if (x.first && (!o.first || x.first < o.first)) o.first = x.first; if (x.last && (!o.last || x.last > o.last)) o.last = x.last;
+        for (const [k, a] of Object.entries(x.st)) { const b = o.st[k] || (o.st[k] = [0, 0]); b[0] += a[0]; b[1] += a[1]; } }
+      if (o.evs.size) list.push(o); }
     const head = el("div", { class: "eq-pp-top" }, el("div", {}, [el("p", { class: "fx-eyebrow" }, `Every ${kT.toLowerCase()} used`), el("h3", { class: "eq-pp-nm" }, nm)]));
-    if (!list.length) return el("section", { class: "panel eq-panel eq-pp" }, [head, el("p", { class: "muted" }, `No ${kT.toLowerCase()} on record for ${nm}${D.tour && D.tour !== "all" ? " on this tour" : ""}.`)]);
-    const sgF = (v) => fmtStat({ key: "sg" }, v), nowV = P.uses.get(K)?.at(-1)?.val || null, keys = (KSTATS[K] || []).filter((k) => list.some((o) => o.st[k]?.[1]));
+    if (!list.length) return el("section", { class: "panel eq-panel eq-pp" }, [head, el("p", { class: "muted" }, `No ${kT.toLowerCase()} on record for ${nm} ${filt()}.`)]);
+    const sgF = (v) => fmtStat({ key: "sg" }, v), nowV = (P.uses.get(K) || []).filter((u) => okEk(u.ek)).at(-1)?.val || null, keys = (KSTATS[K] || []).filter((k) => list.some((o) => o.st[k]?.[1]));
     list.sort((a, b) => Number(b.val === nowV) - Number(a.val === nowV) || String(b.last).localeCompare(String(a.last)));
     const rows = list.map((o) => { const rd = o.rds ? o.sg / o.rds : null, sh = o.sgN ? o.sg / o.sgN : null, now = o.val === nowV;
       return el("tr", { class: now ? "eq-now" : null }, [el("td", {}, [el("small", { class: "eq-br" }, brandOf(o.val)), " ", el("b", {}, modelOf(o.val)), now ? el("span", { class: "eq-tag on eq-intag" }, "In play") : null]),
@@ -135,13 +153,14 @@ export function equipTab(box, me = null) {
     const units = keys.map((k) => statDef(k)).map((d) => (d.unit ? `${d.label} in${d.unit}` : `${d.label}: of attempts with it`)).join("; ");
     return el("section", { class: "panel eq-panel eq-pp" }, [head, el("p", { class: "eq-h" }, `${list.length} used`),
       table(["Product", "Events", "Rounds", "Shots", "Used", "SG / rd", "SG / shot", ...keys.map((k) => statDef(k).label)], rows, 1, "eq-pt"),
-      el("p", { class: "muted small eq-note" }, `Every tournament loaded, all seasons, on the tour picked. In play: the one on most of their shots at their latest tournament. Events, rounds and shots: where it was used. SG / rd: strokes gained on the shots hit with it, per round it was used${K === "Ball" ? " (the ball: every shot)" : ""}. SG / shot: the same per shot.${units ? ` ${units}.` : ""}`)]);
+      el("p", { class: "muted small eq-note" }, `${filt(true)}, on the tour picked. In play: the one on most of their shots at their latest tournament ${ST.page === "entry" ? "" : "in the season or tournament picked"}. Events, rounds and shots: where it was used. SG / rd: strokes gained on the shots hit with it, per round it was used${K === "Ball" ? " (the ball: every shot)" : ""}. SG / shot: the same per shot.${units ? ` ${units}.` : ""}`)]);
   }
 
   // ---- Product Count ----
   function countPage() {
     const K = ST.kind, per = []; // [P, uses in the dates]
-    for (const P of D.players.values()) { const L = (P.uses.get(K) || []).filter((u) => inYear(u.ek)); if (L.length) per.push([P, L]); }
+    const evK = evNow(), evE = evK ? D.events.get(evK) : null;
+    for (const P of D.players.values()) { const L = (P.uses.get(K) || []).filter((u) => okEk(u.ek)); if (L.length) per.push([P, L]); }
     const nP = per.length, B = new Map(); // brand -> { active:Set, users:Set, models: Map(model -> { active:Set, users:Set, events }) }
     for (const [P, L] of per) { const act = L.at(-1).val;
       for (const u of L) { const b = brandOf(u.val), m = modelOf(u.val), o = B.get(b) || B.set(b, { active: new Set(), users: new Set(), models: new Map() }).get(b), mo = o.models.get(m) || o.models.set(m, { active: new Set(), users: new Set(), events: 0, val: u.val }).get(m);
@@ -150,7 +169,7 @@ export function equipTab(box, me = null) {
     const brands = [...B.entries()].sort((a, b) => b[1].active.size - a[1].active.size || b[1].users.size - a[1].users.size);
     if (!ST.brand || !B.has(ST.brand)) ST.brand = B.has("Callaway") ? "Callaway" : brands[0]?.[0] || null;
     const o = B.get(ST.brand), kindT = KINDS.find(([k]) => k === K)?.[1] || K;
-    if (!o) return el("section", { class: "panel eq-panel" }, [el("div", { class: "eq-filters" }, [yearSel()]), el("p", { class: "muted" }, `No ${kindT.toLowerCase()} on record ${ST.year === "all" ? "" : `in ${ST.year}`}.`)]);
+    if (!o) return el("section", { class: "panel eq-panel" }, el("p", { class: "muted" }, `No ${kindT.toLowerCase()} on record ${evE ? `at ${evE.name}` : ST.year === "all" ? "" : `in ${ST.year}`}.`));
     const models = [...o.models.entries()].sort((a, b) => b[1].active.size - a[1].active.size || b[1].users.size - a[1].users.size);
     if (ST.model && !o.models.has(ST.model)) ST.model = null;
     const mRows = models.map(([m, x]) => { const on = ST.model === m, tr = el("tr", { class: `eq-row${on ? " on" : ""}`, tabindex: "0", title: "Show its players" }, [el("td", { class: "eq-nm" }, m), el("td", { class: "num strong" }, String(x.active.size)), el("td", { class: "num" }, String(x.users.size - x.active.size)), el("td", { class: "num" }, pct(x.active.size / x.users.size)), el("td", { class: "num" }, pct(x.active.size / nP)), el("td", { class: "num muted" }, String(x.events))]);
@@ -161,26 +180,23 @@ export function equipTab(box, me = null) {
     const uRows = users.map((u) => tap(el("tr", { class: isMe(u.P) ? "eq-me" : null }, [el("td", { class: "eq-nm" }, u.P.name), el("td", {}, modelOf(u.val)),
       el("td", {}, u.active ? el("span", { class: "eq-tag on" }, "Active") : el("span", { class: "eq-tag" }, ["Now ", el("b", {}, prodTxt(u.now))])), el("td", { class: "num" }, String(u.n)), el("td", { class: "num muted" }, dTxt(u.lastD))]), u.P));
     return el("div", { class: "eq-page" }, [
-      el("section", { class: "panel eq-panel" }, [el("div", { class: "eq-filters" }, [yearSel(), el("span", { class: "muted small" }, `${nP} player${nP === 1 ? "" : "s"} with a ${kindT.toLowerCase()} on record`)]),
-        el("div", { class: "tr-sc-cards eq-kpis" }, [tile("Players", String(nP), "with this product on record"), tile(`${ST.brand} active`, String(o.active.size), "in play at their latest event"),
+      el("section", { class: "panel eq-panel" }, [el("p", { class: "muted small eq-sub" }, `${nP} player${nP === 1 ? "" : "s"} with a ${kindT.toLowerCase()} on record ${evE ? `at ${evE.name}` : ST.year === "all" ? "" : `in ${ST.year}`}`),
+        el("div", { class: "tr-sc-cards eq-kpis" }, [tile("Players", String(nP), "with this product on record"), tile(`${ST.brand} active`, String(o.active.size), evE ? "in play at this tournament" : "in play at their latest event"),
           tile("Market share", pct(o.active.size / nP), "of the players' active products"), tile("Retention", pct(o.active.size / o.users.size), `${o.active.size} of the ${o.users.size} who used ${ST.brand}`), tile("Tried", String(o.users.size - o.active.size), "used it, now in something else")]),
         el("p", { class: "eq-h" }, "Brands · active players, tap one"), brandPick(brands.map(([b, x]) => [b, x.active.size, x.active.size / nP]), (b) => { ST.brand = b; ST.model = null; save(); draw(); })]),
       el("section", { class: "panel eq-panel" }, [el("p", { class: "eq-h" }, `${ST.brand} models · tap one for its players`), table(["Model", "Active", "Tried", "Retention", "Share", "Events"], mRows, 1, "eq-models")]),
       el("section", { class: "panel eq-panel" }, [el("p", { class: "eq-h" }, `${ST.model ? `${ST.brand} ${ST.model}` : ST.brand} players · ${users.filter((u) => u.active).length} active, ${users.filter((u) => !u.active).length} tried`), table(["Player", "Model", "Status", "Events", "Last used"], uRows, 3, "eq-users")]),
-      el("p", { class: "muted small eq-note" }, `Active: the ${kindT.toLowerCase()} on most of their shots at their latest event in the season picked. Tried: they used it at another event but have something else in play now. Retention: active ÷ everyone who used it. Market share: active ÷ every player with a ${kindT.toLowerCase()} on record. Events: player-events with it. From the stats file's equipment on every shot.`)]);
+      el("p", { class: "muted small eq-note" }, `Active: the ${kindT.toLowerCase()} on most of their shots at their latest event in the season picked (with a tournament picked: at that tournament). Tried: they used it at another event but have something else in play now. Retention: active ÷ everyone who used it. Market share: active ÷ every player with a ${kindT.toLowerCase()} on record. Events: player-events with it. From the stats file's equipment on every shot.`)]);
   }
 
   // ---- Product Changes ----
   function changesPage() {
     const K = ST.kind, kindT = KINDS.find(([k]) => k === K)?.[1] || K;
-    const evs = [...new Set([...D.players.values()].flatMap((P) => (P.uses.get(K) || []).map((u) => u.ek)))].filter(inYear).map((ek) => D.events.get(ek)).sort((a, b) => String(b.end).localeCompare(String(a.end)));
-    if (!evs.length) return el("section", { class: "panel eq-panel" }, [el("div", { class: "eq-filters" }, [yearSel()]), el("p", { class: "muted" }, "No tournaments with this product on record.")]);
-    if (!ST.ev || !evs.some((e) => e.key === ST.ev)) ST.ev = evs[0].key;
-    const evSel = el("select", { class: "ip-sel eq-sel eq-evsel", "aria-label": "Tournament" }, evs.map((e) => el("option", { value: e.key, ...(e.key === ST.ev ? { selected: true } : {}) }, `${e.name} · ${dTxt(e.end)}`)));
-    evSel.addEventListener("change", () => { ST.ev = evSel.value; draw(); });
+    const EV = evNow();
+    if (!EV) return el("section", { class: "panel eq-panel" }, el("p", { class: "muted" }, "No tournaments with this product on record."));
     const ch = []; // { P, from, to }
-    for (const P of D.players.values()) { const L = P.uses.get(K) || [], i = L.findIndex((u) => u.ek === ST.ev); if (i <= 0) continue; const from = L[i - 1].val, to = L[i].val; if (from !== to) ch.push({ P, from, to, fromEv: D.events.get(L[i - 1].ek) }); }
-    const nAt = [...D.players.values()].filter((P) => (P.uses.get(K) || []).some((u) => u.ek === ST.ev)).length;
+    for (const P of D.players.values()) { const L = P.uses.get(K) || [], i = L.findIndex((u) => u.ek === EV); if (i <= 0) continue; const from = L[i - 1].val, to = L[i].val; if (from !== to) ch.push({ P, from, to, fromEv: D.events.get(L[i - 1].ek) }); }
+    const nAt = [...D.players.values()].filter((P) => (P.uses.get(K) || []).some((u) => u.ek === EV)).length;
     const bset = new Map(), bwin = new Map(); /* (1050) each player counted once per brand: in or out of it; a new model of the same brand counted apart */
     for (const c of ch) { const f = brandOf(c.from), t = brandOf(c.to); if (f === t) { bwin.set(f, (bwin.get(f) || 0) + 1); if (!bset.has(f)) bset.set(f, 0); } else for (const b of [f, t]) bset.set(b, (bset.get(b) || 0) + 1); }
     if (!ST.brand || !bset.has(ST.brand)) ST.brand = bset.has("Callaway") ? "Callaway" : [...bset.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ST.brand;
@@ -191,7 +207,7 @@ export function equipTab(box, me = null) {
     const cList = (title, xs, tot) => el("div", { class: "eq-cnt" }, [el("p", { class: "eq-h" }, title), xs.length ? el("ul", { class: "eq-cl" }, [...xs.map(([m, n]) => el("li", {}, [el("span", {}, m), el("b", {}, String(n))])), el("li", { class: "eq-tot" }, [el("span", {}, "Total"), el("b", {}, String(tot))])]) : el("p", { class: "muted small" }, "None.")]);
     const brandList = [...bset.entries()].sort((a, b) => b[1] - a[1] || (bwin.get(b[0]) || 0) - (bwin.get(a[0]) || 0)).map(([b, n]) => [b, n, bwin.get(b) ? `+${bwin.get(b)} new model` : null]);
     return el("div", { class: "eq-page" }, [
-      el("section", { class: "panel eq-panel" }, [el("div", { class: "eq-filters" }, [evSel, yearSel()]),
+      el("section", { class: "panel eq-panel" }, [el("p", { class: "muted small eq-sub" }, `${D.events.get(EV).name} · ${dTxt(D.events.get(EV).end)}`),
         el("div", { class: "tr-sc-cards eq-kpis" }, [tile("Switched in", String(inn.length), `to ${Bn}`, inn.length ? "pos" : ""), tile("Switched out", String(out.length), `from ${Bn}`, out.length ? "neg" : ""), tile("Net", `${inn.length - out.length > 0 ? "+" : inn.length - out.length < 0 ? "−" : ""}${Math.abs(inn.length - out.length)}`, `${Bn} players`, inn.length - out.length > 0 ? "pos" : inn.length - out.length < 0 ? "neg" : ""),
           tile(`New ${Bn} model`, String(within.length), `stayed with ${Bn}`), tile("Any change", String(ch.length), `of ${nAt} players there`)]),
         el("p", { class: "eq-h" }, "Brand · players switching in or out (+ new model, same brand), tap one"), brandPick(brandList, (b) => { ST.brand = b; save(); draw(); })]),
@@ -211,6 +227,7 @@ export function equipTab(box, me = null) {
     if (!ST.fev || !evs.some((e) => e.tid === ST.fev)) ST.fev = evs[0].tid;
     const E = evs.find((e) => e.tid === ST.fev), sel = el("select", { class: "ip-sel eq-sel eq-evsel", "aria-label": "Tournament" }, evs.map((e) => el("option", { value: e.tid, ...(e.tid === ST.fev ? { selected: true } : {}) }, `${e.name} · ${TN[e.t] || e.t} · ${dTxt(e.start)}`)));
     sel.addEventListener("change", () => { ST.fev = sel.value; ST.fbrand = null; draw(); });
+    if (entrySel !== sel) { entrySel = sel; mount(fbox, sel); }
     const rows0 = E.players.map((p, i) => { const P = D.byName.get(nk(p.name)), L = P?.uses.get(K) || [], cur = L.at(-1) || null;
       let since = null; if (cur) { let j = L.length - 1; while (j > 0 && L[j - 1].val === cur.val) j--; since = D.events.get(L[j].ek); }
       return { i: i + 1, name: p.name, P, cur, since, lastEv: cur ? D.events.get(cur.ek) : null }; });
@@ -223,7 +240,7 @@ export function equipTab(box, me = null) {
       el("td", { class: "eq-since muted small" }, r.since ? dTxt(r.since.start) : ""), el("td", { class: "muted small" }, r.lastEv ? `${r.lastEv.name} · ${dTxt(r.lastEv.end)}` : "")]), r.P));
     const nKnown = rows0.filter((r) => r.cur).length;
     return el("div", { class: "eq-page" }, [
-      el("section", { class: "panel eq-panel" }, [el("div", { class: "eq-filters" }, [sel, el("span", { class: "muted small" }, `${E.course ? `${E.course} · ` : ""}${E.players.length} entered · ${nKnown} with a ${kindT.toLowerCase()} on record`)]), chips]),
+      el("section", { class: "panel eq-panel" }, [el("div", { class: "eq-filters" }, [el("span", { class: "muted small" }, `${E.course ? `${E.course} · ` : ""}${E.players.length} entered · ${nKnown} with a ${kindT.toLowerCase()} on record`)]), chips]),
       el("section", { class: "panel eq-panel" }, table(["#", "Player", `${kindT} in play`, "Since", "Last seen"], tr, 99, "eq-entry")),
       el("p", { class: "muted small eq-note" }, `In play: the ${kindT.toLowerCase()} on most of their shots at their latest tournament in the stats file; since: the first tournament of that run. Players are matched to the stats file by name; No data: none on record (not in the file, or no equipment recorded). The entry list is the live feed's (tournaments starting within three weeks).`)]);
   }
