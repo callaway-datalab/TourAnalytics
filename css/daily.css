@@ -1864,3 +1864,6 @@ html[data-theme="light"] .ci4-lab { color: #1c1c1e; text-shadow: none; }
 .ci4-avg.ci4-me { border-top: 3px dashed #ffb340; box-shadow: none; width: min(70%, 76px); }
 .ci4-key-me { border-top: 3px dashed #ffb340 !important; }
 html[data-theme="light"] .ci4-avg.ci4-me, html[data-theme="light"] .ci4-key-me { border-top-color: #b25f00 !important; }
+
+/* (update 1040) the Results card's note, shown when it's opened */
+.tr-det .tr-det-why { margin: 0 0 10px; font-size: 0.86rem; line-height: 1.45; color: var(--text, inherit); opacity: 0.9; }

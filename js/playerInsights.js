@@ -296,7 +296,7 @@ export function officialSync(eventName, year, playerName, code, date = null) {
   // (update 825) by the PGA Tour id when the player's label carries one ("Name (12345)"), else by name
   const pid = (/\((\d+)\)\s*$/.exec(String(playerName || "")) || [])[1], e = evs.find((x) => x.name === nm), k = nameKey(String(playerName || "").replace(/\s*\([^)]*\)\s*$/, ""));
   const row = (pid && e?.rows?.find((r) => String(r.pid) === pid)) || e?.rows?.find((r) => nameKey(r.name) === k);
-  return row ? { pos: row.pos, total: row.total, event: e.name, of: e.rows.length } : { pos: null, event: e.name, missing: true };
+  return row ? { pos: row.pos, total: row.total, event: e.name, of: e.rows.length, final: e.final !== false, maxrnd: row.maxrnd ?? null } : { pos: null, event: e.name, missing: true }; /* (update 1040: final) */
 }
 /** (update 940) every tournament a player is on in a saved results file (the live feed's official leaderboards), whether or not
  *  the stats file has it: [{ tid, name, start, end, final, pos, total, maxrnd, pid }] */
