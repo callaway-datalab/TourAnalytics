@@ -178,6 +178,7 @@ export async function render(main) {
   const boardWrap = el("div", { class: "lv-board" }, el("p", { class: "muted lv-msg ta-loading" }, "Loading…"));
   const warnBar = el("p", { class: "lv-warn", hidden: true }, "Some values on this tournament failed an automatic check. Treat the numbers with caution until the next update."); // (update 264)
   const meta = el("p", { class: "muted small lv-meta" });
+  const scoreNote = el("p", { class: "muted small lv-meta lv-scorenote" }); scoreNote.hidden = true; /* (update 1026) why the scores are missing, when they are */
   const grid = el("div", { class: `lv-grid${wide ? " wide" : ""}` }, [
     el("section", { class: "panel lv-side" }, [searchIn, results, playerBox]),
     el("section", { class: "panel lv-main" }, [
@@ -389,6 +390,8 @@ export async function render(main) {
     favWrap.querySelector(".lv-board")?.setAttribute("data-density", boardWrap.dataset.density); // (update 292: the favorites match)
   }
   function drawMeta() {
+    if (meta.isConnected && scoreNote.previousSibling !== meta) meta.after(scoreNote);
+    drawScoreNote();
     if (!sel.t) { meta.textContent = ""; return; }
     const fa = sel.t.api ? (file?.fetched_at ? Date.parse(file.fetched_at) : null) : uploadedAt;
     const late = sel.t.api && statusOf(sel.t) === "live" && fa && Date.now() - fa > 90 * 60000;
@@ -398,16 +401,30 @@ export async function render(main) {
   }
   // (update 932) the actual scores beside the strokes gained: the live feed's official leaderboard (place and total to par) and
   // its scorecards (each round's strokes and to par, holes played so far while a round is on), matched by PGA Tour id or name
-  let SC = { id: null, rows: new Map(), names: new Map(), cards: null, par: null };
+  let SC = { id: null, rows: new Map(), names: new Map(), cards: null, par: null, why: null };
+  // (update 1026) the scores come from two files the live feed saves (separate from the strokes gained): the official leaderboard
+  // (results/{tour}-{year}.json: place and total to par) and the scorecards (results/cards/{T_ID}.json: each round's strokes).
+  // When either is missing the page says which, instead of leaving the Score column out with no word.
+  function drawScoreNote() {
+    let t = null;
+    if (sel.t && SC.id && SC.why) t = SC.why;
+    else if (sel.t && SC.id && SC.done && sel.view !== "event" && lb?.round && SC.rows.size && !SC.cards?.rounds?.[lb.round]) t = SC.cards ? `Round ${lb.round} scores: the live feed hasn\u2019t saved this round\u2019s scorecards yet. The Event tab has the totals to par.` : "Round scores: the live feed hasn\u2019t saved this event\u2019s scorecards (results/cards). The Event tab has the totals to par.";
+    scoreNote.textContent = t ? `Scores: ${t}` : ""; scoreNote.hidden = !t;
+  }
   const nmKey = (n) => String(n || "").toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/).filter(Boolean).sort().join(" ");
-  function loadScores(t) { const id = t ? `${t.tour}|${t.event}|${t.year}` : null; if (SC.id === id) return; SC = { id, rows: new Map(), names: new Map(), cards: null, par: null }; if (!t) return;
-    (async () => { const PI = await import("../playerInsights.js"), code = PI.tourCodeOf(t.tour); if (!code) return;
-      await PI.ensureResults(code, [String(t.year)]).catch(() => null); if (SC.id !== id) return;
-      const B = PI.officialBoard(t.event, String(t.year), code, t.end || t.start); if (!B) return;
+  function loadScores(t) { const id = t ? `${t.tour}|${t.event}|${t.year}` : null; if (SC.id === id) return; SC = { id, rows: new Map(), names: new Map(), cards: null, par: null, why: null, done: false }; if (!t) return;
+    const stop = (why) => { if (SC.id !== id) return; SC.why = why; SC.done = true; drawScoreNote(); };
+    (async () => { const PI = await import("../playerInsights.js"), code = PI.tourCodeOf(t.tour); if (!code) return stop(`the live feed doesn\u2019t fetch official scores for ${t.tour || "this tour"}.`);
+      const got = await PI.ensureResults(code, [String(t.year)]).catch(() => null); if (SC.id !== id) return;
+      const R = got?.[0];
+      if (!R?.events) return stop(`the live feed hasn\u2019t saved an official leaderboard file for ${t.tour} ${t.year} (results/${code}-${t.year}.json). Check the live feed\u2019s last run (Firestore \u203a liveData \u203a status) for lines starting \u201cresults\u201d.`);
+      const B = PI.officialBoard(t.event, String(t.year), code, t.end || t.start);
+      if (!B) { const nm = Object.values(R.events).map((e) => e?.name).filter(Boolean), n = nm.length;
+        return stop(`the official leaderboard file for ${t.year} has ${n} event${n === 1 ? "" : "s"} but not \u201c${t.event}\u201d${n ? ` (latest: ${Object.values(R.events).filter((e) => e?.name).sort((a, b) => String(b.start).localeCompare(String(a.start))).slice(0, 3).map((e) => `${e.name}, ${e.start}`).join("; ")})` : ""}. The live feed saves it once the event has started and the PGA Tour leaderboard has rows.`); }
       for (const x of B.rows) { if (x.pid) SC.rows.set(String(x.pid), x); SC.names.set(nmKey(x.name), x); }
       const C = B.tid ? await PI.loadCards(B.tid).catch(() => null) : null; if (SC.id !== id) return;
       if (C?.rounds) { SC.cards = C; SC.par = C.par?.every((v) => v > 0) ? C.par : null; }
-      drawBoard(); })().catch((e) => console.warn("scores", e)); }
+      SC.done = true; drawBoard(); })().catch((e) => { console.warn("scores", e); stop(`couldn\u2019t load (${e?.message || e}).`); }); }
   const scoreOf = (r) => { const o = SC.rows.get(String(r.player_id)) || SC.names.get(nmKey(r.name)); const pid = o?.pid ? String(o.pid) : String(r.player_id);
     const rnd = sel.view === "event" ? null : lb?.round; let rd = null;
     if (rnd && SC.cards?.rounds?.[rnd]?.[pid]) { const h = SC.cards.rounds[rnd][pid], played = h.map((v, i) => [v, i]).filter(([v]) => v > 0);

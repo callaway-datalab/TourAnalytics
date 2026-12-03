@@ -1803,3 +1803,7 @@ html[data-theme="light"] .ci4-bar i { background: #19842b; }
 .ci2-one .panel > h2, .ci2-one .ci2-sec > .ci2-h { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: #d4b483; margin: 0 0 8px; text-align: left; text-decoration: none; }
 html[data-theme="light"] .ci2-one .panel > h2, html[data-theme="light"] .ci2-one .ci2-sec > .ci2-h { color: #805e2a; }
 .ci2-one .ch-name { font-size: 0 !important; } .ci2-one .ch-name::after { content: "Past results here"; font-size: 0.8rem; }
+/* (update 1026) Live Feed: why the scores are missing, when they are */
+.lv-scorenote { color: #ffb340 !important; line-height: 1.4; }
+html[data-theme="light"] .lv-scorenote { color: #8a5300 !important; }
+.lv-scorenote[hidden] { display: none; }
