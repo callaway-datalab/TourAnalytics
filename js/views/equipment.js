@@ -153,10 +153,8 @@ export function equipTab(box, me = null) {
         el("td", { class: "num muted eq-hide-s" }, `${dTxt(o.first)} – ${dTxt(o.last)}`),
         el("td", { class: `num strong ${rd >= 0.005 ? "pos" : rd <= -0.005 ? "neg" : ""}` }, o.sgN ? sgF(rd) : "—"), el("td", { class: "num eq-hide-s" }, o.sgN ? sgF(sh) : "—"),
         ...keys.map((k) => { const a = o.st[k]; return el("td", { class: "num" }, a?.[1] ? fmtStat(statDef(k), a[0] / a[1]) : "—"); })]); });
-    const units = keys.map((k) => statDef(k)).map((d) => (d.unit ? `${d.label} in${d.unit}` : `${d.label}: of attempts with it`)).join("; ");
     return el("section", { class: "panel eq-panel eq-pp" }, [head, el("p", { class: "eq-h" }, `${list.length} used`),
-      table(["Product", "Events", "Rounds", "Shots", "Used", "SG / rd", "SG / shot", ...keys.map((k) => statDef(k).label)], rows, 1, "eq-pt"),
-      el("p", { class: "muted small eq-note" }, `${filt(true)}, on the tour picked. In play: the one on most of their shots at their latest tournament ${ST.page === "entry" ? "" : "in the season or tournament picked"}. Events, rounds and shots: where it was used. SG / rd: strokes gained on the shots hit with it, per round it was used${K === "Ball" ? " (the ball: every shot)" : ""}. SG / shot: the same per shot.${units ? ` ${units}.` : ""}`)]);
+      table(["Product", "Events", "Rounds", "Shots", "Used", "SG / rd", "SG / shot", ...keys.map((k) => statDef(k).label)], rows, 1, "eq-pt")]);
   }
 
   // ---- Product Count ----
