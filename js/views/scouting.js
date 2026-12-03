@@ -212,13 +212,15 @@ export async function scoutTab(box, key0, name0) {
       const slipping = (fc != null && fc <= -0.1) || (age != null && age >= 33 && (down || offBest < -0.3));
       // (update 1007) never against Trajectory: not "Still rising" while his last 12 months are slipping, and not slipping or
       // past his peak while they're rising (below his best but rising is "Bouncing back")
-      if (n <= 2 && (age == null || age <= 29) && !rising) { k = "early"; t = "Early career"; }
+      // (update 1012) one season, or no 12 months before to compare: too new to say he's rising, whatever his age says
+      const tooNew = n <= 1 || tj.k === "new";
+      if (tooNew || (n <= 2 && (age == null || age <= 29) && !rising)) { k = "early"; t = "Early career"; }
       else if (rising && !down) { k = "rising"; t = "Still rising"; }
       else if (up && best && offBest < -0.3) { k = "back"; t = "Bouncing back"; }
       else if (slipping && !up && age != null && age >= 33) { k = elite ? "slip" : "past"; t = elite ? "Starting to slip" : "Past his peak"; }
       else if (best && offBest >= -0.3) { k = "peak"; t = "At his peak"; }
       else if (best && offBest < -0.3) { k = "below"; t = "Below his best"; }
-      out = { k, t, why }; }
+      out = { k, t, why: tooNew && rising ? `${why}. Too new to call him rising: the forecast expects him to improve${age != null && age <= 27 ? ` (most players do into their late 20s)` : ""}, but he has no earlier season to compare` : why }; }
     stMemo.set(id, out); return out; };
   const TRJ = { up: ["▲ Rising", "up"], "up?": ["▲ Probably rising", "up"], down: ["▼ Slipping", "down"], "down?": ["▼ Probably slipping", "down"], steady: ["● Steady", "steady"], new: ["New", "none"] };
   const trajTip = (t) => (t && t.k !== "new" ? `Strokes gained per round: ${sg2(t.ago)} over ${W0} (${t.n0} rounds) → ${sg2(t.now)} over ${W1} (${t.n1} rounds) = ${sg2(t.change)}. Luck alone would move it this much ${luckTxt(t.z)}.` : t ? `Only ${t.n0} rounds in ${W0}: too few to compare. ${sg2(t.now)} per round over ${W1} (${t.n1} rounds).` : `Fewer than ${MINW} rounds in ${W1}.`);
@@ -285,7 +287,7 @@ export async function scoutTab(box, key0, name0) {
       const stg = (r0) => { const g = stageOf(r0); return g ? el("span", { class: `sc-stage st-${g.k}`, title: g.why }, g.t) : el("span", { class: "muted" }, "\u2014"); };
       const defs = el("ul", { class: "ip-bul" }, [ // (update 1008: was "How to read this page")
         el("li", {}, [el("b", {}, "Rank now"), " = his rank by strokes gained per round over the last 12 months, among players with the tour's minimum rounds in that time (1st is the best). One tour each: the PGA Tour if he has its minimum there, else the tour he played most. No rank: too few rounds (shown as rounds of the minimum)."]),
-        el("li", {}, [el("b", {}, "Career stage"), " = Still rising, At his peak, Bouncing back (below his best but rising), Below his best, Starting to slip, Past his peak or Early career: from his age, seasons on record, the forecast and his best season against the last 12 months. It never contradicts Trajectory."]),
+        el("li", {}, [el("b", {}, "Career stage"), " = Still rising, At his peak, Bouncing back (below his best but rising), Below his best, Starting to slip, Past his peak or Early career (one season, or nothing before the last 12 months to compare): from his age, seasons on record, the forecast and his best season against the last 12 months. It never contradicts Trajectory."]),
         el("li", {}, [el("b", {}, "Trajectory"), ` = his strokes gained per round over the last 12 months (${W1}) against the 12 months before (${W0}). Rising or Slipping only when the change is bigger than luck explains.`]),
         el("li", {}, [el("b", {}, "Next season / In 3 seasons"), " = his predicted finish on the PGA Tour, wherever he plays now (every tour's results are put on one scale by how strong its fields are)."])]);
       const note = samp(`Rank now: strokes gained per round over the last 12 months (${W1}), among players with the tour's minimum rounds; one tour each (the PGA Tour if he has its minimum there, else the tour he played most). Career stage: from his age, his seasons on record and how the last 12 months compare with his best season. Trajectory: his strokes gained per round over the last 12 months (${W1}) against the 12 months before (${W0}), on his tour; the small line is the two numbers. Rising / Slipping only when the change is bigger than luck explains about 95% of the time ("Probably" past about 84%). Next season / In 3 seasons: his predicted finish on the PGA Tour, wherever he plays now (the same forecaster as Compare). Tap a player for the full report.`);
