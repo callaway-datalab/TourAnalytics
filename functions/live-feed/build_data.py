@@ -338,8 +338,12 @@ def api_extras(today, sched_rows):
     bp, bchanged, stale = bios.setdefault("players", {}), False, str(today - timedelta(days=30))
     # (the players in the coming fields first, then everyone else)
     order = sorted(seen_pids, key=lambda pid: 0 if any(any(p.get("pid") == pid for p in v.get("players", [])) for t in ft.values() for v in t.values()) else 1)
-    for pid in order:
-        if (bp.get(pid) or {}).get("at", "") >= stale:
+    # (update 1009) then everyone else on the PGA Tour and Korn Ferry player lists (players.json), for their birthdates (the
+    # forecaster's ages): fetched once each, a few each run within the budget, until everyone has one
+    rest = [str(p.get("player_id")) for p in (read(OUT / "players.json") or []) if p.get("player_id")]
+    once = [pid for pid in rest if pid not in seen_pids and pid not in bp]
+    for pid in order + once:
+        if pid in seen_pids and (bp.get(pid) or {}).get("at", "") >= stale:
             continue
         if not _spend():
             break
@@ -348,7 +352,7 @@ def api_extras(today, sched_rows):
         except Exception as e:
             print(f"  bio {pid}: {type(e).__name__}: {e}", file=sys.stderr)
             continue
-        bp[pid] = {**(b or {}), "name": full.get(pid) or (b or {}).get("name") or seen_pids[pid], "at": str(today)}
+        bp[pid] = {**(b or {}), "name": full.get(pid) or (b or {}).get("name") or seen_pids.get(pid) or pid, "at": str(today)}
         bchanged = True
     if bchanged:
         write(OUT / "bios.json", bios)

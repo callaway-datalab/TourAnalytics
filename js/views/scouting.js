@@ -33,6 +33,7 @@ export async function scoutTab(box, key0, name0) {
   const wrap = box.firstChild, st = window.__authState || {};
   const { field } = await PI.loadField(st).catch(() => ({ field: [] }));
   if (!field.length) { mount(wrap, el("p", { class: "muted" }, "No stats file to scout from yet.")); return; }
+  await import("../forecastClient.js").then((m) => m.fillBirths(field)).catch(() => {}); // (update 1009: ages from the PGA Tour bios where the file has none)
   const tours = [...new Set(field.flatMap((p) => p.rounds.map((r) => r.tour)).filter(Boolean))].sort((a, b) => field.reduce((t, p) => t + p.rounds.filter((r) => r.tour === b).length, 0) - field.reduce((t, p) => t + p.rounds.filter((r) => r.tour === a).length, 0));
   const fp0 = field.find((p) => p.key === key0);
   let tour = (fp0 && [...new Set(fp0.rounds.map((r) => r.tour))].sort((a, b) => fp0.rounds.filter((r) => r.tour === b).length - fp0.rounds.filter((r) => r.tour === a).length)[0]) || tours[0] || null;
@@ -339,7 +340,7 @@ export async function scoutTab(box, key0, name0) {
         ...PI.CATS.map((c) => el("td", { class: "num", title: `${PI.CATN[c]}: ${sg2(x.o.cat[c])} per round, ${ord(x.o.cr[c])}` }, [sg2(x.o.cat[c]), el("small", { class: "muted" }, ` ${ord(x.o.cr[c])}`)])),
         B.hasOw ? el("td", { class: "num" }, x.o.ow != null ? String(Math.round(x.o.ow)) : "—") : null]); });
       const det = el("details", { class: "sc-more-det" }, [el("summary", {}, "Show the details: ratings, odds and similar players"), reportCard(r)]);
-      const backB = (() => { const bb = el("button", { type: "button", class: "btn ghost small sc-back" }, "\u2190 All Player Forecasts"); bb.addEventListener("click", () => { part = "board"; draw(); }); return bb; })(); // (update 938) (update 1008: back to the forecasts tab)
+      const backB = null; // (update 1009: no back button: the tabs above do it)
       mount(detail, [backB, verdictCard(r), det, card(`${r.nm} · career`, "#bf5af2", [el("p", { class: "sc-chart-help" }, "Higher on the chart is better. Blue line: his rank as each season went on. Gold dot: where he finished that season (or stands now). Grey dots: his last 24 rounds (recent form)."),el("ul", { class: "ip-bul" }, bullets.map((b) => el("li", {}, b))), chart,
         segs.length && PH() ? el("div", { class: "sc-pcs" }, yrPts.map((x, i) => { const prev = yrPts[i - 1]?.o, d = prev ? prev.rank - x.o.rank : null; // (update 900) phones: a card a season
           return el("div", { class: "sc-sea" }, [el("div", { class: "sc-pc-top" }, [el("strong", {}, `${x.y}${x.y === lastY ? " so far" : ""}`), el("span", {}, [el("b", {}, ord(x.o.rank)), d ? el("small", { class: d > 0 ? "pos" : "neg" }, ` ${d > 0 ? "▲" : "▼"}${Math.abs(d)}`) : null, el("span", { class: "muted small" }, ` · ${sg2(x.o.sg)} · ${x.o.n} rds`)])]),

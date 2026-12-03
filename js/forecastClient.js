@@ -21,10 +21,23 @@ async function inline(inp, tour, players, lite = false) {
   if (m.ageOk) for (const f of ok) if (f.age != null) { const a = m.ageCurve(f.age); ageAt[f.key] = F.FORECAST_CATS.reduce((t, c) => t + a[c], 0); }
   return { fcs, story: F.forecastStory(m, ok), info: { target: m.target, tourGap: m.tourGap, years: m.years, lastYear: m.lastYear, params: m.params, err: m.err, outOfSample: m.outOfSample, ageOk: m.ageOk, agePlayers: m.agePlayers, fieldN: m.fieldProj[0]?.length || 0, ageAt } };
 }
+// (update 1009) a player with no birthdate in the stats file: his PGA Tour bio's (bios.json, saved by the live feed), matched by
+// name. Without an age the forecaster can't apply aging, so every season after the next came out the same. Done once per field.
+const filled = new WeakSet();
+const isoOf = (b) => { const s0 = String(b || "").trim(); if (/^\d{4}-\d{2}-\d{2}/.test(s0)) return s0.slice(0, 10); const d = new Date(s0); return Number.isFinite(d.getTime()) && d.getFullYear() > 1900 ? d.toISOString().slice(0, 10) : null; };
+export async function fillBirths(field) {
+  if (!Array.isArray(field) || filled.has(field)) return; filled.add(field);
+  if (!field.some((p) => !p.birth)) return;
+  try { const PI = await import("./playerInsights.js"); await Promise.race([PI.ensureBios(), new Promise((r) => setTimeout(r, 5000))]);
+    for (const p of field) if (!p.birth) { const b = isoOf(PI.bioSync(p.name)?.birth); if (b) p.birth = b; } } catch (e) { console.warn("births", e); }
+}
+const fieldIds = new WeakMap(); let nextFid = 1; const fidOf = (f) => fieldIds.get(f) || (fieldIds.set(f, nextFid++), fieldIds.get(f));
 export function runForecast(field, { tour = null, players = [], lite = false } = {}) { // (update 905) lite: no chances (a whole-field table)
-  const x = inputOf(field), rk = `${x.id}|${tour}|${lite ? "L" : ""}|${players.map((p) => `${p.key}:${p.label}`).join(",")}`;
+  const rk = `${fidOf(field)}|${tour}|${lite ? "L" : ""}|${players.map((p) => `${p.key}:${p.label}`).join(",")}`;
   if (results.has(rk)) return results.get(rk);
   const job = (async () => {
+    await fillBirths(field); // (update 1009: before the input is made: the ages go in with it)
+    const x = inputOf(field);
     const w = getWorker();
     if (!w) return inline(x.input, tour, players, lite);
     const ask = (withInput) => new Promise((res) => {

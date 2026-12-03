@@ -339,7 +339,21 @@ function learn(D, { tour = null } = {}) {
     // (update 939) career stage: is a player still on the way up? Kept only if they make past seasons' forecasts better
     { key: "seasons", label: "Seasons on record (career stage: few seasons, more room to grow)" },
     { key: "youngJump", label: "A young player's latest season above his weighted average (how much of a young player's jump lasts)" },
+    // (update 1009) wins: an event's winner is the player with the most strokes gained over all its rounds (strokes gained
+    // is against the same field every round, so that's the lowest score). Wins in the latest two seasons (on the tour
+    // picked, others counting half), and the same weighted toward youth (a young winner). Kept only if they help.
+    { key: "wins", label: "Wins in the latest two seasons (the tour picked; other tours count half)" },
+    { key: "youngWins", label: "A young player's wins in the latest two seasons" },
   ];
+  // (update 1009) each event's winner: of the players who played every round (3+ rounds, 20+ players), the most strokes gained
+  const winsOf = (() => { const ev = new Map();
+    for (let i = 0; i < N; i++) { const e = D.E[i]; let o = ev.get(e); if (!o) { o = { y: YS[i], to: D.TO[i], pl: new Map() }; ev.set(e, o); }
+      let tot = 0; for (let c = 0; c < NC; c++) tot += D.V[i * NC + c]; const q = o.pl.get(D.P[i]) || { n: 0, s: 0 }; q.n++; q.s += tot; o.pl.set(D.P[i], q); }
+    const out = new Map();
+    for (const o of ev.values()) { if (o.pl.size < 20) continue; let R = 0; for (const q of o.pl.values()) R = Math.max(R, q.n); if (R < 3) continue;
+      let best = null, bs = -Infinity, tie = false; for (const [p0, q] of o.pl) { if (q.n !== R) continue; if (q.s > bs + 1e-9) { bs = q.s; best = p0; tie = false; } else if (Math.abs(q.s - bs) <= 1e-9) tie = true; }
+      if (best != null && !tie) (out.get(best) || out.set(best, []).get(best)).push({ y: o.y, to: o.to }); }
+    return out; })();
   const endOfCut = new Map();
   const sigOf = (Mx, p) => {
     Mx.sig ||= new Map(); if (Mx.sig.has(p)) return Mx.sig.get(p);
@@ -365,8 +379,9 @@ function learn(D, { tour = null } = {}) {
     const sy = new Set(); { const cnt = new Map(); for (let i = a; i < b; i++) if (YS[i] <= cut) cnt.set(YS[i], (cnt.get(YS[i]) || 0) + 1); for (const [y, c0] of cnt) if (c0 >= 10) sy.add(y); }
     const ageEnd = Number.isFinite(birthT[p]) ? tEnd - birthT[p] : NaN, youth = Number.isFinite(ageEnd) ? Math.max(0, Math.min(1, (30 - ageEnd) / 8)) : NaN;
     const lastLvl = n >= 10 ? ct.reduce((x, y) => x + y, 0) / n : NaN;
+    const wn = (winsOf.get(p) || []).filter((w) => w.y <= cut && w.y >= cut - 1).reduce((t, w) => t + (w.to === TT ? 1 : 0.5), 0); // (update 1009)
     const z = [chg(bs), chg(dd), n >= 10 ? ct[3] / n - (ct[0] + ct[1] + ct[2]) / n / 3 : NaN, rN >= 8 ? rT / rN - level : NaN, oN >= 4 ? (oT / oN - level) * (oN / n) : 0, Math.log1p(n),
-      Math.log1p(sy.size), Number.isFinite(lastLvl) && Number.isFinite(youth) ? (lastLvl - level) * youth : NaN];
+      Math.log1p(sy.size), Number.isFinite(lastLvl) && Number.isFinite(youth) ? (lastLvl - level) * youth : NaN, Math.log1p(wn), Number.isFinite(youth) ? Math.log1p(wn) * youth : 0];
     Mx.sig.set(p, z); return z;
   };
   const sigRecs = [];
