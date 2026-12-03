@@ -67,7 +67,10 @@ export async function drawHeat(ctx, course) {
   const spSvg = sv("svg", { class: "sh-trails sh-spot", preserveAspectRatio: "none", "aria-hidden": "true" }); // (update 500: the circle tapped, its shots)
   const msSvg = sv("svg", { class: "sh-trails sh-spot", preserveAspectRatio: "none", "aria-hidden": "true" }); // (update 501: a miss square's shots)
   const calSvg = sv("svg", { class: "sh-trails sh-spot sh-cal", preserveAspectRatio: "none", "aria-hidden": "true" }); // (update 592: Cal's Read: its spots circled)
-  const zoomBox = el("div", { class: "sh-zoom" }, [base, cv, trSvg, bdSvg, spSvg, msSvg, calSvg]);
+  // (update 1017) the picture trimmed to the playable hole: the layers sit in a box bigger than the map, shifted so only the
+  // trimmed part shows (every tap and drawing still works in the whole picture's coordinates)
+  const cropBox = el("div", { class: "sh-crop" }, [base, cv, trSvg, bdSvg, spSvg, msSvg, calSvg]);
+  const zoomBox = el("div", { class: "sh-zoom" }, [cropBox]);
   const pastBtn = el("button", { type: "button", class: "sh-past", hidden: true }, "Show Past Shots");
   // (update 997) the heatmap on or off (on to start; kept while the page is open)
   const heatBtn = el("button", { type: "button", class: "sh-heat-btn on", "aria-pressed": "true" }, "Heatmap: On");
@@ -95,7 +98,23 @@ export async function drawHeat(ctx, course) {
 
   let Z = null, par = 4, size = { w: 0, h: 0 }, pinNow = null, imgFor = null, rot = false;
   // a wide hole on a phone: turned upright, tee at the bottom (as the Course Maps are)
-  const setGeom = () => { rot = !!size.w && matchMedia("(max-width: 600px)").matches && size.w > size.h * 1.25; stage.style.aspectRatio = size.w ? (rot ? `${size.h} / ${size.w}` : `${size.w} / ${size.h}`) : "16 / 9"; stage.style.setProperty("--ar", size.w ? String(rot ? size.h / size.w : size.w / size.h) : "1.78"); /* (update 490: the width that keeps the whole hole on the screen) */ stage.classList.toggle("rot", rot); };
+  let crop = null; // (update 1017) the playable part of the picture, in its own pixels: { x0, y0, w, h } (null: all of it)
+  const setGeom = () => { const C = size.w && crop ? crop : { x0: 0, y0: 0, w: size.w, h: size.h };
+    rot = !!size.w && matchMedia("(max-width: 600px)").matches && C.w > C.h * 1.25;
+    // the trimmed part on screen (turned: x across is the picture's y, y down is the picture's width less x)
+    const dx0 = rot ? C.y0 : C.x0, dy0 = rot ? size.w - (C.x0 + C.w) : C.y0, dw = rot ? C.h : C.w, dh = rot ? C.w : C.h, DW = rot ? size.h : size.w, DH = rot ? size.w : size.h;
+    stage.style.aspectRatio = size.w ? `${dw} / ${dh}` : "16 / 9"; stage.style.setProperty("--ar", size.w ? String(dw / dh) : "1.78"); /* (update 490: the width that keeps the whole hole on the screen) */ stage.classList.toggle("rot", rot);
+    Object.assign(cropBox.style, size.w ? { left: `${(-100 * dx0) / dw}%`, top: `${(-100 * dy0) / dh}%`, width: `${(100 * DW) / dw}%`, height: `${(100 * DH) / dh}%` } : { left: "0", top: "0", width: "100%", height: "100%" }); };
+  // (update 1017) where the hole is played: every shot on the hole (all its pins; the outermost 0.5% each way left out as
+  // strays) and the pins, with a margin of a tenth of the hole's length (25 px at least). Kept whole when that trims little.
+  const cropOf = (n) => { const H = data.holes?.[n], W = size.w, Hh = size.h; if (!H || !W) return null;
+    const xs = [], ys = []; for (const P of Object.values(H.pins || {})) { if (P?.x != null) { xs.push(P.x); ys.push(P.y); } for (const r of P?.rows || []) if (Number.isFinite(r.x) && Number.isFinite(r.y)) { xs.push(r.x); ys.push(r.y); } }
+    if (xs.length < 20) return null; xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
+    const q = (a, f) => a[Math.min(a.length - 1, Math.max(0, Math.round(f * (a.length - 1))))], lo = [q(xs, 0.005), q(ys, 0.005)], hi = [q(xs, 0.995), q(ys, 0.995)];
+    const pad = Math.max(25, 0.1 * Math.hypot(hi[0] - lo[0], hi[1] - lo[1]));
+    const x0 = Math.max(0, lo[0] - pad), y0 = Math.max(0, lo[1] - pad), x1 = Math.min(W, hi[0] + pad), y1 = Math.min(Hh, hi[1] + pad);
+    if (x1 - x0 < 50 || y1 - y0 < 50 || (x1 - x0) * (y1 - y0) > 0.85 * W * Hh) return null;
+    return { x0, y0, w: x1 - x0, h: y1 - y0 }; };
   // (update 457) the zones' picture is worked out once (it reads the image for the edges of each lie), then only drawn
   let ov = null;
   // (update 461) worked out at the image's own size (sharp edges where the lie changes), once for each hole, pin and view
@@ -189,7 +208,7 @@ export async function drawHeat(ctx, course) {
     drawPins(n, pins);
     // the picture: only when the hole changes
     if (hm) {
-      size = { w: hm.w, h: hm.h }; setGeom();
+      size = { w: hm.w, h: hm.h }; crop = cropOf(n); setGeom();
       if (imgFor !== `${meta.id}|${n}`) {
         imgFor = `${meta.id}|${n}`; img.removeAttribute("src"); base.getContext("2d").clearRect(0, 0, base.width, base.height); stage.classList.add("loading");
         const url = await heatImage(meta, n).catch(() => null);
@@ -199,7 +218,7 @@ export async function drawHeat(ctx, course) {
         sayNoImg(n, url ? null : "failed");
         const nx = holeNums[holeNums.indexOf(n) + 1]; if (nx) heatImage(meta, nx).catch(() => {}); // (the next one, ready)
       }
-    } else { size = { w: 0, h: 0 }; img.removeAttribute("src"); imgFor = null; setGeom(); base.getContext("2d").clearRect(0, 0, base.width, base.height); }
+    } else { size = { w: 0, h: 0 }; crop = null; img.removeAttribute("src"); imgFor = null; setGeom(); base.getContext("2d").clearRect(0, 0, base.width, base.height); }
     if (!hm) sayNoImg(n, "none"); else if (imgFor === `${meta.id}|${n}` && img.getAttribute("src")) sayNoImg(n, null);
     stage.classList.toggle("noimg", !hm);
     paint();
@@ -473,9 +492,9 @@ export async function drawHeat(ctx, course) {
     const i = Math.round(spot.x * ov.s), j = Math.round(spot.y * ov.s), c = i >= 0 && j >= 0 && i < ov.gw && j < ov.gh ? ov.map.cls[j * ov.gw + i] : -1;
     if (c >= 0 && ov.map.lies[c] === "green") return null;
     const g = greenRoom(ov.map, ov.gw, ov.gh, ov.s, spot, P, ppy); if (!g) return null;
-    const y = (v) => `${Math.round(v)}`;
-    return el("p", { class: "small sh-room", title: "From the pin to the edge of the green, in yards, on the line from this spot to the pin (left and right as you face the pin). Read from the map's colours, so roughly: within a yard or two." },
-      [el("b", {}, "Green to work with "), `(yds): ${y(g.short)} short · ${y(g.long)} long · ${y(g.left)} left · ${y(g.right)} right`]);
+    const y = (v) => `${Math.round(v * 3)}`; /* (update 1017: feet) */
+    return el("p", { class: "small sh-room", title: "From the pin to the edge of the green, in feet, on the line from this spot to the pin (left and right as you face the pin). Read from the map's colours, so roughly: within a few feet." },
+      [el("b", {}, "Green to work with "), `(ft): ${y(g.short)} short · ${y(g.long)} long · ${y(g.left)} left · ${y(g.right)} right`]);
   };
   function showSpot({ pool, ppy }) {
     spot.pool = pool; spot.ppy = ppy; // (update 502: for dragging the circle)

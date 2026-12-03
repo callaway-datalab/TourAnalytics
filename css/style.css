@@ -7018,3 +7018,4 @@ button.tr-best:hover { border-color: rgba(48, 209, 88, 0.6); }
 /* (update 999) a page part that couldn't load */
 .ci2-fail { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .sh-room { margin: 2px 0 4px; } .sh-room b { font-weight: 700; }
+.sh-crop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } /* (update 1017) the trimmed picture */

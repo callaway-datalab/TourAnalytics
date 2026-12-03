@@ -266,7 +266,7 @@ function faced2(I, all, meta, S, hereName, P) {
   const hereAct = hereName && S && !S.field && S.rounds ? Object.fromEntries(Object.entries(S.attempts || {}).map(([b, n]) => [b, n / S.rounds])) : null;
   const rows = ATT_B.map((b) => { const norm = mineN ? mineN[b] || 0 : tourPr(b), exp = mineN ? (mineN[b] || 0) * eff(b) : pr(b); return { b, fieldHere: pr(b), fieldTour: tourPr(b), eff: eff(b), norm, exp, d: exp - norm, act: hereAct ? hereAct[b] || 0 : null }; }).filter((x) => x.fieldHere + x.fieldTour > 0.05);
   if (!rows.length) return null;
-  const mx = Math.max(0.05, ...rows.map((x) => Math.abs(x.d))), who = P?.label ? (mineN ? P.label.split(" ").at(-1) : null) : null, f2 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
+  const mx = Math.max(0.05, ...rows.map((x) => Math.abs(x.d))), who = P?.label ? (mineN ? P.label.split(" ").at(-1) : null) : null, f2 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`; /* (update 1017: to 1 decimal) */
   const detail = (x) => el("div", { class: "ci3-det" }, [
     el("div", {}, [el("span", {}, "The field, an average course"), el("b", {}, `${x.fieldTour.toFixed(2)} per round`)]), el("div", {}, [el("span", {}, "The field, here"), el("b", {}, [`${x.fieldHere.toFixed(2)} per round`, el("small", {}, ` (×${x.eff.toFixed(2)} an average course)`)])]),
     mineN ? el("div", {}, [el("span", {}, `${P.label}, usually`), el("b", {}, `${x.norm.toFixed(2)} per round`)]) : null,
