@@ -149,7 +149,7 @@ function scores(I) {
   if (!cards.length) return null;
   // (update 1028) one row, each card a share of it: the finish, the score to par for the week (large), and what that is a round
   const pr = (v) => { const x = v / 4; return Math.abs(x) < 0.05 ? "E" : `${x > 0 ? "+" : "\u2212"}${Math.abs(x).toFixed(1)}`; };
-  return sec("SCORES TO BEAT", [el("div", { class: "ci2-scores ci6-scores", style: `--n:${cards.length}` }, cards.map(([l, v, c]) => el("div", { class: `ci2-score ci6-score ${c}` }, [el("span", { class: "ci6-l" }, l), el("strong", { class: "ci6-v" }, toPar(v)), el("small", { class: "ci6-s" }, `${pr(v)} a round`)])))],
+  return sec("SCORES TO BEAT", [el("div", { class: "ci2-scores ci6-scores", style: `--n:${cards.length}` }, cards.map(([l, v, c]) => el("div", { class: `ci2-score ci6-score ${c}` }, [el("span", { class: "ci6-l" }, l), el("strong", { class: "ci6-v" }, toPar(v))])))],
     `For the week, to par: the average of ${ev.length} ${ev.length === 1 ? "event" : "events"} here (${ev.map((e) => e.y).join(", ")}).`);
 }
 

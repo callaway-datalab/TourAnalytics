@@ -1846,3 +1846,8 @@ html[data-theme="light"] .ci3-to { --to-l: 32%; }
 .ci2-one > .ci2-sec { margin: 12px 0 0 !important; border-top: 1px solid color-mix(in srgb, var(--line, #3a3a3c) 70%, transparent) !important; }
 /* (update 1030) the Edge's details: a line of space between its main parts */
 .cf-more .fs-blk + .fs-blk { margin-top: 1.4em !important; }
+/* (update 1031) Scores to beat: larger finish labels, no per-round line */
+.ci2 .ci6-score .ci6-l { font-size: 0.95rem !important; letter-spacing: 0.06em; color: var(--text, #f2f2f7) !important; opacity: 0.85; }
+html[data-theme="light"] .ci2 .ci6-score .ci6-l { color: #1c1c1e !important; }
+.ci2 .ci6-score { gap: 4px !important; }
+@media (max-width: 640px) { .ci2 .ci6-score .ci6-l { font-size: 0.78rem !important; letter-spacing: 0.03em; } }
