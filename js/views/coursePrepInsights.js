@@ -82,7 +82,7 @@ export async function drawInsights(ctx, course) {
       // (update 849) Course History is on this page now: the player's own rounds here (their finishes, each part of the game, against the field here)
       const histSec = me && pd ? el("section", { class: "ci2-hist" }, [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd))]) : null;
       let vt = []; try { vt = vsTop(H, S, name, first, openHole); } catch (err) { vt = [safe("Against the Top 10", () => { throw err; })]; }
-      mount(body, [note, safe("Scores", () => scores(I)), safe("Shots you\u2019ll face", () => faced2(I, all, meta, S, me && mine ? me.label : null, me ? { key: me.key, label: me.label, rounds: pd?.rounds || [] } : null)), fitSec, safe("The plan", () => plan(H, openHole)), histSec, safe("Cal\u2019s strategy", () => strategy(I, holeNums, toMap, meta, data, prof)), holesSec, ...vt].filter(Boolean));
+      mount(body, [note, safe("Scores", () => scores(I)), safe("Shots you\u2019ll face", () => faced2(I, all, meta, S, me && mine ? me.label : null, me ? { key: me.key, label: me.label, rounds: pd?.rounds || [] } : null, data)), fitSec, safe("The plan", () => plan(H, openHole)), histSec, safe("Cal\u2019s strategy", () => strategy(I, holeNums, toMap, meta, data, prof)), holesSec, ...vt].filter(Boolean));
       if (histSec && pd?.ds && !PHONE_951) import("../fieldStore.js").then((m) => m.getFieldDetail(pd.ds.id, pd.ds.uploadedAt?.toMillis?.() ?? 0)).then((rr) => { if (tok !== drawTok || !rr?.players?.length || !histSec.isConnected) return; const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, historyBody(course, me, pd, ui, rr.players, redo)]); redo(); }).catch(() => {});
     };
     paint(null, null, me ? el("p", { class: "muted small ta-loading" }, `Loading ${me.label}\u2019s stats\u2026`) : null);
@@ -252,7 +252,34 @@ function faced(S, all, name) {
    share of all shots, at this course's number of shots per round). A player's expected shots here: their own usual shots per
    round from each distance (their driving length and their game already in them: a long hitter's approaches are shorter, a
    great iron player has more short putts) times that effect. Tap a distance for the numbers behind it. */
-function faced2(I, all, meta, S, hereName, P) {
+/* (update 1019) If every shot follows Cal's Read: each approach played from the middle of the Aim circle off the tee (par 4s and
+   5s; a par 5 from there goes for the green when the field went for it from that far, else a lay-up where the field laid
+   up), a par 3's from the tee, and every miss in the middle of the Best miss circle. The share of the approach shots in
+   each range and of the shots around the green in each range (each adds to 100%); every hole counts the same, its pins
+   shared equally. */
+function targetMix(I, sim, meta, data) {
+  const D = withMerges(meta, data), app = {}, arg = {}; let nH = 0, nAim = 0, nMiss = 0, nPin = 0, noAim = 0;
+  const ydB = (d) => (d < 50 ? "30-50 yds" : d < 100 ? "50-100 yds" : d < 120 ? "100-120 yds" : d < 140 ? "120-140 yds" : d < 160 ? "140-160 yds" : d < 180 ? "160-180 yds" : d < 200 ? "180-200 yds" : d < 220 ? "200-220 yds" : ">220 yds");
+  const argB = (d) => (d < 10 ? "<10 yds" : d < 20 ? "10-20 yds" : d < 30 ? "20-30 yds" : "30-50 yds");
+  const mid = (q) => (q && q.length ? q[Math.floor(q.length / 2)] : null), add = (o, b, w) => { o[b] = (o[b] || 0) + w; };
+  for (const [h, Hs] of Object.entries(sim.holes || {})) {
+    const par = Hs.par, ppy = Hs.ppy; if (!par || !ppy) continue;
+    const pins = pinsOn(meta, D, h).filter((id) => D.holes?.[h]?.pins?.[id]?.x != null); if (!pins.length) continue; nH++;
+    for (const id of pins) {
+      const P = D.holes[h].pins[id], rd = readFor(I.holes?.[h]?.strategy || {}, P.merged || [id]), items = rd?.r?.items || [], w = 1 / pins.length; nPin++;
+      const ringOf = (re) => items.find((it) => re.test(it.h || "") && it.at?.[0])?.at[0];
+      const aim = ringOf(/^Aim$/), miss = ringOf(/^Best miss/);
+      if (par === 3) { if (Hs.y) add(app, ydB(Hs.y), w); }
+      else { let d = aim ? Math.hypot(aim[0] - P.x, aim[1] - P.y) / ppy : null; if (aim) nAim += w; else { noAim += w; d = mid(Hs.rem); }
+        if (d != null) { if (d >= 30) add(app, ydB(d), w);
+          if (par >= 5 && d > (Hs.goMax ?? 260)) { const l = mid(Hs.lay); if (l != null && l >= 30) add(app, ydB(l), w); } } }
+      if (miss) { nMiss += w; const dm = Math.hypot(miss[0] - P.x, miss[1] - P.y) / ppy; if (dm < 50) add(arg, argB(dm), w); }
+    }
+  }
+  const pct = (o) => { const t = Object.values(o).reduce((a, b) => a + b, 0); return t ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, (100 * v) / t])) : null; };
+  return { app: pct(app), arg: pct(arg), nH, nAim: Math.round(nAim), noAim: Math.round(noAim), nMiss: Math.round(nMiss) };
+}
+function faced2(I, all, meta, S, hereName, P, data = null) {
   const sim = meta?.fit?.sim || I?.fit?.sim;
   const fR = I.sg?.fieldRounds || 0, fieldHere = I.attempts || {}, pr = (b) => (fR ? (fieldHere[b] || 0) / fR : null);
   if (!sim?.holes || !Object.keys(sim.holes).length) return sec("SHOTS YOU’LL FACE", [el("p", { class: "muted" }, "The hole-by-hole simulation isn’t ready for this course yet: its maps need rebuilding once (Upload Data › Strategy Maps › Rebuild maps; no new upload needed).")], null, "ci3-faced");
@@ -288,8 +315,19 @@ function faced2(I, all, meta, S, hereName, P) {
     const greens = Object.values(sim.holes).map((h) => h.green).filter(Boolean), gAvg = greens.length ? Math.round(greens.reduce((a, b) => a + b, 0) / greens.length) : null;
     const how = who ? `${who}: ${pinfo.driveN ? `${pinfo.rawDrive >= 0 ? "+" : "−"}${Math.abs(pinfo.rawDrive).toFixed(0)} yds off the tee against the field on the same holes (${pinfo.driveN} drives; ${pinfo.drive >= 0 ? "+" : "−"}${Math.abs(pinfo.drive).toFixed(0)} used, pulled toward the field's for a small sample)` : "no drives on record on courses with shot data, so the field's length"}; how close they finish from each distance and how often they hole putts from their own shots on every course with shot data (${pinfo.nApp} shots and ${pinfo.nPutt} putts), pulled toward this course's field where they have few. ` : "";
     mount(box, [lead, el("div", { class: "ci3-head" }, [el("span", {}, "Distance"), el("span", {}, `Expected shots per round${who ? ` for ${who.split(" ").at(-1)}` : ""}`), el("span", {}, "")]), list,
-      el("p", { class: "muted small ci2-note" }, `Every hole played 400 times: the tee shot where the field's drives finished${who ? `, moved by ${who.split(" ").at(-1)}'s extra length` : ""}; par 5s go for the green from as far as the field did, else lay up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline (measured on the map round every putt played on it${gAvg ? `: ${gAvg} sq yds on average here` : ""}); putts holed as often as ${who ? "they hole" : "the field holes"} them from that length. ${how}Not tee shots on par 4s and 5s, nor putts inside 3 ft. No penalties or hole-outs from off the green. Tap a distance for the numbers.`)]);
+      el("p", { class: "muted small ci2-note" }, `Every hole played 400 times: the tee shot where the field's drives finished${who ? `, moved by ${who.split(" ").at(-1)}'s extra length` : ""}; par 5s go for the green from as far as the field did, else lay up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline (measured on the map round every putt played on it${gAvg ? `: ${gAvg} sq yds on average here` : ""}); putts holed as often as ${who ? "they hole" : "the field holes"} them from that length. ${how}Not tee shots on par 4s and 5s, nor putts inside 3 ft. No penalties or hole-outs from off the green. Tap a distance for the numbers.`), mixBox]);
   };
+  // (update 1019) the same course, played to Cal's targets: the share of approach shots and of shots around the green in each range
+  const mixBox = (() => { try {
+    const M = data ? targetMix(I, sim, meta, data) : null; if (!M || (!M.app && !M.arg)) return null;
+    const APPR = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"], ARGR = ["<10 yds", "10-20 yds", "20-30 yds", "30-50 yds"];
+    const col = (title, o, ks) => el("div", { class: "ci3-mix-c" }, [el("p", { class: "ci3-grp" }, [el("span", {}, title), el("b", {}, "100%")]),
+      ...(o ? ks.filter((k) => (o[k] || 0) >= 0.05).map((k) => el("div", { class: "ci3-mix-r" }, [el("span", {}, k), el("span", { class: "ci3-bar ci3-bar-exp" }, el("i", { class: "pos", style: `width:${Math.min(100, o[k] || 0).toFixed(1)}%` })), el("b", {}, `${Math.round(o[k] || 0)}%`)])) : [el("p", { class: "muted small" }, "No best misses read yet.")])]);
+    return el("div", { class: "ci3-mix" }, [el("h3", { class: "ci3-mix-h" }, "Played to Cal’s targets"),
+      el("p", { class: "muted small" }, "The share of shots from each distance if every approach is played from Cal’s Aim off the tee and every miss finishes at Cal’s Best miss. Each column adds to 100%."),
+      el("div", { class: "ci3-mix-g" }, [col("Approach", M.app, APPR), col("Around the green", M.arg, ARGR)]),
+      el("p", { class: "muted small ci2-note" }, `From the middle of each circle to the pin, on the map, over ${M.nH} holes (every pin on a hole shared equally). Par 3s from the tee; a par 5 goes for the green from the Aim when the field went for it from that far, else lays up where the field laid up. ${M.noAim ? `${M.noAim} par-4/5 pin${M.noAim === 1 ? "" : "s"} with no Aim yet use where the field's drives usually finish. ` : ""}${M.nMiss ? "" : "No Best miss is read yet, so there's no around-the-green split. "}Around the green in finer ranges (the best misses are all within 30 yds). The field's targets, not adjusted to a player's length.`)]);
+  } catch (err) { console.warn("Target mix", err); return null; } })();
   mount(box, el("p", { class: "muted small ta-loading" }, "Playing every hole…"));
   import("../holeSim.js").then(async (H) => {
     draw(H, null, null);

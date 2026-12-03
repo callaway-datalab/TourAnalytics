@@ -1719,3 +1719,10 @@ html[data-theme="light"] .sc .sc-info-p { background: rgba(0,0,0,0.03); border-c
 .sc .sc-cltype { min-height: 2.4rem; }
 @media (max-width: 640px) { .sc .sc-clctl > * { flex: 1 1 100%; } .sc .sc-clmin-l { justify-content: space-between; } }
 .ci3-bar.ci3-bar-exp { background: none; } .ci3-bar.ci3-bar-exp i { left: 0; } /* (update 1018) expected shots: bars from the left */
+/* (update 1019) Shots you'll face: played to Cal's targets */
+.ci3-mix { margin-top: 1.1rem; padding-top: 0.8rem; border-top: 1px solid var(--line, #3a3a3c); }
+.ci3-mix-h { margin: 0 0 0.25rem; font-size: 0.95rem; }
+.ci3-mix-g { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.5rem; }
+@media (max-width: 600px) { .ci3-mix-g { grid-template-columns: 1fr; } }
+.ci3-mix-r { display: grid; grid-template-columns: 6.5rem 1fr 3rem; align-items: center; gap: 0.5rem; padding: 0.3rem 0; }
+.ci3-mix-r b { text-align: right; }
