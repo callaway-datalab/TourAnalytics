@@ -1701,3 +1701,20 @@ html[data-theme="light"] .sc .sc-tourtag { background: rgba(0,0,0,0.06); }
 .sc .sc-clc .sc-clv { font-size: 1.25rem; font-weight: 800; }
 .sc .st-back { color: #64d2ff; } .sc .sc-tile.st-back b { color: #64d2ff; }
 html[data-theme="light"] .sc .st-back, html[data-theme="light"] .sc .sc-tile.st-back b { color: #0a7ea4; }
+/* (update 1008) Scouting: tabs with the player's own (and its close button), "How this works" panels, Clutch's filters */
+.sc .sc-ptab-w { display: inline-flex; align-items: center; gap: 2px; }
+.sc .sc-ptab-x { border: 0; background: transparent; color: var(--muted, #8e8e93); font-size: 0.9rem; width: 2rem; height: 2rem; border-radius: 999px; cursor: pointer; }
+.sc .sc-ptab-x:hover { background: rgba(255,255,255,0.08); color: inherit; }
+html[data-theme="light"] .sc .sc-ptab-x:hover { background: rgba(0,0,0,0.06); }
+.sc .sc-info { margin: 0 0 0.7rem; }
+.sc .sc-info-b { padding-left: 0.6rem; padding-right: 0.7rem; }
+.sc .sc-info-p { margin-top: 0.5rem; padding: 0.7rem 0.85rem; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+html[data-theme="light"] .sc .sc-info-p { background: rgba(0,0,0,0.03); border-color: rgba(0,0,0,0.08); }
+.sc .sc-info-p[hidden] { display: none; }
+.sc .sc-info-p > :last-child { margin-bottom: 0; }
+.sc .sc-clctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.7rem; }
+.sc .sc-clctl .sc-sortsel { flex: 1 1 14rem; margin: 0; }
+.sc .sc-clmin-l { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; font-size: 0.88rem; }
+.sc .sc-clmin { width: 4.5rem; min-height: 2.4rem; font-size: 16px; text-align: center; }
+.sc .sc-cltype { min-height: 2.4rem; }
+@media (max-width: 640px) { .sc .sc-clctl > * { flex: 1 1 100%; } .sc .sc-clmin-l { justify-content: space-between; } }
