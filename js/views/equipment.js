@@ -86,13 +86,16 @@ export function equipTab(box, me = null) {
   const seg = (items, cur, on, label, cls = "") => { const s = el("div", { class: `seg small eq-seg ${cls}`, role: "group", "aria-label": label });
     mount(s, items.map(([k, t]) => { const b = el("button", { type: "button", class: `seg-btn${cur === k ? " on" : ""}`, "aria-pressed": String(cur === k) }, t); b.addEventListener("click", () => { if (cur !== k) on(k); }); return b; })); return s; };
   const drawHead = () => {
-    const kinds = D?.kinds ? KINDS.filter(([k]) => D.kinds.has(k)) : KINDS;
+    /* (1055) before the data is read: the types it had last time (no flash of types it doesn't have); none remembered: no toggle yet */
+    let seen = null; try { seen = JSON.parse(localStorage.getItem("ta.equip.kinds") || "null"); } catch { /* */ }
+    if (D?.kinds) { seen = KINDS.filter(([k]) => D.kinds.has(k)).map(([k]) => k); try { localStorage.setItem("ta.equip.kinds", JSON.stringify(seen)); } catch { /* */ } }
+    const kinds = Array.isArray(seen) ? KINDS.filter(([k]) => seen.includes(k)) : [];
     if (D?.kinds && !D.kinds.has(ST.kind)) ST.kind = kinds[0]?.[0] || "Driver";
     const tourPills = D?.tours?.length > 1 ? el("div", { class: "ip-pills eq-tours" }, [...(phone() ? [] : [["all", "All tours"]]), ...D.tours.map((t) => [t, t])].map(([v, t]) => { const on = (D.tour ?? "all") === v; const b = el("button", { type: "button", class: `eq-pill${on ? " on" : ""}`, "aria-pressed": String(on) }, t); b.addEventListener("click", () => { if (on) return; ST.tour = v; save(); load(); }); return b; })) : null;
     mount(head, [
       el("div", { class: "eq-top" }, [el("p", { class: "fx-eyebrow" }, "Equipment"), el("h2", { class: "eq-title" }, PAGES.find(([k]) => k === ST.page)[1])]),
       seg(PAGES, ST.page, (k) => { ST.page = k; save(); drawHead(); draw(); }, "Page", "eq-pages"),
-      el("div", { class: "eq-kinds-wrap" }, seg(kinds, ST.kind, (k) => { ST.kind = k; ST.model = null; save(); drawHead(); draw(); }, "Product type", "eq-kinds")),
+      kinds.length ? el("div", { class: "eq-kinds-wrap" }, seg(kinds, ST.kind, (k) => { ST.kind = k; ST.model = null; save(); drawHead(); draw(); }, "Product type", "eq-kinds")) : el("div", { class: "eq-kinds-ph", "aria-hidden": "true" }),
       tourPills, fbox]);
   };
   const fbox = el("div", { class: "eq-filters eq-topf" });

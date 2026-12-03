@@ -1937,3 +1937,4 @@ html[data-theme="light"] .ci4-avg.ci4-me, html[data-theme="light"] .ci4-key-me {
 .eq-sub { margin: 0 0 4px; }
 @media (max-width: 520px) { .eq-topf .eq-sel, .eq-topf .eq-evsel { flex: 1 1 100%; max-width: none; } }
 @media (min-width: 521px) { .eq-topf .eq-sel { width: auto !important; } .eq-topf .eq-evsel { width: 100% !important; } }
+.eq-kinds-ph { height: 2.6rem; }
