@@ -216,13 +216,13 @@ export function equipTab(box, me = null) {
       .sort((a, b) => Number(b.active) - Number(a.active) || String(b.lastD).localeCompare(String(a.lastD)) || a.P.name.localeCompare(b.P.name));
     const status = (u) => (u.active ? el("span", { class: "eq-tag on" }, "Active") : el("span", { class: "eq-tag" }, ["Now ", el("b", {}, prodTxt(u.now))]));
     const sid = `${K}|${ST.brand}|${ST.year}|${evK || ""}`;
-    const models = [...o.models.entries()].map(([m, x]) => ({ m, x, act: x.active.size, tried: x.users.size - x.active.size, ret: x.active.size / x.users.size, share: x.active.size / nP, ev: x.events }))
+    const models = [...o.models.entries()].map(([m, x]) => ({ m, x, act: x.active.size, tried: x.users.size - x.active.size, ret: x.active.size / x.users.size, share: x.active.size / nP, bshare: o.active.size ? x.active.size / o.active.size : null, ev: x.events }))
       .sort((a, b) => b.act - a.act || b.x.users.size - a.x.users.size);
     const users = usersOf((v) => brandOf(v) === ST.brand);
     const mTable = () => stable(`m|${sid}`, [
       { h: "Model", v: (r) => r.m, td: (r) => el("span", { class: "eq-nm" }, r.m) },
       { h: "Active", num: 1, v: (r) => r.act, td: (r) => String(r.act), tdCls: () => "strong" }, { h: "Tried", num: 1, v: (r) => r.tried, td: (r) => String(r.tried) },
-      { h: "Retention", num: 1, v: (r) => r.ret, td: (r) => pct(r.ret) }, { h: "Share", num: 1, v: (r) => r.share, td: (r) => pct(r.share) },
+      { h: "Retention", num: 1, v: (r) => r.ret, td: (r) => pct(r.ret) }, { h: "Market Share", num: 1, v: (r) => r.share, td: (r) => pct(r.share) }, { h: "Brand Share", num: 1, v: (r) => r.bshare, td: (r) => pct(r.bshare) }, /* (1062) */
       { h: "Events", num: 1, hide: 1, v: (r) => r.ev, td: (r) => String(r.ev), tdCls: () => "muted" }],
       models, { key: (r) => r.m, cls: "eq-models2", title: "Show its players",
         expand: (r) => { const us = usersOf((v) => brandOf(v) === ST.brand && modelOf(v) === r.m);
@@ -246,7 +246,7 @@ export function equipTab(box, me = null) {
           tile("Market share", pct(o.active.size / nP), "of the players' active products"), tile("Retention", pct(o.active.size / o.users.size), `${o.active.size} of the ${o.users.size} who used ${ST.brand}`), tile("Tried", String(o.users.size - o.active.size), "used it, now in something else")]),
         el("p", { class: "eq-h" }, "Brands · active players, tap one"), brandPick(brands.map(([b, x]) => [b, x.active.size, x.active.size / nP]), (b) => { ST.brand = b; save(); draw(); })]),
       el("section", { class: "panel eq-panel" }, [el("div", { class: "eq-tbar" }, [viewSeg, el("span", { class: "muted small" }, ST.cview === "players" ? `${ST.brand} · tap a player for all their models` : `${ST.brand} · tap a model for its players`)]), tBox]),
-      el("p", { class: "muted small eq-note" }, `Active: the ${kindT.toLowerCase()} on most of their shots at their latest event in the season picked (with a tournament picked: at that tournament). Tried: they used it at another event but have something else in play now. Retention: active ÷ everyone who used it. Market share: active ÷ every player with a ${kindT.toLowerCase()} on record. Events: player-events with it. Tap a column's header to sort by it. From the stats file's equipment on every shot.`)]);
+      el("p", { class: "muted small eq-note" }, `Active: the ${kindT.toLowerCase()} on most of their shots at their latest event in the season picked (with a tournament picked: at that tournament). Tried: they used it at another event but have something else in play now. Retention: active ÷ everyone who used it. Market Share: active ÷ every player with a ${kindT.toLowerCase()} on record. Brand Share: active ÷ every active ${ST.brand} player. Events: player-events with it. Tap a column's header to sort by it. From the stats file's equipment on every shot.`)]);
   }
 
   // ---- Product Changes ----
