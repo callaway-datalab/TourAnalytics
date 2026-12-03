@@ -182,13 +182,16 @@ export async function scoutTab(box, key0, name0) {
     for (const [T, L] of pools) { L.sort((a, b) => b.avg - a.avg); let prev = null, rk = 0;
       L.forEach((o, i) => { if (!(prev != null && Math.abs(prev - o.avg) < 1e-9)) rk = i + 1; prev = o.avg; out.set(o.k, { rank: rk, of: L.length, T, avg: o.avg, n: o.n, min: mins.get(T) }); }); }
     return (r12 = { get: (k) => out.get(k) || null, why: (k) => why.get(k) || null, min: (T) => mins.get(T) }); };
+  const STEADY = 0.1;
   const trajOf = (k) => { if (tjMemo.has(k)) return tjMemo.get(k);
     const row = allRows().find((x) => x.k === k), p = row?.p; let out = null;
     if (p) { const in1 = p.rs.filter((x) => { const t = dOf(x); return t > END - YEAR && t <= END; }), in0 = p.rs.filter((x) => { const t = dOf(x); return t > END - 2 * YEAR && t <= END - YEAR; });
       const n1 = in1.length, n0 = in0.length;
       if (n1 >= MINW) { const v1 = avg(in1, tot), v0 = n0 ? avg(in0, tot) : null, c1 = Object.fromEntries(PI.CATS.map((c) => [c, avg(in1, (x) => inCat(x, c))])), c0 = n0 ? Object.fromEntries(PI.CATS.map((c) => [c, avg(in0, (x) => inCat(x, c))])) : null;
         const sdR = sdOf(row.T), se = n0 ? sdR * Math.sqrt(1 / n1 + 1 / n0) : null, d = n0 ? v1 - v0 : null, z = se ? d / se : 0;
-        const k0 = n0 < MINW ? "new" : z >= 1.96 ? "up" : z >= 1 ? "up?" : z <= -1.96 ? "down" : z <= -1 ? "down?" : "steady";
+        // (update 1013) the size of the change sets the direction (steady only within ±0.10 a round); how sure we are that it isn't
+        // luck sets the word: rising/slipping (clear), probably, maybe (could still be luck)
+        const k0 = n0 < MINW ? "new" : Math.abs(d) <= STEADY ? "steady" : d > 0 ? (z >= 1.96 ? "up" : z >= 1 ? "up?" : "up~") : (z <= -1.96 ? "down" : z <= -1 ? "down?" : "down~");
         out = { k: k0, now: v1, ago: v0, change: d, n1, n0, c1, c0, se, z, sdR, T: row.T }; } }
     tjMemo.set(k, out); return out; };
   // the chance luck alone moves an average this much (one-sided), in words
@@ -204,7 +207,7 @@ export async function scoutTab(box, key0, name0) {
     if (tj) { const T0 = r0.T || tj.T || mainTour.get(r0.k) || tour, B0 = build(T0), seas = B0.years.map((y) => [y, B0.season[y].by.get(r0.k)]).filter(([, o]) => o), n = seas.length, age = r0.age;
       const full = seas.filter(([y]) => y !== B0.lastY), best = full.length ? full.reduce((m, x) => (x[1].sg > m[1].sg ? x : m)) : null, now = tj.now;
       const y1 = f?.years?.[0], y3 = f?.years?.[2], fc = y1 && y3 ? y3.total - y1.total : null, elite = y1 ? y1.rank <= 15 : false;
-      const up = tj.k === "up" || tj.k === "up?", down = tj.k === "down" || tj.k === "down?", offBest = best ? now - best[1].sg : 0;
+      const up = tj.k.startsWith("up"), down = tj.k.startsWith("down"), offBest = best ? now - best[1].sg : 0;
       const why = [`Age ${age ?? "unknown"}, ${n} season${n === 1 ? "" : "s"} ranked on the ${TS(T0)}`, best ? `best full season ${sg2(best[1].sg)} (${best[0]})` : null, `last 12 months ${sg2(now)}`,
         y1 && y3 ? `forecast ${sg2(y1.total)} next season (≈${ord(y1.rank)} on the PGA), ${sg2(y3.total)} in ${y3.year}` : null].filter(Boolean).join("; ");
       let k = "steady", t = "Steady";
@@ -215,14 +218,17 @@ export async function scoutTab(box, key0, name0) {
       // (update 1012) one season, or no 12 months before to compare: too new to say he's rising, whatever his age says
       const tooNew = n <= 1 || tj.k === "new";
       if (tooNew || (n <= 2 && (age == null || age <= 29) && !rising)) { k = "early"; t = "Early career"; }
-      else if (rising && !down) { k = "rising"; t = "Still rising"; }
+      // (update 1013) "Still rising" needs his last 12 months to be up too; young and expected to improve, but not up lately:
+      // "Expected to rise"
+      else if (rising && up) { k = "rising"; t = "Still rising"; }
       else if (up && best && offBest < -0.3) { k = "back"; t = "Bouncing back"; }
+      else if (rising && !down) { k = "expect"; t = "Expected to rise"; }
       else if (slipping && !up && age != null && age >= 33) { k = elite ? "slip" : "past"; t = elite ? "Starting to slip" : "Past his peak"; }
       else if (best && offBest >= -0.3) { k = "peak"; t = "At his peak"; }
       else if (best && offBest < -0.3) { k = "below"; t = "Below his best"; }
       out = { k, t, why: tooNew && rising ? `${why}. Too new to call him rising: the forecast expects him to improve${age != null && age <= 27 ? ` (most players do into their late 20s)` : ""}, but he has no earlier season to compare` : why }; }
     stMemo.set(id, out); return out; };
-  const TRJ = { up: ["▲ Rising", "up"], "up?": ["▲ Probably rising", "up"], down: ["▼ Slipping", "down"], "down?": ["▼ Probably slipping", "down"], steady: ["● Steady", "steady"], new: ["New", "none"] };
+  const TRJ = { up: ["▲ Rising", "up"], "up?": ["▲ Probably rising", "up"], down: ["▼ Slipping", "down"], "down?": ["▼ Probably slipping", "down"], "up~": ["▲ Maybe rising", "up"], "down~": ["▼ Maybe slipping", "down"], steady: ["● Steady", "steady"], new: ["New", "none"] };
   const trajTip = (t) => (t && t.k !== "new" ? `Strokes gained per round: ${sg2(t.ago)} over ${W0} (${t.n0} rounds) → ${sg2(t.now)} over ${W1} (${t.n1} rounds) = ${sg2(t.change)}. Luck alone would move it this much ${luckTxt(t.z)}.` : t ? `Only ${t.n0} rounds in ${W0}: too few to compare. ${sg2(t.now)} per round over ${W1} (${t.n1} rounds).` : `Fewer than ${MINW} rounds in ${W1}.`);
   function pickKey(k) { sel = k; part = "player"; if (mainTour.get(k)) tour = mainTour.get(k); draw(); // (update 1008: his own tab)
     // (update 928) down to his report, below the table (again once the forecast lands, if that moved it)
@@ -287,8 +293,8 @@ export async function scoutTab(box, key0, name0) {
       const stg = (r0) => { const g = stageOf(r0); return g ? el("span", { class: `sc-stage st-${g.k}`, title: g.why }, g.t) : el("span", { class: "muted" }, "\u2014"); };
       const defs = el("ul", { class: "ip-bul" }, [ // (update 1008: was "How to read this page")
         el("li", {}, [el("b", {}, "Rank now"), " = his rank by strokes gained per round over the last 12 months, among players with the tour's minimum rounds in that time (1st is the best). One tour each: the PGA Tour if he has its minimum there, else the tour he played most. No rank: too few rounds (shown as rounds of the minimum)."]),
-        el("li", {}, [el("b", {}, "Career stage"), " = Still rising, At his peak, Bouncing back (below his best but rising), Below his best, Starting to slip, Past his peak or Early career (one season, or nothing before the last 12 months to compare): from his age, seasons on record, the forecast and his best season against the last 12 months. It never contradicts Trajectory."]),
-        el("li", {}, [el("b", {}, "Trajectory"), ` = his strokes gained per round over the last 12 months (${W1}) against the 12 months before (${W0}). Rising or Slipping only when the change is bigger than luck explains.`]),
+        el("li", {}, [el("b", {}, "Career stage"), " = Still rising (and his trajectory is up), Expected to rise (young, forecast to improve, but not up lately), At his peak, Bouncing back (below his best but rising), Below his best, Starting to slip, Past his peak or Early career (one season, or nothing before the last 12 months to compare): from his age, seasons on record, the forecast and his best season against the last 12 months. It never contradicts Trajectory."]),
+        el("li", {}, [el("b", {}, "Trajectory"), ` = his strokes gained per round over the last 12 months (${W1}) against the 12 months before (${W0}). Steady: within ±0.10 a round. Bigger changes are Rising or Slipping when luck would cause one that big less than 1 time in 40, Probably when less than 1 time in 6, and Maybe otherwise (could still be luck).`]),
         el("li", {}, [el("b", {}, "Next season / In 3 seasons"), " = his predicted finish on the PGA Tour, wherever he plays now (every tour's results are put on one scale by how strong its fields are)."])]);
       const note = samp(`Rank now: strokes gained per round over the last 12 months (${W1}), among players with the tour's minimum rounds; one tour each (the PGA Tour if he has its minimum there, else the tour he played most). Career stage: from his age, his seasons on record and how the last 12 months compare with his best season. Trajectory: his strokes gained per round over the last 12 months (${W1}) against the 12 months before (${W0}), on his tour; the small line is the two numbers. Rising / Slipping only when the change is bigger than luck explains about 95% of the time ("Probably" past about 84%). Next season / In 3 seasons: his predicted finish on the PGA Tour, wherever he plays now (the same forecaster as Compare). Tap a player for the full report.`);
       if (PH()) {
@@ -314,7 +320,7 @@ export async function scoutTab(box, key0, name0) {
           el("td", { class: "num" }, (() => { const f = ensureFc(tour).map.get(r.k); return f?.years?.[0] ? `≈${ord(f.years[0].rank)}` : ensureFc(tour).busy ? "…" : "—"; })()), el("td", { class: "num" }, (() => { const f = ensureFc(tour).map.get(r.k); return f?.years?.[2] ? `≈${ord(f.years[2].rank)}` : ensureFc(tour).busy ? "…" : "—"; })())]);
         tr.addEventListener("click", () => pick(r)); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") pick(r); }); return tr; });
       mount(boardBox, card(boardTitle, "#bf5af2", [tourBar, infoBox("board", [defs, note]), cmpBar,
-        el("div", { class: "ip-tw sc-tw" }, el("table", { class: "ip-t sc-t" }, [el("thead", {}, el("tr", {}, [th(null, "", "sc-tk"), th("nm", "Player", ""), th("age", "Age"), th(null, "Career stage", "", "Still rising / At his peak / Bouncing back (below his best but rising) / Below his best / Starting to slip / Past his peak: from his age, seasons on record, the forecast and his best season against the last 12 months; never against Trajectory (tap a player for why)"),
+        el("div", { class: "ip-tw sc-tw" }, el("table", { class: "ip-t sc-t" }, [el("thead", {}, el("tr", {}, [th(null, "", "sc-tk"), th("nm", "Player", ""), th("age", "Age"), th(null, "Career stage", "", "Still rising (trajectory up) / Expected to rise (young, not up lately) / At his peak / Bouncing back (below his best but rising) / Below his best / Starting to slip / Past his peak: from his age, seasons on record, the forecast and his best season against the last 12 months; never against Trajectory (tap a player for why)"),
           th("rank", "Rank now (his tour)", "num", "Strokes gained per round over the last 12 months, among players with the tour's minimum rounds. One tour each: the PGA Tour if he has its minimum there, else the tour he played most"), th("dir", "Trajectory", "", `Strokes gained per round, last 12 months (${W1}) against the 12 before (${W0})`), th("next", "Next season (PGA)", "num", "Predicted finish on the PGA Tour next season"), th("t1", "In 3 seasons (PGA)", "num", "Predicted finish on the PGA Tour three seasons from now")])),
           el("tbody", {}, rows)])),
         list.length > 300 ? el("p", { class: "muted small" }, `Showing 300 of ${list.length}: sort to see others.`) : null]));
@@ -364,7 +370,7 @@ export async function scoutTab(box, key0, name0) {
       const level0 = rk <= 10 ? "an elite, top-10 player" : rk <= 25 ? "a top-25 player" : rk <= 50 ? "a top-50 player" : rk <= of / 2 ? "an above-average tour player" : "a below-average tour player";
       const level = eqP ? `${level0} on the ${TS(tour)} (about ${ord(eqP)}-on-the-PGA level: his rounds credited for how strong his fields were)` : level0;
       // (update 928) the trajectory: his own last 12 months against the 12 before
-      const tj = trajOf(r.k), dir = !tj ? "steady" : tj.k.startsWith("up") ? "up" : tj.k.startsWith("down") ? "down" : "steady", may = tj && tj.k.endsWith("?") ? "probably " : "";
+      const tj = trajOf(r.k), dir = !tj ? "steady" : tj.k.startsWith("up") ? "up" : tj.k.startsWith("down") ? "down" : "steady", may = tj && tj.k.endsWith("?") ? "probably " : tj && tj.k.endsWith("~") ? "maybe " : "";
       const dirTxt = !tj ? `not playing enough lately to judge his trajectory (fewer than ${MINW} rounds in the last 12 months)` : tj.k === "new" ? `new here: ${sg2(tj.now)} strokes gained per round over the last 12 months, with too few rounds before that to compare`
         : dir === "up" ? `${may}on the rise: ${sg2(tj.now)} strokes gained per round over the last 12 months, up from ${sg2(tj.ago)} the 12 months before` : dir === "down" ? `${may}slipping: ${sg2(tj.now)} strokes gained per round over the last 12 months, down from ${sg2(tj.ago)} the 12 months before` : `holding steady: ${sg2(tj.now)} strokes gained per round over the last 12 months against ${sg2(tj.ago)} the 12 months before`;
       void ROLL; const dirTxtOld = dir === "up" ? `on the rise (his last ${ROLL} rounds rank ${ord(r.now.r)}, up from ${ord(r.ago.r)} a year ago)` : dir === "down" ? `slipping (his last ${ROLL} rounds rank ${ord(r.now.r)}, down from ${ord(r.ago.r)} a year ago)` : r.now && r.now.r > rk * 1.4 && r.now.r - rk >= 5 ? `level with a year ago, but cooling lately: his last ${ROLL} rounds rank ${ord(r.now.r)}, against ${ord(rk)} for the season` : r.now && r.now.r < rk * 0.7 && rk - r.now.r >= 5 ? `level with a year ago, but playing better lately: his last ${ROLL} rounds rank ${ord(r.now.r)}, against ${ord(rk)} for the season` : r.now ? `holding steady (his last ${ROLL} rounds rank ${ord(r.now.r)})` : "not playing enough lately to judge his form";
