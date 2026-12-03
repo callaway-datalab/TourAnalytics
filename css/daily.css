@@ -1807,3 +1807,27 @@ html[data-theme="light"] .ci2-one .panel > h2, html[data-theme="light"] .ci2-one
 .lv-scorenote { color: #ffb340 !important; line-height: 1.4; }
 html[data-theme="light"] .lv-scorenote { color: #8a5300 !important; }
 .lv-scorenote[hidden] { display: none; }
+/* (update 1027) the approach chart fills the width; the average course on tour as a dash on each bar */
+.ci4-chart { max-width: none; }
+.ci4-bar i { width: min(64%, 72px); }
+.ci4-avg { position: absolute; left: 50%; transform: translate(-50%, 1px); width: min(84%, 92px); height: 0; border-top: 3px solid #f2f2f7; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); pointer-events: none; text-decoration: none; }
+html[data-theme="light"] .ci4-avg { border-top-color: #1c1c1e; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8); }
+.ci4-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 0; font-size: 0.78rem; color: var(--muted, #8e8e93); }
+.ci4-key span { display: inline-flex; align-items: center; gap: 6px; }
+.ci4-key-bar { display: inline-block; width: 12px; height: 12px; border-radius: 3px 3px 0 0; background: #30d158; }
+html[data-theme="light"] .ci4-key-bar { background: #19842b; }
+.ci4-key-avg { display: inline-block; width: 18px; height: 0; border-top: 3px solid #f2f2f7; border-radius: 2px; }
+html[data-theme="light"] .ci4-key-avg { border-top-color: #1c1c1e; }
+/* the hole's shots: one column per shot (2nd, 3rd, 4th), each cell the chance as a shaded bar and a % */
+.ci3-hs .ci3-head, .ci3-hs .ci3-rows, .ci3-hs .ci2-info { max-width: none; }
+.ci5-sub { margin: 0 0 6px !important; }
+.ci5-head span:not(:first-child) { text-align: center; } .ci5-head span:last-child { text-align: right; }
+.ci5-row { gap: 6px !important; padding: 3px 4px !important; }
+.ci5-cell { position: relative; height: 24px; border-radius: 5px; background: color-mix(in srgb, var(--line, #3a3a3c) 35%, transparent); overflow: hidden; display: grid; place-items: center; }
+.ci5-cell i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(48, 209, 88, 0.55); border-radius: 5px 0 0 5px; }
+html[data-theme="light"] .ci5-cell i { background: rgba(25, 132, 43, 0.35); }
+.ci5-cell b { position: relative; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.ci5-holed .ci3-k { color: var(--muted, #8e8e93); font-weight: 500; } .ci5-holed .ci5-cell i { background: rgba(142, 142, 147, 0.45); }
+.ci3-hs { --hs-k: 8.5em; --hs-to: 5.4em; }
+@media (max-width: 640px) { .ci3-hs { --hs-k: 6.2em; --hs-to: 3.4em; } .ci5-cell b { font-size: 0.74rem; } .ci5-row .ci3-k { font-size: 0.76rem; white-space: normal; line-height: 1.15; } }
+.ci3-to:empty { background: none; }

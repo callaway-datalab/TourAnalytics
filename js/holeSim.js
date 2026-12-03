@@ -136,20 +136,22 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>
 /** Expected shots per round from each distance (ATT_B's), playing every hole n times. sim: the course's tables; sk: skillOf */
 export function simulateRound(sim, sk, n = 400, seed = 7, only = null) { /* (update 1023: only = one hole's number, else every hole) */
   const R = rng(seed), out = {}, gauss = () => { let u = 0; while (!u) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R()); };
-  const toS = {}, toN = {}; let seq = []; /* (update 1024) every stroke of the hole in order (null: one not in a range), for strokes to hole out from each range */
+  const toS = {}, toN = {}, byShot = {}; let seq = [], seqPar = 0; /* (update 1027) byShot[n][range]: the chance the nth shot is from there ('<3 ft', 'Holed') */ /* (update 1024) every stroke of the hole in order (null: one not in a range), for strokes to hole out from each range */
   const add = (b) => { seq.push(b || null); if (b) out[b] = (out[b] || 0) + 1 / n; };
   // the middle finish from d yards (interpolated between ranges); a radial median m is a spread of m / 1.1774 each way
   const spread = (d) => { const i = YB.findIndex(([a, b]) => d >= a && d < b), m0 = sk.app[i]; const j = d < ybMid(i) ? i - 1 : i + 1; if (j < 0 || j >= YB.length) return m0 / 1.1774;
     const w = Math.min(1, Math.abs(d - ybMid(i)) / Math.abs(ybMid(j) - ybMid(i))); return ((1 - w) * m0 + w * sk.app[j]) / 1.1774; };
   const pick = (qs) => { const u = R() * (qs.length + 1), i = Math.floor(u); const a = qs[Math.max(0, i - 1)], b = qs[Math.min(qs.length - 1, i)]; return i <= 0 ? qs[0] * (0.85 + 0.15 * R()) : i >= qs.length ? b + (b - a) * R() : a + (b - a) * (u - i); };
+  const flush = () => { if (!seq.length) return; const off = seqPar >= 4 ? 2 : 1, total = seq.length + off - 1; /* (par 4s and 5s: seq starts at the 2nd shot) */
+    seq.forEach((b, i) => { if (b) { toS[b] = (toS[b] || 0) + seq.length - i; toN[b] = (toN[b] || 0) + 1; } const k = i + off; if (k <= 6) { const o = byShot[k] || (byShot[k] = {}), kb = b || "<3 ft"; o[kb] = (o[kb] || 0) + 1 / n; } });
+    for (let k = total + 1; k <= 6; k++) { const o = byShot[k] || (byShot[k] = {}); o.Holed = (o.Holed || 0) + 1 / n; } };
   let holesN = 0;
   for (const [hk, H] of Object.entries(sim.holes || {})) {
     if (only != null && String(hk) !== String(only)) continue;
     if (!H.par || !H.y) continue; holesN++;
     const rg = H.green ? Math.sqrt(H.green / Math.PI) : 14; // (the green as a circle its size, yards)
     for (let k = 0; k < n; k++) {
-      if (seq.length) { seq.forEach((b, i) => { if (b) { toS[b] = (toS[b] || 0) + seq.length - i; toN[b] = (toN[b] || 0) + 1; } }); }
-      seq = [];
+      flush(); seq = []; seqPar = H.par;
       // the pin: anywhere in the middle 60% of the green
       const pr = 0.6 * rg * Math.sqrt(R()), pa = 2 * Math.PI * R(), px = pr * Math.cos(pa), py = pr * Math.sin(pa);
       let d; // yards from the pin, off the green
@@ -172,7 +174,7 @@ export function simulateRound(sim, sk, n = 400, seed = 7, only = null) { /* (upd
       }
     }
   }
-  if (seq.length) seq.forEach((b, i) => { if (b) { toS[b] = (toS[b] || 0) + seq.length - i; toN[b] = (toN[b] || 0) + 1; } });
+  flush();
   const toOut = Object.fromEntries(Object.keys(toS).map((b) => [b, toS[b] / toN[b]]));
-  return { per: out, holes: holesN, toOut, toN };
+  return { per: out, holes: holesN, toOut, toN, byShot };
 }
