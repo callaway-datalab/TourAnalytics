@@ -12,7 +12,7 @@
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export function clutchFrom(events) {
-  const P = new Map(), get = (pid, name) => P.get(pid) || P.set(pid, { pid, name, rounds: 0, gainSum: 0, byCode: {}, cont: [], wk: [], leads: 0, leadWins: 0, wins: 0, winsBehind: 0, maxBackWon: 0, blown: [], events: 0, winList: [] }).get(pid);
+  const P = new Map(), get = (pid, name) => P.get(pid) || P.set(pid, { pid, name, rounds: 0, gainSum: 0, byCode: {}, cont: [], wk: [], fg: [], leads: 0, leadWins: 0, wins: 0, winsBehind: 0, maxBackWon: 0, blown: [], events: 0, winList: [] }).get(pid);
   for (const ev of events) {
     const C = ev.cards; if (!C?.rounds) continue;
     const R = Object.keys(C.rounds).map(Number).filter((r) => Object.keys(C.rounds[r] || {}).length).sort((a, b) => a - b);
@@ -36,7 +36,7 @@ export function clutchFrom(events) {
     // on its tee, he's within 3 of the lead (everyone counted through the same number of holes of that round). Each hole against
     // the field's average on it. Also anyone who held the final-round lead alone, going in or after any hole, and didn't win.
     const wk = R.slice(-2), run = new Map(made.map((pid) => [pid, R.slice(0, -2).reduce((a, r) => a + tot(r, pid), 0)]));
-    const W = new Map(made.map((pid) => [pid, { n: 0, g: 0, by: {}, first: null }])), slip = new Map();
+    const W = new Map(made.map((pid) => [pid, { n: 0, g: 0, by: {}, first: null, f9: false }])), slip = new Map();
     const look = (h) => { const xs = [...run].sort((a, b) => a[1] - b[1]);
       if (winner && xs.length >= 2 && xs[0][1] !== xs[1][1] && xs[0][0] !== winner) { const m = xs[1][1] - xs[0][1], o = slip.get(xs[0][0]); if (!o || m > o.margin) slip.set(xs[0][0], { margin: m, hole: h + 1 }); } };
     for (const r of wk) {
@@ -45,7 +45,7 @@ export function clutchFrom(events) {
       for (let h = 0; h < 18; h++) {
         const ld = Math.min(...run.values());
         for (const pid of made) { const v = S[pid][h], w = W.get(pid);
-          if (run.get(pid) - ld <= 3) { w.n++; w.g += hAvg[h] - v; w.by[r] = (w.by[r] || 0) + 1; w.first ??= { r, h: h + 1 }; }
+          if (run.get(pid) - ld <= 3) { w.n++; w.g += hAvg[h] - v; w.by[r] = (w.by[r] || 0) + 1; w.first ??= { r, h: h + 1 }; if (r === fr && h >= 9) w.f9 = true; }
           run.set(pid, run.get(pid) + v); }
         if (r === fr) look(h);
       }
@@ -55,8 +55,10 @@ export function clutchFrom(events) {
       if (pid === winner) { o.wins++; o.winList.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, back, fr: tot(fr, pid), gain: fieldAvg[fr] - tot(fr, pid) }); /* (update 935: which ones) */ if (back > 0) { o.winsBehind++; o.maxBackWon = Math.max(o.maxBackWon, back); } }
       if (back === 0) { o.leads++; if (pid === winner) o.leadWins++; }
       o.wk.push({ year: ev.year, holes: wk.length * 18, cont: w.n });
+      // (update 1041) a final grouping: top 2 going into the final round (fewer than 2 players ahead of him; ties count)
+      if ([...before.values()].filter((v) => v < before.get(pid)).length < 2) o.fg.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, back, shared: back === 0 && nLead > 1, fr: tot(fr, pid), par: parT, pos: posOf(pid), won: pid === winner });
       if (w.n) o.cont.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, back, shared: back === 0 && nLead > 1, holes: w.n, wkH: wk.length * 18,
-        byRound: wk.map((r) => w.by[r] || 0), rounds: wk, first: w.first, gainSum: w.g, gain: (w.g / w.n) * 18, fr: tot(fr, pid), par: parT, pos: posOf(pid), won: pid === winner }); }
+        byRound: wk.map((r) => w.by[r] || 0), rounds: wk, first: w.first, f9: w.f9, /* (update 1041: in contention on any of holes 10-18 of the final round) */ gainSum: w.g, gain: (w.g / w.n) * 18, fr: tot(fr, pid), par: parT, pos: posOf(pid), won: pid === winner }); }
     // (update 1039) a missed cut is a weekend not in contention (no weekend holes, so the holes share is unchanged)
     { const mk = new Set(made); for (const pid of Object.keys(C.rounds[R[0]] || {})) if (!mk.has(pid) && tot(R[0], pid) != null) get(pid, nameOf(pid)).wk.push({ year: ev.year, holes: 0, cont: 0, mc: true }); }
     // a lead let slip: held alone (going in, hole 0, or after any hole) by a player who didn't win (update 1010: was 2+ clear only)
@@ -76,6 +78,7 @@ function numbers(o) {
   o.clutchRaw = H && o.usual != null ? o.contGain - o.usual : null;
   o.clutch = o.clutchRaw != null ? o.clutchRaw * o.weight : null;
   o.contWins = o.cont.filter((c) => c.won).length;
+  o.f9N = o.cont.filter((c) => c.f9).length; o.fgN = o.fg.length; /* (update 1041) */
   o.label = labelOf(o);
 }
 /** (update 1036) the share of his weekend holes played in contention, in the seasons given (null: all) */
