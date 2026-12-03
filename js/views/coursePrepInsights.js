@@ -336,7 +336,7 @@ function faced2(I, all, meta, S, hereName, P, data = null) {
     const cs = (all || []).filter((c) => c.fit?.sim && c.players?.[P.key]);
     const lists = await Promise.all(cs.map((c) => Promise.race([playerTrails(c, P.key), new Promise((r) => setTimeout(() => r(null), 15000))]).then((tr) => ({ sim: c.fit.sim, trails: tr?.trails || [] })).catch(() => null)));
     const pinfo = H.playerSim(lists.filter(Boolean));
-    pinfo.nApp = pinfo.app.reduce((t, a) => t + a[0], 0); pinfo.nPutt = pinfo.putt.reduce((t, a) => t + a[0], 0);
+    pinfo.nApp = H.tableCount(pinfo.app); pinfo.nPutt = H.tableCount(pinfo.putt);
     if (!box.isConnected) return;
     draw(H, P.label, pinfo);
   }).catch((err) => { console.error("Shots you'll face", err); mount(box, el("p", { class: "muted small" }, `The simulation couldn’t run (${err?.message || err}).`)); });

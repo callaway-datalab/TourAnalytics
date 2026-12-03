@@ -55,8 +55,14 @@ function tables(app, putt) {
   const A = YB.map(() => []), P = FB.map(() => ({ n: 0, made: 0, leave: [] }));
   for (const [d, r] of app) A[YB.findIndex(([a, b]) => d >= a && d < b)].push(r);
   for (const [f, made, lv] of putt) { const o = P[fbIx(f)]; o.n++; o.made += made; if (!made && lv != null) o.leave.push(lv); }
-  return { app: A.map((xs) => [xs.length, xs.length ? r1(median(xs)) : null]), putt: P.map((o) => [o.n, o.n ? r3(o.made / o.n) : null, o.leave.length ? r1(median(o.leave)) : null]) };
+  // (update 1022) as lists side by side, not lists of lists: the course's record can't hold an array inside an array
+  return { app: { n: A.map((xs) => xs.length), m: A.map((xs) => (xs.length ? r1(median(xs)) : null)) },
+    putt: { n: P.map((o) => o.n), p: P.map((o) => (o.n ? r3(o.made / o.n) : null)), l: P.map((o) => (o.leave.length ? r1(median(o.leave)) : null)) } };
 }
+/** (update 1022) a range's row from a table: [shots, middle finish] / [putts, share holed, middle leave] */
+const appAt = (t, i) => (t?.n ? [t.n[i] || 0, t.m?.[i] ?? null] : null);
+const puttAt = (t, i) => (t?.n ? [t.n[i] || 0, t.p?.[i] ?? null, t.l?.[i] ?? null] : null);
+export const tableCount = (t) => (t?.n || []).reduce((a, b) => a + (b || 0), 0);
 // the area inside a set of points' outline (convex hull), with the farthest 2% left out as strays
 function hullArea(pts) {
   if (pts.length < 20) return null;
@@ -117,9 +123,9 @@ const DEF_MAKE = [[1.5, 0.99], [4, 0.85], [7.5, 0.55], [12.5, 0.3], [17.5, 0.19]
 const defSpread = (d) => 0.045 * d + 0.8;
 /** the spreads and putting the simulation uses: the player's pulled toward the course field's (k shots' worth), or the field's */
 export function skillOf(field, mine = null, kApp = 20, kPutt = 30) {
-  const app = YB.map((_, i) => { const f = field?.app?.[i], m = mine?.app?.[i], fm = f?.[1] ?? defSpread(ybMid(i));
+  const app = YB.map((_, i) => { const f = appAt(field?.app, i), m = appAt(mine?.app, i), fm = f?.[1] ?? defSpread(ybMid(i));
     return m && m[0] && m[1] != null ? (m[0] * m[1] + kApp * fm) / (m[0] + kApp) : fm; });
-  const putt = FB.map((_, i) => { const f = field?.putt?.[i], m = mine?.putt?.[i], fp = f?.[0] >= 20 && f[1] != null ? f[1] : DEF_MAKE[i][1];
+  const putt = FB.map((_, i) => { const f = puttAt(field?.putt, i), m = puttAt(mine?.putt, i), fp = f?.[0] >= 20 && f[1] != null ? f[1] : DEF_MAKE[i][1];
     const p = m && m[0] && m[1] != null ? (m[0] * m[1] + kPutt * fp) / (m[0] + kPutt) : fp; return { p, leave: f?.[2] ?? 0.07 * fbMid(i) + 1 }; });
   return { app, putt, drive: mine?.drive || 0 };
 }
