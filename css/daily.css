@@ -1726,3 +1726,6 @@ html[data-theme="light"] .sc .sc-info-p { background: rgba(0,0,0,0.03); border-c
 @media (max-width: 600px) { .ci3-mix-g { grid-template-columns: 1fr; } }
 .ci3-mix-r { display: grid; grid-template-columns: 6.5rem 1fr 3rem; align-items: center; gap: 0.5rem; padding: 0.3rem 0; }
 .ci3-mix-r b { text-align: right; }
+/* (update 1020) Against the Top 10: each label on one line, its column as wide as the longest label */
+.ci2-vcol .ci2-vr { grid-template-columns: var(--vk, 6.5em) minmax(0, 1fr) 3.4em; }
+.ci2-vcol .ci2-vr-k { white-space: nowrap; overflow: visible; }
