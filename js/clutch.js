@@ -12,7 +12,7 @@
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export function clutchFrom(events) {
-  const P = new Map(), get = (pid, name) => P.get(pid) || P.set(pid, { pid, name, rounds: 0, gainSum: 0, byCode: {}, cont: [], wk: [], fg: [], leads: 0, leadWins: 0, wins: 0, winsBehind: 0, maxBackWon: 0, blown: [], events: 0, winList: [] }).get(pid);
+  const P = new Map(), get = (pid, name) => P.get(pid) || P.set(pid, { pid, name, rounds: 0, gainSum: 0, byCode: {}, cont: [], wk: [], fg: [], fin: [], leads: 0, leadWins: 0, wins: 0, winsBehind: 0, maxBackWon: 0, blown: [], events: 0, winList: [] }).get(pid);
   for (const ev of events) {
     const C = ev.cards; if (!C?.rounds) continue;
     const R = Object.keys(C.rounds).map(Number).filter((r) => Object.keys(C.rounds[r] || {}).length).sort((a, b) => a - b);
@@ -30,7 +30,8 @@ export function clutchFrom(events) {
     const final = new Map(made.map((pid) => [pid, before.get(pid) + tot(fr, pid)])), best = Math.min(...final.values());
     const bWin = (ev.board || []).find((b) => /^1$/.test(String(b.pos || "").trim()));
     const winner = bWin && made.includes(String(bWin.pid)) ? String(bWin.pid) : [...final].filter(([, v]) => v === best).length === 1 ? [...final].find(([, v]) => v === best)[0] : null;
-    const posOf = (pid) => { const b = (ev.board || []).find((x) => String(x.pid) === pid); if (b?.pos) return String(b.pos); const v = final.get(pid); return String(1 + [...final.values()].filter((x) => x < v).length); };
+    const posOf = (pid) => { const b = (ev.board || []).find((x) => String(x.pid) === pid); if (b?.pos) return String(b.pos); const v = final.get(pid), ahead = [...final.values()].filter((x) => x < v).length, tied = [...final.values()].filter((x) => x === v).length > 1;
+      return pid === winner ? "1" : `${tied ? "T" : ""}${1 + ahead + (winner && ahead === 0 ? 1 : 0)}`; }; /* (update 1042: ties as T; with no official board, a tie for the lead stays T1 (the playoff isn't in the shots)) */
     const nLead = [...before.values()].filter((v) => v === lead).length;
     // (update 1036) the weekend (the last two rounds) hole by hole, in number order: a hole is played in contention when, standing
     // on its tee, he's within 3 of the lead (everyone counted through the same number of holes of that round). Each hole against
@@ -52,17 +53,18 @@ export function clutchFrom(events) {
     }
     for (const pid of made) { const o = get(pid, nameOf(pid)), w = W.get(pid); o.events++;
       const back = before.get(pid) - lead;
-      if (pid === winner) { o.wins++; o.winList.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, back, fr: tot(fr, pid), gain: fieldAvg[fr] - tot(fr, pid) }); /* (update 935: which ones) */ if (back > 0) { o.winsBehind++; o.maxBackWon = Math.max(o.maxBackWon, back); } }
+      if (pid === winner) { o.wins++; o.winList.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, est: !!ev.est, back, fr: tot(fr, pid), gain: fieldAvg[fr] - tot(fr, pid) }); /* (update 935: which ones) */ if (back > 0) { o.winsBehind++; o.maxBackWon = Math.max(o.maxBackWon, back); } }
       if (back === 0) { o.leads++; if (pid === winner) o.leadWins++; }
-      o.wk.push({ year: ev.year, holes: wk.length * 18, cont: w.n });
+      o.wk.push({ year: ev.year, holes: wk.length * 18, cont: w.n, est: !!ev.est });
+      o.fin.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, pos: posOf(pid), total: final.get(pid) - R.length * parT, est: !!ev.est }); /* (update 1042: each finish, for events with no official result) */
       // (update 1041) a final grouping: top 2 going into the final round (fewer than 2 players ahead of him; ties count)
-      if ([...before.values()].filter((v) => v < before.get(pid)).length < 2) o.fg.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, back, shared: back === 0 && nLead > 1, fr: tot(fr, pid), par: parT, pos: posOf(pid), won: pid === winner });
-      if (w.n) o.cont.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, back, shared: back === 0 && nLead > 1, holes: w.n, wkH: wk.length * 18,
+      if ([...before.values()].filter((v) => v < before.get(pid)).length < 2) o.fg.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, est: !!ev.est, back, shared: back === 0 && nLead > 1, fr: tot(fr, pid), par: parT, pos: posOf(pid), won: pid === winner });
+      if (w.n) o.cont.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, est: !!ev.est, back, shared: back === 0 && nLead > 1, holes: w.n, wkH: wk.length * 18,
         byRound: wk.map((r) => w.by[r] || 0), rounds: wk, first: w.first, f9: w.f9, /* (update 1041: in contention on any of holes 10-18 of the final round) */ gainSum: w.g, gain: (w.g / w.n) * 18, fr: tot(fr, pid), par: parT, pos: posOf(pid), won: pid === winner }); }
     // (update 1039) a missed cut is a weekend not in contention (no weekend holes, so the holes share is unchanged)
-    { const mk = new Set(made); for (const pid of Object.keys(C.rounds[R[0]] || {})) if (!mk.has(pid) && tot(R[0], pid) != null) get(pid, nameOf(pid)).wk.push({ year: ev.year, holes: 0, cont: 0, mc: true }); }
+    { const mk = new Set(made); for (const pid of Object.keys(C.rounds[R[0]] || {})) if (!mk.has(pid) && tot(R[0], pid) != null) { const o = get(pid, nameOf(pid)); o.wk.push({ year: ev.year, holes: 0, cont: 0, mc: true, est: !!ev.est }); o.fin.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, pos: R.slice(0, 2).every((r) => tot(r, pid) != null) ? "CUT" : "WD", est: !!ev.est }); } }
     // a lead let slip: held alone (going in, hole 0, or after any hole) by a player who didn't win (update 1010: was 2+ clear only)
-    {      for (const [pid, s] of slip) get(pid, nameOf(pid)).blown.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, ...s, pos: posOf(pid) }); }
+    {      for (const [pid, s] of slip) get(pid, nameOf(pid)).blown.push({ ev: ev.name, year: ev.year, start: ev.start, end: ev.end, est: !!ev.est, ...s, pos: posOf(pid) }); }
   }
   for (const o of P.values()) { o.usual = o.rounds ? o.gainSum / o.rounds : null; o.code = Object.entries(o.byCode).sort((a, b) => b[1] - a[1] || (a[0] === "R" ? -1 : 1))[0]?.[0] || "R"; numbers(o); }
   return P;

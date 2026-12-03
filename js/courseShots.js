@@ -613,10 +613,23 @@ export async function uploadShotCourses(list, onStatus = () => {}, { into = null
       const w = await writeChunksZ(id, `p_${safe}`, pj, old?.players?.[key]?.c || 0); playersBytes += w.bytes;
       players[key] = { c: w.n, n: p.trails.length, f: safe };
     }
+    // (update 1042) each event's hole-by-hole strokes, from the shots, for tournaments with no official scorecards (the majors):
+    // { "<year>": { event, par: [18], rounds: { "<rd>": { key: [18 strokes, 0 = none] } }, names: { key: name } } }; only a
+    // year with one event at the course (so its shots can't be another event's)
+    let cardsN = 0; const cardsIdx = {};
+    try { const yEv = new Map(); for (const e of c.events || []) for (const y of e.years || []) (yEv.get(String(y)) || yEv.set(String(y), new Set()).get(String(y))).add(e.name);
+      const cards = {};
+      for (const [key, p] of c.players) for (const t of p.trails || []) { const y = String(t.y), evs = yEv.get(y), h = Number(t.h);
+        if (!evs || evs.size !== 1 || !t.r || t.s == null || !t.par || !(h >= 1 && h <= 18)) continue;
+        const Y = cards[y] || (cards[y] = { event: [...evs][0], par: Array(18).fill(0), rounds: {}, names: {} }), Rd = Y.rounds[t.r] || (Y.rounds[t.r] = {}), a = Rd[key] || (Rd[key] = Array(18).fill(0));
+        a[h - 1] = t.par + t.s; if (!Y.par[h - 1]) Y.par[h - 1] = t.par; if (p.name) Y.names[key] = p.name; }
+      for (const [y, Y] of Object.entries(cards)) cardsIdx[y] = Y.event;
+      if (Object.keys(cards).length) cardsN = (await writeChunksZ(id, "cards", JSON.stringify(cards), old?.cardsChunks || 0)).n;
+    } catch (err) { console.warn("event scorecards", err); }
     const holesN = Object.keys(c.data.holes).map(Number), n = Math.max(0, ...holesN);
     const par = Array.from({ length: n }, (_, i) => c.data.holes[i + 1]?.par || old?.par?.[i] || null), yards = Array.from({ length: n }, (_, i) => c.data.holes[i + 1]?.yards || old?.yards?.[i] || null);
     const zones = Object.values(c.data.holes).reduce((t, h) => t + Object.values(h.pins).reduce((u, p) => u + p.rows.length, 0), 0);
-    await setDoc(doc(db, "courseHeat", id), { name: c.name, ...(bn ? { courseNum: bn } : {}), courseNums: nums, events: c.events || [], attempts: c.data.insights?.attempts || {}, ...(c.data.insights?.fit ? { fit: c.data.insights.fit } : {}), /* (update 862: Course Fit's summary) */ /* (update 488: for the attempt distribution against every course) */ par, yards, dataChunks: chunks, dataBytes: dataZ, playersBytes, dataAt: new Date(), zones, players, years: c.years, shotLevel: true,
+    await setDoc(doc(db, "courseHeat", id), { name: c.name, ...(bn ? { courseNum: bn } : {}), courseNums: nums, events: c.events || [], cardsChunks: cardsN, cardsIdx, /* (update 1042) */ attempts: c.data.insights?.attempts || {}, ...(c.data.insights?.fit ? { fit: c.data.insights.fit } : {}), /* (update 862: Course Fit's summary) */ /* (update 488: for the attempt distribution against every course) */ par, yards, dataChunks: chunks, dataBytes: dataZ, playersBytes, dataAt: new Date(), zones, players, years: c.years, shotLevel: true,
       // (update 561) every pin's name from where it sits on the green (the course's own names, typed by hand, still come first)
       pinAuto: Object.fromEntries(Object.entries(c.data.insights?.holes || {}).flatMap(([h, X]) => Object.entries(X.pinAuto || {}).map(([pid, nm]) => [`${h}|${pid}`, nm]))) }, { merge: true });
   }

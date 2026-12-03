@@ -615,7 +615,7 @@ export async function scoutTab(box, key0, name0) {
         ...(C0.types || []).map(([k, t, d]) => el("li", {}, [el("span", { class: `sc-cl sc-cl-${k}` }, t), " ", d])),
         el("li", {}, [el("b", {}, "No type"), " Not enough of a record yet for any of these."]),
         el("li", { class: "muted" }, "A player gets the first type in this list that fits him.")])]);
-      const note = samp(`From ${C0.events} tournaments' scorecards (PGA Tour and Korn Ferry, the last three seasons; DP World Tour scorecards aren't saved). Tour: where he played most of these rounds. 54-hole leads include shared ones. Let slip: led alone going into a final round, or at any point in it, and didn't win. Small numbers: golf gives each player only a handful of these a year, so read the types as tendencies, not verdicts.`);
+      const note = samp(`From ${C0.events} tournaments' scorecards (PGA Tour and Korn Ferry, the last three seasons; DP World Tour scorecards aren't saved)${C0.diag?.est ? `, ${C0.diag.est} of them estimated from the shot data in Strategy Maps (no official scorecards, as with the majors; marked * in italics; a tie for the lead there stays a tie, as the playoff isn't in the shots)` : ""}. Tour: where he played most of these rounds. 54-hole leads include shared ones. Let slip: led alone going into a final round, or at any point in it, and didn't win. Small numbers: golf gives each player only a handful of these a year, so read the types as tendencies, not verdicts.`);
       const title = `Clutch · ${clTour === "all" ? "all tours" : TN[clTour] || clTour}`;
       const minIn = el("input", { type: "number", min: "1", step: "1", inputmode: "numeric", class: "ip-sel sc-clmin", value: String(clMin), "aria-label": "Minimum times in contention" });
       const setMin = () => { const v = Math.max(1, Math.round(Number(minIn.value) || 1)); if (v !== clMin) { clMin = v; shown = 25; drawClutch(); } };
@@ -658,7 +658,7 @@ export async function scoutTab(box, key0, name0) {
       const backTxt = (c) => { const go = c.back === 0 ? (c.shared ? "Shared lead" : "Led") : `${c.back} back`; return go; };
       const holesTxt = (c) => (c.byRound || []).map((n, i) => (!n ? null : n === 18 ? `${DAY(c, i)} all 18` : c.first && c.first.r === c.rounds[i] && c.first.h + n - 1 === 18 ? `${DAY(c, i)} from No. ${c.first.h}` : `${DAY(c, i)} ${n} holes`)).filter(Boolean).join(", ");
       const rows = [...o.cont].sort((a, b) => String(b.end || b.start || b.year).localeCompare(String(a.end || a.start || a.year))).map((c) => el("tr", {}, [
-        el("td", {}, `${c.ev} (${c.year})`), el("td", {}, [String(c.holes), el("small", { class: "sc-sub" }, holesTxt(c))]), el("td", {}, backTxt(c)), el("td", { class: `num ${tone(c.gain)}` }, f(c.gain)), el("td", { class: `num ${tone(c.gain - o.usual)}` }, f(c.gain - o.usual)),
+        el("td", {}, c.est ? el("i", { title: "Estimated from the shot data (no official scorecards)" }, `${c.ev} (${c.year})*`) : `${c.ev} (${c.year})`), el("td", {}, [String(c.holes), el("small", { class: "sc-sub" }, holesTxt(c))]), el("td", {}, backTxt(c)), el("td", { class: `num ${tone(c.gain)}` }, f(c.gain)), el("td", { class: `num ${tone(c.gain - o.usual)}` }, f(c.gain - o.usual)),
         el("td", { class: "num strong" }, c.won ? "Won" : c.pos || "—")]));
       return card(head, "#ff9f0a", [
         el("div", { class: "sc-tiles" }, [

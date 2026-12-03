@@ -324,7 +324,25 @@ export async function clutchEvents(codes = ["R", "H"], years = []) {
     part.forEach((x, j) => { const c = got8[j]; if (!c) { none++; return; } if (c.note) notes.push({ tid: x.tid, name: x.name, year: x.year, note: c.note }); if (c.rounds && Object.values(c.rounds).some((rr) => Object.keys(rr || {}).length)) out.push({ ...x, cards: c }); }); }
   // (update 917) what's there, for the page to say plainly: tournaments with results, with scorecards, without, unreadable
   out.diag = { results: list.length, withCards: out.length, missing: none, notes };
+  // (update 1042) tournaments with no official scorecards (the majors): their hole-by-hole scores from Strategy Maps' shots
+  // (saved by Rebuild maps), marked est: positions and standings worked out from them
+  if (codes.includes("R")) { try { const est = await estCardEvents(years, out); out.push(...est); out.diag.est = est.length; } catch (e) { console.warn("estimated scorecards", e); } }
   return out;
+}
+async function estCardEvents(years, have) {
+  const CH = await import("./courseHeat.js"), list = (await CH.listHeatCourses().catch(() => [])) || [];
+  const ys = new Set((years || []).map(String)), done = (nm, y) => have.some((e) => e.year === y && (e.name === nm || matchEventName(nm, [e.name])));
+  const byEv = new Map();
+  for (const c of list) {
+    if (!c.cardsChunks || !c.cardsIdx) continue;
+    const want = Object.entries(c.cardsIdx).filter(([y, nm]) => ys.has(String(y)) && !done(nm, String(y))); if (!want.length) continue;
+    let J = null; try { J = JSON.parse((await CH.readChunks(c.id, "cards", c.cardsChunks)) || "{}"); } catch (e) { console.warn("estimated scorecards", c.name, e); continue; }
+    for (const [y, nm] of want) { const Y = J[y]; if (!Y?.rounds) continue;
+      const k = `${y}|${nm}`, E = byEv.get(k) || byEv.set(k, { tid: `est|${k}`, name: nm, year: String(y), code: "R", est: true, board: [], start: null, end: null, cards: { par: Y.par, rounds: {}, names: {}, final: true } }).get(k);
+      for (const [r, ps] of Object.entries(Y.rounds)) { const Rd = E.cards.rounds[r] || (E.cards.rounds[r] = {}); for (const [pk, a] of Object.entries(ps)) { const o = Rd[pk]; Rd[pk] = o ? o.map((v, i) => v || a[i]) : a; } }
+      Object.assign(E.cards.names, Y.names || {}); }
+  }
+  return [...byEv.values()];
 }
 export function resultsInfo(code, year) { const R = got(`results/${code}-${year}.json`); return R?.events ? Object.keys(R.events).length : null; }
 /** the coming events a player is entered in: [{ name, start, end, course }] (sorted), or null when the fields aren't in */
