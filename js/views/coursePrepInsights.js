@@ -301,8 +301,14 @@ function holeShots(I, all, meta, S, P, h) {
   const pc = (v) => (v == null || v < 0.0005 ? "" : v < 0.01 ? "<1%" : `${Math.round(v * 100)}%`);
   const draw = (Hm, who, pinfo) => {
     const fR0 = Hm.simulateRound(sim, Hm.skillOf(sim), 2000, 7, h), mR0 = who ? Hm.simulateRound(sim, Hm.skillOf(sim, pinfo), 2000, 7, h) : null;
-    const use = mR0 || fR0, P = use.byShot || {}, PF = fR0.byShot || {}, outE = use.toOut || {}, outF = fR0.toOut || {}, last = who ? who.split(" ").at(-1) : null;
-    const rows = ROWS.map((b) => ({ b, p: COLS.map((k) => P[k]?.[b] || 0), pf: COLS.map((k) => PF[k]?.[b] || 0), to: outE[b] ?? null, toF: outF[b] ?? null })).filter((x) => x.p.some((v) => v >= 0.005));
+    const use = mR0 || fR0, P = use.byShot || {}, PF = fR0.byShot || {}, last = who ? who.split(" ").at(-1) : null;
+    // (update 1034) To hole out: the field's actual strokes to finish from each range on this hole (built with the maps), and for a
+    // player that less their strokes gained a shot from the range here (pulled toward 0 for a few shots: 20 shots' worth).
+    // Until the maps are rebuilt, the simulation's (marked)
+    const act = I.holes?.[h]?.toOut || null, actN = I.holes?.[h]?.toOutN || {}, simTo = fR0.toOut || {};
+    const fieldTo = (b) => (act ? act[b] ?? null : simTo[b] ?? null);
+    const adjOf = (b) => { if (!who || !S || S.field) return null; const n = S.attempts?.[b] || 0, g = S.sg?.[b]; return n && g != null ? { a: g / (n + 20), n } : null; };
+    const rows = ROWS.map((b) => { const f = fieldTo(b), aj = adjOf(b); return { b, p: COLS.map((k) => P[k]?.[b] || 0), pf: COLS.map((k) => PF[k]?.[b] || 0), toF: f, aj, to: f == null ? null : aj ? f - aj.a : f }; }).filter((x) => x.p.some((v) => v >= 0.005));
     /* (update 1028) "To hole out" coloured on its own scale for each shot: a row belongs to the shot it's most likely to be
        (2nd, 3rd …), and goes from green (fewest strokes among that shot's rows) through amber to red (most) */
     const shotOf = (x) => x.p.indexOf(Math.max(...x.p));
@@ -320,15 +326,15 @@ function holeShots(I, all, meta, S, P, h) {
         el("span", { class: `ci3-to${tone(x)}`, style: toneStyle(x), title: x.to == null ? null : "Strokes to hole out from here" }, x.to == null ? "" : x.to.toFixed(2))]);
       const det = el("div", { class: "ci3-det" }, [
         ...COLS.map((k, i) => el("div", {}, [el("span", {}, `${ORD[k]} shot from ${x.b === "Holed" ? "(holed already)" : x.b}`), el("b", {}, who ? `${pc(x.p[i]) || "0%"} (field ${pc(x.pf[i]) || "0%"})` : pc(x.p[i]) || "0%")])),
-        x.to != null ? el("div", {}, [el("span", {}, `Strokes to hole out from ${x.b}${who ? ` (${last})` : ""}`), el("b", {}, x.to.toFixed(2))]) : null,
-        who && x.toF != null ? el("div", {}, [el("span", {}, `Strokes to hole out from ${x.b} (the field)`), el("b", {}, x.toF.toFixed(2))]) : null]);
+        x.toF != null ? el("div", {}, [el("span", {}, `Strokes to hole out from ${x.b}, the field ${act ? `on this hole (${actN[x.b] || 0} shots)` : "(simulated until the maps are rebuilt)"}`), el("b", {}, x.toF.toFixed(2))]) : null,
+        who && x.aj ? el("div", {}, [el("span", {}, `${last} from ${x.b} here: ${x.aj.a >= 0 ? "+" : "\u2212"}${Math.abs(x.aj.a).toFixed(2)} strokes gained a shot (${x.aj.n} shots on this course)`), el("b", {}, x.to.toFixed(2))]) : null]);
       det.hidden = true;
       row.addEventListener("click", () => { const on = det.hidden; if (open && open !== det) { open.hidden = true; open.previousSibling?.setAttribute("aria-expanded", "false"); } det.hidden = !on; row.setAttribute("aria-expanded", String(on)); open = on ? det : null; });
       list.append(row, det);
     }
     const how = who && pinfo ? ` ${who}: ${pinfo.driveN ? `${pinfo.rawDrive >= 0 ? "+" : "−"}${Math.abs(pinfo.rawDrive).toFixed(0)} yds off the tee against the field (${pinfo.driveN} drives; ${pinfo.drive >= 0 ? "+" : "−"}${Math.abs(pinfo.drive).toFixed(0)} used, pulled toward the field's for a small sample)` : "no drives on record, so the field's length"}; how close they finish and how often they hole putts from their own shots on every course with shot data (${pinfo.nApp} shots, ${pinfo.nPutt} putts), pulled toward this course's field where they have few.` : "";
     mount(box, [el("p", { class: "muted small ci5-sub" }, `Probability of where ${who || "the field"} will play each shot from.`), el("div", { class: "ci3-head ci5-head", style: gridCols }, [el("span", {}, "Distance"), ...COLS.map((k) => el("span", {}, `${ORD[k]} shot`)), el("span", {}, "To hole out")]), list,
-      info(`The hole played 2,000 times: the tee shot where the field's drives finished${who ? `, moved by ${last}'s extra length` : ""}; a par 5 goes for the green from as far as the field did, else lays up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline${Hs.green ? ` (${Math.round(Hs.green)} sq yds, measured on the map)` : ""}; putts holed as often as ${who ? "they hole" : "the field holes"} them from that length.${how} Each column: the chance that shot is played from each distance (Holed already: the hole was finished before it). No penalties or hole-outs from off the green. To hole out: the strokes it took on average to finish from that distance (that shot included); green = the fewest strokes, red = the most. Each column's bars: green = that shot's most likely distance, red = 0%. Tap a row for the numbers.`)]);
+      info(`The hole played 2,000 times: the tee shot where the field's drives finished${who ? `, moved by ${last}'s extra length` : ""}; a par 5 goes for the green from as far as the field did, else lays up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline${Hs.green ? ` (${Math.round(Hs.green)} sq yds, measured on the map)` : ""}; putts holed as often as ${who ? "they hole" : "the field holes"} them from that length.${how} Each column: the chance that shot is played from each distance (Holed already: the hole was finished before it). No penalties or hole-outs from off the green. To hole out: ${act ? "the field's actual strokes to finish the hole from that distance on this hole (that shot included; a distance with few shots here leans on the whole course's)" + (who ? `, less ${last}'s strokes gained a shot from there on this course (pulled toward 0 when they have few)` : "") : "simulated for now: press Rebuild maps (Upload Data › Strategy Maps) for the actual values"}; green = the fewest strokes, red = the most. Each column's bars: green = that shot's most likely distance, red = 0%. Tap a row for the numbers.`)]);
   };
   import("../holeSim.js").then(async (Hm) => {
     draw(Hm, null, null);

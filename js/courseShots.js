@@ -363,6 +363,7 @@ export function courseInsights(C) {
   // (update 862) Course Fit from the shots: attempts in the strokes-gained ranges (the field's, the Top 10's) so the Top 10's
   // edge can be split into more of a shot against better at it; each player's misses (off the tee: left / fairway / right;
   // the approach: on the green, or its miss side), holes played and doubles, kept small with the course for every page
+  const toAll = {}; // (update 1034) strokes to hole out from each range, as played: every hole's and the whole course's (for holes with few)
   const cF = {}, cT = {}, missP = {}, mp = (k) => missP[k] || (missP[k] = { t: [0, 0, 0], a: {}, h: 0, d: 0 });
   for (const [h, H] of C.holes) holes[h] = { par: parOf(h), field: sc5(), top: sc5(), dbl: [0, 0, 0], app: {}, fwy: {}, gir: {}, go: {}, drive: {}, ud: {}, udp: {}, drivep: {}, ps: {}, land: [], sp: {} };
   for (const [key, t, qs] of all) {
@@ -373,6 +374,8 @@ export function courseInsights(C) {
     const one = {}; trailSG({ ...t, shots: qs }, par, E, one);
     for (const q of qs) { const b = bucketOf(q, par, true); if (b) { cF[b] = (cF[b] || 0) + 1; if (isTop) cT[b] = (cT[b] || 0) + 1; } } // (update 862)
     for (const [b, v] of Object.entries(one)) { sgF[b] = (sgF[b] || 0) + v; if (isTop) sgT[b] = (sgT[b] || 0) + v; }
+    for (const q of qs) { if (q[5] == null) continue; const d0 = dOf(q), b = q[3] === 4 && d0 != null && d0 < 3 ? "<3 ft" : bucketOf(q, par, false); if (!b) continue; /* (update 1034) */
+      const o = X.to || (X.to = {}), a = o[b] || (o[b] = [0, 0]), c = toAll[b] || (toAll[b] = [0, 0]); a[0] += q[5]; a[1]++; c[0] += q[5]; c[1]++; }
     const at = (k) => qs.find((q) => q[0] === k);
     // where approaches missed the green: the first shot played from off the green within 30 yards (after a shot from
     // farther out); its side from the green's centre, along the line the approach came in on (update 494)
@@ -445,7 +448,10 @@ export function courseInsights(C) {
       try { for (const [pp, recs] of Object.entries(X.sp || {})) { const P = HP?.get(pp) || HP?.get(Number(pp)); const r = strategyOf(recs, X.par, { ...geo, pin: P?.pn ? [P.px / P.pn, P.py / P.pn] : null }); if (r) o[pp] = r; }
         const all = strategyOf(Object.values(X.sp || {}).flat(), X.par, geo); if (all) o["*"] = all; } catch (err) { console.warn("Strategy insights", err); }
       return o; };
-    out[h] = { strategy, _strat: stratLater, pinAuto, par: X.par, field: fx(X.field), top: fx(X.top), dbl: X.dbl, app: f2(X.app), fwy: f2(X.fwy), gir: f2(X.gir), go: f2(X.go), drive: f2(X.drive), drivePins: Object.fromEntries(Object.entries(X.drivep).map(([pp, o]) => [pp, f2(o)])), ud: X.ud, udPins: X.udp, pinStats, udBoards: (() => { const HB = hbOf(Number(h)) || hbOf(h), o = {}; if (HB) for (const pp of Object.keys(X.udp)) { const B = HB.boardOf(pp); if (B) o[pp] = { gx: r1(B.gx), gy: r1(B.gy), ux: r4(B.ux), uy: r4(B.uy), a0: r1(B.a0), a1: r1(B.a1), l0: r1(B.l0), l1: r1(B.l1), rx: r1(B.ref[0]), ry: r1(B.ref[1]), ...(HB.marks ? { mk: HB.marks.map((m) => [r1(m[0]), r1(m[1])]) } : {}) }; } return o; })(), widths };
+    // (update 1034) strokes to hole out from each range on this hole, as played (that shot included); a range with few shots
+    // here pulled toward the whole course's (10 shots' worth). Flat { range: mean } and { range: shots } (no nested arrays)
+    const toH = {}, toHN = {}; for (const [b, [sm, n]] of Object.entries(X.to || {})) { const c = toAll[b]; toH[b] = Math.round(((sm + (c ? (10 * c[0]) / c[1] : 0)) / (n + (c ? 10 : 0))) * 1000) / 1000; toHN[b] = n; }
+    out[h] = { toOut: toH, toOutN: toHN, strategy, _strat: stratLater, pinAuto, par: X.par, field: fx(X.field), top: fx(X.top), dbl: X.dbl, app: f2(X.app), fwy: f2(X.fwy), gir: f2(X.gir), go: f2(X.go), drive: f2(X.drive), drivePins: Object.fromEntries(Object.entries(X.drivep).map(([pp, o]) => [pp, f2(o)])), ud: X.ud, udPins: X.udp, pinStats, udBoards: (() => { const HB = hbOf(Number(h)) || hbOf(h), o = {}; if (HB) for (const pp of Object.keys(X.udp)) { const B = HB.boardOf(pp); if (B) o[pp] = { gx: r1(B.gx), gy: r1(B.gy), ux: r4(B.ux), uy: r4(B.uy), a0: r1(B.a0), a1: r1(B.a1), l0: r1(B.l0), l1: r1(B.l1), rx: r1(B.ref[0]), ry: r1(B.ref[1]), ...(HB.marks ? { mk: HB.marks.map((m) => [r1(m[0]), r1(m[1])]) } : {}) }; } return o; })(), widths };
   }
   const r4o = (o) => Object.fromEntries(Object.entries(o).map(([kk, v]) => [kk, r4(v)]));
   // (update 862) Course Fit's summary (kept on the course's own record too: small, read for every course at once)
