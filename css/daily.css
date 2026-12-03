@@ -1870,3 +1870,6 @@ html[data-theme="light"] .ci4-avg.ci4-me, html[data-theme="light"] .ci4-key-me {
 
 /* (update 1043) the race chart's toggle */
 .tr-race-seg { margin: 4px 0 6px; max-width: 285px; gap: 0.3rem; } .tr-race-seg .seg-btn { font-size: 0.64rem; min-height: 1.8rem; padding: 0 0.6rem; } /* (update 1044: 25% smaller) */
+
+/* (update 1045) the race chart's x axis ticks */
+.tr-race-svg .tr-xaxis, .tr-race-svg .tr-tick { stroke: rgba(160,160,160,0.55); stroke-width: 1; } .tr-race-svg .tr-tick-maj { stroke: rgba(200,200,200,0.85); stroke-width: 1.4; }

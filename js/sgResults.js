@@ -499,7 +499,7 @@ function raceChart(S) {
 function raceSvg(S, mode) {
   // (update 1043) the y axis is each player's score to par after every hole (lower = higher on the chart), so a hole's move shows
   // what each player made there, not only the gap to the lead
-  const { n, lines, rounds } = S.series, W = window.innerWidth < 640 ? 420 : 720, H = window.innerWidth < 640 ? 280 : 260, L = 34, Rm = 110, T = 12, Bm = 22, NS = "http://www.w3.org/2000/svg";
+  const { n, lines, rounds } = S.series, W = window.innerWidth < 640 ? 420 : 720, H = window.innerWidth < 640 ? 280 : 260, L = 34, Rm = 110, T = 12, Bm = 26, NS = "http://www.w3.org/2000/svg";
   const sv = (t, a = {}, kids = []) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); for (const c of [].concat(kids)) if (c != null) e.append(c); return e; };
   const asTp = mode !== "lead" && lines.some((l) => l.tp), val = (l) => (asTp ? l.tp : l.pts) || l.pts, all = lines.flatMap((l) => val(l).filter((v) => v != null));
   let lo = asTp ? Math.min(0, ...all) : 0, hi = asTp ? Math.max(0, ...all) : Math.min(12, Math.max(4, ...all)); if (hi - lo < 4) hi = lo + 4;
@@ -509,6 +509,9 @@ function raceSvg(S, mode) {
   for (let v = lo; v <= hi; v += step) g.push(sv("line", { x1: L, x2: W - Rm, y1: Y(v), y2: Y(v), class: "tr-grid", ...(v === 0 && asTp ? { "stroke-dasharray": "3 3" } : {}) }), sv("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", class: "tr-ax" }, axT(v)));
   /* (update 1011) point c is after hole c+1, so a round's line goes on its last hole (No. 18 = the score after the round), not one hole into the next */
   rounds.forEach((r, i) => { const x0 = X(i * 18 - 1); if (i) g.push(sv("line", { x1: x0, x2: x0, y1: T, y2: H - Bm, class: "tr-grid" })); g.push(sv("text", { x: X(i * 18 + 8.5), y: H - 6, "text-anchor": "middle", class: "tr-ax" }, `Round ${r}`)); });
+  // (update 1045) the x axis: a tick for every hole, a longer one every 9 holes (after No. 9 and No. 18)
+  { const yA = H - Bm; g.push(sv("line", { x1: X(0), x2: X(n - 1), y1: yA, y2: yA, class: "tr-xaxis" }));
+    for (let c = 0; c < n; c++) { const maj = (c + 1) % 9 === 0; g.push(sv("line", { x1: X(c), x2: X(c), y1: yA, y2: yA + (maj ? 7 : 3), class: maj ? "tr-tick tr-tick-maj" : "tr-tick" })); } }
   const labs = [];
   lines.forEach((l, i) => { const P = val(l); let d = "", pen = false; P.forEach((v, c) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${X(c).toFixed(1)} ${Y(v).toFixed(1)} `; pen = true; });
     const lastI = P.findLastIndex((v) => v != null), col = COL[i % COL.length];
