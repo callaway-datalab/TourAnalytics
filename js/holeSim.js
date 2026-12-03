@@ -134,7 +134,7 @@ export function skillOf(field, mine = null, kApp = 20, kPutt = 30) {
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
 /** Expected shots per round from each distance (ATT_B's), playing every hole n times. sim: the course's tables; sk: skillOf */
-export function simulateRound(sim, sk, n = 400, seed = 7) {
+export function simulateRound(sim, sk, n = 400, seed = 7, only = null) { /* (update 1023: only = one hole's number, else every hole) */
   const R = rng(seed), out = {}, gauss = () => { let u = 0; while (!u) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R()); };
   const add = (b) => { if (b) out[b] = (out[b] || 0) + 1 / n; };
   // the middle finish from d yards (interpolated between ranges); a radial median m is a spread of m / 1.1774 each way
@@ -142,7 +142,8 @@ export function simulateRound(sim, sk, n = 400, seed = 7) {
     const w = Math.min(1, Math.abs(d - ybMid(i)) / Math.abs(ybMid(j) - ybMid(i))); return ((1 - w) * m0 + w * sk.app[j]) / 1.1774; };
   const pick = (qs) => { const u = R() * (qs.length + 1), i = Math.floor(u); const a = qs[Math.max(0, i - 1)], b = qs[Math.min(qs.length - 1, i)]; return i <= 0 ? qs[0] * (0.85 + 0.15 * R()) : i >= qs.length ? b + (b - a) * R() : a + (b - a) * (u - i); };
   let holesN = 0;
-  for (const H of Object.values(sim.holes || {})) {
+  for (const [hk, H] of Object.entries(sim.holes || {})) {
+    if (only != null && String(hk) !== String(only)) continue;
     if (!H.par || !H.y) continue; holesN++;
     const rg = H.green ? Math.sqrt(H.green / Math.PI) : 14; // (the green as a circle its size, yards)
     for (let k = 0; k < n; k++) {

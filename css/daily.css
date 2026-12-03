@@ -1729,3 +1729,7 @@ html[data-theme="light"] .sc .sc-info-p { background: rgba(0,0,0,0.03); border-c
 /* (update 1020) Against the Top 10: each label on one line, its column as wide as the longest label */
 .ci2-vcol .ci2-vr { grid-template-columns: var(--vk, 6.5em) minmax(0, 1fr) 3.4em; }
 .ci2-vcol .ci2-vr-k { white-space: nowrap; overflow: visible; }
+/* (update 1023) the hole filter in Shots you'll face */
+.ci3-hole-l { display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; font-size: 0.9rem; }
+.ci3-hole-l > span { color: var(--muted, #8e8e93); font-weight: 600; }
+.ci3-hole { flex: 1; min-width: 0; max-width: 320px; min-height: 44px; padding: 8px 10px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line, rgba(128,128,128,.35)); background: var(--panel2, transparent); color: inherit; }
