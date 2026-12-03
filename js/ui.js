@@ -538,6 +538,15 @@ export function renderShell(root, { previewClient, currentRoute }) {
   // (update 961) the bottom bar's height, for bars that sit just above it (Start round, a round's hole bar): they were pinned to
   // the very bottom, under it, so on a phone there was no Start round button
   { const setH = () => document.documentElement.style.setProperty("--botbar-h", `${bot.offsetHeight || 0}px`); setH(); try { new ResizeObserver(setH).observe(bot); } catch { /* */ } addEventListener("resize", setH); }
+  // (update 1015) iOS 26 Safari bug: after scrolling (the address bar shrinking), after the keyboard closes, or with Reduce
+  // Motion on, a bar fixed to the bottom can be drawn partway up the screen. When scrolling stops: line the bar up with the
+  // bottom of what's on screen again (the visible area's own numbers), and have it redrawn. Elsewhere this changes nothing.
+  if (!window.__botFix) { window.__botFix = true; let tm = 0;
+    const fix = () => { const b = document.querySelector("body > .botbar"); if (!b || !b.offsetHeight) return; const vv = window.visualViewport;
+      const off = vv && vv.scale < 1.01 ? Math.round(vv.offsetTop + vv.height - window.innerHeight) : 0, dy = Math.abs(off) > 1 && Math.abs(off) < window.innerHeight * 0.8 ? off : 0;
+      b.style.transform = dy ? `translate3d(0, ${dy}px, 0)` : "translateZ(0)"; requestAnimationFrame(() => { if (!dy) b.style.transform = ""; }); };
+    const soon = () => { clearTimeout(tm); tm = setTimeout(fix, 120); };
+    addEventListener("scroll", soon, { passive: true }); addEventListener("resize", soon); window.visualViewport?.addEventListener("resize", soon); window.visualViewport?.addEventListener("scroll", soon); addEventListener("focusout", soon); }
   // (update 281) Going to another page keeps the header that's already there (no flicker): when it would come out the
   // same, only which link is lit changes, and just the page below is replaced.
   const old = root.querySelector(":scope > .shell > .rail");
