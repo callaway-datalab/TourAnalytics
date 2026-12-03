@@ -1938,3 +1938,14 @@ html[data-theme="light"] .ci4-avg.ci4-me, html[data-theme="light"] .ci4-key-me {
 @media (max-width: 520px) { .eq-topf .eq-sel, .eq-topf .eq-evsel { flex: 1 1 100%; max-width: none; } }
 @media (min-width: 521px) { .eq-topf .eq-sel { width: auto !important; } .eq-topf .eq-evsel { width: 100% !important; } }
 .eq-kinds-ph { height: 2.6rem; }
+/* (update 1058) Equipment: sortable headers, Models / Players toggle, rows that open */
+.eq-t th.eq-sort { cursor: pointer; user-select: none; } .eq-t th.eq-sort:hover, .eq-t th.eq-sort.on { color: var(--ink, #f2f2f2); }
+.eq-arr { font-size: 0.6rem; }
+.eq-tbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.eq-row td:first-child::before { content: "\203A"; display: inline-block; width: 1em; color: var(--muted, #8e8e93); transition: transform 0.15s; }
+.eq-row.on td:first-child::before { transform: rotate(90deg); }
+.eq-exp > td { padding: 4px 0 12px 14px !important; background: rgba(255,255,255,0.025); white-space: normal !important; }
+.eq-sub-t { border-left: 2px solid var(--brand, #c8a97e); padding-left: 10px; min-width: 0; } .eq-sub-t .eq-h { margin-top: 6px; }
+.eq-sub-t .tr-lb-wrap { max-width: 100%; }
+@media (max-width: 520px) { .eq-t .eq-hide-s { display: none; } .eq-tbar .eq-cview { width: 100%; } .eq-tbar .eq-cview .seg-btn { flex: 1 1 0; } .eq-exp > td { padding-left: 4px !important; } .eq-sub-t { padding-left: 6px; } }
+@media (max-width: 520px) { .eq-t td.eq-st { white-space: normal; min-width: 6.5rem; } .eq-t td.eq-st .eq-tag:not(.on) { display: block; line-height: 1.3; } }
