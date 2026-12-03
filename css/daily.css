@@ -1068,7 +1068,7 @@ tr.open .td-rk-chev { transform: rotate(90deg); }
 .fs-ul { margin: 0; padding-left: 1.1em; display: grid; gap: 5px; font-size: 0.88rem; line-height: 1.45; }
 .fs-ul b { font-weight: 650; }
 .fs-ul .pos { color: var(--pos, #30d158); font-weight: 700; } .fs-ul .neg { color: var(--neg, #ff453a); font-weight: 700; }
-.fs-me { border-left: 3px solid #64d2ff; padding-left: 10px; }
+.fs-me { } /* (update 1061) no blue line */
 .fs-note { margin: 6px 0 0; font-size: 0.74rem; color: var(--muted, #8e8e93); line-height: 1.4; }
 .cf-shots { margin: 10px 0 14px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); }
 html[data-theme="light"] .cf-shots { background: rgba(0,0,0,0.025); border-color: rgba(0,0,0,0.08); }

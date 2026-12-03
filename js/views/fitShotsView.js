@@ -41,8 +41,7 @@ export function fitShotsBlock(meta, { prof = null, mf = null, who = null, self =
           const how = mostly === "mostly better shots" ? `mostly by ${DOING[p.cat]} (${sg2(p.better)})` : mostly === "both" ? `by ${DOING[p.cat]} (${sg2(p.better)}) and from the shots they get to play (${sg2(p.more)})` : `mostly from the shots they get to play (${sg2(p.more)}), more than by ${DOING[p.cat]} (${sg2(p.better)})`;
           return el("li", {}, [el("b", {}, `${CAT_NAMES[p.cat]}: the top 10 gain ${p.gap.toFixed(2)} strokes a round on the rest of the field`), `, ${how}`]); }),
         W.faced.length ? el("li", {}, [el("b", {}, "Compared with the rest, the top 10 have: "), el("ul", { class: "fs-ul fs-sub" }, W.faced.map((x) => el("li", {}, facedWords(x))))]) : null,
-      ]),
-      el("p", { class: "fs-note" }, "Strokes a round. \u201cBetter\u201d: what they gain hitting the same shots better. \u201cThe shots they get to play\u201d: what they gain from easier shots, such as shorter approaches after longer drives, or fewer chips because they hit more greens.")]));
+      ])]));
   }
   // 2. where: a few holes or everywhere, and the blow-up holes
   if (H) {
@@ -64,8 +63,7 @@ export function fitShotsBlock(meta, { prof = null, mf = null, who = null, self =
         ...worst.map((x) => el("li", {}, [el("b", {}, `No. ${x.h}: `), el("span", { class: "neg" }, sg2(-x.cost)), x.why.length ? ` — ${x.why.join("; ")}` : ""])),
         mf.without && mf.without.cost >= 0.05 ? el("li", {}, [el("b", {}, `No. ${mf.without.h} is the hole to watch: `), `without it, ${poss} misses would ${mf.without.total >= 0 ? "gain" : "cost"} ${Math.abs(mf.without.total).toFixed(2)} strokes a round here${mf.total < 0 && mf.without.total >= 0 ? ": it's the one hole that makes this a poor fit" : ""}`]) : null,
         ...best.map((x) => el("li", {}, [el("b", {}, `No. ${x.h}: `), el("span", { class: "pos" }, sg2(-x.cost)), " — suits their misses"])),
-      ]),
-      el("p", { class: "fs-note" }, `Based on where ${self ? "you" : "they"} miss on every course with shot data (${prof.courses} course${prof.courses === 1 ? "" : "s"}; closer to an average player's when there are few). This is about which way ${self ? "you miss" : "they miss"}, not how often (that's already in ${self ? "your" : "their"} driving and approach numbers): on each hole here, what ${self ? "your" : "their"} usual misses (left or right off the tee; short, long, left or right of the green) would cost, compared with an average player's. Big numbers: ${self ? "your" : "their"} double bogeys or worse, where this course punishes them more or less than usual.`)]));
+      ])]));
   } else if (prof) kids.push(el("div", { class: "fs-blk fs-me" }, [el("h4", {}, `${self ? "Your" : possOf(who)} misses`), el("ul", { class: "fs-ul" }, missWords(prof, Who || "They").map((t) => el("li", {}, t)))]));
   if (!kids.length) return null;
   if (!compact) return el("div", { class: "fs" }, kids);
