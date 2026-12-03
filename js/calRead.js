@@ -124,7 +124,7 @@ export function playerAim(read, P) {
   if (circ && P.drive) {
     const inR = (o) => o.len >= lo && o.len <= hi, by = (o) => o.adj ?? o.avg;
     const aim = r.teeOpts.filter((o) => o.kind === "aim" && inR(o)).sort((a, b) => by(a) - by(b) || b.n - a.n)[0];
-    const bad = aim ? r.teeOpts.filter((o) => o.kind === "avoid" && inR(o) && o.avg >= aim.avg + 0.1).sort((a, b) => by(b) - by(a) || b.n - a.n)[0] : null;
+    const bad = aim ? r.teeOpts.filter((o) => o.kind === "avoid" && inR(o) && o.avg >= aim.avg + 0.1 && (!o.at || !aim.at || Math.hypot(o.at[0] - aim.at[0], o.at[1] - aim.at[1]) >= o.at[2] + aim.at[2] - 6)) /* (update 1021: a fairway avoid never on top of the aim) */.sort((a, b) => by(b) - by(a) || b.n - a.n)[0] : null;
     const range = `your driving distance, ${lo}-${hi} yds`;
     const ai = items.findIndex((it) => it.k === "tee" && (it.h === "Aim" || /^Aim for/.test(it.t)));
     if (aim) { let t = `Aim for ${aim.z} around ${aim.len} yds off the tee (${f2(aim.avg)}, ${nOnly(aim.n)}). Within ${range}`;

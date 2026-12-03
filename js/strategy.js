@@ -182,7 +182,9 @@ export function strategyOf(recs, par, geo = {}) {
     // (update 718) 10 shots or more when there are such circles (else 8); an aim ranked on its worst nudge, an avoid on its best
     const atLeast = (fits) => { const a = tee0 ? spotsOf(dpts, fits, R_SET, MIN_T) : []; return a.length ? a : tee0 ? spotsOf(dpts, fits, R_SET, MIN_N) : []; };
     const aimAll = atLeast((l) => l === "fairway").sort((a, b) => adjT(a, a.hi) - adjT(b, b.hi) || b.n - a.n);
-    const badAll = atLeast((l) => l === "rough" || l === "bunker").filter((g) => nameAt(g)).sort((a, b) => adjT(b, b.lo) - adjT(a, a.lo) || b.n - a.n);
+    // (update 1021) a place to avoid can be any lie drives finish on, the fairway too (a part of the fairway that plays
+    // badly, a blocked angle or a long club in, was never flagged)
+    const badAll = atLeast((l) => l === "rough" || l === "bunker" || l === "fairway").filter((g) => nameAt(g)).sort((a, b) => adjT(b, b.lo) - adjT(a, a.lo) || b.n - a.n);
     // (update 715) every circle kept for a player's own aim and avoid (worked out where they're viewed), with how far it is
     if (tee0 && (aimAll.length || badAll.length)) {
       const opt = (g, kind) => ({ kind, z: nameAt(g), len: ydsAt(g), n: g.n, avg: Math.round(g.avg * 1000) / 1000, adj: Math.round(adjT(g) * 1000) / 1000, left: med(g.mem.map((p) => p.d.q2[4])), at: ring(g.x, g.y, g.ry * PPY, kind === "aim" ? "good" : "bad") });
@@ -194,7 +196,8 @@ export function strategyOf(recs, par, geo = {}) {
       items.push({ k: "tee", h: "Aim", t: `Aim for ${nameAt(aimC)} around ${ydsAt(aimC)} yds off the tee ${vn(aimC.avg, aimC.n)}.`, at: [ring(aimC.x, aimC.y, aimC.ry * PPY, "good")] });
       for (const z of zones.filter((z) => !isFw(z) && z.avg <= aimC.avg - 0.05).slice(0, 1))
         items.push({ k: "tee", h: "Surprise", t: `Drives finishing in ${z.k} have scored better than the aim ${vn(z.avg, z.n)}.` });
-      const badC = badAll.find((g) => g.lo >= aimC.avg + 0.1 && inBand(g, lo25, hi75));
+      const offAim = (g) => Math.hypot(g.x - aimC.x, g.y - aimC.y) >= (g.ry + aimC.ry - 2) * PPY; // (update 1021: never on top of the aim)
+      const badC = badAll.find((g) => g.lo >= aimC.avg + 0.1 && inBand(g, lo25, hi75) && offAim(g));
       if (badC) items.push({ k: "tee", h: "Avoid", t: `Stay out of ${nameAt(badC)} around ${ydsAt(badC)} yds off the tee ${vn(badC.avg, badC.n)}.`, at: [ring(badC.x, badC.y, badC.ry * PPY, "bad")] });
     } else if (tgt) items.push({ k: "tee", h: "Aim", t: `Aim for ${tgt.k} off the tee ${vn(tgt.avg, tgt.n)}.` }); // (no circle with enough drives: the fairway third, as a whole)
   }
@@ -340,7 +343,8 @@ export function strategyOf(recs, par, geo = {}) {
     // scored well by luck. Within 6 yds of a spot's middle, if a quarter or more of all the misses (any lie) are in a
     // bunker, it can't be the best or second best miss (it can still be the worst)
     const risky = (g) => {
-      if (g.mem.filter((p) => p.edge).length >= 0.4 * g.mem.length) return true; // (update 945: mostly the fringe at the green's edge)
+      /* (update 1021) a spot mostly on the fringe at the green's edge can be the best miss again (update 945 left it out): when
+         it scores best it is the best place to miss, as the circle tool shows */
       if (lieMost(g.mem) === "bunker") return false;
       if (g.mem.filter((p) => p.r.bb).length < g.mem.length / 2) return false; // (update 635) beside a bunker is fine; in front of one isn't
       // (update 634) a third or more within 5 yds (was a quarter within 6)
