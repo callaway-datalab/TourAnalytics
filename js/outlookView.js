@@ -82,12 +82,15 @@
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       const pages = [...document.querySelectorAll(".page")];
       if (!pages.length) throw new Error("No pages");
-      const pdf = new window.jspdf.jsPDF({ orientation: "landscape", unit: "in", format: "letter", compress: true });
+      /* (update 1062) each page its own way round: a page taller than it is wide is portrait (the course report), else landscape */
+      const isPort = (pg) => pg.offsetHeight > pg.offsetWidth * 1.05;
+      const pdf = new window.jspdf.jsPDF({ orientation: isPort(pages[0]) ? "portrait" : "landscape", unit: "in", format: "letter", compress: true });
       for (let i = 0; i < pages.length; i++) {
         save.textContent = `Making the PDF… ${i + 1} of ${pages.length}`;
+        const port = isPort(pages[i]);
         const c = await window.html2canvas(pages[i], { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false, windowWidth: 1120, scrollX: 0, scrollY: -window.scrollY });
-        if (i) pdf.addPage("letter", "landscape");
-        pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 11, 8.5);
+        if (i) pdf.addPage("letter", port ? "portrait" : "landscape");
+        pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, port ? 8.5 : 11, port ? 11 : 8.5);
         c.width = 0; c.height = 0; // (the memory back)
       }
       const blob = pdf.output("blob"), name = fileName();

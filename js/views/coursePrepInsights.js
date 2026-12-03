@@ -403,4 +403,4 @@ function vsTop(H, S, name, first, openHole) {
   return [sec("HISTORICAL SG/ROUND VS TOP 10", [el("div", { class: "ci2-pair2" }, [part("Holes", all(holes, (x) => `Hole ${x.h}`, (x) => openHole(x.h))), part("Skills", all(dists, (x) => x.b))])],
     "Negative values (Red) indicate losing strokes vs average Top 10 finishers; Positive values (Green) indicate gaining strokes vs average Top 10 finishers")];
 }
-export { holeShots as __holeShots, appDist as __appDist, scores as __scores }; // (test pages only)
+export { holeShots as __holeShots, appDist as __appDist, scores as __scores, targetMix }; // (test pages only; targetMix: the course report, update 1063)
