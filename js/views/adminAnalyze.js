@@ -63,7 +63,7 @@ export async function render(main, { flash, routeId }) {
   // Stats, Focus, the rankings); Tournament Results, Course Fit, Practice, Comparisons, the bag and Scouting do without it.
   // Loaded on top of those pages' own work it ran the phone out of memory, and iPhone reloaded the page.
   const PHONE = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
-  const NO_DETAIL = new Set(["results", "fit", "practice", "compare", "bag", "scout"]);
+  const NO_DETAIL = new Set(["results", "fit", "practice", "compare", "bag", "scout", "equip"]);
   const viewNow = () => dashState.view2 || hashViewOf() || "full";
   const detailHere = () => !PHONE || !NO_DETAIL.has(viewNow());
   let liteDs = null;

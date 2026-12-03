@@ -135,7 +135,7 @@ const sectionsFor = (kind) => {
     // (update 930) Rankings (the old Leaderboards › Historical) right after Player Stats; Tournament Results moved to Leaderboards as Historical
     ...STATS_VIEWS.filter(([v]) => v === "full").map(statsItem),
     ["Rankings", "#/rankings", admin ? ["admin-analyze"] : ["leaderboards"], { notView: "results" }],
-    ...STATS_VIEWS.filter(([v]) => v !== "full" && !PLAY_VIEWS.includes(v) && !FOLLOW_VIEWS.includes(v) && (v !== "scout" || window.__taScout)).map(statsItem), /* (update 891: Scouting only with access) */ // (update 858: What's in the Bag and Practice & Goals are under Play)
+    ...STATS_VIEWS.filter(([v]) => v !== "full" && !PLAY_VIEWS.includes(v) && !FOLLOW_VIEWS.includes(v) && (v !== "scout" || window.__taScout) && (v !== "equip" || window.__taEquip)).map(statsItem), /* (update 891: Scouting only with access) */ // (update 858: What's in the Bag and Practice & Goals are under Play)
     // (update 160) no Performance Reports page
     // (update 188) Comparisons: a player's rounds side by side (Live Feed moved up to the top bar)
     // (update 817) the Player Dossier (Overview), Course Fit and Practice & Goals are tabs on Stats now
@@ -168,7 +168,7 @@ const sectionsFor = (kind) => {
 const NAV = { admin: [["#/admin/clients", "people", "User Access", ["admin-clients", "admin-datasets"]]] };
 const catNow = () => new URLSearchParams(location.hash.split("?")[1] || "").get("cat") || "performance";
 // (update 833) Stats' views, its row of pages; the one showing is ?view= in the address (Overview when there's none)
-export const STATS_VIEWS = [["full", "Player Stats"], /* (update 838: no Overview (it's on Home now); Full stats renamed) */ ["results", "Historical"] /* (update 930: was Tournament Results, now under Leaderboards) */, ["fit", "Course Edge"] /* (update 958: was Course Fit) */, ["compare", "Comparisons"], ["scout", "Scouting"] /* (update 889) */, ["bag", "What's in the Bag"], ["practice", "Practice & Goals"]]; // (update 836: no Focus; Compare is Comparisons)
+export const STATS_VIEWS = [["full", "Player Stats"], /* (update 838: no Overview (it's on Home now); Full stats renamed) */ ["results", "Historical"] /* (update 930: was Tournament Results, now under Leaderboards) */, ["fit", "Course Edge"] /* (update 958: was Course Fit) */, ["compare", "Comparisons"], ["scout", "Scouting"] /* (update 889) */, ["equip", "Equipment"] /* (update 1049) */, ["bag", "What's in the Bag"], ["practice", "Practice & Goals"]]; // (update 836: no Focus; Compare is Comparisons)
 // (update 858) What's in the Bag and Practice & Goals are listed under Play (they're still Stats' views)
 export const PLAY_VIEWS = ["bag", "practice"];
 /** (update 858) can Stats switch from the view showing to `view` in place? Only within the same header (Stats or Play), so the header and its row of pages redraw when it changes */

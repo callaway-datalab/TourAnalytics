@@ -142,6 +142,11 @@ export function detailInfo() {
  * A phone loads only the newest seasons that fit in about 3.5 MB packed (about 30 MB unpacked): every season of a big file
  * was more than it could hold, and it reloaded the page. None fits: { players: null, why: "phone" }.
  */
+/** (update 1049) the tours and seasons the detail has, for a page's own tour picker: { tours: [..], years: [..] } or null */
+export async function detailTours(datasetId) {
+  try { const snap = await getDoc(doc(db, "fieldStats", datasetId)), d = snap.exists() ? snap.data().detail : null; if (!d) return null;
+    return { tours: d.tours ? Object.keys(d.tours) : [], years: (d.years || []).map(String) }; } catch { return null; }
+}
 export async function getFieldDetail(datasetId, uploadedAt, { onProgress = null, tour = undefined, years: wantYears = null, newest = 0 } = {}) { // (update 566) years: only those seasons; newest: else only the newest n
   try {
     const snap = await getDoc(doc(db, "fieldStats", datasetId));

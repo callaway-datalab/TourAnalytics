@@ -278,6 +278,8 @@ const loadInto = (rel) => live(rel).then((v) => { done.set(rel, v || null); retu
 export const tourCodeOf = (tour) => tourCode(tour);
 export function ensureResults(code, years) { return Promise.all([...new Set(years)].map((y) => loadInto(`results/${code}-${y}.json`))); }
 export const ensureFields = () => loadInto("fields.json");
+/** (update 1049) the coming events and who's entered: { tours: { R: { tid: { name, start, end, course, players: [{ pid, name }] } } } } or null */
+export const fieldsAll = () => got("fields.json") || null;
 /** (update 915) an event's scorecards (every player's strokes on every hole of every round), saved by the live feed */
 export const loadCards = (tid) => (tid ? loadInto(`results/cards/${tid}.json`).catch(() => null) : Promise.resolve(null));
 export const ensureBios = () => loadInto("bios.json");

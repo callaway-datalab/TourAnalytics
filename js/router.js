@@ -258,6 +258,12 @@ async function render() {
     else if (pv) window.__taScout = false;
     else if (window.__taScoutFor !== state.user?.uid) { window.__taScoutFor = state.user?.uid;
       window.__taScout = state.profile?.inviteCode ? await import("./store.js").then((m) => m.myScoutAccess(state.profile.inviteCode)).catch(() => false) : false; } }
+  // (update 1049) Equipment: the same, with its own tick on User Access
+  { const pv = !!(previewClient || getPreviewTeam());
+    if (state.isAdmin && !pv) window.__taEquip = true;
+    else if (pv) window.__taEquip = false;
+    else if (window.__taEquipFor !== state.user?.uid) { window.__taEquipFor = state.user?.uid;
+      window.__taEquip = state.profile?.inviteCode ? await import("./store.js").then((m) => m.myEquipAccess(state.profile.inviteCode)).catch(() => false) : false; } }
   // (update 522) Course Prep is open to everyone too
   if (routeId === "team") {
     const keys = teamKeys();

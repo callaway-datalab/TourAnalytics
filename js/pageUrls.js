@@ -8,7 +8,7 @@
 // Nothing here throws: an address it doesn't know is passed through as it is.
 
 // Stats' views and their addresses
-export const VIEW_PATHS = { full: "player-stats", fit: "course-edge", compare: "comparisons", scout: "scouting", bag: "whats-in-the-bag", practice: "practice-goals", results: "historical" };
+export const VIEW_PATHS = { full: "player-stats", fit: "course-edge", compare: "comparisons", scout: "scouting", equip: "equipment", bag: "whats-in-the-bag", practice: "practice-goals", results: "historical" };
 const PATH_VIEWS = Object.fromEntries(Object.entries(VIEW_PATHS).map(([v, p]) => [p, v]));
 const STATS_BASES = ["/admin/player-stats", "/dashboard", "/player-stats"];
 const RANK_BASES = ["/admin/analyze", "/leaderboards"];
