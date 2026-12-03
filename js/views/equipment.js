@@ -98,7 +98,7 @@ export function equipTab(box, me = null) {
   const fbox = el("div", { class: "eq-filters eq-topf" });
   const load = async () => { mount(body, el("p", { class: "muted ta-loading" }, "Reading every player’s equipment…")); D = await loadData(ST.tour); if (!root.isConnected) return; drawHead(); draw(); };
   const draw = () => { if (!D) return; if (!D.why) drawFilters(); if (D.why) { mount(body, el("div", { class: "panel eq-panel" }, el("p", { class: "muted" }, D.why))); return; }
-    try { mount(body, [playerPanel(), ST.page === "changes" ? changesPage() : ST.page === "entry" ? entryPage() : countPage()]); } catch (e) { console.error(e); mount(body, el("p", { class: "muted" }, `This couldn’t be drawn (${e?.message || e}).`)); } };
+    try { mount(body, ST.page === "changes" ? changesPage() : ST.page === "entry" ? entryPage() : [playerPanel(), countPage()]); /* (1054) the player's products on Product Count only */ } catch (e) { console.error(e); mount(body, el("p", { class: "muted" }, `This couldn’t be drawn (${e?.message || e}).`)); } };
   const meP = () => (me ? D?.players?.get(me.key) || D?.byName?.get(nk(me.label || String(me.key || "").replace(/^c_/, ""))) || null : null);
   const isMe = (P) => P && meP() === P;
   const sel = () => meP(); /* (1052) the site's player (top right) only */
