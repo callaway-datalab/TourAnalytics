@@ -81,6 +81,9 @@ export async function render(main, { flash, routeId }) {
   // the player search + portal link: placed by the dashboard under its pills (above the dropdowns);
   // when there's no dashboard (nothing to show yet) it sits here
   const pickerSlot = el("div", { class: "analyze-picker" }, [pickerBox]); // (no portal link: that's on Player Access)
+  // (update 1059) Equipment: no player search (it uses the main menu bar's player)
+  const pickerShow = () => { pickerSlot.style.display = viewNow() === "equip" ? "none" : ""; };
+  pickerShow(); { const here1 = internalHash().split("?")[0]; const onPV = () => { if (internalHash().split("?")[0] !== here1 && !pickerSlot.isConnected) { removeEventListener("ta-stats-view", onPV); return; } pickerShow(); setTimeout(pickerShow, 0); }; addEventListener("ta-stats-view", onPV); }
   // the Stats / Performance Reports / WITB / … row goes under the player search (it travels with it)
   const undoTop = relocateSectionNav(main, pickerSlot);
   const pickerHome = el("div", { class: "picker-home" }, pickerSlot);

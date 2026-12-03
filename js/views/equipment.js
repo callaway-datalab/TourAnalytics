@@ -8,6 +8,7 @@
 // the admin, and anyone with Equipment ticked on User Access.
 import { el, mount } from "../ui.js";
 import { gearInfo, statDef, fmtStat } from "../sg.js";
+import { currentPlayer, onCurrent } from "../current.js";
 
 const KINDS = [["Driver", "Driver"], ["Fairway Wood", "Fairway"], ["Hybrid", "Hybrid"], ["Non-Driver", "Non-Driver"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putter"], ["Ball", "Ball"]];
 const PAGES = [["count", "Product Count"], ["changes", "Product Changes"], ["entry", "Entry List"]];
@@ -80,6 +81,10 @@ const prodTxt = (v) => `${brandOf(v)} ${modelOf(v) === brandOf(v) ? "" : modelOf
 // ---- the page ----
 export function equipTab(box, me = null) {
   const root = el("div", { class: "eq" }); mount(box, root);
+  // (1059) the player is the main menu bar's only (Stats' own player search is hidden here); none: no player card
+  me = currentPlayer() || null;
+  const unCur = onCurrent((p) => { if (!root.isConnected) { unCur(); return; } me = p || null; draw(); });
+  for (const x of document.querySelectorAll(".analyze-picker")) x.style.display = "none"; /* (Stats shows it again on its other views) */
   const head = el("div", { class: "eq-head" }), body = el("div", { class: "eq-body" }, el("p", { class: "muted ta-loading" }, "Reading every player’s equipment…"));
   mount(root, [head, body]);
   let D = null;
