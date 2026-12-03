@@ -1831,3 +1831,16 @@ html[data-theme="light"] .ci5-cell i { background: rgba(25, 132, 43, 0.35); }
 .ci3-hs { --hs-k: 8.5em; --hs-to: 5.4em; }
 @media (max-width: 640px) { .ci3-hs { --hs-k: 6.2em; --hs-to: 3.4em; } .ci5-cell b { font-size: 0.74rem; } .ci5-row .ci3-k { font-size: 0.76rem; white-space: normal; line-height: 1.15; } }
 .ci3-to:empty { background: none; }
+/* (update 1028) Scores to beat: one row, the cards share it; the finish small on top, the score large, a round under it */
+.ci2-scores.ci6-scores { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)) !important; gap: 10px; }
+.ci6-score { align-items: center; text-align: center; gap: 2px !important; padding: 12px 8px !important; min-width: 0; }
+.ci6-l { font-size: 0.72rem !important; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted, #a1a1a6) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ci2 .ci6-score .ci6-v { font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.05; font-weight: 800; }
+.ci6-s { font-size: 0.74rem; color: var(--muted, #8e8e93); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .ci2-scores.ci6-scores { gap: 6px; } .ci6-score { padding: 9px 4px !important; } .ci6-l { font-size: 0.6rem !important; letter-spacing: 0.04em; } .ci2 .ci6-score .ci6-v { font-size: 1.5rem; } .ci6-s { font-size: 0.64rem; } }
+/* the approach chart's distances on one line */
+.ci4-x span { white-space: nowrap; font-size: 0.7rem; }
+@media (max-width: 640px) { .ci4-x { padding-top: 2px; height: 2.6rem; } .ci4-x span { font-size: 0.6rem; letter-spacing: 0; display: block; transform: translateX(-30%) rotate(-40deg); transform-origin: 100% 0; text-align: right; justify-self: end; } } /* (a phone: the distances slanted, each on one line) */
+html[data-theme="light"] .ci3-to { --to-l: 32%; }
+/* SG/round vs the Top 10 inside the player's section */
+.ci2-one > .ci2-sec { margin: 12px 0 0 !important; border-top: 1px solid color-mix(in srgb, var(--line, #3a3a3c) 70%, transparent) !important; }

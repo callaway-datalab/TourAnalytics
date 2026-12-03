@@ -80,10 +80,10 @@ export async function drawInsights(ctx, course) {
     // the page, with the player's file (pd) and their aim (prof) when they've loaded; note: a line above it
     const paint = (prof, pd, note) => {
       // (update 849) Course History is on this page now: the player's own rounds here (their finishes, each part of the game, against the field here)
-      const histSec = me && pd ? el("section", { class: "panel ci2-hist ci2-one" }, /* (update 1025: one section: their edge, past results, then the strokes gained) */ [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd, undefined, null, undefined, fitSec))]) : null; /* (update 1024: their Edge Here inside this section) */
       let vt = []; try { vt = vsTop(H, S, name, first, openHole); } catch (err) { vt = [safe("Against the Top 10", () => { throw err; })]; }
-      mount(body, [note, safe("Scores", () => scores(I)), safe("Approach distribution", () => appDist(I, meta, data, all)), holesSec, /* (update 1025: the expected shots are inside Hole by Hole now, one hole at a time) */ histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...vt].filter(Boolean));
-      if (histSec && pd?.ds && !PHONE_951) import("../fieldStore.js").then((m) => m.getFieldDetail(pd.ds.id, pd.ds.uploadedAt?.toMillis?.() ?? 0)).then((rr) => { if (tok !== drawTok || !rr?.players?.length || !histSec.isConnected) return; const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, historyBody(course, me, pd, ui, rr.players, redo, fitSec)]); redo(); }).catch(() => {});
+      const histSec = me && pd ? el("section", { class: "panel ci2-hist ci2-one" }, /* (update 1025: one section: their edge, past results, then the strokes gained) */ [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd, undefined, null, undefined, fitSec)), ...vt]) : null; /* (update 1028: their SG vs the Top 10 at the end of this section) */ /* (update 1024: their Edge Here inside this section) */
+      mount(body, [note, safe("Scores", () => scores(I)), safe("Approach distribution", () => appDist(I, meta, data, all)), holesSec, /* (update 1025: the expected shots are inside Hole by Hole now, one hole at a time) */ histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...(histSec ? [] : vt)].filter(Boolean));
+      if (histSec && pd?.ds && !PHONE_951) import("../fieldStore.js").then((m) => m.getFieldDetail(pd.ds.id, pd.ds.uploadedAt?.toMillis?.() ?? 0)).then((rr) => { if (tok !== drawTok || !rr?.players?.length || !histSec.isConnected) return; const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, historyBody(course, me, pd, ui, rr.players, redo, fitSec), ...vt]); redo(); }).catch(() => {});
     };
     paint(null, null, me ? el("p", { class: "muted small ta-loading" }, `Loading ${me.label}\u2019s stats\u2026`) : null);
     if (!me) return;
@@ -145,7 +145,9 @@ function scores(I) {
   const ev = I.events, av = (k) => { const v = ev.map((e) => e[k]).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
   const cards = [["Make the cut", av("cut"), "cut"], ["Top 25", av("top25"), "t25"], ["Top 10", av("top10"), "t10"], ["Win", av("win"), "win"]].filter(([, v]) => v != null);
   if (!cards.length) return null;
-  return sec("SCORES TO BEAT", [el("div", { class: "ci2-scores" }, cards.map(([l, v, c]) => el("div", { class: `ci2-score ${c}` }, [el("span", {}, l), el("strong", {}, toPar(v))])))],
+  // (update 1028) one row, each card a share of it: the finish, the score to par for the week (large), and what that is a round
+  const pr = (v) => { const x = v / 4; return Math.abs(x) < 0.05 ? "E" : `${x > 0 ? "+" : "\u2212"}${Math.abs(x).toFixed(1)}`; };
+  return sec("SCORES TO BEAT", [el("div", { class: "ci2-scores ci6-scores", style: `--n:${cards.length}` }, cards.map(([l, v, c]) => el("div", { class: `ci2-score ci6-score ${c}` }, [el("span", { class: "ci6-l" }, l), el("strong", { class: "ci6-v" }, toPar(v)), el("small", { class: "ci6-s" }, `${pr(v)} a round`)])))],
     `For the week, to par: the average of ${ev.length} ${ev.length === 1 ? "event" : "events"} here (${ev.map((e) => e.y).join(", ")}).`);
 }
 
@@ -299,15 +301,19 @@ function holeShots(I, all, meta, S, P, h) {
     const fR0 = Hm.simulateRound(sim, Hm.skillOf(sim), 2000, 7, h), mR0 = who ? Hm.simulateRound(sim, Hm.skillOf(sim, pinfo), 2000, 7, h) : null;
     const use = mR0 || fR0, P = use.byShot || {}, PF = fR0.byShot || {}, outE = use.toOut || {}, outF = fR0.toOut || {}, last = who ? who.split(" ").at(-1) : null;
     const rows = ROWS.map((b) => ({ b, p: COLS.map((k) => P[k]?.[b] || 0), pf: COLS.map((k) => PF[k]?.[b] || 0), to: outE[b] ?? null, toF: outF[b] ?? null })).filter((x) => x.p.some((v) => v >= 0.005));
-    const tone = (x) => { const g = rows.filter((y) => y.to != null && /ft/.test(y.b) === /ft/.test(x.b)).map((y) => y.to), lo = Math.min(...g), hi = Math.max(...g);
-      return x.to == null || hi - lo < 0.01 ? "" : (x.to - lo) / (hi - lo) <= 0.34 ? " good" : (x.to - lo) / (hi - lo) >= 0.67 ? " bad" : " mid"; };
+    /* (update 1028) "To hole out" coloured on its own scale for each shot: a row belongs to the shot it's most likely to be
+       (2nd, 3rd …), and goes from green (fewest strokes among that shot's rows) through amber to red (most) */
+    const shotOf = (x) => x.p.indexOf(Math.max(...x.p));
+    const tone = () => "", toneStyle = (x) => { if (x.to == null) return null; const g = rows.filter((y) => y.to != null && shotOf(y) === shotOf(x)).map((y) => y.to), lo = Math.min(...g), hi = Math.max(...g);
+      const t = hi - lo < 0.01 ? 0 : (x.to - lo) / (hi - lo), hue = Math.round(135 - 133 * t);
+      return `color:hsl(${hue} 80% var(--to-l, 58%));background:hsl(${hue} 75% 45% / 0.2)`; };
     const gridCols = `grid-template-columns: var(--hs-k, 7.5em) repeat(${COLS.length}, minmax(0, 1fr)) var(--hs-to, 5.4em)`;
     const list = el("div", { class: "ci3-rows" }); let open = null;
     for (const x of rows) {
       const row = el("button", { type: "button", class: `ci3-row ci5-row${x.b === "Holed" ? " ci5-holed" : ""}`, style: gridCols, "aria-expanded": "false" }, [
         el("span", { class: "ci3-k" }, x.b === "Holed" ? "Holed already" : x.b === "<3 ft" ? "<3 ft (tap-in)" : x.b),
         ...x.p.map((v) => el("span", { class: "ci5-cell", title: `${pc(v) || "0%"}` }, [el("i", { style: `width:${Math.min(100, v * 100).toFixed(1)}%` }), el("b", {}, pc(v))])),
-        el("span", { class: `ci3-to${tone(x)}`, title: "Strokes to hole out from here" }, x.to == null ? "" : x.to.toFixed(2))]);
+        el("span", { class: `ci3-to${tone(x)}`, style: toneStyle(x), title: x.to == null ? null : `Strokes to hole out from here (coloured against the other ${ORD[COLS[shotOf(x)]]}-shot distances)` }, x.to == null ? "" : x.to.toFixed(2))]);
       const det = el("div", { class: "ci3-det" }, [
         ...COLS.map((k, i) => el("div", {}, [el("span", {}, `${ORD[k]} shot from ${x.b === "Holed" ? "(holed already)" : x.b}`), el("b", {}, who ? `${pc(x.p[i]) || "0%"} (field ${pc(x.pf[i]) || "0%"})` : pc(x.p[i]) || "0%")])),
         x.to != null ? el("div", {}, [el("span", {}, `Strokes to hole out from ${x.b}${who ? ` (${last})` : ""}`), el("b", {}, x.to.toFixed(2))]) : null,
@@ -318,7 +324,7 @@ function holeShots(I, all, meta, S, P, h) {
     }
     const how = who && pinfo ? ` ${who}: ${pinfo.driveN ? `${pinfo.rawDrive >= 0 ? "+" : "−"}${Math.abs(pinfo.rawDrive).toFixed(0)} yds off the tee against the field (${pinfo.driveN} drives; ${pinfo.drive >= 0 ? "+" : "−"}${Math.abs(pinfo.drive).toFixed(0)} used, pulled toward the field's for a small sample)` : "no drives on record, so the field's length"}; how close they finish and how often they hole putts from their own shots on every course with shot data (${pinfo.nApp} shots, ${pinfo.nPutt} putts), pulled toward this course's field where they have few.` : "";
     mount(box, [el("p", { class: "muted small ci5-sub" }, `Where ${who || "the field"} plays each shot from, as a chance (each column adds to 100%).`), el("div", { class: "ci3-head ci5-head", style: gridCols }, [el("span", {}, "Distance"), ...COLS.map((k) => el("span", {}, `${ORD[k]} shot`)), el("span", {}, "To hole out")]), list,
-      info(`The hole played 2,000 times: the tee shot where the field's drives finished${who ? `, moved by ${last}'s extra length` : ""}; a par 5 goes for the green from as far as the field did, else lays up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline${Hs.green ? ` (${Math.round(Hs.green)} sq yds, measured on the map)` : ""}; putts holed as often as ${who ? "they hole" : "the field holes"} them from that length.${how} Each column: the chance that shot is played from each distance (Holed already: the hole was finished before it). No penalties or hole-outs from off the green. To hole out: the strokes it took on average to finish from that distance (that shot included); green = the fewest among the yardages (or the putts), red = the most. Tap a row for the numbers.`)]);
+      info(`The hole played 2,000 times: the tee shot where the field's drives finished${who ? `, moved by ${last}'s extra length` : ""}; a par 5 goes for the green from as far as the field did, else lays up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline${Hs.green ? ` (${Math.round(Hs.green)} sq yds, measured on the map)` : ""}; putts holed as often as ${who ? "they hole" : "the field holes"} them from that length.${how} Each column: the chance that shot is played from each distance (Holed already: the hole was finished before it). No penalties or hole-outs from off the green. To hole out: the strokes it took on average to finish from that distance (that shot included); coloured separately for each shot: each distance goes with the shot it's most likely to be, then green = the fewest strokes among that shot's distances, red = the most. Tap a row for the numbers.`)]);
   };
   import("../holeSim.js").then(async (Hm) => {
     draw(Hm, null, null);
@@ -354,8 +360,8 @@ function appDist(I, meta, data, all = []) {
       avg ? el("s", { class: "ci4-avg", style: `bottom:${((avg[i] / yMax) * 100).toFixed(1)}%` }) : null]);
       const show = () => { read.textContent = `${k}: ${v[i].toFixed(1)}% of approach shots${aTxt(i)}.`; };
       b.addEventListener("click", show); b.addEventListener("mouseenter", show); return b; }))]);
-  const xs = el("div", { class: "ci4-x" }, R.map((k) => { const [a, b] = k.replace(" yds", "").split("-"); return el("span", {}, b ? [a, el("br"), `–${b}`] : [a]); })); /* (two lines, so they fit on a phone) */
-  return sec("EXPECTED APPROACH DISTRIBUTION", [el("p", { class: "muted small" }, `Following optimal tee shots (Cal’s Aim), over ${M.nH} hole${M.nH === 1 ? "" : "s"}. Share of approach shots from each distance (yds); adds to 100%.`),
+  const xs = el("div", { class: "ci4-x" }, R.map((k) => { const [a, b] = k.replace(" yds", "").split("-"); return el("span", {}, b ? `${a}\u2013${b}` : a); })); /* (update 1028: one line) */
+  return sec("OPTIMAL APPROACH DISTRIBUTION", [el("p", { class: "muted small" }, `Following optimal tee shots (Cal’s Aim), over ${M.nH} hole${M.nH === 1 ? "" : "s"}. Share of approach shots from each distance (yds); adds to 100%.`),
     el("div", { class: "ci4-chart" }, [el("div", { class: "ci4-ylab" }, "Share of approach shots"), plot, xs, el("div", { class: "ci4-xlab" }, "Distance to the pin (yds)")]),
     el("div", { class: "ci4-key" }, [el("span", {}, [el("i", { class: "ci4-key-bar" }), "This course, off Cal\u2019s Aim"]), avg ? el("span", {}, [el("i", { class: "ci4-key-avg" }), `Average course on tour (${tc.length} courses, the field\u2019s actual shots)`]) : null]), read],
     `From the middle of Cal's Aim circle to the pin on the map, every pin on a hole shared equally. Par 3s from the tee; a par 5 goes for the green from the Aim when the field went for it from that far, else lays up where the field laid up.${M.noAim ? ` ${M.noAim} par-4/5 pin${M.noAim === 1 ? "" : "s"} with no Aim yet use where the field's drives finished.` : ""}`, "ci4-sec");
@@ -378,7 +384,7 @@ function vsTop(H, S, name, first, openHole) {
   // (update 1020) the labels' column as wide as the longest label in it, so none wraps
   const part = (title, rows) => { if (!rows.length) return null; const n = Math.max(4, ...rows.map((r) => (r.querySelector(".ci2-vr-k")?.textContent || "").length));
     return el("div", { class: "ci2-vcol", style: `--vk:${n + 1}ch` }, [el("h3", { class: "ci2-sub" }, title), ...rows]); };
-  return [sec("SG/ROUND VS TOP 10", [el("div", { class: "ci2-pair2" }, [part("Holes", all(holes, (x) => `Hole ${x.h}`, (x) => openHole(x.h))), part("Skills", all(dists, (x) => x.b))])],
+  return [sec("HISTORICAL SG/ROUND VS TOP 10", [el("div", { class: "ci2-pair2" }, [part("Holes", all(holes, (x) => `Hole ${x.h}`, (x) => openHole(x.h))), part("Skills", all(dists, (x) => x.b))])],
     "Negative values (Red) indicate losing strokes vs average Top 10 finishers; Positive values (Green) indicate gaining strokes vs average Top 10 finishers")];
 }
-export { holeShots as __holeShots, appDist as __appDist }; // (test pages only)
+export { holeShots as __holeShots, appDist as __appDist, scores as __scores }; // (test pages only)
