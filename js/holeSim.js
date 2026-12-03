@@ -136,7 +136,8 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>
 /** Expected shots per round from each distance (ATT_B's), playing every hole n times. sim: the course's tables; sk: skillOf */
 export function simulateRound(sim, sk, n = 400, seed = 7, only = null) { /* (update 1023: only = one hole's number, else every hole) */
   const R = rng(seed), out = {}, gauss = () => { let u = 0; while (!u) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R()); };
-  const add = (b) => { if (b) out[b] = (out[b] || 0) + 1 / n; };
+  const toS = {}, toN = {}; let seq = []; /* (update 1024) every stroke of the hole in order (null: one not in a range), for strokes to hole out from each range */
+  const add = (b) => { seq.push(b || null); if (b) out[b] = (out[b] || 0) + 1 / n; };
   // the middle finish from d yards (interpolated between ranges); a radial median m is a spread of m / 1.1774 each way
   const spread = (d) => { const i = YB.findIndex(([a, b]) => d >= a && d < b), m0 = sk.app[i]; const j = d < ybMid(i) ? i - 1 : i + 1; if (j < 0 || j >= YB.length) return m0 / 1.1774;
     const w = Math.min(1, Math.abs(d - ybMid(i)) / Math.abs(ybMid(j) - ybMid(i))); return ((1 - w) * m0 + w * sk.app[j]) / 1.1774; };
@@ -147,6 +148,8 @@ export function simulateRound(sim, sk, n = 400, seed = 7, only = null) { /* (upd
     if (!H.par || !H.y) continue; holesN++;
     const rg = H.green ? Math.sqrt(H.green / Math.PI) : 14; // (the green as a circle its size, yards)
     for (let k = 0; k < n; k++) {
+      if (seq.length) { seq.forEach((b, i) => { if (b) { toS[b] = (toS[b] || 0) + seq.length - i; toN[b] = (toN[b] || 0) + 1; } }); }
+      seq = [];
       // the pin: anywhere in the middle 60% of the green
       const pr = 0.6 * rg * Math.sqrt(R()), pa = 2 * Math.PI * R(), px = pr * Math.cos(pa), py = pr * Math.sin(pa);
       let d; // yards from the pin, off the green
@@ -164,10 +167,12 @@ export function simulateRound(sim, sk, n = 400, seed = 7, only = null) { /* (upd
       }
       // putts
       for (let s = 0; s < 8 && ft != null; s++) {
-        add(PUTT_OUT(ft)); const P = sk.putt[fbIx(ft)];
+        add(PUTT_OUT(ft)); const P = sk.putt[fbIx(ft)]; /* (a putt under 3 ft goes in seq as null, so it still counts as a stroke) */
         if (R() < P.p) ft = null; else ft = Math.max(0.5, (P.leave / 1.1774) * Math.sqrt(-2 * Math.log(1 - R() * 0.999))); // (the miss's leave: as spread as the field's)
       }
     }
   }
-  return { per: out, holes: holesN };
+  if (seq.length) seq.forEach((b, i) => { if (b) { toS[b] = (toS[b] || 0) + seq.length - i; toN[b] = (toN[b] || 0) + 1; } });
+  const toOut = Object.fromEntries(Object.keys(toS).map((b) => [b, toS[b] / toN[b]]));
+  return { per: out, holes: holesN, toOut, toN };
 }

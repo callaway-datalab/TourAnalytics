@@ -263,16 +263,16 @@ export async function drawHistory(ctx, course) {
   show();
 }
 
-export function historyBody(course, who, { rounds, field, ds }, ui = { open: new Set() }, detail = null, redraw = () => {}) {
-  if (!ds && !rounds.length) return el("section", { class: "panel" }, el("p", { class: "empty" }, `No stats file or entered rounds for ${who.label} yet.`)); // (update 511: entered rounds count)
+export function historyBody(course, who, { rounds, field, ds }, ui = { open: new Set() }, detail = null, redraw = () => {}, extra = null) { /* (update 1024) extra: a section shown under the first card (the Edge Here) */
+  if (!ds && !rounds.length) return el("div", {}, [el("section", { class: "panel" }, el("p", { class: "empty" }, `No stats file or entered rounds for ${who.label} yet.`)), extra]); // (update 511: entered rounds count)
   const anyCourse = rounds.some((rd) => rd.course);
   const here = rounds.filter((rd) => sameCourse(rd.course, course.name));
   if (!here.length) {
     const names = [...new Set(rounds.map((rd) => rd.course).filter(Boolean))].sort();
-    return el("section", { class: "panel" }, [
+    return el("div", {}, [el("section", { class: "panel" }, [
       el("p", { class: "empty" }, anyCourse ? `No rounds for ${who.label} at ${course.name} in the stats.` : "The stats file doesn’t have a Course column yet. Add one and re-upload it, and each player’s history at a course shows up here."),
       anyCourse && names.length ? el("p", { class: "muted small" }, `Courses in ${who.label}’s stats: ${names.slice(0, 12).join(", ")}${names.length > 12 ? `, and ${names.length - 12} more` : ""}.`) : null,
-    ]);
+    ]), extra]);
   }
   // (update 511) against elsewhere: their rounds at every other course (not every round, this one's too)
   const elsewhere = rounds.filter((rd) => !sameCourse(rd.course, course.name));
@@ -337,7 +337,14 @@ export function historyBody(course, who, { rounds, field, ds }, ui = { open: new
         rank && ranked.length > 1 ? tile("Rank here", `${rank} of ${ranked.length}`, "", "players with 2+ rounds here") : null,
         sc != null ? tile("Scoring avg here", sc.toFixed(2), scAll != null ? (sc < scAll ? "pos" : sc > scAll ? "neg" : "") : "", scAll != null ? `${scAll.toFixed(2)} elsewhere` : "") : null,
       ].filter(Boolean)),
+  /* (update 1024) the tournaments here in this card */
+      el("div", { class: "ch-tourn" }, [el("h3", { class: "ch-sub" }, "Tournaments here"), el("div", { class: "table-scroll" }, el("table", { class: "plain ch-t" }, [
+      el("thead", {}, el("tr", {}, [el("th", {}, "Date"), el("th", {}, "Tournament"), el("th", { class: "num" }, "Rds"), el("th", { class: "num" }, "SG / round"), el("th", { class: "num" }, "Finish")])),
+      el("tbody", {}, [...events.values()].sort((a, b) => String(b.end).localeCompare(String(a.end))).map((e) => { const v = perRound(e.rs); return el("tr", {}, [el("td", {}, dateTxt(e.end)), el("td", {}, e.event), el("td", { class: "num" }, String(e.rs.length)), el("td", { class: `num ${sgCls(v)}` }, fmtSG(v)), el("td", { class: "num" }, finish(e) || "—")]); })),
+    ])),
+    ])
     ]),
+    extra,
     el("section", { class: "panel" }, [el("h2", {}, "By category"), el("p", { class: "muted small" }, "Tap a category for its distances. Avg Winner: strokes gained per round by the winner of each tournament here, averaged. Diff from Winner: here less the winner\u2019s."), el("div", { class: "table-scroll" }, el("table", { class: "plain ch-t" }, [
       el("thead", {}, el("tr", {}, [el("th", {}, "Category"), el("th", { class: "num" }, "Here"), el("th", { class: "num" }, "Elsewhere"), el("th", { class: "num" }, "Diff"), el("th", { class: "num" }, "Avg Winner"), el("th", { class: "num" }, "Diff from Winner")])), // (update 506)
       el("tbody", {}, [[null, "Total"], ...CATEGORIES].flatMap(([k, l]) => {
@@ -355,11 +362,6 @@ export function historyBody(course, who, { rounds, field, ds }, ui = { open: new
             el("td", { class: `num ch-fill ${wd == null || hd == null ? "" : sgCls(hd - wd)}` }, wd == null || hd == null ? (detail ? "\u2014" : "\u2026") : fmtSG(hd - wd))]); })];
       })),
     ]))]),
-    el("section", { class: "panel" }, [el("h2", {}, "Tournaments here"), el("div", { class: "table-scroll" }, el("table", { class: "plain ch-t" }, [
-      el("thead", {}, el("tr", {}, [el("th", {}, "Date"), el("th", {}, "Tournament"), el("th", { class: "num" }, "Rds"), el("th", { class: "num" }, "SG / round"), el("th", { class: "num" }, "Finish")])),
-      el("tbody", {}, [...events.values()].sort((a, b) => String(b.end).localeCompare(String(a.end))).map((e) => { const v = perRound(e.rs); return el("tr", {}, [el("td", {}, dateTxt(e.end)), el("td", {}, e.event), el("td", { class: "num" }, String(e.rs.length)), el("td", { class: `num ${sgCls(v)}` }, fmtSG(v)), el("td", { class: "num" }, finish(e) || "—")]); })),
-    ])),
-    ]),
     // (update 511) the shots they're better and worse at here, against elsewhere (per round)
     el("section", { class: "panel" }, [el("h2", {}, "Here against elsewhere, by shot"), el("p", { class: "muted small" }, "Strokes gained per round from each kind of shot (4 or more here), here against their rounds at other courses."),
       el("div", { class: "ch-two" }, [shotTable("Better here", gains), shotTable("Worse here", losses)])]),

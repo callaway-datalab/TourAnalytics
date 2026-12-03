@@ -1733,3 +1733,36 @@ html[data-theme="light"] .sc .sc-info-p { background: rgba(0,0,0,0.03); border-c
 .ci3-hole-l { display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; font-size: 0.9rem; }
 .ci3-hole-l > span { color: var(--muted, #8e8e93); font-weight: 600; }
 .ci3-hole { flex: 1; min-width: 0; max-width: 320px; min-height: 44px; padding: 8px 10px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line, rgba(128,128,128,.35)); background: var(--panel2, transparent); color: inherit; }
+/* (update 1024) Course Insights, tightened: less space between and inside cards, notes folded behind a tap */
+.ci2 > section + section, .ci2 > * + section, .ci2-hist section + section, .ci2-hist > * + * { margin-top: 12px; }
+.ci2-hist { margin: 12px 0 0; }
+.ci2 .panel, .ci2-hist .panel { padding: 14px 16px; }
+.ci2 .ci2-h, .ci2-hist .ci2-h { margin: 0 0 8px; }
+.ci2 .ci2-score { padding: 8px 10px; border-radius: 12px; }
+.ci2 .ci2-score strong { font-size: 1.4rem; }
+.ci2 p.muted.small { margin: 4px 0 8px; }
+.ci2-hist .pr-tiles { gap: 6px; } .ci2-hist .pr-tile { padding: 8px 10px; border-radius: 12px; }
+.ci2-info { margin: 8px 0 0; font-size: 0.82rem; }
+.ci2-info > summary { cursor: pointer; color: var(--muted, #8e8e93); list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-weight: 600; }
+.ci2-info > summary::-webkit-details-marker { display: none; }
+.ci2-info > summary::before { content: "i"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 11px/1 Georgia, serif; font-style: italic; }
+.ci2-info[open] > summary { color: inherit; }
+.ci2-info > p { margin: 2px 0 0 !important; line-height: 1.45; }
+/* the tournaments here, inside the player's first card */
+.ch-tourn { margin-top: 12px; }
+.ch-tourn > .ch-sub { margin: 0 0 4px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted, #8e8e93); text-align: left; text-decoration: none; }
+/* Shots you'll face: a fourth column, strokes to hole out (green the fewest in its group, red the most) */
+.ci3-faced .ci3-head, .ci3-row.ci3-row4 { grid-template-columns: 7em minmax(0, 1fr) 3.4em 4.4em; }
+.ci3-faced .ci3-head span:last-child { text-align: right; white-space: normal; line-height: 1.2; }
+.ci3-to { justify-self: end; min-width: 3.4em; padding: 2px 6px; border-radius: 6px; text-align: center; font-weight: 700; font-size: 0.85rem; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--line, #3a3a3c) 40%, transparent); }
+.ci3-to.good { background: rgba(48, 209, 88, 0.2); color: #30d158; } .ci3-to.mid { background: rgba(255, 214, 10, 0.16); color: #e0b800; } .ci3-to.bad { background: rgba(255, 69, 58, 0.18); color: #ff453a; }
+html[data-theme="light"] .ci3-to.good { color: #19842b; } html[data-theme="light"] .ci3-to.mid { color: #8a6d00; } html[data-theme="light"] .ci3-to.bad { color: #b3140a; }
+.ci3-faced .ci3-row { padding: 5px 4px; }
+.ci3-faced .ci3-lead { margin: 2px 0 8px; }
+.ci3-hole-l { margin: 0 0 8px; }
+@media (max-width: 640px) {
+  .ci2 .panel, .ci2-hist .panel { padding: 12px !important; }
+  .ci3-faced .ci3-head, .ci3-row.ci3-row4 { grid-template-columns: 5.4em minmax(0, 1fr) 2.8em 3.6em; gap: 6px; }
+  .ci3-to { min-width: 0; padding: 2px 4px; font-size: 0.78rem; }
+  .ci2 .ci2-score strong { font-size: 1.2rem; }
+}
