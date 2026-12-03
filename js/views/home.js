@@ -1191,8 +1191,9 @@ export async function render(main, { previewClient } = {}) {
   }
   // (update 749) the field's shot-by-shot detail (each shot's distance and lie), this season on the tour picked, for facts at
   // a distance; one shared copy (the Stats page uses the same), loaded after the page is up
-  async function loadDetail() { if (!dsRef || !tourPick) return; const SY = seasonYr(), tp = tourPick === ALL ? "all" : tourPick;
-    if (detail?.tour === tp) return; const { getFieldDetail } = await import("../fieldStore.js");
+  const onHome = () => /^(#\/?(home)?)?([?].*)?$/.test(location.hash); /* (update 1035: still on Home; the detail is 31 MB on a phone, so it isn't loaded for a page you've left) */
+  async function loadDetail() { if (!dsRef || !tourPick || !onHome()) return; const SY = seasonYr(), tp = tourPick === ALL ? "all" : tourPick;
+    if (detail?.tour === tp) return; const { getFieldDetail } = await import("../fieldStore.js"); if (!onHome()) return;
     const det = await getFieldDetail(dsRef.id, dsRef.uploadedAt?.toMillis?.() ?? 0, { tour: tp, years: [SY] }).catch(() => null); if (!det?.players?.length) return;
     detail = { tour: tp, by: new Map(det.players.map((p) => [p.key, p.rounds])) }; factMemo = null; drawFeed(collect()); }
   // (update 748) "Did you know?": random facts about the players shown, a new set every 12 hours. Where they rank (top 10

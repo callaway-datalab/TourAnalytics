@@ -208,7 +208,7 @@ export async function getFieldDetail(datasetId, uploadedAt, { onProgress = null,
             bootLog(`detail ${f.tour ? `${f.tour} ` : ""}${year}${f.parts > 1 ? ` part ${pi + 1} of ${f.parts}` : ""}: ${(gz.length / 1048576).toFixed(1)} MB packed, unpacking`); // (update 535)
             const raw = await gunzip(gz); gz = null;
             bootLog(`detail ${year}: ${(raw.length / 1048576).toFixed(1)} MB unpacked, reading`);
-            lists.push(decodeFieldDetail(raw));
+            lists.push(decodeFieldDetail(raw)); bootLog(`detail ${year}: read`); /* (update 1035: so the readout shows it finished) */
           }
           onProgress?.(i + 1, want.length);
         }
