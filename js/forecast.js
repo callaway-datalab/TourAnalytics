@@ -344,6 +344,11 @@ function learn(D, { tour = null } = {}) {
     // picked, others counting half), and the same weighted toward youth (a young winner). Kept only if they help.
     { key: "wins", label: "Wins in the latest two seasons (the tour picked; other tours count half)" },
     { key: "youngWins", label: "A young player's wins in the latest two seasons" },
+    // (update 1010) trajectory: the change in his level a season over the last two seasons, and the same for a young player.
+    // Always used: how much of it carries into each season ahead is learned from past players (how much of their trends
+    // lasted one, two and three seasons later, on seasons the model hadn't seen), so it's as strong as it has proved to be
+    { key: "trend", label: "Trajectory: the change in his level a season, over the last two seasons", always: true },
+    { key: "youngTrend", label: "A young player's trajectory (young players' trends tend to last longer)", always: true },
   ];
   // (update 1009) each event's winner: of the players who played every round (3+ rounds, 20+ players), the most strokes gained
   const winsOf = (() => { const ev = new Map();
@@ -381,7 +386,8 @@ function learn(D, { tour = null } = {}) {
     const lastLvl = n >= 10 ? ct.reduce((x, y) => x + y, 0) / n : NaN;
     const wn = (winsOf.get(p) || []).filter((w) => w.y <= cut && w.y >= cut - 1).reduce((t, w) => t + (w.to === TT ? 1 : 0.5), 0); // (update 1009)
     const z = [chg(bs), chg(dd), n >= 10 ? ct[3] / n - (ct[0] + ct[1] + ct[2]) / n / 3 : NaN, rN >= 8 ? rT / rN - level : NaN, oN >= 4 ? (oT / oN - level) * (oN / n) : 0, Math.log1p(n),
-      Math.log1p(sy.size), Number.isFinite(lastLvl) && Number.isFinite(youth) ? (lastLvl - level) * youth : NaN, Math.log1p(wn), Number.isFinite(youth) ? Math.log1p(wn) * youth : 0];
+      Math.log1p(sy.size), Number.isFinite(lastLvl) && Number.isFinite(youth) ? (lastLvl - level) * youth : NaN, Math.log1p(wn), Number.isFinite(youth) ? Math.log1p(wn) * youth : 0,
+      ...(() => { const tr = trendOf(Mx, p); if (!tr) return [NaN, NaN]; let v = 0; for (let c = 0; c < NC; c++) v += Mx.b[c] * tr[c]; return [v, Number.isFinite(youth) ? v * youth : NaN]; })()]; // (update 1010)
     Mx.sig.set(p, z); return z;
   };
   const sigRecs = [];
@@ -462,6 +468,8 @@ function learn(D, { tour = null } = {}) {
       if (!best || best.e > cur * 0.997 || best.wins < Math.ceil(cuts.length * 0.6)) break;
       kept.push(best.k); cur = best.e;
     }
+    // (update 1010) trajectory is always in, at the strength past seasons support (its effect is learned per season ahead)
+    for (const k of avail) if (SIGS[k].always && !kept.includes(k)) kept.push(k);
     for (const k of avail) sigTried.push({ key: SIGS[k].key, label: SIGS[k].label, kept: kept.includes(k), alone: 1 - cvErr([k]) / base });
     sigTried.push({ key: "all", gain: 1 - cur / base });
   }
