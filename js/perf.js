@@ -24,7 +24,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 /** Call once at start: notices if the last visit ended without the page closing normally (a crash / forced reload). */
 export function watchReloads() {
-  bootLog(`start · ${location.hash || "#/"} · ${navigator.userAgent.replace(/.*\((.*?)\).*/, "$1").slice(0, 60)}`);
+  bootLog(`start · ${location.hash || "#/"} · ${(navigator.userAgent.match(/\(([^)]*)\)/)?.[1] || "").slice(0, 60)}`);
   window.addEventListener("error", (e) => bootLog(`error: ${e.message || e.type} ${e.filename ? `(${String(e.filename).split("/").pop()}:${e.lineno})` : ""}`));
   window.addEventListener("unhandledrejection", (e) => bootLog(`error (promise): ${e.reason?.message || e.reason}`));
   const prev = read(LS_ALIVE, null);
@@ -37,7 +37,7 @@ export function watchReloads() {
   const clean = () => write(LS_ALIVE, { at: Date.now(), clean: true, route: location.hash || "#/" });
   alive();
   window.addEventListener("pagehide", clean);
-  window.addEventListener("hashchange", alive);
+  window.addEventListener("hashchange", () => { alive(); bootLog(`went to ${location.hash || "#/"}`); }); // (update 1014: in the log, so a crash shows where you were)
   // in the background the phone may close the app to save memory: that isn't a crash while you were using it
   document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? clean() : alive()));
 }
@@ -45,6 +45,7 @@ export function watchReloads() {
 /** How long a page took to draw (the router reports it). */
 export function markPage(route, ms) {
   timings.push({ route, ms: Math.round(ms), at: Date.now() });
+  bootLog(`page drawn: ${String(route).replace(/^#?\//, "") || "home"} in ${Math.round(ms)} ms`); // (update 1014)
   if (timings.length > 30) timings.shift();
   if (panel) update();
 }
@@ -86,14 +87,30 @@ async function update() {
   body.scrollTop = keepY;
   body.querySelectorAll("details[data-id]").forEach((d) => d.addEventListener("toggle", () => { if (d.open) openBoots.add(d.dataset.id); else openBoots.delete(d.dataset.id); }));
 }
+/** (update 1014) everything in the readout as plain text, every start-up's steps included, copied to paste into a message */
+async function copyReport() {
+  const b = panel?.querySelector(".perf-copy"), s = await snapshot(), reloads = read(LS_RELOADS, []), bl = read(LS_BOOT, []);
+  const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+  const L = [`Performance report · ${when(Date.now())} · ${navigator.userAgent}`, `Screen ${screen.width}x${screen.height} @${devicePixelRatio}x · memory ${s.heap}${navigator.deviceMemory ? ` · device ${navigator.deviceMemory} GB` : ""}`,
+    `Field detail: ${n(s.detail?.players)} players, ${n(s.detail?.rounds)} rounds, ${n(s.detail?.shots)} shots${s.detail?.mb != null ? `, ${s.detail.mb} MB` : ""}`,
+    `Kept: ${n(s.memo?.players)} players' rows, ${n(s.memo?.stats)} summaries${s.analyze ? `; Stats ${s.analyze.prepared} prepared, ${s.analyze.detail} detail, ${s.analyze.rows} rows` : ""}`,
+    `On screen: ${n(s.charts)} charts, ${n(s.nodes)} elements · first load ${boot.ms ?? "—"} ms`, `Page opens: ${timings.map((t) => `${t.route} ${t.ms}ms`).join(", ") || "none"}`,
+    `Unexpected reloads (${reloads.length}): ${reloads.map((r) => `${when(r.at)} on ${r.last || "home"}`).join("; ") || "none"}`,
+    ...[...bl].reverse().flatMap((x) => [``, `Start-up ${when(x.at)}${x.id === bootId ? " (this one)" : ""}:`, ...x.steps.map(([ms, t]) => `  ${ms} ms · ${t}`)])];
+  const txt = L.join("\n");
+  let ok = false; try { await navigator.clipboard.writeText(txt); ok = true; } catch { /* (no clipboard: select it instead) */ }
+  if (!ok) { const ta = document.createElement("textarea"); ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0"; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand("copy"); } catch { /* */ } ta.remove(); }
+  if (b) { b.textContent = ok ? "Copied ✓" : "Couldn't copy"; setTimeout(() => { if (b.isConnected) b.textContent = "Copy report"; }, 2500); }
+}
 /** Show or hide the readout. */
 export function togglePerf() {
   if (panel) { panel.remove(); panel = null; clearInterval(timer); return; }
   panel = document.createElement("div");
   panel.className = "perf-panel";
-  panel.innerHTML = `<div class="perf-head"><strong>Performance</strong><span><button type="button" class="perf-clear">Reset</button><button type="button" class="perf-x" aria-label="Close">×</button></span></div><div class="perf-body"></div>`;
+  panel.innerHTML = `<div class="perf-head"><strong>Performance</strong><span><button type="button" class="perf-copy">Copy report</button><button type="button" class="perf-clear">Reset</button><button type="button" class="perf-x" aria-label="Close">×</button></span></div><div class="perf-body"></div>`;
   panel.querySelector(".perf-x").addEventListener("click", togglePerf);
   panel.querySelector(".perf-clear").addEventListener("click", () => { write(LS_RELOADS, []); write(LS_BOOT, []); timings.length = 0; update(); });
+  panel.querySelector(".perf-copy").addEventListener("click", copyReport);
   document.body.appendChild(panel);
   update();
   timer = setInterval(update, 2000);
