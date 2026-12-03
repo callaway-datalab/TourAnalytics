@@ -180,19 +180,19 @@ export function resultsView(S, rounds, field) {
       wins: () => [el("p", { class: "fx-eyebrow" }, "Wins"), table(["Date", "Tournament", "Finish"], evRowsN(allYr().filter((e) => posN(e) === 1)), CL?.winList?.length ? `Where he stood going into the final round: ${CL.winList.filter((w) => st.resYear === "all" || w.year === st.resYear).map((w) => `${mapEv(w)?.event || w.ev} ${w.back ? `${w.back} back` : "leading"}`).join(" · ")}.` : null)],
       top10: () => [el("p", { class: "fx-eyebrow" }, "Top 10 finishes"), table(["Date", "Tournament", "Finish"], evRowsN(allYr().filter((e) => posN(e) != null && posN(e) <= 10)))],
       avg: () => [el("p", { class: "fx-eyebrow" }, "Every finish (made cuts count in the average)"), table(["Date", "Tournament", "Finish"], evRowsN(allYr().filter((e) => fin.get(e.key)?.pos)))],
-      cont: () => { const c = CL?.contY || []; missingN = 0; const rows = c.map((x) => [[dateX(x), nameX(x), x.back ? `${x.back} back` : x.shared ? "Tied" : "Leading", x.fr ? `${x.fr} (${tpS(x.fr - x.par)})` : "—", CL.f(x.gain), x.won ? el("b", { class: "pos" }, "Won") : finX(x)], goX(x)]);
-        return [el("p", { class: "fx-eyebrow" }, "In contention: within 3 shots of the lead going into the final round"),
-          table(["Date", "Tournament", "Into the final round", "Final round", "vs the field", "Finish"], rows, [CL?.winList?.some((w) => w.back > 3 && (st.resYear === "all" || w.year === st.resYear)) ? "Wins from further back than 3 shots aren't \"in contention\" here; they're under Wins from behind." : null, missNote()].filter(Boolean).join(" ") || null, 2)]; },
-      clutch: () => { const c = CL?.contY || [], o = CL?.o; if (!o) return null; missingN = 0; const rows = c.map((x) => [[dateX(x), nameX(x), x.back ? `${x.back} back` : "Leading", CL.f(x.gain), el("b", { class: x.gain - o.usual >= 0 ? "pos" : "neg" }, CL.f(x.gain - o.usual)), x.won ? "Won" : finX(x)], goX(x)]);
-        return [el("p", { class: "fx-eyebrow" }, "Clutch: his final rounds in contention against his usual round"),
-          el("p", {}, [`His usual round: ${CL.f(o.usual)} strokes against the field (all ${o.rounds} rounds on record). In final rounds in contention: ${CL.f(o.contGain)} on average (${o.contN}), so ${CL.f(o.clutchRaw)} a round ${o.clutchRaw >= 0 ? "better" : "worse"} than usual. `, el("b", {}, `Clutch ${CL.f(o.clutch)}`), ` is that, pulled toward 0 because ${o.contN} final round${o.contN === 1 ? " is" : "s are"} a small sample (3 average rounds are added).`]),
-          table(["Date", "Tournament", "Into the final round", "Final round vs the field", "vs his usual", "Finish"], rows, missNote(), 2)]; },
+      cont: () => { const c = CL?.contY || []; missingN = 0; const rows = c.map((x) => [[dateX(x), nameX(x), `${x.holes} of ${x.wkH}`, x.back ? `${x.back} back` : x.shared ? "Tied" : "Leading", CL.f(x.gain), x.won ? el("b", { class: "pos" }, "Won") : finX(x)], goX(x)]);
+        return [el("p", { class: "fx-eyebrow" }, "In contention: within 3 shots of the lead during the weekend"),
+          table(["Date", "Tournament", "Weekend holes in contention", "Into the final round", "vs the field (per 18)", "Finish"], rows, ["A hole counts when he was within 3 of the lead standing on its tee (everyone compared through the same holes of that round).", missNote()].filter(Boolean).join(" ") || null, 2)]; },
+      clutch: () => { const c = CL?.contY || [], o = CL?.o; if (!o) return null; missingN = 0; const rows = c.map((x) => [[dateX(x), nameX(x), `${x.holes}`, CL.f(x.gain), el("b", { class: x.gain - o.usual >= 0 ? "pos" : "neg" }, CL.f(x.gain - o.usual)), x.won ? "Won" : finX(x)], goX(x)]);
+        return [el("p", { class: "fx-eyebrow" }, "Clutch: his weekend holes in contention against his usual round"),
+          el("p", {}, [`His usual round: ${CL.f(o.usual)} strokes against the field (all ${o.rounds} rounds on record). On weekend holes within 3 of the lead: ${CL.f(o.contGain)} per 18 holes (${o.contH} holes, ${o.contN} tournament${o.contN === 1 ? "" : "s"}), so ${CL.f(o.clutchRaw)} per 18 ${o.clutchRaw >= 0 ? "better" : "worse"} than usual. `, el("b", {}, `Clutch ${CL.f(o.clutch)}`), ` is that × ${Math.round(o.weight * 100)}%, pulled toward 0 for a small sample (as if 54 ordinary holes were added).`]),
+          table(["Date", "Tournament", "Holes in contention", "vs the field (per 18)", "vs his usual", "Finish"], rows, missNote(), 2)]; },
       leads: () => { const c = (CL?.contY || []).filter((x) => x.back === 0), bl = (CL?.o?.blown || []).filter((b) => st.resYear === "all" || b.year === st.resYear); missingN = 0;
         const rows = c.map((x) => { const b = bl.find((y) => y.ev === x.ev && y.year === x.year);
           return [[dateX(x), nameX(x), x.shared ? "Tied" : "Alone", x.fr ? `${x.fr} (${tpS(x.fr - x.par)})` : "—", CL.f(x.gain), x.won ? el("b", { class: "pos" }, "Won") : el("span", { class: "neg" }, [`Lost · ${finX(x)}`, b ? el("small", { class: "tr-det-sub" }, `was ${b.margin} clear after No. ${b.hole}`) : null])], goX(x)]; });
         const extra = bl.filter((b) => !c.some((x) => x.ev === b.ev && x.year === b.year));
         return [el("p", { class: "fx-eyebrow" }, "54-hole leads: leading or tied going into the final round"),
-          table(["Date", "Tournament", "The lead", "Final round", "vs the field", "Result"], rows, missNote(), 2),
+          table(["Date", "Tournament", "The lead", "Final round", "In contention vs the field (per 18)", "Result"], rows, missNote(), 2),
           extra.length ? el("p", { class: "muted small" }, `Also led by 2 or more during a final round and didn't win: ${extra.map((b) => { const e = mapEv(b); return `${e ? e.event : b.ev} (${b.margin} clear after No. ${b.hole}, finished ${finX(b)})`; }).join(" · ")}.`) : null]; },
       behind: () => { const w = (CL?.winList || []).filter((x) => x.back > 0 && (st.resYear === "all" || x.year === st.resYear)); missingN = 0;
         const rows = w.map((x) => [[dateX(x), nameX(x), `${x.back} back`, x.fr ? String(x.fr) : "—", CL.f(x.gain)], goX(x)]);
@@ -206,8 +206,9 @@ export function resultsView(S, rounds, field) {
       if (o) { const cont = o.cont.filter((c) => st.resYear === "all" || c.year === st.resYear); CL = { o, f, contY: cont, winList: o.winList };
         const lds = cont.filter((c) => c.back === 0), wb = (o.winList || []).filter((w) => w.back > 0 && (st.resYear === "all" || w.year === st.resYear));
         mount(sumBox, [cardsEl = el("div", { class: "tr-sc-cards" }, [...base,
-          card("In contention", `${cont.length}×`, `within 3 of the lead into the final round · ${cont.filter((c) => c.won).length} won`, "", "cont"),
-          card("Clutch", f(o.clutch), o.contN ? `final rounds in contention vs his usual (${o.contN})` : "not in contention yet", (o.clutch ?? 0) >= 0.005 ? "pos" : (o.clutch ?? 0) <= -0.005 ? "neg" : "", "clutch"),
+          card("In contention", `${cont.length}×`, `within 3 of the lead on the weekend · ${cont.filter((c) => c.won).length} won`, "", "cont"),
+          (() => { const sh = M0.contShare?.(o, st.resYear); return sh ? card("Weekend holes in contention", `${(sh.pct * 100).toFixed(sh.pct > 0 && sh.pct < 0.1 ? 1 : 0)}%`, `${sh.cont} of ${sh.holes} weekend holes`, "", "cont") : null; })(),
+          card("Clutch", f(o.clutch), o.contN ? `weekend holes in contention vs his usual (${o.contH} holes)` : "not in contention yet", (o.clutch ?? 0) >= 0.005 ? "pos" : (o.clutch ?? 0) <= -0.005 ? "neg" : "", "clutch"),
           card("54-hole leads", lds.length ? `${lds.filter((c) => c.won).length} of ${lds.length}` : "—", lds.length ? "converted" : "none", "", "leads"),
           card("Wins from behind", String(wb.length), wb.length ? `up to ${Math.max(...wb.map((w) => w.back))} back` : " ", "", "behind"),
           o.label ? card("Type", o.label.t, o.label.why, o.label.k === "fader" ? "neg" : "pos", "type") : null].filter(Boolean)), detBox,

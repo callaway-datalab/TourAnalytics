@@ -9,6 +9,7 @@
 // uploaded ones are there for everything earlier (and a tournament in both shows the API's).
 import { el, mount } from "../ui.js";
 import { getState } from "../auth.js";
+import { currentPlayer, onCurrent } from "../current.js"; // (update 1036)
 import { CATEGORIES, statRounds, statAgg, statsIn, statDef, fmtStat } from "../sg.js";
 import { watchNewestDataset, fieldOf } from "../fieldSummary.js";
 import { watchLiveFile, liveFile } from "../liveData.js";
@@ -592,9 +593,21 @@ export async function render(main) {
     let d = view === "event" ? file.event : file.rounds[view];
     if (!d || !d.rows?.length) d = { round: null, rows: [], note: file.note || "No data for this round yet." };
     lb = d; ranksCache = {};
-    drawRounds(view);
+    drawRounds(view); autoPick();
     drawTools(); drawPicker(); drawBoard(); drawPlayer();
   }
+  /* (update 1036) open on the header's player (the chip), or on a player looking at their own portal: once per tournament, and
+     not again after it's closed there. Matched by name (accents, dots and Jr. ignored). */
+  let autoFor = null;
+  const lvNm = (x) => norm(String(x || "").replace(/\s*\(.*\)\s*$/, "")).replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/\s+/g, " ").trim();
+  const wantName = () => { const c = currentPlayer(); if (c?.label) return c.label; const st = getState(); return !st.isAdmin && !st.isTeam ? st.profile?.name || st.user?.displayName || null : null; };
+  function autoPick(force) {
+    const id = sel.t ? `${sel.t.tour}|${sel.t.event}|${sel.t.year}` : null, nm = lvNm(wantName());
+    if (!id || !nm || !lb?.rows?.length || (!force && (autoFor === id || sel.player))) return;
+    const r = lb.rows.find((x) => lvNm(x.name) === nm); if (!r) return;
+    autoFor = id; sel.player = { player_id: r.player_id, name: r.name };
+  }
+  { const off = onCurrent(() => { if (!root.isConnected) { off(); return; } const had = sel.player; sel.player = null; autoPick(true); if (!sel.player) sel.player = had; drawBoard(); drawPlayer(); }); }
   /** (update 264) The tournaments: the API's current ones, then the uploaded ones (one in both shows the API's), by tour. */
   function rebuild() {
     // (update 301) just the PGA Tour API's tournaments that are on now (or about to start), and a finished one for
