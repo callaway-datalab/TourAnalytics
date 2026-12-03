@@ -1920,3 +1920,14 @@ html[data-theme="light"] .ci4-avg.ci4-me, html[data-theme="light"] .ci4-key-me {
 }
 .eq-panel.panel { margin: 0; } .eq-br { display: inline !important; } .eq-t td { vertical-align: middle; }
 .eq-bv { white-space: nowrap; }
+/* (update 1051) Equipment: the picked player's products */
+.eq-tap { cursor: pointer; } .eq-tap:hover td { background: rgba(255,255,255,0.05); }
+.eq-pp { border-color: rgba(200,169,126,0.45); }
+.eq-pp-off { border-color: var(--line, rgba(255,255,255,0.12)); padding-top: 10px; padding-bottom: 10px; }
+.eq-psel { flex: 1 1 280px; min-width: 0; }
+.eq-pp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; } .eq-pp-top .fx-eyebrow { margin: 0; } .eq-pp-nm { margin: 2px 0 0; font-size: 1.2rem; }
+.eq-x { flex: 0 0 auto; width: 2.4rem; height: 2.4rem; border-radius: 999px; border: 1px solid var(--line, rgba(255,255,255,0.15)); background: transparent; color: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.eq-pg + .eq-pg { margin-top: 4px; }
+.eq-now td { background: rgba(48,209,88,0.06); } .eq-intag { margin-left: 8px; font-size: 0.68rem; vertical-align: 1px; }
+.eq-t td.pos { color: #30d158; } .eq-t td.neg { color: #ff6961; }
+@media (max-width: 520px) { .eq-pt .eq-hide-s, .eq-pt th:nth-child(2), .eq-pt th:nth-child(4), .eq-pt th:nth-child(5), .eq-pt th:nth-child(7) { display: none; } .eq-tag.on.eq-intag { display: block; width: fit-content; margin: 3px 0 0; } .eq-pt td:first-child { white-space: normal; min-width: 7.5rem; } .eq-pt th { white-space: normal; } }
