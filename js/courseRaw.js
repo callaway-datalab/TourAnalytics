@@ -124,6 +124,9 @@ function toPixels(meta, rows) {
   if (info.off.length) console.warn(`${meta.name}: holes ${info.off.join(", ")} have corners, but the shots don't land on the image with them, so the file's pixels (or x, y as they were) were used`);
   return info;
 }
+/** (update 1047) let go of the raw rows kept (Tournament Results is done with them) */
+export function freeRaw() { rawMemo.clear(); }
+import("./memory.js").then((m) => m.onFree("maps", "a course's raw shots", () => { if (!rawMemo.size) return false; rawMemo.clear(); })).catch(() => {});
 export async function loadRaw(meta) {
   const sig = cornerSig(meta), mk = `${stamp(meta)}#${sig}`; if (rawMemo.has(mk)) return rawMemo.get(mk);
   // (the rows are a fresh copy each read, so the device's copy stays in feet)

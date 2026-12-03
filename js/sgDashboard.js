@@ -479,6 +479,7 @@ export function sgDashboard(container, opts) {
         if (!me && st.statWanted === "form1") return [formBoard(slicedField)]; // (update 333: #1 Form)
         // (update 470) a player's strokes gained: Focus (the short story) or Full stats (everything), switched at the top
         // (update 756) Tournament Results: every tournament on this tour (any year), each against that week's field
+        if (!resultsOn && !histOn) sgResults.freeWeek?.(); /* (update 1047: a tournament week's shots let go once you leave Results) */
         if (histOn) return sgSummary.historyBlocks(S, slicedField); // (update 930)
         if (tabOn) return [statsTab(tabOn, me, st, opts)]; // (update 817)
         if (resultsOn) return sgResults.resultsView(S, nz(me.rounds), field.map((p) => ({ key: p.key, rounds: p.rounds }))); // (update 936: every tour; the page has its own tour picker)

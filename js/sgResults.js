@@ -31,6 +31,10 @@ const nameKey = (s) => String(s || "").toLowerCase().replace(/[^a-z\s,]/g, "").s
 
 // ---- the week from the course's shots: every player, every shot ----
 const weekMemo = new Map();
+// (update 1047) a tournament week's shots are big on a phone (every year at the course, to rate each shot): only the week open
+// is kept, the course's raw rows are let go once it's built, and both go when you leave Tournament Results
+const CRfree = () => import("./courseRaw.js").then((m) => m.freeRaw?.()).catch(() => {});
+export function freeWeek() { if (!weekMemo.size) return; weekMemo.clear(); CRfree(); import("./perf.js").then((p) => p.bootLog("freed: the tournament week's shots")).catch(() => {}); }
 async function courseWeek(meta, ev) {
   const mk = `${meta.id}|${ev.year}|${norm(ev.event)}`; if (weekMemo.has(mk)) return weekMemo.get(mk);
   const p = (async () => {
@@ -64,7 +68,8 @@ async function courseWeek(meta, ev) {
     shots.sort((a, b) => b.sg - a.sg); shots.forEach((s, i) => { s.q.rank = i + 1; });
     return { trails, players, shots, nShots: shots.length };
   })();
-  weekMemo.set(mk, p); p.catch(() => weekMemo.delete(mk)); return p;
+  weekMemo.set(mk, p); p.catch(() => weekMemo.delete(mk)); while (weekMemo.size > 2) weekMemo.delete(weekMemo.keys().next().value); /* (update 1047: only the week open; 2 for a two-course week) */
+  p.then(() => CRfree()).catch(() => {}); return p;
 }
 // (update 760) the week over every course it was played on (a rota like The American Express): merged, every shot ranked again
 async function weekOf(metas, ev) {
@@ -251,7 +256,7 @@ export function resultsView(S, rounds, field) {
       el("p", { class: "muted small" }, "Scorecards only: this tournament isn't in the stats file, so there are no strokes gained, shot details or hole pictures. Everything below is from the official scorecards."),
       tournamentDetail({ event: X.event, year: X.year, tour: X.tour, date: X.end, openName: who })]);
     return [picker, xb]; }
-  if (!st.resOpen) return [picker]; // (nothing opened: the season and the list only)
+  if (!st.resOpen) { freeWeek(); return [picker]; } // (nothing opened: the season and the list only)
 
   const heroBox = el("section", { class: "panel tr-heroes" }, el("p", { class: "muted small" }, "Loading the week…"));
   const lbBox = el("section", { class: "panel tr-lb" }, el("p", { class: "muted small" }, "Loading the leaderboard…"));
@@ -491,7 +496,7 @@ function storyInto(storyBox, S, B, ev) {
 function raceChart(S) {
   // (update 1043) a toggle: score to par (the default) or strokes behind the lead; remembered on this device
   let mode = "tp"; try { mode = localStorage.getItem("ta.raceMode") === "lead" ? "lead" : "tp"; } catch { /* */ }
-  const box = el("div", {}), btns = el("div", { class: "seg seg-sm tr-race-seg", role: "group", "aria-label": "Chart" });
+  const box = el("div", {}), btns = el("div", { class: "seg small tr-race-seg", role: "group", "aria-label": "Chart" }); /* (update 1047: the site's segmented toggle, as on Live's rounds) */
   const draw = () => { mount(btns, [["tp", "Score to par"], ["lead", "Behind the lead"]].map(([k, t]) => { const b = el("button", { type: "button", class: `seg-btn${mode === k ? " on" : ""}`, "aria-pressed": String(mode === k) }, t);
     b.addEventListener("click", () => { if (mode === k) return; mode = k; try { localStorage.setItem("ta.raceMode", k); } catch { /* */ } draw(); }); return b; })); mount(box, raceSvg(S, mode)); };
   draw(); return el("div", { class: "tr-race-wrap" }, [btns, box]);
