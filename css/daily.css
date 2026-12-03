@@ -1718,3 +1718,4 @@ html[data-theme="light"] .sc .sc-info-p { background: rgba(0,0,0,0.03); border-c
 .sc .sc-clmin { width: 4.5rem; min-height: 2.4rem; font-size: 16px; text-align: center; }
 .sc .sc-cltype { min-height: 2.4rem; }
 @media (max-width: 640px) { .sc .sc-clctl > * { flex: 1 1 100%; } .sc .sc-clmin-l { justify-content: space-between; } }
+.ci3-bar.ci3-bar-exp { background: none; } .ci3-bar.ci3-bar-exp i { left: 0; } /* (update 1018) expected shots: bars from the left */

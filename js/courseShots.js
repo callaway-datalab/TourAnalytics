@@ -16,7 +16,8 @@ import { db } from "./firebase-init.js";
 import { listHeatCourses, writeChunksZ, readChunks, heatId, resetHeatList, lieName } from "./courseHeat.js";
 import { sameCourse } from "./sg.js";
 import { clientKey } from "./data.js";
-import { strategyOf, goOf } from "./strategy.js"; // (update 588; 595: going for it or laying up, one rule)
+import { strategyOf, goOf } from "./strategy.js";
+import { simTables } from "./holeSim.js"; // (update 1018: Shots you'll face, hole by hole) // (update 588; 595: going for it or laying up, one rule)
 
 const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const COLS = { year: ["year", "season"], courseNum: ["coursenum", "coursenumber", "courseid"], course: ["course", "coursename"], player: ["player", "playername", "name"], playerID: ["playerid", "player_id", "pid"],
@@ -448,7 +449,10 @@ export function courseInsights(C) {
   }
   const r4o = (o) => Object.fromEntries(Object.entries(o).map(([kk, v]) => [kk, r4(v)]));
   // (update 862) Course Fit's summary (kept on the course's own record too: small, read for every course at once)
-  const fit = { v: 1, rF: rF.size, rT: rT.size, sgF: r4o(sgF), sgT: r4o(sgT), cF, cT, holes: Object.fromEntries(Object.entries(out).map(([h, X]) => [h, { par: X.par, f: [X.field.n, X.field.sum], t: [X.top.n, X.top.sum], dbl: X.dbl, drive: X.drive, app: X.app }])), miss: missP };
+  // (update 1018) the hole-by-hole simulation's tables (Shots you'll face): kept with Course Fit's summary, so every course's are
+  // read at once (a player's driving and approach numbers come from all of them)
+  let sim = null; try { sim = simTables(all.map(([k, t, qs]) => [k, t, qs]), parOf, (h) => ppy.get(h) ?? ppy.get(Number(h)) ?? null, goOf); } catch (err) { console.warn("Hole simulation tables", err); }
+  const fit = { v: 1, ...(sim ? { sim } : {}), rF: rF.size, rT: rT.size, sgF: r4o(sgF), sgT: r4o(sgT), cF, cT, holes: Object.fromEntries(Object.entries(out).map(([h, X]) => [h, { par: X.par, f: [X.field.n, X.field.sum], t: [X.top.n, X.top.sum], dbl: X.dbl, drive: X.drive, app: X.app }])), miss: missP };
   return { events, holes: out, attempts, sg: { field: r4o(sgF), top: r4o(sgT), fieldRounds: rF.size, topRounds: rT.size, E }, top: [...top], fit };
 }
 
