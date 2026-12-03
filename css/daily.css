@@ -1766,3 +1766,40 @@ html[data-theme="light"] .ci3-to.good { color: #19842b; } html[data-theme="light
   .ci3-to { min-width: 0; padding: 2px 4px; font-size: 0.78rem; }
   .ci2 .ci2-score strong { font-size: 1.2rem; }
 }
+/* (update 1025) expected shots inside a hole's card: narrower, thinner bars */
+.ci3-hs { margin-top: 4px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--line, #3a3a3c) 70%, transparent); }
+.ci3-hs-h { margin: 0 0 6px; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: #d4b483; }
+html[data-theme="light"] .ci3-hs-h { color: #805e2a; }
+.ci3-hs .ci3-head, .ci3-hs .ci3-rows, .ci3-hs .ci2-info { max-width: 560px; }
+.ci3-hs .ci3-head, .ci3-hs .ci3-row.ci3-row4 { grid-template-columns: 7.5em minmax(0, 1fr) 3.2em 4.2em; }
+.ci3-hs .ci3-bar { height: 8px; } .ci3-hs .ci3-row { padding: 4px; } .ci3-hs .ci3-grp { margin-top: 8px; }
+@media (max-width: 640px) { .ci3-hs .ci3-head, .ci3-hs .ci3-row.ci3-row4 { grid-template-columns: 5.4em minmax(0, 1fr) 2.8em 3.6em; gap: 6px; } }
+/* the approach distribution chart: y = share (%), x = distance range */
+.ci4-chart { display: grid; grid-template-columns: 1.2rem 2.4rem minmax(0, 1fr); grid-template-rows: 170px auto auto; max-width: 640px; margin: 6px 0 2px; }
+.ci4-ylab { grid-column: 1; grid-row: 1; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 0.66rem; color: var(--muted, #8e8e93); }
+.ci4-plot { grid-column: 2 / 4; grid-row: 1; position: relative; padding-left: 2.4rem; }
+.ci4-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid color-mix(in srgb, var(--line, #3a3a3c) 60%, transparent); }
+.ci4-grid span { position: absolute; left: 0; top: -0.55em; width: 2.1rem; text-align: right; font-size: 0.64rem; line-height: 1; color: var(--muted, #8e8e93); font-variant-numeric: tabular-nums; }
+.ci4-bars { position: absolute; left: 2.4rem; right: 0; top: 0; bottom: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 2px; }
+.ci4-bar { position: relative; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; }
+.ci4-bar i { position: relative; display: block; width: min(70%, 34px); min-height: 1px; border-radius: 4px 4px 0 0; background: #30d158; opacity: 0.75; }
+.ci4-bar.top i { opacity: 1; } .ci4-bar:hover i, .ci4-bar:focus-visible i { opacity: 1; outline: 2px solid color-mix(in srgb, #30d158 50%, transparent); outline-offset: 1px; }
+.ci4-bar i b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 2px; font-size: 0.72rem; white-space: nowrap; }
+html[data-theme="light"] .ci4-bar i { background: #19842b; }
+.ci4-x { grid-column: 3; grid-row: 2; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 2px; padding-top: 4px; }
+.ci4-x span { text-align: center; font-size: 0.64rem; color: var(--muted, #8e8e93); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ci4-xlab { grid-column: 3; grid-row: 3; text-align: center; font-size: 0.66rem; color: var(--muted, #8e8e93); padding-top: 2px; }
+.ci4-read { margin: 6px 0 0; font-size: 0.85rem; }
+.ci4-x span { line-height: 1.15; }
+@media (max-width: 640px) { .ci4-chart { grid-template-rows: 150px auto auto; } .ci4-x span { font-size: 0.6rem; } }
+@media (min-width: 641px) { .ci3-hs .ci3-head, .ci3-hs .ci3-row.ci3-row4 { grid-template-columns: 7.5em minmax(0, 1fr) 3.2em 5.4em; } }
+/* the game plan: 3 columns (Attack, Play safe, Tee miss to avoid on top), 2 on a phone */
+@media (min-width: 700px) { .ci2-plan { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+/* the player at this course: one section; the parts inside are plain blocks with a line between */
+.ci2-hist.ci2-one { margin: 12px 0 0; }
+.ci2-one > div > * { margin: 0 !important; }
+.ci2-one .panel, .ci2-one .ci2-sec { background: none !important; border: 0 !important; border-radius: 0; padding: 12px 0 0 !important; box-shadow: none; }
+.ci2-one.ci2-one > div > * + * { margin-top: 12px !important; border-top: 1px solid color-mix(in srgb, var(--line, #3a3a3c) 70%, transparent) !important; }
+.ci2-one .panel > h2, .ci2-one .ci2-sec > .ci2-h { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: #d4b483; margin: 0 0 8px; text-align: left; text-decoration: none; }
+html[data-theme="light"] .ci2-one .panel > h2, html[data-theme="light"] .ci2-one .ci2-sec > .ci2-h { color: #805e2a; }
+.ci2-one .ch-name { font-size: 0 !important; } .ci2-one .ch-name::after { content: "Past results here"; font-size: 0.8rem; }

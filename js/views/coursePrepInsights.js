@@ -65,7 +65,7 @@ export async function drawInsights(ctx, course) {
     const H = holeFacts(I, holeNums, yardsOf, S);
     const holesSec = el("section", { class: "panel ci2-sec" });
     const openHole = (h) => { st.hole = h; drawHoles(); holesSec.scrollIntoView({ behavior: "smooth", block: "start" }); };
-    const drawHoles = () => mount(holesSec, safe("The holes", () => holesBlock(H, S, name, (h) => { st.hole = st.hole === h ? null : h; drawHoles(); }, (h) => ctx.go({ name: "prepHeat", course: { ...course, startHole: h } }))));
+    const drawHoles = () => mount(holesSec, safe("The holes", () => holesBlock(H, S, name, (h) => { st.hole = st.hole === h ? null : h; drawHoles(); }, (h) => ctx.go({ name: "prepHeat", course: { ...course, startHole: h } }), (h) => holeShots(I, all, meta, S, me && mine ? { key: me.key, label: me.label } : null, h))));
     drawHoles();
     const toMap = (h, pin = null) => ctx.go({ name: "prepHeat", course: { ...course, startHole: h, ...(pin ? { startPin: pin, calCircles: true } : {}) } }); // (update 592: a pin's read: that pin, Cal's circles on)
     // (update 862) how the course is won (better shots or more of them; a few holes or everywhere) and, with a player picked,
@@ -80,9 +80,9 @@ export async function drawInsights(ctx, course) {
     // the page, with the player's file (pd) and their aim (prof) when they've loaded; note: a line above it
     const paint = (prof, pd, note) => {
       // (update 849) Course History is on this page now: the player's own rounds here (their finishes, each part of the game, against the field here)
-      const histSec = me && pd ? el("section", { class: "ci2-hist" }, [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd, undefined, null, undefined, fitSec))]) : null; /* (update 1024: their Edge Here inside this section) */
+      const histSec = me && pd ? el("section", { class: "panel ci2-hist ci2-one" }, /* (update 1025: one section: their edge, past results, then the strokes gained) */ [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd, undefined, null, undefined, fitSec))]) : null; /* (update 1024: their Edge Here inside this section) */
       let vt = []; try { vt = vsTop(H, S, name, first, openHole); } catch (err) { vt = [safe("Against the Top 10", () => { throw err; })]; }
-      mount(body, [note, safe("Scores", () => scores(I)), holesSec, /* (update 1023: Hole by Hole just below Scores to beat) */ safe("Shots you\u2019ll face", () => faced2(I, all, meta, S, me && mine ? me.label : null, me ? { key: me.key, label: me.label, rounds: pd?.rounds || [] } : null, data)), histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...vt].filter(Boolean));
+      mount(body, [note, safe("Scores", () => scores(I)), safe("Approach distribution", () => appDist(I, meta, data)), holesSec, /* (update 1025: the expected shots are inside Hole by Hole now, one hole at a time) */ histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...vt].filter(Boolean));
       if (histSec && pd?.ds && !PHONE_951) import("../fieldStore.js").then((m) => m.getFieldDetail(pd.ds.id, pd.ds.uploadedAt?.toMillis?.() ?? 0)).then((rr) => { if (tok !== drawTok || !rr?.players?.length || !histSec.isConnected) return; const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, historyBody(course, me, pd, ui, rr.players, redo, fitSec)]); redo(); }).catch(() => {});
     };
     paint(null, null, me ? el("p", { class: "muted small ta-loading" }, `Loading ${me.label}\u2019s stats\u2026`) : null);
@@ -136,6 +136,7 @@ export function holeFacts(I, holeNums, yardsOf, S) {
 }
 
 /* (update 1024) the how-it's-worked-out notes folded away behind a tap, to save scrolling */
+const safe0 = (f) => { try { return f(); } catch (err) { console.error("Expected shots", err); return el("p", { class: "muted small" }, `The expected shots couldn\u2019t load (${err?.message || err}).`); } };
 const info = (text) => (text ? el("details", { class: "ci2-info" }, [el("summary", {}, "How it\u2019s worked out"), el("p", { class: "muted small" }, text)]) : null);
 const sec = (title, kids, note = null, cls = "") => el("section", { class: `panel ci2-sec ${cls}` }, [el("h2", { class: "ci2-h" }, title), ...[].concat(kids ?? []), /* (update 1023: one element or a list; the Game plan passed one and failed) */ note ? info(note) : null]);
 
@@ -156,10 +157,10 @@ function plan(H, openHole) {
   const blocks = [
     ["Attack", "pos", "most birdies against bogeys", top(agg, "ix", 3, 0), (x) => [`${Math.round(x.birdie)}%`, "birdies", `${Math.round(x.bogey)}% bogeys`]],
     ["Play safe", "neg", "most bogeys against birdies", agg.filter((x) => x.ix < 0).sort((a, b) => a.ix - b.ix).slice(0, 3), (x) => [`${Math.round(x.bogey)}%`, "bogeys", `${Math.round(x.birdie)}% birdies`]],
+    ["Tee miss to avoid", "neg", "the costlier side to miss off the tee", H.filter((x) => x.miss && x.miss.by >= 0.1).sort((a, b) => b.miss.by - a.miss.by).slice(0, 3), (x) => [x.miss.worse === "left" ? "Left" : "Right", "miss", `+${x.miss.by.toFixed(2)} vs the other side`]],
     ["Fairways matter", "", "strokes lost missing the fairway", top(H, "fwy", 3, 0.05), (x) => [x.fwy.toFixed(2), "strokes", "missing the fairway"]],
     ["Greens matter", "", "strokes lost missing the green in regulation", top(H, "gir", 3, 0.05), (x) => [x.gir.toFixed(2), "strokes", "missing the green"]],
     ["Go for it", "pos", "strokes saved going for it, against laying up", top(H, "go", 3, 0.05), (x) => [x.go.toFixed(2), "strokes", "saved going for it"]],
-    ["Tee miss to avoid", "neg", "the costlier side to miss off the tee", H.filter((x) => x.miss && x.miss.by >= 0.1).sort((a, b) => b.miss.by - a.miss.by).slice(0, 3), (x) => [x.miss.worse === "left" ? "Left" : "Right", "miss", `+${x.miss.by.toFixed(2)} vs the other side`]],
   ].filter(([, , , list]) => list.length);
   // (update 965) two columns (Attack beside Play safe …), each hole a short row: less empty space
   return sec("GAME PLAN", el("div", { class: "ci2-plan" }, blocks.map(([t, tone, sub, list, val]) => el("div", { class: `ci2-blk ${tone}` }, [
@@ -200,7 +201,7 @@ function strategy(I, holeNums, toMap, meta, data, prof = null) {
 
 /* ---------------- every hole as a tile; one open with its numbers ---------------- */
 const tone = (v) => { if (v == null) return "rgba(255,255,255,0.05)"; const t = Math.max(-1, Math.min(1, v / 0.35)); return t < 0 ? `rgba(61,156,255,${0.12 + 0.5 * -t})` : `rgba(255,${Math.round(159 - 90 * t)},${Math.round(67 - 9 * t)},${0.12 + 0.55 * t})`; };
-function holesBlock(H, S, name, pick, toMap) {
+function holesBlock(H, S, name, pick, toMap, shots = null) {
   const tiles = el("div", { class: "ci2-tiles" }, H.map((x) => {
     const v = x.me?.n ? x.me.sum / x.me.n : null;
     const b = el("button", { type: "button", class: `ci2-tile${st.hole === x.h ? " on" : ""}`, style: `background:${tone(v)}`, "aria-pressed": String(st.hole === x.h) }, [
@@ -209,7 +210,7 @@ function holesBlock(H, S, name, pick, toMap) {
     return b;
   }));
   const x = H.find((y) => y.h === st.hole);
-  return [el("h2", { class: "ci2-h" }, "HOLE BY HOLE"), el("p", { class: "muted small" }, `${S.field ? "The field’s" : `${name}’s`} scoring to par on each hole (blue under, orange over). Tap one.`), tiles, x ? holeDetail(x, S, name, toMap) : null];
+  return [el("h2", { class: "ci2-h" }, "HOLE BY HOLE"), el("p", { class: "muted small" }, `${S.field ? "The field’s" : `${name}’s`} scoring to par on each hole (blue under, orange over). Tap one.`), tiles, x ? holeDetail(x, S, name, toMap, shots) : null];
 }
 const mixRow = (label, o, par) => {
   if (!o?.n) return null;
@@ -218,7 +219,7 @@ const mixRow = (label, o, par) => {
     el("span", { class: "sh-hb" }, ks.map((k) => { const p = (100 * o[k]) / o.n; return el("i", { style: `width:${p}%;background:${SC[k][1]}`, class: k === "p" ? "par" : null, title: `${SC[k][0]} ${o[k]}` }, p >= 14 ? `${Math.round(p)}%` : ""); })),
     el("strong", { class: `ci2-mix-v ${v > 0.005 ? "neg" : v < -0.005 ? "pos" : ""}` }, `${(par + v).toFixed(2)}`)]);
 };
-function holeDetail(x, S, name, toMap) {
+function holeDetail(x, S, name, toMap, shots = null) {
   const facts = [];
   if (x.fwy != null) facts.push(["Fairway", x.fwy >= 0 ? `missing it costs ${x.fwy.toFixed(2)} a hole` : `missing it costs nothing extra here`]);
   if (x.gir != null) facts.push(["Green in regulation", `missing it costs ${x.gir.toFixed(2)}`]);
@@ -232,6 +233,7 @@ function holeDetail(x, S, name, toMap) {
     el("div", { class: "ci2-mixes" }, [S.field ? mixRow("Field", x.field, x.par) : mixRow(name.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1), x.me, x.par), !S.field ? mixRow("Field", x.field, x.par) : null, mixRow("Top 10", x.top, x.par),
       el("div", { class: "sh-hl-key" }, Object.values(SC).map(([l, c]) => el("span", {}, [el("i", { style: `background:${c}` }), l])))]),
     facts.length ? el("ul", { class: "ci2-facts" }, facts.map(([k, v]) => el("li", {}, [el("strong", {}, k), ` ${v}`]))) : null,
+    shots ? safe0(() => shots(x.h)) : null, /* (update 1025) */
     el("div", { class: "ci2-detail-f" }, map)]);
 }
 
@@ -282,79 +284,76 @@ function targetMix(I, sim, meta, data, only = null) {
   const pct = (o) => { const t = Object.values(o).reduce((a, b) => a + b, 0); return t ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, (100 * v) / t])) : null; };
   return { app: pct(app), arg: pct(arg), nH, nAim: Math.round(nAim), noAim: Math.round(noAim), nMiss: Math.round(nMiss) };
 }
-function faced2(I, all, meta, S, hereName, P, data = null) {
-  const sim = meta?.fit?.sim || I?.fit?.sim;
-  const fR = I.sg?.fieldRounds || 0, fieldHere = I.attempts || {}, pr = (b) => (fR ? (fieldHere[b] || 0) / fR : null);
-  if (!sim?.holes || !Object.keys(sim.holes).length) return sec("SHOTS YOU’LL FACE", [el("p", { class: "muted" }, "The hole-by-hole simulation isn’t ready for this course yet: its maps need rebuilding once (Upload Data › Strategy Maps › Rebuild maps; no new upload needed).")], null, "ci3-faced");
-  // the player's usual shots per round from each distance (their last 40 rounds with shots), in this page's ranges
-  const ftB = (d) => (d < 5 ? "3-5 ft" : d < 10 ? "5-10 ft" : d < 15 ? "10-15 ft" : d < 20 ? "15-20 ft" : d < 25 ? "20-25 ft" : ">25 ft");
-  const ydB = (d) => (d < 30 ? "<30 yds" : d < 50 ? "30-50 yds" : d < 100 ? "50-100 yds" : d < 120 ? "100-120 yds" : d < 140 ? "120-140 yds" : d < 160 ? "140-160 yds" : d < 180 ? "160-180 yds" : d < 200 ? "180-200 yds" : d < 220 ? "200-220 yds" : ">220 yds");
-  const toB = (sh) => { if (!sh.dist || sh.cat === "OTT") return null; const t = String(sh.dist).trim(), m = /(\d+(?:\.\d+)?)/.exec(t); if (!m) return null; const d = Number(m[1]) + (/^</.test(t) ? -0.5 : 0.5); return /ft/i.test(t) || sh.cat === "PUTT" ? (d < 3 ? null : ftB(d)) : ydB(d); };
-  let usual = null, nR = 0; if (P?.rounds?.length) { const rs = P.rounds.filter((r) => !r.eventLevel && (r.shots || []).some((x) => x.dist)).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(-40); nR = rs.length;
-    if (nR >= 6) { usual = {}; for (const r of rs) for (const sh of r.shots || []) { const b = toB(sh); if (b) usual[b] = (usual[b] || 0) + (sh.w || 1); } for (const b in usual) usual[b] /= nR; } }
-  const hereAct = hereName && S && !S.field && S.rounds ? Object.fromEntries(Object.entries(S.attempts || {}).map(([b, n]) => [b, n / S.rounds])) : null;
-  const box = el("div", {}), f1 = (v) => (v == null ? "—" : v.toFixed(1)), f2 = (v) => (v == null ? "—" : v.toFixed(2));
-  // (update 1018) drawn for the field at once; with a player, again once their shots on every course with shot data are in
-  // (update 1023) a hole filter: every hole (a round), or one hole (each time it's played)
-  const hKeys = Object.keys(sim.holes).filter((k) => sim.holes[k]?.par && sim.holes[k]?.y).sort((a, b) => Number(a) - Number(b));
-  let holeSel = null, last = null;
-  const draw = (H, who, pinfo) => {
-    last = [H, who, pinfo]; const one = holeSel != null, per = one ? "a time" : "a round";
-    const fR0 = H.simulateRound(sim, H.skillOf(sim), one ? 2000 : 400, 7, holeSel), mR0 = who ? H.simulateRound(sim, H.skillOf(sim, pinfo), one ? 2000 : 400, 7, holeSel) : null;
-    const fieldSim = fR0.per, mine = mR0 ? mR0.per : null, exp = mine || fieldSim, outE = (mR0 || fR0).toOut || {}, outF = fR0.toOut || {}; /* (update 1024) strokes to hole out from each range */
-    const rows = ATT_B.map((b) => ({ b, e: exp[b] || 0, fs: fieldSim[b] || 0, to: outE[b] ?? null, toF: outF[b] ?? null, fa: one ? null : pr(b), u: usual && !one ? usual[b] || 0 : null, act: hereAct && !one ? hereAct[b] || 0 : null })).filter((x) => x.e + (x.fa || 0) > (one ? 0.005 : 0.05));
-    const pick = el("select", { class: "ci3-hole", "aria-label": "Which hole" }, [el("option", { value: "" }, "All holes (a round)"), ...hKeys.map((k) => el("option", { value: k }, `Hole ${k} \u00b7 par ${sim.holes[k].par} \u00b7 ${Math.round(sim.holes[k].y)} yds`))]);
-    pick.value = holeSel ?? ""; pick.addEventListener("change", () => { holeSel = pick.value === "" ? null : pick.value; if (last) draw(...last); });
-    const mx = Math.max(0.1, ...rows.map((x) => x.e));
-    const grpOf = (b) => (/ft/.test(b) ? "PUTT" : /^<30|^30-50/.test(b) ? "ARG" : "APP"), GN = { APP: "Approach", ARG: "Around the green", PUTT: "Putting (3 ft and longer)" };
-    const list = el("div", { class: "ci3-rows" }); let open = null, lastG = null;
-    for (const g of ["APP", "ARG", "PUTT"]) for (const x of rows.filter((y) => grpOf(y.b) === g)) {
-      if (g !== lastG) { lastG = g; const tot = rows.filter((y) => grpOf(y.b) === g).reduce((t, y) => t + y.e, 0); list.append(el("div", { class: "ci3-grp" }, [el("span", {}, GN[g]), el("b", {}, `${one ? f2(tot) : f1(tot)} ${per}`)])); }
-      const gTo = rows.filter((y) => grpOf(y.b) === g && y.to != null).map((y) => y.to), lo = Math.min(...gTo), hi = Math.max(...gTo), tq = x.to == null || hi - lo < 0.01 ? null : (x.to - lo) / (hi - lo);
-      const toCell = el("span", { class: `ci3-to${tq == null ? "" : tq <= 0.34 ? " good" : tq >= 0.67 ? " bad" : " mid"}`, title: "Strokes to hole out from here" }, x.to == null ? "\u2014" : x.to.toFixed(2));
-      const row = el("button", { type: "button", class: "ci3-row ci3-row4", "aria-expanded": "false" }, [el("span", { class: "ci3-k" }, x.b), el("span", { class: "ci3-bar ci3-bar-exp" }, el("i", { class: "pos", style: `width:${((x.e / mx) * 100).toFixed(1)}%;left:0` })), el("b", { class: "ci3-v" }, one ? f2(x.e) : f1(x.e)), toCell]);
-      const det = el("div", { class: "ci3-det" }, [
-        el("div", {}, [el("span", {}, who ? `${who}, simulated here` : "The field, simulated here"), el("b", {}, `${f2(x.e)} ${per}`)]),
-        x.to != null ? el("div", {}, [el("span", {}, `Strokes to hole out from ${x.b}${who ? ` (${who.split(" ").at(-1)})` : ""}`), el("b", {}, x.to.toFixed(2))]) : null,
-        who && x.toF != null ? el("div", {}, [el("span", {}, `Strokes to hole out from ${x.b} (the field)`), el("b", {}, x.toF.toFixed(2))]) : null,
-        x.u != null ? el("div", {}, [el("span", {}, `${who}, usually (last ${nR} rounds)`), el("b", {}, `${f2(x.u)} a round`)]) : null,
-        x.act != null ? el("div", {}, [el("span", {}, `${hereName}, in their rounds here (${S.rounds})`), el("b", {}, `${f2(x.act)} a round`)]) : null,
-        who ? el("div", {}, [el("span", {}, "The field, simulated here"), el("b", {}, `${f2(x.fs)} ${per}`)]) : null,
-        x.fa != null ? el("div", {}, [el("span", {}, "The field, actually here"), el("b", {}, `${f2(x.fa)} a round`)]) : null]);
-      det.hidden = true;
-      row.addEventListener("click", () => { const on = det.hidden; if (open && open !== det) { open.hidden = true; open.previousSibling?.setAttribute("aria-expanded", "false"); } det.hidden = !on; row.setAttribute("aria-expanded", String(on)); open = on ? det : null; });
-      list.append(row, det); }
-    const tot = (g) => rows.filter((y) => grpOf(y.b) === g).reduce((t, y) => t + y.e, 0), top = [...rows].filter((x) => grpOf(x.b) === "APP").sort((a, b) => b.e - a.e)[0];
-    const fN = one ? f2 : f1, lead = el("p", { class: "ci3-lead" }, [one ? `${who || "The field"}, each time on hole ${holeSel}: ` : `${who || "The field"}, a round here: `, el("b", {}, `${fN(tot("APP"))} approach shots`), `, ${fN(tot("ARG"))} around the green and ${fN(tot("PUTT"))} putts of 3 ft or more`, top ? `; the most from ${top.b} (${fN(top.e)})` : "", "."]);
-    const greens = Object.values(sim.holes).map((h) => h.green).filter(Boolean), gAvg = greens.length ? Math.round(greens.reduce((a, b) => a + b, 0) / greens.length) : null;
-    const how = who ? `${who}: ${pinfo.driveN ? `${pinfo.rawDrive >= 0 ? "+" : "−"}${Math.abs(pinfo.rawDrive).toFixed(0)} yds off the tee against the field on the same holes (${pinfo.driveN} drives; ${pinfo.drive >= 0 ? "+" : "−"}${Math.abs(pinfo.drive).toFixed(0)} used, pulled toward the field's for a small sample)` : "no drives on record on courses with shot data, so the field's length"}; how close they finish from each distance and how often they hole putts from their own shots on every course with shot data (${pinfo.nApp} shots and ${pinfo.nPutt} putts), pulled toward this course's field where they have few. ` : "";
-    mount(box, [el("label", { class: "ci3-hole-l" }, [el("span", {}, "Hole"), pick]), lead, el("div", { class: "ci3-head" }, [el("span", {}, "Distance"), el("span", {}, `Expected shots ${one ? `on hole ${holeSel}, each time played` : "per round"}${who ? ` for ${who.split(" ").at(-1)}` : ""}`), el("span", {}, ""), el("span", { title: "Strokes to hole out from here" }, "To hole out")]), list,
-      info(`${one ? `Hole ${holeSel} played 2,000 times` : "Every hole played 400 times"}: the tee shot where the field's drives finished${who ? `, moved by ${who.split(" ").at(-1)}'s extra length` : ""}; par 5s go for the green from as far as the field did, else lay up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline (measured on the map round every putt played on it${gAvg ? `: ${gAvg} sq yds on average here` : ""}); putts holed as often as ${who ? "they hole" : "the field holes"} them from that length. ${how}Not tee shots on par 4s and 5s, nor putts inside 3 ft. No penalties or hole-outs from off the green. To hole out: the strokes it took on average to finish the hole from that distance (that shot included), from the same simulation; green = the fewest in its group, red = the most. Tap a distance for the numbers.`), mixBox(holeSel)]);
+/* ---------------- (update 1025) the expected shots on one hole, inside its Hole by Hole card ---------------- */
+const pinfoMemo = new Map(); // (a player's game from every course with shot data, worked out once while the app is open)
+function holeShots(I, all, meta, S, P, h) {
+  const sim = meta?.fit?.sim || I?.fit?.sim, Hs = sim?.holes?.[h];
+  const wrap = (kids) => el("div", { class: "ci3-faced ci3-hs" }, [el("h4", { class: "ci3-hs-h" }, "Expected shots on this hole"), ...kids]);
+  if (!Hs?.par || !Hs?.y) return wrap([el("p", { class: "muted small" }, "Not ready for this hole yet: the course maps need rebuilding once (Upload Data › Strategy Maps › Rebuild maps; no new upload needed).")]);
+  const box = el("div", {}, el("p", { class: "muted small ta-loading" }, "Playing the hole…")), f2 = (v) => (v == null ? "—" : v.toFixed(2));
+  const grpOf = (b) => (/ft/.test(b) ? "PUTT" : /^<30|^30-50/.test(b) ? "ARG" : "APP"), GN = { APP: "Approach", ARG: "Around the green", PUTT: "Putting (3 ft and longer)" };
+  const draw = (Hm, who, pinfo) => {
+    const fR0 = Hm.simulateRound(sim, Hm.skillOf(sim), 2000, 7, h), mR0 = who ? Hm.simulateRound(sim, Hm.skillOf(sim, pinfo), 2000, 7, h) : null;
+    const exp = (mR0 || fR0).per, outE = (mR0 || fR0).toOut || {}, outF = fR0.toOut || {};
+    const rows = ATT_B.map((b) => ({ b, e: exp[b] || 0, fs: fR0.per[b] || 0, to: outE[b] ?? null, toF: outF[b] ?? null })).filter((x) => x.e > 0.005);
+    const mx = Math.max(0.1, ...rows.map((x) => x.e)), last = who ? who.split(" ").at(-1) : null;
+    const list = el("div", { class: "ci3-rows" }); let open = null;
+    for (const g of ["APP", "ARG", "PUTT"]) {
+      const gr = rows.filter((y) => grpOf(y.b) === g); if (!gr.length) continue;
+      list.append(el("div", { class: "ci3-grp" }, [el("span", {}, GN[g]), el("b", {}, `${f2(gr.reduce((t, y) => t + y.e, 0))} a time`)]));
+      const gTo = gr.filter((y) => y.to != null).map((y) => y.to), lo = Math.min(...gTo), hi = Math.max(...gTo);
+      for (const x of gr) {
+        const tq = x.to == null || hi - lo < 0.01 ? null : (x.to - lo) / (hi - lo);
+        const row = el("button", { type: "button", class: "ci3-row ci3-row4", "aria-expanded": "false" }, [el("span", { class: "ci3-k" }, x.b),
+          el("span", { class: "ci3-bar ci3-bar-exp" }, el("i", { class: "pos", style: `width:${((x.e / mx) * 100).toFixed(1)}%;left:0` })), el("b", { class: "ci3-v" }, f2(x.e)),
+          el("span", { class: `ci3-to${tq == null ? "" : tq <= 0.34 ? " good" : tq >= 0.67 ? " bad" : " mid"}`, title: "Strokes to hole out from here" }, x.to == null ? "—" : x.to.toFixed(2))]);
+        const det = el("div", { class: "ci3-det" }, [
+          el("div", {}, [el("span", {}, who ? `${who}, expected` : "The field, expected"), el("b", {}, `${f2(x.e)} a time`)]),
+          who ? el("div", {}, [el("span", {}, "The field, expected"), el("b", {}, `${f2(x.fs)} a time`)]) : null,
+          x.to != null ? el("div", {}, [el("span", {}, `Strokes to hole out from ${x.b}${who ? ` (${last})` : ""}`), el("b", {}, x.to.toFixed(2))]) : null,
+          who && x.toF != null ? el("div", {}, [el("span", {}, `Strokes to hole out from ${x.b} (the field)`), el("b", {}, x.toF.toFixed(2))]) : null]);
+        det.hidden = true;
+        row.addEventListener("click", () => { const on = det.hidden; if (open && open !== det) { open.hidden = true; open.previousSibling?.setAttribute("aria-expanded", "false"); } det.hidden = !on; row.setAttribute("aria-expanded", String(on)); open = on ? det : null; });
+        list.append(row, det);
+      }
+    }
+    const how = who && pinfo ? ` ${who}: ${pinfo.driveN ? `${pinfo.rawDrive >= 0 ? "+" : "−"}${Math.abs(pinfo.rawDrive).toFixed(0)} yds off the tee against the field (${pinfo.driveN} drives; ${pinfo.drive >= 0 ? "+" : "−"}${Math.abs(pinfo.drive).toFixed(0)} used, pulled toward the field's for a small sample)` : "no drives on record, so the field's length"}; how close they finish and how often they hole putts from their own shots on every course with shot data (${pinfo.nApp} shots, ${pinfo.nPutt} putts), pulled toward this course's field where they have few.` : "";
+    mount(box, [el("div", { class: "ci3-head" }, [el("span", {}, "Distance"), el("span", {}, `Expected shots each time played${last ? ` (${last})` : ""}`), el("span", {}, ""), el("span", {}, "To hole out")]), list,
+      info(`The hole played 2,000 times: the tee shot where the field's drives finished${who ? `, moved by ${last}'s extra length` : ""}; a par 5 goes for the green from as far as the field did, else lays up where the field laid up; each shot off the green finishes round the pin as spread out as ${who ? "their" : "the field's"} shots from that distance, and is on the green when it's inside the green's outline${Hs.green ? ` (${Math.round(Hs.green)} sq yds, measured on the map)` : ""}; putts holed as often as ${who ? "they hole" : "the field holes"} them from that length.${how} Not the tee shot on a par 4 or 5, nor putts inside 3 ft. No penalties or hole-outs from off the green. To hole out: the strokes it took on average to finish from that distance (that shot included); green = the fewest in its group, red = the most. Tap a distance for the numbers.`)]);
   };
-  // (update 1019) the same course, played to Cal's targets: the share of approach shots and of shots around the green in each range
-  const mixBox = (only) => { try { /* (update 1024: only = the hole picked, else every hole) */
-    const M = data ? targetMix(I, sim, meta, data, only) : null; if (!M || (!M.app && !M.arg)) return null;
-    const APPR = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"], ARGR = ["<10 yds", "10-20 yds", "20-30 yds", "30-50 yds"];
-    const col = (title, o, ks) => el("div", { class: "ci3-mix-c" }, [el("p", { class: "ci3-grp" }, [el("span", {}, title), el("b", {}, "100%")]),
-      ...(o ? ks.filter((k) => (o[k] || 0) >= 0.05).map((k) => el("div", { class: "ci3-mix-r" }, [el("span", {}, k), el("span", { class: "ci3-bar ci3-bar-exp" }, el("i", { class: "pos", style: `width:${Math.min(100, o[k] || 0).toFixed(1)}%` })), el("b", {}, `${Math.round(o[k] || 0)}%`)])) : [el("p", { class: "muted small" }, "No best misses read yet.")])]);
-    return el("div", { class: "ci3-mix" }, [el("h3", { class: "ci3-mix-h" }, `Played to Cal’s targets${only != null ? ` \u00b7 hole ${only}` : ""}`),
-      info("The share of shots from each distance if every approach is played from Cal’s Aim off the tee and every miss finishes at Cal’s Best miss. Each column adds to 100%."),
-      el("div", { class: "ci3-mix-g" }, [col("Approach", M.app, APPR), col("Around the green", M.arg, ARGR)]),
-      info(`From the middle of each circle to the pin, on the map, over ${M.nH} hole${M.nH === 1 ? "" : "s"} (every pin on a hole shared equally). Par 3s from the tee; a par 5 goes for the green from the Aim when the field went for it from that far, else lays up where the field laid up. ${M.noAim ? `${M.noAim} par-4/5 pin${M.noAim === 1 ? "" : "s"} with no Aim yet use where the field's drives usually finish. ` : ""}${M.nMiss ? "" : "No Best miss is read yet, so there's no around-the-green split. "}Around the green in finer ranges (the best misses are all within 30 yds). The field's targets, not adjusted to a player's length.`)]);
-  } catch (err) { console.warn("Target mix", err); return null; } };
-  mount(box, el("p", { class: "muted small ta-loading" }, "Playing every hole…"));
-  import("../holeSim.js").then(async (H) => {
-    draw(H, null, null);
+  import("../holeSim.js").then(async (Hm) => {
+    draw(Hm, null, null);
     if (!P?.key) return;
-    box.insertBefore(el("p", { class: "muted small ta-loading ci3-wait" }, `Working out ${P.label}’s game from every course with shot data…`), box.firstChild);
-    const cs = (all || []).filter((c) => c.fit?.sim && c.players?.[P.key]);
-    const lists = await Promise.all(cs.map((c) => Promise.race([playerTrails(c, P.key), new Promise((r) => setTimeout(() => r(null), 15000))]).then((tr) => ({ sim: c.fit.sim, trails: tr?.trails || [] })).catch(() => null)));
-    const pinfo = H.playerSim(lists.filter(Boolean));
-    pinfo.nApp = H.tableCount(pinfo.app); pinfo.nPutt = H.tableCount(pinfo.putt);
-    if (!box.isConnected) return;
-    draw(H, P.label, pinfo);
-  }).catch((err) => { console.error("Shots you'll face", err); mount(box, el("p", { class: "muted small" }, `The simulation couldn’t run (${err?.message || err}).`)); });
-  return sec("SHOTS YOU’LL FACE", [box], null, "ci3-faced");
+    const mk = `${P.key}|${(all || []).length}`;
+    if (!pinfoMemo.has(mk)) pinfoMemo.set(mk, (async () => {
+      const cs = (all || []).filter((c) => c.fit?.sim && c.players?.[P.key]);
+      const lists = await Promise.all(cs.map((c) => Promise.race([playerTrails(c, P.key), new Promise((r) => setTimeout(() => r(null), 15000))]).then((tr) => ({ sim: c.fit.sim, trails: tr?.trails || [] })).catch(() => null)));
+      const pinfo = Hm.playerSim(lists.filter(Boolean)); pinfo.nApp = Hm.tableCount(pinfo.app); pinfo.nPutt = Hm.tableCount(pinfo.putt); return pinfo;
+    })().catch((err) => { pinfoMemo.delete(mk); throw err; }));
+    box.prepend(el("p", { class: "muted small ta-loading ci3-wait" }, `Working out ${P.label}’s game…`));
+    const pinfo = await pinfoMemo.get(mk);
+    if (box.isConnected) draw(Hm, P.label, pinfo);
+  }).catch((err) => { console.error("Expected shots", err); mount(box, el("p", { class: "muted small" }, `The simulation couldn’t run (${err?.message || err}).`)); });
+  return wrap([box]);
+}
+
+/* ---------------- (update 1025) the approach distances, if every tee shot goes to Cal's Aim: a bar chart ---------------- */
+function appDist(I, meta, data) {
+  const sim = meta?.fit?.sim || I?.fit?.sim; if (!sim?.holes || !data) return null;
+  const M = targetMix(I, sim, meta, data); if (!M?.app) return null;
+  const R = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"], v = R.map((k) => M.app[k] || 0);
+  const top = Math.max(...v), step = top > 40 ? 20 : top > 20 ? 10 : 5, yMax = Math.max(step, Math.ceil(top / step) * step), ticks = []; for (let t = 0; t <= yMax; t += step) ticks.push(t);
+  const best = v.indexOf(top), read = el("p", { class: "ci4-read" }, `Most from ${R[best]}: ${Math.round(top)}% of approach shots. Tap a bar for its share.`);
+  const plot = el("div", { class: "ci4-plot" }, [
+    ...ticks.map((t) => el("div", { class: "ci4-grid", style: `bottom:${(t / yMax) * 100}%` }, el("span", {}, `${t}%`))),
+    el("div", { class: "ci4-bars" }, R.map((k, i) => { const b = el("button", { type: "button", class: `ci4-bar${i === best ? " top" : ""}`, title: `${k}: ${v[i].toFixed(1)}%`, "aria-label": `${k}: ${Math.round(v[i])}%` }, [
+      el("i", { style: `height:${((v[i] / yMax) * 100).toFixed(1)}%` }, i === best ? el("b", {}, `${Math.round(v[i])}%`) : null)]);
+      const show = () => { read.textContent = `${k}: ${v[i].toFixed(1)}% of approach shots.`; };
+      b.addEventListener("click", show); b.addEventListener("mouseenter", show); return b; }))]);
+  const xs = el("div", { class: "ci4-x" }, R.map((k) => { const [a, b] = k.replace(" yds", "").split("-"); return el("span", {}, b ? [a, el("br"), `–${b}`] : [a]); })); /* (two lines, so they fit on a phone) */
+  return sec("EXPECTED APPROACH DISTRIBUTION", [el("p", { class: "muted small" }, `Following optimal tee shots (Cal’s Aim), over ${M.nH} hole${M.nH === 1 ? "" : "s"}. Share of approach shots from each distance (yds); adds to 100%.`),
+    el("div", { class: "ci4-chart" }, [el("div", { class: "ci4-ylab" }, "Share of approach shots"), plot, xs, el("div", { class: "ci4-xlab" }, "Distance to the pin (yds)")]), read],
+    `From the middle of Cal's Aim circle to the pin on the map, every pin on a hole shared equally. Par 3s from the tee; a par 5 goes for the green from the Aim when the field went for it from that far, else lays up where the field laid up.${M.noAim ? ` ${M.noAim} par-4/5 pin${M.noAim === 1 ? "" : "s"} with no Aim yet use where the field's drives finished.` : ""}`, "ci4-sec");
 }
 
 /* ---------------- against the Top 10: where they gain, where the subject holds up ---------------- */
@@ -377,4 +376,4 @@ function vsTop(H, S, name, first, openHole) {
   return [sec("AGAINST THE TOP 10", [el("div", { class: "ci2-pair2" }, [part("Holes", all(holes, (x) => `Hole ${x.h}`, (x) => openHole(x.h))), part("Skills", all(dists, (x) => x.b))])],
     "Negative values (Red) indicate losing strokes vs average Top 10 finishers; Positive values (Green) indicate gaining strokes vs average Top 10 finishers")];
 }
-export { faced2 as __faced2 }; // (test pages only)
+export { holeShots as __holeShots, appDist as __appDist }; // (test pages only)

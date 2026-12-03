@@ -322,8 +322,9 @@ export function historyBody(course, who, { rounds, field, ds }, ui = { open: new
   const best = [...here].sort((a, b) => perRound([b]) - perRound([a]));
   const dateTxt = (d) => { const x = new Date(d); return isNaN(x) ? d : x.toLocaleDateString(undefined, { month: "numeric", day: "numeric", year: "2-digit" }); };
   return el("div", {}, [
+    extra, /* (update 1025: the Edge Here first) */
     el("section", { class: "panel" }, [
-      el("h2", {}, who.label),
+      el("h2", { class: "ch-name" }, who.label),
       el("div", { class: "pr-tiles" }, [
         tile("Rounds here", String(here.length), "", `${events.size} tournament${events.size === 1 ? "" : "s"}`),
         tile("SG / round here", SG(mine), sgCls(mine), `${SG(all)} elsewhere (${elsewhere.length} round${elsewhere.length === 1 ? "" : "s"})`), // (update 768: no Elsewhere card: its number is here)
@@ -344,7 +345,6 @@ export function historyBody(course, who, { rounds, field, ds }, ui = { open: new
     ])),
     ])
     ]),
-    extra,
     el("section", { class: "panel" }, [el("h2", {}, "By category"), el("p", { class: "muted small" }, "Tap a category for its distances. Avg Winner: strokes gained per round by the winner of each tournament here, averaged. Diff from Winner: here less the winner\u2019s."), el("div", { class: "table-scroll" }, el("table", { class: "plain ch-t" }, [
       el("thead", {}, el("tr", {}, [el("th", {}, "Category"), el("th", { class: "num" }, "Here"), el("th", { class: "num" }, "Elsewhere"), el("th", { class: "num" }, "Diff"), el("th", { class: "num" }, "Avg Winner"), el("th", { class: "num" }, "Diff from Winner")])), // (update 506)
       el("tbody", {}, [[null, "Total"], ...CATEGORIES].flatMap(([k, l]) => {
