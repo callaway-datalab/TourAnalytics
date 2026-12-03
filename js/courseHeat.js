@@ -944,3 +944,20 @@ export const fmtPar = (v) => (v == null || !Number.isFinite(v) ? "—" : `${v > 
 /** (update 479) for courseShots.js: the course list read fresh next time, and the lie names */
 export const resetHeatList = () => { listCache = null; };
 export const lieName = (s) => lieOf(s);
+
+/** (update 1016) The green to work with from a spot: from the pin to the green's edge, in yards, along the line from the
+ * spot to the pin (short: back toward the spot; long: past the pin) and square to it (left and right as the player faces
+ * the pin). From the map's lies (each grid cell's lie; cells are 1/s image pixels; ppy image pixels a yard). A gap in the
+ * green under 1.5 yds (a shadow, a speck) doesn't end it. null when the pin isn't on a green the map can see. */
+export function greenRoom(lieMap, gw, gh, s, spot, pin, ppy) {
+  if (!lieMap?.cls || !lieMap.lies || !(ppy > 0) || pin?.x == null || spot?.x == null) return null;
+  const gi = lieMap.lies.indexOf("green"); if (gi < 0) return null;
+  const isG = (x, y) => { const i = Math.round(x * s), j = Math.round(y * s); return i >= 0 && j >= 0 && i < gw && j < gh && lieMap.cls[j * gw + i] === gi; };
+  // the pin itself on the green (or within a yard of it: a pin drawn on the edge)
+  const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isG(pin.x + a * ppy, pin.y + b * ppy)); if (!near) return null;
+  const L = Math.hypot(pin.x - spot.x, pin.y - spot.y); if (L < ppy) return null;
+  const dx = (pin.x - spot.x) / L, dy = (pin.y - spot.y) / L; // (toward the pin; image y runs down)
+  const step = Math.max(0.25, 0.5 / s), gapMax = 1.5 * ppy, cap = 80 * ppy;
+  const reach = (ux, uy) => { let last = 0, gap = 0; for (let t = step; t <= cap; t += step) { if (isG(pin.x + ux * t, pin.y + uy * t)) { last = t; gap = 0; } else if ((gap += step) > gapMax) break; } return Math.round((last / ppy) * 10) / 10; };
+  return { short: reach(-dx, -dy), long: reach(dx, dy), left: reach(dy, -dx), right: reach(-dy, dx) };
+}

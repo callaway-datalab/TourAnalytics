@@ -11,7 +11,7 @@ const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green",
 import { readFor, readCard, playerProfile, playerAim } from "../calRead.js"; // (update 589; 594: a player's own aim)
 // (update 594) the Off the tee misses and Up & down by miss boxes: hidden for now (true brings them back)
 const SHOW_MISS_MAPS = false;
-import { LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
+import { greenRoom, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
 import { pickWho, playerData } from "./coursePrepExtras.js";
 import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (update 479; 503: eKey)
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
@@ -466,6 +466,17 @@ export async function drawHeat(ctx, course) {
     const yd = Math.hypot(spot.x - P.x, spot.y - P.y) / ppy;
     return el("span", { class: "sh-topin" }, lie === "green" ? `${Math.round(yd * 3)} ft to pin` : `${Math.round(yd)} yds to pin`);
   };
+  // (update 1016) the green to work with from here: pin to the green's edge short, long, left and right, along the line from
+  // this spot to the pin (left and right as you face the pin). Off the green only; from the map's lies, so roughly.
+  const roomOf = (ppy) => {
+    const P = pinNow; if (!spot || P?.x == null || !ppy || !ov?.map) return null;
+    const i = Math.round(spot.x * ov.s), j = Math.round(spot.y * ov.s), c = i >= 0 && j >= 0 && i < ov.gw && j < ov.gh ? ov.map.cls[j * ov.gw + i] : -1;
+    if (c >= 0 && ov.map.lies[c] === "green") return null;
+    const g = greenRoom(ov.map, ov.gw, ov.gh, ov.s, spot, P, ppy); if (!g) return null;
+    const y = (v) => `${Math.round(v)}`;
+    return el("p", { class: "small sh-room", title: "From the pin to the edge of the green, in yards, on the line from this spot to the pin (left and right as you face the pin). Read from the map's colours, so roughly: within a yard or two." },
+      [el("b", {}, "Green to work with "), `(yds): ${y(g.short)} short · ${y(g.long)} long · ${y(g.left)} left · ${y(g.right)} right`]);
+  };
   function showSpot({ pool, ppy }) {
     spot.pool = pool; spot.ppy = ppy; // (update 502: for dragging the circle)
     pop.classList.remove("sh-pop-trail"); pop.classList.add("sh-pop-spot"); // (update 504: the circle's compact popup)
@@ -485,7 +496,7 @@ export async function drawHeat(ctx, course) {
     const radRow = el("div", { class: "sh-rad" }, [el("span", { class: "muted small" }, "Circle"), less, el("strong", {}, `${st.spotR} yds`), more]);
     const k = kOf(st.hole, par), what = k ? `${["", "tee shots", "second shots", "third shots"][k] || `shot ${k}s`} that finished` : "shots played from";
     if (!inside.length) {
-      mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), el("p", { class: "muted small" }, `No ${what} within ${st.spotR} yds of here on this pin. Make the circle bigger.`)]);
+      mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), roomOf(ppy), el("p", { class: "muted small" }, `No ${what} within ${st.spotR} yds of here on this pin. Make the circle bigger.`)]);
       requestAnimationFrame(placeDot); return;
     }
     // against every shot from about as far out on this pin (within a tenth of the distance, 3 yds at least)
@@ -514,7 +525,7 @@ export async function drawHeat(ctx, course) {
         el("p", { class: "small" }, [el("span", { class: best === "go" ? "sh-go-on" : "" }, `Went for it: ${ga.toFixed(2)} (${go.length})`), " · ", el("span", { class: best === "lay" ? "sh-go-on" : "" }, `Laid up: ${la.toFixed(2)} (${lay.length})`)]),
         el("p", { class: "muted small" }, `As the hole plays if you're here in ${k}; going for it = the next shot finished within 30 yds.`)]);
     })();
-    mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), basedOn, goBox,
+    mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), roomOf(ppy), basedOn, goBox,
       mine.length ? el("p", { class: "small" }, [`${who.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1)}: `, el("strong", {}, fmt(avg(mine), mine.length)), ` to hole out (${mine.length} ${mine.length === 1 ? "shot" : "shots"})`]) : null,
       // (update 504) by lie: shots, the average hole score, how the hole was scored (eagle+ to double+; a column that's 0%
       // in every row left out) and up & down
