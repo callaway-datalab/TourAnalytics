@@ -2139,3 +2139,4 @@ html[data-theme="light"] .sh-heat-btn { border: 1px solid rgba(128, 94, 42, 0.7)
 html[data-theme="light"] .sh-heat-btn.on { background: #805e2a; color: #ededef; }
 html[data-theme="light"] .lv-feed-note { color: #48484a; }
 html[data-theme="light"] .lv-feed-note.bad { color: #a35a00; }
+html[data-theme="light"] .pr-tog[aria-pressed="true"] { color: #fff; } /* (update 1063) */

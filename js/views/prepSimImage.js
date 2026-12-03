@@ -8,6 +8,7 @@
 import { svgEl } from "../practice/scene.js";
 import { el } from "../ui.js";
 import { sameCourse } from "../sg.js";
+import { readFor } from "../calRead.js"; // (update 1063: Cal's targets on the picture)
 
 const cache = new Map(); // course name → Promise<{ meta, data } | null>
 const imgs = new Map(); // `${id}|${hole}` → { url, w, h }
@@ -105,6 +106,47 @@ async function lieAt(heat, n, pinId, x, y, im) {
 }
 const CHIP = { fairway: "Fairway", rough: "Rough", bunker: "Bunker", green: "Green" };
 
+/* (update 1063) the default aim off the tee (par 4s and 5s): the middle of the fairway at the median drive on this hole
+   (from where tee shots finished to this pin; else every fairway spot on the hole). Else null (aim at the pin). */
+function teeAim(g, P, par, yards) {
+  if (!P || par < 4) return null;
+  const dOf = (r) => Math.hypot(r.x - g.tee.x, r.y - g.tee.y) / g.ppy, full = Math.hypot(g.pin.x - g.tee.x, g.pin.y - g.tee.y) / g.ppy;
+  const drives = (P.byShot?.[1] || []).filter((r) => r.x != null && lieOf(r.lie) !== "tee" && dOf(r) > 120);
+  let med = null;
+  if (drives.length) { const L = drives.map((r) => [dOf(r), r.n || 1]).sort((a, b) => a[0] - b[0]), tot = L.reduce((t, x) => t + x[1], 0); let c = 0; for (const [d, w] of L) { c += w; if (c >= tot / 2) { med = d; break; } } }
+  if (med == null) med = Math.min(285, full * 0.65);
+  med = Math.min(med, full - 25);
+  if (med < 120) return null;
+  const fw = (P.byShot?.[1] || P.rows || []).filter((r) => r.x != null && lieOf(r.lie) === "fairway");
+  let band = fw.filter((r) => Math.abs(dOf(r) - med) <= 12);
+  if (band.length < 3) band = fw.filter((r) => Math.abs(dOf(r) - med) <= 25);
+  const ux0 = (g.pin.x - g.tee.x) / (full * g.ppy), uy0 = (g.pin.y - g.tee.y) / (full * g.ppy);
+  if (!band.length) return { x: g.tee.x + ux0 * med * g.ppy, y: g.tee.y + uy0 * med * g.ppy };
+  // the line from the tee through the middle of those spots; across it, halfway between the fairway's edges
+  const mx = band.reduce((t, r) => t + r.x, 0) / band.length, my = band.reduce((t, r) => t + r.y, 0) / band.length;
+  const dd = Math.hypot(mx - g.tee.x, my - g.tee.y) || 1, ux = (mx - g.tee.x) / dd, uy = (my - g.tee.y) / dd;
+  const lat = band.map((r) => -(r.x - g.tee.x) * uy + (r.y - g.tee.y) * ux).sort((a, b) => a - b), q = (f) => lat[Math.min(lat.length - 1, Math.max(0, Math.round(f * (lat.length - 1))))];
+  const mid = (q(0.05) + q(0.95)) / 2, along = med * g.ppy;
+  return { x: g.tee.x + ux * along - uy * mid, y: g.tee.y + uy * along + ux * mid };
+}
+/* (update 1063) Cal's targets for this shot (as Strategy Maps shows them): the tee shot, its aim and what to avoid; after
+   that, the misses (a par 5's 2nd: the lay-up spot too) */
+const CAL_TONE = { good: ["#a3e635", "rgba(163,230,53,0.10)"], ok: ["#ffd60a", "rgba(255,214,10,0.10)"], bad: ["#ff453a", "rgba(255,69,58,0.10)"], layup: ["#bf5af2", "rgba(191,90,242,0.12)"] };
+const CAL_NAME = { tee: { good: "Aim", bad: "Avoid" }, miss: { good: "Best miss", ok: "2nd best miss", bad: "Worst miss" }, layup: { good: "Lay-up spot" } };
+function calTips(heat, n, ids, k, par) {
+  const read = readFor(heat.data.insights?.holes?.[n]?.strategy, ids);
+  const teeTip = (it) => it.k === "tee" || (it.k === "surprise" && /^Surprise: drives/.test(it.t));
+  return (read?.r?.items || []).filter((it) => it.at?.length && (k === 1 && par >= 4 ? teeTip(it) : it.k === "layup" ? par >= 5 && k === 2 : !teeTip(it)));
+}
+const smooth = (P) => { const m = P.length, q = (i) => P[(i + m) % m]; let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
+  for (let i = 0; i < m; i++) { const p0 = q(i - 1), p1 = q(i), p2 = q(i + 1), p3 = q(i + 2);
+    d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }
+  return `${d} Z`; };
+/* (update 1063) the Heatmap and Cal's targets switches, remembered on this device */
+const SHOW_KEY = "ta.sim.show";
+const showGet = () => { try { return JSON.parse(localStorage.getItem(SHOW_KEY) || "{}") || {}; } catch { return {}; } };
+const showSet = (o) => { try { localStorage.setItem(SHOW_KEY, JSON.stringify(o)); } catch { /* (not kept) */ } };
+
 /**
  * The picture for this shot, or null when the course has no Strategy Maps (or not for this hole). getEntry: the shot's
  * entry panel (its __place(hit, off) and __setLie(lie)).
@@ -153,10 +195,29 @@ export function simImage(ctx, s, hole, shot, getEntry, heat, opts = {}) {
   svg.appendChild(root);
   const image = svgEl("image", { x: 0, y: 0, width: W, height: H, preserveAspectRatio: "none" });
   root.appendChild(image);
-  const heatImg = opts.overlay ? svgEl("image", { x: 0, y: 0, width: W, height: H, preserveAspectRatio: "none", opacity: 0.8 }) : null;
-  if (heatImg) root.appendChild(heatImg);
-  imageOf(heat, n).then((im) => { if (!im) return; image.setAttribute("href", im.url); if (heatImg && pinId) heatOverlay(heat, n, pinId, im).then((u) => { if (u) heatImg.setAttribute("href", u); }); });
+  // (update 1063) the heatmap and Cal's targets, each switched on or off (remembered; the heatmap's default as before)
+  const show = { heat: !!opts.overlay, cal: false, ...showGet() };
+  const heatImg = svgEl("image", { x: 0, y: 0, width: W, height: H, preserveAspectRatio: "none", opacity: 0.8, visibility: show.heat ? "visible" : "hidden" });
+  root.appendChild(heatImg);
+  let heatAsked = false;
+  const loadHeat = () => { if (heatAsked || !pinId) return; heatAsked = true; imageOf(heat, n).then((im) => { if (im) heatOverlay(heat, n, pinId, im).then((url) => { if (url) heatImg.setAttribute("href", url); }); }); };
+  imageOf(heat, n).then((im) => { if (!im) return; image.setAttribute("href", im.url); if (show.heat) loadHeat(); });
   const u = (rot ? vb[3] : vb[2]) / 300; // (a size that looks the same however close the view)
+  const par = heat.data.holes?.[n]?.par || 4, P = heat.data.holes?.[n]?.pins?.[pinId];
+  const tips = putt ? [] : calTips(heat, n, P?.merged || [pinId], before.length + 1, par);
+  const calG = svgEl("g", { visibility: show.cal ? "visible" : "hidden", "pointer-events": "none" });
+  const calKey = [];
+  { const seen = new Map();
+    for (const it of tips) for (const a of it.at) {
+      const [x, y, r, tone, hull] = a, [c, f] = CAL_TONE[it.k === "layup" ? "layup" : tone] || CAL_TONE.ok;
+      const shape = (at) => (hull?.length >= 3 ? svgEl("path", { d: smooth(hull), ...at }) : svgEl("circle", { cx: x, cy: y, r, ...at }));
+      calG.appendChild(shape({ fill: f, stroke: "#000", "stroke-opacity": 0.35, "stroke-width": u * 1.4, "stroke-dasharray": `${u * 3} ${u * 2.2}` }));
+      calG.appendChild(shape({ fill: "none", stroke: c, "stroke-width": u * 0.75, "stroke-dasharray": `${u * 3} ${u * 2.2}` }));
+      const nm = CAL_NAME[it.k]?.[tone] || (it.h && it.h !== "Surprise" ? it.h : null); if (nm && !seen.has(nm)) seen.set(nm, c);
+    }
+    for (const [nm, c] of seen) calKey.push(el("span", {}, [el("i", { style: `border-color:${c}` }), nm]));
+  }
+  root.appendChild(calG);
   // the shots so far, the line to the pin, the ball and the pin
   let cur = { ...g.tee };
   before.forEach((x, i) => { const nx = ballAt(g, before.slice(0, i + 1)); root.appendChild(svgEl("line", { x1: cur.x, y1: cur.y, x2: nx.x, y2: nx.y, stroke: "#fff", "stroke-width": u * 0.9, opacity: 0.85 })); root.appendChild(svgEl("circle", { cx: nx.x, cy: nx.y, r: u * 1.6, fill: "#fff", stroke: "#111", "stroke-width": u * 0.4 })); cur = nx; });
@@ -173,6 +234,8 @@ export function simImage(ctx, s, hole, shot, getEntry, heat, opts = {}) {
   root.appendChild(mark);
   const caption = el("p", { class: "muted small pr-target" });
   const moveAim = el("button", { type: "button", class: "link small", hidden: true }, "Move aim");
+  // (update 1063) a starting aim: off the tee of a par 4 or 5, the middle of the fairway at the median drive here; else the pin
+  if (!putt && !shot.imgAim) shot.imgAim = (tee && teeAim(g, P, par, heat.data.holes?.[n]?.yards)) || { ...g.pin };
   const aimOf = () => (putt ? g.pin : shot.imgAim || null);
   const showAim = () => {
     const a = aimOf();
@@ -180,9 +243,9 @@ export function simImage(ctx, s, hole, shot, getEntry, heat, opts = {}) {
     else { aimLine.setAttribute("visibility", "hidden"); aimMark.setAttribute("visibility", "hidden"); }
     moveAim.hidden = putt || !shot.imgAim;
     const yd = a ? Math.round(Math.hypot(a.x - ball.x, a.y - ball.y) / g.ppy) : null;
-    caption.textContent = putt ? "Tap where the putt finished." : !a ? "First tap where you’re aiming." : `Aiming ${yd} yds (gold). Now tap where the shot finished: the distance, offline from your aim line and the lie fill in.`;
+    caption.textContent = putt ? "Tap where the putt finished." : !a ? "First tap where you’re aiming." : `Aiming ${yd} yds (gold; drag it or tap Move aim to change). Tap where the shot finished: the distance, offline from your aim line and the lie fill in.`;
   };
-  let aiming = !putt && !shot.imgAim;
+  let aiming = false; // (update 1063: there's always an aim to start from)
   moveAim.addEventListener("click", () => { aiming = true; caption.textContent = "Tap where you’re aiming."; });
   showAim();
   // a tap: the aim first; then where it finished. Hit: along the aim line; offline: off it (right is plus); what's left:
@@ -210,5 +273,11 @@ export function simImage(ctx, s, hole, shot, getEntry, heat, opts = {}) {
     if (!putt) { const im = imgs.get(`${heat.meta.id}|${n}`); const L = im ? await lieAt(heat, n, pinId, p.x, p.y, im).catch((err) => { console.warn("lie", err); return null; }) : null; if (L && CHIP[L]) entry?.__setLie?.(CHIP[L]); }
     entry?.__place?.(Math.max(0.1, along), off, putt ? null : left);
   });
-  return el("div", { class: "pr-himg-box" }, [svg, el("div", { class: "pr-himg-cap" }, [caption, moveAim])]);
+  // (update 1063) the switches: the heatmap, Cal's targets (with their key when on)
+  const keyBox = el("div", { class: "pr-cal-key", hidden: !show.cal || !calKey.length }, calKey);
+  const tog = (k, label, apply) => { const b = el("button", { type: "button", class: "pr-tog", "aria-pressed": String(!!show[k]) }, label);
+    b.addEventListener("click", (e) => { e.stopPropagation(); show[k] = !show[k]; showSet({ heat: show.heat, cal: show.cal }); b.setAttribute("aria-pressed", String(show[k])); apply(show[k]); }); return b; };
+  const tHeat = tog("heat", "Heatmap", (on) => { heatImg.setAttribute("visibility", on ? "visible" : "hidden"); if (on) loadHeat(); });
+  const tCal = tog("cal", tips.length ? "Cal’s targets" : "Cal’s targets (none for this shot)", (on) => { calG.setAttribute("visibility", on ? "visible" : "hidden"); keyBox.hidden = !on || !calKey.length; });
+  return el("div", { class: "pr-himg-box" }, [el("div", { class: "pr-togs" }, [tHeat, tCal]), svg, keyBox, el("div", { class: "pr-himg-cap" }, [caption, moveAim])]);
 }
