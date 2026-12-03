@@ -6,6 +6,10 @@ reads the PGA Tour API's SyndScorecard; this file decides which events and round
 Called once at the end of build_data.main() (one pasted line, see DEPLOY note below). It uses build_data's own read / write /
 OUT, so the Cloud Run wrapper (main.py) saves every file to Firestore as it's written, the same as the results files.
 
+(update 1038) Only the event in progress makes API calls (and its last round once more as it finishes); every other event is
+read from what's stored. Old events never saved are fetched only with CARDS_BACKFILL set (calls a run, default 0). A 403 (a quota)
+stops the scorecard calls for the rest of the run.
+
 Which events: the ones in results/{tour}-{year}.json (written by api_extras), the event in progress first, then the finished
 ones newest first, so past seasons fill in over a few runs. A finished event is fetched once; an event in progress has its
 latest round fetched again every run (the rounds before it are over and kept). At most CARDS_BUDGET API calls a run
@@ -66,6 +70,9 @@ def run(bd, today=None):
         _log("this pga.py has no get_scorecards (update 915); scorecards skipped")
         return
     budget = [int(os.getenv("CARDS_BUDGET", "40"))]
+    # (update 1038) API calls go to the event in progress only (and its last round once more as it finishes). A finished event
+    # that was never saved is skipped: no backfill unless CARDS_BACKFILL is set (calls a run for old events; default 0)
+    backfill = [int(os.getenv("CARDS_BACKFILL", "0"))]
     spent = [0]
     today = today or pga.today()
     reader_v = getattr(pga, "READER_V", 1)
@@ -85,6 +92,9 @@ def run(bd, today=None):
         have = bd.read(path) or {}
         if have.get("final") and have.get("reader") == reader_v:
             continue                                     # a finished event, already read (or found unreadable) with this reader
+        old = not live and (not (have.get("rounds") and have.get("reader") == reader_v) or bool(have.get("backfill")))   # finished, and never saved (or part saved by a backfill)
+        if old and backfill[0] <= 0:
+            continue                                     # (update 1038) stored events only: no calls for old ones
         have_rounds = dict(have.get("rounds") or {}) if have.get("reader") == reader_v else {}
         rounds = _rounds_to_try(ev, have_rounds, bool(have.get("final")))
         if not rounds and have:
@@ -97,8 +107,13 @@ def run(bd, today=None):
             if budget[0] <= 0:
                 transient = True
                 break
+            if old and backfill[0] <= 0:
+                transient = True                         # (the backfill allowance ran out: the rest of this event next time)
+                break
             budget[0] -= 1
             spent[0] += 1
+            if old:
+                backfill[0] -= 1
             try:
                 cards, raw = pga.get_scorecards(tid, r)
             except Exception as e:
@@ -106,6 +121,11 @@ def run(bd, today=None):
                 if pga._is_transient(msg):
                     transient = True
                     _log(f"{tid} R{r}: {msg[:160]} (tried again next run)")
+                    break
+                if "403" in msg:                          # (update 1038) refused (a quota): no more calls this run
+                    _log(f"{tid} R{r}: {msg[:160]} (refused: no more scorecard calls this run)")
+                    transient = True
+                    budget[0] = 0
                     break
                 cards, raw = {}, None                     # a real "nothing for that round" answer
             if raw is not None and raw_seen is None:
@@ -144,6 +164,8 @@ def run(bd, today=None):
             par = have["par"]
         out = {"tid": tid, "name": ev.get("name"), "par": par, "rounds": merged, "names": names,
                "final": bool(ev.get("final")) and not transient, "reader": reader_v}
+        if old and not out["final"]:
+            out["backfill"] = True                       # (update 1038: part of an old event; the rest only with CARDS_BACKFILL)
         if {k: v for k, v in have.items() if k != "fetched_at"} == out:
             continue
         out["fetched_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
