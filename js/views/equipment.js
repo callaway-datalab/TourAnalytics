@@ -102,7 +102,7 @@ export function equipTab(box, me = null) {
   const brandPick = (brands, onPick) => { // brands: [[brand, count, share]]
     const mx = Math.max(1, ...brands.map((b) => b[1]));
     return el("div", { class: "eq-brands", role: "list" }, brands.map(([b, n, sh]) => { const on = ST.brand === b, btn = el("button", { type: "button", class: `eq-brand${on ? " on" : ""}`, "aria-pressed": String(on), role: "listitem" }, [
-      el("span", { class: "eq-bn" }, b), el("span", { class: "eq-bbar" }, el("i", { style: `width:${((n / mx) * 100).toFixed(1)}%` })), el("span", { class: "eq-bv" }, [String(n), sh != null ? el("small", {}, ` ${pct(sh)}`) : null])]);
+      el("span", { class: "eq-bn" }, b), el("span", { class: "eq-bbar" }, el("i", { style: `width:${((n / mx) * 100).toFixed(1)}%` })), el("span", { class: "eq-bv" }, [String(n), sh != null ? el("small", {}, typeof sh === "string" ? ` ${sh}` : ` ${pct(sh)}`) : null])]);
       btn.addEventListener("click", () => onPick(b)); return btn; })); };
 
   // ---- Product Count ----
@@ -148,19 +148,20 @@ export function equipTab(box, me = null) {
     const ch = []; // { P, from, to }
     for (const P of D.players.values()) { const L = P.uses.get(K) || [], i = L.findIndex((u) => u.ek === ST.ev); if (i <= 0) continue; const from = L[i - 1].val, to = L[i].val; if (from !== to) ch.push({ P, from, to, fromEv: D.events.get(L[i - 1].ek) }); }
     const nAt = [...D.players.values()].filter((P) => (P.uses.get(K) || []).some((u) => u.ek === ST.ev)).length;
-    const bset = new Map(); for (const c of ch) for (const v of [c.from, c.to]) bset.set(brandOf(v), (bset.get(brandOf(v)) || 0) + 1);
+    const bset = new Map(), bwin = new Map(); /* (1050) each player counted once per brand: in or out of it; a new model of the same brand counted apart */
+    for (const c of ch) { const f = brandOf(c.from), t = brandOf(c.to); if (f === t) { bwin.set(f, (bwin.get(f) || 0) + 1); if (!bset.has(f)) bset.set(f, 0); } else for (const b of [f, t]) bset.set(b, (bset.get(b) || 0) + 1); }
     if (!ST.brand || !bset.has(ST.brand)) ST.brand = bset.has("Callaway") ? "Callaway" : [...bset.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ST.brand;
     const Bn = ST.brand, inn = ch.filter((c) => brandOf(c.to) === Bn && brandOf(c.from) !== Bn), out = ch.filter((c) => brandOf(c.from) === Bn && brandOf(c.to) !== Bn), within = ch.filter((c) => brandOf(c.from) === Bn && brandOf(c.to) === Bn);
     const prod = (v) => el("span", {}, [el("small", { class: "eq-br" }, brandOf(v)), " ", modelOf(v)]);
     const row = (c) => el("tr", { class: isMe(c.P) ? "eq-me" : null }, [el("td", { class: "eq-nm" }, c.P.name), el("td", {}, prod(c.from)), el("td", { class: "eq-arrow", "aria-hidden": "true" }, "→"), el("td", {}, prod(c.to))]);
     const counts = (list, f) => { const m = new Map(); for (const c of list) { const k = modelOf(f(c)); m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
     const cList = (title, xs, tot) => el("div", { class: "eq-cnt" }, [el("p", { class: "eq-h" }, title), xs.length ? el("ul", { class: "eq-cl" }, [...xs.map(([m, n]) => el("li", {}, [el("span", {}, m), el("b", {}, String(n))])), el("li", { class: "eq-tot" }, [el("span", {}, "Total"), el("b", {}, String(tot))])]) : el("p", { class: "muted small" }, "None.")]);
-    const brandList = [...bset.entries()].sort((a, b) => b[1] - a[1]).map(([b, n]) => [b, n, null]);
+    const brandList = [...bset.entries()].sort((a, b) => b[1] - a[1] || (bwin.get(b[0]) || 0) - (bwin.get(a[0]) || 0)).map(([b, n]) => [b, n, bwin.get(b) ? `+${bwin.get(b)} new model` : null]);
     return el("div", { class: "eq-page" }, [
       el("section", { class: "panel eq-panel" }, [el("div", { class: "eq-filters" }, [evSel, yearSel()]),
         el("div", { class: "tr-sc-cards eq-kpis" }, [tile("Switched in", String(inn.length), `to ${Bn}`, inn.length ? "pos" : ""), tile("Switched out", String(out.length), `from ${Bn}`, out.length ? "neg" : ""), tile("Net", `${inn.length - out.length > 0 ? "+" : inn.length - out.length < 0 ? "−" : ""}${Math.abs(inn.length - out.length)}`, `${Bn} players`, inn.length - out.length > 0 ? "pos" : inn.length - out.length < 0 ? "neg" : ""),
           tile(`New ${Bn} model`, String(within.length), `stayed with ${Bn}`), tile("Any change", String(ch.length), `of ${nAt} players there`)]),
-        el("p", { class: "eq-h" }, "Brand · players switching in or out, tap one"), brandPick(brandList, (b) => { ST.brand = b; save(); draw(); })]),
+        el("p", { class: "eq-h" }, "Brand · players switching in or out (+ new model, same brand), tap one"), brandPick(brandList, (b) => { ST.brand = b; save(); draw(); })]),
       el("div", { class: "eq-two" }, [
         el("section", { class: "panel eq-panel" }, [el("p", { class: "eq-h pos" }, `Switched in to ${Bn} · ${inn.length}`), table(["Player", "Before", "", "Now"], inn.map(row), 99, "eq-ch"), cList(`New ${Bn} models`, counts(inn, (c) => c.to), inn.length)]),
         el("section", { class: "panel eq-panel" }, [el("p", { class: "eq-h neg" }, `Switched out of ${Bn} · ${out.length}`), table(["Player", "Before", "", "Now"], out.map(row), 99, "eq-ch"), cList(`${Bn} models left`, counts(out, (c) => c.from), out.length)])]),
