@@ -354,13 +354,15 @@ function appDist(I, meta, data, all = []) {
   // (update 1027) the average course on tour: each course's own approach shots (the field's, as played) in these ranges as shares, averaged with every course counting the same
   const tc = (all || []).map((c) => { const n = R.map((k) => c.attempts?.[k] || 0), t = n.reduce((a, b) => a + b, 0); return t >= 200 ? n.map((x) => (100 * x) / t) : null; }).filter(Boolean);
   const avg = tc.length >= 2 ? R.map((_, i) => tc.reduce((a, c) => a + c[i], 0) / tc.length) : null;
-  const top = Math.max(...v, ...(avg || [])), step = top > 40 ? 20 : top > 20 ? 10 : 5, yMax = Math.max(step, Math.ceil(top / step) * step), ticks = []; for (let t = 0; t <= yMax; t += step) ticks.push(t);
+  const top = Math.max(...v, ...(avg || [])), step = top > 40 ? 20 : top > 20 ? 10 : 5, yMax = Math.max(step, Math.ceil(top / step) * step + (top / (Math.ceil(top / step) * step) > 0.9 ? step : 0)) /* (update 1032: room above the tallest bar for its label) */, ticks = []; for (let t = 0; t <= yMax; t += step) ticks.push(t);
   const best = v.indexOf(Math.max(...v)), aTxt = (i) => (avg ? ` (average course: ${avg[i].toFixed(1)}%)` : "");
   const read = el("p", { class: "ci4-read" }, `Most from ${R[best]}: ${Math.round(v[best])}% of approach shots${aTxt(best)}. Tap a bar for its share.`);
   const plot = el("div", { class: "ci4-plot" }, [
     ...ticks.map((t) => el("div", { class: "ci4-grid", style: `bottom:${(t / yMax) * 100}%` }, el("span", {}, `${t}%`))),
     el("div", { class: "ci4-bars" }, R.map((k, i) => { const b = el("button", { type: "button", class: `ci4-bar${i === best ? " top" : ""}`, title: `${k}: ${v[i].toFixed(1)}%${aTxt(i)}`, "aria-label": `${k}: ${Math.round(v[i])}%${aTxt(i)}` }, [
-      el("i", { style: `height:${((v[i] / yMax) * 100).toFixed(1)}%` }, i === best ? el("b", {}, `${Math.round(v[i])}%`) : null),
+      el("i", { style: `height:${((v[i] / yMax) * 100).toFixed(1)}%` }),
+      /* (update 1032) every bar labelled at its end, above the tour-average dash when that's higher */
+      el("b", { class: "ci4-lab", style: `bottom:calc(${((Math.max(v[i], avg ? avg[i] : 0) / yMax) * 100).toFixed(1)}% + ${avg && avg[i] > v[i] ? 7 : 3}px)` }, `${v[i] > 0 && v[i] < 0.5 ? "<1" : Math.round(v[i])}%`),
       avg ? el("s", { class: "ci4-avg", style: `bottom:${((avg[i] / yMax) * 100).toFixed(1)}%` }) : null]);
       const show = () => { read.textContent = `${k}: ${v[i].toFixed(1)}% of approach shots${aTxt(i)}.`; };
       b.addEventListener("click", show); b.addEventListener("mouseenter", show); return b; }))]);
