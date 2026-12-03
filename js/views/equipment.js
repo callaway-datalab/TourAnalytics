@@ -100,7 +100,7 @@ export function equipTab(box, me = null) {
   };
   const fbox = el("div", { class: "eq-filters eq-topf" });
   const load = async () => { mount(body, el("p", { class: "muted ta-loading" }, "Reading every player’s equipment…")); D = await loadData(ST.tour); if (!root.isConnected) return; drawHead(); draw(); };
-  const draw = () => { if (!D) return; if (!D.why) drawFilters(); if (D.why) { mount(body, el("div", { class: "panel eq-panel" }, el("p", { class: "muted" }, D.why))); return; }
+  const draw = () => { fm = null; if (!D) return; if (!D.why) drawFilters(); if (D.why) { mount(body, el("div", { class: "panel eq-panel" }, el("p", { class: "muted" }, D.why))); return; }
     try { mount(body, ST.page === "changes" ? changesPage() : ST.page === "entry" ? entryPage() : [playerPanel(), countPage()]); /* (1054) the player's products on Product Count only */ } catch (e) { console.error(e); mount(body, el("p", { class: "muted" }, `This couldn’t be drawn (${e?.message || e}).`)); } };
   const meP = () => (me ? D?.players?.get(me.key) || D?.byName?.get(nk(me.label || String(me.key || "").replace(/^c_/, ""))) || null : null);
   const isMe = (P) => P && meP() === P;
@@ -108,8 +108,9 @@ export function equipTab(box, me = null) {
   const tap = (tr) => tr;
 
   // (1053) the filters at the top: season and tournament (Count and Changes); the entry list's tournament (Entry List)
-  const kindEvs = () => [...new Set([...D.players.values()].flatMap((P) => (P.uses.get(ST.kind) || []).map((u) => u.ek)))].filter(inYear).map((ek) => D.events.get(ek)).sort((a, b) => String(b.end).localeCompare(String(a.end)));
-  const evNow = () => { if (ST.page === "entry") return null; const evs = kindEvs(); if (ST.ev && !evs.some((e) => e.key === ST.ev)) ST.ev = null; return ST.ev || (ST.page === "changes" ? evs[0]?.key || null : null); };
+  let fm = null; /* (1057) the filters worked out once a drawing, not on every product of every player */
+  const kindEvs = () => fm?.evs || (fm = { ...(fm || {}), evs: [...new Set([...D.players.values()].flatMap((P) => (P.uses.get(ST.kind) || []).map((u) => u.ek)))].filter(inYear).map((ek) => D.events.get(ek)).sort((a, b) => String(b.end).localeCompare(String(a.end))) }).evs;
+  const evNow = () => { if (fm && "ev" in fm) return fm.ev; if (ST.page === "entry") return null; const evs = kindEvs(); if (ST.ev && !evs.some((e) => e.key === ST.ev)) ST.ev = null; fm.ev = ST.ev || (ST.page === "changes" ? evs[0]?.key || null : null); return fm.ev; };
   const okEk = (ek) => { if (ST.page === "entry") return true; const e = evNow(); return e ? ek === e : inYear(ek); };
   let entrySel = null;
   const drawFilters = () => {

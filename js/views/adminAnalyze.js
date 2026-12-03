@@ -65,9 +65,10 @@ export async function render(main, { flash, routeId }) {
   const PHONE = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
   const NO_DETAIL = new Set(["results", "fit", "practice", "compare", "bag", "scout", "equip"]);
   const viewNow = () => dashState.view2 || hashViewOf() || "full";
-  const detailHere = () => !PHONE || !NO_DETAIL.has(viewNow());
+  const NEVER_DETAIL = new Set(["equip"]); // (update 1057) Equipment reads its own: Stats' copy on top of it was 60+ MB for nothing, on a computer too
+  const detailHere = () => { const v = viewNow(); return !NEVER_DETAIL.has(v) && (!PHONE || !NO_DETAIL.has(v)); };
   let liteDs = null;
-  if (PHONE) { const here0 = internalHash().split("?")[0]; const onV = () => setTimeout(() => { if (internalHash().split("?")[0] !== here0) { removeEventListener("ta-stats-view", onV); return; }
+  { const here0 = internalHash().split("?")[0]; const onV = () => setTimeout(() => { if (internalHash().split("?")[0] !== here0) { removeEventListener("ta-stats-view", onV); return; }
       const ds = liteDs; if (!ds || !detailHere() || fileId !== ds.id || source !== "tour") return;
       const tt = dashState.tour?.[0] ?? activeTour() ?? null, k = detailKeyOf(ds, tt); if (!detailCache.has(k) && detailWhy.get(k) === undefined) applyDetail(ds, k, tt, yearsWanted()); }, 80);
     addEventListener("ta-stats-view", onV); }
