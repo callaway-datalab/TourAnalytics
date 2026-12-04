@@ -6,7 +6,7 @@
 // A board of every player (sortable: year-end ranks each season and the change from the season before, seasons improving
 // in a row, the rolling rank now and a year ago), and one player's career: a chart of the rolling rank (and the OWGR) over
 // time with each season's year-end rank, the seasons in a table (strokes gained and rank in each part of the game).
-import { el, mount } from "../ui.js";
+import { el, mount, byTour } from "../ui.js";
 import * as PI from "../playerInsights.js";
 import { card, samp, sg2, ord } from "./insightPages.js";
 import { lastName } from "../current.js";
@@ -287,7 +287,7 @@ export async function scoutTab(box, key0, name0) {
         const clr = n ? (() => { const c = el("button", { type: "button", class: "link small" }, "Clear"); c.addEventListener("click", () => { cmpSet.clear(); cmpOpen = false; drawBoard(); drawCompare(); }); return c; })() : null;
         mount(cmpBar, [el("span", { class: "muted small" }, n ? `${[...cmpSet].map((k) => lastName(allRows().find((x) => x.k === k)?.nm || k)).join(", ")} ticked (up to 4)` : "Tick up to 4 players to compare them side by side and make a PDF report"), go, clr]); };
       drawBar();
-      const tourBar = el("div", { class: "ip-pills sc-tourf", role: "group", "aria-label": "Tour" }, [["all", "All tours"], ...tours.filter((T) => tourF === T || allRows().some((r) => r.nSeasons >= 1 && tourOfRow(r) === T)).map((T) => [T, TS(T)])].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${tourF === v ? " on" : ""}`, "aria-pressed": String(tourF === v) }, l); b.addEventListener("click", () => { if (tourF === v) return; tourF = v; shown = 25; drawBoard(); }); return b; }));
+      const tourBar = el("div", { class: "ip-pills sc-tourf", role: "group", "aria-label": "Tour" }, [...tours.filter((T) => tourF === T || allRows().some((r) => r.nSeasons >= 1 && tourOfRow(r) === T)).map((T) => [T, TS(T)]).sort(byTour((x) => x[1])), ["all", "All"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${tourF === v ? " on" : ""}`, "aria-pressed": String(tourF === v) }, l); b.addEventListener("click", () => { if (tourF === v) return; tourF = v; shown = 25; drawBoard(); }); return b; }));
       const boardTitle = `All Player Forecasts \u00b7 ${tourF === "all" ? "all tours" : TS(tourF)}`;
       const tick = (r0) => { const c = el("input", { type: "checkbox", class: "sc-tick", "aria-label": `Compare ${r0.nm}`, ...(cmpSet.has(r0.k) ? { checked: true } : {}) });
         c.addEventListener("click", (e) => { e.stopPropagation(); if (c.checked) { if (cmpSet.size >= 4) { c.checked = false; return; } cmpSet.add(r0.k); } else cmpSet.delete(r0.k); drawBar(); if (cmpOpen) drawCompare(); }); return c; };
@@ -605,7 +605,7 @@ export async function scoutTab(box, key0, name0) {
       const pct = (w) => `${Math.round(w * 100)}%`, tone = (v) => ((v ?? 0) >= 0.005 ? "pos" : (v ?? 0) <= -0.005 ? "neg" : "");
       const SORTS = [["clutch", "Clutch (rises to it first)"], ["cont", "Most times in contention"], ["pct", "Most weekend holes in contention (%)"], ["wins", "Most wins"], ["lead", "Best with the 54-hole lead"], ["behind", "Most wins from behind"], ["blown", "Most leads let slip"], ["nm", "Name"]];
       const sortSel = el("select", { class: "ip-sel sc-sortsel", "aria-label": "Sort by" }, SORTS.map(([k, l]) => el("option", { value: k, ...(k === clSort ? { selected: true } : {}) }, `Sort: ${l}`))); sortSel.addEventListener("change", () => { clSort = sortSel.value; drawClutch(); });
-      const tourBar = el("div", { class: "ip-pills sc-tourf", role: "group", "aria-label": "Tour" }, [["all", "All tours"], ...codes.map((c) => [c, TN[c] || c])].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${clTour === v ? " on" : ""}`, "aria-pressed": String(clTour === v) }, l); b.addEventListener("click", () => { if (clTour === v) return; clTour = v; shown = 25; drawClutch(); }); return b; }));
+      const tourBar = el("div", { class: "ip-pills sc-tourf", role: "group", "aria-label": "Tour" }, [...codes.map((c) => [c, TN[c] || c]).sort(byTour((x) => x[1])), ["all", "All"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${clTour === v ? " on" : ""}`, "aria-pressed": String(clTour === v) }, l); b.addEventListener("click", () => { if (clTour === v) return; clTour = v; shown = 25; drawClutch(); }); return b; }));
       const ex = C0.list.find((o) => o.contH >= 10 && o.contH <= 24 && o.clutchRaw != null && o.clutchRaw > 1);
       const how = el("div", { class: "sc-cl-how small" }, [
         el("p", {}, [el("b", {}, "Clutch"), " = how much better (+) or worse (−) than his usual round he plays on weekend holes in contention, per 18 holes, counted less when he's played only a few holes there."]),

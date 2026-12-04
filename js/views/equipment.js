@@ -6,7 +6,7 @@
 //   • Entry List: a coming tournament's field (the live feed's entry lists) with what each player has in play now
 // From the stats file's equipment on every shot (each shot's club type, brand and model, and the ball). Who may open it:
 // the admin, and anyone with Equipment ticked on User Access.
-import { el, mount } from "../ui.js";
+import { el, mount, byTour } from "../ui.js";
 import { gearInfo, statDef, fmtStat } from "../sg.js";
 import { currentPlayer, onCurrent } from "../current.js";
 
@@ -97,7 +97,7 @@ export function equipTab(box, me = null) {
     const kinds = Array.isArray(seen) ? KINDS.filter(([k]) => seen.includes(k)) : [];
     if (D?.kinds && !D.kinds.has(ST.kind)) ST.kind = kinds[0]?.[0] || "Driver";
     /* (update 1100) the tours: at the top, the same segmented style as the other filters */
-    const tourPills = D?.tours?.length > 1 ? seg([...(phone() ? [] : [["all", "All tours"]]), ...D.tours.map((t) => [t, t])], D.tour ?? "all", (v) => { ST.tour = v; save(); load(); }, "Tour", "eq-tours") : null;
+    const tourPills = D?.tours?.length > 1 ? seg([...[...D.tours].sort(byTour()).map((t) => [t, t]), ...(phone() ? [] : [["all", "All"]])], D.tour ?? "all", (v) => { ST.tour = v; save(); load(); }, "Tour", "eq-tours") : null;
     mount(head, [
       el("div", { class: "eq-top" }, [el("p", { class: "fx-eyebrow" }, "Equipment"), el("h2", { class: "eq-title" }, PAGES.find(([k]) => k === ST.page)[1])]),
       tourPills,

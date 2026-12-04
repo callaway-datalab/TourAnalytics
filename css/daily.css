@@ -2906,3 +2906,15 @@ html[data-theme="dark"] .cmp-table tr.cmp-sub td:first-child, html[data-theme="d
 /* (update 1102) the chart's Rank | Stat switch in the light theme: black, not purple */
 html[data-theme="light"] .hero-chart-mode .hcm-btn.on { background: #2c2f36 !important; color: #ffffff !important; box-shadow: none !important; }
 html[data-theme="light"] .hero-chart-mode .hcm-btn:not(.on) { color: #3b4049 !important; }
+
+/* (update 1103) Home: the tour filter in the same segmented style as Stats and Equipment (PGA · DPWT · Korn Ferry · All) */
+.ah.td .td-grp.td-tourseg { display: inline-flex; flex-wrap: nowrap; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); }
+.ah.td .td-grp.td-tourseg[hidden] { display: none; }
+html[data-theme] .ah.td .td-tourseg .hl-pill.seg-btn { flex: 0 0 auto; min-height: 2.2rem; padding: 0 14px; border: 0; border-radius: 3px; background: transparent; color: #a1a1a6; font: 500 0.85rem var(--font-body, Inter, sans-serif); text-transform: none; letter-spacing: normal; box-shadow: none; }
+html[data-theme] .ah.td .td-tourseg .hl-pill.seg-btn.on { background: #e3b866; color: #0b0d12; font-weight: 800; }
+html[data-theme="light"] .ah.td .td-grp.td-tourseg { background: rgba(0, 0, 0, 0.055); border-color: rgba(16, 24, 40, 0.12); }
+html[data-theme="light"] .ah.td .td-tourseg .hl-pill.seg-btn { color: #2a2e35; background: transparent; }
+html[data-theme="light"] .ah.td .td-tourseg .hl-pill.seg-btn.on { background: #e8a317; color: #0b0d12; }
+@media (max-width: 520px) { .ah.td .td-grp.td-tourseg { display: flex; width: 100%; } html[data-theme] .ah.td .td-tourseg .hl-pill.seg-btn { flex: 1 1 0; min-height: 2.6rem; padding: 0 6px; font-size: 0.82rem; } }
+/* (update 1103) the player's name up a little: as much room above the gold box as below it */
+.td.bc .bc-hero .bc-name { margin-top: -2px; }

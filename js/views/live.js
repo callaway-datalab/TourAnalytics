@@ -7,7 +7,7 @@
 // (update 264) And the PGA Tour API: each tour's current tournament as it's played (every 30 minutes, the live-feed
 // function, kept in Firestore: liveData.js), with "thru N" for rounds in progress. Its tournaments come first; the
 // uploaded ones are there for everything earlier (and a tournament in both shows the API's).
-import { el, mount } from "../ui.js";
+import { el, mount, byTour } from "../ui.js";
 import { getState } from "../auth.js";
 import { currentPlayer, onCurrent } from "../current.js"; // (update 1036)
 import { CATEGORIES, statRounds, statAgg, statsIn, statDef, fmtStat } from "../sg.js";
@@ -243,7 +243,7 @@ export async function render(main) {
   const firstOf = (t) => t?.events[0] || null; // (update 301: what's on, else the one that just finished) // (update 285: nothing on: nothing picked until you choose an archived one)
   function drawTours() {
     const cur = tours.find((t) => t.tour === (sel.t?.tour || sel.tour)) || tours[0];
-    mount(tourPills, tours.length > 1 ? tours.map((t) => {
+    mount(tourPills, tours.length > 1 ? [...tours].sort(byTour((x) => x.tour)).map((t) => {
       const on = t === cur, live = t.events.some((e) => statusOf(e) === "live");
       const a = el("a", { href: "#", role: "radio", "aria-checked": String(on), "aria-current": on ? "page" : null }, [live ? el("i", { class: "lv-dot", "aria-hidden": "true" }) : null, t.tour]);
       a.addEventListener("click", (ev) => { ev.preventDefault(); if (!on) { sel.chosen = true; showTour(t); } });

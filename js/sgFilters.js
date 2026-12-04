@@ -1,6 +1,7 @@
 // (sgDashboard split) The filters: the bar of dropdowns, the tour / stat / year / category pills and the selection strip.
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
 import { CATEGORIES, SPANS, el, filterOptions, fmtSG, gearInfo, gearLabel, infoTip, localDay, nf1, sgColor, shortDate, sliceTotals, statDef } from "./sgShared.js";
+import { tourRank } from "./ui.js"; /* (update 1103) */
 
 /* ------------------------------ filters ------------------------------ */
 // A filter button that opens a checklist: pick any number of options (none = all). Each tick applies
@@ -196,7 +197,8 @@ export function statSelect(S) {
   return el("label", { class: "stat-pick" }, [sel]); // (no "Stat Type" heading, update 166)
 }
 // (update 679) "All" after the tours when there are two or more real ones (not Practice): every tour together
-const withAll = (S) => { const real = S.tourCounts.filter(([t]) => t && !/^practice$/i.test(String(t).trim())); return real.length > 1 && !S.opts?.entered ? [...S.tourCounts, ["__all", 0]] : S.tourCounts; };
+/* (update 1103) the buttons in one fixed order, whichever tour is picked: PGA, DPWT, Korn Ferry, any others, All */
+const withAll = (S) => { const real = S.tourCounts.filter(([t]) => t && !/^practice$/i.test(String(t).trim())); const xs = [...S.tourCounts].sort((a, b) => tourRank(S.tourName(a[0])) - tourRank(S.tourName(b[0]))); return real.length > 1 && !S.opts?.entered ? [...xs, ["__all", 0]] : xs; };
 export function tourButtons(S, seg = false) { /* (update 1100) seg: the segmented style of Equipment's filters (the Rankings leaderboard) */
   if (!S.tourCounts.length || (S.tourCounts.length === 1 && S.tourCounts[0][0] === "")) return null;
   return el("div", { class: seg ? "seg small eq-seg eq-tours hb-tours" : "tour-chips", role: "radiogroup", "aria-label": "Tour" }, withAll(S).map(([t, n]) => {

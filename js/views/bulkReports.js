@@ -1,7 +1,7 @@
 // (update 668) Generate Bulk Reports (the admin and analysts): pick players, check each one's tour (as the Stats page
 // would start them: their latest season, the tour they've played most), confirm, and every player's PDF report is made
 // the way the Stats page's Generate PDF Report makes it; then one .zip of them all to save.
-import { el, mount } from "../ui.js";
+import { el, mount, byTour } from "../ui.js";
 import { getState } from "../auth.js";
 import { effectiveTeam } from "../preview.js";
 import { teamLabels, plainName } from "../names.js";
@@ -70,7 +70,7 @@ export async function render(main) {
       mount(box, el("table", { class: "plain bulk-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Player"), el("th", {}, "Season"), el("th", {}, "Tour")])),
         el("tbody", {}, plan.map((p) => el("tr", {}, [el("td", { class: "bulk-name" }, p.label), el("td", {}, p.year || "—"),
           el("td", {}, p.state === "loading" ? el("span", { class: "muted small" }, "Looking up…") : p.state === "none" ? el("span", { class: "muted small" }, "No rounds: skipped")
-            : el("div", { class: "bulk-tours" }, [...p.tours, ...(realTours(p).length > 1 ? [{ tour: ALL }] : [])].map((t) => { const on = p.tour === t.tour, b = el("button", { type: "button", class: `chip${on ? " on" : ""}`, "aria-pressed": String(on) }, t.tour === ALL ? "All tours" : `${tourName(t.tour)} · ${t.inYear || t.rounds} rds`);
+            : el("div", { class: "bulk-tours" }, [...[...p.tours].sort(byTour((x) => x.tour)), ...(realTours(p).length > 1 ? [{ tour: ALL }] : [])].map((t) => { const on = p.tour === t.tour, b = el("button", { type: "button", class: `chip${on ? " on" : ""}`, "aria-pressed": String(on) }, t.tour === ALL ? "All tours" : `${tourName(t.tour)} · ${t.inYear || t.rounds} rds`);
               b.addEventListener("click", () => { p.tour = t.tour; draw(); }); return b; }))),
         ])))]));
       const ready = plan.filter((p) => p.state === "ready").length, waiting = plan.filter((p) => p.state === "loading").length;

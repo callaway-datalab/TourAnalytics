@@ -10,7 +10,7 @@
  * Hover a selection (its card or its key) to pick it out in every chart.
  */
 import { isSelfKey as isSelfKeyC } from "../playerInsights.js"; // (update 836)
-import { el, mount, icon, infoTip } from "../ui.js";
+import { el, mount, icon, infoTip, byTour } from "../ui.js";
 import { bar0 } from "../miniCharts.js"; // (update 760: bars square at zero)
 import { getState } from "../auth.js";
 // (update 522) Future Outlook: only for the admin, analysts and employees (Callaway Access)
@@ -165,8 +165,8 @@ export async function render(main) {
     const pill = (on, label, n, click) => { const b = el("button", { type: "button", class: `cmp-chip small${on ? " on" : ""}`, "aria-pressed": String(on) }, [on ? el("span", { class: "cmp-chip-tick", "aria-hidden": "true" }, "\u2713") : null, label, n != null ? el("span", { class: "cmp-chip-n" }, `${n.toLocaleString()} rds`) : null]); b.addEventListener("click", click); return b; };
     const redo = () => { allMemo = null; if (data) opts = options(allRounds()); draw(); };
     return el("div", { class: "panel cmp-tourbar" }, [el("span", { class: "cmp-chip-gt" }, "Tour"),
-      el("div", { class: "cmp-chips" }, [pill(!tourSel.size, "All tours", null, () => { tourTouched = true; tourSel = new Set(); redo(); }),
-        ...[...counts].sort((a, b) => b[1] - a[1]).map(([t, n]) => pill(tourSel.has(t), t, n, () => { tourTouched = true; tourSel.has(t) ? tourSel.delete(t) : tourSel.add(t); redo(); }))])]);
+      el("div", { class: "cmp-chips" }, [...[...counts].sort((a, b) => b[1] - a[1]).sort(byTour((x) => x[0])).map(([t, n]) => pill(tourSel.has(t), t, n, () => { tourTouched = true; tourSel.has(t) ? tourSel.delete(t) : tourSel.add(t); redo(); })),
+        pill(!tourSel.size, "All", null, () => { tourTouched = true; tourSel = new Set(); redo(); })])]);
   }
   let exclOpen = false, exclQ = "", exclBy = "events";
   function leaveOutBar() {

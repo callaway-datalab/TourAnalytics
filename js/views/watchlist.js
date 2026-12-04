@@ -7,7 +7,7 @@
  *   hot streaks and slumps, form landmarks, best rounds, wins and milestones (on each card; update 167 took the alerts
  *   row off the top).
  */
-import { el, mount, infoTip } from "../ui.js";
+import { el, mount, infoTip, byTour } from "../ui.js";
 import { getState } from "../auth.js";
 import { effectiveTeam } from "../preview.js";
 import { teamLabels, plainName } from "../names.js";
@@ -742,7 +742,7 @@ export async function render(main, { previewClient }) {
     const isOpen = openCards.has(c.key);
     // (update 171) more than one tour in this period: switch between them (ranked against that tour's field)
     // (update 186) a pill for their tour even when there's only one (more than one: switch between them)
-    const tourSeg = c.tours?.length ? el("div", { class: "wl-tours", role: "group", "aria-label": `${c.label}'s tour` }, c.tours.map(({ tour: t, n }) => {
+    const tourSeg = c.tours?.length ? el("div", { class: "wl-tours", role: "group", "aria-label": `${c.label}'s tour` }, [...c.tours].sort(byTour((x) => x.tour)).map(({ tour: t, n }) => {
       const b = el("button", { type: "button", class: `wl-tour${t === c.tour ? " on" : ""}`, "aria-pressed": String(t === c.tour), title: `${n} round${n === 1 ? "" : "s"} on ${t}` }, t);
       b.addEventListener("click", () => { if (t === c.tour) return; tourPick.set(c.key, t); draw(); });
       return b;

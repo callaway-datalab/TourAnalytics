@@ -4,7 +4,7 @@
 // follow-up when it needs one (which player, over what stretch, which course …), then opens the page already set up for
 // it, with a one-time pop-up on how Cal answers it (askExplain.js). Players see "my"; coaches and analysts their players;
 // the admin any player, and the tour.
-import { el, mount, calAllowed, holdToTalk, icon } from "../ui.js";
+import { el, mount, calAllowed, holdToTalk, icon, byTour } from "../ui.js";
 import { bootLog } from "../perf.js"; // (update 1076: each step of Home in the Performance report)
 import { getState } from "../auth.js";
 import { setCurrent, currentPlayer, onCurrent, openStatsTab } from "../current.js"; // (update 817: a story's player becomes the header's player)
@@ -190,7 +190,7 @@ export async function render(main, { previewClient } = {}) {
     let held = false; mic.addEventListener("click", (e) => { e.stopPropagation(); if (held) { held = false; return; } send(); }); holdToTalk(mic, () => { held = true; });
     return el("div", { class: "ah-ask td-ask" }, [inp, mic]);
   })() : null;
-  const tourRow = el("div", { class: "td-grp", hidden: true, role: "group", "aria-label": "Tour" }), whoRow = el("div", { class: "td-grp", hidden: true, role: "group", "aria-label": "Players" });
+  const tourRow = el("div", { class: "td-grp seg small eq-seg eq-tours td-tourseg", hidden: true, role: "group", "aria-label": "Tour" }) /* (update 1103) the segmented style used elsewhere */, whoRow = el("div", { class: "td-grp", hidden: true, role: "group", "aria-label": "Players" });
   const feed = el("div", { class: "td-feed" }, el("p", { class: "td-wait" }, "Putting today’s edition together…"));
   const secNav = el("nav", { class: "td-secs", "aria-label": "Sections" });
   const tabBar = el("div", { class: "ah-tabs", role: "tablist" }), list = el("div", { class: "ah-list" });
@@ -2097,7 +2097,7 @@ export async function render(main, { previewClient } = {}) {
     { const k1 = selfKey || (picked.size === 1 ? [...picked][0] : null); if (k1 && !tourTouched && field.length) { const c1 = new Map(); for (const rd of (ownP?.key === k1 ? ownP.rounds : playerOf(k1)?.rounds) || []) c1.set(tourOf(rd), (c1.get(tourOf(rd)) || 0) + 1);
       const t1 = [...c1].sort((a, b) => b[1] - a[1])[0]?.[0]; if (t1 != null && tours.includes(t1) && t1 !== tourPick) { tourPick = t1; tmemo.clear(); rankMemo = null; setTimeout(() => { refresh(); loadDetail().catch(() => {}); }, 0); } } }
     const showTours = tours.length > 1;
-    mount(tourRow, showTours ? [el("span", { class: "hl-pl" }, "Tour"), ...tours.map((t) => pill(tourPick === t, tourName(t), () => setTour(t))), pill(tourPick === ALL, "All", () => setTour(ALL))] : []);
+    mount(tourRow, showTours ? [...[...tours].sort(byTour(tourName)).map((t) => pill(tourPick === t, tourName(t), () => setTour(t), " seg-btn")), pill(tourPick === ALL, "All", () => setTour(ALL), " seg-btn")] : []);
     tourRow.hidden = !showTours;
     edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; nextLine.textContent = next ? `${next.name} · ${next.live ? "on now" : "coming up"}` : ""; nextLine.classList.toggle("on", !!next?.live); /* (update 735: glows while it's live) */
     // (update 822) no players row: Home is every favorite, or just the player picked in the header (on their own tour)
