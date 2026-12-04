@@ -2889,3 +2889,16 @@ html[data-theme="light"] { --bar-up-0: #d9f2e1; --bar-up-1: #0d6b2f; --bar-down-
 .hb-row.is-me, .ti-list li.is-me, tr.is-me td { background: rgba(227, 184, 102, 0.16); }
 .hb-row.is-me { border-radius: 8px; }
 html[data-theme="light"] .hb-row.is-me, html[data-theme="light"] .ti-list li.is-me, html[data-theme="light"] tr.is-me td { background: rgba(128, 94, 42, 0.14); }
+
+/* (update 1102) tables site-wide read like the rest of the site: a bit bigger and heavier, labels without the tabular
+   spacing (in Inter it also spreads hyphens: "Off - the - Tee"), numbers tabular and semi-bold. The home page's
+   broadcast tables (.td) and the scorecards keep their own look. */
+html[data-theme] :is(.cmp-table, table.plain, .ip-t, .tr-lb-t, .wl-pop-table, .bs-st-table, .ch-t, .prod-table, .lv-table, .eq-t, .club-table, .wl-clubs-t, .cp-evs, .sh-pop-t) { font-size: 0.95rem; }
+html[data-theme] :is(.cmp-table, table.plain, .ip-t, .tr-lb-t, .wl-pop-table, .bs-st-table, .ch-t, .prod-table, .lv-table, .eq-t, .club-table, .wl-clubs-t, .cp-evs, .sh-pop-t) :is(td, th):not(.num) { font-variant-numeric: normal; }
+html[data-theme] :is(.cmp-table, table.plain, .ip-t, .tr-lb-t, .wl-pop-table, .bs-st-table, .ch-t, .prod-table, .lv-table, .eq-t, .club-table, .wl-clubs-t, .cp-evs, .sh-pop-t) tr:not(.strong):not(.cmp-grp) > td:not(.strong) { font-weight: 500; }
+html[data-theme] :is(.cmp-table, table.plain, .ip-t, .tr-lb-t, .wl-pop-table, .bs-st-table, .ch-t, .prod-table, .lv-table, .eq-t, .club-table, .wl-clubs-t, .cp-evs, .sh-pop-t) tr:not(.strong):not(.cmp-grp) > td.num:not(.strong) { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* the sub-rows (a category's parts, its distances): nearly full size, the label a touch softer than the numbers */
+html[data-theme] .cmp-table tr.cmp-sub td, html[data-theme] .sg-full-t tr.cmp-deep td { font-size: 0.94em; }
+html[data-theme] .cmp-table tr.cmp-sub td:first-child, html[data-theme] .sg-full-t tr.cmp-deep td:first-child { color: var(--ink-2, var(--ink)); }
+html[data-theme="dark"] .cmp-table tr.cmp-sub td:first-child, html[data-theme="dark"] .sg-full-t tr.cmp-deep td:first-child { color: #d1d1d6; }
+@media (max-width: 640px) { html[data-theme] :is(.cmp-table, table.plain, .ip-t, .tr-lb-t, .wl-pop-table, .bs-st-table, .ch-t, .prod-table, .lv-table, .eq-t) { font-size: 0.9rem; } }
