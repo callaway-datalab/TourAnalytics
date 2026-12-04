@@ -1163,7 +1163,10 @@ export async function render(main, { previewClient } = {}) {
     const rs = raw.filter((r) => yrOf(r) === SY && (byEv || !r.eventLevel)); if (!rs.length) return null;
     const R = ranksFor(SY).by, rk = R.TOTAL?.get(k), n = R["TOTAL#"], av = avgOf(rs, tot), unit = byEv ? "event" : "round";
     const me = isMe(k), nm = me ? myName || "You" : nameOf(k) || sur(k);
-    const nw = String(nm).trim().split(/\s+/), nmEl = nw.length > 1 ? [`${nw[0]} `, el("i", {}, nw.slice(1).join(" "))] : [el("i", {}, nm)];
+    /* (update 1091) the gold band is the surname: "Si Woo | Kim", "Erik | van Rooyen", "Davis | Love III" (the same rule as the site's surnames) */
+    const nw = String(nm).trim().split(/\s+/).filter(Boolean); let ne = nw.length; while (ne > 1 && /^(jr\.?|sr\.?|ii|iii|iv)$/i.test(nw[ne - 1])) ne--;
+    let ni = ne - 1; while (ni > 1 && /^(van|von|der|den|de|da|di|du|la|le|del|dos|ter|mac)$/i.test(nw[ni - 1])) ni--;
+    const nmEl = me && !myName ? [el("i", {}, nm)] : ni > 0 ? [`${nw.slice(0, ni).join(" ")} `, el("i", {}, nw.slice(ni).join(" "))] : [el("i", {}, nm)];
     const blk = (big, lab, cls = "") => el("div", { class: `bc-stat${cls ? ` ${cls}` : ""}` }, [el("strong", {}, big), el("span", {}, lab)]);
     const stats = el("div", { class: "bc-stats bc-stack" }, [blk(sg2(av), `SG per ${unit}`, "gold"), blk(rk ? ord1(rk) : "—", rk ? `SG rank of ${n}` : "Not ranked yet"), blk(String(rs.length), `${byEv ? "Events" : "Rounds"} in ${SY}`)]);
     const shape = skillShape(k);
@@ -1182,23 +1185,27 @@ export async function render(main, { previewClient } = {}) {
     if (![...P, ...T].every(Number.isFinite)) return null;
     const RK = ranksFor(SY).by, rkOf = (c) => { const r = RK[c]?.get(k); return r ? `${ord1(r)} of ${RK[`${c}#`]}` : ""; };
     /* (update 1090) a square: off the tee top left, approach top right, around the green bottom left, putting bottom right */
-    const M = Math.max(0.4, ...P.map(Math.abs), ...T.map(Math.abs)) * 1.15, W = 500, H = 436, cx = 250, cy = 218, S = 150;
+    /* (update 1091) the labels sit beside the corners; the square fills the full height (it lines up with the stat boxes) */
+    const M = Math.max(0.4, ...P.map(Math.abs), ...T.map(Math.abs)) * 1.15, S = 150, LW = 200, GAP = 14, W = 2 * (LW + GAP + S), H = 2 * S, cx = W / 2, cy = H / 2;
     const dir = [[-1, -1], [1, -1], [-1, 1], [1, 1]], ORD = [0, 1, 3, 2], rad = (v) => Math.max(0.04, Math.min(1, 0.5 + (0.5 * v) / M));
     const xy = (i, f) => [cx + dir[i][0] * S * f, cy + dir[i][1] * S * f];
     const pts = (vs) => ORD.map((i) => xy(i, rad(vs[i])).map((n) => n.toFixed(1)).join(",")).join(" ");
     const sg = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`, who = isMe(k) ? "You" : sur(k);
-    const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, class: "ts-svg", role: "img", "aria-label": `${who} against the top 10, strokes gained per round: ` + cats.map((c, i) => `${CATN[c]} ${sg(P[i])} (top 10 ${sg(T[i])})`).join(", ") });
+    const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, class: "ts-svg", preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": `${who} against the top 10, strokes gained per round: ` + cats.map((c, i) => `${CATN[c]} ${sg(P[i])} (top 10 ${sg(T[i])})`).join(", ") });
     for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: ORD.map((i) => xy(i, f).map((n) => n.toFixed(1)).join(",")).join(" "), class: f === 0.5 ? "ts-ring ts-zero" : "ts-ring" }));
     svg.append(mk0("line", { x1: cx - S, y1: cy - S, x2: cx + S, y2: cy + S, class: "ts-ring" }), mk0("line", { x1: cx + S, y1: cy - S, x2: cx - S, y2: cy + S, class: "ts-ring" }));
-    svg.append(mk0("text", { x: cx + 4, y: cy - S / 2 - 5, class: "ts-0" }, "0"));
     svg.append(mk0("polygon", { points: pts(T), class: "ts-top" }), mk0("polygon", { points: pts(P), class: "ts-me" }));
     P.forEach((v, i) => { const [x, y] = xy(i, rad(v)); svg.append(mk0("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 5, class: "ts-dot" })); });
-    const LAB = ["OFF THE TEE", "APPROACH", "AROUND THE GREEN", "PUTTING"];
-    dir.forEach(([, dy], i) => { const x = xy(i, 1)[0], y = dy < 0 ? cy - S - 50 : cy + S + 24;
-      svg.append(mk0("text", { x, y, "text-anchor": "middle", class: "ts-lab" }, LAB[i]), mk0("text", { x, y: y + 18, "text-anchor": "middle", class: `ts-v ${P[i] >= T[i] ? "up" : "down"}` }, sg(P[i])),
-        mk0("text", { x, y: y + 34, "text-anchor": "middle", class: "ts-rk" }, rkOf(cats[i]))); });
-    const box = el("div", { class: "ts-box", role: "button", tabindex: "0", title: "Tap for the numbers behind it", "aria-label": "Skill shape: tap for the numbers behind it" }, [
-      el("p", { class: "ts-sub" }, `Strokes gained per round · ${SY} · ${mine.length} rounds · middle ring = tour average`), svg,
+    const LAB = [["OFF THE TEE"], ["APPROACH"], ["AROUND", "THE GREEN"], ["PUTTING"]];
+    dir.forEach(([dx, dy], i) => { const x = cx + dx * (S + GAP), an = dx < 0 ? "end" : "start", L = LAB[i];
+      /* top corners: the block starts level with the square's top; bottom corners: it ends level with the square's bottom */
+      const ys = []; let y = dy < 0 ? cy - S + 20 : cy + S - 2 - 24 - 30 - 26 * (L.length - 1);
+      for (let j = 0; j < L.length; j++) { ys.push(y); y += 26; } const yv = y + 4, yr = yv + 24;
+      L.forEach((t, j) => svg.append(mk0("text", { x, y: ys[j], "text-anchor": an, class: "ts-lab" }, t)));
+      svg.append(mk0("text", { x, y: yv, "text-anchor": an, class: `ts-v ${P[i] >= T[i] ? "up" : "down"}` }, sg(P[i])), mk0("text", { x, y: yr, "text-anchor": an, class: "ts-rk" }, rkOf(cats[i]))); });
+    const box = el("div", { class: "ts-box", title: "Tap for the numbers behind it" }, [
+      el("p", { class: "ts-sub" }, `Strokes gained per round · ${SY} · ${mine.length} rounds · middle ring = tour average`),
+      el("div", { class: "ts-plot", role: "button", tabindex: "0", "aria-label": "Skill shape: tap for the numbers behind it" }, svg),
       el("div", { class: "ts-leg" }, [el("span", { class: "ts-k me" }, who), el("span", { class: "ts-k top" }, "Top 10 average"), el("span", { class: "ts-k upk" }, "Green = level with or ahead"), el("span", { class: "ts-k dn" }, "Orange = behind")]),
       el("p", { class: "ts-tap" }, "Tap the chart for every number and distance →")]);
     const go = () => shapePop(k, { SY, mine, top, P, T });

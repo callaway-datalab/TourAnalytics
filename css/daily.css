@@ -2782,3 +2782,27 @@ html[data-theme] .pal-card { border-radius: var(--radius) !important; border-top
 .td.bc .ts-box .ts-svg { max-width: 620px; }
 .td.bc [data-sec="spot"] { --sec: #30d158; } html[data-theme="light"] .td.bc [data-sec="spot"] { --sec: #0f7a35; }
 @media (min-width: 761px) { .td.bc .bc-main { grid-template-columns: minmax(0, 680px) minmax(200px, 280px); } .td.bc .ts-box .ts-svg { max-width: 680px; } }
+/* (update 1091) the skill chart: labels beside the corners, bigger type (in chart units); on a computer the square is exactly as tall as the 3 stat boxes */
+.td.bc .ts-lab { font-size: 20px; } .td.bc .ts-v { font-size: 24px; } .td.bc .ts-rk { font-size: 16px; }
+.td.bc .ts-svg { overflow: visible; }
+.td.bc .ts-box { padding: 0; margin: 0; background: none !important; }
+.td.bc .ts-plot { cursor: pointer; border-radius: 4px; outline: none; }
+.td.bc .ts-plot:focus-visible { box-shadow: 0 0 0 2px var(--bc-band); }
+.td.bc .ts-box .ts-svg { max-width: none; margin: 0; }
+@media (min-width: 761px) {
+  .td.bc .bc-has-shape .bc-main { grid-template-columns: minmax(0, 680px) minmax(200px, 280px); grid-template-areas: "sub ." "plot stats" "leg ." "tap ."; align-items: stretch; row-gap: 0; }
+  .td.bc .bc-has-shape .ts-box { display: contents; }
+  .td.bc .bc-has-shape .ts-sub { grid-area: sub; margin-bottom: 14px; }
+  .td.bc .bc-has-shape .ts-plot { grid-area: plot; position: relative; min-height: 0; }
+  .td.bc .bc-has-shape .ts-plot .ts-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .td.bc .bc-has-shape .bc-stack { grid-area: stats; align-self: start; }
+  .td.bc .bc-has-shape .ts-leg { grid-area: leg; margin-top: 16px; }
+  .td.bc .bc-has-shape .ts-tap { grid-area: tap; }
+}
+/* (update 1091) the top of Home: no gap above the date band; the same space above and below the tour pills */
+main:has(.ah.td.bc) { padding-top: 0 !important; }
+.ah.td.bc { padding-top: 0 !important; margin-top: 0 !important; }
+.td.bc > .td-date:first-child { margin-top: 0; }
+.td.bc .td-nav { padding: 14px 2px; }
+.td.bc .td-frontbox > .bc-hero:first-child { margin-top: 0; }
+@media (max-width: 760px) { .td.bc .ts-lab { font-size: 25px; } .td.bc .ts-v { font-size: 28px; } .td.bc .ts-rk { font-size: 20px; } }
