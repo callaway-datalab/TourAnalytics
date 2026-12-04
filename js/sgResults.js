@@ -522,18 +522,21 @@ function raceChart(S, focus = null) {
     b.addEventListener("click", () => { if (mode === k) return; mode = k; try { localStorage.setItem("ta.raceMode", k); } catch { /* */ } draw(); }); return b; })); mount(box, raceSvg(S, mode, focusName(focus))); };
   draw(); return el("div", { class: "tr-race-wrap" }, [btns, box]);
 }
+const COL0 = ["#ffcc00", "#64d2ff", "#30d158", "#bf5af2", "#ff9f0a"];
 function raceSvg(S, mode, focus = null) {
   // (update 1043) the y axis is each player's score to par after every hole (lower = higher on the chart), so a hole's move shows
   // what each player made there, not only the gap to the lead
   const { n, rounds } = S.series, fPid = focus && S.series.pidOf ? S.series.pidOf(focus) : null, lines = [...S.series.lines];
   if (fPid && !lines.some((l) => l.pid === fPid)) { const l = S.series.lineOf(fPid); if (l) lines.push({ ...l, me: true }); }
+  /* (update 1075) the player picked: always white and dashed, in the top five too, and drawn last (on top); the others keep their colours */
+  lines.forEach((l, i) => { lines[i] = { ...l, col0: COL0[i % COL0.length] }; }); { const fi = fPid ? lines.findIndex((l) => l.pid === fPid && !l.me) : -1; if (fi >= 0) { const [l] = lines.splice(fi, 1); lines.push({ ...l, me: true, top5: true }); } }
   const W = window.innerWidth < 640 ? 420 : 720, H = window.innerWidth < 640 ? 280 : 260, L = 34, Rm = 110, T = 12, Bm = 26, NS = "http://www.w3.org/2000/svg";
   const sv = (t, a = {}, kids = []) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); for (const c of [].concat(kids)) if (c != null) e.append(c); return e; };
   const asTp = mode !== "lead" && lines.some((l) => l.tp), val = (l) => (asTp ? l.tp : l.pts) || l.pts, all = lines.flatMap((l) => val(l).filter((v) => v != null));
   let lo = asTp ? Math.min(0, ...all) : 0, hi = asTp ? Math.max(0, ...all) : Math.min(12, Math.max(4, ...all)); if (hi - lo < 4) hi = lo + 4;
   const step = hi - lo > 16 ? 4 : hi - lo > 8 ? 2 : 1; lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
   const X = (c) => L + (c / Math.max(1, n - 1)) * (W - L - Rm), Y = (v) => T + ((Math.min(v, hi) - lo) / (hi - lo)) * (H - T - Bm);
-  const COL = ["#ffcc00", "#64d2ff", "#30d158", "#bf5af2", "#ff9f0a"], g = [], tpT = (v) => (v === 0 ? "E" : v > 0 ? `+${v}` : `\u2212${-v}`), axT = (v) => (asTp ? tpT(v) : v === 0 ? "Lead" : `+${v}`);
+  const COL = COL0, g = [], tpT = (v) => (v === 0 ? "E" : v > 0 ? `+${v}` : `\u2212${-v}`), axT = (v) => (asTp ? tpT(v) : v === 0 ? "Lead" : `+${v}`);
   for (let v = lo; v <= hi; v += step) g.push(sv("line", { x1: L, x2: W - Rm, y1: Y(v), y2: Y(v), class: "tr-grid", ...(v === 0 && asTp ? { "stroke-dasharray": "3 3" } : {}) }), sv("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", class: "tr-ax" }, axT(v)));
   /* (update 1011) point c is after hole c+1, so a round's line goes on its last hole (No. 18 = the score after the round), not one hole into the next */
   rounds.forEach((r, i) => { const x0 = X(i * 18 - 1); if (i) g.push(sv("line", { x1: x0, x2: x0, y1: T, y2: H - Bm, class: "tr-grid" })); g.push(sv("text", { x: X(i * 18 + 8.5), y: H - 6, "text-anchor": "middle", class: "tr-ax" }, `Round ${r}`)); });
@@ -542,7 +545,7 @@ function raceSvg(S, mode, focus = null) {
     for (let c = 0; c < n; c++) { const maj = (c + 1) % 9 === 0; g.push(sv("line", { x1: X(c), x2: X(c), y1: yA, y2: yA + (maj ? 7 : 3), class: maj ? "tr-tick tr-tick-maj" : "tr-tick" })); } }
   const labs = [];
   lines.forEach((l, i) => { const P = val(l); let d = "", pen = false; P.forEach((v, c) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${X(c).toFixed(1)} ${Y(v).toFixed(1)} `; pen = true; });
-    const lastI = P.findLastIndex((v) => v != null), col = COL[i % COL.length];
+    const lastI = P.findLastIndex((v) => v != null), col = l.col0 || COL[i % COL.length];
     const isF = l.pid === fPid, colF = l.me ? "#f2f2f7" : col; /* (update 1048: the player picked, in white when not in the top five; always drawn on top) */
     g.push(sv("path", { d, fill: "none", stroke: colF, "stroke-width": l.win || isF ? 2.8 : 1.6, opacity: l.win || isF ? 1 : 0.85, ...(l.me ? { "stroke-dasharray": "5 3" } : {}) }));
     if (lastI >= 0) labs.push({ x: X(lastI) + 6, y: Y(P[lastI]) + 4, col: colF, t: `${String(l.name).split(/\s+/).slice(-1)[0]} ${asTp ? tpT(P[lastI]) : ""}`.trim() }); });
@@ -551,7 +554,7 @@ function raceSvg(S, mode, focus = null) {
   for (const lb of labs) g.push(sv("text", { x: lb.x, y: lb.y, class: "tr-lbl", fill: lb.col }, lb.t));
   const what = asTp ? "Score to par after every hole (lower = higher on the chart; E dashed)" : "Strokes behind the lead after every hole (top of the chart = leading)";
   const extra = lines.find((l) => l.me);
-  return el("div", { class: "tr-race" }, [el("p", { class: "muted small" }, `${what}, the top five finishers${extra ? `, and ${String(extra.name).split(/\s+/).slice(-1)[0]} (white, dashed)` : ""}`), sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "tr-race-svg", role: "img", "aria-label": what }, g)]);
+  return el("div", { class: "tr-race" }, [el("p", { class: "muted small" }, `${what}, the top five finishers${extra ? (extra.top5 ? `, ${String(extra.name).split(/\s+/).slice(-1)[0]} in white, dashed` : `, and ${String(extra.name).split(/\s+/).slice(-1)[0]} (white, dashed)`) : ""}`), sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "tr-race-svg", role: "img", "aria-label": what }, g)]);
 }
 
 /** (update 933) Leaderboards › Historical: a tournament opened from the list: how it played out (from the scorecards) and the
