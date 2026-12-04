@@ -105,8 +105,10 @@ export function summaryBox(S, mine, slicedField) {
     if (cats.length > 1) {
       const nameOf = (key) => slicedField.find((p) => p.key === key)?.label || "\u2014";
       const spread = cats.map(([k, l]) => { const v = S.rankAmong(slicedField, null, k).vals; return v.length > 1 ? { l, hi: v[0], lo: v[v.length - 1] } : null; }).filter(Boolean).sort((a, b) => (b.hi.v - b.lo.v) - (a.hi.v - a.lo.v));
-      if (spread.length) lines.push(`Biggest gap between players: ${spread[0].l}, from ${nameOf(spread[0].hi.key)} (${fmtSG(spread[0].hi.v)}) to ${nameOf(spread[0].lo.key)} (${fmtSG(spread[0].lo.v)}) per round. Pick a player for their own summary.`);
+      if (spread.length) lines.push(`Biggest gap between players: ${spread[0].l}, from ${nameOf(spread[0].hi.key)} (${fmtSG(spread[0].hi.v)}) to ${nameOf(spread[0].lo.key)} (${fmtSG(spread[0].lo.v)}) per round.`);
     }
+    /* (update 1112) the player picked in the header: where they stand (no "pick a player" with one picked) */
+    { const pk = S.picked, i = pk ? r.vals.findIndex((x) => x.key === pk.key) : -1; if (i >= 0) lines.push(`${pk.label}: ${S.ordinal(i + 1)} of ${r.of} (${fmtSG(r.vals[i].v)} per round).`); }
   }
   if (!lines.length) return null;
   return el("section", { class: "panel sg-summary" }, [el("h3", {}, "Summary"), ...lines.map((t) => el("p", {}, t))]);
@@ -135,28 +137,31 @@ export function longestStretches(S, slicedField, cat) {
   S.stretchesMemo.map.set(cat || "", rows);
   return rows;
 }
+/* (update 1112) the Elite boards look like every other ranking: the scrolling bar chart (a handful at a time), each
+   player's details in a line under the name. rows: [{ p, rank, bar (0-1), txt, sub }] */
+function rankBars(S, slicedField, label, help, rows, empty) {
+  const minBox = S.minRoundsBox(slicedField.filter((p) => p.rounds.length));
+  return el("section", { class: "panel hero" }, [
+    el("div", { class: "hb-head" }, [el("div", {}, [el("span", { class: "hero-kicker" }, S.describe()), el("h2", { class: "hero-name hb-stat" }, label), el("p", { class: "hero-help" }, help)]), minBox]),
+    S.tourButtons(true),
+    rows.length ? null : el("p", { class: "muted small" }, empty),
+    el("div", { class: "hero-board stat-board hb-two", tabindex: "0", "aria-label": `Leaderboard: ${rows.length} players (scroll for more)` }, rows.map((x) => el("div", { class: "hb-row" }, [
+      el("span", { class: "hb-rank" }, x.rank ? String(x.rank) : "—"),
+      el("span", { class: "hb-name", title: x.p.label }, [S.starred(x.p.key, x.p.label), x.sub ? el("small", { class: "hb-sub muted" }, x.sub) : null]),
+      el("span", { class: "hb-bar" }, el("span", { style: `width:${Math.max(0.02, x.bar) * 100}%;background:linear-gradient(90deg, var(--bar-blue-0), var(--bar-blue-1));background-size:${100 / Math.max(0.02, x.bar)}% 100%;background-repeat:no-repeat` })),
+      el("strong", {}, x.txt),
+    ]))),
+  ]);
+}
 export function stretchBoard(S, slicedField) {
   const cat = S.st.cats.length === 1 ? S.st.cats[0] : "";
   const what = cat ? `SG: ${CATEGORIES.find(([k]) => k === cat)?.[1] || cat}` : "SG: Total";
-  const rows = S.longestStretches(slicedField, cat);
-  const all = S.st.stretchAll; const shown = all ? rows : rows.slice(0, 25);
-  const name = (p) => (S.pickable(p.key) ? (() => { const b = el("button", { type: "button", class: "hb-link ti-name", title: `Open ${p.label}` }, S.starred(p.key, p.label)); b.addEventListener("click", () => S.opts.onPick(p.key)); return b; })() : el("span", { class: "ti-name" }, S.starred(p.key, p.label)));
+  const rows = S.longestStretches(slicedField, cat), max = Math.max(1, ...rows.map((r) => r.n || 0));
   let place = 0, prevN = null;
-  const body = shown.map((r, i) => { if (r.n !== prevN) { place = i + 1; prevN = r.n; } return el("tr", {}, [
-    el("td", { class: "num" }, r.n ? String(place) : "\u2014"), el("td", {}, name(r.p)),
-    el("td", { class: "num strong" }, r.n ? (r.whole ? `${r.n} (all)` : String(r.n)) : "\u2014"),
-    el("td", { class: "num muted" }, r.n ? (r.from === r.to ? S.shortDay(r.from) : `${S.shortDay(r.from)} \u2013 ${S.shortDay(r.to)}`) : "No round at a #1 level"),
-    el("td", { class: "num muted" }, String(r.of)),
-  ]); });
-  const more = rows.length > 25 ? (() => { const b = el("button", { type: "button", class: "link small" }, all ? "Show the top 25" : `Show all ${rows.length}`); b.addEventListener("click", () => { S.st.stretchAll = !all; S.draw(); }); return b; })() : null;
-  return S.panelBox(`Elite Stretches \u00b7 ${what}`, [
-    infoTip(`Each player\u2019s longest run of rounds in a row that, as their average, would rank #1 in this selection: the longer, the longer they played at a #1 level. \u201call\u201d: their whole selection already ranks #1.`),
-    el("div", { class: "cmp-tw" }, el("table", { class: "cmp-table sg-stretch-board" }, [
-      el("thead", {}, el("tr", {}, [el("th", { class: "num" }, "Rank"), el("th", {}, "Player"), el("th", { class: "num", title: "The longest run of rounds in a row at a #1 level" }, "Rounds"), el("th", { class: "num" }, "When"), el("th", { class: "num", title: "Rounds in this selection" }, "Of")])),
-      el("tbody", {}, body),
-    ])),
-    more,
-  ], "full");
+  const out = rows.map((r, i) => { if (r.n !== prevN) { place = i + 1; prevN = r.n; }
+    return { p: r.p, rank: r.n ? place : null, bar: (r.n || 0) / max, txt: r.n ? (r.whole ? `${r.n} (all)` : String(r.n)) : "—",
+      sub: r.n ? `${r.from === r.to ? S.shortDay(r.from) : `${S.shortDay(r.from)} – ${S.shortDay(r.to)}`} · of ${r.of} rounds` : `No round at a #1 level · of ${r.of}` }; });
+  return rankBars(S, slicedField, `Elite Stretches · ${what}`, "Each player’s longest run of rounds in a row that, as their average, would rank #1 in this selection. “all”: their whole selection already ranks #1.", out, "No one in this selection.");
 }
 // (update 333; 334: named Elite Round Share) on the Leaderboards: like Best Stretches, but the rounds don't have to be in a row. The most of a
 // player's rounds that, taken together (their best ones), average at a #1 level for this selection, and that as a share
@@ -180,24 +185,10 @@ export function formBoard(S, slicedField) {
     rows.push({ p, k, of: ts.length, pct: k / ts.length });
   }
   rows.sort((a, b) => b.pct - a.pct || b.k - a.k);
-  const all = S.st.formAll; const shown = all ? rows : rows.slice(0, 25);
-  const name = (p) => (S.pickable(p.key) ? (() => { const b = el("button", { type: "button", class: "hb-link ti-name", title: `Open ${p.label}` }, S.starred(p.key, p.label)); b.addEventListener("click", () => S.opts.onPick(p.key)); return b; })() : el("span", { class: "ti-name" }, S.starred(p.key, p.label)));
   let place = 0, prev = null;
-  const body = shown.map((r, i) => { const pc = Math.round(r.pct * 1000) / 10; if (pc !== prev) { place = i + 1; prev = pc; } return el("tr", {}, [
-    el("td", { class: "num" }, r.k ? String(place) : "\u2014"), el("td", {}, name(r.p)),
-    el("td", { class: "num strong" }, r.k ? `${pc.toFixed(1)}%` : "\u2014"),
-    el("td", { class: "num" }, r.k ? String(r.k) : "0"),
-    el("td", { class: "num muted" }, String(r.of)),
-  ]); });
-  const more = rows.length > 25 ? (() => { const b = el("button", { type: "button", class: "link small" }, all ? "Show the top 25" : `Show all ${rows.length}`); b.addEventListener("click", () => { S.st.formAll = !all; S.draw(); }); return b; })() : null;
-  return S.panelBox(`Elite Round Share \u00b7 ${what}`, [
-    infoTip(`How much of each player\u2019s golf was at a #1 level: the most of their rounds (their best ones, in any order) whose average would still rank #1 in this selection, as a share of all their rounds. 100%: their whole selection already ranks #1.`),
-    el("div", { class: "cmp-tw" }, el("table", { class: "cmp-table sg-stretch-board" }, [
-      el("thead", {}, el("tr", {}, [el("th", { class: "num" }, "Rank"), el("th", {}, "Player"), el("th", { class: "num", title: "Share of their rounds at a #1 level" }, "Share"), el("th", { class: "num", title: "Their best rounds that together average at a #1 level" }, "Rounds"), el("th", { class: "num", title: "Rounds in this selection" }, "Of")])),
-      el("tbody", {}, body),
-    ])),
-    more,
-  ], "full");
+  const out = rows.map((r, i) => { const pc = Math.round(r.pct * 1000) / 10; if (pc !== prev) { place = i + 1; prev = pc; }
+    return { p: r.p, rank: r.k ? place : null, bar: r.pct, txt: r.k ? `${pc.toFixed(1)}%` : "—", sub: `${r.k} of ${r.of} rounds at a #1 level` }; });
+  return rankBars(S, slicedField, `Elite Round Share · ${what}`, "How much of each player’s golf was at a #1 level: the most of their rounds (their best ones, in any order) whose average would still rank #1 in this selection, as a share of all their rounds. 100%: their whole selection already ranks #1.", out, "No one in this selection.");
 }
 export function tourBlocks(S, slicedField) {
   const P = S.rankedField(slicedField).filter((p) => p.rounds.length);

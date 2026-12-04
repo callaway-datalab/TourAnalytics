@@ -58,7 +58,7 @@ export async function render(main, { previewClient }) {
     const idx = detectColumns(d.columns || []);
     const inner = el("div");
     mount(box, inner);
-    dash = sgDashboard(inner, { me: null, field, idx, mode: "player", teamRole: previewClient?.role || null, state: dashState, updatedAt: d.uploadedAt?.toMillis?.() ?? null, onPick, canPick, pickNote });
+    dash = sgDashboard(inner, { me: null, field, idx, mode: "player", teamRole: previewClient?.role || null, state: dashState, updatedAt: d.uploadedAt?.toMillis?.() ?? null }); /* (update 1112: a name no longer opens that player's view) */
     // the field's per-round lie / distance detail (kept on the device per upload), so the filters can follow them
     (async () => {
       const { getFieldDetail } = await import("../fieldStore.js");

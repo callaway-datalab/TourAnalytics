@@ -7,7 +7,7 @@ import { productEditsOf } from "./sg.js";
 import { careerBlocks, statBlocksCmp, getState, drillFor, drillLine, practiceOpen, goalStatsFor, isMine, favoriteKeys, el, mount, loadScript, infoTip, CATEGORIES, applyFilters, roundFilter, filterOptions, sliceTotals, sgPerRound, sgBy, trend, statTable, statTableFull, shortDate, missSplit, leavePoints, leaveHistogram, rank, gradeColor, sgColor, fmtSG, defaultMinRounds, statRounds, statAgg, statDef, fmtStat, statsIn, groupObs, gearInfo, gearLabel, gearList, distLead, localDay, LEVELS, PLAN_ADDED, PLAN_SEEN, bucketsOf, groupSplit, kv, sgn2, splitOf, sumSplit, mixWords, mixLead, MIX_CAUSE, CHART_JS, SPANS, SUMMARY, BREAKDOWNS, LEAVE_SCALE, nf1, catName, peakNote, planEditor } from "./sgShared.js";
 import * as sgFilters from "./sgFilters.js";
 import * as sgHero from "./sgHero.js";
-import { currentPlayer } from "./current.js"; // (update 931)
+import { currentPlayer, onCurrent } from "./current.js"; // (update 931)
 import * as sgSummary from "./sgSummary.js";
 import * as sgFullTable from "./sgFullTable.js";
 import * as sgDetail from "./sgDetail.js";
@@ -98,6 +98,7 @@ export function sgDashboard(container, opts) {
     get higherBetter() { return higherBetter; },
     get htmlBarStyle() { return htmlBarStyle; },
     get scrollToMe() { return scrollToMe; },
+    get picked() { return pickedOne(); }, /* (update 1112) */
     get idx() { return idx; },
     get insightsButton() { return insightsButton; },
     get isSG() { return isSG; },
@@ -277,6 +278,8 @@ export function sgDashboard(container, opts) {
   let lastRankF = {}; // the filters the field was sliced with (the rankings can't follow lie / distance from the shared summary)
   const fieldIsSummary = () => field.some((p) => p.summaryOnly);
   // a name that opens that player's view (a player's own leaderboard: only them; a coach: their players)
+  /* (update 1112) the player picked in the header: on the Rankings page (no "me") the field's row for them */
+  const pickedOne = () => { if (meAll) return meAll; const k = currentPlayer()?.key; return k ? fieldAll.find((p) => p.key === k) || null : null; };
   const pickable = (key) => !!opts.onPick && (!opts.canPick || opts.canPick(key));
   // (update 167) a gold star beside the players on your Watchlist, in every leaderboard
   const favs = () => { try { return new Set(favoriteKeys()); } catch { return new Set(); } };
@@ -320,11 +323,11 @@ export function sgDashboard(container, opts) {
   let heroHypo = null; // (update 445: Hypothetical rankings, shown in the hero card)
   /* (update 1100) a player picked: every ranking list that scrolls (the leaderboard, Category Leaders, the rankings tables)
      scrolls itself, not the page, so that player's row is in the middle, and the row is marked */
-  const scrollToMe = (root = container) => { const nm = String(meAll?.label || "").trim().toLowerCase(); if (!nm || !root?.isConnected) return;
+  const scrollToMe = (root = container) => { const nm = String(pickedOne()?.label || "").trim().toLowerCase(); if (!nm || !root?.isConnected) return;
     const clean = (t) => String(t || "").replace(/\u2605/g, "").replace(/\s+/g, " ").trim().toLowerCase();
     for (const box of root.querySelectorAll(".hero-board, .ti-scroll, .table-scroll, .gx-pop")) { if (box.scrollHeight <= box.clientHeight + 4) continue;
       const rows = box.querySelectorAll(".hb-row, li, tbody tr"); let hit = null;
-      for (const r of rows) { const n = r.querySelector(".hb-name, .ti-name, .name, td:nth-child(2), td:first-child"); if (n && clean(n.textContent) === nm) { hit = r; break; } }
+      for (const r of rows) { const n = r.querySelector(".hb-name, .ti-name, .name, td:nth-child(2), td:first-child"); if (n && (clean(n.textContent) === nm || clean(String(n.getAttribute("title") || "").replace(/^Open /, "")) === nm)) { hit = r; break; } }
       if (!hit) for (const r of rows) { if ([...r.querySelectorAll("button, span, td, a")].some((x) => clean(x.textContent) === nm)) { hit = r; break; } }
       if (!hit) continue; hit.classList.add("is-me");
       const top = hit.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
@@ -883,8 +886,10 @@ export function sgDashboard(container, opts) {
   function missBar(...a) { return sgCharts.missBar(S, ...a); }
 
   draw();
+  /* (update 1112) the Rankings page follows the header's player: its row lit and scrolled to, the summary about them */
+  let lastPick = currentPlayer()?.key || null; const offPick = onCurrent((p) => { if (!container.isConnected) { offPick(); return; } if (meAll || (p?.key || null) === lastPick) return; lastPick = p?.key || null; draw(); });
   return {
-    destroy() { destroyCharts(); if (opts.viewHost) mount(opts.viewHost, null); if (opts.lead && opts.leadHome) { if (opts.lead.parentNode !== opts.leadHome) opts.leadHome.appendChild(opts.lead); } /* (the page shows them again if nothing else draws) */ if (opts.slot && opts.slotHome) opts.slotHome.appendChild(opts.slot); document.removeEventListener("pointerdown", onDocDown); document.removeEventListener("keydown", onKey); },
+    destroy() { offPick(); destroyCharts(); if (opts.viewHost) mount(opts.viewHost, null); if (opts.lead && opts.leadHome) { if (opts.lead.parentNode !== opts.leadHome) opts.leadHome.appendChild(opts.lead); } /* (the page shows them again if nothing else draws) */ if (opts.slot && opts.slotHome) opts.slotHome.appendChild(opts.slot); document.removeEventListener("pointerdown", onDocDown); document.removeEventListener("keydown", onKey); },
     update(next) { if ("me" in next) meAll = next.me; if ("field" in next) fieldAll = next.field || []; draw(); },
   };
 }

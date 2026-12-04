@@ -2948,3 +2948,8 @@ html[data-theme] .gx-seg > button.on::before, html[data-theme] .gx-seg > button.
 html[data-theme] .panel > h3 > .prod-by { margin-left: auto; text-transform: uppercase; letter-spacing: 0.06em; }
 html[data-theme] .panel > h3 > .prod-by .hcm-btn { font-weight: 700; font-size: 0.72rem; padding: 0.3rem 0.8rem; }
 html[data-theme] .panel > h3 > .prod-by .hcm-btn::before { content: none !important; }
+
+/* (update 1112) the Elite boards on Rankings: the bar chart, each player's details in a small line under the name */
+.hero-board.hb-two .hb-row { align-items: center; }
+.hero-board.hb-two .hb-name { line-height: 1.2; }
+.hero-board.hb-two .hb-sub { display: block; font-size: 0.74em; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }

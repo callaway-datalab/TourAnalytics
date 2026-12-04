@@ -111,7 +111,9 @@ export function statSummary(S, mine, slicedField) {
   } else if (r.of) {
     const nameOf = (key) => slicedField.find((p) => p.key === key)?.label || "\u2014";
     const last = r.vals[r.vals.length - 1];
-    lines.push(`${r.of} players${what ? ` (${what})` : ""}. ${S.def.higher === false ? "Lowest" : "Highest"}: ${nameOf(r.leader.key)} (${S.fmtV(r.leader.v)})${r.of > 1 ? `; ${S.def.higher === false ? "highest" : "lowest"}: ${nameOf(last.key)} (${S.fmtV(last.v)})` : ""}. Average: ${S.fmtV(avg)}. Pick a player for their own summary.`);
+    lines.push(`${r.of} players${what ? ` (${what})` : ""}. ${S.def.higher === false ? "Lowest" : "Highest"}: ${nameOf(r.leader.key)} (${S.fmtV(r.leader.v)})${r.of > 1 ? `; ${S.def.higher === false ? "highest" : "lowest"}: ${nameOf(last.key)} (${S.fmtV(last.v)})` : ""}. Average: ${S.fmtV(avg)}.`);
+    /* (update 1112) the player picked in the header: where they stand */
+    { const pk = S.picked, i = pk ? r.vals.findIndex((x) => x.key === pk.key) : -1; if (i >= 0) lines.push(`${pk.label}: ${S.ordinal(i + 1)} of ${r.of} (${S.fmtV(r.vals[i].v)}).`); }
   }
   if (!lines.length) return null;
   return el("section", { class: "panel sg-summary" }, [el("h3", {}, "Summary"), ...lines.map((t) => el("p", {}, t))]);
