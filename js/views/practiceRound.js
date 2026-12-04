@@ -223,8 +223,8 @@ async function drawHome(ctx) {
     const art = el("span", { class: "prc-art", "aria-hidden": "true" });
     art.innerHTML = `<svg viewBox="0 0 64 80"><path d="M${26 + tilt * 2} 80 C${24 + bend} 56 ${34 - bend} 36 ${32 + tilt} 20 L${42 + tilt} 18 C${46 - bend} 36 ${38 + bend} 58 ${40 + tilt * 2} 80 Z" fill="#3f7a35"/><ellipse cx="${37 + tilt}" cy="16" rx="11" ry="8" fill="#5fae4d"/><path d="M${38 + tilt} 16 V4" stroke="#f5f5f7" stroke-width="1.6"/><path d="M${38.5 + tilt} 4.5 l7 2.5 -7 2.5z" fill="#d4b483"/>${hsh % 3 ? `<ellipse cx="${24 + (hsh % 5)}" cy="${30 + (hsh % 9)}" rx="4" ry="3" fill="#efe6cf"/>` : ""}</svg>`;
     const chip = (t) => (t ? el("span", { class: "prc-chip" }, t) : null);
+    void art; /* (update 1085: no hole drawing; a row a course) */
     const b = el("button", { type: "button", class: "pr-course prc", "data-name": `${c.name} ${c.location || ""} ${c.mapEvents || ""}`.toLowerCase() }, [
-      art,
       el("span", { class: "prc-body" }, [
         el("strong", {}, c.name),
         c.mapEvents ? el("span", { class: "muted small pr-course-ev" }, c.mapEvents) : null,

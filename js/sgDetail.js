@@ -510,7 +510,10 @@ export function panelBox(S, title, content, size = "") {
    the game, best to worst; the best 3 and worst 3 averaged, and the part of the game that differs most between them (what
    drives the good weeks). Home's "What wins" story is this table with the season picked. */
 // (update 824) the official results (the live feed saves them): loaded once, then the table is drawn again with them
-let PIres = null, PIwant = new Set();
+let PIres = null, PIwant = new Set(); const PIestBy = new Map(); /* (update 1085) seasons → the estimated-finish lookup */
+/* (update 1085) each season's finish: the official result (matched by name, else by the week's dates, as Tournament Results
+   does); for a tournament with no official result (the majors), the finish worked out from the shots' hole-by-hole scores;
+   a missed cut "MC". The best of the seasons shown; "MC" only when every season was a missed cut. */
 function officialBest(S, r) {
   const who = S.me?.label; if (!who) return null;
   const code = { PGA: "R", "PGA TOUR": "R", R: "R", KFT: "H", "Korn Ferry": "H", H: "H" }[String(r.rs[0]?.tour || "PGA")] || (/korn|kft/i.test(String(r.rs[0]?.tour)) ? "H" : /dp|euro/i.test(String(r.rs[0]?.tour)) ? null : "R");
@@ -518,11 +521,19 @@ function officialBest(S, r) {
   const yrs = [...r.yrs];
   if (!PIres) { const k = `${code}|${yrs.join(",")}`; if (!PIwant.has(k)) { PIwant.add(k); import("./playerInsights.js").then((m) => m.ensureResults(code, yrs).then(() => { PIres = m; S.draw(); })).catch(() => {}); } return null; }
   if (yrs.some((y) => !PIwant.has(`${code}|${y}`))) { yrs.forEach((y) => PIwant.add(`${code}|${y}`)); PIres.ensureResults(code, yrs).then(() => S.draw()).catch(() => {}); }
-  const fins = yrs.map((y) => PIres.officialSync(r.name, y, who, code)).filter((o) => o?.pos && /\d/.test(o.pos) && !/^(CUT|MC|W)/i.test(o.pos)); // (update 834: weeks they finished)
-  if (!fins.length) return null;
-  const num = (p) => { const m = /\d+/.exec(String(p)); return m ? Number(m[0]) : 999; };
-  const best = fins.sort((a, b) => num(a.pos) - num(b.pos))[0];
-  return PIres.posText(best.pos);
+  const yrOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4)), old = new Date(Date.now() - 4 * 864e5).toISOString().slice(0, 10);
+  const one = (y) => { const rs = r.rs.filter((rd) => yrOf(rd) === y), end = rs.map((rd) => String(rd.date || "").slice(0, 10)).sort().at(-1) || null;
+    const o = PIres.officialSync(r.name, y, who, code, end); let p = o?.pos ? String(o.pos).toUpperCase().trim() : null;
+    if (!p && code === "R") { const yk = yrs.slice().sort().join(","), f = PIestBy.get(yk);
+      if (f === undefined) { PIestBy.set(yk, null); (PIres.estFinishes ? PIres.estFinishes(yrs) : Promise.resolve(null)).then((fn) => { PIestBy.set(yk, fn || (() => null)); S.draw(); }).catch(() => {}); }
+      else if (f) { p = f(r.name, y, who); if (p) p = String(p).toUpperCase(); } }
+    if (!p && end && end < old && new Set(rs.map((rd) => rd.roundNo ?? rd.date)).size <= 2 && !rs.some((rd) => rd.eventLevel)) p = "MC"; /* two rounds or fewer in a finished week: a missed cut */
+    return p ? (/^(CUT|MC)$/.test(p) ? "MC" : /^W\/?D$/.test(p) ? "WD" : p) : null; };
+  const fins = yrs.map(one).filter(Boolean); if (!fins.length) return null;
+  const num = (p) => { const m = /^T?(\d+)$/.exec(p); return m ? Number(m[1]) : null; };
+  const placed = fins.filter((p) => num(p) != null).sort((a, b) => num(a) - num(b));
+  if (placed.length) return placed[0] === "1" ? "Won" : placed[0];
+  return fins.includes("MC") ? "MC" : fins[0];
 }
 export function bestWorstBox(S, mine) {
   // (update 820) one row a tournament at a course, every season picked together (the PGA Championship moves: a row for
@@ -545,7 +556,7 @@ export function bestWorstBox(S, mine) {
   const open = (r) => { S.st.view2 = "results"; S.st.resKey = r.last || r.key; S.st.resRound = null; S.st.resHole = null; S.draw(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   // (update 825) sorted by any column (a tap on its heading; again to flip); the number before each name stays its rank by total
   rows.forEach((r, i) => { r.rank = i + 1; r.fin = officialBest(S, r); });
-  const finN = (f) => (!f ? 9999 : f === "Won" ? 1 : f === "Missed cut" ? 900 : /\d/.test(f) ? Number(/\d+/.exec(f)[0]) : 950); // ("T5" is 5; "Withdrew", "DQ" after a missed cut)
+  const finN = (f) => (!f ? 9999 : f === "Won" ? 1 : f === "Missed cut" || f === "MC" ? 900 : /\d/.test(f) ? Number(/\d+/.exec(f)[0]) : 950); // ("T5" is 5; "Withdrew", "DQ" after a missed cut)
   const SORT = { name: (r) => r.name.toLowerCase(), course: (r) => String(r.course || "~").toLowerCase(), years: (r) => [...r.yrs].sort().at(-1), fin: (r) => finN(r.fin), rds: (r) => r.rs.length, tot: (r) => r.tot, ...Object.fromEntries(CATS.map(([c]) => [c, (r) => r.c[c]])) };
   const DEF_DIR = { name: 1, course: 1, years: -1, fin: 1, rds: -1, tot: -1, OTT: -1, APP: -1, ARG: -1, PUTT: -1 };
   const bs = S.st.bwSort && SORT[S.st.bwSort.k] ? S.st.bwSort : { k: "tot", dir: -1 };

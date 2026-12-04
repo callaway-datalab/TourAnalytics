@@ -2630,3 +2630,35 @@ html[data-theme] main .page-head p:not(.crumb):not(.eyebrow), html[data-theme] m
 html[data-theme] main .eyebrow, html[data-theme] main .crumb { text-transform: uppercase; letter-spacing: 0.14em; font-weight: 800; font-size: 0.72rem; color: var(--bx-gold); }
 html[data-theme] main .crumb a { color: inherit; }
 @media (max-width: 520px) { .td.bc .bc-stat strong { font-size: 1.12rem; } }
+/* ========================================================================================================================
+   (update 1085) Best At / Work On without their link lines; hero names and goal titles in capitals; Elite Round Share's title
+   like every section title; Course Prep's courses one to a row, leaderboard style (name, this year's tournament, holes / par
+   / yards, the tag), no hole drawing.
+   ======================================================================================================================== */
+.td.bc [data-sec="spot"] .td-rng .td-more, .td.bc [data-sec="focus"] .td-rng .td-more { display: none; }
+html[data-theme] main .hero-name { text-transform: uppercase !important; font-weight: 900 !important; letter-spacing: 0 !important; }
+html[data-theme] main .gx-title, html[data-theme] main .gx-section-head h2, html[data-theme] .gx-pop-head h2 { text-transform: uppercase; font-weight: 900; letter-spacing: 0; }
+/* Elite Round Share (and any title in .bs-title): a section title */
+html[data-theme] main .bs-title > .ms-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font: 900 clamp(1.05rem, 2.6vw, 1.3rem)/1.1 var(--font-body); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink); }
+html[data-theme] main .bs-title > .ms-label::before { content: ""; flex: 0 0 8px; height: 0.85em; background: var(--bx-band); }
+html[data-theme] main .bs-title { margin-bottom: 6px; }
+/* Course Prep: a row a course */
+html[data-theme] .pr-course-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 6px !important; }
+html[data-theme] .pr-course.prc { display: flex !important; align-items: center; gap: 14px; width: 100%; padding: 14px 16px !important; border-radius: 4px !important; border: 0 !important; border-left: 6px solid var(--bx-band) !important; background: var(--bx-card) !important; box-shadow: none; transform: none !important; }
+html[data-theme="light"] .pr-course.prc { background: #ffffff !important; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.07), 0 2px 10px rgba(16, 24, 40, 0.05) !important; outline: 1px solid var(--bx-rule); outline-offset: -1px; }
+html[data-theme] .pr-course.prc:hover { background: color-mix(in srgb, var(--bx-band) 8%, var(--bx-card)) !important; }
+html[data-theme] .prc-art { display: none !important; }
+html[data-theme] .prc-body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; grid-template-areas: "name stats tag" "when stats tag" "ev stats tag"; column-gap: 24px; row-gap: 3px; align-items: center; }
+html[data-theme] .prc-body > strong { grid-area: name; font-size: 1.08rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.2; color: var(--ink); }
+html[data-theme] .prc-body > .prc-when { grid-area: when; margin: 0; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--bx-gold); }
+html[data-theme] .prc-body > .pr-course-ev { grid-area: ev; font-size: 0.8rem; color: var(--muted) !important; }
+html[data-theme] .prc-body > .prc-chips { grid-area: stats; gap: 0; }
+html[data-theme] .prc-chip { background: none !important; padding: 0 12px 0 0; border-radius: 0; font-size: 0.82rem; font-weight: 700; color: var(--ink) !important; font-variant-numeric: tabular-nums; }
+html[data-theme] .prc-chip + .prc-chip { padding-left: 12px; border-left: 1px solid var(--bx-rule2); }
+html[data-theme] .prc-body > .pr-sess-tag { grid-area: tag; justify-self: end; align-self: center; margin: 0; border-radius: 3px; background: transparent; border: 1px solid var(--bx-band); color: var(--bx-gold); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; padding: 4px 8px; }
+html[data-theme] .prc-go { color: var(--bx-gold); font-size: 1.5rem; }
+@media (max-width: 760px) {
+  html[data-theme] .prc-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "when" "ev" "stats" "tag"; }
+  html[data-theme] .prc-body > .pr-sess-tag { justify-self: start; margin-top: 4px; white-space: normal; }
+  html[data-theme] .pr-course.prc { padding: 12px 12px !important; }
+}

@@ -349,6 +349,22 @@ async function estCardEvents(years, have) {
   }
   return [...byEv.values()];
 }
+/** (update 1085) estimated finishes for the tournaments with no official results (the majors), from the shots' hole-by-hole
+ *  scores, as Tournament Results works them out. Cached per set of seasons. Resolves to a lookup:
+ *  (eventName, year, playerName) => "T5" / "CUT" / "WD" / null */
+const estFinMemo = new Map();
+export function estFinishes(years) {
+  const ys = [...new Set((years || []).map(String))].sort(), k = ys.join(",");
+  if (!estFinMemo.has(k)) estFinMemo.set(k, (async () => {
+    await ensureResults("R", ys).catch(() => null);
+    const have = []; for (const y of ys) { const R = got(`results/R-${y}.json`); for (const e of Object.values(R?.events || {})) if (e?.rows?.length) have.push({ name: e.name, year: y }); }
+    const est = await estCardEvents(ys, have); if (!est.length) return () => null;
+    const M0 = await import("./clutch.js"), by = new Map();
+    for (const p of M0.clutchFrom(est).values()) { const nk = nameKey(p.name); by.set(nk, [...(by.get(nk) || []), ...(p.fin || [])]); }
+    return (ev, y, who) => { const f = by.get(nameKey(String(who || "").replace(/\s*\([^)]*\)\s*$/, ""))) || []; const x = f.find((o) => String(o.year) === String(y) && (o.ev === ev || matchEventName(ev, [o.ev]))); return x?.pos || null; };
+  })().catch((e) => { console.warn("estimated finishes", e); return () => null; }));
+  return estFinMemo.get(k);
+}
 export function resultsInfo(code, year) { const R = got(`results/${code}-${year}.json`); return R?.events ? Object.keys(R.events).length : null; }
 /** the coming events a player is entered in: [{ name, start, end, course }] (sorted), or null when the fields aren't in */
 export function fieldEventsSync(playerName, code) {
