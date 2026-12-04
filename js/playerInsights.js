@@ -331,6 +331,7 @@ export async function clutchEvents(codes = ["R", "H"], years = []) {
   if (codes.includes("R")) { try { const est = await estCardEvents(years, out); out.push(...est); out.diag.est = est.length; } catch (e) { console.warn("estimated scorecards", e); } }
   return out;
 }
+const plainId = (k) => { const t = String(k); if (!t.startsWith("c_")) return t; try { return decodeURIComponent(t.slice(2)); } catch { return t; } }; // (update 1068)
 async function estCardEvents(years, have) {
   const CH = await import("./courseHeat.js"), list = (await CH.listHeatCourses().catch(() => [])) || [];
   const ys = new Set((years || []).map(String)), done = (nm, y) => have.some((e) => e.year === y && (e.name === nm || matchEventName(nm, [e.name])));
@@ -341,8 +342,10 @@ async function estCardEvents(years, have) {
     let J = null; try { J = JSON.parse((await CH.readChunks(c.id, "cards", c.cardsChunks)) || "{}"); } catch (e) { console.warn("estimated scorecards", c.name, e); continue; }
     for (const [y, nm] of want) { const Y = J[y]; if (!Y?.rounds) continue;
       const k = `${y}|${nm}`, E = byEv.get(k) || byEv.set(k, { tid: `est|${k}`, name: nm, year: String(y), code: "R", est: true, board: [], start: null, end: null, cards: { par: Y.par, rounds: {}, names: {}, final: true } }).get(k);
-      for (const [r, ps] of Object.entries(Y.rounds)) { const Rd = E.cards.rounds[r] || (E.cards.rounds[r] = {}); for (const [pk, a] of Object.entries(ps)) { const o = Rd[pk]; Rd[pk] = o ? o.map((v, i) => v || a[i]) : a; } }
-      Object.assign(E.cards.names, Y.names || {}); }
+      /* (update 1068) the shots' player keys ("c_<id>") back to the plain tour id the official scorecards use, so a player is one
+         player across both (before, the majors' estimated finishes went to a second copy of the player the pages never read) */
+      for (const [r, ps] of Object.entries(Y.rounds)) { const Rd = E.cards.rounds[r] || (E.cards.rounds[r] = {}); for (const [pk0, a] of Object.entries(ps)) { const pk = plainId(pk0), o = Rd[pk]; Rd[pk] = o ? o.map((v, i) => v || a[i]) : a; } }
+      for (const [pk0, nm0] of Object.entries(Y.names || {})) E.cards.names[plainId(pk0)] = nm0; }
   }
   return [...byEv.values()];
 }

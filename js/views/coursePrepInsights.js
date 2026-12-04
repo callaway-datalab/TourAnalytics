@@ -105,9 +105,9 @@ export async function drawInsights(ctx, course) {
 /** (update 1066) Home's Course Strategy for this course: Talking Points, Player Outlook, Skill Importance, Hole Strategy */
 function stratSec(I, H, S, who, none, course, meta) {
   const G = courseStrategy({ I, H, S, who, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) });
-  if (!G.talk.length && !G.skill.length && !G.hole.length && !G.player.length) return null;
+  if (!G.talk.length && !G.hole.length) return null;
   const box = el("div", { class: "cs-site" });
-  box.innerHTML = stratHtml(G, { note: none ? `No shots for ${none.label} at this course, so there’s no outlook for them here.` : "Pick a player at the top to see how the course plays for them." });
+  box.innerHTML = stratHtml(G, { only: ["talk", "hole"] }); /* (update 1068: no Player Outlook or Skill Importance) */ void none;
   return sec("COURSE STRATEGY", [box]);
 }
 

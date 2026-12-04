@@ -223,7 +223,7 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
   try { const { courseStrategy } = await import("./courseStrategy.js");
     const G = courseStrategy({ I, H: HF, S, who: mine ? who : null, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) }), sub0 = mine ? `${who.label} against the field` : "the field";
     /* (update 1067) three pages: Talking Points (the aggressiveness table in full, ⚠ blow-up holes); Player Outlook and Skill Importance; Hole Strategy */
-    for (const ids of [["talk"], ["player", "skill"], ["hole"]]) if (ids.some((k) => G[k].length)) page("Course strategy", stratPageHtml(course.name, G, ids, sub0), "sp"); }
+    for (const ids of [["talk"], ["hole"]]) /* (update 1068: no Player Outlook or Skill Importance) */ if (ids.some((k) => G[k].length)) page("Course strategy", stratPageHtml(course.name, G, ids, sub0), "sp"); }
   catch (err) { console.warn("course strategy", err); }
 
   // 3. (update 507) the player's history at this course, from their stats: only when they have rounds here

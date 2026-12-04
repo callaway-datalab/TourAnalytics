@@ -231,7 +231,8 @@ export function resultsView(S, rounds, field) {
     try { const [M0, evsC] = await Promise.all([import("./clutch.js"), PI.clutchEvents(codes, yrs.length ? yrs : years)]); const all = M0.clutchFrom(evsC), o = [...all.values()].find((x) => nameKeyOf(x.name) === nameKeyOf(who)), f = M0.clutchFmt;
       if (o) {
         // (update 1042) a tournament with no official result: his finish worked out from the shots' hole-by-hole scores (marked *)
-        let nEst = 0; for (const e of allYr()) { if (fin.get(e.key)?.pos) continue; const x = (o.fin || []).find((y) => y.est && y.year === e.year && (y.ev === e.event || evMatch(e.event, y.ev))); if (x) { fin.set(e.key, { pos: x.pos, total: x.total ?? null, event: x.ev, final: true, est: true }); nEst++; } }
+        const finAll = [...all.values()].filter((y) => nameKeyOf(y.name) === nameKeyOf(who)).flatMap((y) => y.fin || []); /* (update 1068: every copy of the player, in case their ids differ) */
+        let nEst = 0; for (const e of allYr()) { if (fin.get(e.key)?.pos) continue; const x = finAll.find((y) => y.est && y.year === e.year && (y.ev === e.event || evMatch(e.event, y.ev))); if (x) { fin.set(e.key, { pos: x.pos, total: x.total ?? null, event: x.ev, final: true, est: true }); nEst++; } }
         if (nEst) { calc(); drawList(fin); base = mkBase(); }
         const cont = o.cont.filter((c) => st.resYear === "all" || c.year === st.resYear); CL = { o, f, contY: cont, winList: o.winList };
         const lds = cont.filter((c) => c.back === 0), wb = (o.winList || []).filter((w) => w.back > 0 && (st.resYear === "all" || w.year === st.resYear));

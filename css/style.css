@@ -6889,7 +6889,7 @@ html, body { overflow-x: clip; max-width: 100%; }
 .tr-show { margin-top: 10px; }
 .tr-pic-in { position: relative; max-width: 520px; max-height: 75vh; margin: 12px auto 0; }
 .tr-pic-in img, .tr-pic-in .tr-trail { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tr-pic-in img { object-fit: contain; border-radius: 10px; }
+.tr-pic-in img { object-fit: fill; border-radius: 10px; } /* (update 1068) stretched to the map’s own size, as Strategy Maps draws it: the shots are in its pixels */
 /* (update 757) Tournament Results: the year and the tournament on one line, small; round tabs that don't wrap; a card's pop-up */
 .tr-pick { padding-top: 14px !important; padding-bottom: 14px !important; }
 .tr-pick-row { flex-wrap: nowrap; align-items: center; }
