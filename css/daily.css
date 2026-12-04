@@ -2043,3 +2043,9 @@ html[data-theme="light"] .cs-site .cs-gh { color: #805e2a; }
    taken off on a phone), so its search box stays on screen */
 .pal-card { max-height: calc(var(--pal-h, 100vh) - 10vh - 16px); }
 @media (max-width: 640px) { .pal { padding-top: 8px; padding-bottom: 8px; } .pal-card { max-height: calc(var(--pal-h, 100dvh) - 16px); } }
+/* (1072) the app's black status-bar band (the iPhone's top inset + 22px on the home-screen app) sits over everything:
+   the search / pick-a-player box starts below it, so its search box shows */
+@media (max-width: 640px) {
+  .pal { padding-top: calc(var(--sat, 0px) + var(--sat-gap, 0px) + 8px); }
+  .pal-card { max-height: calc(var(--pal-h, 100dvh) - var(--sat, 0px) - var(--sat-gap, 0px) - 16px); }
+}
