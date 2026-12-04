@@ -60,6 +60,7 @@ export async function render(main, { previewClient } = {}) {
   const pageHref = (k, page) => (isMe(k) || !team.isTeam ? `#${page}` : `#/view-as/${encodeURIComponent(k)}?label=${encodeURIComponent(nameOf(k))}&to=${page}`);
   // (update 729) Stats opens on the tour picked here (tourFor: Stats keeps a tour only when it was set for that player)
   const toStats = (k, st, scroll, ex) => { if (k && !isMe(k)) setCurrent({ key: k, label: nameOf(k) }); st = { tour: [tourPick || ALL], tourFor: k, ...st }; try { sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st, scroll })); } catch { /* */ } if (ex) queueExplain(ex); location.hash = statsHref(k); };
+  const toInsights = (heat, ex) => { try { sessionStorage.setItem("cal.open", JSON.stringify({ heat, view: "insights" })); } catch { /* */ } if (ex) queueExplain(ex); location.hash = `#/course-prep?cal=${Date.now()}`; }; /* (update 1108) */
   const toHole = (heat, hole, ex) => { try { sessionStorage.setItem("cal.open", JSON.stringify({ heat, hole, pin: null })); } catch { /* */ } if (ex) queueExplain(ex); location.hash = `#/course-prep?cal=${Date.now()}`; };
   const go = (href, ex) => { if (ex) queueExplain(ex); location.hash = href; };
   // (update 737) a ranking opens the leaderboard (that part of the game, season and tour), not the player's own stats
@@ -491,6 +492,7 @@ export async function render(main, { previewClient } = {}) {
       return { steps: board(b.c, `${dist && !b.c ? `Distance: ${dist} · ` : ""}${b.win === "l12" ? "Last 12 rounds (Range filter)" : ""}`.replace(/ · $/, "")), run: b.c ? () => toBoard({ year: [SY], cats: cats.includes(b.c) ? [b.c] : [], ...(b.win === "l12" ? { span: "12" } : {}) }, "Rankings", null) : null }; }
     if (t === "dz" || t === "lie") return { steps: [...stats(`Strokes Gained · ${CATN[x.c] || "the part of the game"}`), "The table breaks it down by distance (and the Lie filter by lie): strokes gained per round in each.", "Focus with the same part of the game ranks the ranges and gives a drill."] };
     if (t === "up") return { steps: h.id.startsWith("up-me") ? [...stats(`Tournament: ${UPCOMING.name} (every year)`).map((x0) => x0.replace(`Season ${SY} · `, "Season: all · ")), "The hero card's strokes gained is the record here; take the Tournament filter off to compare with every other week."]
+      : /^up-(skill|talk)/.test(h.id) ? ["Open Course Insights (Course Prep) for the course.", "What wins there: strokes gained by the top 10 against the rest of the field, part by part of the game and by distance."] /* (update 1108) */
       : ["Open Course Prep, then Strategy Maps for the course.", "Pick the hole: the map shows every shot the field hit there, colored by how it scored.", "Turn on Cal's Targets for where to aim and where to miss; tap a circle for its shots and scoring."] };
     if (t === "tb") return { steps: board(h.board?.c || null) };
     // (update 842) the newer cards: a distance's rank and the SG: Total rank (Leaderboards), and At a glance (Stats)
@@ -534,8 +536,8 @@ export async function render(main, { previewClient } = {}) {
     // (update 758) a leaderboard opens at the player
     requestAnimationFrame(() => { const row = box.querySelector("tr.target"), sc0 = row?.closest(".td-pop-scroll"); if (row && sc0) sc0.scrollTop = Math.max(0, row.offsetTop - sc0.clientHeight / 2 + row.offsetHeight / 2); });
   }
-  const more = (h) => { const [pg, ...rest] = h.to.split(" · "); return el("span", { class: "td-more" }, `${pg}${rest.length ? ` · ${rest.join(" · ")}` : ""} →`); };
-  const whoTag = (h) => (staff && h.k ? el("div", { class: "td-who" }, nameOf(h.k)) : null);
+  const more = () => null; /* (update 1108) no link line under a block: the page it goes to is in the pop-up a tap opens */
+  const whoTag = (h) => (staff && h.k && !solo() ? el("div", { class: "td-who" }, nameOf(h.k)) : null); /* (update 1108: no name when only one player is shown) */
   const kicker = (h, d, withWho) => (!d.kick && !(withWho && staff && h.k) ? null : el("div", { class: `td-kick${d.nc === "down" && /Slipping|Rough/.test(d.kick) ? " down" : ""}` }, `${d.kick}${withWho && staff && h.k ? ` · ${nameOf(h.k)}` : ""}`.replace(/^ · /, "")));
   function leadStory(h) {
     const cat = catOf(h), d = dress(h), c = h.k ? ctxOf(h.k, cat) : null, lbl = catLbl(cat);
@@ -1832,14 +1834,14 @@ export async function render(main, { previewClient } = {}) {
             kb ? `The skill that decides it: ${bl(kb.b)}, worth ${p2(kb.d)} per round between the top 10 and the rest` : null,
             low ? `It matters least in ${cn(low[0])} (${p2(low[1])} per round)` : null].filter(Boolean).join(" · "); })(),
         x: { skill: { cat: top[0], perRound: true, who: whoA, where: `at ${U.name}`, bands: cats.map((c0) => `CAT|${CATN[c0]}`), a: chartA, top: Object.fromEntries(cats.map((c0) => [`CAT|${CATN[c0]}`, R0.catTop?.[c0] ?? 0])) } },
-        to: "Course Prep · Course Insights", run: () => toHole(c.id, 1, EX.course(`What wins at ${U.name}?`)) });
+        to: "Course Prep · Course Insights", run: () => toInsights(c.id, EX.course(`What wins at ${U.name}?`)) });
       /* (update 1096) no single player: the deciding part of the game by distance, the rest of the field against the top 10, so
          Skill Importance always has its two columns (one player: their own story, built with their rows below) */
       if (top && !one) { const CBf = (courseBands(R0, top[0], null, -1) || []).filter((b0) => b0.top != null && b0.rest != null), yrsF = R0.yrs?.length ? (R0.yrs.length === 1 ? R0.yrs[0] : `${R0.yrs[0]}-${R0.yrs.at(-1).slice(2)}`) : "";
         if (CBf.length) out.push({ id: "up-skill-field", k: null, kind: "Course", chartOnly: true, score: 5.3, title: `What wins at ${U.name}: ${CATN[top[0]]}`,
           x: { skill: { cat: top[0], perRound: true, perDist: true, bands: CBf.map((b0) => b0.l), a: Object.fromEntries(CBf.map((b0) => [b0.l, b0.rest])), top: Object.fromEntries(CBf.map((b0) => [b0.l, b0.top])), who: "Rest of the field", where: `at ${U.name}${yrsF ? `, ${yrsF}` : ""}` } },
           detail: `Strokes gained per round ${CAT_IN[top[0]]} (every round at ${U.name} on record${yrsF ? `, ${yrsF}` : ""}): the top 10 ${sg2(R0.catTop?.[top[0]] ?? 0)}, the rest of the field ${sg2(R0.catRest?.[top[0]] ?? 0)}`,
-          to: "Course Prep · Course Insights", run: () => toHole(c.id, 1, EX.course(`What wins at ${U.name}?`)) }); }
+          to: "Course Prep · Course Insights", run: () => toInsights(c.id, EX.course(`What wins at ${U.name}?`)) }); }
       // (update 859) one player shown: how the course plays for them (their own shots here), beside the field
       const myH = P1 ? [...P1.holes].map(([h, o]) => ({ h, par: o[2], n: o[1], avg: o[0] / o[1], b: (o[3] || 0) / o[1], g: (o[4] || 0) / o[1], f: H.find((x) => x.h === h) })).filter((x) => x.f) : [];
       if (one && P1 && P1.rds.size >= 2 && myH.length >= 9) { const me1 = isMe(one), S1 = me1 ? "You" : nameOf(one), Pw1 = me1 ? "your" : "their";
@@ -2000,7 +2002,7 @@ export async function render(main, { previewClient } = {}) {
             const tR = R0.catTop?.[key], rR = R0.catRest?.[key], pR = mine ? mine[key] : null;
             if (pR != null) return `${me ? "You" : S}: ${sg2(pR)} per round ${CAT_IN[key]} here (${nHere} rounds, ${yrsT}), against the top 10\u2019s ${sg2(tR)}${tR - pR > 0.005 ? `: ${(tR - pR).toFixed(2)} a round short` : ": at top-10 level"}`; /* (update 1077: the player against the top 10, not the rest of the field) */
             return `Strokes gained per round ${CAT_IN[key]} (every round at ${U.name} on record, ${yrsT}): the top 10 ${sg2(tR)}, the rest of the field ${sg2(rR)} · ${pR == null ? ((P?.rds.size || 0) + (x?.rs.length || 0) > 0 ? `Only 1 round of ${me ? "yours" : poss(S)} here on record, too few to judge: the chart is the rest of the field` : `${me ? "You haven't" : `${S} hasn't`} played here on record: the chart is the rest of the field`) : `${me ? "You" : S}: ${sg2(pR)} per round here (${nHere} rounds)${tR - pR > 0.005 ? `, ${(tR - pR).toFixed(2)} a round short of the top 10` : ", at top-10 level"}`}`; })(),
-          to: "Strategy Maps · Cal’s Targets", run: () => toHole(c.id, 1, EX.course(`What wins at ${U.name}?`)) }); }
+          to: "Course Prep · Course Insights", run: () => toInsights(c.id, EX.course(`What wins at ${U.name}?`)) }); }
       // their own holes: best and worst against the field, and a par 5 played against the grain
       if (P) { const hs = [...P.holes].filter(([, o]) => o[1] >= 8).map( /* (update 781: 8+ plays of a hole, not 2) */([h, o]) => { const f = R0.fAvg.get(h); return f && f[1] >= 20 ? { h, par: o[2], n: o[1], d: o[0] / o[1] - f[0] / f[1] } : null; }).filter(Boolean).sort((a, b) => a.d - b.d);
         const note = P.notes.sort((a, b) => a.s - b.s)[0];
