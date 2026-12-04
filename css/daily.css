@@ -2736,3 +2736,45 @@ html[data-theme="light"] .cal-head .cal-ava.cal-ava-walk { background-image: url
 html[data-theme] .cal-head .muted.small, html[data-theme] .cal .link, html[data-theme] .cal .cal-go, html[data-theme] .cal-msg.callie strong { color: var(--bx-band) !important; font-weight: 800; }
 html[data-theme] .cal-head .link { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.74rem; }
 html[data-theme] .cal-msg.callie { border-left-color: var(--bx-band) !important; }
+/* (update 1089) Home's top panel: the name, then the diamond (larger, ranks under its numbers, tap for the numbers) with the
+   three numbers stacked beside it; the diamond's pop-up */
+.td.bc .bc-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 22px; align-items: center; }
+.td.bc .bc-hero:not(.bc-has-shape) .bc-main { grid-template-columns: minmax(0, 1fr); }
+.td.bc .bc-stats.bc-stack { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.td.bc .bc-stack .bc-stat { padding: 16px 16px 14px; }
+.td.bc .bc-stack .bc-stat strong { font-size: clamp(1.8rem, 3.4vw, 2.5rem); }
+.td.bc .bc-stack .bc-stat span { font-size: 0.68rem; }
+.td.bc .ts-box { cursor: pointer; padding: 6px; margin: -6px; border-radius: 4px; transition: background 0.15s; }
+.td.bc .ts-box:hover, .td.bc .ts-box:focus-visible { background: color-mix(in srgb, var(--bc-band) 7%, transparent); outline: none; }
+.td.bc .ts-box .ts-svg { max-width: 560px; margin: 0 auto; }
+.td.bc .ts-sub { margin: 0 0 4px; font: 700 0.66rem var(--td-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--td-mute); }
+.td.bc .ts-rk { fill: var(--td-soft); font: 600 12px var(--td-sans); }
+.td.bc .ts-lab { font-size: 14px; } .td.bc .ts-v { font-size: 16px; }
+.td.bc .ts-tap { margin: 8px 0 0; text-align: center; font: 800 0.7rem var(--td-sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--bc-band); }
+html[data-theme="light"] .td.bc .ts-tap { color: var(--td-gold); }
+@media (max-width: 760px) {
+  .td.bc .bc-main { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .td.bc .bc-stats.bc-stack { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+  .td.bc .bc-stack .bc-stat { padding: 10px 8px 9px; } .td.bc .bc-stack .bc-stat strong { font-size: 1.3rem; } .td.bc .bc-stack .bc-stat span { font-size: 0.56rem; }
+}
+/* the pop-up */
+.ts-popbox { background: transparent; }
+.ts-popbox .ts-pop-t th { white-space: nowrap; }
+.ts-popbox .ts-pop-t td.v, .ts-popbox .ts-pop-t td.r { font-weight: 700; }
+.ts-popbox .ts-shots { color: var(--td-mute); font-size: 0.72rem; font-weight: 500; }
+.ts-popbox .td-note { margin-top: 10px; font-size: 0.78rem; color: var(--td-soft); }
+/* (update 1089) more room between the columns of Home's lower sections (a computer; a phone has one column) */
+.td.bc .td-cols { column-gap: 56px; }
+.td.bc .td-wire { column-gap: 60px; }
+@media (max-width: 1100px) { .td.bc .td-cols { column-gap: 40px; } }
+.td.bc .bc-main { grid-template-columns: minmax(0, 620px) minmax(200px, 280px); justify-content: start; column-gap: 40px; }
+@media (max-width: 760px) { .td.bc .bc-main { grid-template-columns: minmax(0, 1fr); } }
+.ts-popbox .td-tw { overflow-x: auto; }
+@media (max-width: 520px) { .ts-popbox .ts-pop-t th, .ts-popbox .ts-pop-t td { font-size: 0.74rem !important; padding-left: 5px !important; } .ts-popbox .ts-pop-t th { font-size: 0.52rem !important; } .ts-popbox .ts-pop-t td:first-child { padding-left: 0 !important; } }
+.ts-popbox .ts-of { font-size: 0.72em; font-weight: 600; opacity: 0.75; }
+@media (max-width: 520px) { .ts-popbox .ts-of { display: none; } .ts-popbox .ts-pop-t td:first-child { width: 38%; } }
+/* (update 1089) the player picker / search: room around the search box, square with a gold edge while typing */
+html[data-theme] .pal .pal-in { display: block; box-sizing: border-box; width: calc(100% - 28px) !important; margin: 14px 14px 6px !important; padding: 13px 14px !important; border: 1px solid var(--bx-rule2) !important; border-radius: var(--radius-sm) !important; background: var(--bx-paper) !important; box-shadow: none !important; }
+html[data-theme="light"] .pal .pal-in { background: #ffffff !important; }
+html[data-theme] .pal .pal-in:focus { border-color: var(--bx-band) !important; }
+html[data-theme] .pal-card { border-radius: var(--radius) !important; border-top: 4px solid var(--bx-band) !important; overflow: hidden; }
