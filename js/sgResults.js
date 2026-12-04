@@ -122,6 +122,7 @@ export function resultsView(S, rounds, field) {
   const extras = [], allYr = () => [...inYr, ...extras].sort((a, b) => String(b.end).localeCompare(String(a.end)));
   const openX = (e) => { const was = st.resX?.key === e.key; st.resX = was ? null : { key: e.key, event: e.event, year: e.year, tour: e.tour, end: e.end }; st.resOpen = false; S.draw(); if (!was) toDetail(); };
   const sgRd = (e) => avg(e.rs.filter((r) => !r.eventLevel), tot);
+  let missWhy = []; /* (update 1074) admin and staff: why each blank finish couldn't be estimated */
   const drawList = (fin = new Map()) => { const pos = (e) => fin.get(e.key);
     mount(listBox, [el("div", { class: "tr-lb-wrap" }, el("table", { class: "tr-lb-t tr-evs" }, [el("thead", {}, el("tr", {}, ["Date", "Tournament", "Finish", "To par", "Rounds", "SG per round"].map((h, i) => el("th", { class: i >= 2 ? "num" : "" }, h)))),
       el("tbody", {}, allYr().map((e) => { const o = pos(e), open = e.x ? st.resX?.key === e.key : st.resOpen && st.resKey === e.key, v = e.x ? null : sgRd(e);
@@ -132,7 +133,8 @@ export function resultsView(S, rounds, field) {
         const go = () => { if (e.x) { openX(e); return; } st.resX = null; if (open) { st.resOpen = false; } else { st.resKey = e.key; st.resOpen = true; st.resRound = null; st.resHole = null; } S.draw(); if (!open) toDetail(); };
         tr.addEventListener("click", go); tr.addEventListener("keydown", (k) => { if (k.key === "Enter") go(); }); return tr; }))])),
       allYr().some((e) => fin.get(e.key)?.est) ? el("p", { class: "muted small tr-est-note" }, [el("i", { class: "tr-est" }, "Italics"), ": estimated. The PGA Tour's API has no leaderboard or scorecards for that tournament (the majors), so the finish, to par, cut and every contention number are worked out from the hole-by-hole scores in the shot data (Strategy Maps). Ties are shown as ties, and a tie for the lead stays T1 (a playoff isn't in the shots), so it isn't counted as a win. A player whose shots are missing for a hole can't be placed that week."]) : null,
-      fin.size && inYr.some((e) => !fin.get(e.key)?.pos) ? el("p", { class: "muted small" }, "— : no official result saved for that tournament, and no shot data to work one out from") : null]); };
+      fin.size && inYr.some((e) => !fin.get(e.key)?.pos) ? el("p", { class: "muted small" }, "— : no official result saved for that tournament, and no shot data to work one out from") : null,
+      missWhy.length && staffNow() ? el("div", { class: "muted small tr-miss-why" }, [el("b", {}, "Why no estimate (admin and staff only):"), el("ul", {}, missWhy.map((t) => el("li", {}, t)))]) : null]); };
   drawList();
   // the cards: events, cuts, wins, top 10s, average finish; and from the scorecards, contention and clutch
   (async () => {
@@ -236,6 +238,19 @@ export function resultsView(S, rounds, field) {
         const finAll = [...all.values()].filter((y) => nameKeyOf(y.name) === nameKeyOf(who)).flatMap((y) => y.fin || []); /* (update 1068: every copy of the player, in case their ids differ) */
         let nEst = 0; for (const e of allYr()) { if (fin.get(e.key)?.pos) continue; const x = finAll.find((y) => y.est && y.year === e.year && (y.ev === e.event || evMatch(e.event, y.ev))); if (x) { fin.set(e.key, { pos: x.pos, total: x.total ?? null, event: x.ev, final: true, est: true }); nEst++; } }
         if (nEst) { calc(); drawList(fin); base = mkBase(); }
+        /* (update 1074) each finished tournament still without a finish: the reason, from what the shot data has */
+        try { const src = evsC.diag?.estSrc || [], me = nameKeyOf(who), why = [];
+          for (const e of allYr()) { if (fin.get(e.key)?.pos || e.end && String(e.end).slice(0, 10) >= new Date().toISOString().slice(0, 10)) continue;
+            const nm = `${e.event} ${e.year}`, E = evsC.find((x) => x.est && String(x.year) === String(e.year) && (x.name === e.event || evMatch(e.event, x.name)));
+            if (!E) { const has = src.filter((c) => Object.entries(c.idx).some(([y, n]) => String(y) === String(e.year) && evMatch(e.event, n)));
+              const other = src.filter((c) => Object.values(c.idx).some((n) => evMatch(e.event, n))).map((c) => `${c.course} (${Object.entries(c.idx).filter(([, n]) => evMatch(e.event, n)).map(([y]) => y).join(", ")})`);
+              why.push(has.length ? `${nm}: ${has.map((c) => c.course).join(", ")} lists it, but its scores couldn\u2019t be read.` : `${nm}: no Strategy Maps course has its hole-by-hole scores for ${e.year}${other.length ? ` (it has them for ${other.join("; ")})` : ""}. Upload that week\u2019s shots, then Rebuild maps. A course that hosted two tournaments in ${e.year} is skipped.`); continue; }
+            const C = E.cards, R = Object.keys(C.rounds || {}).filter((r) => Object.keys(C.rounds[r] || {}).length).map(Number).sort((a, b) => a - b), ok = (a) => Array.isArray(a) && a.length === 18 && a.every((v) => v > 0);
+            const pids = Object.keys(C.names || {}).filter((k) => nameKeyOf(C.names[k]) === me), full = R.length ? Object.keys(C.rounds[R.at(-1)] || {}).filter((k) => R.every((r) => ok(C.rounds[r]?.[k]))).length : 0;
+            const parMiss = (C.par || []).map((v, i) => (v > 0 ? null : i + 1)).filter(Boolean);
+            const mine = pids.length ? R.map((r) => { const a = pids.map((k) => C.rounds[r]?.[k]).find(Boolean); if (!a) return `round ${r}: none`; const m = a.map((v, i) => (v > 0 ? null : i + 1)).filter(Boolean); return m.length ? `round ${r}: holes ${m.join(", ")} missing` : null; }).filter(Boolean) : null;
+            why.push(`${nm}: ${R.length} rounds in the shots${R.length < 3 ? " (3 needed)" : ""}; ${full} players with every hole of every round${full < 10 ? " (10 needed)" : ""}${parMiss.length ? `; par missing for holes ${parMiss.join(", ")}` : ""}; ${!pids.length ? "he isn\u2019t in its shots" : mine.length ? `his ${mine.join("; ")}` : "his cards are complete"}.`); }
+          missWhy = why; if (why.length) drawList(fin); } catch (err) { console.warn("missing finishes", err); }
         const cont = o.cont.filter((c) => st.resYear === "all" || c.year === st.resYear); CL = { o, f, contY: cont, winList: o.winList };
         const lds = cont.filter((c) => c.back === 0), wb = (o.winList || []).filter((w) => w.back > 0 && (st.resYear === "all" || w.year === st.resYear));
         mount(sumBox, [cardsEl = el("div", { class: "tr-sc-cards" }, [...base,

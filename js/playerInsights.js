@@ -335,7 +335,7 @@ const plainId = (k) => { const t = String(k); if (!t.startsWith("c_")) return t;
 async function estCardEvents(years, have) {
   const CH = await import("./courseHeat.js"), list = (await CH.listHeatCourses().catch(() => [])) || [];
   const ys = new Set((years || []).map(String)), done = (nm, y) => have.some((e) => e.year === y && (e.name === nm || matchEventName(nm, [e.name])));
-  const byEv = new Map();
+  const byEv = new Map(); have.diag && (have.diag.estSrc = list.filter((c) => c.rawChunks).map((c) => ({ course: c.name, idx: c.cardsIdx || {}, chunks: c.cardsChunks || 0, built: c.builtVersion ?? null, builtAt: c.builtAt?.toDate ? c.builtAt.toDate() : null }))); /* (update 1074: what each course has, for the page to say why a finish is missing) */
   for (const c of list) {
     if (!c.cardsChunks || !c.cardsIdx) continue;
     const want = Object.entries(c.cardsIdx).filter(([y, nm]) => ys.has(String(y)) && !done(nm, String(y))); if (!want.length) continue;
