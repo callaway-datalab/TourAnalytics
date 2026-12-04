@@ -530,7 +530,7 @@ export function renderShell(root, { previewClient, currentRoute }) {
     calAllowed() ? botCal : srch, /* (update 849: Cal AI in Search's place on the phone's bar) */
   ]);
   const rail = el("aside", { class: "rail" }, [
-    el("a", { class: "brand", href: "#/home" }, [logoImg(), portalName]),
+    el("a", { class: "brand", href: "#/home", "aria-label": portalName }, [logoImg(), ...((w) => (w.length > 1 ? [el("span", { class: "brand-a" }, w.slice(0, -1).join(" ")), el("span", { class: "brand-b" }, w.at(-1))] : [portalName]))(String(portalName).trim().split(/\s+/))]), /* (update 1086: the last word in gold, like the broadcast mock-up) */
     nav,
     el("div", { class: "rail-foot" }, footItems),
   ]);

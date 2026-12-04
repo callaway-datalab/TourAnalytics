@@ -2662,3 +2662,22 @@ html[data-theme] .prc-go { color: var(--bx-gold); font-size: 1.5rem; }
   html[data-theme] .prc-body > .pr-sess-tag { justify-self: start; margin-top: 4px; white-space: normal; }
   html[data-theme] .pr-course.prc { padding: 12px 12px !important; }
 }
+/* ========================================================================================================================
+   (update 1086) The top bar like the broadcast mock-up: the name in heavy capitals (the last word gold), the player picker a
+   slanted gold block with dark capitals and a ▾, and a thicker gold rule under the bar.
+   ======================================================================================================================== */
+html[data-theme] .rail { border-bottom: 4px solid var(--bx-band) !important; }
+html[data-theme] .rail > .brand { font: 900 1.15rem/1 var(--font-body) !important; letter-spacing: 0.01em !important; text-transform: uppercase; gap: 0 !important; color: var(--ink); }
+html[data-theme] .rail > .brand .brand-a { color: var(--ink); }
+html[data-theme] .rail > .brand .brand-b { color: var(--bx-band); }
+html[data-theme="light"] .rail > .brand .brand-b { color: var(--bx-gold); }
+html[data-theme] .rail > .brand .brand-logo { margin-right: 0.55rem; }
+html[data-theme] .rail .cur-chip { border: 0 !important; background: var(--bx-band); color: var(--bx-ink) !important; border-radius: 0 !important; padding: 0 10px 0 6px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); min-height: 2.3rem; }
+html[data-theme] .rail .cur-chip > * { border-radius: 0 !important; color: var(--bx-ink) !important; }
+html[data-theme] .rail .cur-chip i { display: none; }
+html[data-theme] .rail .cur-chip button.cur-go, html[data-theme] .rail .cur-chip a.cur-go { padding: 6px 6px 6px 14px; font: 900 0.86rem var(--font-body) !important; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bx-ink) !important; }
+html[data-theme] .rail .cur-chip .cur-go::after { content: ""; width: 0; height: 0; margin-left: 7px; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 5px solid currentColor; }
+html[data-theme] .rail .cur-chip .cur-x { opacity: 0.7; padding: 4px 8px 4px 4px; font-weight: 900; }
+html[data-theme] .rail .cur-chip .cur-x:hover { opacity: 1; background: none; }
+html[data-theme] .rail .cur-chip.empty { border: 0 !important; } html[data-theme] .rail .cur-chip.empty .cur-go { opacity: 1; padding-right: 10px; }
+html[data-theme] .rail .cur-chip:hover { filter: brightness(1.06); }
