@@ -2918,3 +2918,8 @@ html[data-theme="light"] .ah.td .td-tourseg .hl-pill.seg-btn.on { background: #e
 @media (max-width: 520px) { .ah.td .td-grp.td-tourseg { display: flex; width: 100%; } html[data-theme] .ah.td .td-tourseg .hl-pill.seg-btn { flex: 1 1 0; min-height: 2.6rem; padding: 0 6px; font-size: 0.82rem; } }
 /* (update 1103) the player's name up a little: as much room above the gold box as below it */
 .td.bc .bc-hero .bc-name { margin-top: -2px; }
+
+/* (update 1105) Player Spotlight: its label level with the first story's on the right; the form chart's split tick */
+@media (min-width: 861px) { .td.bc .td-lead { padding-top: 8px; } } /* + its 4px gold border = the 12px above the stories on the right */
+.td-formr .td-split { stroke: var(--td-gold, #e3b866); stroke-width: 2; }
+.td-formr .td-split-t { fill: var(--td-gold, #e3b866) !important; font-weight: 700; }
