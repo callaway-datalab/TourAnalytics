@@ -590,7 +590,7 @@ export async function render(main, { previewClient } = {}) {
     else if (own && (!viz.length || isEq)) viz.push(own); else if (own && wideT) wideEl = own; else if (own) body.push(own);
     barWide = false;
     const fig = viz.length ? el("div", { class: "td-fig" }, viz) : null;
-    return tap(el("article", { class: "td-lead" }, [kicker(h, d, true), el("h2", {}, d.hl), /* (update 792: no "By Cal" line) */
+    return tap(el("article", { class: "td-lead" }, [el("div", { class: "td-kick" }, "Player Spotlight") /* (update 1090) */, el("h2", {}, d.hl), /* (update 792: no "By Cal" line) */
       el("div", { class: `td-leadgrid${fig ? "" : " solo"}` }, [el("div", { class: "td-body" }, [...body.slice(0, 2), more(h), ...body.slice(2)]), fig]), wideEl ? el("div", { class: "td-lead-wide" }, wideEl) : null]), h);
   }
   // (update 750) a chart for each kind of story: form as a radar (the 12 before against the last 12) or a pair of bars; a
@@ -1167,7 +1167,7 @@ export async function render(main, { previewClient } = {}) {
     const blk = (big, lab, cls = "") => el("div", { class: `bc-stat${cls ? ` ${cls}` : ""}` }, [el("strong", {}, big), el("span", {}, lab)]);
     const stats = el("div", { class: "bc-stats bc-stack" }, [blk(sg2(av), `SG per ${unit}`, "gold"), blk(rk ? ord1(rk) : "—", rk ? `SG rank of ${n}` : "Not ranked yet"), blk(String(rs.length), `${byEv ? "Events" : "Rounds"} in ${SY}`)]);
     const shape = skillShape(k);
-    return el("section", { class: `bc-hero${shape ? " bc-has-shape" : ""}`, "aria-label": `${nm}: player spotlight` }, [el("p", { class: "bc-kick" }, "Player Spotlight"), el("h2", { class: "bc-name" }, nmEl),
+    return el("section", { class: `bc-hero${shape ? " bc-has-shape" : ""}`, "aria-label": `${nm}: player spotlight` }, [/* (update 1090: no kicker) */ el("h2", { class: "bc-name" }, nmEl),
       el("div", { class: "bc-main" }, [shape, stats])]);
   } catch (e) { console.warn("hero", e); return null; } }
   // the diamond: the player's strokes gained per round in each part of the game this season (solid) against the season's top
@@ -1181,20 +1181,22 @@ export async function render(main, { previewClient } = {}) {
     const P = cats.map((c) => avgOf(mine, (r) => inCat(r, c))), T = cats.map((c) => top.reduce((t, p) => t + avgOf(p.rs, (r) => inCat(r, c)), 0) / top.length);
     if (![...P, ...T].every(Number.isFinite)) return null;
     const RK = ranksFor(SY).by, rkOf = (c) => { const r = RK[c]?.get(k); return r ? `${ord1(r)} of ${RK[`${c}#`]}` : ""; };
-    const M = Math.max(0.4, ...P.map(Math.abs), ...T.map(Math.abs)) * 1.15, W = 500, H = 380, cx = 250, cy = 196, R = 120;
-    const ang = [-Math.PI / 2, 0, Math.PI / 2, Math.PI], rad = (v) => R * Math.max(0.04, Math.min(1, 0.5 + (0.5 * v) / M));
-    const pts = (vs) => vs.map((v, i) => `${(cx + rad(v) * Math.cos(ang[i])).toFixed(1)},${(cy + rad(v) * Math.sin(ang[i])).toFixed(1)}`).join(" ");
+    /* (update 1090) a square: off the tee top left, approach top right, around the green bottom left, putting bottom right */
+    const M = Math.max(0.4, ...P.map(Math.abs), ...T.map(Math.abs)) * 1.15, W = 500, H = 436, cx = 250, cy = 218, S = 150;
+    const dir = [[-1, -1], [1, -1], [-1, 1], [1, 1]], ORD = [0, 1, 3, 2], rad = (v) => Math.max(0.04, Math.min(1, 0.5 + (0.5 * v) / M));
+    const xy = (i, f) => [cx + dir[i][0] * S * f, cy + dir[i][1] * S * f];
+    const pts = (vs) => ORD.map((i) => xy(i, rad(vs[i])).map((n) => n.toFixed(1)).join(",")).join(" ");
     const sg = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`, who = isMe(k) ? "You" : sur(k);
     const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, class: "ts-svg", role: "img", "aria-label": `${who} against the top 10, strokes gained per round: ` + cats.map((c, i) => `${CATN[c]} ${sg(P[i])} (top 10 ${sg(T[i])})`).join(", ") });
-    for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: ang.map((a) => `${(cx + R * f * Math.cos(a)).toFixed(1)},${(cy + R * f * Math.sin(a)).toFixed(1)}`).join(" "), class: f === 0.5 ? "ts-ring ts-zero" : "ts-ring" }));
-    svg.append(mk0("line", { x1: cx, y1: cy - R, x2: cx, y2: cy + R, class: "ts-ring" }), mk0("line", { x1: cx - R, y1: cy, x2: cx + R, y2: cy, class: "ts-ring" }));
-    svg.append(mk0("text", { x: cx + 4, y: cy - R / 2 - 4, class: "ts-0" }, "0"));
+    for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: ORD.map((i) => xy(i, f).map((n) => n.toFixed(1)).join(",")).join(" "), class: f === 0.5 ? "ts-ring ts-zero" : "ts-ring" }));
+    svg.append(mk0("line", { x1: cx - S, y1: cy - S, x2: cx + S, y2: cy + S, class: "ts-ring" }), mk0("line", { x1: cx + S, y1: cy - S, x2: cx - S, y2: cy + S, class: "ts-ring" }));
+    svg.append(mk0("text", { x: cx + 4, y: cy - S / 2 - 5, class: "ts-0" }, "0"));
     svg.append(mk0("polygon", { points: pts(T), class: "ts-top" }), mk0("polygon", { points: pts(P), class: "ts-me" }));
-    P.forEach((v, i) => svg.append(mk0("circle", { cx: (cx + rad(v) * Math.cos(ang[i])).toFixed(1), cy: (cy + rad(v) * Math.sin(ang[i])).toFixed(1), r: 5, class: "ts-dot" })));
-    const LAB = ["OFF THE TEE", "APPROACH", "SHORT GAME", "PUTTING"];
-    const at = [[cx, cy - R - 50, "middle"], [cx + R + 12, cy - 14, "start"], [cx, cy + R + 26, "middle"], [cx - R - 12, cy - 14, "end"]];
-    at.forEach(([x, y, an], i) => svg.append(mk0("text", { x, y, "text-anchor": an, class: "ts-lab" }, LAB[i]), mk0("text", { x, y: y + 18, "text-anchor": an, class: `ts-v ${P[i] >= T[i] ? "up" : "down"}` }, sg(P[i])),
-      mk0("text", { x, y: y + 34, "text-anchor": an, class: "ts-rk" }, rkOf(cats[i]))));
+    P.forEach((v, i) => { const [x, y] = xy(i, rad(v)); svg.append(mk0("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 5, class: "ts-dot" })); });
+    const LAB = ["OFF THE TEE", "APPROACH", "AROUND THE GREEN", "PUTTING"];
+    dir.forEach(([, dy], i) => { const x = xy(i, 1)[0], y = dy < 0 ? cy - S - 50 : cy + S + 24;
+      svg.append(mk0("text", { x, y, "text-anchor": "middle", class: "ts-lab" }, LAB[i]), mk0("text", { x, y: y + 18, "text-anchor": "middle", class: `ts-v ${P[i] >= T[i] ? "up" : "down"}` }, sg(P[i])),
+        mk0("text", { x, y: y + 34, "text-anchor": "middle", class: "ts-rk" }, rkOf(cats[i]))); });
     const box = el("div", { class: "ts-box", role: "button", tabindex: "0", title: "Tap for the numbers behind it", "aria-label": "Skill shape: tap for the numbers behind it" }, [
       el("p", { class: "ts-sub" }, `Strokes gained per round · ${SY} · ${mine.length} rounds · middle ring = tour average`), svg,
       el("div", { class: "ts-leg" }, [el("span", { class: "ts-k me" }, who), el("span", { class: "ts-k top" }, "Top 10 average"), el("span", { class: "ts-k upk" }, "Green = level with or ahead"), el("span", { class: "ts-k dn" }, "Orange = behind")]),

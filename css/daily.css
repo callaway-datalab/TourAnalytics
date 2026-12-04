@@ -2778,3 +2778,7 @@ html[data-theme] .pal .pal-in { display: block; box-sizing: border-box; width: c
 html[data-theme="light"] .pal .pal-in { background: #ffffff !important; }
 html[data-theme] .pal .pal-in:focus { border-color: var(--bx-band) !important; }
 html[data-theme] .pal-card { border-radius: var(--radius) !important; border-top: 4px solid var(--bx-band) !important; overflow: hidden; }
+/* (update 1090) the square skill chart fills its column; Best At is green */
+.td.bc .ts-box .ts-svg { max-width: 620px; }
+.td.bc [data-sec="spot"] { --sec: #30d158; } html[data-theme="light"] .td.bc [data-sec="spot"] { --sec: #0f7a35; }
+@media (min-width: 761px) { .td.bc .bc-main { grid-template-columns: minmax(0, 680px) minmax(200px, 280px); } .td.bc .ts-box .ts-svg { max-width: 680px; } }
