@@ -222,8 +222,8 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
   // 2b. (update 1066) Home's Course Strategy, from this course's shots: talking points, player outlook, skill importance, hole strategy
   try { const { courseStrategy } = await import("./courseStrategy.js");
     const G = courseStrategy({ I, H: HF, S, who: mine ? who : null, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) }), sub0 = mine ? `${who.label} against the field` : "the field";
-    if (G.talk.length || G.player.length) page("Course strategy", stratPageHtml(course.name, G, ["talk", "player"], sub0), "sp");
-    if (G.skill.length || G.hole.length) page("Course strategy", stratPageHtml(course.name, G, ["skill", "hole"], sub0), "sp"); }
+    /* (update 1067) three pages: Talking Points (the aggressiveness table in full, ⚠ blow-up holes); Player Outlook and Skill Importance; Hole Strategy */
+    for (const ids of [["talk"], ["player", "skill"], ["hole"]]) if (ids.some((k) => G[k].length)) page("Course strategy", stratPageHtml(course.name, G, ids, sub0), "sp"); }
   catch (err) { console.warn("course strategy", err); }
 
   // 3. (update 507) the player's history at this course, from their stats: only when they have rounds here
@@ -324,6 +324,7 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
       if (pv.widths.length) facts.push(`<b>Fairway width</b> about ${Math.min(...pv.widths.map((w) => w[1]))}–${Math.max(...pv.widths.map((w) => w[1]))} yds where drives land`);
       const myPin = mine ? fromTrails(mine.filter((t) => Number(t.h) === x.h && ids.includes(String(t.p)))) : null, pl = pinLabel(meta, x.h, pid);
       page(`Hole ${x.h} · ${pl}`, holeHtml({ h: x.h, pin: pl, maps,
+        blow: X?.field?.n >= 20 && (X.dbl?.[0] || 0) / X.field.n >= 0.06 ? `${Math.round((100 * X.dbl[0]) / X.field.n)}% double bogey or worse` : null, /* (update 1067) */
         sub: `Par ${par}${x.yds ? ` · ${x.yds} yds` : ""} · ${ord(x.hcp)} hardest hole${pins.length > 1 ? ` · ${ord(pins.indexOf(pid) + 1)} hardest of its ${pins.length} pins` : ""}`,
         scoring: `<div class="sec"><h3>SCORING <small>this pin</small></h3>${mine && myPin?.n ? mixRow(first, myPin, par) : ""}${mixRow("Field", PSs.length ? sumSc("field") : fromHist(P?.hist), par)}${PSs.length ? mixRow("Top 10", sumSc("top"), par) : ""}</div>`,
         tee: par >= 4 && (okD(D.L) || okD(D.R)) ? `<div class="sec"><h3>OFF THE TEE <small>average score after</small></h3><div class="tee">${[["L", "Left miss", dAvg(D.L)], ["C", "Fairway", dAvg(D.C)], ["R", "Right miss", dAvg(D.R)]].map(([k, l, v]) => `<div class="${worse === k ? "worse" : ""}"><span>${l}</span><b>${v == null ? "—" : v.toFixed(2)}</b></div>`).join("")}</div></div>` : "",

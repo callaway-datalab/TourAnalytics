@@ -66,7 +66,7 @@ export function holeHtml(o) {
   const tall = o.maps.length > 1 && o.maps.every((m) => m.tall);
   const KEY = { good: "#65a30d", ok: "#d4a106", bad: "#dc2626", layup: "#9333ea" };
   const maps = o.maps.length ? o.maps.map((m) => `<figure><figcaption>${m.cap}</figcaption><div class="im"><img src="${m.url}" alt=""></div>${m.key?.length ? `<div class="ck2">${m.key.map(([n, t]) => `<span><i style="border-color:${KEY[t] || KEY.ok}"></i>${esc(n)}</span>`).join("")}</div>` : ""}</figure>`).join("") : `<p class="muted">No hole image for this hole yet.</p>`;
-  return `<div class="hh"><h2 class="h">HOLE ${o.h} · ${esc(o.pin.toUpperCase())} <small>${esc(o.sub)}</small></h2></div>
+  return `<div class="hh"><h2 class="h">HOLE ${o.h} · ${esc(o.pin.toUpperCase())} <small>${esc(o.sub)}</small>${o.blow ? `<span class="hblow">⚠ Blow-up hole: ${esc(o.blow)}</span>` : ""}</h2></div>
     ${o.maps.length ? `<div class="lg"><span>Birdie</span><i></i><span>Bogey</span><small>The hole score from each spot · dashed outlines: Cal’s targets</small></div>` : ""}
     <div class="maps ${tall ? "two" : `one n${o.maps.length || 1}`}">${maps}</div>
     <div class="low">
@@ -79,16 +79,17 @@ export function holeHtml(o) {
 const STRAT_T = [["talk", "Talking Points"], ["player", "Player Outlook"], ["skill", "Skill Importance"], ["hole", "Hole Strategy"]];
 export function stratChart(c) {
   if (!c) return "";
-  if (c.type === "agg") {
-    const mx = Math.max(0.05, ...c.rows.map((r) => Math.abs(r.f)));
-    return `<div class="cs-agg"><div class="cs-agg-plot">${c.rows.map((r) => `<div class="cs-agg-c"><i class="${r.f >= 0 ? "up" : "dn"}" style="height:${((Math.abs(r.f) / mx) * 50).toFixed(1)}%"></i><b class="${r.f >= 0 ? "up" : "dn"}">${r.f >= 0 ? "+" : "−"}${Math.round(Math.abs(r.f) * 100)}</b></div>`).join("")}</div><div class="cs-agg-x">${c.rows.map((r) => `<span class="${r.blow ? "blow" : ""}">${r.h}${r.blow ? "!" : ""}</span>`).join("")}</div><p class="cs-note">Hole · ! a blow-up hole (6%+ double bogey or worse)</p></div>`;
+  if (c.type === "agg") { /* (update 1067) as Home shows it: each hole's index as a bar, its birdie+ and bogey+ rates, ⚠ on the blow-up holes */
+    const mx = Math.max(0.2, ...c.rows.map((r) => Math.abs(r.f))), P = (v) => `${Math.round(v * 100)}%`;
+    const bar = (v) => { const w = Math.min(50, (Math.abs(v) / mx) * 50); return `<span class="cs-bar"><i class="${v >= 0 ? "up" : "dn"}" style="width:${w.toFixed(1)}%;left:${v >= 0 ? 50 : (50 - w).toFixed(1)}%"></i></span>`; };
+    return `<div class="cs-agg"><div class="cs-kick">Aggressiveness by hole · birdie or better % minus bogey or worse % · the field</div><table class="cs-agg-t"><thead><tr><th>Hole</th><th class="bcol"></th><th class="num">Difference</th><th class="num">Birdie+</th><th class="num">Bogey+</th></tr></thead><tbody>${c.rows.map((r) => `<tr${r.blow ? ' class="blow"' : ""}><td class="h">No. ${r.h} · P${r.par}${r.blow ? ' <b class="warn">⚠</b>' : ""}</td><td class="bcol">${bar(r.f)}</td><td class="num v ${r.f >= 0.005 ? "up" : r.f <= -0.005 ? "dn" : ""}">${r.f >= 0 ? "+" : "−"}${Math.round(Math.abs(r.f) * 100)}</td><td class="num p">${P(r.b)}</td><td class="num p">${P(r.g)}${r.blow ? ` <small>· ${P(r.d2)} dbl+</small>` : ""}</td></tr>`).join("")}</tbody></table>${c.rows.some((r) => r.blow) ? `<p class="cs-warn">⚠ Blow-up hole: 6% or more double bogey or worse</p>` : ""}</div>`;
   }
   const vals = c.rows.flatMap((r) => [r.a, r.b]).filter((v) => v != null), mx = Math.max(0.01, ...vals.map(Math.abs));
   const bar = (v, k) => (v == null ? `<span class="cs-bar"></span><em>—</em>` : `<span class="cs-bar"><i class="${k}${v < 0 ? " neg" : ""}" style="${v < 0 ? "right:50%" : "left:50%"};width:${((Math.abs(v) / mx) * 50).toFixed(1)}%"></i></span><em>${sgn(v)}</em>`);
   return `<div class="cs-pair"><div class="cs-lg"><span><i class="a"></i>${esc(c.la)}</span><span><i class="b"></i>${esc(c.lb)}</span><small>${esc(c.unit || "strokes gained per round")}</small></div>${c.rows.map((r) => `<div class="cs-row"><span class="cs-k">${esc(r.k)}</span><div class="cs-v">${bar(r.a, "a")}${bar(r.b, "b")}</div></div>`).join("")}</div>`;
 }
 export function stratHtml(G, { only = null, note = "" } = {}) {
-  const card = (x) => `<div class="cs-card${x.tone ? ` ${x.tone}` : ""}"><div class="cs-kick">${esc(x.kick)}</div><h4>${esc(x.title)}</h4>${x.lines.map((l) => `<p>${esc(l)}</p>`).join("")}${stratChart(x.chart)}</div>`;
+  const card = (x) => `<div class="cs-card${x.tone ? ` ${x.tone}` : ""}${x.chart?.type === "agg" ? " wide" : ""}"><div class="cs-kick">${esc(x.kick)}</div><h4>${esc(x.title)}</h4>${x.lines.map((l) => `<p>${esc(l)}</p>`).join("")}${stratChart(x.chart)}</div>`;
   return STRAT_T.filter(([id]) => !only || only.includes(id)).map(([id, t]) => (G[id]?.length ? `<div class="cs-grp cs-${id}"><h3 class="cs-gh">${t}</h3><div class="cs-cards">${G[id].map(card).join("")}</div></div>` : id === "player" && note ? `<div class="cs-grp cs-${id}"><h3 class="cs-gh">${t}</h3><p class="cs-none">${esc(note)}</p></div>` : "")).join("");
 }
 /** (update 1066) the report's Course Strategy page(s) */
@@ -101,8 +102,12 @@ const CS_CSS = `.stratp{display:flex;flex-direction:column;gap:10px;flex:1;min-h
 .cs-pair{margin-top:5px}.cs-lg{display:flex;gap:10px;font-size:8.5px;color:#4a535e;align-items:center;margin-bottom:2px}.cs-lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}.cs-lg i.a{background:#d4b483}.cs-lg i.b{background:#5b8def}.cs-lg small{margin-left:auto;font-size:8px}
 .cs-row{display:grid;grid-template-columns:minmax(70px,34%) 1fr;gap:6px;align-items:center;font-size:9px;padding:1px 0;border-bottom:1px solid #f0f1f3}.cs-v{display:grid;grid-template-columns:1fr 34px 1fr 34px;gap:3px;align-items:center}
 .cs-bar{position:relative;height:7px;background:#f3f4f6;border-radius:3px}.cs-bar::after{content:"";position:absolute;left:50%;top:-1px;bottom:-1px;width:1px;background:#9aa1a9}.cs-bar i{position:absolute;top:0;bottom:0;border-radius:3px}.cs-bar i.a{background:#d4b483}.cs-bar i.b{background:#5b8def}.cs-v em{font-style:normal;text-align:right;font-weight:700;font-size:8.5px}
-.cs-agg{margin-top:5px}.cs-agg-plot{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;height:70px}.cs-agg-c{position:relative}.cs-agg-c::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid #9aa1a9}.cs-agg-c i{position:absolute;left:12%;right:12%}.cs-agg-c i.up{bottom:50%;background:#2fbf71;border-radius:2px 2px 0 0}.cs-agg-c i.dn{top:50%;background:#e8685a;border-radius:0 0 2px 2px}.cs-agg-c b{position:absolute;left:0;right:0;text-align:center;font-size:6.5px}.cs-agg-c b.up{top:0}.cs-agg-c b.dn{bottom:0}
-.cs-agg-x{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;font-size:7.5px;text-align:center;color:#4a535e}.cs-agg-x .blow{color:#c8372d;font-weight:800}.cs-note{font-size:7.5px!important;color:#6b7480!important;margin:2px 0 0!important}.cs-none{font-size:10px;color:#6b7480;margin:0}`;
+.cs-agg{margin-top:6px}.cs-card.wide{grid-column:1/-1}.cs-card.warn{border-left:3px solid #ff453a;background:#fff4f3}
+.cs-agg-t{width:100%;border-collapse:collapse;margin:3px 0 2px}.cs-agg-t th{font-size:7.5px;letter-spacing:.06em;text-transform:uppercase;color:#6b7480;text-align:left;padding:2px 5px;border-bottom:1.5px solid #1b1e22}.cs-agg-t td{font-size:9px;padding:1.5px 5px;border-bottom:1px solid #eef0f2}.cs-agg-t .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.cs-agg-t .bcol{width:42%}.cs-agg-t .h{white-space:nowrap;font-weight:600}
+.cs-agg-t .cs-bar{display:block;height:9px}.cs-agg-t .cs-bar i.up{background:#2fbf71}.cs-agg-t .cs-bar i.dn{background:#e8685a}.cs-agg-t .v{font-weight:800}.cs-agg-t .v.up{color:#1e8a4c}.cs-agg-t .v.dn{color:#c8372d}.cs-agg-t .p{color:#4a535e}.cs-agg-t small{color:#c8372d;font-weight:700;font-size:8px}
+.cs-agg-t tr.blow td{background:#ffe9e7}.cs-agg-t tr.blow td:first-child{box-shadow:inset 3px 0 0 #ff453a}.cs-agg-t .warn,.cs-warn{color:#d93025;font-weight:800}.cs-warn{font-size:9px!important;margin:3px 0 0!important}
+.hblow{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:5px;background:#ffe9e7;color:#c8372d;font-size:10px;font-weight:800;letter-spacing:0;vertical-align:2px}
+.cs-none{font-size:10px;color:#6b7480;margin:0}`;
 export const CSS = `@page{size:letter portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{.page{height:10.99in;overflow:hidden;padding:0.35in!important}}
 body{font:12px/1.4 -apple-system,"Segoe UI",Inter,Roboto,sans-serif;color:#1b1f24;margin:0;background:#fff}

@@ -1982,12 +1982,20 @@ html[data-theme="light"] .eq-t tbody tr.eq-row.on > td { background: rgba(0,0,0,
 .cs-site .cs-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); opacity: 0.6; }
 .cs-site .cs-bar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; } .cs-site .cs-bar i.a { background: #d4b483; } .cs-site .cs-bar i.b { background: #5b8def; }
 .cs-site .cs-v em { font-style: normal; text-align: right; font-weight: 700; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
-.cs-site .cs-agg { margin-top: 8px; }
-.cs-site .cs-agg-plot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 96px; }
-.cs-site .cs-agg-c { position: relative; } .cs-site .cs-agg-c::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--muted); opacity: 0.5; }
-.cs-site .cs-agg-c i { position: absolute; left: 12%; right: 12%; } .cs-site .cs-agg-c i.up { bottom: 50%; background: #2fbf71; border-radius: 2px 2px 0 0; } .cs-site .cs-agg-c i.dn { top: 50%; background: #e8685a; border-radius: 0 0 2px 2px; }
-.cs-site .cs-agg-c b { position: absolute; left: -2px; right: -2px; text-align: center; font-size: 0.58rem; font-weight: 600; } .cs-site .cs-agg-c b.up { top: 0; } .cs-site .cs-agg-c b.dn { bottom: 0; }
-.cs-site .cs-agg-x { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; font-size: 0.66rem; text-align: center; color: var(--muted); } .cs-site .cs-agg-x .blow { color: #e8685a; font-weight: 800; }
-.cs-site .cs-note { font-size: 0.68rem !important; margin: 4px 0 0 !important; }
-@media (max-width: 600px) { .cs-site .cs-cards, .cs-site .cs-hole .cs-cards { grid-template-columns: 1fr; } .cs-site .cs-agg-c b { font-size: 0.5rem; } }
+.cs-site .cs-agg { margin-top: 10px; }
+.cs-site .cs-card.wide { grid-column: 1 / -1; }
+.cs-site .cs-card.warn { border-left: 3px solid #ff453a; background: rgba(255,69,58,0.08); } .cs-site .cs-card.warn .cs-kick, .cs-site .cs-card.warn h4 { color: #ff6b5f; }
+.cs-site .cs-agg-t { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 0.82rem; }
+.cs-site .cs-agg-t th { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line, #3a3a3c); white-space: nowrap; background: none; }
+.cs-site .cs-agg-t td { padding: 5px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line, #3a3a3c) 60%, transparent); background: none; }
+.cs-site .cs-agg-t .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-site .cs-agg-t .bcol { width: 38%; } .cs-site .cs-agg-t .cs-bar { display: block; height: 12px; }
+.cs-site .cs-agg-t .cs-bar i.up { background: #30d158; } .cs-site .cs-agg-t .cs-bar i.dn { background: #ff453a; }
+.cs-site .cs-agg-t .h { white-space: nowrap; font-weight: 600; }
+.cs-site .cs-agg-t .v { font-weight: 800; } .cs-site .cs-agg-t .v.up { color: #30d158; } .cs-site .cs-agg-t .v.dn { color: #ff6b5f; }
+.cs-site .cs-agg-t .p { color: var(--muted); } .cs-site .cs-agg-t small { color: #ff6b5f; font-weight: 700; }
+.cs-site .cs-agg-t tr.blow td { background: rgba(255,69,58,0.12); } .cs-site .cs-agg-t tr.blow td:first-child { box-shadow: inset 3px 0 0 #ff453a; }
+.cs-site .cs-agg-t .warn, .cs-site .cs-warn { color: #ff6b5f; font-weight: 800; } .cs-site .cs-warn { font-size: 0.78rem !important; margin: 6px 0 0 !important; }
+html[data-theme="light"] .cs-site .cs-agg-t .v.up { color: #197c31; } html[data-theme="light"] .cs-site .cs-agg-t .v.dn, html[data-theme="light"] .cs-site .cs-agg-t small, html[data-theme="light"] .cs-site .cs-agg-t .warn, html[data-theme="light"] .cs-site .cs-warn, html[data-theme="light"] .cs-site .cs-card.warn h4, html[data-theme="light"] .cs-site .cs-card.warn .cs-kick { color: #c8372d; }
+@media (max-width: 600px) { .cs-site .cs-cards, .cs-site .cs-hole .cs-cards { grid-template-columns: 1fr; } .cs-site .cs-agg-t { font-size: 0.72rem; } .cs-site .cs-agg-t th, .cs-site .cs-agg-t td { padding: 4px 3px; } .cs-site .cs-agg-t th { font-size: 0.5rem; letter-spacing: 0.02em; } .cs-site .cs-agg-t .bcol { width: 26%; } .cs-site .cs-agg-t small { display: none; } }
 html[data-theme="light"] .cs-site .cs-gh { color: #805e2a; }

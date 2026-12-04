@@ -94,6 +94,11 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
       chart: rs.length > 1 ? { type: "pair", la: "Top 10", lb: mine ? first : "Rest of the field", rows: rs.map((r) => ({ k: r.b, a: r.top, b: mine ? r.me : r.rest })) } : null });
   }
   // ---- Hole Strategy ----
+  // (update 1067) the blow-up holes first: 6%+ of plays a double bogey or worse, flagged ⚠
+  const blowH = hs.filter((o) => o.d2 >= 0.06).sort((a, b) => b.d2 - a.d2);
+  if (blowH.length) out.hole.push({ kick: "⚠ Blow-up holes", tone: "warn", title: `⚠ Avoid the big number on ${blowH.slice(0, 3).map((o) => `No. ${o.h}`).join(", ")}`,
+    lines: [...blowH.slice(0, 4).map((o) => `No. ${o.h} (par ${o.par}): ${pc(o.d2)} double bogey or worse, ${pc(o.g)} bogey or worse, ${pc(o.b)} birdie or better`), "6% or more of the field’s plays a double bogey or worse: take the safe line, a bogey is fine"] });
+  else if (hs.length >= 9) out.hole.push({ kick: "Blow-up holes", tone: "good", title: "No blow-up holes here", lines: ["None has 6% or more doubles or worse: the big number rarely comes"] });
   const hn = (x) => `No. ${x.h} (par ${x.par}${x.yds ? `, ${x.yds} yds` : ""})`;
   const HH = H.filter((x) => x.toPar != null);
   if (HH.length >= 9) {
