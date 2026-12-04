@@ -56,7 +56,10 @@
   function theme(chart) {
     var o = chart.config && chart.config.options; if (!o) return;
     var orig = chart.$taOrig || (chart.$taOrig = new Map()), on = document.documentElement.getAttribute("data-theme") === "light";
-    function set(obj, key, role, id) { if (!obj) return; if (!orig.has(id)) orig.set(id, obj[key]); var v = orig.get(id); if (v === undefined) return; obj[key] = on ? wrapIt(v, role) : v; }
+    function set(obj, key, role, id) { if (!obj) return; if (!orig.has(id)) orig.set(id, obj[key]); var v = orig.get(id);
+      /* (update 1110) a tooltip's text left at Chart.js's default (white): dark on the light tooltip */
+      if (v === undefined) { if (id.indexOf("tt.") === 0 && role === "text") { if (on) obj[key] = "#1c1c1e"; else delete obj[key]; } return; }
+      obj[key] = on ? wrapIt(v, role) : v; }
     var sc = o.scales || {}; Object.keys(sc).forEach(function (k) { PATHS.forEach(function (pp) { set(sc[k][pp[0]], pp[1], pp[2], "s." + k + "." + pp[0]); }); });
     var pl = o.plugins || {};
     if (pl.legend && pl.legend.labels) set(pl.legend.labels, "color", "text", "legend");

@@ -2050,7 +2050,8 @@ export async function render(main, { previewClient } = {}) {
          many just before it; each side's strokes gained per round in that part of the game, and each model's within it */
       const allE = eventsOf(rs), ekey = (e) => `${e.event}|${e.year}`, sj = allE.findIndex((e) => ekey(e) === ekey(evs[j]));
       const nW = sj < 0 ? 0 : allE.length - sj, afterE = sj < 0 ? [] : allE.slice(sj), beforeE = sj < 0 ? [] : allE.slice(Math.max(0, sj - nW), sj);
-      const win = (es) => { const rds = es.flatMap((e) => e.rs), vals = rds.map((rd) => rd.shots.reduce((u, s0) => u + (!c || s0.cat === c ? s0.sg : 0), 0));
+      /* (update 1110) as Stats' SG Trends by Product: only rounds with a shot with this kind of club, and only those shots */
+      const win = (es) => { const rds = es.flatMap((e) => e.rs).filter((rd) => rd.shots.some((s0) => val(s0))), vals = rds.map((rd) => rd.shots.reduce((u, s0) => u + (val(s0) && (!c || s0.cat === c) ? s0.sg : 0), 0));
         /* (update 1107) each round goes to the model used most in it (none on record: its own row), counted the same way
            as the total, so the models' rounds add up to the row above and their averages make it up */
         const topOf = (rd) => { const m = new Map(); for (const s0 of rd.shots) { const g = val(s0); if (g) m.set(g, (m.get(g) || 0) + (s0.w || 1)); } return [...m].sort((a2, b2) => b2[1] - a2[1])[0]?.[0] || null; };
