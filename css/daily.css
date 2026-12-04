@@ -2681,3 +2681,50 @@ html[data-theme] .rail .cur-chip .cur-x { opacity: 0.7; padding: 4px 8px 4px 4px
 html[data-theme] .rail .cur-chip .cur-x:hover { opacity: 1; background: none; }
 html[data-theme] .rail .cur-chip.empty { border: 0 !important; } html[data-theme] .rail .cur-chip.empty .cur-go { opacity: 1; padding-right: 10px; }
 html[data-theme] .rail .cur-chip:hover { filter: brightness(1.06); }
+/* ========================================================================================================================
+   (update 1087) Section titles from careerBlocks ("Getting better or worse?") like the others; no title block on Equipment;
+   Scouting, Course Edge and the dossier pages on the broadcast colors, Course Edge's table like the other tables; the loading
+   screen in the site's type; Cal (the header icon and the chat window) in the broadcast look.
+   ======================================================================================================================== */
+html[data-theme] main .cmp-sec-head h2 { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: clamp(1.05rem, 2.6vw, 1.3rem); letter-spacing: 0.02em; text-transform: uppercase; }
+html[data-theme] main .cmp-sec-head h2::before { content: ""; flex: 0 0 8px; height: 0.85em; background: var(--bx-band); }
+html[data-theme] main .eq-top { display: none; }
+/* the .ip pages (Scouting, Course Edge, dossier): the broadcast palette */
+html[data-theme="dark"] .ip { --ip-ink: #f2f3f5; --ip-soft: #c3c8d1; --ip-mute: #8b93a1; --ip-rule: #232936; --ip-card: #141821; --ip-card2: #0b0d12; --ip-gold: #e3b866; }
+html[data-theme] .ip .ip-h { text-transform: uppercase; font-weight: 900; letter-spacing: 0; }
+/* Course Edge's table */
+html[data-theme] .cf-t { font-size: 0.95rem; }
+html[data-theme] .cf-t th { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; color: var(--ip-soft); }
+html[data-theme] .cf-t td { padding-top: 10px; padding-bottom: 10px; color: var(--ip-ink); }
+html[data-theme] .cf-t .cf-tr td:nth-child(2) > :first-child, html[data-theme] .cf-t .cf-tr td:nth-child(2) b, html[data-theme] .cf-t .cf-tr td:nth-child(2) strong { font-weight: 700; }
+html[data-theme] .cf-t td.num { font-weight: 700; font-variant-numeric: tabular-nums; }
+html[data-theme] .cf-t td small, html[data-theme] .cf-t .cf-rds { font-weight: 500; color: var(--ip-mute); }
+html[data-theme] .cf-t .ip-rk { font-weight: 900; color: var(--ip-soft); }
+/* the loading screen */
+html[data-theme] .boot-data .boot-line { display: block; font: 900 clamp(1.3rem, 4vw, 1.7rem)/1.1 var(--font-body) !important; letter-spacing: 0.02em; text-transform: uppercase; color: #f2f3f5; }
+html[data-theme] .boot-data .boot-line::after { content: ""; display: block; width: 56px; height: 5px; margin: 10px auto 10px; background: var(--bx-band); }
+html[data-theme] .boot-data .boot-sub { display: block; font: 800 0.72rem var(--font-body) !important; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bx-band); }
+html[data-theme="light"] .boot-data .boot-line { color: #0b0d12; } html[data-theme="light"] .boot-data .boot-sub { color: #8a5a00; }
+/* Cal: the header icon a square gold block */
+html[data-theme] .rail-foot .hdr-icon.callie-link svg, html[data-theme] .rail-foot .hdr-icon.callie-link svg.ico-callie { background: var(--bx-band) !important; border-radius: 3px !important; color: var(--bx-ink) !important; fill: var(--bx-ink) !important; box-shadow: none !important; }
+html[data-theme] .rail-foot .hdr-icon.callie-link:hover svg { filter: brightness(1.08); }
+/* Cal: the chat window */
+html[data-theme] .cal { background: var(--bx-paper) !important; border-left: 4px solid var(--bx-band) !important; }
+html[data-theme="light"] .cal { background: #f0f2f5 !important; }
+html[data-theme] .cal-head { background: var(--bx-card); border-bottom: 2px solid var(--bx-band) !important; }
+html[data-theme] .cal-head strong { font: 900 1.15rem/1.1 var(--font-body); letter-spacing: 0.02em; text-transform: uppercase; }
+html[data-theme] .cal-head .muted.small { font-weight: 800; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bx-gold); }
+html[data-theme] .cal-msg { border-radius: 4px !important; }
+html[data-theme] .cal-msg.me { background: var(--bx-band) !important; color: var(--bx-ink) !important; border: 0 !important; font-weight: 600; }
+html[data-theme] .cal-msg.callie { background: var(--bx-card) !important; border: 0 !important; border-left: 4px solid var(--bx-band) !important; }
+html[data-theme="light"] .cal-msg.callie { background: #ffffff !important; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.07); }
+html[data-theme] .cal-msg.callie strong { color: var(--bx-gold) !important; }
+html[data-theme="dark"] .cal-msg.callie strong { color: var(--bx-band) !important; }
+html[data-theme] .cal-msg.err { border-left-color: #ff453a !important; }
+html[data-theme] .cal-foot { background: var(--bx-card); border-top: 2px solid var(--bx-rule) !important; }
+html[data-theme] .cal-in { border-radius: var(--radius-sm) !important; }
+html[data-theme] .cal-in:focus { border-color: var(--bx-band) !important; box-shadow: none !important; }
+html[data-theme] .cal .cmp-chip, html[data-theme] .cal .cal-choice { border-radius: 3px !important; text-transform: uppercase; font-weight: 800; letter-spacing: 0.04em; font-size: 0.74rem; }
+html[data-theme] .cal .cal-table th { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; font-size: 0.68rem; border-bottom: 2px solid var(--bx-band); }
+html[data-theme] .cal .link, html[data-theme] .cal .cal-go { color: var(--bx-gold); font-weight: 700; }
+html[data-theme="dark"] .cal .link, html[data-theme="dark"] .cal .cal-go { color: var(--bx-band); }

@@ -248,7 +248,7 @@ export async function scoutTab(box, key0, name0) {
       setPicks([...cmpSet]); const head = el("div", { class: "sc-cmp-h" }, [el("b", {}, "Comparison"), (() => { const x = el("button", { type: "button", class: "btn ghost small" }, "Close"); x.addEventListener("click", () => { cmpOpen = false; drawCompare(); }); return x; })()]);
       const inner = el("div"); mount(cmpBox, [head, inner]);
       outlookTab(inner, { players: allRows().map((r0) => ({ k: r0.k, nm: r0.nm })), fieldP: fieldForFc, tour: FT, sel: null, redraw: () => { if (wrap.isConnected) { const ks = picksNow(); cmpSet.clear(); for (const k of ks) cmpSet.add(k); drawCompare(); } }, ownRounds: (k) => field.find((p0) => p0.key === k)?.rounds || null }); }
-    mount(wrap, [el("header", { class: "ip-head ip-head-slim" }, el("div", {}, [el("p", { class: "ip-kick", style: "--ipc:#bf5af2" }, ["Scouting · all tours"]), el("h2", { class: "ip-h" }, "Scouting"),
+    mount(wrap, [el("header", { class: "ip-head ip-head-slim" }, el("div", {}, [/* (update 1087: no kicker above the title) */ el("h2", { class: "ip-h" }, "Scouting"),
       el("p", { class: "muted" }, "How good is a player, is he getting better, and where is he likely to finish next season? Pick a player below for a plain-English report.")])),
       partPills(), boardBox, cmpBox, detail]); // (update 928: the table first; a player's report opens below it) (update 939: the comparison between)
     // (update 1008) the tabs: All Player Forecasts, Clutch, and the player picked (his report and his clutch record), with \u2715 to close him

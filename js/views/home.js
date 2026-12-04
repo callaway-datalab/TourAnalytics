@@ -348,7 +348,7 @@ export async function render(main, { previewClient } = {}) {
   const FULL = new Set(["form", "tour", "course", "fact", "res", "gear", "rank", "bestwk"]);
   // (update 831) one player (picked in the header, or a player's own Home): no Did You Know; Ranks and Best Week in its place
   const solo = () => !!selfKey || picked.size === 1;
-  const BC_SOLO = ROLE === "caddy" ? ["next", "course", "spot", "focus", "res", "bestwk", "tour", "gear", "rank", "prac"] : ["spot", "focus", "res", "bestwk", "next", "course", "tour", "gear", "rank", "prac"]; /* (update 1082: the broadcast order; rankings, form and practice under More stories) */ /* (update 1084: no Form section) */
+  const BC_SOLO = ROLE === "caddy" ? ["next", "course", "spot", "focus", "res", "rank", "bestwk", "tour", "gear", "prac"] : ["spot", "focus", "res", "rank", "bestwk", "next", "course", "tour", "gear", "prac"]; /* (update 1082: the broadcast order; rankings, form and practice under More stories) */ /* (update 1084: no Form section) */
   const orderNow = () => (solo() ? BC_SOLO : ORDER); /* (update 1065: Player Spotlight and Where to Improve above Ranks and Best Week) */ // (update 849: no Did You Know for one player: their At a glance is beside the hero)
   const CATW = { OTT: "driving", APP: "approach play", ARG: "short game", PUTT: "putting" };
   const ordN = (r) => (r === 1 ? "No. 1" : `${r}${["th", "st", "nd", "rd"][((r % 100) - 20) % 10] || ["th", "st", "nd", "rd"][r % 100] || "th"}`);
@@ -1091,7 +1091,7 @@ export async function render(main, { previewClient } = {}) {
     const pageRest = !multiFav && glSide.length ? sorted.filter((h) => !h.id.startsWith("gl-")) /* (update 848: on the side instead) */ : multiFav ? sorted.filter((h) => SEC_OF[h.kind] === "tour" || (SEC_OF[h.kind] === "fact" && !h.id.startsWith("gl-")) || (SEC_OF[h.kind] === "course" && !h.k && cgOf(h) !== "player") || (SEC_OF[h.kind] === "next" && !h.k)) : sorted;
     const { secs, laid, pairRest } = buildSecs(multiFav ? ["fact", "next", "course", "tour"] : orderNow(), solo() ? pageRest.filter((h) => h !== leadM && !sideM.includes(h)) : pageRest, subjK); /* (update 1082: one player: the front page's stories not repeated below) */
     // (update 1082) one player: a "More stories" strip above Rankings, Form and Practice
-    if (solo()) { const MK = '[data-sec="rank"], [data-sec="prac"]', i0 = laid.findIndex((x) => x.matches?.(MK) || x.querySelector?.(MK)); if (i0 >= 0) laid.splice(i0, 0, el("div", { class: "bc-more", role: "heading", "aria-level": "2" }, "More stories")); }
+    /* (update 1087: no "More stories" strip; Rankings above Best Week) */
     playerBuild = (k) => buildSecs(PLAYER_IDS, sorted.filter((h) => h.k === k || (!h.k && ["course", "next"].includes(SEC_OF[h.kind]))), k, `-${String(k).replace(/[^a-z0-9]/gi, "")}`);
     for (const [k, b] of secBoxes) if (b.closest("details")?.open) fillSecs(k);
     drawOvTop().catch(() => {}); for (const k of headBoxes.keys()) fillHead(k); favGrad(); // (update 845) (847: the list again for the tour picked)

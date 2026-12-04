@@ -10,6 +10,7 @@
  *                            scrambling, the scorecard, and your best and costliest shots.
  */
 import { el, mount, confirmAction } from "../ui.js";
+import { cityOf } from "../courseCities.js"; // (update 1087: every tour course's city)
 import { CATS, holeLayout, shotFor, puttFrom, teeResult, greenResult, holeSpot } from "../practice/model.js";
 import { randomHoles, courseHoles, nextShot, playShot, undoShot, pickUp, roundSummary, scoreName, holeExpected, shotSG, resultFromWords, playFiltered, filtText, YD_BUCKETS, FT_BUCKETS, FILTER_LIES } from "../practice/round.js";
 import { gameProgress, personalBest, targetText, passedIt, gameOf } from "../practice/games.js";
@@ -228,8 +229,8 @@ async function drawHome(ctx) {
       el("span", { class: "prc-body" }, [
         el("strong", {}, c.name),
         c.mapEvents ? el("span", { class: "muted small pr-course-ev" }, c.mapEvents) : null,
-        el("span", { class: "prc-chips" }, [chip(c.location), c.par.length ? chip(`${c.par.length} holes`) : null, c.par.length ? chip(`Par ${par}`) : null, yds ? chip(`${yds.toLocaleString()} yds`) : null]),
-        el("span", { class: "pr-sess-tag" }, c.rounds.length ? `${c.rounds.length} round${c.rounds.length === 1 ? "" : "s"} played` : c.from),
+        el("span", { class: "prc-chips" }, [chip(c.location || cityOf(c.name)), c.par.length ? chip(`${c.par.length} holes`) : null, c.par.length ? chip(`Par ${par}`) : null, yds ? chip(`${yds.toLocaleString()} yds`) : null]),
+        c.rounds.length ? el("span", { class: "pr-sess-tag" }, `${c.rounds.length} round${c.rounds.length === 1 ? "" : "s"} played`) : null, /* (update 1087: no "Tour course · strategy maps" label) */
       ]),
       el("span", { class: "prc-go", "aria-hidden": "true" }, "\u203A"),
     ]);
@@ -296,7 +297,10 @@ async function drawHome(ctx) {
     const when = new Map(); // year → [start, event name]
     if (sched.length) { const names = evNames(c, b);
       for (const e of sched) { const y = e.start.slice(0, 4); if (when.has(y) && when.get(y)[0] <= e.start) continue;
-        if ((names.length && sched.match(e.name, names)) || (e.course && sched.same(e.course, c.name))) when.set(y, [e.start, e.name]); } }
+        /* (update 1087) the schedule's host course decides: a tournament that moved (or a rotation course it no longer uses)
+           isn't dated at its old course; by name only when the schedule gives no course, or its course matches no card */
+        const atCourse = e.course && sched.same(e.course, c.name), byName = names.length && sched.match(e.name, names);
+        if (atCourse || (byName && (!e.course || !e.__hasCard))) when.set(y, [e.start, e.name]); } }
     return { ys, when };
   };
   const drawYears = () => {
@@ -312,7 +316,10 @@ async function drawHome(ctx) {
     let order = cardList;
     if (!q && yearsOk && year !== "all") {
       // (update 984) a course with no year at all (an older map, a course of your own): in every year, after the rest
-      const inY = cardList.filter((b) => b.__yi.when.has(year) || b.__yi.ys.has(year) || (!b.__yi.ys.size && !b.__yi.when.size));
+      /* (update 1087) once the schedule is in: only the courses on that year's schedule (and your own courses with a round that
+         year); a search still looks in every year */
+      const ownY = (b) => b.__course.rounds.some((r) => String(r.date || "").slice(0, 4) === year);
+      const inY = sched.length ? cardList.filter((b) => b.__yi.when.has(year) || ownY(b)) : cardList.filter((b) => b.__yi.when.has(year) || b.__yi.ys.has(year) || (!b.__yi.ys.size && !b.__yi.when.size));
       const dated = inY.filter((b) => b.__yi.when.has(year)).sort((a, b) => a.__yi.when.get(year)[0].localeCompare(b.__yi.when.get(year)[0]));
       order = [...dated, ...inY.filter((b) => !b.__yi.when.has(year))]; // (no date that year: after, A to Z)
     }
@@ -325,7 +332,7 @@ async function drawHome(ctx) {
     noHit.hidden = on.size > 0; noHit.textContent = q ? "No course by that name." : `No courses for ${year}.`;
     const n = ctx.body.querySelector(".prc-n"); if (n) n.textContent = String(on.size);
   }
-  function yearsReady() { for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); applyView(); }
+  function yearsReady() { for (const e of sched) e.__hasCard = !!e.course && !!sched.same && cardList.some((b) => sched.same(e.course, b.__course.name)); for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); applyView(); }
   yearSel.addEventListener("change", () => { year = yearSel.value; applyView(); });
   if (cardList.length) {
     for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); // (the data's years first; the schedule when it's in)

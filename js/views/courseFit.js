@@ -147,7 +147,7 @@ export async function fitTab(box, key, name) {
   const best = rows.slice(0, 3), worst = rows.slice(-3).reverse();
   const hTxt = (r) => (r.hist ? `; history there ${sg2(r.hist.resid)} vs ${their} usual over ${r.hist.n} rounds` : "; no history there");
   const fold = (sec) => { const kick = sec.querySelector(".ip-kick"), d = el("details", { class: "cf-fold" }, [el("summary", {}, [kick])]); sec.insertBefore(d, sec.firstChild); while (d.nextSibling) d.append(d.nextSibling); return sec; };
-  mount(wrap, [el("header", { class: "ip-head ip-head-slim" }, el("div", {}, [el("p", { class: "ip-kick", style: "--ipc:#64d2ff" }, `Course Edge · ${tour || ""} ${year}`.trim()), el("h2", { class: "ip-h" }, `Where ${self ? "you gain" : `${last} gains`} the most on the field`)])),
+  mount(wrap, [el("header", { class: "ip-head ip-head-slim" }, el("div", {}, [/* (update 1087: no kicker above the title) */ el("h2", { class: "ip-h" }, `Where ${self ? "you gain" : `${last} gains`} the most on the field`)])),
     // (update 950) folded to start (a tap opens each), on the overall fit, with what history added
     el("div", { class: "ip-grid2" }, [fold(card("Biggest edges", "#30d158", el("ul", { class: "ip-bul" }, best.map((r) => el("li", {}, [el("b", {}, r.name), ` ${sg2(r.adj)} \u00b7 ${reason(r)}`]))))),
       fold(card("Toughest courses", "#ff453a", el("ul", { class: "ip-bul" }, worst.map((r) => el("li", {}, [el("b", {}, r.name), ` ${sg2(r.adj)} \u00b7 ${reason(r)}`])))))]),
