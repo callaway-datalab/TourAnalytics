@@ -3004,3 +3004,15 @@ html[data-theme] .ti-scroll { padding-right: 0.7rem !important; }
    amount, so the names still line up with the title), the gap between rows taken up by that padding */
 html[data-theme] .hero-board { row-gap: 0 !important; margin-left: -8px; margin-right: -8px; }
 html[data-theme] .hero-board .hb-row { padding: 4px 8px; border-radius: 8px; }
+
+/* (update 1118) a phone's toggles: less height (about 50 px → 38 px), and Equipment's six product types on one line */
+@media (max-width: 640px) {
+  html[data-theme] .eq-seg .seg-btn, html[data-theme] .eq-seg.eq-tours .seg-btn, html[data-theme] .eq-seg.eq-pages .seg-btn,
+  html[data-theme] .ah.td .td-tourseg .hl-pill.seg-btn, html[data-theme] .hero .hb-tours .seg-btn { min-height: 1.9rem !important; padding-top: 0; padding-bottom: 0; }
+  html[data-theme] .eq-kinds-wrap .eq-seg.eq-kinds { display: flex !important; flex-wrap: nowrap; width: 100%; }
+  html[data-theme] .eq-kinds-wrap .eq-seg.eq-kinds .seg-btn { flex: 1 1 auto; min-height: 1.9rem !important; padding: 0 3px !important; font-size: 0.72rem !important; white-space: nowrap; letter-spacing: 0; }
+  .eq-kinds-ph { height: 2.4rem; }
+  .hero .hb-tours { margin: 8px 0 10px; }
+  /* the folded Filters bar: no empty strip under its line */
+  .fp-head:not(:has(> :nth-child(2))) { padding-bottom: 0; }
+}
