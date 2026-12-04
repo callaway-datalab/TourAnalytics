@@ -642,14 +642,14 @@ export async function render(main, { previewClient } = {}) {
       // (update 846) readable at any width: a row for each distance, two bars from a centre line
       const absV = sk.bands.flatMap((b0) => [Math.abs(sk.a[b0] ?? 0), Math.abs(sk.top[b0] ?? 0)]).sort((p0, q0) => q0 - p0);
       const mxS = Math.max(0.001, absV[1] && absV[0] > absV[1] * 2.5 ? absV[1] * 1.3 : absV[0] || 0); // (one outlier doesn't flatten the rest: its bar runs to the edge)
-      const barS = (v, c0) => { v = v ?? 0; const w = Math.min(50, (Math.abs(v) / mxS) * 50); return el("div", { class: `td-sk-bar ${c0}` }, [el("i", { style: `width:${w.toFixed(1)}%;${v >= 0 ? "left:50%" : `left:${(50 - w).toFixed(1)}%`}` }), el("span", { class: v >= 0 ? "up" : "down" }, f3(v))]); };
+      const barS = (v, c0) => { v = v ?? 0; const w = Math.min(50, (Math.abs(v) / mxS) * 50); return el("div", { class: `td-sk-bar ${c0}` }, [el("i", { class: v >= 0 ? "pos" : "neg" /* (update 1096: square at 0) */, style: `width:${w.toFixed(1)}%;${v >= 0 ? "left:50%" : `left:${(50 - w).toFixed(1)}%`}` }), el("span", { class: v >= 0 ? "up" : "down" }, f3(v))]); };
       return el("div", { class: "td-chart td-skill" }, [el("div", { class: "td-kick mute" }, sk.perDist ? `${CATN[sk.cat]} by distance · strokes gained per round ${sk.where}` : sk.perRound ? `Each part of the game · strokes gained per round ${sk.where}` : `${CATN[sk.cat]} by distance · strokes gained a shot ${sk.where}`),
         // (update 885) the gap in each row: the top 10 less the other bar, strokes per round
         el("div", { class: "td-sk-rows" }, [el("div", { class: "td-sk-row td-sk-hd" }, [el("span", {}, ""), el("span", {}, ""), el("span", { class: "td-sk-d" }, "Diff.")]),
           ...(() => { const dvOf = (b0) => (sk.a[b0] != null && sk.top[b0] != null ? sk.a[b0] - sk.top[b0] : null) /* (update 898: the player (or the field) against the top 10) */, mxD = Math.max(0.001, ...sk.bands.map((b0) => Math.abs(dvOf(b0) ?? 0)));
             // (update 886) each gap shaded by its size, smallest faint to largest strong: gold where the top 10 are ahead, blue where they're not
             return sk.bands.map((b0) => { const dv = dvOf(b0), t0 = dv == null ? 0 : 0.12 + 0.68 * (Math.abs(dv) / mxD);
-              return el("div", { class: "td-sk-row" }, [el("span", { class: "td-sk-l" }, lbl0(b0)), el("div", {}, [barS(sk.a[b0], "me"), barS(sk.top[b0], "top")]), el("span", { class: "td-sk-d" }, dv == null ? "" : el("b", { class: "td-sk-dv", style: `background:rgba(${dv >= 0 ? "77,163,255" : "240,180,64"},${t0.toFixed(2)}) /* (update 888: the legend's colours: gold where the top 10 are ahead, blue where the other bar is) */` }, f3(dv)))]); }); })()]),
+              return el("div", { class: "td-sk-row" }, [el("span", { class: "td-sk-l" }, lbl0(b0)), el("div", {}, [barS(sk.a[b0], "me"), barS(sk.top[b0], "top")]), el("span", { class: "td-sk-d" }, dv == null ? "" : el("b", { class: "td-sk-dv", style: `background:rgba(${dv >= 0 ? "48,209,88" : "255,69,58"},${t0.toFixed(2)}) /* (update 1096: green ahead of the top 10, red behind) */ /* (update 888: the legend's colours: gold where the top 10 are ahead, blue where the other bar is) */` }, f3(dv)))]); }); })()]),
         el("p", { class: "td-sk-note" }, `Diff.: ${sk.who === "Rest of the field" ? "the rest of the field" : sk.who === "You" ? "you" : sk.who.replace(/, .*$/, "")} against the top 10, strokes gained ${sk.perRound ? "per round" : "a shot"} (minus: behind the top 10, plus: ahead)`),
         el("div", { class: "td-legend" }, [el("span", { class: "gray" }, sk.who), el("span", { class: "gold" }, "Top 10")])]);
       const g = 0 && groupBars(sk.bands.map((b0) => ({ label: String(b0).replace(/^\w+\|/, "").replace(/ tee shots$/, ""), a: sk.a[b0] ?? 0, b: sk.top[b0] ?? 0 })), { la: sk.who, lb: "Top 10", fmt: (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(3) }); /* (update 799: that part of the game by distance; 803: a shot, 3 decimals) */
@@ -719,7 +719,10 @@ export async function render(main, { previewClient } = {}) {
   // (update 870) each group's three: Skill Importance the part of the game first, then its distances; Hole Strategy the holes
   // and pins to take advantage of and to worry about (the best chance, the costliest miss, then the next of either)
   const pick3 = (g, xs) => {
-    if (g === "skill") return [...xs].sort((a, b) => (a.id === "up-talk" ? 0 : 1) - (b.id === "up-talk" ? 0 : 1)).slice(0, 3);
+    if (g === "skill") { /* (update 1096) always two: the parts of the game, then the deciding one by distance (the player's, else the field's) */
+      const t0 = xs.find((x) => x.id === "up-talk"), one0 = shownKeys().length === 1 ? shownKeys()[0] : null;
+      const d0 = (one0 && xs.find((x) => x.id === `up-skill-${one0}`)) || xs.find((x) => x.id === "up-skill-field") || xs.find((x) => /^up-skill-/.test(x.id));
+      return [t0, d0].filter(Boolean); }
     if (g !== "hole") return xs.slice(0, 3);
     const first = (ids, pool) => { for (const id of ids) { const h = pool.find((x) => x.id === id || x.id.startsWith(`${id}-`)); if (h) return h; } return null; };
     const GOOD = ["up-attack", "up-golay", "up-easy", "up-pars"], BAD = ["up-side", "up-defend", "up-hard", "up-fw", "up-top10"];
@@ -1815,6 +1818,13 @@ export async function render(main, { previewClient } = {}) {
             low ? `It matters least in ${cn(low[0])} (${p2(low[1])} per round)` : null].filter(Boolean).join(" · "); })(),
         x: { skill: { cat: top[0], perRound: true, who: whoA, where: `at ${U.name}`, bands: cats.map((c0) => `CAT|${CATN[c0]}`), a: chartA, top: Object.fromEntries(cats.map((c0) => [`CAT|${CATN[c0]}`, R0.catTop?.[c0] ?? 0])) } },
         to: "Course Prep · Course Insights", run: () => toHole(c.id, 1, EX.course(`What wins at ${U.name}?`)) });
+      /* (update 1096) no single player: the deciding part of the game by distance, the rest of the field against the top 10, so
+         Skill Importance always has its two columns (one player: their own story, built with their rows below) */
+      if (top && !one) { const CBf = (courseBands(R0, top[0], null, -1) || []).filter((b0) => b0.top != null && b0.rest != null), yrsF = R0.yrs?.length ? (R0.yrs.length === 1 ? R0.yrs[0] : `${R0.yrs[0]}-${R0.yrs.at(-1).slice(2)}`) : "";
+        if (CBf.length) out.push({ id: "up-skill-field", k: null, kind: "Course", chartOnly: true, score: 5.3, title: `What wins at ${U.name}: ${CATN[top[0]]}`,
+          x: { skill: { cat: top[0], perRound: true, perDist: true, bands: CBf.map((b0) => b0.l), a: Object.fromEntries(CBf.map((b0) => [b0.l, b0.rest])), top: Object.fromEntries(CBf.map((b0) => [b0.l, b0.top])), who: "Rest of the field", where: `at ${U.name}${yrsF ? `, ${yrsF}` : ""}` } },
+          detail: `Strokes gained per round ${CAT_IN[top[0]]} (every round at ${U.name} on record${yrsF ? `, ${yrsF}` : ""}): the top 10 ${sg2(R0.catTop?.[top[0]] ?? 0)}, the rest of the field ${sg2(R0.catRest?.[top[0]] ?? 0)}`,
+          to: "Course Prep · Course Insights", run: () => toHole(c.id, 1, EX.course(`What wins at ${U.name}?`)) }); }
       // (update 859) one player shown: how the course plays for them (their own shots here), beside the field
       const myH = P1 ? [...P1.holes].map(([h, o]) => ({ h, par: o[2], n: o[1], avg: o[0] / o[1], b: (o[3] || 0) / o[1], g: (o[4] || 0) / o[1], f: H.find((x) => x.h === h) })).filter((x) => x.f) : [];
       if (one && P1 && P1.rds.size >= 2 && myH.length >= 9) { const me1 = isMe(one), S1 = me1 ? "You" : nameOf(one), Pw1 = me1 ? "your" : "their";

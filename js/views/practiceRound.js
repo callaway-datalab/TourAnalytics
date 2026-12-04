@@ -292,6 +292,8 @@ async function drawHome(ctx) {
   let year = null, sched = [], yearsOk = false;
   const md = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const evNames = (c, b) => [...(c.heat?.events || []).map((e) => e.name), ...(b.__evs || [])].filter(Boolean);
+  /* (update 1096) the latest year a course hosted an event (its shot file's events), 0 when never */
+  const hostYr = (c, name) => { let m = 0; for (const ev of c?.heat?.events || []) if (ev?.name && sched.match && sched.match(name, [ev.name])) for (const y0 of ev.years || []) m = Math.max(m, Number(y0) || 0); return m; };
   const infoOf = (b) => {
     const c = b.__course, ys = new Set([...(c.heat?.years || []), ...(c.heat?.events || []).flatMap((e) => e.years || []), ...c.rounds.map((r) => String(r.date || "").slice(0, 4))].map(String).filter((y) => /^\d{4}$/.test(y)));
     const when = new Map(); // year → [start, event name]
@@ -299,8 +301,12 @@ async function drawHome(ctx) {
       for (const e of sched) { const y = e.start.slice(0, 4); if (when.has(y) && when.get(y)[0] <= e.start) continue;
         /* (update 1087) the schedule's host course decides: a tournament that moved (or a rotation course it no longer uses)
            isn't dated at its old course; by name only when the schedule gives no course, or its course matches no card */
-        const atCourse = e.course && sched.same(e.course, c.name), byName = names.length && sched.match(e.name, names);
-        if (atCourse || (byName && (!e.course || !e.__hasCard))) when.set(y, [e.start, e.name]); } }
+        /* (update 1096) a schedule row with no course (a future year) takes the event's host from the latest earlier year that
+           names one; by name alone only the event's latest host on record (no course anywhere), or a course that hosted it in
+           the year before (the schedule's course is named differently from the card) */
+        const crs = e.course || e.__crs, atCourse = !!crs && sched.same(crs, c.name), byName = names.length && sched.match(e.name, names);
+        const ok = atCourse || (byName && (!crs ? e.__best > 0 && hostYr(c, e.name) === e.__best : !e.__crsCard && hostYr(c, e.name) >= Number(y) - 1));
+        if (ok) when.set(y, [e.start, e.name]); } }
     return { ys, when };
   };
   const drawYears = () => {
@@ -332,7 +338,12 @@ async function drawHome(ctx) {
     noHit.hidden = on.size > 0; noHit.textContent = q ? "No course by that name." : `No courses for ${year}.`;
     const n = ctx.body.querySelector(".prc-n"); if (n) n.textContent = String(on.size);
   }
-  function yearsReady() { for (const e of sched) e.__hasCard = !!e.course && !!sched.same && cardList.some((b) => sched.same(e.course, b.__course.name)); for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); applyView(); }
+  function yearsReady() { for (const e of sched) e.__hasCard = !!e.course && !!sched.same && cardList.some((b) => sched.same(e.course, b.__course.name));
+    /* (update 1096) each row's course (else the latest earlier year's for that event), whether a card has it, and the event's latest host year among the cards */
+    if (sched.match) { const byStart = [...sched].sort((p0, q0) => q0.start.localeCompare(p0.start));
+      for (const e of sched) { if (!e.course) e.__crs = byStart.find((o) => o.course && o.start < e.start && sched.match(e.name, [o.name]))?.course || null;
+        const crs = e.course || e.__crs; e.__crsCard = !!crs && !!sched.same && cardList.some((b) => sched.same(crs, b.__course.name));
+        e.__best = Math.max(0, ...cardList.map((b) => hostYr(b.__course, e.name))); } } for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); applyView(); }
   yearSel.addEventListener("change", () => { year = yearSel.value; applyView(); });
   if (cardList.length) {
     for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); // (the data's years first; the schedule when it's in)
