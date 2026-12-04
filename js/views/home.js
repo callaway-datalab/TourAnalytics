@@ -35,7 +35,7 @@ export async function render(main, { previewClient } = {}) {
   const lockKey = !admin && team.isTeam && teamKeys.length === 1 ? teamKeys[0] : null;
   const staff = !selfKey, analyst = state.profile?.kind === "analyst";
   const store = await import("../store.js");
-  const root = el("div", { class: "ah td" });
+  const root = el("div", { class: "ah td bc" }); /* (update 1079: bc = the broadcast look, css/daily.css) */
   mount(main, root);
 
   // ---- who's who ----
@@ -1104,8 +1104,8 @@ export async function render(main, { previewClient } = {}) {
     // (update 866) no real story about a player to lead with (no mover, no result, trend, rank or new club: you with a round or
     // two, or no favorites): no top section at all, rather than course notes the Course Strategy section below repeats
     const heroOk = moverMode || (leadM && leadM.k && LEADS.has(leadM.kind));
-    if (!heroOk) mount(frontBox, []); else
-    mount(frontBox, el("section", { class: "td-front", id: "td-front" }, [leadEl, sideEl])); // (update 837: at the very top)
+    // (update 1079) one player: their Skill Shape (the diamond) first, then the front page
+    mount(frontBox, [solo() && subjK ? skillShape(subjK) : null, heroOk ? el("section", { class: "td-front", id: "td-front" }, [leadEl, sideEl]) : null]); // (update 837: at the very top)
     const meNow = solo() && ownKey && (picked.has(ownKey) || subjK === ownKey) && ownAll.length; // (update 863) "Me": your own game, from whatever you've entered
     mount(feed, [meNow ? myGame() : null, el("div", { class: "td-grid" }, laid), solo() && subjK ? pdfCard(subjK) : null]); // (update 839: no Today) (update 849: and their PDF report at the end)
     // (update 789) Player Spotlight and Where to Improve about the same length: stories added to the shorter one (as many as
@@ -1151,6 +1151,34 @@ export async function render(main, { previewClient } = {}) {
   const CAT_WHO = { OTT: "driver of the ball", APP: "iron player", ARG: "short-game player", PUTT: "putter" };
   // (update 740) evergreen stories about a player, rotated day to day: their weapon, how steady they are against the tour,
   // what drives their good weeks, how far they are from the leader, where they rank in a stat, and the year on year gain
+  // (update 1079) Skill Shape: a diamond of the player's strokes gained per round in each part of the game this season
+  // (solid) against the season's top 10 in SG: Total (dashed gold). The middle ring is the tour average (0); outward is better.
+  function skillShape(k) { try {
+    const F = seasonField(), SY = F.SY, has = (r) => r.shots.some((s) => cats.includes(s.cat));
+    const mine = (F.all.find((p) => p.k === k)?.rs || []).filter(has); if (mine.length < 3) return null;
+    const top = F.ok.map((p) => ({ rs: p.rs.filter(has) })).filter((p) => p.rs.length).map((p) => ({ ...p, v: avgOf(p.rs, tot) })).sort((a, b) => b.v - a.v).slice(0, 10);
+    if (top.length < 5) return null;
+    const P = cats.map((c) => avgOf(mine, (r) => inCat(r, c))), T = cats.map((c) => top.reduce((t, p) => t + avgOf(p.rs, (r) => inCat(r, c)), 0) / top.length);
+    if (![...P, ...T].every(Number.isFinite)) return null;
+    const M = Math.max(0.4, ...P.map(Math.abs), ...T.map(Math.abs)) * 1.15, W = 360, H = 300, cx = 180, cy = 150, R = 92;
+    const ang = [-Math.PI / 2, 0, Math.PI / 2, Math.PI], rad = (v) => R * Math.max(0.04, Math.min(1, 0.5 + (0.5 * v) / M));
+    const pts = (vs) => vs.map((v, i) => `${(cx + rad(v) * Math.cos(ang[i])).toFixed(1)},${(cy + rad(v) * Math.sin(ang[i])).toFixed(1)}`).join(" ");
+    const sg = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`, who = isMe(k) ? "You" : sur(k);
+    const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, class: "ts-svg", role: "img", "aria-label": `${who} against the top 10, strokes gained per round: ` + cats.map((c, i) => `${CATN[c]} ${sg(P[i])} (top 10 ${sg(T[i])})`).join(", ") });
+    for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: ang.map((a) => `${(cx + R * f * Math.cos(a)).toFixed(1)},${(cy + R * f * Math.sin(a)).toFixed(1)}`).join(" "), class: f === 0.5 ? "ts-ring ts-zero" : "ts-ring" }));
+    svg.append(mk0("line", { x1: cx, y1: cy - R, x2: cx, y2: cy + R, class: "ts-ring" }), mk0("line", { x1: cx - R, y1: cy, x2: cx + R, y2: cy, class: "ts-ring" }));
+    svg.append(mk0("text", { x: cx + 4, y: cy - R / 2 - 4, class: "ts-0" }, "0"));
+    svg.append(mk0("polygon", { points: pts(T), class: "ts-top" }), mk0("polygon", { points: pts(P), class: "ts-me" }));
+    P.forEach((v, i) => svg.append(mk0("circle", { cx: (cx + rad(v) * Math.cos(ang[i])).toFixed(1), cy: (cy + rad(v) * Math.sin(ang[i])).toFixed(1), r: 4.5, class: "ts-dot" })));
+    const LAB = ["OFF THE TEE", "APPROACH", "SHORT GAME", "PUTTING"];
+    const at = [[cx, cy - R - 28, "middle"], [cx + R + 10, cy - 4, "start"], [cx, cy + R + 22, "middle"], [cx - R - 10, cy - 4, "end"]];
+    at.forEach(([x, y, an], i) => svg.append(mk0("text", { x, y, "text-anchor": an, class: "ts-lab" }, LAB[i]), mk0("text", { x, y: y + 16, "text-anchor": an, class: `ts-v ${P[i] >= T[i] ? "up" : "down"}` }, sg(P[i]))));
+    const cell = (c, i) => { const d = P[i] - T[i]; return el("div", { class: `ts-cell ${d >= 0 ? "up" : "down"}` }, [el("b", {}, CATN[c].replace(/-/g, " ")),
+      el("div", { class: "ts-nums" }, [el("span", { class: "ts-n" }, sg(P[i])), el("span", { class: "ts-t" }, `Top 10 ${sg(T[i])}`)]), el("span", { class: `ts-d ${d >= 0 ? "up" : "down"}` }, `Diff. ${sg(d)}`)]); };
+    return el("section", { class: "td-sec full td-shapesec", "data-sec": "shape" }, [el("div", { class: "td-sh" }, [el("h2", {}, "Skill Shape"), el("span", {}, `Strokes gained per round · ${SY} · ${mine.length} rounds · middle ring = tour average`)]),
+      el("div", { class: "ts-wrap" }, [el("div", {}, [svg, el("div", { class: "ts-leg" }, [el("span", { class: "ts-k me" }, who), el("span", { class: "ts-k top" }, "Top 10 average"), el("span", { class: "ts-k dn" }, "Orange = behind the top 10")])]),
+        el("div", { class: "ts-grid" }, cats.map(cell))])]);
+  } catch (e) { console.warn("skill shape", e); return null; } }
   function spotlightFor(k, rs, SY) {
     const out = [], F = seasonField(); if (!F.ok.length || !rs.length) return out;
     const me = isMe(k), S = me ? "You" : sur(k), P = me ? "Your" : poss(sur(k)), on = tourPick && tourPick !== ALL ? ` on the ${tourName(tourPick)}` : "";
