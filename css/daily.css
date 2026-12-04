@@ -2833,3 +2833,48 @@ html[data-theme="light"] .heat-todo li.done .ht-ic { background: #0f7a35; border
 html[data-theme="light"] .heat-todo li.on .ht-ic { border-color: #8a5a00; color: #8a5a00; }
 .heat-todo { align-content: start; grid-auto-rows: min-content; }
 html[data-theme] .pr-course.prc[hidden], html[data-theme] .pr-course[hidden] { display: none !important; } /* (update 1099: the year filter and the search hide cards again; 1087's card style had overridden it) */
+/* (update 1100) What's in the Bag: the club's name stays where the others are; "In bag" sits to its right (out of the flow) */
+.club-table .c-lab { position: relative; display: inline-block; }
+.club-table .c-lab .bag-tag { position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); margin: 0 !important; white-space: nowrap; }
+.club-table tr.club-row { cursor: pointer; }
+.club-table tr.club-row:focus-visible { outline: 2px solid var(--bx-band, #e3b866); outline-offset: -2px; }
+.witb-allhead:empty { display: none; }
+/* the club's pop-up */
+.cp-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.cp-head .cp-make { font-size: 1.05rem; }
+.cp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0 0 14px; }
+.cp-tile { background: rgba(127, 127, 127, 0.1); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.cp-tile b { font-size: 1.25rem; font-variant-numeric: tabular-nums; } .cp-tile span { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.cp-tile b.pos, .cp-evs td.pos { color: #30d158; } .cp-tile b.neg, .cp-evs td.neg { color: #ff453a; }
+html[data-theme="light"] .cp-tile b.pos, html[data-theme="light"] .cp-evs td.pos { color: #0f7a35; } html[data-theme="light"] .cp-tile b.neg, html[data-theme="light"] .cp-evs td.neg { color: #c0262d; }
+.cp-extra p { margin: 0 0 8px; }
+.cp-btns { display: flex; justify-content: flex-end; margin-top: 14px; } .cp-btns .btn { min-width: 170px; }
+
+/* (update 1100) saved scorecards: the whole name block is a button that fills the round */
+button.rd-saved-what { flex: 1 1 auto; background: none; border: 0; padding: 0.15rem 0; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; align-items: flex-start; }
+button.rd-saved-what:hover strong, button.rd-saved-what:focus-visible strong { text-decoration: underline; }
+.rd-saved-list li { cursor: pointer; }
+
+/* (update 1100) Recommended Practice: 3 cards a row at most, a plain line on what each pick is, the numbers one per line */
+.ip-week { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .ip-week { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .ip-week { grid-template-columns: 1fr; } }
+.ip-sess .rp-what { color: var(--ip-soft); font-size: 0.8rem !important; margin: 2px 0 6px !important; }
+.ip-sess .rp-thr-h { margin: 0 0 2px !important; font-weight: 600; }
+.ip-sess .rp-thr-l { margin: 0 0 6px; padding-left: 1.1em; font-size: 0.86rem; line-height: 1.45; }
+.ip-sess .rp-thr-l li { margin: 0; }
+
+/* (update 1100) Practice & Goals: Custom Practice and Goals line up with the section pills, as Recommended Practice does */
+.st-pg-body .ps, .st-pg-body .gx { max-width: none; margin-left: 0; margin-right: 0; }
+.st-pg-body .ps > .st-pg-sub, .st-pg-body > div > .st-pg-sub { margin: 0 0 4px; }
+.st-pg-body .gx-embed { padding-top: 2px; }
+.gx-embed .gx-ov-wrap { margin-top: 0; }
+.gx-add-foot { display: block; width: 100%; max-width: 320px; margin: 14px 0 6px; min-height: 44px; font-size: 1rem; }
+
+/* (update 1100) Equipment: the tour filter is a segmented control like Page and Product type, at the top */
+.eq-seg.eq-tours { display: flex; flex-wrap: nowrap; gap: 2px; }
+@media (max-width: 520px) { .eq-seg.eq-tours { display: flex; width: 100%; } .eq-seg.eq-tours .seg-btn { flex: 1 1 0; min-height: 2.6rem; padding: 0 6px; font-size: 0.82rem; } }
+
+/* (update 1100) Rankings leaderboard: the tour filter in Equipment's segmented style */
+.hero .hb-tours { margin: 10px 0 14px; }
+.hero .hb-head .hero-help { color: var(--muted); }

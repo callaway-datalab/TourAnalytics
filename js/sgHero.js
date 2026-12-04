@@ -207,9 +207,9 @@ export function heroBox(S, mine, slicedField, f) {
   // (update 739) the blue bar's colors: the theme's blue ramp (the light theme: light to dark)
   const blueBar = (v) => { const fr = hi - lo > 1e-9 ? 0.12 + (0.88 * (v - lo)) / (hi - lo) : 1; return `width:${fr * 100}%;background:linear-gradient(90deg, ${S.rampOf("blue")[0]}, ${S.rampOf("blue")[1]});background-size:${100 / fr}% 100%;background-repeat:no-repeat`; };
   return el("section", { class: "panel hero" }, [
-    el("div", { class: "hb-head" }, [el("div", {}, [el("span", { class: "hero-kicker" }, S.describe()), el("h2", { class: "hero-name" }, "Leaderboard"),
-      el("p", { class: "hero-help" }, [el("strong", {}, S.def.label), `: ${S.def.help}`])]), minBox]),
-    S.tourButtons(),
+    el("div", { class: "hb-head" }, [el("div", {}, [el("span", { class: "hero-kicker" }, S.describe()), el("h2", { class: "hero-name hb-stat" }, S.def.label), /* (update 1100) the stat ranked, not "Leaderboard" */
+      el("p", { class: "hero-help" }, S.def.help)]), minBox]),
+    S.tourButtons(true),
     ranked.length ? null : el("p", { class: "muted small" }, `No one has ${S.sgEligible ? `${minR} strokes-gained ${minR === 1 ? "round" : "rounds"}` : S.rw(minR)} in this selection.`),
     el("div", { class: `hero-board${sg ? "" : " stat-board"}`, tabindex: "0", "aria-label": `Leaderboard: ${ranked.length} players (scroll for more)` }, shown.map((x) => el("div", { class: "hb-row" }, [
       el("span", { class: "hb-rank" }, S.showRanks ? String(x.i + 1) : ""),

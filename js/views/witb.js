@@ -16,13 +16,33 @@ import { effectiveTeam } from "../preview.js";
 import { uidForClient, getUserProfile } from "../store.js";
 import { tourBag } from "../witbData.js"; // (update 828: the bag from the stats data)
 
+/* (update 1100) a club's pop-up: its numbers and every tournament it was used at, with Put in Bag / Remove from Bag */
+const sgF = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(d)}`);
+export async function clubPop({ kicker, title, make, inBag, tiles = [], evs = null, evNote = "", action = null, extra = null }) {
+  const { popup } = await import("./insightPages.js");
+  const list = evs ? [...evs].sort((a, b) => String(b.date || b.year).localeCompare(String(a.date || a.year))) : [];
+  const btn = action ? el("button", { type: "button", class: `btn${inBag ? " ghost" : ""} cp-act` }, inBag ? "Remove from Bag" : "Put in Bag") : null, msg = el("p", { class: "muted small", role: "status" });
+  const close = popup(title, [
+    el("div", { class: "cp-head" }, [el("strong", { class: "cp-make" }, make || "—"), inBag ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null]),
+    tiles.length ? el("div", { class: "cp-tiles" }, tiles.map(([k, v, cls]) => el("div", { class: "cp-tile" }, [el("b", { class: cls || "" }, v), el("span", {}, k)]))) : null,
+    extra ? el("div", { class: "cp-extra" }, extra) : null,
+    list.length ? el("div", { class: "ip-tw" }, el("table", { class: "ip-t cp-evs" }, [el("thead", {}, el("tr", {}, ["Tournament", "Year", "Rounds", ...(list.some((e) => e.sg != null) ? ["Shots", "SG per round"] : [])].map((h, i) => el("th", { class: i >= 1 ? "num" : null }, h)))),
+      el("tbody", {}, list.map((e) => el("tr", {}, [el("td", {}, e.event || "—"), el("td", { class: "num" }, String(e.year || "")), el("td", { class: "num" }, String(e.rounds)),
+        ...(list.some((x) => x.sg != null) ? [el("td", { class: "num" }, e.shots ? String(e.shots) : "—"), el("td", { class: `num ${e.sg == null ? "" : e.sg / Math.max(1, e.rounds) >= 0 ? "pos" : "neg"}` }, e.sg == null ? "—" : sgF(e.sg / Math.max(1, e.rounds)))] : [])])))])) : evNote ? el("p", { class: "muted small" }, evNote) : null,
+    btn ? el("div", { class: "cp-btns" }, [btn]) : null, msg], kicker);
+  btn?.addEventListener("click", async () => { btn.disabled = true; msg.textContent = "Saving…"; try { await action(!inBag); close(); } catch (err) { console.error(err); btn.disabled = false; msg.textContent = "Couldn’t save that. Only the admin can change a tour player’s bag."; } });
+  return close;
+}
+const mergeEvs = (xs) => { const m = new Map(); for (const x of xs) for (const [k, e] of x.evs || []) { const o = m.get(k); if (!o) m.set(k, { ...e }); else { o.rounds = Math.max(o.rounds, e.rounds); o.shots += e.shots || 0; if (e.sg != null) o.sg = (o.sg || 0) + e.sg; } } return [...m.values()]; };
+
 /** (update 828) the bag as the stats data has it (the clubs at their last 3 events, the model hit most with each, the ball) */
 function tourCard(key, name, onData) {
-  const box = el("section", { class: "panel bag-panel witb-tour" }, [el("h3", {}, "On tour, from the stats data"), el("p", { class: "muted small" }, "Reading their shots…")]);
+  const box = el("section", { class: "panel bag-panel witb-tour" }, [el("p", { class: "muted small" }, "Reading their shots…")]);
   if (!key) { box.hidden = true; return box; }
-  tourBag(key, name).then((T) => {
+  const admin = !!getState().isAdmin;
+  const load = () => tourBag(key, name).then((T) => {
     if (!T || !T.clubs.length) { box.hidden = true; onData?.(null); return; }
-    const fmt = (v) => (v == null ? "\u2014" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}`);
+    const fmt = (v) => (v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}`);
     // (update 830) the whole career, grouped as My Bag is (Drivers, Fairway woods … Putters, then the balls); the ones in the bag now lit
     // (update 831) the data's own kinds: Drivers apart from Non-Drivers (woods and irons off the tee), Irons apart from Wedges;
     // each group best first by strokes gained per round, the values coloured
@@ -33,17 +53,29 @@ function tourCard(key, name, onData) {
     const rows = [];
     // irons of the same model are a set, one row ("4 Iron–PW set"), as My Bag shows them
     const setsOf = (list) => { const by = new Map(); for (const c of list) { const k = `${c.brand} ${c.model}`.trim().toLowerCase(); (by.get(k) || by.set(k, []).get(k)).push(c); }
-      const out = []; for (const xs of by.values()) { if (xs.length < 2) { out.push(...xs); continue; } out.push({ ...xs[0], label: `${xs[0].label}\u2013${xs.at(-1).label} set`, rounds: Math.max(...xs.map((x) => x.rounds)), sg: xs.reduce((t, x) => t + (x.sg || 0) * x.rounds, 0) / Math.max(1, xs.reduce((t, x) => t + x.rounds, 0)), seasons: (() => { const y = [...new Set(xs.flatMap((x) => [...(x.yrs || [])]))].sort(); return y.length > 1 ? `${y[0]}-${String(y.at(-1)).slice(2)}` : y[0] || xs[0].seasons; })(), inBag: xs.some((x) => x.inBag), n: xs.length }); }
+      const out = []; for (const xs of by.values()) { if (xs.length < 2) { out.push(...xs); continue; } out.push({ ...xs[0], label: `${xs[0].label}–${xs.at(-1).label} set`, rounds: Math.max(...xs.map((x) => x.rounds)), sg: xs.reduce((t, x) => t + (x.sg || 0) * x.rounds, 0) / Math.max(1, xs.reduce((t, x) => t + x.rounds, 0)), seasons: (() => { const y = [...new Set(xs.flatMap((x) => [...(x.yrs || [])]))].sort(); return y.length > 1 ? `${y[0]}-${String(y.at(-1)).slice(2)}` : y[0] || xs[0].seasons; })(), inBag: xs.some((x) => x.inBag), n: xs.length, members: xs, shots: xs.reduce((t, x) => t + (x.shots || 0), 0) }); }
       return out.sort(bySg); };
+    // (update 1100) the label as wide as the others; "In bag" beside it (it doesn't push the label); a row opens the club's pop-up
+    const lab = (t, on) => el("strong", { class: "c-lab" }, [t, on ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null]);
+    const open = (c, ball = false) => { const mk = ball ? c.model : `${c.brand} ${c.model}`.trim(), parts = c.members || [c];
+      clubPop({ kicker: `${name}’s bag`, title: ball ? "Ball" : c.label, make: mk, inBag: c.inBag,
+        tiles: [["Seasons", c.seasons || "—"], ["Rounds", String(c.rounds)], ...(ball ? [] : [["Shots", String(c.shots || parts.reduce((t, x) => t + (x.shots || 0), 0) || "—")], ["SG per round", sgF(c.sg), c.sg == null ? "" : c.sg >= 0 ? "pos" : "neg"]]), ["Tournaments", String((ball ? [...(c.evs || new Map()).values()] : mergeEvs(parts)).length)]],
+        evs: ball ? [...(c.evs || new Map()).values()] : mergeEvs(parts), evNote: "No tournaments on record.",
+        action: admin ? async (put) => { const pe = await import("../productEdits.js"); await pe.setBagSlots(key, ball ? { Ball: put ? c.model : "" } : Object.fromEntries(parts.map((x) => [x.label, put ? `${x.brand} ${x.model}`.trim() : ""]))); await load(); } : null }); };
+    const rowOf = (c, ball = false) => { const tr = el("tr", { class: `club-row${c.inBag ? " in-bag" : ""}`, tabindex: "0", role: "button", title: "Tap for this club’s numbers" },
+      ball ? [el("td", { class: "c-club" }, [lab("Ball", c.inBag), el("span", { class: "mobile-make" }, c.model)]), el("td", {}, c.model), el("td", { class: "num" }, c.seasons), el("td", { class: "num" }, String(c.rounds)), el("td", { class: "num" }, "")]
+        : [el("td", { class: "c-club" }, [lab(c.label, c.inBag), el("span", { class: "mobile-make" }, `${c.brand} ${c.model}`.trim())]), el("td", {}, `${c.brand} ${c.model}`.trim() || "—"), el("td", { class: "num" }, c.seasons), el("td", { class: "num" }, String(c.rounds)), sgTd(c.sg)]);
+      tr.addEventListener("click", () => open(c, ball)); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(c, ball); } }); return tr; };
     for (const [cat, title] of GROUPS) { const list0 = T.career.filter((c) => groupOf(c) === cat); if (!list0.length) continue; const list = cat === "Iron" ? setsOf(list0) : [...list0].sort(bySg);
       rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "5", scope: "colgroup" }, [title, el("span", { class: "club-group-n" }, ` ${list.length}`)])));
-      for (const c of list) rows.push(el("tr", { class: `club-row${c.inBag ? " in-bag" : ""}` }, [el("td", { class: "c-club" }, [el("strong", {}, c.label), c.inBag ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null, el("span", { class: "mobile-make" }, `${c.brand} ${c.model}`.trim())]), el("td", {}, `${c.brand} ${c.model}`.trim() || "\u2014"), el("td", { class: "num" }, c.seasons), el("td", { class: "num" }, String(c.rounds)), sgTd(c.sg)])); }
+      for (const c of list) rows.push(rowOf(c)); }
     if (T.balls.length) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "5", scope: "colgroup" }, ["Balls", el("span", { class: "club-group-n" }, ` ${T.balls.length}`)])));
-      for (const b of T.balls) rows.push(el("tr", { class: `club-row${b.inBag ? " in-bag" : ""}` }, [el("td", { class: "c-club" }, [el("strong", {}, "Ball"), b.inBag ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null, el("span", { class: "mobile-make" }, b.model)]), el("td", {}, b.model), el("td", { class: "num" }, b.seasons), el("td", { class: "num" }, String(b.rounds)), el("td", { class: "num" }, "")])); }
-    mount(box, [el("h3", {}, "On tour, from the stats data"), el("p", { class: "muted small" }, `Every club and ball ${name} has used on record. In bag: what they hit at ${T.events.join(", ")} (each club's model from the latest event it was used at).`),
-      el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-tour-t" }, [el("thead", {}, el("tr", {}, ["Club", "Brand / model", "Seasons", "Rounds", "SG per round"].map((h, i) => el("th", { class: i >= 2 ? "num" : null }, h)))), el("tbody", {}, rows)]))]);
+      for (const b of T.balls) rows.push(rowOf(b, true)); }
+    /* (update 1100: no heading or explainer) */
+    mount(box, [el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-tour-t" }, [el("thead", {}, el("tr", {}, ["Club", "Brand / model", "Seasons", "Rounds", "SG per round"].map((h, i) => el("th", { class: i >= 2 ? "num" : null }, h)))), el("tbody", {}, rows)]))]);
     onData?.(T);
   }).catch((e) => { console.warn(e); box.hidden = true; onData?.(null); });
+  load();
   return box;
 }
 export async function render(main, { flash, previewClient, playerKey: givenKey = null, playerLabel = null, embedded = false, mine = false }) {
@@ -332,9 +364,15 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const add = canAdd ? el("button", { type: "button", class: "link club-edit-btn", title: "Add it to the list", "aria-label": `Add ${t.label} to the list` }, "+ Add") : null;
     add?.addEventListener("click", (e) => { e.stopPropagation(); if (addAll().length) { draw(); save(); } });
     const tr = el("tr", { class: `club-row witb-virt${inSet ? " in-set" : ""}`, ...(!canAdd ? {} : { tabindex: "0", role: "button", title: "From the stats data. Tap to put it in the bag." }) }, [
-      el("td", { class: "c-club" }, [el("strong", {}, t.label), t.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour now") : null, el("span", { class: "mobile-make" }, `${t.brand} ${t.model}`.trim()), dataNote(t.gear)]),
+      el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, [t.label, t.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null]), el("span", { class: "mobile-make" }, `${t.brand} ${t.model}`.trim()), dataNote(t.gear)]),
       el("td", { class: "c-make" }, `${t.brand} ${t.model}`.trim() || "\u2014"), ...tourCells(tAgg([t])), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, add)]);
-    if (canAdd) { const go = () => { const xs = addAll(); if (xs.length === 1) toggle(xs[0]); else if (xs.length) { inBag = [...new Set([...inBag, ...xs.map((x) => x.id)])].slice(0, MAX_CLUBS); draw(); save(); } }; tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }); }
+    const go = () => { const xs = addAll(); if (xs.length === 1) toggle(xs[0]); else if (xs.length) { inBag = [...new Set([...inBag, ...xs.map((x) => x.id)])].slice(0, MAX_CLUBS); draw(); save(); } };
+    /* (update 1100) a tap opens the club's pop-up; Put in Bag there adds it to the list and the bag */
+    const pop = () => clubPop({ kicker: viewing ? `${viewing}\u2019s bag` : "My bag", title: t.label, make: `${t.brand} ${t.model}`.trim(), inBag: false,
+      tiles: [["Tour seasons", t.seasons || "\u2014"], ["Tour rounds", String(t.rounds)], ["Tour SG / round", sgF(t.sg), t.sg == null ? "" : t.sg >= 0 ? "pos" : "neg"]], evs: mergeEvs(parts), evNote: "No tournaments on record.",
+      action: canAdd ? async (put) => { if (put) go(); } : null });
+    tr.setAttribute("tabindex", "0"); tr.setAttribute("role", "button");
+    tr.addEventListener("click", pop); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pop(); } });
     return tr; };
   const virtSets = (list) => { const by = new Map(); for (const t of list) { const k = nrm(`${t.brand} ${t.model}`); (by.get(k) || by.set(k, []).get(k)).push(t); }
     const out = []; for (const xs of by.values()) { if (xs.length < 2) { out.push(...xs); continue; } const a = tAgg(xs); out.push({ ...xs[0], label: `${xs[0].label}\u2013${xs.at(-1).label} set`, rounds: a.rounds, sg: a.sg, yrs: new Set(xs.flatMap((x) => [...(x.yrs || [])])), inBag: a.inBag, cat: null, members: xs }); }
@@ -354,8 +392,8 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const starEl = star ? el("span", { class: "club-star", title: `Best SG / Attempt of your ${c.cat === "Driver" || c.cat === "Putter" ? GROUP_NAMES[c.cat].toLowerCase() : clubLabel(c)}s`, "aria-label": "Best SG per attempt" }, "\u2605") : null;
     const make = clubMake(c);
     const tr = el("tr", { class: "club-row" + (on ? " in-bag" : "") + (inSet ? " in-set" : ""), tabindex: "0", role: "button", "aria-pressed": on ? "true" : "false",
-      title: readOnly ? "" : on ? "In your bag. Tap to take it out." : "Tap to put it in your bag." }, [
-      el("td", { class: "c-club" }, [el("strong", {}, clubLabel(c)), on ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null,
+      title: "Tap for this club\u2019s numbers" }, [
+      el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, [clubLabel(c), on ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null]),
         make ? el("span", { class: "mobile-make" }, [make, starEl ? " " : null, starEl ? starEl.cloneNode(true) : null]) : null, // brand / model under the name on phones
         c.note ? el("span", { class: "club-note" }, c.note) : null]),
       el("td", { class: "c-make" }, make ? [make, starEl ? " " : null, starEl, dataNote(tAgg(tourMatch(c))?.gear)] : el("span", { class: "muted" }, "\u2014")),
@@ -364,10 +402,18 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       sgCell(use.avg),
       el("td", { class: "actions" }, [edit, del]),
     ]);
-    tr.addEventListener("click", () => toggle(c));
-    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(c); } });
+    tr.addEventListener("click", () => ownPop(c, use));
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ownPop(c, use); } });
     return tr;
   }
+  /* (update 1100) a club of the list: its pop-up (your numbers, its tour numbers and tournaments), Put in Bag / Remove from Bag */
+  function ownPop(c, use) { const tm = tourMatch(c), a = tAgg(tm), on = inBag.includes(c.id);
+    clubPop({ kicker: viewing ? `${viewing}\u2019s bag` : "My bag", title: clubLabel(c), make: clubMake(c), inBag: on,
+      tiles: [["Own rounds", String(use?.used ?? 0)], ["Own SG / attempt", use?.avg == null ? "\u2014" : sgF(use.avg, 3), use?.avg == null ? "" : use.avg >= 0 ? "pos" : "neg"],
+        ...(a ? [["Tour seasons", a.seasons || "\u2014"], ["Tour rounds", String(a.rounds)], ["Tour SG / round", sgF(a.sg), a.sg == null ? "" : a.sg >= 0 ? "pos" : "neg"]] : [])],
+      extra: [c.shaft || c.flex || c.weight || c.yards ? el("p", { class: "muted small" }, [c.shaft ? `Shaft: ${shaftText ? shaftText(c) : c.shaft}` : "", c.yards ? `${c.shaft ? " \u00b7 " : ""}Stock ${c.yards} yds` : ""].join("")) : null, c.note ? el("p", { class: "muted small" }, c.note) : null].filter(Boolean),
+      evs: tm.length ? mergeEvs(tm) : null, evNote: "Not in the stats data's tournaments.",
+      action: readOnly ? null : async (put) => { if (put !== inBag.includes(c.id)) toggle(c); } }); }
   function draw() {
     const use = new Map(library.map((c) => [c.id, usage(c)]));
     // the star: per kind of club, the best SG / Attempt when at least two of them have one
@@ -436,7 +482,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       for (const [g, xs] of other) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "8", scope: "colgroup" }, [g, el("span", { class: "club-group-n" }, ` ${xs.length}`)]))); for (const t of xs.sort((a, b) => (b.sg ?? -99) - (a.sg ?? -99))) rows.push(virtRow(t)); }
       const balls = tourT?.balls || [];
       if (balls.length) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "8", scope: "colgroup" }, ["Balls", el("span", { class: "club-group-n" }, ` ${balls.length}`)])));
-        for (const b of balls) rows.push(el("tr", { class: "club-row witb-virt" }, [el("td", { class: "c-club" }, [el("strong", {}, "Ball"), b.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour now") : null, el("span", { class: "mobile-make" }, b.model)]),
+        for (const b of balls) rows.push(el("tr", { class: "club-row witb-virt" }, [el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, ["Ball", b.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null]), el("span", { class: "mobile-make" }, b.model)]),
           el("td", { class: "c-make" }, [b.model, dataNote(b.gear)]), el("td", { class: "num c-seas" }, b.seasons || "\u2014"), el("td", { class: "num c-trd" }, String(b.rounds)), el("td", { class: "num c-tsg" }, "\u2014"), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, null)])); } }
     mount(listBox, library.length || tourT?.career?.length || tourT?.balls?.length ? el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-merged" }, [
       el("thead", {}, el("tr", {}, [["Club", ""], ["Brand / model", "c-make"], ["Seasons", "num c-seas", "On tour"], ["Tour rds", "num c-trd", "Rounds on tour (stats data)"], ["Tour SG / rd", "num c-tsg", "Strokes gained per round on tour, in its part of the game (stats data)"], ["Own rds", "num c-rounds", "Rounds entered in Data Entry"], ["Own SG / att", "num c-sg", "Strokes gained per attempt in the rounds entered"], ["", ""]].map(([h, cls, t]) =>
@@ -470,7 +516,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const skipped = T.career.filter((c) => !c.cat || !c.type).length;
     flash(`${add.length} clubs added to the list from the stats data, ${bagNow.length} of them in the bag${skipped ? ` (${skipped} couldn\u2019t be matched to a club)` : ""}.`, "info");
     return true; };
-  const tourBox = tourCard(dataKey, dataName, (T) => { tourT = T; draw(); /* (update 842: into the one table) */ if (T && !readOnly) { const b = el("button", { type: "button", class: "btn ghost witb-fill" }, "Add the career to the list (and today\u2019s clubs to the bag)"); b.addEventListener("click", () => fillFrom(T, false)); tourBox.append(b); }
+  const tourBox = tourCard(dataKey, dataName, (T) => { tourT = T; draw(); /* (update 842: into the one table) */ if (T && !readOnly && !tourBox.querySelector(".witb-fill")) { const b = el("button", { type: "button", class: "btn ghost witb-fill" }, "Add the career to the list (and today\u2019s clubs to the bag)"); b.addEventListener("click", () => fillFrom(T, false)); tourBox.append(b); }
     if (T && !filled && loaded && !library.length) { filled = true; fillFrom(T, true); } });
 
   mount(main, [
@@ -479,7 +525,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       : el("header", { class: "page-head" }, [el("h1", {}, "What's in the bag"), picker, el("p", { class: "muted" }, ["Every club you've played. Tap one to put it in your bag or take it out. ", status])]),
     /* (update 842: the stats data's clubs are in All clubs now) */
     readOnly ? null : el("details", { class: "panel bag-panel witb-add" }, [el("summary", {}, el("h3", {}, "Add a club")), addForm, setToggle]), /* (update 849: folded away until opened) */
-    el("section", { class: `panel bag-panel${readOnly ? " witb-readonly" : ""}` }, [el("div", { class: "witb-allhead" }, [el("h3", {}, "All clubs"), editBtn]), el("p", { class: "muted small" }, "Every club on record: the list, and every club and ball in the stats data (marked On tour now when it's in their latest events). Tour numbers come from the stats data; own numbers from the rounds entered."), listBox]),
+    el("section", { class: `panel bag-panel${readOnly ? " witb-readonly" : ""}` }, [el("div", { class: "witb-allhead" }, [editBtn]), /* (update 1100: no heading or explainer, as the tour bag) */ listBox]),
     el("section", { class: "panel bag-panel your-bag" }, [bagTitle, bagBox]),
   ]);
   draw();

@@ -36,8 +36,17 @@ export async function fill(box, kind, me, { st }) {
     const inner = el("div", {}); mount(body, inner);
     try {
       if (sub === "week") await (await import("./views/practiceWeek.js")).render(inner, { previewClient: pv, key: me.key, label: name });
-      else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: pv, flash });
-      else { const st0 = window.__authState || {}; if (st0.isAdmin && !pv) await (await import("./views/adminGoals.js")).render(inner, { flash }); else await (await import("./views/goals.js")).render(inner, { previewClient: pv, flash }); }
+      else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: pv, flash, player: { key: me.key, label: name } });
+      else { /* (update 1100) pills: the header player's goals | My Goals; no picker, no header block */
+        const st0 = window.__authState || {}, G = await import("./views/goals.js"), D = await import("./views/dataEntry.js");
+        const myKey = D.myEntryKey(st0), both = !pv && (st0.isAdmin || st0.isTeam) && myKey && me.key !== myKey;
+        if (!both && (pv || !myKey || !st0.isAdmin)) { const ownKey = pv ? pv.key : myKey; if (ownKey) { G.goalsPanel(inner, { playerKey: ownKey, label: pv?.label || "My", flash, own: !pv, embedded: true }); return; } }
+        const gp = el("div", { class: "ip-pills st-pg-pills st-pg-sub", role: "group", "aria-label": "Whose goals" }), gb = el("div", {});
+        let panel = null;
+        const showG = (mine) => { st.pgGoalsMine = mine; panel?.destroy?.();
+          mount(gp, [[false, `${name}\u2019s Goals`], [true, "My Goals"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${v === mine ? " on" : ""}`, "aria-pressed": String(v === mine) }, l); b.addEventListener("click", () => { if (v !== mine) showG(v); }); return b; }));
+          panel = G.goalsPanel(gb, mine ? { playerKey: myKey, label: "My", flash, own: true, embedded: true } : { playerKey: me.key, label: name, flash, embedded: true }); };
+        mount(inner, both ? [gp, gb] : gb); showG(both ? !!st.pgGoalsMine : true); }
     } catch (e) { console.error(e); const why = String(e?.message || e || "unknown").slice(0, 160); import("./perf.js").then((p) => p.bootLog(`practice ${sub} failed: ${why}`)).catch(() => {}); // (update 962: why, and Try again)
       const again = el("button", { type: "button", class: "btn small" }, "Try again"); again.addEventListener("click", () => (/dynamically imported module|module script failed|Load failed|Failed to fetch|NetworkError/i.test(why) ? location.reload() : show(sub)));
       mount(inner, el("div", { class: "center" }, [el("p", { class: "muted" }, "Couldn\u2019t open this just now."), again, el("p", { class: "muted small" }, `(${why})`)])); }

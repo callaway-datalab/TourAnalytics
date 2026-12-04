@@ -197,11 +197,11 @@ export function statSelect(S) {
 }
 // (update 679) "All" after the tours when there are two or more real ones (not Practice): every tour together
 const withAll = (S) => { const real = S.tourCounts.filter(([t]) => t && !/^practice$/i.test(String(t).trim())); return real.length > 1 && !S.opts?.entered ? [...S.tourCounts, ["__all", 0]] : S.tourCounts; };
-export function tourButtons(S) {
+export function tourButtons(S, seg = false) { /* (update 1100) seg: the segmented style of Equipment's filters (the Rankings leaderboard) */
   if (!S.tourCounts.length || (S.tourCounts.length === 1 && S.tourCounts[0][0] === "")) return null;
-  return el("div", { class: "tour-chips", role: "radiogroup", "aria-label": "Tour" }, withAll(S).map(([t, n]) => {
+  return el("div", { class: seg ? "seg small eq-seg eq-tours hb-tours" : "tour-chips", role: "radiogroup", "aria-label": "Tour" }, withAll(S).map(([t, n]) => {
     const on = S.st.tour[0] === t;
-    const b = el("button", { type: "button", role: "radio", "aria-checked": on ? "true" : "false", class: `tour-chip${on ? " on" : ""}` },
+    const b = el("button", { type: "button", role: "radio", "aria-checked": on ? "true" : "false", class: `${seg ? "seg-btn" : "tour-chip"}${on ? " on" : ""}` },
       S.tourName(t));
     b.addEventListener("click", () => { if (!on) { S.st.tour = [t]; S.draw(); } });
     return b;

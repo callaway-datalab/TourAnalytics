@@ -52,14 +52,21 @@ export async function tourBag(key, name) {
   // seasons, rounds and strokes gained per round; the ones in the bag now (above) marked, and every ball
   const nowKey = new Set(clubs.map((c) => `${c.label}|${c.brand} ${c.model}`.trim()));
   const car = new Map();
-  for (const r of rounds) { const seen = new Map(); for (const s of r.shots || []) { const lbl = s.club || null; if (!lbl) continue; const gi = s.gear ? gearInfo(s.gear) : {}, kind = s.gear ? String(s.gear).split("|")[0] : null, k = `${lbl}|${`${gi.brand || ""} ${gi.model || ""}`.trim()}`;
-      if (!car.has(k)) { const w = witbClub(lbl, kind); car.set(k, { label: lbl, cat: w?.cat || null, type: w?.type || null, kind: kind || null, gear: s.gear || null, brand: gi.brand || "", model: gi.model || "", rounds: 0, sg: 0, yrs: new Set() }); } // (update 842: gear, the data's own value, for spelling fixes) // (update 831: kind: the data's own kind, e.g. Non-Driver)
-      seen.set(k, (seen.get(k) || 0) + (s.sg || 0)); }
-    for (const [k, v] of seen) { const o = car.get(k); o.rounds++; o.sg += v; o.yrs.add(PI.yrOf(r)); } }
+  for (const r of rounds) { const seen = new Map(), shotsN = new Map(); for (const s of r.shots || []) { const lbl = s.club || null; if (!lbl) continue; const gi = s.gear ? gearInfo(s.gear) : {}, kind = s.gear ? String(s.gear).split("|")[0] : null, k = `${lbl}|${`${gi.brand || ""} ${gi.model || ""}`.trim()}`;
+      if (!car.has(k)) { const w = witbClub(lbl, kind); car.set(k, { label: lbl, cat: w?.cat || null, type: w?.type || null, kind: kind || null, gear: s.gear || null, brand: gi.brand || "", model: gi.model || "", rounds: 0, sg: 0, yrs: new Set(), evs: new Map() }); } // (update 842: gear, the data's own value, for spelling fixes) // (update 831: kind: the data's own kind, e.g. Non-Driver)
+      seen.set(k, (seen.get(k) || 0) + (s.sg || 0)); shotsN.set(k, (shotsN.get(k) || 0) + 1); }
+    for (const [k, v] of seen) { const o = car.get(k); o.rounds++; o.sg += v; o.shots = (o.shots || 0) + (shotsN.get(k) || 0); o.yrs.add(PI.yrOf(r));
+      /* (update 1100) each tournament it was used at, for the club's pop-up */ const ek = `${PI.yrOf(r)}|${r.event || ""}`, e = o.evs.get(ek) || o.evs.set(ek, { event: PI.evName(r.event || ""), year: PI.yrOf(r), date: String(r.date || ""), rounds: 0, sg: 0, shots: 0 }).get(ek);
+      e.rounds++; e.sg += v; e.shots += shotsN.get(k) || 0; if (String(r.date || "") > e.date) e.date = String(r.date || ""); } }
   const career = [...car.values()].map((o) => { const y = [...o.yrs].sort(); return { ...o, sg: o.rounds ? o.sg / o.rounds : null, seasons: y.length > 1 ? `${y[0]}-${String(y.at(-1)).slice(2)}` : y[0] || "", last: y.at(-1) || "", inBag: nowKey.has(`${o.label}|${`${o.brand} ${o.model}`.trim()}`) }; });
   const lblOf = (c) => (c.type && c.cat ? (c.cat === "Driver" ? (c.type === "Driver" ? "Driver" : `Driver ${c.type}`) : c.cat === "Wedge" ? (c.type === "Wedge" ? "Wedge" : `${c.type} wedge`) : c.type) : c.label);
   career.sort((a, b) => clubRank(lblOf(a)) - clubRank(lblOf(b)) || (b.inBag - a.inBag) || String(b.last).localeCompare(String(a.last)) || b.rounds - a.rounds);
-  const balls = new Map(); for (const r of rounds) { const s0 = new Set(); for (const s of r.shots || []) if (s.ball) s0.add(s.ball); for (const b of s0) { const o = balls.get(b) || balls.set(b, { model: b, rounds: 0, yrs: new Set() }).get(b); o.rounds++; o.yrs.add(PI.yrOf(r)); } }
-  const ballList = [...balls.values()].map((o) => { const y = [...o.yrs].sort(); return { model: o.model, gear: `Ball|${o.model}`, rounds: o.rounds, seasons: y.length > 1 ? `${y[0]}-${String(y.at(-1)).slice(2)}` : y[0] || "", inBag: o.model === ball }; }).sort((a, b) => b.inBag - a.inBag || b.rounds - a.rounds);
+  const balls = new Map(); for (const r of rounds) { const s0 = new Set(); for (const s of r.shots || []) if (s.ball) s0.add(s.ball); for (const b of s0) { const o = balls.get(b) || balls.set(b, { model: b, rounds: 0, yrs: new Set(), evs: new Map() }).get(b); o.rounds++; o.yrs.add(PI.yrOf(r)); const ek = `${PI.yrOf(r)}|${r.event || ""}`, e = o.evs.get(ek) || o.evs.set(ek, { event: PI.evName(r.event || ""), year: PI.yrOf(r), date: String(r.date || ""), rounds: 0, sg: null, shots: 0 }).get(ek); e.rounds++; if (String(r.date || "") > e.date) e.date = String(r.date || ""); } }
+  const ballList = [...balls.values()].map((o) => { const y = [...o.yrs].sort(); return { model: o.model, gear: `Ball|${o.model}`, evs: o.evs, rounds: o.rounds, seasons: y.length > 1 ? `${y[0]}-${String(y.at(-1)).slice(2)}` : y[0] || "", inBag: o.model === ball }; }).sort((a, b) => b.inBag - a.inBag || b.rounds - a.rounds);
+  /* (update 1100) the admin's own call on what's in the bag (What's in the Bag › a club › Put in Bag / Remove from Bag), slot by
+     slot (the data's club name, "Ball" for the ball): that model in, every other of that slot out; "" none in */
+  const ov = await import("./productEdits.js").then((m) => m.bagOf(key)).catch(() => ({})), mk = (c) => `${c.brand} ${c.model}`.trim();
+  for (const c of career) { c.dataInBag = c.inBag; if (Object.prototype.hasOwnProperty.call(ov, c.label)) c.inBag = !!ov[c.label] && ov[c.label] === mk(c); }
+  for (const b of ballList) { b.dataInBag = b.inBag; if (Object.prototype.hasOwnProperty.call(ov, "Ball")) b.inBag = !!ov.Ball && ov.Ball === b.model; }
   return { year, tour, events: recent.map((e) => `${PI.evName(e.event)} ${e.year}`), clubs, ball, career, balls: ballList };
 }

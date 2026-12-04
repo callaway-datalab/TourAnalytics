@@ -96,12 +96,14 @@ export function equipTab(box, me = null) {
     if (D?.kinds) { seen = KINDS.filter(([k]) => D.kinds.has(k)).map(([k]) => k); try { localStorage.setItem("ta.equip.kinds", JSON.stringify(seen)); } catch { /* */ } }
     const kinds = Array.isArray(seen) ? KINDS.filter(([k]) => seen.includes(k)) : [];
     if (D?.kinds && !D.kinds.has(ST.kind)) ST.kind = kinds[0]?.[0] || "Driver";
-    const tourPills = D?.tours?.length > 1 ? el("div", { class: "ip-pills eq-tours" }, [...(phone() ? [] : [["all", "All tours"]]), ...D.tours.map((t) => [t, t])].map(([v, t]) => { const on = (D.tour ?? "all") === v; const b = el("button", { type: "button", class: `eq-pill${on ? " on" : ""}`, "aria-pressed": String(on) }, t); b.addEventListener("click", () => { if (on) return; ST.tour = v; save(); load(); }); return b; })) : null;
+    /* (update 1100) the tours: at the top, the same segmented style as the other filters */
+    const tourPills = D?.tours?.length > 1 ? seg([...(phone() ? [] : [["all", "All tours"]]), ...D.tours.map((t) => [t, t])], D.tour ?? "all", (v) => { ST.tour = v; save(); load(); }, "Tour", "eq-tours") : null;
     mount(head, [
       el("div", { class: "eq-top" }, [el("p", { class: "fx-eyebrow" }, "Equipment"), el("h2", { class: "eq-title" }, PAGES.find(([k]) => k === ST.page)[1])]),
+      tourPills,
       seg(PAGES, ST.page, (k) => { ST.page = k; save(); drawHead(); draw(); }, "Page", "eq-pages"),
       kinds.length ? el("div", { class: "eq-kinds-wrap" }, seg(kinds, ST.kind, (k) => { ST.kind = k; ST.model = null; save(); drawHead(); draw(); }, "Product type", "eq-kinds")) : el("div", { class: "eq-kinds-ph", "aria-hidden": "true" }),
-      tourPills, fbox]);
+      fbox]);
   };
   const fbox = el("div", { class: "eq-filters eq-topf" });
   const load = async () => { mount(body, el("p", { class: "muted ta-loading" }, "Reading every player’s equipment…")); D = await loadData(ST.tour); if (!root.isConnected) return; drawHead(); draw(); };

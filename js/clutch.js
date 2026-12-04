@@ -39,7 +39,7 @@ export function clutchFrom(events) {
     const wk = R.slice(-2), run = new Map(made.map((pid) => [pid, R.slice(0, -2).reduce((a, r) => a + tot(r, pid), 0)]));
     const W = new Map(made.map((pid) => [pid, { n: 0, g: 0, by: {}, first: null, f9: false }])), slip = new Map();
     const look = (h) => { const xs = [...run].sort((a, b) => a[1] - b[1]);
-      if (winner && xs.length >= 2 && xs[0][1] !== xs[1][1] && xs[0][0] !== winner) { const m = xs[1][1] - xs[0][1], o = slip.get(xs[0][0]); if (!o || m > o.margin) slip.set(xs[0][0], { margin: m, hole: h + 1 }); } };
+      if (winner && xs.length >= 2 && xs[0][1] !== xs[1][1] && xs[0][0] !== winner) { const m = xs[1][1] - xs[0][1], o = slip.get(xs[0][0]); if (!o || m > o.margin) slip.set(xs[0][0], { margin: m, hole: h + 1, last: Math.max(h + 1, o?.last ?? 0), start: o?.start ?? (h < 0 ? m : null) }); else { o.last = Math.max(o.last ?? 0, h + 1); } } }; /* (update 1100) last: the last hole after which he led alone (0: only going in), so where the lead went; start: his lead going in */
     for (const r of wk) {
       const S = C.rounds[r], hAvg = par.map((_, h) => mean(made.map((pid) => S[pid][h])));
       if (r === fr) look(-1);

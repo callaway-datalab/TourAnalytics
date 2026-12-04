@@ -493,7 +493,17 @@ async function renderNew(main, flash, viewing = null) {
       });
       const no = sure ? el("button", { type: "button", class: "link small" }, "Cancel") : null;
       no?.addEventListener("click", () => { asking = null; drawSaved(); });
-      return el("li", {}, [el("div", { class: "rd-saved-what" }, [el("strong", {}, c.name), el("span", { class: "muted small" }, [c.location, `${c.holes || 18} holes`, tees.length ? `${tees.length} set${tees.length === 1 ? "" : "s"} of tees` : null].filter(Boolean).join(" \u00b7 "))]), el("div", { class: "rd-saved-act" }, [no, del])]);
+      /* (update 1100) tap a saved card: it fills the course, location, tees and the whole scorecard */
+      const what = el("button", { type: "button", class: "rd-saved-what", title: `Fill this round from ${c.name}` }, [el("strong", {}, c.name), el("span", { class: "muted small" }, [c.location, `${c.holes || 18} holes`, tees.length ? `${tees.length} set${tees.length === 1 ? "" : "s"} of tees` : null].filter(Boolean).join(" \u00b7 "))]);
+      what.addEventListener("click", () => {
+        const f = fromCards.find((x) => x.saved.id === c.id); if (!f) return;
+        course.value = f.name; locationIn.value = f.location || ""; teesIn.value = "";
+        pickCourse(f);
+        savedOpen = false; asking = null; drawSaved();
+        flash(`Filled from your saved scorecard for ${f.name}.`, "success");
+        course.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      });
+      return el("li", {}, [what, el("div", { class: "rd-saved-act" }, [no, del])]);
     })) : null;
     mount(savedBox, [toggle, list]);
   };

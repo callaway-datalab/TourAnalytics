@@ -62,7 +62,7 @@ const targetText = (t) => (t ? goalText({ kind: t.kind, goal: t.goal, reps: t.re
 const itemTarget = (it, drills = []) => { if (it.target) return it.target; const d = String(it.key || "").startsWith("d:") ? drills.find((x) => `d:${x.id}` === it.key) : null;
   return d && d.goal != null ? { kind: d.kind, goal: d.goal, reps: d.reps, unit: d.unit, higher: !!d.higher, cat: d.cat, src: goalSource(d) || "" } : null; };
 
-export async function render(main, { flash = () => {}, previewClient = null } = {}) {
+export async function render(main, { flash = () => {}, previewClient = null, player = null } = {}) { /* (update 1100) player: Stats' header player, for the pills */
   const state = getState(), team = effectiveTeam(state);
   const canCoach = () => !!state.isAdmin || !!window.__taCoach;
   const wrap = el("div", { class: "ps" });
@@ -70,6 +70,10 @@ export async function render(main, { flash = () => {}, previewClient = null } = 
   const self = { owner: planOwner(state), key: state.profile?.clientKey || null, label: state.profile?.name || "Me", mine: true };
   let subject = previewClient?.key && !previewClient.self ? { owner: previewClient.key, key: previewClient.key, label: previewClient.label || "Player", mine: false } : self;
   const coachPlayers = !previewClient && (state.isTeam || state.isAdmin) ? (state.isAdmin && !team.preview ? null : [...teamLabels(team.teamAccess || {})].map(([k, l]) => [k, plainName(l)])) : [];
+  /* (update 1100) in Stats: pills for the header player's practice and mine, in place of the picker and "‹ My practice" */
+  const pillsOn = !!(player?.key && !previewClient && player.key !== self.key && (coachPlayers === null || coachPlayers.some(([k]) => k === player.key)));
+  if (pillsOn) subject = { owner: player.key, key: player.key, label: player.label || "Player", mine: false };
+  const whosePills = () => (pillsOn ? el("div", { class: "ip-pills st-pg-pills st-pg-sub", role: "group", "aria-label": "Whose practice" }, [[false, `${player.label}\u2019s Practice`], [true, "My Practice"]].map(([v, l]) => { const on = v === !!subject.mine; const b = el("button", { type: "button", class: `ip-pill${on ? " on" : ""}`, "aria-pressed": String(on) }, l); b.addEventListener("click", () => { if (!on) open(v ? self : { owner: player.key, key: player.key, label: player.label || "Player", mine: false }); }); return b; })) : null);
   let sessions = [], drills = [], log = [], alive = true, openId = null, tick = null, tab = /[?&]tab=lm\b/.test(location.hash) ? "lm" : "sessions"; // (update 700: Launch Monitor)
   window.addEventListener("hashchange", () => { alive = false; clearInterval(tick); }, { once: true });
   async function load() {
@@ -283,9 +287,9 @@ export async function render(main, { flash = () => {}, previewClient = null } = 
     // (update 700) two tabs: the practice sessions, and Launch Monitor (TrackMan / GCQuad)
     const tabs = el("div", { class: "ps-seg ps-tabs", role: "tablist" }, [["sessions", "Practice Sessions"], ["lm", "Launch Monitor"]].map(([k, l]) => { const b = el("button", { type: "button", role: "tab", "aria-selected": String(tab === k), class: tab === k ? "on" : "" }, l); b.addEventListener("click", () => { if (tab === k) return; tab = k; draw(); }); return b; }));
     if (tab === "lm") {
-      const back = !subject.mine && (coachPlayers?.length || coachPlayers === null) ? (() => { const b = el("button", { type: "button", class: "link" }, "‹ My practice"); b.addEventListener("click", () => open(self)); return b; })() : null;
+      const back = !pillsOn && !subject.mine && (coachPlayers?.length || coachPlayers === null) ? (() => { const b = el("button", { type: "button", class: "link" }, "‹ My practice"); b.addEventListener("click", () => open(self)); return b; })() : null;
       const lmBox = el("div", { class: "lm" });
-      mount(wrap, [subject.mine ? coachEl : null, back, el("header", { class: "ps-head" }, [el("h1", {}, subject.mine ? "My Practice" : `${subject.label}’s Practice`), el("p", { class: "muted" }, "Launch monitor sessions: TrackMan and GCQuad.")]), tabs, lmBox]);
+      mount(wrap, [pillsOn ? whosePills() : subject.mine ? coachEl : null, back, el("header", { class: "ps-head" }, [pillsOn ? null : el("h1", {}, subject.mine ? "My Practice" : `${subject.label}’s Practice`), el("p", { class: "muted" }, "Launch monitor sessions: TrackMan and GCQuad.")]), tabs, lmBox]);
       import("./practiceLM.js").then((m) => m.renderLM(lmBox, { owner: subject.owner, canWrite: creator(), flash, who: subject.mine ? "" : subject.label })).catch((err) => { console.error(err); mount(lmBox, el("p", { class: "muted" }, "Couldn’t open Launch Monitor.")); });
       return;
     }
@@ -298,11 +302,11 @@ export async function render(main, { flash = () => {}, previewClient = null } = 
     const maxA = Math.max(1, ...[...byArea.values()].map((v) => v.m)), order = [...byArea].sort((a, b) => b[1].m - a[1].m);
     const group = (st) => sessions.filter((s) => stateOf(s) === st).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const sec = (title, list, empty) => [el("p", { class: "ps-t" }, `${title} · ${list.length}`), ...(list.length ? list.map(card) : [el("p", { class: "muted small" }, empty)])];
-    const back = !subject.mine && (coachPlayers?.length || coachPlayers === null) ? (() => { const b = el("button", { type: "button", class: "link" }, "‹ My practice"); b.addEventListener("click", () => open(self)); return b; })() : null;
+    const back = !pillsOn && !subject.mine && (coachPlayers?.length || coachPlayers === null) ? (() => { const b = el("button", { type: "button", class: "link" }, "‹ My practice"); b.addEventListener("click", () => open(self)); return b; })() : null;
     const create = creator() ? (() => { const b = el("button", { type: "button", class: "btn ps-big" }, subject.mine ? "＋ Create Practice Session" : `＋ Create a session for ${subject.label}`); b.addEventListener("click", createSheet); return b; })() : null;
     mount(wrap, [
-      subject.mine ? coachEl : null, back,
-      el("header", { class: "ps-head" }, [el("h1", {}, subject.mine ? "My Practice" : `${subject.label}’s Practice`), el("p", { class: "muted" }, ["Honor system: check off what you’ve done. ", el("a", { class: "ps-week-link", href: `#/practice-week${subject.key ? `?player=${encodeURIComponent(subject.key)}` : ""}` }, "Plan the week from the data →")])]), // (update 815)
+      pillsOn ? whosePills() : subject.mine ? coachEl : null, back,
+      el("header", { class: "ps-head" }, [pillsOn ? null : el("h1", {}, subject.mine ? "My Practice" : `${subject.label}’s Practice`), el("p", { class: "muted" }, ["Honor system: check off what you’ve done. ", el("a", { class: "ps-week-link", href: `#/practice-week${subject.key ? `?player=${encodeURIComponent(subject.key)}` : ""}` }, "Plan the week from the data →")])]), // (update 815)
       tabs,
       el("div", { class: "ps-tiles" }, [
         el("div", { class: "ps-tile" }, [el("b", {}, String(wk.days)), el("span", {}, `day${wk.days === 1 ? "" : "s"} practiced this week`)]),
@@ -319,6 +323,6 @@ export async function render(main, { flash = () => {}, previewClient = null } = 
     ]);
   }
   await load();
-  coachEl = await coachBox().catch((err) => { console.error(err); return null; });
+  coachEl = pillsOn ? null : await coachBox().catch((err) => { console.error(err); return null; });
   draw();
 }

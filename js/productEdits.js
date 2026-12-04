@@ -5,12 +5,12 @@ import { getState } from "./auth.js";
 import { setProductEdits, productEditsOf } from "./sg.js";
 
 const fsP = () => Promise.all([import("https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js"), import("./firebase-init.js")]).then(([f, i]) => ({ ...f, db: i.db }));
-let ready = null, all = new Map(), notes = new Map(); // (update 842) notes: playerKey → { productKey: text }
+let ready = null, all = new Map(), notes = new Map(), bags = new Map(); /* (update 1100) bags: playerKey → { club label: "brand model" in the bag ("" none) } */ // (update 842) notes: playerKey → { productKey: text }
 /** The edits, loaded (once; a page waits for this before reading any data, at most a few seconds). */
 export function editsReady() {
   if (!getState().user) return Promise.resolve();
   return (ready ||= (async () => {
-    try { const { getDocs, collection, db } = await fsP(); const s = await getDocs(collection(db, "productEdits")); all = new Map(s.docs.map((d) => [d.id, d.data().edits || []])); notes = new Map(s.docs.map((d) => [d.id, d.data().notes || {}])); setProductEdits(all); }
+    try { const { getDocs, collection, db } = await fsP(); const s = await getDocs(collection(db, "productEdits")); all = new Map(s.docs.map((d) => [d.id, d.data().edits || []])); notes = new Map(s.docs.map((d) => [d.id, d.data().notes || {}])); bags = new Map(s.docs.map((d) => [d.id, d.data().bag || {}])); setProductEdits(all); }
     catch (err) { console.warn("Product edits couldn't be loaded", err); ready = null; }
   })());
 }
@@ -62,9 +62,21 @@ export async function saveWitbEdits(playerKey, { renames = [], noteChanges = {} 
   let edits = cur.edits || productEditsOf(playerKey);
   for (const r of renames) { edits = [...edits.filter((x) => !(x.type === "rename" && x.from === r.from)), { id: `pe${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, type: "rename", from: r.from, to: r.to, pk: r.kind || null, at, by }]; }
   const nt = { ...(cur.notes || notesOf(playerKey)) }; for (const [k, v] of Object.entries(noteChanges)) { if (String(v || "").trim()) nt[k] = String(v).trim().slice(0, 500); else delete nt[k]; }
-  await setDoc(ref, { edits: JSON.parse(JSON.stringify(edits)), notes: nt });
+  await setDoc(ref, { edits: JSON.parse(JSON.stringify(edits)), notes: nt }, { merge: true }); /* (update 1100: merge, so the bag stays) */
   all.set(playerKey, edits); notes.set(playerKey, nt); setProductEdits(all);
   const lines = [...renames.map((r) => `${r.kind || nameOfVal(r.from).split(" ")[0]}: "${nameOfVal(r.from)}" → "${nameOfVal(r.to)}" (every event)`),
     ...Object.entries(noteChanges).map(([k, v]) => `Note on ${nameOfVal(k) || k}: ${String(v || "").trim() ? `"${String(v).trim()}"` : "(removed)"}`)];
   await alertAdmin(`${who()} edited ${playerName || playerKey}'s equipment names on What's in the Bag:\n${lines.join("\n")}${renames.length ? "\nPlease hard-code the spelling fixes in the data." : ""}`);
+}
+
+/* (update 1100) What's in the Bag: the admin sets what's in a tour player's bag by hand (the stats data's guess put right).
+   productEdits/{playerKey}.bag: { "Driver": "Callaway Paradym TD", "Ball": "Chrome Tour", "7 Iron": "" ("": none in the bag) } */
+export const bagOf = (playerKey) => bags.get(playerKey) || {};
+export async function setBagSlots(playerKey, slots) {
+  const { doc, getDoc, setDoc, db } = await fsP(), ref = doc(db, "productEdits", playerKey);
+  const snap = await getDoc(ref).catch(() => null), cur = { ...((snap?.exists() ? snap.data().bag : null) || bagOf(playerKey)) };
+  for (const [k, v] of Object.entries(slots)) cur[k] = v == null ? "" : String(v);
+  await setDoc(ref, { bag: cur }, { merge: true });
+  bags.set(playerKey, cur);
+  return cur;
 }

@@ -86,7 +86,7 @@ function dial({ lo, hi, value, now, size = 168, onChange, label }) {
   return { node: wrap, set: (nv) => set(nv, false) };
 }
 
-export function goalsPanel(container, { playerKey, label, flash = () => {}, own = false }) {
+export function goalsPanel(container, { playerKey, label, flash = () => {}, own = false, embedded = false }) { /* (update 1100) embedded: Stats' pills pick whose goals; no header, "+ Goals" at the bottom */
   const state = getState();
   let sgRounds = [], basicRounds = [], chEditing = null, meData = null;
   // "now" and the goal follow the deadline: a 5-round deadline means 5-round averages (10 for a date)
@@ -145,7 +145,7 @@ export function goalsPanel(container, { playerKey, label, flash = () => {}, own 
       const reached = s.now >= g.value, span = g.value - g.start;
       return { reached, pct: reached ? 1 : span > 0 ? Math.max(0, (s.now - g.start) / span) : 0, toGo: g.value - s.now };
     };
-    const addCh = el("button", { type: "button", class: "gx-btn gx-btn-sm" }, "\uFF0B Goal");
+    const addCh = el("button", { type: "button", class: `gx-btn ${embedded ? "gx-add-foot" : "gx-btn-sm"}` }, embedded ? "\uFF0B Goals" : "\uFF0B Goal");
     addCh.addEventListener("click", () => { chEditing = { id: null, stat: "fwy", target: 70, measure: "round", when: "next", n: 3, date: "" }; draw(); });
     let colorAt = 0;
     // A goal set: just its goals (each with its deadline), Edit and Delete. "Now" is the average over the
@@ -232,8 +232,8 @@ export function goalsPanel(container, { playerKey, label, flash = () => {}, own 
     };
     const activeChs = chs.filter((x) => x.st.status === "progress" || x.st.status === "waiting")
       .sort((a, b) => String(b.ch.start).localeCompare(String(a.ch.start)));
-    mount(container, el("div", { class: "gx" }, [
-      el("header", { class: "gx-head gx-hero" }, [
+    mount(container, el("div", { class: `gx${embedded ? " gx-embed" : ""}` }, [
+      embedded ? null : el("header", { class: "gx-head gx-hero" }, [
         el("div", {}, [el("p", { class: "gx-eyebrow" }, "Goals"), el("h1", { class: "gx-title" }, whose === "My" ? "My goals" : label), el("p", { class: "gx-sub" }, `${source} \u00b7 tap a goal for its rounds`)]),
         el("div", { class: "gx-head-actions" }, [addCh]),
       ]),
@@ -241,6 +241,7 @@ export function goalsPanel(container, { playerKey, label, flash = () => {}, own 
       el("div", { class: "gx-section-head" }, [el("h2", {}, "Active Goals"), el("span", {}, "Targets for a round, a week or a date")]),
       activeChs.length ? el("div", { class: "gx-chs" }, activeChs.map(chCard))
         : el("p", { class: "gx-empty" }, chs.length ? "No active goals. Finished ones are under Achieved and Missed above." : "No goals yet. Try \u201cHit 70% fairways in my next round\u201d."),
+      embedded ? addCh : null,
       el("p", { class: "gx-foot" }, "Strokes gained per round. Rings fill from where each goal started to the goal."),
     ]));
   }
