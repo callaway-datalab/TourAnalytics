@@ -2049,3 +2049,21 @@ html[data-theme="light"] .cs-site .cs-gh { color: #805e2a; }
   .pal { padding-top: calc(var(--sat, 0px) + var(--sat-gap, 0px) + 8px); }
   .pal-card { max-height: calc(var(--pal-h, 100dvh) - var(--sat, 0px) - var(--sat-gap, 0px) - 16px); }
 }
+
+/* (1077) Course Insights' comparison charts as Home draws them: the two bars stacked in each part of the game, the numbers
+   stacked beside them, the difference against the top 10 in a pill */
+.cs-site .cs-stk { margin-top: 10px; }
+.cs-site .cs-sh, .cs-site .cs-sr { display: grid; grid-template-columns: minmax(84px, 34%) 1fr 52px 58px; gap: 8px; align-items: center; }
+.cs-site .cs-sh .d { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; text-align: center; }
+.cs-site .cs-sr { font-size: 0.86rem; padding: 6px 0; }
+.cs-site .cs-sbs, .cs-site .cs-svs { display: grid; gap: 4px; }
+.cs-site .cs-sbar { position: relative; height: 10px; }
+.cs-site .cs-sbar::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); opacity: 0.7; }
+.cs-site .cs-sbar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; } .cs-site .cs-sbar i.a { background: #e0b85a; } .cs-site .cs-sbar i.b { background: #5b8def; }
+.cs-site .cs-svs em { font-style: normal; text-align: right; font-weight: 700; font-size: 0.78rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.cs-site .cs-svs em.pos { color: #30d158; } .cs-site .cs-svs em.neg { color: #ff6961; }
+.cs-site .cs-dp { display: inline-block; text-align: center; border-radius: 6px; padding: 3px 4px; font-weight: 700; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.cs-site .cs-snote { font-size: 0.75rem !important; color: var(--muted) !important; margin: 6px 0 4px !important; }
+.cs-site .cs-stk .cs-lg i.a { background: #e0b85a; }
+html[data-theme="light"] .cs-site .cs-svs em.pos { color: #1e8a4c; } html[data-theme="light"] .cs-site .cs-svs em.neg { color: #c8372d; }
+@media (max-width: 520px) { .cs-site .cs-sh, .cs-site .cs-sr { grid-template-columns: minmax(74px, 32%) 1fr 46px 52px; gap: 6px; } .cs-site .cs-sr { font-size: 0.8rem; } }
