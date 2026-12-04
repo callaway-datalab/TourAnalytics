@@ -30,7 +30,9 @@ export function watchReloads() {
   const prev = read(LS_ALIVE, null);
   if (prev && !prev.clean) {
     const list = read(LS_RELOADS, []);
-    list.push({ at: Date.now(), last: prev.route || "", since: prev.at });
+    /* (update 1076) the last thing the closed visit was doing (its start-up log's last step), so a reload says what was running */
+    let step = null; try { const bl = read(LS_BOOT, []).filter((b) => b.id !== bootId), lb = bl.at(-1), st0 = lb?.steps?.at(-1); if (st0) step = `${st0[1]} (${Math.round(st0[0] / 1000)} s in)`; } catch { /* */ }
+    list.push({ at: Date.now(), last: prev.route || "", since: prev.at, ...(step ? { step } : {}) });
     write(LS_RELOADS, list.slice(-20));
   }
   const alive = () => write(LS_ALIVE, { at: Date.now(), clean: false, route: location.hash || "#/" });
@@ -82,7 +84,7 @@ async function update() {
     <p><b>On screen</b> ${n(s.charts)} charts · ${n(s.nodes)} page elements</p>
     <p><b>First load</b> ${boot.ms != null ? `${(boot.ms / 1000).toFixed(1)} s` : "—"} · <b>Page opens</b> ${avg != null ? `${avg} ms average` : "—"}</p>
     <ul class="perf-list">${recent.map((t) => `<li>${t.route.replace(/^#?\//, "") || "home"} · ${t.ms} ms</li>`).join("") || "<li>No page changes yet</li>"}</ul>
-    <p><b>Unexpected reloads</b> ${reloads.length}${reloads.length ? ` (last ${when(reloads.at(-1).at)}, on ${reloads.at(-1).last.replace(/^#\//, "") || "home"})` : ""}</p>
+    <p><b>Unexpected reloads</b> ${reloads.length}${reloads.length ? ` (last ${when(reloads.at(-1).at)}, on ${reloads.at(-1).last.replace(/^#\//, "") || "home"}${reloads.at(-1).step ? `, doing: ${reloads.at(-1).step.replace(/[<>&]/g, "")}` : ""})` : ""}</p>
     ${(() => { const bl = read(LS_BOOT, []); return bl.length ? `<p><b>Last start-ups</b> (newest first; time in ms from opening)</p>${[...bl].reverse().map((b) => `<details data-id="${b.id}"${openBoots.has(String(b.id)) ? " open" : ""}><summary>${when(b.at)}${b.id === bootId ? " · this one" : ""} · ${b.steps.length} steps · last: ${(b.steps.at(-1)?.[1] || "").replace(/</g, "&lt;")}</summary><ul class="perf-list">${b.steps.map(([ms, t]) => `<li>${ms} · ${t.replace(/</g, "&lt;")}</li>`).join("")}</ul></details>`).join("")}` : ""; })()}`;
   body.scrollTop = keepY;
   body.querySelectorAll("details[data-id]").forEach((d) => d.addEventListener("toggle", () => { if (d.open) openBoots.add(d.dataset.id); else openBoots.delete(d.dataset.id); }));
@@ -95,7 +97,7 @@ async function copyReport() {
     `Field detail: ${n(s.detail?.players)} players, ${n(s.detail?.rounds)} rounds, ${n(s.detail?.shots)} shots${s.detail?.mb != null ? `, ${s.detail.mb} MB` : ""}`,
     `Kept: ${n(s.memo?.players)} players' rows, ${n(s.memo?.stats)} summaries${s.analyze ? `; Stats ${s.analyze.prepared} prepared, ${s.analyze.detail} detail, ${s.analyze.rows} rows` : ""}`,
     `On screen: ${n(s.charts)} charts, ${n(s.nodes)} elements · first load ${boot.ms ?? "—"} ms`, `Page opens: ${timings.map((t) => `${t.route} ${t.ms}ms`).join(", ") || "none"}`,
-    `Unexpected reloads (${reloads.length}): ${reloads.map((r) => `${when(r.at)} on ${r.last || "home"}`).join("; ") || "none"}`,
+    `Unexpected reloads (${reloads.length}): ${reloads.map((r) => `${when(r.at)} on ${r.last || "home"}${r.step ? ` (last step: ${r.step})` : ""}`).join("; ") || "none"}`,
     ...[...bl].reverse().flatMap((x) => [``, `Start-up ${when(x.at)}${x.id === bootId ? " (this one)" : ""}:`, ...x.steps.map(([ms, t]) => `  ${ms} ms · ${t}`)])];
   const txt = L.join("\n");
   let ok = false; try { await navigator.clipboard.writeText(txt); ok = true; } catch { /* (no clipboard: select it instead) */ }

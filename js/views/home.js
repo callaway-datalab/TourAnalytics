@@ -5,6 +5,7 @@
 // it, with a one-time pop-up on how Cal answers it (askExplain.js). Players see "my"; coaches and analysts their players;
 // the admin any player, and the tour.
 import { el, mount, calAllowed, holdToTalk, icon } from "../ui.js";
+import { bootLog } from "../perf.js"; // (update 1076: each step of Home in the Performance report)
 import { getState } from "../auth.js";
 import { setCurrent, currentPlayer, onCurrent, openStatsTab } from "../current.js"; // (update 817: a story's player becomes the header's player)
 import { effectiveTeam } from "../preview.js";
@@ -1192,7 +1193,10 @@ export async function render(main, { previewClient } = {}) {
   // (update 749) the field's shot-by-shot detail (each shot's distance and lie), this season on the tour picked, for facts at
   // a distance; one shared copy (the Stats page uses the same), loaded after the page is up
   const onHome = () => /^(#\/?(home)?)?([?].*)?$/.test(location.hash); /* (update 1035: still on Home; the detail is 31 MB on a phone, so it isn't loaded for a page you've left) */
-  async function loadDetail() { if (!dsRef || !tourPick || !onHome()) return; const SY = seasonYr(), tp = tourPick === ALL ? "all" : tourPick;
+  /* (update 1076) not on a phone: it's 31 MB once unpacked, for a few "Did you know?" facts at a distance, and the iPhone was
+     closing the page for memory soon after (the Performance report's unexpected reloads); a computer still loads it */
+  const phoneNow = () => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } };
+  async function loadDetail() { if (!dsRef || !tourPick || !onHome()) return; if (phoneNow()) { bootLog("home: shot detail skipped on this phone (memory)"); return; } const SY = seasonYr(), tp = tourPick === ALL ? "all" : tourPick;
     if (detail?.tour === tp) return; const { getFieldDetail } = await import("../fieldStore.js"); if (!onHome()) return;
     const det = await getFieldDetail(dsRef.id, dsRef.uploadedAt?.toMillis?.() ?? 0, { tour: tp, years: [SY] }).catch(() => null); if (!det?.players?.length) return;
     detail = { tour: tp, by: new Map(det.players.map((p) => [p.key, p.rounds])) }; factMemo = null; drawFeed(collect()); }
@@ -2036,12 +2040,14 @@ export async function render(main, { previewClient } = {}) {
   const collect = () => { const shown = shownKeys().slice(0, selfKey ? 1 : GEARN);
     return [...highlightsAll(), ...shownKeys().flatMap(glanceFacts) /* (update 841) */, ...(solo() ? [] : shownKeys().length ? tourLeaders().map((h, i) => ({ ...h, score: 2.9 - i * 0.01 })) : tourLeaders()) /* (update 849) (update 866: with favorites, the tour's leaders only fill in after your players' facts) */, ...shown.flatMap((k) => (gearData.has(k) ? [...gearHighlights(k), ...detailSpots(k)] : [])), /* (update 845: Best Week has its own section) */ ...practice]; };
   async function refresh() {
-    const my = ++gen; drawPills(); drawFeed(collect());
+    const my = ++gen; drawPills(); { const t0 = performance.now(), it = collect(), t1 = performance.now(); drawFeed(it); if (!refresh.hL) { refresh.hL = true; bootLog(`home: highlights worked out in ${Math.round(t1 - t0)} ms (${it.length}), drawn in ${Math.round(performance.now() - t1)} ms`); } }
     for (const k of shownKeys().slice(0, selfKey ? 1 : GEARN)) { if (gearData.has(k)) continue; await loadGear(k); if (my !== gen) return; drawFeed(collect()); }
   }
   // (the data, once everything above is defined)
   // (the data, once everything above is defined)
   if (window.__homeTest) Object.assign(window.__homeTest, { setField: (f) => { field = f; tmemo.clear(); rankMemo = null; }, setKeys: (k) => { keys = k; }, setFavs: (f) => { favs = f; }, setGear: (k, rs) => { gearData.set(k, rs); gearP.set(k, Promise.resolve()); }, setHeat: (h) => { heat = h; }, upFromData, setDetail: (tour, by) => { detail = { tour, by }; factMemo = null; }, upRawFrom: async (c, rows) => upRawFrom(c, rows, await import("../courseHeat.js")), setOwn: (k, rs) => { ownP = { key: k, name: "Charlie Test", rounds: rs, own: true }; labels.set(k, "Charlie Test"); gearData.set(k, rs); gearP.set(k, Promise.resolve()); keys = [k, ...keys]; }, setTour, setWho, draw: () => { drawPills(); drawFeed(collect()); }, state: () => ({ tourPick, who: [...picked][0] || null, picked: [...picked] }) }); // (tests only)
+  /* (update 1076) Home's steps, timed, in the Performance report: which one makes Home slow on a phone */
+  let hLast = performance.now(); const hT = (what) => { const t = performance.now(); bootLog(`home: ${what} (${Math.round(t - hLast)} ms)`); hLast = t; };
   try {
     if (selfKey) keys = [selfKey];
     else {
@@ -2053,10 +2059,11 @@ export async function render(main, { previewClient } = {}) {
       keys = admin ? fav : [...fav.filter((k) => teamKeys.includes(k)), ...teamKeys.filter((k) => !fav.includes(k))];
       keys = keys.slice(0, 12); focus ||= keys[0] || null;
     }
-    const via = keys[0] || teamKeys[0];
+    hT("favorites"); const via = keys[0] || teamKeys[0];
     const dsList = admin ? await once((cb) => store.watchAdminDatasets(cb)) : via ? await once((cb) => store.watchClientDatasets(via, cb)) : [];
     const ds = (dsList || []).filter((d) => isShotData(detectColumns(d.columns || []))).sort((a, b) => (b.uploadedAt?.toMillis?.() ?? 0) - (a.uploadedAt?.toMillis?.() ?? 0))[0];
-    const summary = ds ? await store.getFieldStats(ds.id).catch(() => null) : null; dsRef = ds; // (update 749)
+    hT("datasets"); const summary = ds ? await store.getFieldStats(ds.id).catch(() => null) : null; dsRef = ds; // (update 749)
+    hT("summary");
     field = summaryPlayers(summary).filter((p) => p.rounds.length);
     for (const p of field) if (!labels.has(p.key) && p.name) labels.set(p.key, p.name);
     syncPicked(); drawTabs(); drawOvTop().catch((e) => console.warn(e));
@@ -2064,7 +2071,7 @@ export async function render(main, { previewClient } = {}) {
     if (ownKey) { try { const { loadSource } = await import("../reportGen.js"); const d = await loadSource("entered", ownKey, myName || "Me").catch(() => null), rs = (d?.me?.rounds || []).filter((r) => r.shots?.length);
       ownAll = (d?.me?.rounds || []).filter((r) => r.shots?.length || r.basic?.holes); if (ownAll.length && !labels.has(ownKey)) labels.set(ownKey, myName || "Me"); /* (update 863: even part of one round) */
       if (rs.length) { ownP = { key: ownKey, name: myName || "Me", rounds: rs, own: true }; labels.set(ownKey, myName || "Me"); gearData.set(ownKey, rs); gearP.set(ownKey, Promise.resolve()); if (!keys.includes(ownKey)) keys = [ownKey, ...keys]; } } catch (e) { console.warn("own rounds", e); } }
-    await nextP; await heatP; /* (update 736: the courses, for Course Insights & Strategy) */
+    hT("entered rounds"); await nextP; hT("next event"); await heatP; hT("courses"); /* (update 736: the courses, for Course Insights & Strategy) */
     refresh();
     loadUpCourse().catch(() => {}); /* (update 737) */
     loadDetail().catch((e) => console.warn("detail", e)); /* (update 749) */
