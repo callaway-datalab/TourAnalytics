@@ -2815,3 +2815,20 @@ main:has(.ah.td.bc) { padding-top: 0 !important; }
 .rail .rail-foot .account-btn.hdr-icon svg { margin: 0 !important; flex: none; }
 /* (update 1096) every centred bar is square where it meets 0 (rounded only at its far end); the Diff. badges green (ahead of the top 10) and red (behind) */
 .td-sk-bar i.pos { border-radius: 0 3px 3px 0 !important; } .td-sk-bar i.neg { border-radius: 3px 0 0 3px !important; }
+/* (update 1097) Strategy Maps' rebuild: the bar a fixed width (a long course name is cut with "…"), the courses to rebuild under it in order, ticked off */
+.heat-rebuild { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.heat-rebuild > .btn { width: 100%; max-width: 100%; min-width: 0; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
+.heat-rebuild > p { flex: none; margin: 0; }
+.heat-todo { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 18px; max-height: 360px; overflow: auto; }
+.heat-todo[hidden] { display: none; }
+.heat-todo li { display: flex; align-items: center; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--line, rgba(255,255,255,0.08)); font-size: 0.86rem; min-width: 0; }
+.heat-todo .ht-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.heat-todo .ht-ic { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 0.72rem; font-weight: 800; border: 1.5px solid var(--td-rule2, #555); }
+.heat-todo li.done .ht-ic { background: #30d158; border-color: #30d158; color: #0b0d12; } .heat-todo li.done .ht-ic::after { content: "✓"; }
+.heat-todo li.done .ht-nm { opacity: 0.65; }
+.heat-todo li.on .ht-ic { border-color: var(--bx-band, #e3b866); color: var(--bx-band, #e3b866); } .heat-todo li.on .ht-ic::after { content: "▶"; font-size: 0.55rem; }
+.heat-todo li.on .ht-nm { font-weight: 700; }
+.heat-todo li.fail .ht-ic { background: #ff453a; border-color: #ff453a; color: #fff; } .heat-todo li.fail .ht-ic::after { content: "✕"; }
+html[data-theme="light"] .heat-todo li.done .ht-ic { background: #0f7a35; border-color: #0f7a35; color: #fff; }
+html[data-theme="light"] .heat-todo li.on .ht-ic { border-color: #8a5a00; color: #8a5a00; }
+.heat-todo { align-content: start; grid-auto-rows: min-content; }

@@ -182,9 +182,13 @@ export async function buildCourse(meta, onStatus = () => {}) {
 }
 
 /** Builds every map that needs it (or all, with force), one after another. Returns their names. */
-export async function buildAll(onStatus = () => {}, { force = false } = {}) {
-  const todo = (await listHeatCourses(true)).filter((c) => c.rawChunks && (force || needsBuild(c)));
+export async function buildAll(onStatus = () => {}, { force = false, onPlan = null, onStep = null } = {}) {
+  /* (update 1097) A to Z (the order the admin's checklist shows); onPlan gets the list, onStep each course as it starts and ends */
+  const todo = (await listHeatCourses(true)).filter((c) => c.rawChunks && (force || needsBuild(c))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  onPlan?.(todo.map((c) => ({ id: c.id, name: c.name })));
   const done = [];
-  for (const [i, c] of todo.entries()) done.push(await buildCourse(c, (t) => onStatus(`${i + 1} of ${todo.length}: ${t}`)));
+  for (const [i, c] of todo.entries()) { onStep?.(c.id, "on");
+    try { done.push(await buildCourse(c, (t) => onStatus(`${i + 1} of ${todo.length}: ${t}`))); } catch (e) { onStep?.(c.id, "fail"); throw e; }
+    onStep?.(c.id, "done"); }
   return done;
 }

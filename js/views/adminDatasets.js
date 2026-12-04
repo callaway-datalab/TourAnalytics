@@ -167,11 +167,15 @@ function heatPanel(flash) {
   const list = el("div", {}, el("p", { class: "muted small" }, "Loading…"));
   // (update 496) Rebuild maps: every course whose shots are newer than its maps, or whose maps an older version built
   const rebuildBtn = el("button", { class: "btn", type: "button", disabled: true }, "Rebuild maps"), rebuildNote = el("p", { class: "muted small" });
+  /* (update 1097) the maps to rebuild as a checklist under the button, in the order they're done: ✓ done, ▶ now, ✗ failed */
+  const todoBox = el("ol", { class: "heat-todo" }); let todoRows = new Map(), running = false;
+  const drawTodo = (items) => { todoRows = new Map(); mount(todoBox, items.map((c) => { const li = el("li", { class: "wait" }, [el("span", { class: "ht-ic", "aria-hidden": "true" }), el("span", { class: "ht-nm" }, c.name)]); todoRows.set(c.id, li); return li; })); todoBox.hidden = !items.length; };
+  const stepTodo = (id, st) => { const li = todoRows.get(id); if (!li) return; li.className = st; if (st === "on") li.scrollIntoView?.({ block: "nearest" }); };
   rebuildBtn.addEventListener("click", async () => {
-    rebuildBtn.disabled = true;
-    try { const R = await import("../courseRaw.js"); const names = await R.buildAll((t) => { rebuildBtn.textContent = t; }); flash(`Rebuilt ${names.length} ${names.length === 1 ? "course" : "courses"}: ${names.join(", ")}.`, "ok"); }
+    rebuildBtn.disabled = true; running = true;
+    try { const R = await import("../courseRaw.js"); const names = await R.buildAll((t) => { rebuildBtn.textContent = t; }, { onPlan: drawTodo, onStep: stepTodo }); flash(`Rebuilt ${names.length} ${names.length === 1 ? "course" : "courses"}.`, "ok"); }
     catch (err) { console.error(err); flash(err?.message || "Couldn\u2019t rebuild the maps.", "error"); }
-    finally { rebuildBtn.textContent = "Rebuild maps"; drawList(); }
+    finally { running = false; rebuildBtn.textContent = "Rebuild maps"; drawList(); }
   });
   // (update 978; 982) Delete All Course Data: every Strategy Maps course, its images, corners, shots and maps
   const delAllImgs = (cs) => { const n = cs.length; if (!n) return "";
@@ -189,7 +193,8 @@ function heatPanel(flash) {
     const cs = (await listHeatCourses(fresh)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     const R = await import("../courseRaw.js");
     const stale = cs.filter(R.needsBuild), noRaw = cs.filter((c) => c.shotLevel && !c.rawChunks);
-    mount(rebuildNote, stale.length ? `${stale.length} ${stale.length === 1 ? "course needs" : "courses need"} rebuilding: ${stale.map((c) => c.name).join(", ")}.` : cs.some((c) => c.rawChunks) ? "Every course\u2019s maps are up to date." : "");
+    mount(rebuildNote, stale.length ? `${stale.length} ${stale.length === 1 ? "course needs" : "courses need"} rebuilding, A to Z:` : cs.some((c) => c.rawChunks) ? "Every course\u2019s maps are up to date." : "");
+    if (!running) drawTodo(stale); /* (update 1097: the list under the button; while a rebuild runs, its own list with the ticks stays) */
     rebuildBtn.disabled = !stale.length; rebuildBtn.textContent = stale.length ? `Rebuild maps (${stale.length})` : "Rebuild maps";
     if (noRaw.length) mount(rebuildNote, [rebuildNote.textContent, " ", el("span", { class: "muted" }, `No shots saved yet for ${noRaw.map((c) => c.name).join(", ")}: upload them once more (course_upload.py, update 496) so they can be rebuilt here.`)]);
     if (!cs.length) { mount(list, el("p", { class: "empty" }, "No courses yet.")); return; }
@@ -301,7 +306,7 @@ function heatPanel(flash) {
   drawList(false).catch(() => mount(list, el("p", { class: "muted small" }, "Couldn’t load the courses (republish the Firestore rules, update 456).")));
   return el("section", { class: "heat-admin" }, [
     el("h2", {}, "Strategy Maps (Course Prep)"),
-    el("div", { class: "heat-rebuild" }, [rebuildBtn, rebuildNote]),
+    el("div", { class: "heat-rebuild" }, [rebuildBtn, rebuildNote, todoBox]),
     el("p", { class: "muted small" }, "Each course’s hole images with its scoring zones over them, under Course Prep › the course › Strategy Maps. Image folders are matched to the scoring file by courseNum (or by course name)."),
     el("div", { class: "stack narrow" }, [
       el("label", {}, ["Scoring (.parquet or .csv)", csv, el("small", {}, "One row per shot (every shot of every player): year, courseNum, course, player, playerID, round, hole, par, pin_id, lie, strokes, shot_for, hole_out, x, y, scoring_avg, pin_x, pin_y, distance. Its shots are kept on the site (a map for each courseNum), and the maps are built from them on this computer: the zones, each hole\u2019s scoring history, each player\u2019s own shots and Course Insights. When an update changes how the maps are worked out, press Rebuild maps (above): no need to upload again. course_upload.py (Python) sends the shots the same way. (A file of zones, one row per cluster, still works too.) x, y (and pin_x, pin_y) are in feet, put on each hole image by its corners json (update 971). Where a hole has no corners json, x_pix, y_pix, pin_x_pix, pin_y_pix are used (pixels on that image; update 979); without those either, x, y are taken as pixels. scoring_avg is the strokes to hole out from there; distance the distance from the pin (yards, feet on the green). The zones blend into each other and stop where the lie changes on the image. Uploading a course again replaces its zones.")]),
