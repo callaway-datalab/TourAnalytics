@@ -127,7 +127,7 @@ export function resultsView(S, rounds, field) {
     mount(listBox, [el("div", { class: "tr-lb-wrap" }, el("table", { class: "tr-lb-t tr-evs" }, [el("thead", {}, el("tr", {}, ["Date", "Tournament", "Finish", "To par", "Rounds", "SG per round"].map((h, i) => el("th", { class: i >= 2 ? "num" : "" }, h)))),
       el("tbody", {}, allYr().map((e) => { const o = pos(e), open = e.x ? st.resX?.key === e.key : st.resOpen && st.resKey === e.key, v = e.x ? null : sgRd(e);
         const tr = el("tr", { class: `tr-ev${open ? " on" : ""}`, tabindex: "0", title: open ? "Close" : "Open this tournament" }, [el("td", { class: "muted" }, new Date(`${String(e.rs?.[0]?.date || e.end).slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(st.resYear === "all" ? { year: "numeric" } : {}) })),
-          el("td", {}, [open ? "\u25BE " : "\u25B8 ", e.event]), el("td", { class: `num strong ${finCls(o?.pos)}` }, o?.pos ? ((t) => (o.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official result)" }, t) : t))(/^\d+$/.test(o.pos) ? ord(Number(o.pos)) : o.pos) : "—"),
+          el("td", {}, [open ? "\u25BE " : "\u25B8 ", e.event]), el("td", { class: `num strong ${finCls(o?.pos)}` }, o?.pos ? ((t) => (o.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official result)" }, t) : t))(/^\d+$/.test(o.pos) ? ord(Number(o.pos)) : /^cut$/i.test(o.pos) ? "MC" : o.pos) : "—"),
           el("td", { class: "num" }, o?.total == null ? "—" : (() => { const t = Number(o.total) === 0 ? "E" : Number(o.total) > 0 ? `+${o.total}` : String(o.total).replace("-", "\u2212"); return o.est ? el("i", { class: "tr-est" }, t) : t; })()),
           el("td", { class: "num" }, e.x ? (e.rounds != null ? String(e.rounds) : "\u2014") : String(new Set(e.rs.map((r) => r.roundNo)).size)), el("td", { class: `num ${cls(v)}`, title: e.x ? "Not in the stats file: scorecards only" : null }, v == null ? "—" : fmtSG(v))]);
         const go = () => { if (e.x) { openX(e); return; } st.resX = null; if (open) { st.resOpen = false; } else { st.resKey = e.key; st.resOpen = true; st.resRound = null; st.resHole = null; } S.draw(); if (!open) toDetail(); };
@@ -170,7 +170,7 @@ export function resultsView(S, rounds, field) {
       return n0; };
     const openEv = (name, year) => { const e = allYr().find((x) => x.year === String(year) && (evMatch(x.event, name) || x.event === name)); if (!e) return null; if (e.x) return () => openX(e); return () => { st.resKey = e.key; st.resOpen = true; st.resRound = null; st.resHole = null; S.draw(); toDetail(); }; };
     const tpS = (v) => (v == null ? "—" : v === 0 ? "E" : v > 0 ? `+${v}` : `−${-v}`);
-    const finTxt = (e) => { const F = fin.get(e.key), p = F?.pos; if (!p) return "—"; const t = /^\d+$/.test(p) ? ord(Number(p)) : p; return el("span", { class: `strong ${finCls(p)}` }, F.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official result)" }, t) : t); };
+    const finTxt = (e) => { const F = fin.get(e.key), p = F?.pos; if (!p) return "—"; const t = /^\d+$/.test(p) ? ord(Number(p)) : /^cut$/i.test(p) ? "MC" : p; return el("span", { class: `strong ${finCls(p)}` }, F.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official result)" }, t) : t); };
     const dTxt = (e) => new Date(`${String(e.end).slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(st.resYear === "all" ? { year: "numeric" } : {}) });
     // (update 937) a scorecard tournament (the PGA Tour's own name) as the stats file's tournament in the list: by name, else by
     // its dates; the list's name and date shown everywhere, and one that isn't in the stats file said so
@@ -183,7 +183,7 @@ export function resultsView(S, rounds, field) {
     const nameX0 = (x) => { const e = mapEv(x); if (e) return e.x ? el("span", {}, [e.event, el("small", { class: "muted tr-det-miss" }, " scorecards only")]) : e.event; missingN++; return x.ev; };
     const dateX = (x) => { const e = mapEv(x), d = e ? e.end : x.end || x.start; return d ? dOnly(d) : "\u2014"; };
     const goX = (x) => { const e = mapEv(x); return e ? openEv(e.event, e.year) : null; };
-    const finX = (x) => { const t = x.pos ? (/^\d+$/.test(x.pos) ? ord(Number(x.pos)) : x.pos) : "\u2014"; return x.est && x.pos ? el("i", { class: "tr-est" }, t) : t; }; /* (update 1070: 2nd, T2 as before; italics, no *) */
+    const finX = (x) => { const t = x.pos ? (/^\d+$/.test(x.pos) ? ord(Number(x.pos)) : /^cut$/i.test(x.pos) ? "MC" : x.pos) : "\u2014"; /* (update 1111) CUT shows as MC */ return x.est && x.pos ? el("i", { class: "tr-est" }, t) : t; }; /* (update 1070: 2nd, T2 as before; italics, no *) */
     const slipTxt = (b) => { const go = b.start != null ? `Was ${b.start} clear to start the final round.` : b.hole ? `Led by ${b.margin} after hole ${b.hole}.` : `Was ${b.margin} clear to start the final round.`, top = b.start != null && b.margin > b.start ? ` Led by ${b.margin} after hole ${b.hole}.` : "";
       const L = b.last ?? b.hole; return `${go}${top} ${L >= 18 ? "Lost it in a playoff or on the last hole." : `Gave up the lead on hole ${L + 1}.`}`; }; /* (update 1100) */
     const missNote = () => null; // (update 940: every tournament is in the list now; "scorecards only" marks those without strokes gained)
