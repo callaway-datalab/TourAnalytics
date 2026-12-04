@@ -349,7 +349,7 @@ const shortEvent = (name) => {
 };
 export function productTrend(S, mine, cat, toggles) {
   // (update 709) always event by event (no Round / Event / Month / Year pills here)
-  const TB = "event"; void toggles;
+  const TB = S.st.prodBy === "round" ? "round" : "event"; void toggles; /* (update 1109) Event | Rounds, the switch in the corner */
   const ottBand = { Driver: /driver/i, "Non-Driver": /wood|hybrid|non.?driver|3w|5w/i, Irons: /iron/i };
   const prodOf = (s, kind) => (kind === "Balls" ? (s.ball ? `Ball|${s.ball}` : null) : s.gear || null);
   const fits = (s, kind) => {
@@ -424,7 +424,10 @@ export function productTrend(S, mine, cat, toggles) {
     return el("div", { class: "prod-cmp-row" }, [b, order.length > 8 ? el("span", { class: "muted small" }, " (the 8 most used)") : null]);
   })() : null;
   const noProdNote = noProd ? el("p", { class: "muted small" }, `No product information on these rounds, so every tournament's strokes gained per round ${cat ? `(${cat === "OTT" ? "off the tee" : cat === "APP" ? "approach" : cat === "ARG" ? "around the green" : "putting"}) ` : ""}is shown in grey. Products come from Enter New Round (with WITB) or a club column in an uploaded file.`) : null;
-  return S.panelBox("SG Trends by Product", [pills, noProd ? noProdNote : legend, S.chartBox((c, as) => S.barChart(c, list.map((g) => g.label), list.map((g) => g.value), {
+  const byT = el("div", { class: "hero-chart-mode prod-by", role: "group", "aria-label": "Bars by" }, [["event", "Events"], ["round", "Rounds"]].map(([v, l]) => {
+    const b = el("button", { type: "button", class: `hcm-btn${TB === v ? " on" : ""}`, "aria-pressed": String(TB === v), title: v === "event" ? "A bar a tournament" : "A bar a round" }, l);
+    b.addEventListener("click", () => { if (TB !== v) { S.st.prodBy = v; EDIT.ev = null; S.draw(); } }); return b; }));
+  return S.panelBox(["SG Trends by Product", byT], [pills, noProd ? noProdNote : legend, S.chartBox((c, as) => S.barChart(c, list.map((g) => g.label), list.map((g) => g.value), {
     title: noProd ? "SG / round" : `SG / round (${kind === "Balls" ? "every shot" : `${kind.toLowerCase()} shots`})`, as: "bar", colors: list.map((g) => colorOf(g.top)),
     shortLabels: list.map((g) => g.short), allTicks: TB === "event", // (update 711: every event named)
     onBarClick: editOn ? (i) => { EDIT.ev = evKey(list[i]); S.draw(); } : null,
