@@ -2902,3 +2902,7 @@ html[data-theme] .cmp-table tr.cmp-sub td, html[data-theme] .sg-full-t tr.cmp-de
 html[data-theme] .cmp-table tr.cmp-sub td:first-child, html[data-theme] .sg-full-t tr.cmp-deep td:first-child { color: var(--ink-2, var(--ink)); }
 html[data-theme="dark"] .cmp-table tr.cmp-sub td:first-child, html[data-theme="dark"] .sg-full-t tr.cmp-deep td:first-child { color: #d1d1d6; }
 @media (max-width: 640px) { html[data-theme] :is(.cmp-table, table.plain, .ip-t, .tr-lb-t, .wl-pop-table, .bs-st-table, .ch-t, .prod-table, .lv-table, .eq-t) { font-size: 0.9rem; } }
+
+/* (update 1102) the chart's Rank | Stat switch in the light theme: black, not purple */
+html[data-theme="light"] .hero-chart-mode .hcm-btn.on { background: #2c2f36 !important; color: #ffffff !important; box-shadow: none !important; }
+html[data-theme="light"] .hero-chart-mode .hcm-btn:not(.on) { color: #3b4049 !important; }
