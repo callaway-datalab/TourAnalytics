@@ -2999,3 +2999,8 @@ html[data-theme] .ts-popbox .ts-pop-t td:first-child { width: 99%; }
 /* (update 1116) room between a scrolling leaderboard's values and its scroll bar */
 html[data-theme] .hero-board { padding-right: 0.9rem !important; }
 html[data-theme] .ti-scroll { padding-right: 0.7rem !important; }
+
+/* (update 1117) the picked player's highlight with room around it: every row padded (the board pulled out by the same
+   amount, so the names still line up with the title), the gap between rows taken up by that padding */
+html[data-theme] .hero-board { row-gap: 0 !important; margin-left: -8px; margin-right: -8px; }
+html[data-theme] .hero-board .hb-row { padding: 4px 8px; border-radius: 8px; }
