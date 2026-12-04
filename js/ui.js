@@ -317,7 +317,7 @@ function accountMenu(state) {
   // Opened from the keyboard (detail 0), move focus into the menu; a tap or click leaves it be.
   btn.addEventListener("click", (e) => { e.stopPropagation(); setOpen(menu.hidden); if (!menu.hidden && e.detail === 0) menu.querySelector(".menu-item")?.focus(); });
   menu.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
-  currentAccountMenu = { wrap, btn, menu, setOpen };
+  currentAccountMenu = { wrap, btn, menu, setOpen }; allAccountMenus.add(currentAccountMenu); /* (update 1101) the rail's and the header's menus both close */
   return wrap;
 }
 /** (update 305) "Report an issue": a short note that goes only to the admin (it lands in their Chat; they can reply there). */
@@ -361,9 +361,37 @@ function reportIssueDialog() {
 }
 // One set of page-wide listeners for whichever Account menu is on screen (the header is redrawn often).
 let currentAccountMenu = null;
-document.addEventListener("click", (e) => { const m = currentAccountMenu; if (m && !m.wrap.contains(e.target)) m.setOpen(false); });
-document.addEventListener("keydown", (e) => { const m = currentAccountMenu; if (m && e.key === "Escape" && !m.menu.hidden) { m.setOpen(false); m.btn.focus(); } });
-window.addEventListener("hashchange", () => currentAccountMenu?.setOpen(false));
+const allAccountMenus = new Set(); /* (update 1101) every account menu built (the rail and the header each have one); one tracked had left the other open */
+const liveMenus = () => { for (const m of allAccountMenus) if (!m.wrap.isConnected) allAccountMenus.delete(m); return [...allAccountMenus]; };
+/* pointerdown as well as click: a click that a page's own code stops before it reaches here still closes the menu */
+const shutMenusOutside = (e) => { for (const m of liveMenus()) if (!m.menu.hidden && !m.wrap.contains(e.target)) m.setOpen(false); };
+document.addEventListener("pointerdown", shutMenusOutside, true);
+document.addEventListener("click", shutMenusOutside);
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; for (const m of liveMenus()) if (!m.menu.hidden) { m.setOpen(false); m.btn.focus(); } });
+window.addEventListener("hashchange", () => { for (const m of liveMenus()) m.setOpen(false); });
+
+/* (update 1101) any pop-up: a tap outside its box closes it. Only pop-ups already open when the tap started count (the tap
+   that opens one doesn't shut it). It closes the top one the way its own ✕ does (else Escape), and only if the pop-up's
+   own code hasn't closed it already. */
+(() => {
+  const vis = (n) => { if (!n?.isConnected || n.hidden) return false; const r = n.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false; const cs = getComputedStyle(n); return cs.display !== "none" && cs.visibility !== "hidden"; };
+  const openPops = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')].filter(vis);
+  const panelOf = (d) => { const r = d.getBoundingClientRect(), full = r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9 && d.tagName !== "DIALOG";
+    if (!full) return d; const kids = [...d.children].filter((k) => vis(k) && getComputedStyle(k).position !== "fixed"); return kids.sort((a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return y.width * y.height - x.width * x.height; })[0] || null; };
+  const closeOf = (d) => d.querySelector('.gx-pop-x, [class*="pop-x"], [aria-label="Close"], [aria-label="close"], .ps-close, [data-close]');
+  let at = null;
+  document.addEventListener("pointerdown", (e) => { const ps = openPops(); at = ps.length ? { ps, x: e.clientX, y: e.clientY, t: e.target } : null; }, true);
+  document.addEventListener("click", (e) => { const s0 = at; at = null; if (!s0 || e.detail === 0) return;
+    const d = s0.ps.at(-1), p = panelOf(d); if (!p) return;
+    const inn = (t) => t !== d && p.contains(t); /* a <dialog>'s backdrop reports the dialog itself */
+    if (d.tagName === "DIALOG" ? false : inn(s0.t) || inn(e.target)) return;
+    const r = p.getBoundingClientRect(); if (s0.x >= r.left && s0.x <= r.right && s0.y >= r.top && s0.y <= r.bottom) return;
+    if (e.target.closest?.(".account, .account-menu")) return;
+    setTimeout(() => { if (!vis(d)) return; /* its own code closed it */
+      const x = closeOf(d); if (x) { x.click(); return; }
+      if (d.tagName === "DIALOG") { try { d.close(); } catch { /* */ } d.remove(); return; }
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); }, 0); });
+})();
 
 /** (update 258) Callie in the header: opens her chat panel over whatever page is showing. */
 // (update 281) Cal is on per person (the admin turns him on); the admin always has him
