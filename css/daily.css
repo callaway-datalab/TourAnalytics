@@ -2522,3 +2522,58 @@ html[data-theme="light"] .td.bc .bc-hero { box-shadow: var(--lt-sh); outline: 1p
 .td.bc [data-sec="fact"] > .td-sh h2::before, .td.bc [data-sec="next"] > .td-sh h2::before { background: var(--bc-ink); }
 @media (max-width: 860px) { .td.bc [data-sec="fact"] > .td-sh, .td.bc [data-sec="next"] > .td-sh { margin: -2px -14px 12px; padding: 10px 14px 8px; } }
 .td.bc .td-rng > .td-kick { justify-self: start; }
+/* ========================================================================================================================
+   (update 1083) The broadcast look on every page: square corners, heavy capital titles with a gold bar, panels with a gold
+   top bar, gold buttons and selected states, leaderboard-style table heads, gold eyebrows. The site's own fonts. Rules start
+   html[data-theme] so they win over the base and light rules for the same thing; colors come from the --bx-* tokens below.
+   ======================================================================================================================== */
+html[data-theme] { --bx-band: #e3b866; --bx-ink: #0b0d12; --bx-card: #141821; --bx-paper: #0b0d12; --bx-rule: #232936; --bx-rule2: #343b4a; --bx-gold: #e3b866;
+  --radius: 6px; --radius-sm: 4px; --ctl-r: 4px; }
+html[data-theme="dark"] { --bg: #0b0d12; --surface: rgba(20, 24, 33, 0.94); --surface-solid: #141821; --elev: #1a1f2a; --accent: #e3b866; --brand: #e3b866;
+  --accent-soft: rgba(227, 184, 102, 0.14); --brand-soft: rgba(227, 184, 102, 0.12); --gold: #e3b866; }
+html[data-theme="light"] { --bx-band: #e8a317; --bx-card: #ffffff; --bx-paper: #f0f2f5; --bx-rule: #d3d8df; --bx-rule2: #9aa2ae; --bx-gold: #8a5a00; }
+html[data-theme="dark"] body::after { background: radial-gradient(1200px 600px at 50% -10%, rgba(227, 184, 102, 0.1), transparent 60%), linear-gradient(180deg, rgba(11, 13, 18, 0.6) 0%, rgba(11, 13, 18, 0.9) 45%, rgba(11, 13, 18, 0.97) 100%); }
+/* header and bottom bar: a gold rule */
+html[data-theme] .rail { border-bottom: 2px solid var(--bx-band); }
+html[data-theme] .rail nav a[aria-current="page"]::after { height: 3px; border-radius: 0; background: var(--bx-band); }
+html[data-theme] .botbar { border-top: 2px solid var(--bx-band); }
+html[data-theme="dark"] .botbar { background: rgba(11, 13, 18, 0.96); }
+/* titles: heavy capitals with a short gold bar */
+html[data-theme] main h1 { text-transform: uppercase; font-weight: 900; letter-spacing: -0.01em; line-height: 0.98; }
+html[data-theme] main .page-head h1::after { content: ""; display: block; width: 56px; height: 5px; margin: 10px auto 0; background: var(--bx-band); }
+html[data-theme] main .page-head[style*="left"] h1::after, html[data-theme] main .embedded-dataset > .page-head h1::after { margin-left: 0; }
+html[data-theme] main h2 { text-transform: uppercase; font-weight: 800; letter-spacing: 0; }
+html[data-theme] .panel > h3, html[data-theme] .sg-box > h3 { display: flex; align-items: center; gap: 8px; font: 900 0.86rem/1.1 var(--font-body); letter-spacing: 0.08em; color: var(--ink); }
+html[data-theme] .panel > h3::before, html[data-theme] .sg-box > h3::before { content: ""; flex: 0 0 8px; height: 0.95em; background: var(--bx-band); }
+/* panels: square, solid, a gold bar on top (not on a panel inside a panel) */
+html[data-theme] .panel, html[data-theme] .chart-panel, html[data-theme] .sg-card, html[data-theme] .entry-section, html[data-theme] .entry-card, html[data-theme] .shot-card,
+html[data-theme] .team-card, html[data-theme] .report-group, html[data-theme] .msg, html[data-theme] .rows > li, html[data-theme] .table-scroll {
+  border-radius: var(--radius); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-theme] .panel, html[data-theme] .chart-panel, html[data-theme] .sg-card, html[data-theme] .entry-section, html[data-theme] .report-group { border-top: 4px solid var(--bx-band) !important; }
+html[data-theme] .panel .panel, html[data-theme] .panel .chart-panel, html[data-theme] .panel .sg-card, html[data-theme] .sg-card .sg-card, html[data-theme] .chart-panel .chart-panel { border-top: 1px solid var(--line) !important; }
+html[data-theme="dark"] .panel, html[data-theme="dark"] .chart-panel, html[data-theme="dark"] .sg-card, html[data-theme="dark"] .entry-section, html[data-theme="dark"] .report-group { background: var(--bx-card); }
+html[data-theme="light"] .panel, html[data-theme="light"] .chart-panel, html[data-theme="light"] .sg-card, html[data-theme="light"] .entry-section, html[data-theme="light"] .report-group { background: #ffffff; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.07), 0 2px 10px rgba(16, 24, 40, 0.05); }
+html[data-theme] .ip-card, html[data-theme] .td-pop, html[data-theme] .gx-pop, html[data-theme] .tr-pop, html[data-theme] .ps-modal { border-radius: var(--radius) !important; }
+html[data-theme] .gx-pop, html[data-theme] .td-pop, html[data-theme] .tr-pop, html[data-theme] .ps-modal { border-top: 4px solid var(--bx-band) !important; }
+/* buttons: gold, capitals; ghost buttons outlined */
+html[data-theme] .btn { border-radius: var(--radius-sm); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; box-shadow: none; }
+html[data-theme] .btn:not(.ghost):not(.danger):not(.link):not([class*="danger"]) { background: var(--bx-band); color: var(--bx-ink); border-color: var(--bx-band); }
+html[data-theme] .btn:not(.ghost):not(.danger):not(.link):not([class*="danger"]):hover { background: color-mix(in srgb, var(--bx-band) 86%, #ffffff); color: var(--bx-ink); }
+html[data-theme] .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--bx-rule2); }
+html[data-theme] .btn.ghost:hover { border-color: var(--bx-band); background: color-mix(in srgb, var(--bx-band) 10%, transparent); }
+/* segmented controls, tabs and pills: square, the picked one gold */
+html[data-theme] .subnav, html[data-theme] .seg, html[data-theme] .cmp-seg { border-radius: var(--radius-sm); }
+html[data-theme] .subnav a, html[data-theme] .seg-btn, html[data-theme] .cmp-seg-b, html[data-theme] .ip-pill, html[data-theme] .hl-pill, html[data-theme] .cmp-chip { border-radius: 3px !important; }
+html[data-theme] .subnav a[aria-current="page"], html[data-theme] .subnav a[aria-current="page"]:hover, html[data-theme] .seg-btn.on, html[data-theme] .cmp-seg-b.on, html[data-theme] .ip-pill.on {
+  background: var(--bx-band) !important; color: var(--bx-ink) !important; border-color: var(--bx-band) !important; font-weight: 800 !important; box-shadow: none !important; }
+/* tables: leaderboard heads */
+html[data-theme] main th { text-transform: uppercase; letter-spacing: 0.08em; font-weight: 800; font-size: 0.72rem; border-bottom: 2px solid var(--bx-band) !important; }
+/* eyebrows, kickers and tags */
+html[data-theme] .pr-eyebrow, html[data-theme] .gx-eyebrow, html[data-theme] .fx-eyebrow { color: var(--bx-gold); font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.72rem; }
+html[data-theme] .ip-kick { font-weight: 800; letter-spacing: 0.12em; }
+html[data-theme] .tag { border-radius: 3px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; font-size: 0.68rem; }
+/* inputs */
+html[data-theme] main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), html[data-theme] main select, html[data-theme] main textarea { border-radius: var(--radius-sm); }
+html[data-theme] main input:focus, html[data-theme] main select:focus, html[data-theme] main textarea:focus { border-color: var(--bx-band) !important; }
+html[data-theme] .hole-chip { border-radius: var(--radius-sm) !important; }
+html[data-theme] .hole-chip.on, html[data-theme] .hole-chip.on small { background: var(--bx-band) !important; color: var(--bx-ink) !important; border-color: var(--bx-band) !important; }
