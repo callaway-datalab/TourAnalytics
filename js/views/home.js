@@ -431,7 +431,7 @@ export async function render(main, { previewClient } = {}) {
     if (t === "eq" && h.k && gearData.has(h.k)) { // the player's own rounds, by tournament: that kind of club's shots, by model
       const x = h.x, val = (s0) => (x.pill === "Balls" ? (s0.ball ? `Ball|${s0.ball}` : null) : s0.gear && KIND_PILL[gearInfo(s0.gear).kind] === x.pill ? s0.gear : null); /* (update 743: only that kind of club, so the model is the one the story is about) */
       const nmOf = (g) => { const gi = gearInfo(g); return `${gi.brand} ${gi.model}`.trim() || g; };
-      const rs = (gearData.get(h.k) || []).filter((r) => (ownP?.key === h.k || onTour(r)) && yrOf(r) === seasonYr()); const evs = eventsOf(rs); // (update 851: every tournament of the season, as the table under it counts, not the last 14)
+      const rs = (gearData.get(h.k) || []).filter((r) => (ownP?.key === h.k || onTour(r)) && yrOf(r) === seasonYr()); const evs = eventsOf(rs).filter((e) => !x.winKeys || x.winKeys.has(`${e.event}|${e.year}`)); /* (update 1106: the events compared) */ // (update 851: every tournament of the season, as the table under it counts, not the last 14)
       const items = evs.map((e) => { const m = new Map(); let sgs = 0, n = 0; for (const r of e.rs) { let any = false; for (const s0 of r.shots) { const g = val(s0); if (!g) continue; const nm2 = nmOf(g); if (nm2 !== x.neu && nm2 !== x.old && x.pill !== "Balls") { /* another model */ } m.set(nm2, (m.get(nm2) || 0) + (s0.w || 1)); any = true; if (!x.c || s0.cat === x.c) sgs += s0.sg; } if (any) n++; } /* (that kind of club's shots only, as the product table) */
         const topM = [...m].sort((a2, b2) => b2[1] - a2[1])[0]?.[0]; return n ? { v: sgs / n, label: `${e.event} ${e.year} · ${topM || ""}`, short: shortEv(e.event), cls: (x.all || []).find((m) => m.nm === topM)?.cls || (topM === x.neu ? "m-a" : topM === x.old ? "m-b" : "m-o") } : null; }).filter(Boolean);
       const svg = barSvg(items, { note: "By tournament" }); if (!svg) return null;
@@ -510,7 +510,7 @@ export async function render(main, { previewClient } = {}) {
     else { const ch = chartFor(h) || (h.k && (h.id.startsWith("eq-") || catOf(h)) ? (() => { const b = storyBars(h, catOf(h)); return b ? el("div", { class: "td-chart" }, b) : null; })() : null); if (ch) parts.push(ch); }
     if (t === "fm" && x.ra) parts.push(formTable(x));
     const placeEl = t === "fm" && x.fRk ? el("p", { class: "td-place td-pop-place" }, formPlace(x)) : null; // (update 854: its place on tour)
-    if (h.id.startsWith("eq-") && x.A) parts.push(el("table", { class: "td-tape" }, [el("thead", {}, el("tr", {}, ["Model", `SG ${COL_IN[x.c]}`, "Rounds", "Events"].map((t2) => el("th", {}, t2)))), el("tbody", {}, (x.all ? x.all.map((m) => [m.nm, m.r, m.cls]) : [[x.neu, x.A], [x.old, x.B]]).map(([nm2, r, mc]) => el("tr", {}, [el("td", {}, [mc ? el("i", { class: `td-sw ${mc}` }) : null, nm2]), el("td", { class: cls(r.v) }, sg2(r.v)), el("td", {}, String(r.n)), el("td", {}, String(r.ev))])))]));
+    if (h.id.startsWith("eq-") && x.A) parts.push(el("table", { class: "td-tape" }, [el("thead", {}, el("tr", {}, ["Model", `SG ${COL_IN[x.c]}`, "Rounds", "Events"].map((t2) => el("th", {}, t2)))), el("tbody", {}, (x.WA ? [["Avg Since Switch", x.WA], ...x.WA.models.map((m) => [`  ${m.nm}`, m, m.cls]), ["Avg Before Switch", x.WB], ...x.WB.models.map((m) => [`  ${m.nm}`, m, m.cls])] /* (update 1106) */ : x.all ? x.all.map((m) => [m.nm, m.r, m.cls]) : [[x.neu, x.A], [x.old, x.B]]).map(([nm2, r, mc]) => el("tr", {}, [el("td", {}, [mc ? el("i", { class: `td-sw ${mc}` }) : null, nm2]), el("td", { class: cls(r.v) }, sg2(r.v)), el("td", {}, String(r.n)), el("td", {}, String(r.ev))])))]));
     // the leaderboard behind a ranking
     const bd = h.board || x.board || (t === "rk" || t === "rkb" ? { c: x.hits?.[0]?.c } : h.id.startsWith("sp-weapon") ? { c: x.c } : null);
     if (bd) { const tb = boardTable({ ...bd, focus: h.k }); if (tb) parts.push(tb); }
@@ -553,6 +553,7 @@ export async function render(main, { previewClient } = {}) {
         const tile = (big, small, c0 = "") => el("div", { class: "td-tile" }, [el("strong", { class: c0 }, big), el("span", {}, small)]);
         // (update 761) the three numbers are the story's own (before, after, the change …); the season's only when the story has none
         const x = h.x || {}, t0 = h.id.split("-")[0], nmC = cat ? CATN[cat] : "SG: Total", own3 = t0 === "fm" || t0 === "cm" ? [tile(sg2(x.a), `${nmC}, last ${x.n || 12}${/event/.test(x.FL || "") ? " events" : ""}`, cls(x.a)), tile(sg2(x.b), `${nmC}, ${x.n || 12}${/event/.test(x.FL || "") ? " events" : ""} before`, cls(x.b)), tile(sg2(x.d), "the change", cls(x.d))]
+          : t0 === "eq" && x.WA ? [tile(sg2(x.WB.v), `before the switch (${x.WB.ev} events)`, cls(x.WB.v)), tile(sg2(x.WA.v), `since the switch (${x.WA.ev} events)`, cls(x.WA.v)), tile(sg2(x.dd), "the difference", cls(x.dd))]
           : t0 === "eq" && x.A ? [tile(sg2(x.B.v), `the ${x.old} (${x.B.n} rds)`, cls(x.B.v)), tile(sg2(x.A.v), `the ${x.neu} (${x.A.n} rds)`, cls(x.A.v)), tile(sg2(x.dd), "the difference", cls(x.dd))]
           : t0 === "ev" && x.v != null ? [tile(sg2(x.v), `per round at ${fullEv(x.ev)}`, cls(x.v)), tile(sg2(av), `${SY} average`, cls(av)), tile(sg2(x.d), "against the average", cls(x.d))]
           : t0 === "br" && x.v != null ? [tile(sg2(x.v), `the round, at ${fullEv(x.ev)}`, cls(x.v)), tile(sg2(av), `per round in ${SY}`, cls(av)), rk ? tile(ordN(rk).replace("No. ", "#"), `on tour, of ${n}`) : null]
@@ -685,10 +686,22 @@ export async function render(main, { previewClient } = {}) {
   const deckEl = (text, cls0) => { const parts = String(text || "").split(" · ").map((x0) => x0.trim()).filter(Boolean); if (!parts.length) return null;
     return parts.length > 1 ? el("ul", { class: `td-bul${cls0 ? ` ${cls0}` : ""}` }, parts.map((x0) => el("li", {}, x0.replace(/^./, (m) => m.toUpperCase())))) : el("p", { class: cls0 || null }, parts[0]); };
   const column = (h) => { const d = dress(h), ms = SEC_OF[h.kind] === "res"; /* (update 1095: a milestone: no tag, no link line; the name only with several players) */ return tap(el("article", { class: "td-col" }, [ms ? null : kicker(h, d, false), el("h3", {}, d.hl), h.hole ? chartFor(h) : null, d.num ? el("div", { class: `td-big ${d.nc}` }, d.num) : null, d.num ? el("p", {}, d.cap) : deckEl(d.deck), d.num && d.deck && !/^(fm|cm)-/.test(h.id) ? deckEl(d.deck, "td-small") : null, h.hole ? null : chartFor(h), ms && solo() ? null : whoTag(h), ms ? null : more(h)]), h); };
-  const gearStory = (h) => { const d = dress(h), x = h.x, row = (nm, r, isNew, mc) => el("tr", { class: isNew ? "new" : "" }, [el("td", {}, [mc ? el("i", { class: `td-sw ${mc}` }) : null, nm, isNew ? el("span", { class: "td-note" }, " · new") : null]), el("td", { class: cls(r.v) }, sg2(r.v)), el("td", {}, String(r.n)), el("td", {}, String(r.ev))]);
-    return tap(el("article", { class: "td-gear" }, [el("div", { class: "td-kick" }, `${staff ? `${nameOf(h.k)} · ` : ""}${KIND_WORD[x.pill] || "club"}`), el("h3", {}, d.hl),
-      el("table", { class: "td-tape" }, [el("thead", {}, el("tr", {}, ["Model", `SG ${COL_IN[x.c]}`, "Rounds", "Events"].map((t2) => el("th", {}, t2)))), el("tbody", {}, x.all ? x.all.map((m) => row(m.nm, m.r, m.isNew, m.cls)) : [row(x.neu, x.A, true), row(x.old, x.B, false)])]),
-      el("p", { class: "td-note" }, `${x.where[0].toUpperCase()}${x.where.slice(1)}, as the product table on Stats counts it.`), (() => { barWide = innerWidth >= 760; const b = storyBars(h, x.c); barWide = false; return b ? el("div", { class: "td-chart td-chart-w" }, b.slice(1)) : null; })() /* (update 1084: the bars as wide as the table on a computer) */, more(h)]), h); }; /* (update 821: the legend comes with the bars: b.slice(1) is the chart and its legend) */ /* (update 750: its bars) */
+  const gearStory = (h) => { const d = dress(h), x = h.x;
+    /* (update 1106) two rows, Avg Since Switch and Avg Before Switch (as many events each side); a tap on one opens its models */
+    const mRow = (m) => el("tr", { class: `td-gsub${m.isNew ? " new" : ""}` }, [el("td", {}, [el("i", { class: `td-sw ${m.cls}` }), m.nm]), el("td", { class: cls(m.v) }, sg2(m.v)), el("td", {}, String(m.n)), el("td", {}, String(m.ev))]);
+    const tb = el("tbody", {});
+    const grp = (lbl, W) => { const subs = W.models.map(mRow); subs.forEach((r) => { r.hidden = true; });
+      const caret = el("span", { class: "td-gcaret", "aria-hidden": "true" }, "\u25b8 ");
+      const tr = el("tr", { class: "td-gsum", tabindex: "0", role: "button", "aria-expanded": "false", title: "Show each model" }, [el("td", {}, [caret, lbl]), el("td", { class: cls(W.v) }, sg2(W.v)), el("td", {}, String(W.n)), el("td", {}, String(W.ev))]);
+      const flip = (e) => { e.stopPropagation(); e.preventDefault(); const open = tr.getAttribute("aria-expanded") !== "true"; tr.setAttribute("aria-expanded", String(open)); caret.textContent = open ? "\u25be " : "\u25b8 "; subs.forEach((r) => { r.hidden = !open; }); };
+      tr.addEventListener("click", flip); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") flip(e); });
+      return [tr, ...subs]; };
+    const rowsOld = (nm, r, isNew, mc) => el("tr", { class: isNew ? "new" : "" }, [el("td", {}, [mc ? el("i", { class: `td-sw ${mc}` }) : null, nm]), el("td", { class: cls(r.v) }, sg2(r.v)), el("td", {}, String(r.n)), el("td", {}, String(r.ev))]);
+    mount(tb, x.WA && x.WB ? [...grp("Avg Since Switch", x.WA), ...grp("Avg Before Switch", x.WB)] : (x.all || []).map((m) => rowsOld(m.nm, m.r, m.isNew, m.cls)));
+    const tbl = el("table", { class: "td-tape td-gtab" }, [el("thead", {}, el("tr", {}, ["", `SG ${COL_IN[x.c]}`, "Rounds", "Events"].map((t2) => el("th", {}, t2)))), tb]);
+    tbl.addEventListener("click", (e) => { if (e.target.closest("tr.td-gsum, tr.td-gsub")) e.stopPropagation(); });
+    return tap(el("article", { class: "td-gear" }, [el("div", { class: "td-kick" }, `${staff ? `${nameOf(h.k)} · ` : ""}${KIND_WORD[x.pill] || "club"}`), el("h3", {}, d.hl), tbl,
+      el("p", { class: "td-note" }, x.WA ? `The ${x.nW === 1 ? "event" : `${x.nW} events`} since the switch against the ${x.nW === 1 ? "event" : `${x.nW}`} before it \u00b7 ${x.where}. Tap a row for each model.` : `${x.where[0].toUpperCase()}${x.where.slice(1)}, as the product table on Stats counts it.`), (() => { barWide = innerWidth >= 760; const b = storyBars(h, x.c); barWide = false; return b ? el("div", { class: "td-chart td-chart-w" }, b.slice(1)) : null; })(), more(h)]), h); };
   const rankBox = (items) => { const rows = [];
     for (const h of items) for (const f of h.x?.hits || []) { const bad = f.n && f.r > f.n / 2, top = f.r <= 20; /* (update 744: the top 20 in green) */
       const lbl = f.c === "TOTAL" ? "Total" : `${rkName(f.c)[0].toUpperCase()}${rkName(f.c).slice(1)}`; /* (update 744: "Total", not "Strokes gained") */
@@ -2032,15 +2045,25 @@ export async function render(main, { previewClient } = {}) {
         .map((g, i) => ({ nm: nm(g), r: g === neu ? A : g === old ? B : row(g), cls: MC[i] || "m-o", isNew: g === neu })).filter((m) => m.r);
       // (update 760) only a comparison that holds up: its first event in the bag (said as such), or 8+ rounds with each
       // and a difference clear of the round-to-round noise (Welch's t of 1.65+, about 90% sure which is better)
+      /* (update 1106) the same number of events each side of the switch: the events since (with the new one), against as
+         many just before it; each side's strokes gained per round in that part of the game, and each model's within it */
+      const allE = eventsOf(rs), ekey = (e) => `${e.event}|${e.year}`, sj = allE.findIndex((e) => ekey(e) === ekey(evs[j]));
+      const nW = sj < 0 ? 0 : allE.length - sj, afterE = sj < 0 ? [] : allE.slice(sj), beforeE = sj < 0 ? [] : allE.slice(Math.max(0, sj - nW), sj);
+      const win = (es) => { const rds = es.flatMap((e) => e.rs), vals = rds.map((rd) => rd.shots.reduce((u, s0) => u + (!c || s0.cat === c ? s0.sg : 0), 0));
+        const models = allG.map((g) => { const rr = rds.filter((rd) => rd.shots.some((s0) => val(s0) === g)); if (!rr.length) return null; const vv = rr.map((rd) => rd.shots.reduce((u, s0) => u + (!c || s0.cat === c ? s0.sg : 0), 0));
+          return { nm: nm(g), v: vv.reduce((t, v) => t + v, 0) / rr.length, n: rr.length, ev: new Set(rr.map((r) => `${r.event}|${yrOf(r)}`)).size, cls: all.find((m) => m.nm === nm(g))?.cls || "m-o", isNew: g === neu }; }).filter(Boolean).sort((a2, b2) => b2.n - a2.n);
+        return { v: rds.length ? vals.reduce((t, v) => t + v, 0) / rds.length : null, vals, n: rds.length, ev: es.length, models }; };
+      const WA = win(afterE), WB = win(beforeE); if (WA.v == null || WB.v == null) continue;
+      const winKeys = new Set([...beforeE, ...afterE].map(ekey));
       const sdv = (a) => { if (a.length < 2) return 0; const m = a.reduce((t, v) => t + v, 0) / a.length; return Math.sqrt(a.reduce((t, v) => t + (v - m) ** 2, 0) / (a.length - 1)); };
-      const first = A.ev === 1, tStat = Math.abs(A.v - B.v) / Math.max(1e-6, Math.sqrt(sdv(A.vals) ** 2 / A.n + sdv(B.vals) ** 2 / B.n));
-      const sure = first || (A.n >= 8 && B.n >= 8 && tStat >= 1.65); // (update 807: a one-round first event shows too) // (update 805: every recent switch shows; one not yet clear is said to be too early to call)
+      const first = WA.ev === 1, tStat = Math.abs(WA.v - WB.v) / Math.max(1e-6, Math.sqrt(sdv(WA.vals) ** 2 / WA.n + sdv(WB.vals) ** 2 / WB.n));
+      const sure = first || (WA.n >= 8 && WB.n >= 8 && tStat >= 1.65); // (update 807: a one-round first event shows too) // (update 805: every recent switch shows; one not yet clear is said to be too early to call)
       // (update 838) ready for the front page: past its first event, 8+ rounds with each and a clear difference, and the
       // switch fairly recent (its first event within 120 days of their latest round)
       const since = String(evs[j].end || "").slice(0, 10), lastD = String(rs.at(-1).date || "").slice(0, 10), ripe = sure && !first && !!since && (Date.parse(lastD) - Date.parse(since)) / 864e5 <= 120;
-      const dd = A.v - B.v, where = tourPick && tourPick !== ALL ? `every ${tourName(tourPick)} round in ${seasonYr()}` : `every round in ${seasonYr()}`;
-      out.push({ id: `eq-${k}-${pill}`, k, x: { pill, neu: nm(neu), old: nm(old), A, B, c, dd, where, first, sure, all, since, ripe }, kind: "Equipment", score: (first ? 6 : sure ? 7 : 5) + Math.abs(dd) * 2, title: `New ${KIND_WORD[pill] || "club"}: ${nm(neu)}, ${sg2(dd)} per round ${COL_IN[c]}`,
-        detail: `${first ? "Only one event so far, so it’s early: " : ""}${sg2(A.v)} per round over ${plural(A.n, "round")} (${plural(A.ev, "tournament")}) with it, against ${sg2(B.v)} over ${plural(B.n, "round")} (${plural(B.ev, "tournament")}) with the ${nm(old)} · ${where}, as the product table on Stats counts it`,
+      const dd = WA.v - WB.v, where = tourPick && tourPick !== ALL ? `every ${tourName(tourPick)} round in ${seasonYr()}` : `every round in ${seasonYr()}`;
+      out.push({ id: `eq-${k}-${pill}`, k, x: { pill, neu: nm(neu), old: nm(old), A, B, WA, WB, nW, winKeys, c, dd, where, first, sure, all, since, ripe }, kind: "Equipment", score: (first ? 6 : sure ? 7 : 5) + Math.abs(dd) * 2, title: `New ${KIND_WORD[pill] || "club"}: ${nm(neu)}, ${sg2(dd)} per round ${COL_IN[c]}`,
+        detail: `${first ? "Only one event so far, so it’s early: " : ""}${sg2(WA.v)} per round over the ${plural(WA.ev, "event")} since the switch (${plural(WA.n, "round")}), against ${sg2(WB.v)} over the ${plural(WB.ev, "event")} before it (${plural(WB.n, "round")}) · ${where}`,
         to: "Stats · SG Trends by Product", run: () => toStats(k, { view2: "full", productKind: pill, year: [seasonYr()], span: 0, cats: [] }, "SG Trends by Product", EX.product(`How is the new ${KIND_WORD[pill] || "club"} working?`, pill)) });
     }
     return out;
