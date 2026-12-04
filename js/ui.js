@@ -391,7 +391,7 @@ function callieButton() {
 /* (update 644) hold the header's Cal: the microphone starts at once (no need to open Cal), and what you say is asked when
    you let go: a question opens Cal with its answer; a shot ("I just hit a 5 iron to the green, 25 ft left") goes into
    your round in progress. A tap still just opens Cal. */
-export function holdToTalk(b, onHold = () => {}) {
+export function holdToTalk(b, onHold = () => {}, opts = {}) { /* (update 1069) opts.late: the microphone starts only once it's a hold, never on a tap */
   // (update 645) only letting go ends it (iPhone cancelled the touch mid-hold).
   // (update 646) the microphone starts the moment your finger goes down (iPhone only hears a session started straight from
   // a touch: one started a moment later, once it was clearly a hold, heard nothing, so letting go always said "I didn't
@@ -427,15 +427,16 @@ export function holdToTalk(b, onHold = () => {}) {
     // (update 687) the microphone starts silently the moment the finger goes down: iPhone only lets it start from the touch
     // itself (started a moment later, once it was clearly a hold, it was cancelled at once: "it was interrupted"). Nothing
     // shows and nothing is used until it's a hold; a tap drops it straight away.
-    L = listener({
+    const mk = () => { L = listener({
       onText: (t) => { if (holding) show(t || "Listening\u2026 let go to ask"); },
       onBlocked: () => { holding = false; armed = false; show("Microphone blocked: allow it for this site in Settings", false); hide(2500); },
       onPause: (t) => { if (holding) { holding = false; L = null; send(t); } },
-    });
-    try { L.start(); } catch (err) { console.error(err); L = null; }
+    }); try { L.start(); } catch (err) { console.error(err); L = null; } };
+    if (!opts.late) mk();
     timer = setTimeout(() => {
       timer = null; armed = false;
-      if (!L) { import("./callie.js").then((m) => m.openCallie()); return; }
+      if (opts.late) mk(); /* (update 1069: only now, held) */
+      if (!L) { onHold(); import("./callie.js").then((m) => m.openCallie()); return; } /* (update 1069: onHold, so the click after it doesn't close Cal again) */
       holding = true; onHold();
       try { navigator.vibrate?.(15); } catch { /* */ }
       show("Listening\u2026 let go to ask");
@@ -518,7 +519,7 @@ export function renderShell(root, { previewClient, currentRoute }) {
     // (update 949) and hold it to talk, as the header's Cal did: the microphone starts, what you say is asked when you let go
     let held = false;
     b.addEventListener("click", (e) => { if (held) { held = false; e.preventDefault(); return; } import("./callie.js").then((m) => (document.documentElement.classList.contains("cal-open") ? m.closeCallie?.() : m.openCallie())).catch((err) => console.error(err)); });
-    holdToTalk(b, () => { held = true; }); return b; })();
+    holdToTalk(b, () => { held = true; }, { late: true }); /* (update 1069: a tap only opens Cal; a hold starts the microphone) */ return b; })();
   const srch = (() => { const b = el("button", { type: "button", class: "botbar-search" }, [icon("search"), el("span", {}, "Search")]); b.addEventListener("click", () => openPalette()); return b; })();
   // (update 829) Home, Stats, Play, Leaderboards, Search
   const bot = el("nav", { class: "botbar", "aria-label": "Quick" }, [

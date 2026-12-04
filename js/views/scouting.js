@@ -18,6 +18,7 @@ const TS = (T) => (/korn/i.test(T) ? "KFT" : /dp|euro/i.test(T) ? "DPWT" : /pga/
 const MINTXT = "a third as many rounds as the busiest player or more (as on Player Stats)";
 import { outlookTab, takeGoto, setPicks, picksNow } from "./outlookView.js"; // (update 927) Future Outlook, moved here from Comparisons
 import { scoutModel } from "../scoutModel.js"; // (update 890) comps, grades, tier odds, risers
+const staffNow = () => { const st = (typeof window !== "undefined" && window.__authState) || {}; return !!st.isAdmin || ["analyst", "employee"].includes(st.profile?.kind) || !!window.__taStaff; }; // (update 1069: a player's clutch Type for the admin, analysts and employees only)
 
 const ROLL = 24, DAY = 864e5, YEAR = 365 * DAY;
 const tot = (r) => (r.shots || []).reduce((t, s) => t + (s.sg || 0), 0);
@@ -392,7 +393,7 @@ export async function scoutTab(box, key0, name0) {
           if (q(crk[w0]) >= 0.6 && !flags.some((f) => f[1].includes(ord(crk[w0])))) flags.push(["r", `Weakest at ${NM[w0]} (${ord(crk[w0])} on tour)`, `Strokes gained ${sg2(cur[w0])} per round${so}: the first place to look for improvement.`]); } }
       // (update 916) under pressure, from the scorecards
       { const o = clutchOf(r.nm), f = ensureClutch().fmt;
-        if (o && f) { if (o.label) flags.push([o.label.k === "fader" ? "r" : "g", `${o.label.t}`, `${o.label.why}.`]);
+        if (o && f) { if (o.label && staffNow()) flags.push([o.label.k === "fader" ? "r" : "g", `${o.label.t}`, `${o.label.why}.`]);
           else if (o.contN >= 2) flags.push(["a", `In contention ${o.contN} time${o.contN === 1 ? "" : "s"}, ${o.contWins} win${o.contWins === 1 ? "" : "s"}`, `On weekend holes in contention: ${f(o.contGain)} per 18 holes against the field, ${f(o.clutchRaw)} against his usual round; ${Math.round((o.contPct || 0) * 100)}% of his weekend holes in contention (see the Clutch tab).`]); } }
       const comp8 = sc.comps.slice(0, 8), up8 = comp8.filter((c) => c.x.next.rank < c.x.rank).length;
       if (comp8.length >= 6 && up8 >= 6) flags.push(["g", `Similar players usually improved (${up8} of ${comp8.length})`, `Players at his level with a game like his mostly moved up the next season.`]);
@@ -599,7 +600,7 @@ export async function scoutTab(box, key0, name0) {
       const val = (o) => (clSort === "clutch" ? -(o.clutch ?? -9) : clSort === "cont" ? -o.contN : clSort === "pct" ? -(o.contPct ?? -1) : clSort === "lead" ? -(o.leads ? o.leadWins / o.leads + o.leads / 100 : -1) : clSort === "behind" ? -o.winsBehind : clSort === "blown" ? -o.blown.length : clSort === "wins" ? -o.wins : o.name);
       list.sort((a, b) => { const x = val(a), y = val(b); return typeof x === "string" ? x.localeCompare(y) : x - y; });
       const key0 = (o) => allRows().find((r) => PI.nameKey(r.nm) === PI.nameKey(o.name))?.k, pick = (o) => { const k = key0(o); if (k) pickKey(k); };
-      const lab = (o) => (o.label ? el("span", { class: `sc-cl sc-cl-${o.label.k}`, title: o.label.why }, o.label.t) : null);
+      const lab = (o) => (o.label && staffNow() ? el("span", { class: `sc-cl sc-cl-${o.label.k}`, title: o.label.why }, o.label.t) : null);
       const tag = (o) => el("span", { class: "sc-tourtag" }, TN[o.code] || o.code);
       const pct = (w) => `${Math.round(w * 100)}%`, tone = (v) => ((v ?? 0) >= 0.005 ? "pos" : (v ?? 0) <= -0.005 ? "neg" : "");
       const SORTS = [["clutch", "Clutch (rises to it first)"], ["cont", "Most times in contention"], ["pct", "Most weekend holes in contention (%)"], ["wins", "Most wins"], ["lead", "Best with the 54-hole lead"], ["behind", "Most wins from behind"], ["blown", "Most leads let slip"], ["nm", "Name"]];
@@ -667,7 +668,7 @@ export async function scoutTab(box, key0, name0) {
           tile("In contention", f(o.contGain), "per 18 holes vs the field"),
           tile("Weekend holes in contention", `${Math.round((o.contPct || 0) * 100)}%`, `${o.wkC} of ${o.wkH} holes`),
           tile("Difference", f(o.clutchRaw), `× ${pct}% = ${f(o.clutch)}`, tone(o.clutchRaw))]),
-        el("p", { class: "sc-cl-nm" }, o.label ? [el("span", { class: `sc-cl sc-cl-${o.label.k}` }, o.label.t), ` ${tdef ? tdef[2] : ""} (${o.label.why}.)`] : [el("b", {}, "No type yet: "), "not enough of a record for one."]),
+        el("p", { class: "sc-cl-nm" }, o.label && staffNow() ? [el("span", { class: `sc-cl sc-cl-${o.label.k}` }, o.label.t), ` ${tdef ? tdef[2] : ""} (${o.label.why}.)`] : [el("b", {}, "No type yet: "), "not enough of a record for one."]),
         el("div", { class: "sc-pc-chips" }, [el("span", {}, `Wins ${o.wins}${o.winsBehind ? ` (${o.winsBehind} from behind, up to ${o.maxBackWon} back)` : ""}`), el("span", {}, `54-hole leads ${o.leads ? `${o.leadWins} of ${o.leads}` : "none"}`), el("span", {}, `Final 9 in contention ${o.f9N ?? 0}`), el("span", {}, `Final groupings ${o.fgN ?? 0}${o.fgN ? ` (${o.fg.filter((x) => x.won).length} won)` : ""}`), /* (update 1041) */ o.blown.length ? el("span", { class: "neg" }, `Leads let slip ${o.blown.length}`) : null]),
         el("div", { class: "ip-tw sc-tw" }, el("table", { class: "ip-t sc-t" }, [el("thead", {}, el("tr", {}, ["Tournament", "Holes in contention", "Into the final round", "vs field (per 18)", "vs his usual", "Finish"].map((h0, i) => el("th", { class: i > 2 ? "num" : null }, h0)))), el("tbody", {}, rows)])),
         o.blown.length ? el("ul", { class: "ip-bul" }, o.blown.map((b) => el("li", {}, `Let slip: ${b.ev} ${b.year}, ${(b.hole ? `led by ${b.margin} after No. ${b.hole}` : `led by ${b.margin} going in`)}, finished ${b.pos}`))) : null]);

@@ -1999,3 +1999,42 @@ html[data-theme="light"] .eq-t tbody tr.eq-row.on > td { background: rgba(0,0,0,
 html[data-theme="light"] .cs-site .cs-agg-t .v.up { color: #197c31; } html[data-theme="light"] .cs-site .cs-agg-t .v.dn, html[data-theme="light"] .cs-site .cs-agg-t small, html[data-theme="light"] .cs-site .cs-agg-t .warn, html[data-theme="light"] .cs-site .cs-warn, html[data-theme="light"] .cs-site .cs-card.warn h4, html[data-theme="light"] .cs-site .cs-card.warn .cs-kick { color: #c8372d; }
 @media (max-width: 600px) { .cs-site .cs-cards, .cs-site .cs-hole .cs-cards { grid-template-columns: 1fr; } .cs-site .cs-agg-t { font-size: 0.72rem; } .cs-site .cs-agg-t th, .cs-site .cs-agg-t td { padding: 4px 3px; } .cs-site .cs-agg-t th { font-size: 0.5rem; letter-spacing: 0.02em; } .cs-site .cs-agg-t .bcol { width: 26%; } .cs-site .cs-agg-t small { display: none; } }
 html[data-theme="light"] .cs-site .cs-gh { color: #805e2a; }
+/* (update 1069) Cal's sample questions: each on its own line(s), wrapped to fit the panel, never off the side */
+.cal-ex { flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; overflow: visible !important; -webkit-mask-image: none !important; mask-image: none !important; }
+.cal-ex .cmp-chip { flex: 0 1 auto !important; white-space: normal !important; max-width: 100%; text-align: left; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* (1069) Equipment on phones: every product type and tour visible (no hidden sideways scroll), bigger tap targets,
+   pickers that don't zoom the page on iPhone, tables that fit (headers wrap, the name column stays put if a table
+   still has to scroll), the switch tables with the brand on its own line, and the stat tiles two across */
+@media (max-width: 520px) {
+  .eq-head { gap: 10px; }
+  .eq-title { font-size: 1.1rem; }
+  .eq-seg.eq-pages .seg-btn { min-height: 2.6rem; font-size: 0.82rem; }
+  .eq-kinds-wrap { overflow: visible; }
+  .eq-kinds-wrap .eq-seg.eq-kinds { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .eq-kinds-wrap .eq-seg.eq-kinds .seg-btn { min-height: 2.5rem; padding: 0 4px; font-size: 0.76rem; white-space: normal; line-height: 1.15; }
+  .eq-kinds-ph { height: 5.4rem; }
+  .eq-tours { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+  .eq-pill { min-height: 2.5rem; padding: 0 10px; font-size: 0.82rem; }
+  .eq-chips { gap: 6px; } .eq-chips .eq-pill { min-height: 2.3rem; }
+  .eq-sel, .eq-topf .eq-sel, .eq-topf .eq-evsel { font-size: 16px; min-height: 2.6rem; width: 100%; }
+  .eq-page .tr-sc-cards.eq-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .eq-kpi small { display: block; line-height: 1.25; }
+  .eq-brand { min-height: 2.6rem; }
+  .eq-tw { -webkit-overflow-scrolling: touch; }
+  .eq-t th { white-space: normal !important; line-height: 1.15; vertical-align: bottom; font-size: 0.7rem !important; }
+  .eq-t th.eq-sort { padding-top: 8px; padding-bottom: 8px; }
+  .eq-t td { padding-top: 8px !important; padding-bottom: 8px !important; }
+  :is(.eq-models2, .eq-users2, .eq-pt) > thead th:first-child, :is(.eq-models2, .eq-users2, .eq-pt) > tbody > tr:not(.eq-exp) > td:first-child { position: sticky; left: 0; z-index: 1; background: #121216; min-width: 7.5rem; }
+  :is(.eq-models2, .eq-users2, .eq-pt) > thead th:first-child { background: #242427; }
+  .eq-nm { white-space: normal; overflow-wrap: break-word; }
+  .eq-ch td { white-space: normal !important; vertical-align: top; }
+  .eq-ch .eq-br { display: block !important; font-size: 0.72rem; }
+  .eq-ch .eq-arrow { padding-top: 14px !important; }
+  .eq-entry td:nth-child(3) .eq-br { display: block !important; font-size: 0.72rem; }
+  .eq-entry td:nth-child(3), .eq-entry td:nth-child(2) { white-space: normal !important; }
+  .eq-pp-nm { font-size: 1.05rem; }
+  .eq-x { width: 2.6rem; height: 2.6rem; }
+  .eq-cl { font-size: 0.88rem; } .eq-cl li { padding: 6px 0; }
+}
+@media (max-width: 520px) { html[data-theme="light"] :is(.eq-models2, .eq-users2, .eq-pt) > thead th:first-child, html[data-theme="light"] :is(.eq-models2, .eq-users2, .eq-pt) > tbody > tr:not(.eq-exp) > td:first-child { background: var(--surface, #fff); } html[data-theme="light"] :is(.eq-models2, .eq-users2, .eq-pt) > thead th:first-child { background: var(--surface, #fff); } }

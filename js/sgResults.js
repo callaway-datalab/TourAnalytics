@@ -12,6 +12,8 @@ import { currentPlayer } from "./current.js"; // (update 1048)
 
 const CATS = [["OTT", "Off-the-Tee"], ["APP", "Approach"], ["ARG", "Around-the-Green"], ["PUTT", "Putting"]];
 const CATN = Object.fromEntries(CATS);
+/** (update 1069) the admin, analysts and Callaway employees: the only ones shown a player's clutch Type */
+const staffNow = () => { const st = (typeof window !== "undefined" && window.__authState) || {}; return !!st.isAdmin || ["analyst", "employee"].includes(st.profile?.kind) || !!window.__taStaff; };
 const yrOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4));
 const norm = (s) => String(s || "").toLowerCase().replace(/^the\s+/, "").replace(/\s+(presented|powered|hosted|sponsored)\s+by\b.*$/, "").replace(/[^a-z0-9]/g, "");
 const tot = (rd) => (rd.shots || []).reduce((t, s) => t + (s.sg || 0), 0);
@@ -124,12 +126,12 @@ export function resultsView(S, rounds, field) {
     mount(listBox, [el("div", { class: "tr-lb-wrap" }, el("table", { class: "tr-lb-t tr-evs" }, [el("thead", {}, el("tr", {}, ["Date", "Tournament", "Finish", "To par", "Rounds", "SG per round"].map((h, i) => el("th", { class: i >= 2 ? "num" : "" }, h)))),
       el("tbody", {}, allYr().map((e) => { const o = pos(e), open = e.x ? st.resX?.key === e.key : st.resOpen && st.resKey === e.key, v = e.x ? null : sgRd(e);
         const tr = el("tr", { class: `tr-ev${open ? " on" : ""}`, tabindex: "0", title: open ? "Close" : "Open this tournament" }, [el("td", { class: "muted" }, new Date(`${String(e.rs?.[0]?.date || e.end).slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(st.resYear === "all" ? { year: "numeric" } : {}) })),
-          el("td", {}, [open ? "\u25BE " : "\u25B8 ", e.event]), el("td", { class: `num strong ${finCls(o?.pos)}` }, o?.pos ? (o.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official result)" }, `${/^\d+$/.test(o.pos) ? ord(Number(o.pos)) : o.pos}*`) : /^\d+$/.test(o.pos) ? ord(Number(o.pos)) : o.pos) : "—"),
-          el("td", { class: "num" }, o?.total == null ? "—" : (() => { const t = Number(o.total) === 0 ? "E" : Number(o.total) > 0 ? `+${o.total}` : String(o.total).replace("-", "\u2212"); return o.est ? el("i", { class: "tr-est" }, `${t}*`) : t; })()),
+          el("td", {}, [open ? "\u25BE " : "\u25B8 ", e.event]), el("td", { class: `num strong ${finCls(o?.pos)}` }, o?.pos ? (o.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official result)" }, o.pos) : o.pos) : "—"),
+          el("td", { class: "num" }, o?.total == null ? "—" : (() => { const t = Number(o.total) === 0 ? "E" : Number(o.total) > 0 ? `+${o.total}` : String(o.total).replace("-", "\u2212"); return o.est ? el("i", { class: "tr-est" }, t) : t; })()),
           el("td", { class: "num" }, e.x ? (e.rounds != null ? String(e.rounds) : "\u2014") : String(new Set(e.rs.map((r) => r.roundNo)).size)), el("td", { class: `num ${cls(v)}`, title: e.x ? "Not in the stats file: scorecards only" : null }, v == null ? "—" : fmtSG(v))]);
         const go = () => { if (e.x) { openX(e); return; } st.resX = null; if (open) { st.resOpen = false; } else { st.resKey = e.key; st.resOpen = true; st.resRound = null; st.resHole = null; } S.draw(); if (!open) toDetail(); };
         tr.addEventListener("click", go); tr.addEventListener("keydown", (k) => { if (k.key === "Enter") go(); }); return tr; }))])),
-      allYr().some((e) => fin.get(e.key)?.est) ? el("p", { class: "muted small tr-est-note" }, [el("i", { class: "tr-est" }, "Italics*"), ": estimated. The PGA Tour's API has no leaderboard or scorecards for that tournament (the majors), so the finish, to par, cut and every contention number are worked out from the hole-by-hole scores in the shot data (Strategy Maps). Ties are shown as ties, and a tie for the lead stays T1 (a playoff isn't in the shots), so it isn't counted as a win. A player whose shots are missing for a hole can't be placed that week."]) : null,
+      allYr().some((e) => fin.get(e.key)?.est) ? el("p", { class: "muted small tr-est-note" }, [el("i", { class: "tr-est" }, "Italics"), ": estimated. The PGA Tour's API has no leaderboard or scorecards for that tournament (the majors), so the finish, to par, cut and every contention number are worked out from the hole-by-hole scores in the shot data (Strategy Maps). Ties are shown as ties, and a tie for the lead stays T1 (a playoff isn't in the shots), so it isn't counted as a win. A player whose shots are missing for a hole can't be placed that week."]) : null,
       fin.size && inYr.some((e) => !fin.get(e.key)?.pos) ? el("p", { class: "muted small" }, "— : no official result saved for that tournament, and no shot data to work one out from") : null]); };
   drawList();
   // the cards: events, cuts, wins, top 10s, average finish; and from the scorecards, contention and clutch
@@ -166,7 +168,7 @@ export function resultsView(S, rounds, field) {
       return n0; };
     const openEv = (name, year) => { const e = allYr().find((x) => x.year === String(year) && (evMatch(x.event, name) || x.event === name)); if (!e) return null; if (e.x) return () => openX(e); return () => { st.resKey = e.key; st.resOpen = true; st.resRound = null; st.resHole = null; S.draw(); toDetail(); }; };
     const tpS = (v) => (v == null ? "—" : v === 0 ? "E" : v > 0 ? `+${v}` : `−${-v}`);
-    const finTxt = (e) => { const F = fin.get(e.key), p = F?.pos; if (!p) return "—"; const t = /^\d+$/.test(p) ? ord(Number(p)) : p; return el("span", { class: `strong ${finCls(p)}` }, F.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official result)" }, `${t}*`) : t); };
+    const finTxt = (e) => { const F = fin.get(e.key), p = F?.pos; if (!p) return "—"; const t = p; return el("span", { class: `strong ${finCls(p)}` }, F.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official result)" }, t) : t); };
     const dTxt = (e) => new Date(`${String(e.end).slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(st.resYear === "all" ? { year: "numeric" } : {}) });
     // (update 937) a scorecard tournament (the PGA Tour's own name) as the stats file's tournament in the list: by name, else by
     // its dates; the list's name and date shown everywhere, and one that isn't in the stats file said so
@@ -175,11 +177,11 @@ export function resultsView(S, rounds, field) {
       if (!e && x.start) { const lo = shD(x.start, -1), hi = x.end ? shD(x.end, 1) : shD(x.start, 4); e = ys.find((e0) => { const d = String(e0.end).slice(0, 10); return d >= lo && d <= hi; }); } return e || null; };
     const dOnly = (d) => new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(st.resYear === "all" ? { year: "numeric" } : {}) });
     let missingN = 0;
-    const nameX = (x) => (x.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official scorecards)" }, [nameX0(x), "*"]) : nameX0(x));
+    const nameX = (x) => (x.est ? el("i", { class: "tr-est", title: "Estimated from the shots (no official scorecards)" }, [nameX0(x)]) : nameX0(x));
     const nameX0 = (x) => { const e = mapEv(x); if (e) return e.x ? el("span", {}, [e.event, el("small", { class: "muted tr-det-miss" }, " scorecards only")]) : e.event; missingN++; return x.ev; };
     const dateX = (x) => { const e = mapEv(x), d = e ? e.end : x.end || x.start; return d ? dOnly(d) : "\u2014"; };
     const goX = (x) => { const e = mapEv(x); return e ? openEv(e.event, e.year) : null; };
-    const finX = (x) => { const t = x.pos ? (/^\d+$/.test(x.pos) ? ord(Number(x.pos)) : x.pos) : "\u2014"; return x.est && x.pos ? el("i", { class: "tr-est" }, `${t}*`) : t; };
+    const finX = (x) => { const t = x.pos ? x.pos : "\u2014"; return x.est && x.pos ? el("i", { class: "tr-est" }, t) : t; }; /* (update 1069: "2" as the official board shows it; italics, no *) */
     const missNote = () => null; // (update 940: every tournament is in the list now; "scorecards only" marks those without strokes gained)
     const table = (heads, rows, note, numFrom = 2) => el("div", {}, [!rows.length ? el("p", { class: "muted" }, st.resYear === "all" ? "None on record." : `None in ${st.resYear}.`) : null, rows.length ? el("div", { class: "tr-lb-wrap" }, el("table", { class: "tr-lb-t tr-det-t" }, [el("thead", {}, el("tr", {}, heads.map((h, i) => el("th", { class: i >= numFrom ? "num" : "" }, h)))),
       el("tbody", {}, rows.map(([cells, go]) => { const tr = el("tr", { class: go ? "tr-ev" : "", tabindex: go ? "0" : null, title: go ? "Open this tournament" : null }, cells.map((c, i) => el("td", { class: i >= numFrom ? "num" : i === numFrom - 1 ? "tr-det-nm" : "" }, c))); if (go) { tr.addEventListener("click", go); tr.addEventListener("keydown", (k) => { if (k.key === "Enter") go(); }); } return tr; }))])) : null,
@@ -219,7 +221,7 @@ export function resultsView(S, rounds, field) {
         return [el("p", { class: "fx-eyebrow" }, "In contention on the final 9"), table(["Date", "Tournament", "Into the final round", "In contention vs the field (per 18)", "Finish"], rows, null, 2)]; },
       fg: () => { const c = (CL?.o?.fg || []).filter((x) => st.resYear === "all" || x.year === st.resYear); missingN = 0; const rows = c.map((x) => [[dateX(x), nameX(x), x.back ? `${x.back} back` : x.shared ? "Tied for the lead" : "Leading", x.fr ? `${x.fr} (${tpS(x.fr - x.par)})` : "—", x.won ? el("b", { class: "pos" }, "Won") : finX(x)], goX(x)]);
         return [el("p", { class: "fx-eyebrow" }, "Final groupings"), table(["Date", "Tournament", "Into the final round", "Final round", "Finish"], rows, null, 2)]; },
-      type: () => { const o = CL?.o; if (!o?.label) return null; return [el("p", { class: "fx-eyebrow" }, `${o.label.t}: why`), el("p", {}, `${o.label.why}. The details: `), ...(DETAIL[o.label.k === "chaser" ? "behind" : o.label.k === "riser" ? "clutch" : "leads"]() || [])]; },
+      type: () => { const o = CL?.o; if (!o?.label || !staffNow()) return null; return [el("p", { class: "fx-eyebrow" }, `${o.label.t}: why`), el("p", {}, `${o.label.why}. The details: `), ...(DETAIL[o.label.k === "chaser" ? "behind" : o.label.k === "riser" ? "clutch" : "leads"]() || [])]; },
     };
     const mkBase = () => { const yrW = st.resYear === "all" ? "in every season on record" : `in ${st.resYear}`, liveW = nLive ? ` ${nLive === 1 ? "The tournament" : `The ${nLive} tournaments`} still being played ${nLive === 1 ? "isn't" : "aren't"} counted yet.` : "";
     return [card("Events", String(n), `Every tournament he started ${yrW}${nLive ? `, ${nLive} still being played` : ""}.`, "", "events"),
@@ -247,9 +249,9 @@ export function resultsView(S, rounds, field) {
           card("Clutch", f(o.clutch), o.contN ? `How much better (+) or worse (−) than his usual round he plays on weekend holes in contention, per 18 holes, over ${o.contH} holes; pulled toward 0 for a small sample.` : "Not in contention on a weekend hole yet, so no Clutch number.", (o.clutch ?? 0) >= 0.005 ? "pos" : (o.clutch ?? 0) <= -0.005 ? "neg" : "", "clutch"),
           card("54-hole leads", lds.length ? `${lds.filter((c) => c.won).length} of ${lds.length}` : "0", lds.length ? `Leading or tied going into the final round ${lds.length} time${lds.length === 1 ? "" : "s"}; won ${lds.filter((c) => c.won).length}.` : "Never led or shared the lead going into a final round.", "", "leads"),
           card("Wins from behind", String(wb.length), wb.length ? `Wins when he wasn't leading going into the final round; the furthest back: ${Math.max(...wb.map((w) => w.back))} shots.` : "No wins from behind the lead going into the final round.", "", "behind"),
-          o.label ? card("Type", o.label.t, (M0.CLUTCH_TYPES || []).find((x) => x[1] === o.label.t)?.[2] || o.label.why, o.label.k === "fader" ? "neg" : "pos", "type") : null].filter(Boolean)), detBox,
+          o.label && staffNow() ? card("Type", o.label.t, (M0.CLUTCH_TYPES || []).find((x) => x[1] === o.label.t)?.[2] || o.label.why, o.label.k === "fader" ? "neg" : "pos", "type") : null].filter(Boolean)), detBox,
           el("p", { class: "muted small" }, ["Tap a card for what it means and the tournaments behind it. Contention and clutch from every saved scorecard (Scouting › Clutch explains them).", (() => { const nE = new Set((o.wk || []).filter((x) => x.est && (st.resYear === "all" || String(x.year) === String(st.resYear))).map((x) => x.year)).size ? (o.fin || []).filter((x) => x.est && (st.resYear === "all" || String(x.year) === String(st.resYear))).length : 0;
-            return nE ? [" Includes ", el("i", { class: "tr-est" }, `${nE} tournament${nE === 1 ? "" : "s"} estimated*`), " from the shot data (no official scorecards, as with the majors); they're in italics with * in the lists."] : null; })()])]); showDet(); } } catch (e2) { console.warn("clutch", e2); }
+            return nE ? [" Includes ", el("i", { class: "tr-est" }, `${nE} tournament${nE === 1 ? "" : "s"} estimated`), " from the shot data (no official scorecards, as with the majors); they're in italics in the lists."] : null; })()])]); showDet(); } } catch (e2) { console.warn("clutch", e2); }
   })();
   const picker = el("section", { class: "panel tr-pick" }, [el("div", { class: "tr-pick-head" }, [el("p", { class: "fx-eyebrow" }, `Tournament results${who ? ` \u00b7 ${who.replace(/\s*\([^)]*\)\s*$/, "")}` : ""}`), el("div", { class: "tr-pick-sels" }, [tSel, ySel])]), sumBox,
     el("p", { class: "fx-eyebrow tr-list-h" }, `${whoL === "His" ? "His" : `${whoL}'s`} tournaments · tap one to open it`), listBox]);

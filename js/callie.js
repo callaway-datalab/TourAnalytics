@@ -902,7 +902,7 @@ function draw() {
   if (!busy && editing < 0) input.focus();
 }
 export async function openCallie() {
-  import("./listen.js").then((m) => m.warmMic()).catch(() => {}); // (update 955: the microphone awake before the first try)
+  /* (update 1069) no longer wakes the microphone on opening (on iPhone that showed it listening after a plain tap) */
   import("./caddie.js").catch(() => {}); // (update 956: loaded, and so kept on the phone for the course with no signal)
   if (!panel) {
     const input = el("textarea", { class: "cal-in", rows: 2, placeholder: "Ask Cal…", "aria-label": "Your question" });
