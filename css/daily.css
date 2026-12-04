@@ -2806,3 +2806,6 @@ main:has(.ah.td.bc) { padding-top: 0 !important; }
 .td.bc .td-nav { padding: 14px 2px; }
 .td.bc .td-frontbox > .bc-hero:first-child { margin-top: 0; }
 @media (max-width: 760px) { .td.bc .ts-lab { font-size: 25px; } .td.bc .ts-v { font-size: 28px; } .td.bc .ts-rk { font-size: 20px; } }
+/* (update 1092) a thin gap above the date band; the chart's values: green at or above the tour average, red below */
+.ah.td.bc { padding-top: 10px !important; }
+.td.bc .ts-v.up { fill: var(--td-up); } .td.bc .ts-v.down { fill: var(--td-down); }

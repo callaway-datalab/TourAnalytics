@@ -1202,11 +1202,11 @@ export async function render(main, { previewClient } = {}) {
       const ys = []; let y = dy < 0 ? cy - S + 20 : cy + S - 2 - 24 - 30 - 26 * (L.length - 1);
       for (let j = 0; j < L.length; j++) { ys.push(y); y += 26; } const yv = y + 4, yr = yv + 24;
       L.forEach((t, j) => svg.append(mk0("text", { x, y: ys[j], "text-anchor": an, class: "ts-lab" }, t)));
-      svg.append(mk0("text", { x, y: yv, "text-anchor": an, class: `ts-v ${P[i] >= T[i] ? "up" : "down"}` }, sg(P[i])), mk0("text", { x, y: yr, "text-anchor": an, class: "ts-rk" }, rkOf(cats[i]))); });
+      svg.append(mk0("text", { x, y: yv, "text-anchor": an, class: `ts-v ${P[i] >= 0 ? "up" : "down"}` /* (update 1092: green above tour average, red below) */ }, sg(P[i])), mk0("text", { x, y: yr, "text-anchor": an, class: "ts-rk" }, rkOf(cats[i]))); });
     const box = el("div", { class: "ts-box", title: "Tap for the numbers behind it" }, [
       el("p", { class: "ts-sub" }, `Strokes gained per round · ${SY} · ${mine.length} rounds · middle ring = tour average`),
       el("div", { class: "ts-plot", role: "button", tabindex: "0", "aria-label": "Skill shape: tap for the numbers behind it" }, svg),
-      el("div", { class: "ts-leg" }, [el("span", { class: "ts-k me" }, who), el("span", { class: "ts-k top" }, "Top 10 average"), el("span", { class: "ts-k upk" }, "Green = level with or ahead"), el("span", { class: "ts-k dn" }, "Orange = behind")]),
+      el("div", { class: "ts-leg" }, [el("span", { class: "ts-k me" }, who), el("span", { class: "ts-k top" }, "Top 10 average")]),
       el("p", { class: "ts-tap" }, "Tap the chart for every number and distance →")]);
     const go = () => shapePop(k, { SY, mine, top, P, T });
     box.addEventListener("click", go); box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
