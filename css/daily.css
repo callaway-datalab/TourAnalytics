@@ -2953,3 +2953,6 @@ html[data-theme] .panel > h3 > .prod-by .hcm-btn::before { content: none !import
 .hero-board.hb-two .hb-row { align-items: center; }
 .hero-board.hb-two .hb-name { line-height: 1.2; }
 .hero-board.hb-two .hb-sub { display: block; font-size: 0.74em; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+
+/* (update 1113) a bar-chart row already lit across its width (.is-me): no second highlight over just the name */
+.hero-board .hb-row .is-cur-cell, html[data-theme] .hero-board .hb-row .is-cur-cell { background: none !important; }
