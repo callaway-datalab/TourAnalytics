@@ -2577,3 +2577,56 @@ html[data-theme] main input:not([type="checkbox"]):not([type="radio"]):not([type
 html[data-theme] main input:focus, html[data-theme] main select:focus, html[data-theme] main textarea:focus { border-color: var(--bx-band) !important; }
 html[data-theme] .hole-chip { border-radius: var(--radius-sm) !important; }
 html[data-theme] .hole-chip.on, html[data-theme] .hole-chip.on small { background: var(--bx-band) !important; color: var(--bx-ink) !important; border-color: var(--bx-band) !important; }
+/* ========================================================================================================================
+   (update 1084) Home: no masthead, the full name smaller (first name plain, the rest on the gold band), Skill Shape green when
+   level with or ahead of the top 10 and its four boxes filling the space, a smaller lead headline, no category tags on Best At /
+   Work On, readable course group labels (they were the section color on the section color), charts as wide as the text.
+   Every page: the top menu bar and headings closer to Home.
+   ======================================================================================================================== */
+.td.bc > .td-date:first-child { margin-top: 6px; }
+.td.bc .bc-name { font: 900 clamp(2rem, 7.5vw, 3.6rem)/1 var(--td-head); letter-spacing: -0.01em; margin: 6px 0 14px; overflow-wrap: normal; }
+.td.bc .bc-name i { font-style: normal; display: inline-block; background: var(--bc-band); color: var(--bc-ink); padding: 0.04em 0.3em 0.06em 0.36em; clip-path: polygon(0.2em 0, 100% 0, calc(100% - 0.2em) 100%, 0 100%); }
+/* Skill Shape: green ahead, orange behind; the four boxes fill the space beside the diamond */
+.td.bc .ts-v.up { fill: var(--td-up); } .td.bc .ts-cell.up { border-left-color: var(--td-up); } .td.bc .ts-d.up { color: var(--td-up); } .td.bc .ts-k.upk { color: var(--td-up); }
+.td.bc .ts-wrap { align-items: stretch; }
+.td.bc .ts-grid { grid-auto-rows: 1fr; gap: 8px; }
+.td.bc .ts-cell { display: flex; flex-direction: column; justify-content: center; padding: 14px 16px; }
+.td.bc .ts-cell b { font-size: 0.74rem; }
+.td.bc .ts-n { font-size: clamp(1.6rem, 3.4vw, 2.4rem); }
+.td.bc .ts-t { font-size: 0.82rem; }
+.td.bc .ts-d { align-self: flex-start; font-size: 0.76rem; }
+/* the lead story's headline */
+.td.bc .td-lead h2 { font-size: clamp(1.45rem, 3.2vw, 2.2rem); line-height: 1.02; }
+/* Best At / Work On: no category tag */
+.td.bc [data-sec="spot"] .td-rng > .td-kick, .td.bc [data-sec="focus"] .td-rng > .td-kick { display: none; }
+/* Course Strategy's group labels (Talking Points, Hole Strategy...): plain text, no bar */
+.td.bc .td-tg-h, .td.bc .td-sec .td-kick.td-tg-h { display: block; background: none !important; color: var(--td-soft) !important; padding: 0 0 6px; margin: 14px 0 4px; letter-spacing: 0.16em; border: 0 !important; border-bottom: 1px solid var(--td-rule2) !important; outline: 0 !important; box-shadow: none !important; }
+/* charts as wide as the text and tables beside them */
+.td.bc [data-sec="course"] .td-chart, .td.bc [data-sec="gear"] .td-chart, .td.bc [data-sec="next"] .td-chart, .td.bc [data-sec="tour"] .td-chart, .td.bc .td-chart-w { max-width: none; }
+.td.bc [data-sec="course"] .td-chart svg.td-bars, .td.bc [data-sec="next"] .td-chart svg.td-bars, .td.bc [data-sec="tour"] .td-chart svg.td-bars { max-height: 280px; }
+.td.bc [data-sec="course"] .td-chart svg.mc-radar, .td.bc [data-sec="course"] .td-chart svg.mc-scatter { max-width: 420px; }
+.td.bc .td-chart-w svg.td-bars { width: 100%; height: auto; }
+
+/* ---- every page: the top menu bar like Home's band ---- */
+html[data-theme="dark"] .rail { background: #0b0d12 !important; }
+html[data-theme] .rail > .brand { font-weight: 900 !important; letter-spacing: 0.2em; }
+html[data-theme] .rail > nav:not(.subhead) > a, html[data-theme] .rail nav a { text-transform: uppercase; font-weight: 800; letter-spacing: 0.08em; font-size: 0.8rem; border-radius: 2px; }
+html[data-theme] .rail > nav:not(.subhead) > a[aria-current="page"], html[data-theme] .rail nav:not(.subhead) a[aria-current="page"] { background: var(--bx-band) !important; color: var(--bx-ink) !important; }
+html[data-theme] .rail > nav:not(.subhead) > a[aria-current="page"]::after, html[data-theme] .rail nav:not(.subhead) a[aria-current="page"]::after { display: none; }
+html[data-theme] .rail > nav:not(.subhead) > a:not([aria-current="page"]):hover { background: color-mix(in srgb, var(--bx-band) 16%, transparent) !important; }
+html[data-theme] .rail > .section-nav.subhead a { text-transform: uppercase; font-weight: 800; letter-spacing: 0.1em; font-size: 0.74rem !important; }
+html[data-theme] .rail > .section-nav.subhead a[aria-current="page"]::after { height: 3px; border-radius: 0; background: var(--bx-band); }
+html[data-theme] .cur-chip, html[data-theme] .cur-chip > * { border-radius: 3px !important; }
+html[data-theme] .cur-chip { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; }
+
+/* ---- every page: titles and headings like Home's ---- */
+html[data-theme] main h1:not(.td *) { font-size: clamp(1.7rem, 5vw, 2.6rem); }
+html[data-theme] main .page-head h1 { text-decoration: none; }
+html[data-theme] main .panel > h3, html[data-theme] main .sg-box > h3 { font-size: clamp(1.05rem, 2.6vw, 1.3rem); letter-spacing: 0.02em; text-transform: uppercase; }
+html[data-theme] main .panel > h3::before, html[data-theme] main .sg-box > h3::before { flex-basis: 8px; height: 0.85em; }
+html[data-theme] main .panel > h2, html[data-theme] main .chart-panel > h2, html[data-theme] main .sg-card > h2 { font-weight: 900; letter-spacing: 0; display: flex; align-items: center; gap: 10px; }
+html[data-theme] main .panel > h2::before, html[data-theme] main .chart-panel > h2::before, html[data-theme] main .sg-card > h2::before { content: ""; flex: 0 0 8px; height: 0.85em; background: var(--bx-band); }
+html[data-theme] main .page-head p:not(.crumb):not(.eyebrow), html[data-theme] main .panel > h3 + p.muted, html[data-theme] main .panel > h2 + p.muted { letter-spacing: 0.01em; }
+html[data-theme] main .eyebrow, html[data-theme] main .crumb { text-transform: uppercase; letter-spacing: 0.14em; font-weight: 800; font-size: 0.72rem; color: var(--bx-gold); }
+html[data-theme] main .crumb a { color: inherit; }
+@media (max-width: 520px) { .td.bc .bc-stat strong { font-size: 1.12rem; } }

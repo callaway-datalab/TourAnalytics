@@ -268,7 +268,7 @@ export async function render(main, { previewClient } = {}) {
     favGrad();
   }
   mount(root, [ // (update 839: the Daily Tour Report and its headings first, then the front page, Your favorites, the sections)
-    el("header", { class: "td-mast" }, el("h1", {}, ["Your Tour ", el("i", {}, "Report")]) /* (update 849: was Daily Tour Report) */ /* (update 776) */), /* (update 750: was "The Daily Tour") */
+    /* (update 1084: no "Your Tour Report" masthead; the date band is the top of the page) */
     el("div", { class: "td-date" }, [el("span", {}, today), edition, nextLine]),
     el("div", { class: "td-nav" }, [tourRow, whoRow] /* (update 798: no Ask Cal bar on Home) */),
     secNav, frontBox, ovTop, feed, asked,
@@ -348,7 +348,7 @@ export async function render(main, { previewClient } = {}) {
   const FULL = new Set(["form", "tour", "course", "fact", "res", "gear", "rank", "bestwk"]);
   // (update 831) one player (picked in the header, or a player's own Home): no Did You Know; Ranks and Best Week in its place
   const solo = () => !!selfKey || picked.size === 1;
-  const BC_SOLO = ROLE === "caddy" ? ["next", "course", "spot", "focus", "res", "bestwk", "tour", "gear", "rank", "form", "prac"] : ["spot", "focus", "res", "bestwk", "next", "course", "tour", "gear", "rank", "form", "prac"]; /* (update 1082: the broadcast order; rankings, form and practice under More stories) */
+  const BC_SOLO = ROLE === "caddy" ? ["next", "course", "spot", "focus", "res", "bestwk", "tour", "gear", "rank", "prac"] : ["spot", "focus", "res", "bestwk", "next", "course", "tour", "gear", "rank", "prac"]; /* (update 1082: the broadcast order; rankings, form and practice under More stories) */ /* (update 1084: no Form section) */
   const orderNow = () => (solo() ? BC_SOLO : ORDER); /* (update 1065: Player Spotlight and Where to Improve above Ranks and Best Week) */ // (update 849: no Did You Know for one player: their At a glance is beside the hero)
   const CATW = { OTT: "driving", APP: "approach play", ARG: "short game", PUTT: "putting" };
   const ordN = (r) => (r === 1 ? "No. 1" : `${r}${["th", "st", "nd", "rd"][((r % 100) - 20) % 10] || ["th", "st", "nd", "rd"][r % 100] || "th"}`);
@@ -685,7 +685,7 @@ export async function render(main, { previewClient } = {}) {
   const gearStory = (h) => { const d = dress(h), x = h.x, row = (nm, r, isNew, mc) => el("tr", { class: isNew ? "new" : "" }, [el("td", {}, [mc ? el("i", { class: `td-sw ${mc}` }) : null, nm, isNew ? el("span", { class: "td-note" }, " · new") : null]), el("td", { class: cls(r.v) }, sg2(r.v)), el("td", {}, String(r.n)), el("td", {}, String(r.ev))]);
     return tap(el("article", { class: "td-gear" }, [el("div", { class: "td-kick" }, `${staff ? `${nameOf(h.k)} · ` : ""}${KIND_WORD[x.pill] || "club"}`), el("h3", {}, d.hl),
       el("table", { class: "td-tape" }, [el("thead", {}, el("tr", {}, ["Model", `SG ${COL_IN[x.c]}`, "Rounds", "Events"].map((t2) => el("th", {}, t2)))), el("tbody", {}, x.all ? x.all.map((m) => row(m.nm, m.r, m.isNew, m.cls)) : [row(x.neu, x.A, true), row(x.old, x.B, false)])]),
-      el("p", { class: "td-note" }, `${x.where[0].toUpperCase()}${x.where.slice(1)}, as the product table on Stats counts it.`), (() => { const b = storyBars(h, x.c); return b ? el("div", { class: "td-chart" }, b.slice(1)) : null; })(), more(h)]), h); }; /* (update 821: the legend comes with the bars: b.slice(1) is the chart and its legend) */ /* (update 750: its bars) */
+      el("p", { class: "td-note" }, `${x.where[0].toUpperCase()}${x.where.slice(1)}, as the product table on Stats counts it.`), (() => { barWide = innerWidth >= 760; const b = storyBars(h, x.c); barWide = false; return b ? el("div", { class: "td-chart td-chart-w" }, b.slice(1)) : null; })() /* (update 1084: the bars as wide as the table on a computer) */, more(h)]), h); }; /* (update 821: the legend comes with the bars: b.slice(1) is the chart and its legend) */ /* (update 750: its bars) */
   const rankBox = (items) => { const rows = [];
     for (const h of items) for (const f of h.x?.hits || []) { const bad = f.n && f.r > f.n / 2, top = f.r <= 20; /* (update 744: the top 20 in green) */
       const lbl = f.c === "TOTAL" ? "Total" : `${rkName(f.c)[0].toUpperCase()}${rkName(f.c).slice(1)}`; /* (update 744: "Total", not "Strokes gained") */
@@ -802,7 +802,7 @@ export async function render(main, { previewClient } = {}) {
   // Player Spotlight / Where to Improve: the 3 distances they rank best / worst in on tour (their own best / worst by strokes
   // gained per round until the field's detail is in)
   const rngCard = (k, o, good) => { const h = o.r ? distStory(k, o, good ? "Strength" : "Room to improve") : { id: `ds-${o.q}-${k}`, k, kind: "Spotlight", kick: CATN[o.c], title: rngName(o.c, o.d), detail: `${sg2(o.v)} strokes gained per round (${Math.round(o.shots)} shots) in ${seasonYr()}`, to: "Stats · Player Stats", run: () => toStats(k, { view2: "full", year: [seasonYr()], span: 0 }, null, null) };
-    return tap(el("article", { class: "td-col td-rng" }, [el("div", { class: `td-kick${good ? "" : " down"}` }, CATN[o.c]), el("h3", {}, o.c === "OTT" ? `Off the tee: ${o.d}` : `${CATN[o.c]} from ${o.d}`),
+    return tap(el("article", { class: "td-col td-rng" }, [/* (update 1084: no category tag; the title names it) */ el("h3", {}, o.c === "OTT" ? `Off the tee: ${o.d}` : `${CATN[o.c]} from ${o.d}`),
       o.r ? el("div", { class: `td-big ${good ? "up" : "down"}` }, `#${o.r}`) : el("div", { class: `td-big ${cls(o.v)}` }, sg2(o.v)),
       el("p", {}, o.r ? `of ${o.n} on tour · ${sg2(o.v)} per round (${Math.round(o.shots)} shots)` : `strokes gained per round (${Math.round(o.shots)} shots)`), more(h)]), h); };
   const chev = () => el("span", { class: "td-rk-chev", "aria-hidden": "true" }, "▸");
@@ -1091,7 +1091,7 @@ export async function render(main, { previewClient } = {}) {
     const pageRest = !multiFav && glSide.length ? sorted.filter((h) => !h.id.startsWith("gl-")) /* (update 848: on the side instead) */ : multiFav ? sorted.filter((h) => SEC_OF[h.kind] === "tour" || (SEC_OF[h.kind] === "fact" && !h.id.startsWith("gl-")) || (SEC_OF[h.kind] === "course" && !h.k && cgOf(h) !== "player") || (SEC_OF[h.kind] === "next" && !h.k)) : sorted;
     const { secs, laid, pairRest } = buildSecs(multiFav ? ["fact", "next", "course", "tour"] : orderNow(), solo() ? pageRest.filter((h) => h !== leadM && !sideM.includes(h)) : pageRest, subjK); /* (update 1082: one player: the front page's stories not repeated below) */
     // (update 1082) one player: a "More stories" strip above Rankings, Form and Practice
-    if (solo()) { const MK = '[data-sec="rank"], [data-sec="form"], [data-sec="prac"]', i0 = laid.findIndex((x) => x.matches?.(MK) || x.querySelector?.(MK)); if (i0 >= 0) laid.splice(i0, 0, el("div", { class: "bc-more", role: "heading", "aria-level": "2" }, "More stories")); }
+    if (solo()) { const MK = '[data-sec="rank"], [data-sec="prac"]', i0 = laid.findIndex((x) => x.matches?.(MK) || x.querySelector?.(MK)); if (i0 >= 0) laid.splice(i0, 0, el("div", { class: "bc-more", role: "heading", "aria-level": "2" }, "More stories")); }
     playerBuild = (k) => buildSecs(PLAYER_IDS, sorted.filter((h) => h.k === k || (!h.k && ["course", "next"].includes(SEC_OF[h.kind]))), k, `-${String(k).replace(/[^a-z0-9]/gi, "")}`);
     for (const [k, b] of secBoxes) if (b.closest("details")?.open) fillSecs(k);
     drawOvTop().catch(() => {}); for (const k of headBoxes.keys()) fillHead(k); favGrad(); // (update 845) (847: the list again for the tour picked)
@@ -1161,11 +1161,12 @@ export async function render(main, { previewClient } = {}) {
     const rs = raw.filter((r) => yrOf(r) === SY && (byEv || !r.eventLevel)); if (!rs.length) return null;
     const R = ranksFor(SY).by, rk = R.TOTAL?.get(k), n = R["TOTAL#"], av = avgOf(rs, tot), fm = formAll.get(k)?.x, unit = byEv ? "event" : "round";
     const fmN = fm ? `${fm.n}${/event/.test(fm.FL || "") || byEv ? " events" : " rounds"}` : "";
-    const tn = tourPick && tourPick !== ALL ? `the ${tourName(tourPick)}` : "every tour", me = isMe(k), nm = me ? myName || "You" : sur(k);
+    const tn = tourPick && tourPick !== ALL ? `the ${tourName(tourPick)}` : "every tour", me = isMe(k), nm = me ? myName || "You" : nameOf(k) || sur(k);
+    const nw = String(nm).trim().split(/\s+/), nmEl = nw.length > 1 ? [`${nw[0]} `, el("i", {}, nw.slice(1).join(" "))] : [el("i", {}, nm)]; /* (update 1084: the full name, first name in white, the rest on the gold band) */
     const blk = (big, lab, cls = "") => el("div", { class: `bc-stat${cls ? ` ${cls}` : ""}` }, [el("strong", {}, big), el("span", {}, lab)]);
     const sum = `${me ? "You average" : `${sur(k)} averages`} ${sg2(av)} strokes gained per ${unit} in ${SY} on ${tn}${rk ? `, ${ord1(rk)} of ${n} players with enough ${unit}s` : ""}.` +
       (fm ? ` Form is ${fm.d >= 0 ? "up" : "down"} ${Math.abs(fm.d).toFixed(2)} strokes a ${unit}: the last ${fmN} against the ${fmN} before.` : "");
-    return el("section", { class: "bc-hero", "aria-label": `${nm}: player spotlight` }, [el("p", { class: "bc-kick" }, "Player Spotlight"), el("h2", { class: "bc-name" }, nm),
+    return el("section", { class: "bc-hero", "aria-label": `${nm}: player spotlight` }, [el("p", { class: "bc-kick" }, "Player Spotlight"), el("h2", { class: "bc-name" }, nmEl),
       el("div", { class: "bc-stats" }, [blk(sg2(av), `SG per ${unit}`, "gold"), blk(rk ? ord1(rk) : "—", rk ? `SG rank of ${n}` : "Not ranked yet"),
         fm ? blk(`${fm.d >= 0 ? "▲" : "▼"} ${Math.abs(fm.d).toFixed(2)}`, `Form · last ${fmN}`, fm.d >= 0 ? "up" : "down") : null, blk(String(rs.length), `${byEv ? "Events" : "Rounds"} in ${SY}`)]),
       el("p", { class: "bc-sum" }, sum), el("p", { class: "bc-src" }, `${rs.length} ${unit}s · ${SY} season · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "All tours"} · strokes gained against the tour average`)]);
@@ -1195,7 +1196,7 @@ export async function render(main, { previewClient } = {}) {
     const cell = (c, i) => { const d = P[i] - T[i]; return el("div", { class: `ts-cell ${d >= 0 ? "up" : "down"}` }, [el("b", {}, CATN[c].replace(/-/g, " ")),
       el("div", { class: "ts-nums" }, [el("span", { class: "ts-n" }, sg(P[i])), el("span", { class: "ts-t" }, `Top 10 ${sg(T[i])}`)]), el("span", { class: `ts-d ${d >= 0 ? "up" : "down"}` }, `Diff. ${sg(d)}`)]); };
     return el("section", { class: "td-sec full td-shapesec", "data-sec": "shape" }, [el("div", { class: "td-sh" }, [el("h2", {}, "Skill Shape"), el("span", {}, `Strokes gained per round · ${SY} · ${mine.length} rounds · middle ring = tour average`)]),
-      el("div", { class: "ts-wrap" }, [el("div", {}, [svg, el("div", { class: "ts-leg" }, [el("span", { class: "ts-k me" }, who), el("span", { class: "ts-k top" }, "Top 10 average"), el("span", { class: "ts-k dn" }, "Orange = behind the top 10")])]),
+      el("div", { class: "ts-wrap" }, [el("div", {}, [svg, el("div", { class: "ts-leg" }, [el("span", { class: "ts-k me" }, who), el("span", { class: "ts-k top" }, "Top 10 average"), el("span", { class: "ts-k upk" }, "Green = level with or ahead of the top 10"), el("span", { class: "ts-k dn" }, "Orange = behind")])]),
         el("div", { class: "ts-grid" }, cats.map(cell))])]);
   } catch (e) { console.warn("skill shape", e); return null; } }
   function spotlightFor(k, rs, SY) {
