@@ -14,7 +14,7 @@ import { readFor, playerAim, playerProfileFrom } from "./calRead.js"; // (update
 import { el, mount } from "./ui.js";
 import { heatData, heatImage, withMerges, zonesOf, keyZones, buildOverlay, learnOf, pinForShot, listHeatCourses, pinLabel, pinsOn } from "./courseHeat.js";
 import { playerTrails, skillsOf } from "./courseShots.js";
-import { esc, toPar, sgn, ord, pageHtml, coverHtml, courseHtml, expHtml, holeHtml, shell } from "./courseReportPages.js"; // (update 1063: letter portrait)
+import { esc, toPar, sgn, ord, pageHtml, coverHtml, courseHtml, expHtml, holeHtml, shell, stratPageHtml } from "./courseReportPages.js"; // (update 1063: letter portrait)
 
 
 /** The button's dialog: "Filter by player?", an optional player search; then the report. */
@@ -219,6 +219,12 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
   catch (err) { console.warn("approach distribution", err); }
   page("The course", courseHtml({ course: course.name, holes: holesV, skills, dist,
     vsSub: mine ? `${who.label}, from their shots here` : who ? `${who.label} has never played here: the field average` : "the field average" }), "cp");
+  // 2b. (update 1066) Home's Course Strategy, from this course's shots: talking points, player outlook, skill importance, hole strategy
+  try { const { courseStrategy } = await import("./courseStrategy.js");
+    const G = courseStrategy({ I, H: HF, S, who: mine ? who : null, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) }), sub0 = mine ? `${who.label} against the field` : "the field";
+    if (G.talk.length || G.player.length) page("Course strategy", stratPageHtml(course.name, G, ["talk", "player"], sub0), "sp");
+    if (G.skill.length || G.hole.length) page("Course strategy", stratPageHtml(course.name, G, ["skill", "hole"], sub0), "sp"); }
+  catch (err) { console.warn("course strategy", err); }
 
   // 3. (update 507) the player's history at this course, from their stats: only when they have rounds here
   if (who && pd) {

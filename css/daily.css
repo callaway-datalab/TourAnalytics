@@ -1960,3 +1960,34 @@ html[data-theme="light"] .ci4-avg.ci4-me, html[data-theme="light"] .ci4-key-me {
 html[data-theme="light"] .eq-t tbody tr.eq-exp > td { background: rgba(0,0,0,0.02); }
 html[data-theme="light"] .eq-t tbody tr.eq-row:hover > td { background: rgba(0,0,0,0.035); }
 html[data-theme="light"] .eq-t tbody tr.eq-row.on > td { background: rgba(0,0,0,0.06); }
+/* (update 1066) Course Insights › Course Strategy (Home's stories, the same cards as the PDF report) */
+.cs-site { display: flex; flex-direction: column; gap: 16px; }
+.cs-site .cs-grp { display: flex; flex-direction: column; gap: 8px; }
+.cs-site .cs-gh { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: #d4b483; margin: 0; }
+.cs-site .cs-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
+.cs-site .cs-hole .cs-cards { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.cs-site .cs-card { border: 1px solid var(--line, #3a3a3c); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.cs-site .cs-card.good { border-left: 3px solid #2fbf71; } .cs-site .cs-card.bad { border-left: 3px solid #e8685a; }
+.cs-site .cs-kick { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.cs-site .cs-card h4 { font-size: 0.98rem; margin: 2px 0 6px; line-height: 1.3; }
+.cs-site .cs-card p { font-size: 0.85rem; margin: 0 0 4px; line-height: 1.4; color: var(--muted); }
+.cs-site .cs-none { font-size: 0.85rem; color: var(--muted); margin: 0; }
+.cs-site .cs-pair { margin-top: 8px; }
+.cs-site .cs-lg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: var(--muted); align-items: center; margin-bottom: 4px; }
+.cs-site .cs-lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; } .cs-site .cs-lg i.a { background: #d4b483; } .cs-site .cs-lg i.b { background: #5b8def; } .cs-site .cs-lg small { margin-left: auto; }
+.cs-site .cs-row { display: grid; grid-template-columns: minmax(64px, 32%) 1fr; gap: 8px; align-items: center; font-size: 0.78rem; padding: 3px 0; border-bottom: 1px solid color-mix(in srgb, var(--line, #3a3a3c) 60%, transparent); }
+.cs-site .cs-k { overflow-wrap: anywhere; line-height: 1.2; }
+.cs-site .cs-v { display: grid; grid-template-columns: 1fr 40px 1fr 40px; gap: 4px; align-items: center; }
+.cs-site .cs-bar { position: relative; height: 8px; background: color-mix(in srgb, var(--line, #3a3a3c) 55%, transparent); border-radius: 4px; }
+.cs-site .cs-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); opacity: 0.6; }
+.cs-site .cs-bar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; } .cs-site .cs-bar i.a { background: #d4b483; } .cs-site .cs-bar i.b { background: #5b8def; }
+.cs-site .cs-v em { font-style: normal; text-align: right; font-weight: 700; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+.cs-site .cs-agg { margin-top: 8px; }
+.cs-site .cs-agg-plot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 96px; }
+.cs-site .cs-agg-c { position: relative; } .cs-site .cs-agg-c::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--muted); opacity: 0.5; }
+.cs-site .cs-agg-c i { position: absolute; left: 12%; right: 12%; } .cs-site .cs-agg-c i.up { bottom: 50%; background: #2fbf71; border-radius: 2px 2px 0 0; } .cs-site .cs-agg-c i.dn { top: 50%; background: #e8685a; border-radius: 0 0 2px 2px; }
+.cs-site .cs-agg-c b { position: absolute; left: -2px; right: -2px; text-align: center; font-size: 0.58rem; font-weight: 600; } .cs-site .cs-agg-c b.up { top: 0; } .cs-site .cs-agg-c b.dn { bottom: 0; }
+.cs-site .cs-agg-x { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; font-size: 0.66rem; text-align: center; color: var(--muted); } .cs-site .cs-agg-x .blow { color: #e8685a; font-weight: 800; }
+.cs-site .cs-note { font-size: 0.68rem !important; margin: 4px 0 0 !important; }
+@media (max-width: 600px) { .cs-site .cs-cards, .cs-site .cs-hole .cs-cards { grid-template-columns: 1fr; } .cs-site .cs-agg-c b { font-size: 0.5rem; } }
+html[data-theme="light"] .cs-site .cs-gh { color: #805e2a; }

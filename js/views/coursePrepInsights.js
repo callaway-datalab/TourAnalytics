@@ -9,6 +9,8 @@ import { BRAND, TAG, readCard, readFor, playerAim, playerProfileFrom } from "../
 import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel } from "../courseHeat.js";
 import { pickWho, playerData, historyBody } from "./coursePrepExtras.js";
 import { playerTrails, trailSG, bucketOf, ATT_B, skillsOf } from "../courseShots.js";
+import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
+import { stratHtml } from "../courseReportPages.js";
 // (update 951) a phone: the field's lie / distance detail (about 30 MB unpacked) isn't loaded here on top of the course maps; it ran
 // the phone out of memory and iPhone reloaded the page. Only the winners' distances column, which needs it, is left out.
 const PHONE_951 = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
@@ -82,7 +84,7 @@ export async function drawInsights(ctx, course) {
       // (update 849) Course History is on this page now: the player's own rounds here (their finishes, each part of the game, against the field here)
       let vt = []; try { vt = vsTop(H, S, name, first, openHole); } catch (err) { vt = [safe("Against the Top 10", () => { throw err; })]; }
       const histSec = me && pd ? el("section", { class: "panel ci2-hist ci2-one" }, /* (update 1025: one section: their edge, past results, then the strokes gained) */ [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd, undefined, null, undefined, fitSec)), ...vt]) : null; /* (update 1028: their SG vs the Top 10 at the end of this section) */ /* (update 1024: their Edge Here inside this section) */
-      mount(body, [note, safe("Scores", () => scores(I)), safe("Approach distribution", () => appDist(I, meta, data, all, S, me && mine ? me.label : null)), holesSec, /* (update 1025: the expected shots are inside Hole by Hole now, one hole at a time) */ histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...(histSec ? [] : vt)].filter(Boolean));
+      mount(body, [note, safe("Scores", () => scores(I)), safe("Approach distribution", () => appDist(I, meta, data, all, S, me && mine ? me.label : null)), holesSec, /* (update 1025: the expected shots are inside Hole by Hole now, one hole at a time) */ histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), safe("Course strategy", () => stratSec(I, H, S, me && mine ? me : null, me && !mine ? me : null, course, meta)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...(histSec ? [] : vt)].filter(Boolean));
       /* (update 1030) the categories open and close in place (the field file the Avg Winner columns needed isn't loaded any more:
          those columns are gone). Before, the open/close only worked once that file had loaded, so never on a phone. */
       if (histSec) { const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, safe("Course history", () => historyBody(course, me, pd, ui, null, redo, fitSec)), ...vt]); redo(); }
@@ -98,6 +100,15 @@ export async function drawInsights(ctx, course) {
   }
   ready = true;
   await draw();
+}
+
+/** (update 1066) Home's Course Strategy for this course: Talking Points, Player Outlook, Skill Importance, Hole Strategy */
+function stratSec(I, H, S, who, none, course, meta) {
+  const G = courseStrategy({ I, H, S, who, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) });
+  if (!G.talk.length && !G.skill.length && !G.hole.length && !G.player.length) return null;
+  const box = el("div", { class: "cs-site" });
+  box.innerHTML = stratHtml(G, { note: none ? `No shots for ${none.label} at this course, so there’s no outlook for them here.` : "Pick a player at the top to see how the course plays for them." });
+  return sec("COURSE STRATEGY", [box]);
 }
 
 /** The subject's numbers (the field, or the player's own trails here) and the Top 10's (without them). */

@@ -75,6 +75,34 @@ export function holeHtml(o) {
     </div>`;
 }
 
+/** (update 1066) Home's Course Strategy groups (from courseStrategy.js): the cards, each with its chart. Shared by Course Insights. */
+const STRAT_T = [["talk", "Talking Points"], ["player", "Player Outlook"], ["skill", "Skill Importance"], ["hole", "Hole Strategy"]];
+export function stratChart(c) {
+  if (!c) return "";
+  if (c.type === "agg") {
+    const mx = Math.max(0.05, ...c.rows.map((r) => Math.abs(r.f)));
+    return `<div class="cs-agg"><div class="cs-agg-plot">${c.rows.map((r) => `<div class="cs-agg-c"><i class="${r.f >= 0 ? "up" : "dn"}" style="height:${((Math.abs(r.f) / mx) * 50).toFixed(1)}%"></i><b class="${r.f >= 0 ? "up" : "dn"}">${r.f >= 0 ? "+" : "−"}${Math.round(Math.abs(r.f) * 100)}</b></div>`).join("")}</div><div class="cs-agg-x">${c.rows.map((r) => `<span class="${r.blow ? "blow" : ""}">${r.h}${r.blow ? "!" : ""}</span>`).join("")}</div><p class="cs-note">Hole · ! a blow-up hole (6%+ double bogey or worse)</p></div>`;
+  }
+  const vals = c.rows.flatMap((r) => [r.a, r.b]).filter((v) => v != null), mx = Math.max(0.01, ...vals.map(Math.abs));
+  const bar = (v, k) => (v == null ? `<span class="cs-bar"></span><em>—</em>` : `<span class="cs-bar"><i class="${k}${v < 0 ? " neg" : ""}" style="${v < 0 ? "right:50%" : "left:50%"};width:${((Math.abs(v) / mx) * 50).toFixed(1)}%"></i></span><em>${sgn(v)}</em>`);
+  return `<div class="cs-pair"><div class="cs-lg"><span><i class="a"></i>${esc(c.la)}</span><span><i class="b"></i>${esc(c.lb)}</span><small>${esc(c.unit || "strokes gained per round")}</small></div>${c.rows.map((r) => `<div class="cs-row"><span class="cs-k">${esc(r.k)}</span><div class="cs-v">${bar(r.a, "a")}${bar(r.b, "b")}</div></div>`).join("")}</div>`;
+}
+export function stratHtml(G, { only = null, note = "" } = {}) {
+  const card = (x) => `<div class="cs-card${x.tone ? ` ${x.tone}` : ""}"><div class="cs-kick">${esc(x.kick)}</div><h4>${esc(x.title)}</h4>${x.lines.map((l) => `<p>${esc(l)}</p>`).join("")}${stratChart(x.chart)}</div>`;
+  return STRAT_T.filter(([id]) => !only || only.includes(id)).map(([id, t]) => (G[id]?.length ? `<div class="cs-grp cs-${id}"><h3 class="cs-gh">${t}</h3><div class="cs-cards">${G[id].map(card).join("")}</div></div>` : id === "player" && note ? `<div class="cs-grp cs-${id}"><h3 class="cs-gh">${t}</h3><p class="cs-none">${esc(note)}</p></div>` : "")).join("");
+}
+/** (update 1066) the report's Course Strategy page(s) */
+export const stratPageHtml = (course, G, ids, sub) => `<div class="stratp"><h2 class="h">${esc(course.toUpperCase())} · COURSE STRATEGY <small>${esc(sub || "")}</small></h2>${stratHtml(G, { only: ids })}</div>`;
+const CS_CSS = `.stratp{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}.stratp h2.h{margin:0}
+.cs-grp{display:flex;flex-direction:column;gap:6px}.cs-gh{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#a07c3b;margin:0}
+.cs-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cs-card{border:1px solid #e3e6ea;border-radius:8px;padding:7px 9px;break-inside:avoid}.cs-card.good{border-left:3px solid #2fbf71}.cs-card.bad{border-left:3px solid #e8685a}
+.cs-kick{font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:#6b7480;font-weight:700}.cs-card h4{font-size:11.5px;margin:1px 0 3px;text-transform:none;letter-spacing:0;color:#1b1f24}.cs-card p{font-size:9.5px;margin:0 0 2px;line-height:1.3;color:#3a424c}
+.cs-hole .cs-cards{grid-template-columns:1fr 1fr 1fr}
+.cs-pair{margin-top:5px}.cs-lg{display:flex;gap:10px;font-size:8.5px;color:#4a535e;align-items:center;margin-bottom:2px}.cs-lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}.cs-lg i.a{background:#d4b483}.cs-lg i.b{background:#5b8def}.cs-lg small{margin-left:auto;font-size:8px}
+.cs-row{display:grid;grid-template-columns:minmax(70px,34%) 1fr;gap:6px;align-items:center;font-size:9px;padding:1px 0;border-bottom:1px solid #f0f1f3}.cs-v{display:grid;grid-template-columns:1fr 34px 1fr 34px;gap:3px;align-items:center}
+.cs-bar{position:relative;height:7px;background:#f3f4f6;border-radius:3px}.cs-bar::after{content:"";position:absolute;left:50%;top:-1px;bottom:-1px;width:1px;background:#9aa1a9}.cs-bar i{position:absolute;top:0;bottom:0;border-radius:3px}.cs-bar i.a{background:#d4b483}.cs-bar i.b{background:#5b8def}.cs-v em{font-style:normal;text-align:right;font-weight:700;font-size:8.5px}
+.cs-agg{margin-top:5px}.cs-agg-plot{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;height:70px}.cs-agg-c{position:relative}.cs-agg-c::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid #9aa1a9}.cs-agg-c i{position:absolute;left:12%;right:12%}.cs-agg-c i.up{bottom:50%;background:#2fbf71;border-radius:2px 2px 0 0}.cs-agg-c i.dn{top:50%;background:#e8685a;border-radius:0 0 2px 2px}.cs-agg-c b{position:absolute;left:0;right:0;text-align:center;font-size:6.5px}.cs-agg-c b.up{top:0}.cs-agg-c b.dn{bottom:0}
+.cs-agg-x{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;font-size:7.5px;text-align:center;color:#4a535e}.cs-agg-x .blow{color:#c8372d;font-weight:800}.cs-note{font-size:7.5px!important;color:#6b7480!important;margin:2px 0 0!important}.cs-none{font-size:10px;color:#6b7480;margin:0}`;
 export const CSS = `@page{size:letter portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{.page{height:10.99in;overflow:hidden;padding:0.35in!important}}
 body{font:12px/1.4 -apple-system,"Segoe UI",Inter,Roboto,sans-serif;color:#1b1f24;margin:0;background:#fff}
@@ -123,7 +151,8 @@ table.ex{width:100%;border-collapse:collapse}table.ex th{font-size:8.5px;text-tr
 .hc{padding:6px 0;border-bottom:1px solid #e6e8eb}.hc .l{font-size:12px;font-weight:600}.hc.tot .l{font-weight:800}.hc .v{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;line-height:1.25}.hc .v em{font-style:normal;font-size:10.5px}.hc .n{text-align:right}.hc .n b{font-size:13px}
 .bars{display:flex;flex-direction:column;gap:3px}.hb{position:relative;height:9px;background:#f1f2f4;border-radius:3px}.hb::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#9aa1a9}.hb i{position:absolute;top:0;bottom:0;border-radius:3px}
 i.here{background:#a07c3b}i.else{background:#b9bec5}
-.bar{position:sticky;top:0;background:#1b1f24;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;font-size:12px;z-index:2}.bar button{font:inherit;padding:5px 12px;border-radius:6px;border:0;background:#fff;color:#1b1f24;font-weight:600;cursor:pointer}@media print{.bar{display:none}}`;
+.bar{position:sticky;top:0;background:#1b1f24;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;font-size:12px;z-index:2}.bar button{font:inherit;padding:5px 12px;border-radius:6px;border:0;background:#fff;color:#1b1f24;font-weight:600;cursor:pointer}@media print{.bar{display:none}}
+${CS_CSS}`;
 
 /** the whole document */
 export const shell = (title, pages) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style></head><body>
