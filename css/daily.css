@@ -2491,3 +2491,34 @@ html[data-theme="light"] .td.bc .ts-me { fill: rgba(11, 13, 18, 0.12); stroke: #
 html[data-theme="light"] .td.bc .ts-top { fill: rgba(232, 163, 23, 0.22); stroke: var(--lt-top); stroke-width: 2.5; }
 html[data-theme="light"] .td.bc .ts-k.top::before { border-top-color: var(--lt-top); }
 html[data-theme="light"] .td.bc .ts-d { background: #ffffff; outline: 1px solid var(--td-rule); }
+/* (update 1082) Home laid out like the broadcast: the hero (name, four numbers, what they mean), Best At / Work On as
+   leaderboard-style rows, a "More stories" strip, and Did You Know on a gold band. Colors from the tokens, so light mode follows. */
+.td.bc .bc-hero { background: var(--td-card); border-top: 4px solid var(--bc-band); padding: 18px 20px 18px; margin: 14px 0 20px; }
+html[data-theme="light"] .td.bc .bc-hero { box-shadow: var(--lt-sh); outline: 1px solid var(--td-rule); outline-offset: -1px; }
+.td.bc .bc-kick { margin: 0; font: 800 0.72rem var(--td-sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--td-gold); }
+.td.bc .bc-name { margin: 4px 0 14px; font: 900 clamp(3.2rem, 15vw, 6.6rem)/0.86 var(--td-head); letter-spacing: -0.02em; text-transform: uppercase; color: var(--td-ink); overflow-wrap: anywhere; }
+.td.bc .bc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+.td.bc .bc-stat { background: var(--td-paper); padding: 10px 10px 9px; min-width: 0; }
+.td.bc .bc-stat strong { display: block; font: 900 1.75rem/1 var(--td-head); color: var(--td-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.td.bc .bc-stat span { display: block; margin-top: 5px; font: 700 0.62rem/1.25 var(--td-sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--td-soft); }
+.td.bc .bc-stat.gold { background: var(--bc-band); } .td.bc .bc-stat.gold strong, .td.bc .bc-stat.gold span { color: var(--bc-ink); }
+.td.bc .bc-stat.up strong { color: var(--td-up); } .td.bc .bc-stat.down strong { color: var(--bc-down); }
+.td.bc .bc-sum { margin: 14px 0 6px; font-size: 1.05rem; line-height: 1.5; color: var(--td-soft); }
+.td.bc .bc-src { margin: 0; font: 600 0.68rem var(--td-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--td-mute); }
+@media (max-width: 520px) { .td.bc .bc-hero { padding: 16px 14px; } .td.bc .bc-stat { padding: 9px 7px 8px; } .td.bc .bc-stat strong { font-size: 1.3rem; } .td.bc .bc-stat span { font-size: 0.56rem; letter-spacing: 0.05em; } }
+/* Best At / Work On: a row each, the number on the right, a colored bar on the left */
+.td.bc [data-sec="spot"] .td-cols, .td.bc [data-sec="focus"] .td-cols { display: flex; flex-direction: column; gap: 6px; columns: auto; }
+.td.bc .td-rng { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; background: var(--td-paper); border: 0; border-left: 6px solid var(--td-up); padding: 10px 12px; margin: 0; }
+.td.bc [data-sec="focus"] .td-rng { border-left-color: var(--bc-down); }
+.td.bc .td-rng > .td-big { grid-column: 2; grid-row: 1 / span 3; margin: 0; font: 900 2rem/1 var(--td-head); }
+.td.bc .td-rng h3 { margin: 4px 0 2px; font-size: 1.02rem; }
+.td.bc .td-rng p { margin: 0; font-size: 0.84rem; }
+/* More stories */
+.td.bc .bc-more { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin: 26px 0 14px; font: 900 1.2rem var(--td-head); letter-spacing: 0.02em; text-transform: uppercase; color: var(--td-ink); }
+.td.bc .bc-more::after { content: ""; flex: 1; height: 3px; background: var(--bc-band); }
+/* Did You Know and Next Event: their heading on the gold band */
+.td.bc [data-sec="fact"] > .td-sh, .td.bc [data-sec="next"] > .td-sh { background: var(--bc-band); margin: -2px -20px 14px; padding: 12px 20px 10px; }
+.td.bc [data-sec="fact"] > .td-sh h2, .td.bc [data-sec="next"] > .td-sh h2, .td.bc [data-sec="fact"] > .td-sh span, .td.bc [data-sec="next"] > .td-sh span { color: var(--bc-ink); }
+.td.bc [data-sec="fact"] > .td-sh h2::before, .td.bc [data-sec="next"] > .td-sh h2::before { background: var(--bc-ink); }
+@media (max-width: 860px) { .td.bc [data-sec="fact"] > .td-sh, .td.bc [data-sec="next"] > .td-sh { margin: -2px -14px 12px; padding: 10px 14px 8px; } }
+.td.bc .td-rng > .td-kick { justify-self: start; }
