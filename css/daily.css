@@ -2995,3 +2995,7 @@ html[data-theme] .ts-popbox .ts-pop-t th:last-child, html[data-theme] .ts-popbox
 }
 html[data-theme] .ts-popbox .ts-pop-t { table-layout: auto !important; width: 100%; }
 html[data-theme] .ts-popbox .ts-pop-t td:first-child { width: 99%; }
+
+/* (update 1116) room between a scrolling leaderboard's values and its scroll bar */
+html[data-theme] .hero-board { padding-right: 0.9rem !important; }
+html[data-theme] .ti-scroll { padding-right: 0.7rem !important; }
