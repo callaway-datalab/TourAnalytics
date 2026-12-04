@@ -2921,8 +2921,10 @@ html[data-theme="light"] .ah.td .td-tourseg .hl-pill.seg-btn.on { background: #e
 
 /* (update 1105) Player Spotlight: its label level with the first story's on the right; the form chart's split tick */
 @media (min-width: 861px) { .td.bc .td-lead { padding-top: 8px; } } /* + its 4px gold border = the 12px above the stories on the right */
-.td-formr .td-split { stroke: var(--td-gold, #e3b866); stroke-width: 2; }
-.td-formr .td-split-t { fill: var(--td-gold, #e3b866) !important; font-weight: 700; }
+/* (update 1107) the split date sits in the date row: the same size and colour as the first and last dates, a tick above it */
+.td-strip-ax.td-ax-split { position: relative; }
+.td-strip-ax .td-split-d { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; font: inherit; color: inherit; }
+.td-strip-ax .td-split-d::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 1px; height: 7px; margin-bottom: 1px; background: currentColor; }
 
 /* (update 1106) every segmented filter (tours, years, categories …): a faint line between options, none beside the picked one */
 html[data-theme] .seg > .seg-btn { position: relative; }

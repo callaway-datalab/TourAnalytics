@@ -401,7 +401,7 @@ export async function render(main, { previewClient } = {}) {
     // (update 805) the DP World Tour (its numbers by event): a bar an event, 3 against 3
     const evM = /event/.test(x.FL || ""); if (evM) { const byE = (rs0) => eventsOf(rs0).map((e) => ({ event: e.event, date: e.end, shots: [], _rs: e.rs })); pr = byE(pr); la = byE(la); }
     const f = evM ? (e) => avgOf(e._rs, f0) : f0, all = [...pr.map((r) => [r, 0]), ...la.map((r) => [r, 1])], vs = all.map(([r]) => f(r));
-    const W = 760, H = 228, L = 46, R2 = 10, top = 14, bot = 44, lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), sc = (H - top - bot) / (hi - lo || 1), y = (v) => top + (hi - v) * sc, bw = (W - L - R2) / all.length;
+    const W = 760, H = 210, L = 46, R2 = 10, top = 14, bot = 26, lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), sc = (H - top - bot) / (hi - lo || 1), y = (v) => top + (hi - v) * sc, bw = (W - L - R2) / all.length;
     const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", class: "td-bars td-formr", role: "img", "aria-label": "Round by round, before and lately" });
     for (const t0 of [hi, 0, lo]) { svg.append(mk0("line", { x1: L, x2: W - R2, y1: y(t0).toFixed(1), y2: y(t0).toFixed(1), class: t0 === 0 ? "td-zero" : "td-grid" })); svg.append(mk0("text", { x: L - 6, y: (y(t0) + 3).toFixed(1), "text-anchor": "end", class: "td-tx" }, sg2(t0))); }
     all.forEach(([r, g], i) => { const v = f(r), h = Math.max(1.2, Math.abs(v) * sc), x0 = L + i * bw + bw * 0.14; const b = bar0(mk0, { x: x0.toFixed(1), y: (v >= 0 ? y(0) - h : y(0)).toFixed(1), width: (bw * 0.72).toFixed(1), height: h.toFixed(1), rx: 2, class: `td-bar ${g ? (v >= 0 ? "up hot" : "down hot") : "gray"}` }, v >= 0); b.append(mk0("title", {}, `${r.event}${r.roundNo ? ` R${r.roundNo}` : ""}: ${sg2(v)}`)); svg.append(b); });
@@ -409,9 +409,8 @@ export async function render(main, { previewClient } = {}) {
     if (pr.length) avgLine(0, pr.length, avgOf(pr, f), `${x.n} before`); if (la.length) avgLine(pr.length, all.length, avgOf(la, f), `Last ${x.n}`);
     const d0 = (r) => String(r.date || "").slice(5, 10).replace("-", "/");
     /* (update 1105) where the last stretch starts: a tick under the chart and that round's date */
-    if (pr.length && la.length) { const xs = L + pr.length * bw, yb = y(lo); svg.append(mk0("line", { x1: xs.toFixed(1), x2: xs.toFixed(1), y1: (yb + 4).toFixed(1), y2: (yb + 14).toFixed(1), class: "td-split" }));
-      svg.append(mk0("text", { x: xs.toFixed(1), y: (yb + 28).toFixed(1), "text-anchor": "middle", class: "td-tx td-split-t" }, d0(la[0]))); }
-    return el("div", { class: "td-chart" }, [el("div", { class: "td-kick mute" }, `${evM ? "Event by event" : "Round by round"} · ${dist ? `${CATN[x.c]} from ${dist}` : cat ? CATN[cat] : "SG: Total"}${evM ? " (per round)" : ""}`), svg, el("div", { class: "td-strip-ax" }, [el("span", {}, d0(all[0][0])), el("span", {}, d0(all.at(-1)[0]))])]); }
+    const splitAt = pr.length && la.length ? ((L + pr.length * bw) / W) * 100 : null; /* (update 1107: the split date in the date row, as the others) */
+    return el("div", { class: "td-chart" }, [el("div", { class: "td-kick mute" }, `${evM ? "Event by event" : "Round by round"} · ${dist ? `${CATN[x.c]} from ${dist}` : cat ? CATN[cat] : "SG: Total"}${evM ? " (per round)" : ""}`), svg, el("div", { class: "td-strip-ax td-ax-split" }, [el("span", {}, d0(all[0][0])), splitAt != null ? el("span", { class: "td-split-d", style: `left:${splitAt.toFixed(2)}%` }, d0(la[0])) : null, el("span", {}, d0(all.at(-1)[0]))])]); }
   function barSvg(items, { note } = {}) { if (items.length < 3) return null;
     const W = barWide ? 760 : 320, H = 176, top = 8, bot = 70, /* (update 791: wide, in the lead story's full width) */ /* (update 738: room for a label under every bar) */ vs = items.map((x) => x.v), lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), sc = (H - top - bot) / (hi - lo || 1), y0 = top + hi * sc, LP = 46, bw = (W - LP) / items.length; /* (update 738: room on the left for the first labels) */
     const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", class: "td-bars", role: "img", "aria-label": note || "Bar chart" });
@@ -2050,8 +2049,11 @@ export async function render(main, { previewClient } = {}) {
       const allE = eventsOf(rs), ekey = (e) => `${e.event}|${e.year}`, sj = allE.findIndex((e) => ekey(e) === ekey(evs[j]));
       const nW = sj < 0 ? 0 : allE.length - sj, afterE = sj < 0 ? [] : allE.slice(sj), beforeE = sj < 0 ? [] : allE.slice(Math.max(0, sj - nW), sj);
       const win = (es) => { const rds = es.flatMap((e) => e.rs), vals = rds.map((rd) => rd.shots.reduce((u, s0) => u + (!c || s0.cat === c ? s0.sg : 0), 0));
-        const models = allG.map((g) => { const rr = rds.filter((rd) => rd.shots.some((s0) => val(s0) === g)); if (!rr.length) return null; const vv = rr.map((rd) => rd.shots.reduce((u, s0) => u + (!c || s0.cat === c ? s0.sg : 0), 0));
-          return { nm: nm(g), v: vv.reduce((t, v) => t + v, 0) / rr.length, n: rr.length, ev: new Set(rr.map((r) => `${r.event}|${yrOf(r)}`)).size, cls: all.find((m) => m.nm === nm(g))?.cls || "m-o", isNew: g === neu }; }).filter(Boolean).sort((a2, b2) => b2.n - a2.n);
+        /* (update 1107) each round goes to the model used most in it (none on record: its own row), counted the same way
+           as the total, so the models' rounds add up to the row above and their averages make it up */
+        const topOf = (rd) => { const m = new Map(); for (const s0 of rd.shots) { const g = val(s0); if (g) m.set(g, (m.get(g) || 0) + (s0.w || 1)); } return [...m].sort((a2, b2) => b2[1] - a2[1])[0]?.[0] || null; };
+        const byM = new Map(); rds.forEach((rd, i) => { const g = topOf(rd); (byM.get(g) || byM.set(g, []).get(g)).push([rd, vals[i]]); });
+        const models = [...byM].map(([g, xs]) => ({ nm: g ? nm(g) : "No club on record", v: xs.reduce((t, [, v]) => t + v, 0) / xs.length, n: xs.length, ev: new Set(xs.map(([r]) => `${r.event}|${yrOf(r)}`)).size, cls: g ? all.find((m) => m.nm === nm(g))?.cls || "m-o" : "m-o", isNew: g === neu })).sort((a2, b2) => b2.n - a2.n);
         return { v: rds.length ? vals.reduce((t, v) => t + v, 0) / rds.length : null, vals, n: rds.length, ev: es.length, models }; };
       const WA = win(afterE), WB = win(beforeE); if (WA.v == null || WB.v == null) continue;
       const winKeys = new Set([...beforeE, ...afterE].map(ekey));
