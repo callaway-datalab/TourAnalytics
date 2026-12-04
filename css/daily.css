@@ -2832,3 +2832,4 @@ main:has(.ah.td.bc) { padding-top: 0 !important; }
 html[data-theme="light"] .heat-todo li.done .ht-ic { background: #0f7a35; border-color: #0f7a35; color: #fff; }
 html[data-theme="light"] .heat-todo li.on .ht-ic { border-color: #8a5a00; color: #8a5a00; }
 .heat-todo { align-content: start; grid-auto-rows: min-content; }
+html[data-theme] .pr-course.prc[hidden], html[data-theme] .pr-course[hidden] { display: none !important; } /* (update 1099: the year filter and the search hide cards again; 1087's card style had overridden it) */
