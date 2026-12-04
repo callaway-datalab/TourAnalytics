@@ -130,7 +130,8 @@ export function subject(I, mine, key) {
     if (wasTop) { const T = top[t.h]; T.n--; T.sum -= t.s; T[k5(t.s)]--; }
   }
   const topSg = {}; for (const b of new Set([...Object.keys(I.sg.top), ...Object.keys(sgMeTop)])) topSg[b] = (I.sg.top[b] || 0) - (sgMeTop[b] || 0);
-  return { holes, top, sg: sgS, rounds: rs.size, topSg, topRounds: I.sg.topRounds - rsTop.size, attempts: att, field: false };
+  const cp = I.sg?.cat?.p?.[key]; /* (update 1078) their strokes gained by part of the game, as saved at Rebuild maps (Home reads the same) */
+  return { holes, top, sg: sgS, rounds: rs.size, topSg, topRounds: I.sg.topRounds - rsTop.size, attempts: att, field: false, ...(cp ? { cat: { rds: cp[0], OTT: cp[1], APP: cp[2], ARG: cp[3], PUTT: cp[4] } } : {}) };
 }
 
 /** Each hole's facts: scoring (field, subject, Top 10), how hard, what matters, the tee miss, fairway width. */

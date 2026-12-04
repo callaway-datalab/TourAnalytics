@@ -1547,6 +1547,7 @@ export async function render(main, { previewClient } = {}) {
     const c = heat?.find((h) => (h.events || []).some((e) => U.re.test(e.name)) && !U.not.test(h.name)) || heat?.find((h) => U.course.test(h.name) && !U.not.test(h.name)); if (!c) return;
     const { heatData } = await import("../courseHeat.js"); const d = await heatData(c).catch(() => null); if (!d?.holes) return; upFromData(c, d); }
   function upFromData(c, d) {
+    upIns = { id: c.id, sg: d.insights?.sg || null }; /* (update 1078) the saved strokes gained by part of the game */
     const holes = Object.entries(d.holes).map(([h, Hh]) => { const tees = Object.values(Hh.pins || {}).flatMap((P) => (P.rows || []).filter((q) => /tee/i.test(q.lie || ""))); let sw = 0, sv = 0; for (const q of tees) { const w = q.n || 1; sw += w; sv += q.v * w; }
       const par = Hh.par || c.par?.[Number(h) - 1]; return sw && par ? { h: Number(h), par, yds: Hh.yards || c.yards?.[Number(h) - 1] || null, toPar: sv / sw - par } : null; }).filter(Boolean).sort((a, b) => a.h - b.h);
     // (update 738) where the strategy matters most, from the field's scoring at every spot:
@@ -1583,7 +1584,7 @@ export async function render(main, { previewClient } = {}) {
   // (update 744) the course's own shots (every player, hole, pin and round on record there): how often the field birdies
   // and bogeys each hole (the attack / defend index), what the top 10 finishers did best, which approach distances come up
   // more than in a usual week, and each pin's costliest miss (where, from which lie, after which shot). Not on phones.
-  let upRaw = null;
+  let upRaw = null, upIns = null;
   async function loadUpRaw(c) {
     if (!c.rawChunks) return; const CH = await import("../courseHeat.js");
     // (update 746) a phone: the shots load once Course Strategy is (nearly) on screen, as Strategy Maps loads them there
@@ -1663,7 +1664,14 @@ export async function render(main, { previewClient } = {}) {
     const perB = (G) => Object.fromEntries(Object.entries(G.band).filter(([kk]) => (G.bandN[kk] || 0) >= 10).map(([kk, v]) => [kk, v / G.bandN[kk]])); // (update 803: strokes gained a shot)
     const perS = (G) => Object.fromEntries(cats.map((c0) => [c0, G[c0] / Math.max(1, G.n[c0] || 0)]));
     const plyName = new Map(); for (const [pk0, P0] of ply) { P0.pk = pk0; if (P0.nm) plyName.set(nmKey(P0.nm), P0); } // (update 780: a player found by name when the ids don't match)
-    upRaw = { id: c.id, plyName, shotsC, nRds: rdAll.size, nTop: cs.top.rds?.size || 0, nRest: cs.rest.rds?.size || 0, /* (update 867: rounds, for per round by distance) */ holesR, edges, catEdge, catTop: per(cs.top), catRest: per(cs.rest), bandTop: perB(cs.top), bandRest: perB(cs.rest), bandTopR: perBR(cs.top), bandRestR: perBR(cs.rest), att: (() => { const rds = new Set(), m = {}; for (const t of T) { rds.add(`${t.who}|${t.yr}|${t.rd}`); for (const q of t.qs) { const bk = bandOf(q, t.par); if (bk && !bk.startsWith("OTT")) m[bk] = (m[bk] || 0) + 1; } } for (const b in m) m[b] /= Math.max(1, rds.size); return m; })(), /* (update 804: attempts per round in each range) */ shotTop: perS(cs.top), shotRest: perS(cs.rest), yrs: [...new Set(T.map((t) => t.yr))].sort(), ply, fAvg, appD, misses, goLay, pinName: (h, pid) => CH.pinLabel(c, h, pid) }; drawFeed(collect());
+    /* (update 1078) the parts of the game as saved at Rebuild maps (one rule for Home, Course Insights and the PDF: a par 3's tee
+       shot is an approach), so the three always agree; a course not rebuilt yet: worked out here, as before */
+    const SG0 = upIns?.id === c.id ? upIns.sg : null, SC = SG0?.cat, rT0 = SG0?.topRounds || 0, rR0 = (SG0?.fieldRounds || 0) - rT0;
+    let catTopS = null, catRestS = null, catEdgeS = null;
+    if (SC?.field && rT0 >= 4 && rR0 >= 20) { catTopS = Object.fromEntries(cats.map((c0) => [c0, (SC.top[c0] || 0) / rT0])); catRestS = Object.fromEntries(cats.map((c0) => [c0, ((SC.field[c0] || 0) - (SC.top[c0] || 0)) / rR0]));
+      catEdgeS = cats.map((c0) => [c0, catTopS[c0] - catRestS[c0]]).sort((a, b) => b[1] - a[1]);
+      for (const [pk0, P0] of ply) { const sp = SC.p?.[pk0]; if (!sp?.[0] || !P0.rds.size) continue; const f = P0.rds.size / sp[0]; cats.forEach((c0, i) => { P0.cat[c0] = (sp[i + 1] || 0) * f; }); } }
+    upRaw = { id: c.id, plyName, shotsC, nRds: rdAll.size, nTop: cs.top.rds?.size || 0, nRest: cs.rest.rds?.size || 0, /* (update 867: rounds, for per round by distance) */ holesR, edges, catEdge: catEdgeS || catEdge, catTop: catTopS || per(cs.top), catRest: catRestS || per(cs.rest), bandTop: perB(cs.top), bandRest: perB(cs.rest), bandTopR: perBR(cs.top), bandRestR: perBR(cs.rest), att: (() => { const rds = new Set(), m = {}; for (const t of T) { rds.add(`${t.who}|${t.yr}|${t.rd}`); for (const q of t.qs) { const bk = bandOf(q, t.par); if (bk && !bk.startsWith("OTT")) m[bk] = (m[bk] || 0) + 1; } } for (const b in m) m[b] /= Math.max(1, rds.size); return m; })(), /* (update 804: attempts per round in each range) */ shotTop: perS(cs.top), shotRest: perS(cs.rest), yrs: [...new Set(T.map((t) => t.yr))].sort(), ply, fAvg, appD, misses, goLay, pinName: (h, pid) => CH.pinLabel(c, h, pid) }; drawFeed(collect());
   }
   function courseBits() {
     const out = [], U = UPCOMING, isU = (r) => U.re.test(String(r.event || ""));

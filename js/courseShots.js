@@ -160,6 +160,20 @@ export function eKey(L, d) {
   return `${L}|${b}`;
 }
 /** strokes gained on each shot of a trail, by bucket, added to into (null when it can't be worked out) */
+/** (update 1078) a shot's part of the game, one rule everywhere (Home, Course Insights, the PDF): a par 4 or 5's tee shot is
+ *  off the tee; a par 3's tee shot is an approach; on the green, putting; within 50 yds, around the green; else approach */
+export function catOfShot(q, par) { const L = q[3], d = dOf(q); if (L === 4) return "PUTT"; if (q[0] === 1 && par >= 4) return "OTT"; if (d != null && d < 50) return "ARG"; return "APP"; }
+/** (update 1078) a trail's strokes gained by part of the game (catOfShot), added into { OTT, APP, ARG, PUTT } */
+export function trailCatSG(t, par, E, into) {
+  const qs = t.shots;
+  for (let i = 0; i < qs.length; i++) {
+    const k0 = eKey(qs[i][3], dOf(qs[i])); if (k0 == null || E[k0] == null) continue;
+    let nx;
+    if (i + 1 < qs.length) { const k1 = eKey(qs[i + 1][3], dOf(qs[i + 1])); if (k1 == null || E[k1] == null) continue; nx = E[k1]; } else if (t.s != null) nx = 0; else continue;
+    const c = catOfShot(qs[i], par); into[c] = (into[c] || 0) + (E[k0] - nx - 1);
+  }
+  return into;
+}
 export function trailSG(t, par, E, into) {
   const qs = t.shots;
   for (let i = 0; i < qs.length; i++) {
@@ -360,6 +374,7 @@ export function courseInsights(C) {
     const hb = holeBoards(shots, pins, H?.par || 4); hbMemo.set(h, hb); return hb;
   };
   const holes = {}, attempts = {}, sgF = {}, sgT = {}, rF = new Set(), rT = new Set();
+  const catF = {}, catT = {}, catP = new Map(); // (update 1078) strokes gained by part of the game: the field, the top 10, each player
   // (update 862) Course Fit from the shots: attempts in the strokes-gained ranges (the field's, the Top 10's) so the Top 10's
   // edge can be split into more of a shot against better at it; each player's misses (off the tee: left / fairway / right;
   // the approach: on the green, or its miss side), holes played and doubles, kept small with the course for every page
@@ -374,6 +389,8 @@ export function courseInsights(C) {
     const one = {}; trailSG({ ...t, shots: qs }, par, E, one);
     for (const q of qs) { const b = bucketOf(q, par, true); if (b) { cF[b] = (cF[b] || 0) + 1; if (isTop) cT[b] = (cT[b] || 0) + 1; } } // (update 862)
     for (const [b, v] of Object.entries(one)) { sgF[b] = (sgF[b] || 0) + v; if (isTop) sgT[b] = (sgT[b] || 0) + v; }
+    { const oc = trailCatSG({ ...t, shots: qs }, par, E, {}), P = catP.get(key) || catP.set(key, { r: new Set(), OTT: 0, APP: 0, ARG: 0, PUTT: 0 }).get(key); P.r.add(`${t.y}|${t.r}`); /* (update 1078) */
+      for (const [c, v] of Object.entries(oc)) { catF[c] = (catF[c] || 0) + v; if (isTop) catT[c] = (catT[c] || 0) + v; P[c] += v; } }
     for (const q of qs) { if (q[5] == null) continue; const d0 = dOf(q), b = q[3] === 4 && d0 != null && d0 < 3 ? "<3 ft" : bucketOf(q, par, false); if (!b) continue; /* (update 1034) */
       const o = X.to || (X.to = {}), a = o[b] || (o[b] = [0, 0]), c = toAll[b] || (toAll[b] = [0, 0]); a[0] += q[5]; a[1]++; c[0] += q[5]; c[1]++; }
     const at = (k) => qs.find((q) => q[0] === k);
@@ -459,7 +476,7 @@ export function courseInsights(C) {
   // read at once (a player's driving and approach numbers come from all of them)
   let sim = null; try { sim = simTables(all.map(([k, t, qs]) => [k, t, qs]), parOf, (h) => ppy.get(h) ?? ppy.get(Number(h)) ?? null, goOf); } catch (err) { console.warn("Hole simulation tables", err); }
   const fit = { v: 1, ...(sim ? { sim } : {}), rF: rF.size, rT: rT.size, sgF: r4o(sgF), sgT: r4o(sgT), cF, cT, holes: Object.fromEntries(Object.entries(out).map(([h, X]) => [h, { par: X.par, f: [X.field.n, X.field.sum], t: [X.top.n, X.top.sum], dbl: X.dbl, drive: X.drive, app: X.app }])), miss: missP };
-  return { events, holes: out, attempts, sg: { field: r4o(sgF), top: r4o(sgT), fieldRounds: rF.size, topRounds: rT.size, E }, top: [...top], fit };
+  return { events, holes: out, attempts, sg: { field: r4o(sgF), top: r4o(sgT), fieldRounds: rF.size, topRounds: rT.size, E, cat: { v: 1, field: r4o(catF), top: r4o(catT), p: Object.fromEntries([...catP].map(([k, P]) => [k, [P.r.size, r4(P.OTT), r4(P.APP), r4(P.ARG), r4(P.PUTT)]])) } }, top: [...top], fit };
 }
 
 /** Reads shot rows (a slice at a time) and keeps only what the maps need. */

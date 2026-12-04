@@ -32,7 +32,11 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
   const sgT = I.sg?.top || {}, sgF = I.sg?.field || {}, rT = I.sg?.topRounds || 0, rF = I.sg?.fieldRounds || 0, rR = rF - rT;
   const ranges = rT >= 4 && rR >= 20 ? Object.keys({ ...sgF, ...sgT }).map((b) => ({ b, c: catOf(b), top: (sgT[b] || 0) / rT, rest: ((sgF[b] || 0) - (sgT[b] || 0)) / rR, me: mine && S.rounds ? (S.sg[b] || 0) / S.rounds : null })) : [];
   for (const r of ranges) r.d = r.top - r.rest;
-  const cat = CATS.map((c) => { const rs = ranges.filter((r) => r.c === c); return rs.length ? { c, top: rs.reduce((t, r) => t + r.top, 0), rest: rs.reduce((t, r) => t + r.rest, 0), me: mine ? rs.reduce((t, r) => t + (r.me || 0), 0) : null, rs } : null; }).filter(Boolean);
+  /* (update 1078) the parts of the game from the numbers saved at Rebuild maps (one rule for Home, Course Insights and the PDF:
+     a par 3's tee shot is an approach); a course not rebuilt yet: its ranges added up, as before */
+  const SC = I.sg?.cat, scOk = !!(SC?.field && rT >= 4 && rR >= 20), meC = mine && S?.cat?.rds ? S.cat : null;
+  const cat = scOk ? CATS.map((c) => ({ c, top: (SC.top[c] || 0) / rT, rest: ((SC.field[c] || 0) - (SC.top[c] || 0)) / rR, me: mine ? (meC ? (meC[c] || 0) / meC.rds : ranges.filter((r) => r.c === c).reduce((t, r) => t + (r.me || 0), 0)) : null, rs: ranges.filter((r) => r.c === c) }))
+    : CATS.map((c) => { const rs = ranges.filter((r) => r.c === c); return rs.length ? { c, top: rs.reduce((t, r) => t + r.top, 0), rest: rs.reduce((t, r) => t + r.rest, 0), me: mine ? rs.reduce((t, r) => t + (r.me || 0), 0) : null, rs } : null; }).filter(Boolean);
   for (const x of cat) x.d = x.top - x.rest;
   const catS = [...cat].sort((a, b) => b.d - a.d);
   // ---- Talking Points ----
