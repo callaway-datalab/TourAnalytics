@@ -207,7 +207,7 @@ export function fullStatTable(S, mine, cat, slicedField = [], mode = "table") {
       el("td", { class: `num strong ${vCls}`, title: pk != null ? `Your best ${peakN} rounds in a row: ${row.fmt(pk)}` : null }, relNow ? shown : `${shown}${att(X ? X.me : meV, row)}`),
       // (update 320) Trend before Rank; with a comparison picked, the value compared against in its place
       relNow ? (() => { const rv = gv(refMap, row.key); return el("td", { class: "num cmp-refv" }, rv == null ? "\u2014" : row.fmt(rv)); })()
-        : el("td", { class: `num ${ch == null ? "" : good(ch)}` }, chTxt),
+        : el("td", { class: `num ${ch == null || chTxt === "◆ steady" ? "sg-steady" : good(ch)}` }, chTxt), /* (update 1115) "steady": always white, never green or red */
       el("td", { class: "num" }, rk ? `${rk.rank} of ${rk.of}` : "—"),
     ]), trow));
   }

@@ -2977,3 +2977,21 @@ html[data-theme] .panel > h3 > .prod-by .hcm-btn::before { content: none !import
   .botpop { bottom: calc(var(--botbar-h, 60px) + 6px) !important; }
   .cal { bottom: calc(var(--botbar-h, 60px) + 8px) !important; }
 }
+
+/* (update 1115) every block header the same size on a phone: an old rule drew the Stats blocks' headers tiny and kept room
+   on the right for chart buttons that are gone */
+@media (max-width: 640px) {
+  html[data-theme] main .sg-box > h3 { font-size: clamp(1.05rem, 2.6vw, 1.3rem) !important; padding-right: 0 !important; flex-wrap: wrap; row-gap: 8px; }
+  html[data-theme] main .sg-box > h3 > .prod-by { margin-left: 0; }
+}
+/* (update 1115) "steady" is plain (white; dark on the light theme), never green or red */
+html[data-theme] td.sg-steady, html[data-theme] .wl-tr.flat { color: var(--ink) !important; }
+/* (update 1115) Skill Shape's pop-up: room between the number columns, and off the right edge */
+html[data-theme] .ts-popbox .ts-pop-t th:not(:first-child), html[data-theme] .ts-popbox .ts-pop-t td:not(:first-child) { padding-left: 16px !important; }
+html[data-theme] .ts-popbox .ts-pop-t th:last-child, html[data-theme] .ts-popbox .ts-pop-t td:last-child { padding-right: 8px !important; }
+@media (max-width: 520px) {
+  html[data-theme] .ts-popbox .ts-pop-t th:not(:first-child), html[data-theme] .ts-popbox .ts-pop-t td:not(:first-child) { padding-left: 12px !important; }
+  html[data-theme] .ts-popbox .ts-pop-t td:first-child { width: auto; }
+}
+html[data-theme] .ts-popbox .ts-pop-t { table-layout: auto !important; width: 100%; }
+html[data-theme] .ts-popbox .ts-pop-t td:first-child { width: 99%; }
