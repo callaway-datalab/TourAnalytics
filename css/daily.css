@@ -2956,3 +2956,24 @@ html[data-theme] .panel > h3 > .prod-by .hcm-btn::before { content: none !import
 
 /* (update 1113) a bar-chart row already lit across its width (.is-me): no second highlight over just the name */
 .hero-board .hb-row .is-cur-cell, html[data-theme] .hero-board .hb-row .is-cur-cell { background: none !important; }
+
+/* (update 1114) the phone's top bar: "TourAnalytics" and the player's box side by side, not overlapping. A smaller
+   logo and name, and the player's box gives way (a long name ends in "…") */
+@media (max-width: 640px) {
+  html[data-theme] .rail > .brand { font-size: 0.8rem !important; flex: none; white-space: nowrap; overflow: visible; }
+  html[data-theme] .rail > .brand .brand-logo { height: 1.55rem; margin-right: 0.35rem; }
+  html[data-theme] .rail-foot { min-width: 0; }
+  html[data-theme] .rail .cur-chip { min-width: 0; max-width: calc(100vw - 15.2rem); min-height: 2.1rem; }
+  html[data-theme] .rail .cur-chip button.cur-go { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; padding: 6px 4px 6px 12px; font-size: 0.76rem !important; letter-spacing: 0.05em; }
+  html[data-theme] .rail .cur-chip .cur-go::after { display: inline-block; vertical-align: middle; margin-left: 5px; }
+  html[data-theme] .rail .cur-chip .cur-x { flex: none; padding: 4px 6px 4px 2px; }
+}
+
+/* (update 1114) the phone's bottom bar sits lower: less empty space under it (iPhone's home-bar area: 34 px → about
+   18 px), and the pop-ups above it follow its real height */
+@media (max-width: 640px) {
+  .botbar { padding-bottom: max(4px, calc(env(safe-area-inset-bottom, 0px) - 16px)) !important; }
+  body { padding-bottom: calc(64px + max(4px, calc(env(safe-area-inset-bottom, 0px) - 16px))); }
+  .botpop { bottom: calc(var(--botbar-h, 60px) + 6px) !important; }
+  .cal { bottom: calc(var(--botbar-h, 60px) + 8px) !important; }
+}

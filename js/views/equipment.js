@@ -9,6 +9,7 @@
 import { el, mount, byTour } from "../ui.js";
 import { gearInfo, statDef, fmtStat } from "../sg.js";
 import { currentPlayer, onCurrent } from "../current.js";
+import { bootLog } from "../perf.js"; /* (update 1114) the steps after the shot detail is read, for the Performance readout (a phone reloaded there) */
 
 const KINDS = [["Driver", "Driver"], ["Fairway Wood", "Fairway"], ["Hybrid", "Hybrid"], ["Non-Driver", "Non-Driver"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putter"], ["Ball", "Ball"]];
 const PAGES = [["count", "Product Count"], ["changes", "Product Changes"], ["entry", "Entry List"]];
@@ -42,6 +43,7 @@ async function loadData(tour) {
   const p = (async () => {
     const res = await FS.getFieldDetail(ds.id, at, { ...(T !== undefined ? { tour: T } : {}), newest: phone() ? 1 : 3 });
     if (!res?.players?.length) return { why: res?.why === "phone" ? "The shot detail is too big for this phone. Open Equipment on a computer." : "The stats file has no shot detail with equipment yet.", tours };
+    bootLog(`equipment: adding up ${res.players.length} players`);
     const events = new Map(), players = new Map(), kinds = new Set();
     for (const p0 of res.players) {
       const P = { key: p0.key, name: p0.name || p0.key, uses: new Map(), prod: new Map() }, by = new Map(); // by: evKey -> Map(val -> shots)
@@ -67,6 +69,7 @@ async function loadData(tour) {
       for (const L of P.uses.values()) L.sort((a, b) => String(events.get(a.ek).end).localeCompare(String(events.get(b.ek).end)));
       if (P.uses.size) players.set(P.key, P);
     }
+    bootLog(`equipment: added up (${players.size} players with equipment, ${events.size} events)`);
     const years = [...new Set([...events.values()].map((e) => e.year))].sort().reverse();
     const byName = new Map(); for (const P of players.values()) byName.set(nk(P.name), P);
     return { events, players, kinds, years, tours, tour: T, byName };
@@ -108,7 +111,7 @@ export function equipTab(box, me = null) {
   const fbox = el("div", { class: "eq-filters eq-topf" });
   const load = async () => { mount(body, el("p", { class: "muted ta-loading" }, "Reading every player’s equipment…")); D = await loadData(ST.tour); if (!root.isConnected) return; drawHead(); draw(); };
   const draw = () => { fm = null; if (!D) return; if (!D.why) drawFilters(); if (D.why) { mount(body, el("div", { class: "panel eq-panel" }, el("p", { class: "muted" }, D.why))); return; }
-    try { mount(body, ST.page === "changes" ? changesPage() : ST.page === "entry" ? entryPage() : [playerPanel(), countPage()]); /* (1054) the player's products on Product Count only */ } catch (e) { console.error(e); mount(body, el("p", { class: "muted" }, `This couldn’t be drawn (${e?.message || e}).`)); } };
+    try { bootLog(`equipment: drawing ${ST.page}`); mount(body, ST.page === "changes" ? changesPage() : ST.page === "entry" ? entryPage() : [playerPanel(), countPage()]); bootLog(`equipment: drawn (${body.getElementsByTagName("*").length} elements)`); /* (1054) the player's products on Product Count only */ } catch (e) { console.error(e); mount(body, el("p", { class: "muted" }, `This couldn’t be drawn (${e?.message || e}).`)); } };
   const meP = () => (me ? D?.players?.get(me.key) || D?.byName?.get(nk(me.label || String(me.key || "").replace(/^c_/, ""))) || null : null);
   const isMe = (P) => P && meP() === P;
   const sel = () => meP(); /* (1052) the site's player (top right) only */

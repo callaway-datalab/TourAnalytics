@@ -58,6 +58,8 @@ let robotN = 0;
 export function icon(name) {
   const paths = {
     home: "M3 9.5 10 3l7 6.5V17H12v-4H8v4H3z",
+    /* (update 1114) the Callaway chevron (traced from the logo), for Home on the phone's bottom bar */
+    chevron: "M1.24 4.48C.9 3.9 1.2 2.9 1.92 2.9c.33 0 .58.15.81.39l6.24 6.84c.33.37.63.53 1.03.53s.7-.16 1.06-.53L17.3 3.29c.2-.24.45-.39.78-.39.72 0 1.02 1 .68 1.58l-7.41 11.6c-.4.62-.85 1.04-1.35 1.04s-.95-.42-1.35-1.04Z",
     // (update 849) Your Report: a paper scroll (rolled ends, lines of text)
     report: "M5 2.5h9.5a2.5 2.5 0 0 1 2.5 2.5v.5h-2.5V5a.5.5 0 0 0-1 0v10.5A2.5 2.5 0 0 1 11 18H4.5A2.5 2.5 0 0 1 2 15.5V15h2.5V5A2.5 2.5 0 0 1 5 2.5zm1.8 4v1.4h5.4V6.5zm0 3v1.4h5.4V9.5zm0 3v1.4h3.6v-1.4zM12.6 4.5H6.4v10.9a2.4 2.4 0 0 1-.2.6H11a.5.5 0 0 0 .5-.5V5c0-.2 0-.3.1-.5z",
     rank: "M2 2.5h16v3.2H2zM2 7.5h3.4v2.6H2zm5 0h11v2.6H7zM2 11.5h3.4v2.6H2zm5 0h11v2.6H7zM2 15.5h3.4v2.6H2zm5 0h11v2.6H7z", // (update 828: Leaderboards, a rankings table)
@@ -554,7 +556,7 @@ export function renderShell(root, { previewClient, currentRoute }) {
   const srch = (() => { const b = el("button", { type: "button", class: "botbar-search" }, [icon("search"), el("span", {}, "Search")]); b.addEventListener("click", () => openPalette()); return b; })();
   // (update 829) Home, Stats, Play, Leaderboards, Search
   const bot = el("nav", { class: "botbar", "aria-label": "Quick" }, [
-    el("a", { href: "#/home", "aria-current": currentRoute === "home" ? "page" : null }, [icon("report"), el("span", {}, "Home")]), /* (update 849) */
+    el("a", { href: "#/home", "aria-current": currentRoute === "home" ? "page" : null }, [icon("chevron"), el("span", {}, "Home")]), /* (update 849) */
     ...[[data, "data"], [plan, plan?.icon || "flag"], [fol, fol?.icon || "rank"]].map(([sec, ic]) => { if (!sec) return null;
       const b = el("a", { href: sec.items[0][1], "aria-current": sec === onSec ? "page" : null, role: "button", "aria-haspopup": "true" }, [icon(ic), el("span", {}, sec.label)]);
       b.addEventListener("click", (e) => { e.preventDefault(); openBotPop(sec, b); }); return b; }),
