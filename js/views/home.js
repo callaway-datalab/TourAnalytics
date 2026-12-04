@@ -342,12 +342,12 @@ export async function render(main, { previewClient } = {}) {
   const SEC_OF = { Result: "res", Milestone: "res", Trend: "form", Slide: "form", Rank: "rank", Equipment: "gear", Focus: "focus", "Next event": "next", Practice: "prac", Tour: "tour", Course: "course", Spotlight: "spot", Fact: "fact", "Best week": "bestwk" };
   // (update 780) Player Spotlight beside Where to Improve, then Equipment, Rankings and Results & Milestones as a row of three
   const ORDER = ROLE === "caddy" ? ["next", "course", "fact", "spot", "focus", "res", "prac", "tour"] : ["fact", "spot", "focus", "res", "next", "course", "prac", "tour"]; // (update 839: no Form or Equipment sections)
-  const PLAYER_IDS = ["rank", "bestwk", "fact", "spot", "focus", "res", "next", "course", "prac"]; // (update 839) inside a favorite's row (841: and Did You Know)
+  const PLAYER_IDS = ["fact", "spot", "focus", "rank", "bestwk", "res", "next", "course", "prac"]; /* (update 1065: Spotlight and Where to Improve first) */ // (update 839) inside a favorite's row (841: and Did You Know)
   const PAIR = ["spot", "focus"], TRIO = []; // (update 821: no Rankings; Equipment full width, two a row) // (update 789: Equipment beside Rankings; Results & Milestones full width below)
   const FULL = new Set(["form", "tour", "course", "fact", "res", "gear", "rank", "bestwk"]);
   // (update 831) one player (picked in the header, or a player's own Home): no Did You Know; Ranks and Best Week in its place
   const solo = () => !!selfKey || picked.size === 1;
-  const orderNow = () => (solo() ? ORDER.flatMap((id) => (id === "fact" ? ["rank", "bestwk"] : [id])) : ORDER); // (update 849: no Did You Know for one player: their At a glance is beside the hero)
+  const orderNow = () => (solo() ? ORDER.flatMap((id) => (id === "fact" ? [] : id === "focus" ? ["focus", "rank", "bestwk"] : [id])) : ORDER); /* (update 1065: Player Spotlight and Where to Improve above Ranks and Best Week) */ // (update 849: no Did You Know for one player: their At a glance is beside the hero)
   const CATW = { OTT: "driving", APP: "approach play", ARG: "short game", PUTT: "putting" };
   const ordN = (r) => (r === 1 ? "No. 1" : `${r}${["th", "st", "nd", "rd"][((r % 100) - 20) % 10] || ["th", "st", "nd", "rd"][r % 100] || "th"}`);
   const rkName = (c) => (c === "TOTAL" ? "strokes gained" : CATN[c].toLowerCase());
