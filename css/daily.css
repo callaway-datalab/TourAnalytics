@@ -2728,3 +2728,11 @@ html[data-theme] .cal .cmp-chip, html[data-theme] .cal .cal-choice { border-radi
 html[data-theme] .cal .cal-table th { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; font-size: 0.68rem; border-bottom: 2px solid var(--bx-band); }
 html[data-theme] .cal .link, html[data-theme] .cal .cal-go { color: var(--bx-gold); font-weight: 700; }
 html[data-theme="dark"] .cal .link, html[data-theme="dark"] .cal .cal-go { color: var(--bx-band); }
+/* (update 1088) Cal: the header icon back to a circle, on the site's yellow; Cal's figure redrawn in the site's yellow
+   (cal-walk-y.png dark, cal-walk-yl.png light); his window's gold text and links in the same yellow as the page's bands */
+html[data-theme] .rail-foot .hdr-icon.callie-link svg, html[data-theme] .rail-foot .hdr-icon.callie-link svg.ico-callie { border-radius: 50% !important; background: var(--bx-band) !important; }
+html[data-theme] .cal-head .cal-ava.cal-ava-walk { background: url("../icons/cal-walk-y.png?v=1") center / contain no-repeat !important; }
+html[data-theme="light"] .cal-head .cal-ava.cal-ava-walk { background-image: url("../icons/cal-walk-yl.png?v=1") !important; }
+html[data-theme] .cal-head .muted.small, html[data-theme] .cal .link, html[data-theme] .cal .cal-go, html[data-theme] .cal-msg.callie strong { color: var(--bx-band) !important; font-weight: 800; }
+html[data-theme] .cal-head .link { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.74rem; }
+html[data-theme] .cal-msg.callie { border-left-color: var(--bx-band) !important; }
