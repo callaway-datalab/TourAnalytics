@@ -906,7 +906,7 @@ function summaryPlayers0(summary) {
   return (summary?.players || []).map((p) => ({
     key: p.key, name: p.name, summaryOnly: true, birth: p.b || null, // (update 396)
     rounds: p.rounds.map((rd, i) => ({
-      key: `${rd.d}|${rd.e}|${rd.r}|${i}`, date: rd.d, event: rd.e, roundNo: rd.r, year: rd.y, tour: rd.t, ...(rd.co ? { course: rd.co } : {}), ...(rd.ev ? { eventLevel: true } : {}), // (undefined: a summary from before tours were kept)
+      key: `${rd.d}|${rd.e}|${rd.r}|${i}`, sum: true /* (update 1098: a summary round: no lie, distance or club) */, date: rd.d, event: rd.e, roundNo: rd.r, year: rd.y, tour: rd.t, ...(rd.co ? { course: rd.co } : {}), ...(rd.ev ? { eventLevel: true } : {}), // (undefined: a summary from before tours were kept)
       shots: Object.entries(rd.c).map(([cat, [sg, w]]) => ({ cat, sg, w, lie: null, dist: null })),
       obs: Object.entries(rd.s || {}).flatMap(([k, byCat]) => Object.entries(byCat).filter(([, [, w]]) => w > 0).map(([cat, [vw, w]]) => ({ k, cat: cat || null, lie: null, dist: null, v: vw / w, w }))),
     })).map((rd) => { rd.has = new Set(rd.obs.map((o) => o.k)); if (rd.shots.length) rd.has.add("sg"); return rd; }),

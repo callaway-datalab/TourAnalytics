@@ -325,7 +325,7 @@ async function drawHome(ctx) {
       /* (update 1087) once the schedule is in: only the courses on that year's schedule (and your own courses with a round that
          year); a search still looks in every year */
       const ownY = (b) => b.__course.rounds.some((r) => String(r.date || "").slice(0, 4) === year);
-      const inY = sched.length ? cardList.filter((b) => b.__yi.when.has(year) || ownY(b)) : cardList.filter((b) => b.__yi.when.has(year) || b.__yi.ys.has(year) || (!b.__yi.ys.size && !b.__yi.when.size));
+      void ownY; const inY = sched.length ? cardList.filter((b) => b.__yi.when.has(year)) /* (update 1098: only that year's schedule; the rest under All years) */ : cardList.filter((b) => b.__yi.when.has(year) || b.__yi.ys.has(year) || (!b.__yi.ys.size && !b.__yi.when.size));
       const dated = inY.filter((b) => b.__yi.when.has(year)).sort((a, b) => a.__yi.when.get(year)[0].localeCompare(b.__yi.when.get(year)[0]));
       order = [...dated, ...inY.filter((b) => !b.__yi.when.has(year))]; // (no date that year: after, A to Z)
     }

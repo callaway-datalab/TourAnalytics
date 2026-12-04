@@ -266,7 +266,8 @@ export function sgDashboard(container, opts) {
   function sliceOnce(name, fl) {
     const key = `${statKey}|${soloTour ? me?.key : ""}|${JSON.stringify(fl)}`, m = sliceMemos.get(name);
     if (m && m.src === fieldAll && m.key === key) return m.val;
-    const val = field.map((p) => ({ ...p, rounds: nz(applyFilters(p.rounds, fl)) }));
+    const nw = !!(fl.lie?.length || fl.dist?.length || fl.club?.length || fl.gear?.length); /* (update 1098: as the main slice: only rounds with the detail when narrowed) */
+    const val = field.map((p) => ({ ...p, rounds: nz(applyFilters(nw ? p.rounds.filter((rd) => !rd.sum) : p.rounds, fl)) })).filter((p) => !nw || p.rounds.length);
     sliceMemos.set(name, { src: fieldAll, key, val });
     return val;
   }
@@ -413,13 +414,18 @@ export function sgDashboard(container, opts) {
     st.gear = st.gear.filter((c) => opt.gear.includes(c));
     const f = { months: Number(st.span), from: st.dateRange?.from, to: st.dateRange?.to, year: st.year, tour: st.tour[0] === ALL_TOURS ? [] : st.tour, event: st.event, course: st.course, roundNo: st.roundNo, cats: st.cats, lie: st.lie, dist: st.dist, club: st.club, gear: st.gear, ptype: st.ptype };
     // Rankings from the shared summary can't follow lie / distance / club.
-    const rankF = fieldIsSummary() ? { ...f, lie: [], dist: [], club: [], gear: [] } : f; // (update 219: nor product)
+    /* (update 1098) the field's shot detail in (2+ players with it): lie / distance / club / product apply, ranking the rounds
+       that have the detail (the summary's rounds, kept for seasons and tours the detail doesn't cover, can't follow them).
+       It used to drop these filters whenever any one player was summary-only, which a partial detail always leaves. */
+    const narrowF = !!(st.lie.length || st.dist.length || st.club.length || st.gear.length), hasDetail = field.filter((p) => !p.summaryOnly).length >= 2;
+    const rankF = fieldIsSummary() && !hasDetail ? { ...f, lie: [], dist: [], club: [], gear: [] } : f; // (update 219: nor product)
+    const rdsFor = (rs) => (narrowF && rankF === f ? rs.filter((rd) => !rd.sum) : rs);
     lastRankF = rankF;
     // (update 328) the field sliced by the filters: kept while the filters stay the same, so a tap that doesn't change
     // them (a rank comparison, Personal Peak, a chart toggle) reuses it and everything worked out from it
     const sliceKey = `${statKey}|${soloTour ? me?.key : ""}|${JSON.stringify(rankF)}`;
     const slicedField = sliceMemo.src === fieldAll && sliceMemo.key === sliceKey ? sliceMemo.val
-      : (sliceMemo = { src: fieldAll, key: sliceKey, val: field.map((p) => ({ ...p, rounds: nz(applyFilters(p.rounds, rankF)) })) }).val;
+      : (sliceMemo = { src: fieldAll, key: sliceKey, val: field.map((p) => ({ ...p, rounds: nz(applyFilters(rdsFor(p.rounds), rankF)) })).filter((p) => !narrowF || rankF !== f || p.rounds.length) }).val;
     lastSliced = slicedField;
     // Who's ranked, for every stat: players with at least Min. rounds of strokes-gained data in the selection
     // (year, tour, tournament, round, span). Other stats' rows don't line up with rounds (some are one row per
