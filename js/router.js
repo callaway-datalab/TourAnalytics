@@ -94,6 +94,7 @@ export function navigate(hash) { location.hash = hash; }
 let renderGen = 0;
 
 let renderedFor; // (update 291)
+let bootDark = false; /* (update 1104) the loading screen shown dark in the light theme */
 let warmFor = null, warmP = null; // (update 312)
 let lastRaw = null;
 // (update 816) Back (or Forward) returns to where you were on that page: each history entry gets an id the first time
@@ -129,6 +130,8 @@ async function render() {
       const sub = document.createElement("span"); sub.className = "boot-sub"; sub.textContent = "This may take a few seconds";
       const line = document.createElement("span"); line.className = "boot-line"; line.textContent = "Loading Data\u2026";
       const msg = document.createElement("p"); msg.className = "boot-msg ta-loading boot-data"; msg.append(line, sub);
+      /* (update 1104) the Loading Data screen looks the same in both themes: the dark one, while it shows */
+      if (document.documentElement.getAttribute("data-theme") === "light") { document.documentElement.setAttribute("data-theme", "dark"); bootDark = true; }
       root.replaceChildren(msg);
       const step = (t) => { if (t) line.textContent = t; };
       const tb = performance.now();
@@ -136,6 +139,7 @@ async function render() {
         .then(() => import("./perf.js").then((p) => p.markBoot(performance.now() - tb)).catch(() => {}));
     }
     await warmP;
+    if (bootDark) { bootDark = false; document.documentElement.setAttribute("data-theme", window.taTheme?.get?.() || "light"); } /* (update 1104) back to the theme picked */
     document.documentElement.classList.add("ta-booted"); // (update 318: after this, pages change without any loading signs)
     if (gen !== renderGen) return;
   }
