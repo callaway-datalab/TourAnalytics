@@ -27,7 +27,12 @@ const score = (text, q) => { const t = String(text || "").toLowerCase(); if (!q)
   let j = 0; for (const ch of t) if (ch === q[j]) j++; return j === q.length ? 20 - t.length / 100 : 0; };
 
 function go(href, p = null) { if (p) setCurrent({ key: p.key, label: p.label }); close(); if (href.startsWith("stats:")) { const [, v, sub] = href.split(":"); openStatsTab(v, sub || null); return; } if (location.hash === href) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = href; try { import("./perf.js").then((m) => m.clickPath?.("search", href)).catch(() => {}); } catch { /* */ } }
-function close() { if (!box) return; box.remove(); box = null; document.body.classList.remove("pal-open"); }
+/* (update 1070) on a phone the keyboard shrinks the visible screen and iPhone scrolls the page, which pushed the
+   search box off the top: the box is fitted to the part of the screen that's showing (above the keyboard) */
+let vvOff = null;
+function fitVV() { const vv = window.visualViewport; if (!box || !vv) return; box.style.top = `${Math.round(vv.offsetTop)}px`; box.style.height = `${Math.round(vv.height)}px`; box.style.bottom = "auto"; box.style.setProperty("--pal-h", `${Math.round(vv.height)}px`); }
+function watchVV() { const vv = window.visualViewport; if (!vv) return; const f = () => fitVV(); vv.addEventListener("resize", f); vv.addEventListener("scroll", f); vvOff = () => { vv.removeEventListener("resize", f); vv.removeEventListener("scroll", f); vvOff = null; }; fitVV(); }
+function close() { if (!box) return; vvOff?.(); box.remove(); box = null; document.body.classList.remove("pal-open"); }
 
 /** (update 817) pick: the header's player picker: players only; a pick becomes the player on every page (the page stays) */
 export async function openPalette(q0 = "", { pick = false } = {}) {
@@ -37,7 +42,7 @@ export async function openPalette(q0 = "", { pick = false } = {}) {
   const hint = el("p", { class: "pal-hint" }, pick ? "↑↓ to move · Enter to pick · Esc to close · the player you pick is the player on every page" : ["↑↓ to move · Enter to open · Esc to close", el("span", {}, " · a player opens their Overview and is picked on every page")]);
   box = el("div", { class: "pal", role: "dialog", "aria-modal": "true", "aria-label": "Search" }, [el("div", { class: "pal-back" }), el("div", { class: "pal-card" }, [input, list, hint])]);
   box.querySelector(".pal-back").addEventListener("click", close);
-  document.body.append(box); document.body.classList.add("pal-open"); input.value = q0; input.focus();
+  document.body.append(box); document.body.classList.add("pal-open"); watchVV(); input.value = q0; input.focus({ preventScroll: true });
   let rows = [], at = 0;
   const pages = pagesFn();
   const draw = async () => {
