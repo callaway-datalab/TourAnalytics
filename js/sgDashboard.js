@@ -97,6 +97,7 @@ export function sgDashboard(container, opts) {
     get hideCompsNow() { return hideCompsNow; }, set hideCompsNow(v) { hideCompsNow = v; },
     get higherBetter() { return higherBetter; },
     get htmlBarStyle() { return htmlBarStyle; },
+    get scrollToMe() { return scrollToMe; },
     get idx() { return idx; },
     get insightsButton() { return insightsButton; },
     get isSG() { return isSG; },
@@ -227,6 +228,7 @@ export function sgDashboard(container, opts) {
   { const qv = hashViewOf(); /* (update 1004: the label addresses) */ if (qv) st.view2 = qv === "overview" ? "full" : qv; /* (update 838: no Overview on Stats) */ else if (st.view2 && !opts.entered && !opts.emptyNote && !["leaderboards", "admin-analyze"].includes(window.__routeId)) { /* (update 1003: not on Rankings: it put ?view=full there, which lit Player Stats) */ try { const h = internalHash().split("?"), q = new URLSearchParams(h[1] || ""); q.set("view", st.view2); showPretty(`${h[0]}?${q}`); } catch { /* */ } }
     if (!st.view2 || st.view2 === "overview") st.view2 = "full"; // (update 838: Player Stats is what Stats opens on)
     container.classList.add("st-host"); import("./ui.js").then((m) => m.syncStatsNav()).catch(() => {});
+    { const onTheme = () => { if (!container.isConnected) { removeEventListener("ta-theme", onTheme); return; } draw(); }; addEventListener("ta-theme", onTheme); } /* (update 1100) charts redrawn in the new theme's colours */
     const onView = (e) => { if (!container.isConnected) { removeEventListener("ta-stats-view", onView); return; } st.view2 = e.detail.view; if (e.detail.sub) st.pgSub = e.detail.sub; draw(); window.scrollTo({ top: 0 }); };
     addEventListener("ta-stats-view", onView); }
   // Year, tournament, round, lie and distance each hold a list (pick several); empty means all.
@@ -316,7 +318,20 @@ export function sgDashboard(container, opts) {
     return blocks.length ? el("div", { class: "cmp career" }, blocks) : null;
   }
   let heroHypo = null; // (update 445: Hypothetical rankings, shown in the hero card)
+  /* (update 1100) a player picked: every ranking list that scrolls (the leaderboard, Category Leaders, the rankings tables)
+     scrolls itself, not the page, so that player's row is in the middle, and the row is marked */
+  const scrollToMe = (root = container) => { const nm = String(meAll?.label || "").trim().toLowerCase(); if (!nm || !root?.isConnected) return;
+    const clean = (t) => String(t || "").replace(/\u2605/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    for (const box of root.querySelectorAll(".hero-board, .ti-scroll, .table-scroll, .gx-pop")) { if (box.scrollHeight <= box.clientHeight + 4) continue;
+      const rows = box.querySelectorAll(".hb-row, li, tbody tr"); let hit = null;
+      for (const r of rows) { const n = r.querySelector(".hb-name, .ti-name, .name, td:nth-child(2), td:first-child"); if (n && clean(n.textContent) === nm) { hit = r; break; } }
+      if (!hit) for (const r of rows) { if ([...r.querySelectorAll("button, span, td, a")].some((x) => clean(x.textContent) === nm)) { hit = r; break; } }
+      if (!hit) continue; hit.classList.add("is-me");
+      const top = hit.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+      box.scrollTop = Math.max(0, top - (box.clientHeight - hit.offsetHeight) / 2); } };
+  const scrollSoon = () => { for (const ms of [60, 400, 1200]) setTimeout(() => scrollToMe(), ms); };
   function draw() {
+    scrollSoon();
     heroHypo = null;
     if (st.vsRank && st.vsRank !== "peak") st.vsRank = null; // (update 330: the #N player comparisons are gone)
     favSet = favs();
@@ -859,9 +874,9 @@ export function sgDashboard(container, opts) {
   /** The same scale for HTML bars (the leaderboard): the gradient spans the full track, the bar shows its part. */
   // width: on the shared scale; colour: on its own side's scale (brightest at the biggest gain / loss)
   const htmlBarStyle = (v, frac, colorFrac = frac) => {
-    const [near, far] = rampOf(null, v);
+    const sd = v >= 0 ? "up" : "down"; /* (update 1100) theme variables, so the bars follow a switch of theme without a redraw */
     const w = Math.max(0.04, frac), cf = Math.max(0.04, colorFrac);
-    return `width:${w * 100}%;background:linear-gradient(90deg, ${near}, ${far});background-size:${100 / cf}% 100%;background-repeat:no-repeat`;
+    return `width:${w * 100}%;background:linear-gradient(90deg, var(--bar-${sd}-0), var(--bar-${sd}-1));background-size:${100 / cf}% 100%;background-repeat:no-repeat`;
   };
   function barChart(...a) { return sgCharts.barChart(S, ...a); }
   function scatterChart(...a) { return sgCharts.scatterChart(S, ...a); }

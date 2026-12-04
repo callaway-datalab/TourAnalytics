@@ -2878,3 +2878,14 @@ button.rd-saved-what:hover strong, button.rd-saved-what:focus-visible strong { t
 /* (update 1100) Rankings leaderboard: the tour filter in Equipment's segmented style */
 .hero .hb-tours { margin: 10px 0 14px; }
 .hero .hb-head .hero-help { color: var(--muted); }
+
+/* (update 1100) the Stats leaderboard (.hero) on the same solid background as every other block (no gradient) */
+html[data-theme="dark"] .panel.hero, html[data-theme="dark"] .hero { background: var(--bx-card) !important; }
+html[data-theme="light"] .panel.hero, html[data-theme="light"] .hero { background: #ffffff !important; }
+/* (update 1100) bar ramps as theme variables: dark theme dark at 0 to bright; light theme light at 0 to dark */
+:root, html[data-theme="dark"] { --bar-up-0: #0c4a24; --bar-up-1: #3ef07e; --bar-down-0: #5c0f0b; --bar-down-1: #ff5c4f; --bar-blue-0: #0a2f66; --bar-blue-1: #4db2ff; }
+html[data-theme="light"] { --bar-up-0: #d9f2e1; --bar-up-1: #0d6b2f; --bar-down-0: #f8dcd8; --bar-down-1: #9c140a; --bar-blue-0: #d6e8fb; --bar-blue-1: #0b4f9e; }
+/* (update 1100) the picked player's row in a ranking list it scrolled to */
+.hb-row.is-me, .ti-list li.is-me, tr.is-me td { background: rgba(227, 184, 102, 0.16); }
+.hb-row.is-me { border-radius: 8px; }
+html[data-theme="light"] .hb-row.is-me, html[data-theme="light"] .ti-list li.is-me, html[data-theme="light"] tr.is-me td { background: rgba(128, 94, 42, 0.14); }

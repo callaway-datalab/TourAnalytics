@@ -205,7 +205,7 @@ export function heroBox(S, mine, slicedField, f) {
   // another stat: one blue bar, its length from the lowest value to the highest (so the differences show)
   const lo = Math.min(...shown.map((x) => x.v)), hi = Math.max(...shown.map((x) => x.v));
   // (update 739) the blue bar's colors: the theme's blue ramp (the light theme: light to dark)
-  const blueBar = (v) => { const fr = hi - lo > 1e-9 ? 0.12 + (0.88 * (v - lo)) / (hi - lo) : 1; return `width:${fr * 100}%;background:linear-gradient(90deg, ${S.rampOf("blue")[0]}, ${S.rampOf("blue")[1]});background-size:${100 / fr}% 100%;background-repeat:no-repeat`; };
+  const blueBar = (v) => { const fr = hi - lo > 1e-9 ? 0.12 + (0.88 * (v - lo)) / (hi - lo) : 1; return `width:${fr * 100}%;background:linear-gradient(90deg, var(--bar-blue-0), var(--bar-blue-1));background-size:${100 / fr}% 100%;background-repeat:no-repeat`; };
   return el("section", { class: "panel hero" }, [
     el("div", { class: "hb-head" }, [el("div", {}, [el("span", { class: "hero-kicker" }, S.describe()), el("h2", { class: "hero-name hb-stat" }, S.def.label), /* (update 1100) the stat ranked, not "Leaderboard" */
       el("p", { class: "hero-help" }, S.def.help)]), minBox]),
@@ -240,6 +240,7 @@ export function popup(S, eyebrow, title, sub, content, label = title) {
   document.body.appendChild(overlay);
   overlay.querySelectorAll("table.hero-tourn").forEach(sortableTable); // (update 651)
   close.focus();
+  setTimeout(() => { try { S.scrollToMe?.(overlay); } catch { /* */ } }, 60); /* (update 1100) a rankings table opens on the picked player */
   return shut;
 }
 /* (update 651) the pop-ups' tables (rounds, events, tournaments) sort by any column: tap a heading (again to reverse).
