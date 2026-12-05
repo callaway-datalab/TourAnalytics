@@ -99,16 +99,19 @@ let warmFor = null, warmP = null; // (update 312)
 /* (update 1143) The Loading Data screen stays up (as a cover over the page) until the first page has fully drawn: Home
  * until its stories are in (no half-built page), any other page once it has drawn. At most 25 s, so it can't stick. */
 let bootMsg = null, bootCover = null, coverTimer = 0;
-function coverOn() {
-  if (bootCover || !bootMsg) return;
+/* (update 1146) one loading screen: the full-screen cover is up from the start of Loading Data (timed: the 25 s limit
+ * starts once the data is in) */
+function coverOn(timed = true) {
+  if (bootCover) { if (timed && !coverTimer) coverTimer = setTimeout(coverOff, 25000); return; }
+  if (!bootMsg) return;
   const c = document.createElement("div"); c.className = "boot-cover"; c.setAttribute("aria-busy", "true");
   const bg = document.createElement("div"); bg.className = "boot-cover-bg";
   c.append(bg, bootMsg); document.body.append(c); bootCover = c; bootMsg = null;
-  coverTimer = setTimeout(coverOff, 25000);
+  if (timed) coverTimer = setTimeout(coverOff, 25000);
 }
 function coverOff() {
   if (!bootCover) return;
-  const c = bootCover; bootCover = null; clearTimeout(coverTimer);
+  const c = bootCover; bootCover = null; clearTimeout(coverTimer); coverTimer = 0;
   requestAnimationFrame(() => requestAnimationFrame(() => { c.classList.add("out"); setTimeout(() => c.remove(), 300); }));
 }
 /* after a page has drawn: Home's stories still being put together (its "Putting today's edition together" line) keep
@@ -157,7 +160,7 @@ async function render() {
       const msg = document.createElement("p"); msg.className = "boot-msg ta-loading boot-data"; msg.append(line, sub);
       /* (update 1104) the Loading Data screen looks the same in both themes: the dark one, while it shows */
       if (document.documentElement.getAttribute("data-theme") === "light") { document.documentElement.setAttribute("data-theme", "dark"); bootDark = true; }
-      root.replaceChildren(msg); bootMsg = msg;
+      root.replaceChildren(); bootMsg = msg; coverOn(false); /* (update 1146: the full-screen cover from the start) */
       const step = (t) => { if (t) line.textContent = t; };
       const tb = performance.now();
       warmP = import("./preload.js").then((m) => Promise.race([m.warmUp(state, step), new Promise((r) => setTimeout(r, 90000))])).catch(() => {})

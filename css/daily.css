@@ -3514,3 +3514,7 @@ html[data-theme] main .st-bag .page-head h1::after { margin-top: 6px; }
 .st-bag .page-head .witb-who-row { margin: 4px auto; }
 .st-bag .bag-panel { margin-top: 0; padding-top: 10px; }
 #main > .page-head + .bag-panel, main .page-head + .bag-panel { margin-top: 0; }
+
+
+/* (update 1146) 16 player types: on a phone (3 across) the last one, Mixed, takes the whole last row rather than sitting alone */
+@media (max-width: 640px) { html[data-theme] .td .pt-grid > .pt-tile:last-child:nth-child(3n+1) { grid-column: 1 / -1; } }
