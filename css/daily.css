@@ -3206,3 +3206,7 @@ html[data-theme] .td.bc .ts-tap { white-space: nowrap; font-size: clamp(0.5rem, 
 /* (update 1128) the ⓘ sits centred on the top line's capitals */
 html[data-theme] .td.bc .ts-sub { display: flex; align-items: center; line-height: 1.2; }
 html[data-theme] .td.bc .ts-sub .ts-info { flex: none; vertical-align: 0; width: 1.5em; height: 1.5em; font-size: 0.95em; line-height: 1; transform: translateY(-0.04em); }
+/* (update 1129) less room above and below the player's name; a little more under the "Strokes gained…" line */
+html[data-theme] .td.bc .bc-hero { padding-top: 10px; }
+html[data-theme] .td.bc .bc-hero .bc-name { margin: 0 0 6px; line-height: 0.95; }
+@media (max-width: 760px) { html[data-theme] .td.bc .ts-sub { margin-bottom: 12px; } }
