@@ -3216,3 +3216,5 @@ html[data-theme] .td.bc .td-side { gap: 0 !important; }
 html[data-theme] .td.bc .td-side > .td-brief + .td-brief { border-top: 1px solid var(--td-rule2); }
 html[data-theme] .td.bc [data-sec="spot"] .td-cols, html[data-theme] .td.bc [data-sec="focus"] .td-cols { gap: 0 !important; }
 html[data-theme] .td.bc [data-sec="spot"] .td-rng + .td-rng, html[data-theme] .td.bc [data-sec="focus"] .td-rng + .td-rng { border-top: 1px solid var(--td-rule2); }
+/* (update 1132) the same space above the "Tap the chart…" line as below it (12px) */
+@media (max-width: 760px) { html[data-theme] .td.bc .ts-tap { margin-top: 13px; } }

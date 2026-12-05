@@ -67,8 +67,8 @@ export function heroBox(S, mine, slicedField, f) {
       el("div", { class: "hero-top" }, [
         el("div", { class: "hero-id" }, [
           el("span", { class: "hero-kicker" }, `${S.describe()}`),
-          el("h2", { class: "hero-name" }, S.me.label),
-          el("div", { class: "hero-big" }, [el("strong", { class: S.showCls(total, heroRef, fieldAvg) }, S.showV(total, heroRef)), el("span", {}, S.relOn() && heroRef != null ? `${sg ? "strokes gained per round" : S.def.label} vs the field (${S.fmtV(heroRef)})` : sg ? "strokes gained per round" : S.def.label)]),
+          el("h2", { class: "hero-name" }, S.def.label), /* (update 1132) the stat ("Strokes Gained"), not the name: the top bar names the player */
+          el("div", { class: "hero-big" }, [el("strong", { class: S.showCls(total, heroRef, fieldAvg) }, S.showV(total, heroRef)), el("span", {}, S.relOn() && heroRef != null ? `${sg ? "per round" : S.def.label} vs the field (${S.fmtV(heroRef)})` : sg ? "per round" : S.def.label)]),
           sg ? null : el("p", { class: "hero-help" }, S.def.help),
           S.tourButtons(), // (update 376: the tour, right under the big number, above the pills)
           // (update 159: each pill opens a table: the rankings, every round, the form, the wins and top 10s)

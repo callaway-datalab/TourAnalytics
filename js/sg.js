@@ -144,7 +144,7 @@ const STAT_TYPES = {
  * null = neither (ranked highest first, no better / worse colouring). help: what it means, under the dropdown.
  */
 export const STAT_DEFS = {
-  sg: { label: "Strokes Gained", higher: true, dp: 2, help: "Strokes gained against the baseline, per round." },
+  sg: { label: "Strokes Gained", higher: true, dp: 2, help: "Per round." } /* (update 1132: was "Strokes gained against the baseline, per round.") */,
   scoring: { label: "Scoring Avg", higher: false, dp: 2, help: "Strokes per 18 holes. Lower is better." },
   par3: { label: "Par 3 Scoring Avg", higher: false, dp: 2, help: "Average score on par 3s. Lower is better." },
   par4: { label: "Par 4 Scoring Avg", higher: false, dp: 2, help: "Average score on par 4s. Lower is better." },
