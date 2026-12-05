@@ -3556,3 +3556,6 @@ html[data-theme] .td.bc .td-side > .td-brief > :last-child, html[data-theme] .td
   html[data-theme] .td.bc .bc-has-shape .ts-sub { margin-bottom: 36px; }
   html[data-theme] .td.bc .bc-has-shape .ts-leg { margin-top: 38px; }
 }
+
+/* (update 1150) player types: each box's top-10% strokes gained under its player count */
+html[data-theme] .td .pt-tile small.pt-top { font: 800 0.66rem var(--td-sans); letter-spacing: 0.02em; color: var(--td-gold); }

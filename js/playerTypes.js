@@ -1,7 +1,7 @@
 // (update 1135) Player types by the shape of the Skill Shape chart only, not how good a player is: each part of the game's tour
 // percentile (off the tee, approach, around the green, putting) compared with the player's own other parts.
 // Checked in order: Balanced (all four within 20 points), a Heavy part (15+ above the next best), a Light part (15+ below the
-// next worst), a Mixed pair (any two parts averaging 15+ above the other two; update 1146); a shape that fits none is Mixed (update 1136).
+// next worst), a Mixed pair (any two parts averaging 15+ above the other two; update 1146); a shape that fits none goes to the closest-shaped type (update 1150; it was Mixed).
 export const AX = ["OTT", "APP", "ARG", "PUTT"];
 export const TYPES = [
   { id: "bal", n: "Balanced", c: "#8e8e93", s: { OTT: 60, APP: 60, ARG: 60, PUTT: 60 }, rule: "All four within 20 percentile points of each other" },
@@ -19,7 +19,6 @@ export const TYPES = [
   { id: "mAPPARG", n: "Mixed (APP & ARG)", c: "#ac8e68", s: { OTT: 42, APP: 80, ARG: 80, PUTT: 42 }, rule: "Approach and around the green average 15+ points above off the tee and putting" },
   { id: "mAPPPUTT", n: "Mixed (APP & PUTT)", c: "#0a84ff", s: { OTT: 42, APP: 80, ARG: 42, PUTT: 80 }, rule: "Approach and putting average 15+ points above off the tee and around the green" },
   { id: "sg", n: "Mixed (ARG & PUTT)", c: "#ff6b9a", s: { OTT: 42, APP: 42, ARG: 80, PUTT: 80 }, rule: "Around the green and putting average 15+ points above off the tee and approach" }, /* (update 1146: every pair of parts, after the Heavy and Light types; lg and sg were Long- and Short-Game Heavy) */
-  { id: "mix", n: "Mixed", c: "#40c8b0", s: { OTT: 70, APP: 45, ARG: 57, PUTT: 55 }, rule: "Parts spread more than 20 points apart, but no one part or pair of parts stands out" },
 ];
 export const typeById = (id) => TYPES.find((t) => t.id === id);
 /* shape only: each part minus the player's own average, so the level drops out */
@@ -36,7 +35,8 @@ export function typeOf(P) {
   const best = [["OTT", "APP"], ["OTT", "ARG"], ["OTT", "PUTT"]].map(([a, b]) => { const r = AX.filter((x) => x !== a && x !== b), g = (P[a] + P[b]) / 2 - (P[r[0]] + P[r[1]]) / 2; return g >= 0 ? { p: [a, b], g } : { p: r, g: -g }; }).sort((x, y) => y.g - x.g)[0];
   if (best.g >= 15) { const k = best.p.join(""); return k === "OTTAPP" ? "lg" : k === "ARGPUTT" ? "sg" : `m${k}`; }
   void long; void short;
-  return "mix";
+  /* (update 1150) no plain "Mixed" box: a shape that fits no rule goes to the type whose example shape it's closest to */
+  return TYPES.filter((t) => t.id !== "bal").map((t) => [t.id, shapeFit(P, t.s)]).sort((x, y) => y[1] - x[1])[0][0];
 }
 /** a small square chart as SVG markup, like Home's Skill Shape: off the tee top left, approach top right, around the green
  * bottom left, putting bottom right; a percentile p sits p/100 of the way out. cls: "on" lights it */

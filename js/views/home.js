@@ -252,7 +252,7 @@ export async function render(main, { previewClient } = {}) {
     mount(b, r0.laid.length ? el("div", { class: "td-grid" }, r0.laid) : el("p", { class: "td-wait" }, "No stories about them yet.")); };
   const hasSeason = (k) => { try { const SY = seasonYr(); return !field.length || sgRounds(rawOf(playerOf(k))).some((r) => yrOf(r) === SY); } catch { return true; } };
   const ovKeys = () => (selfKey ? [selfKey] : picked.size ? [...picked] : (favs.length ? favs : keys).filter((k, i, a) => a.indexOf(k) === i).filter(hasSeason)); // (update 847: none without rounds on the tour picked)
-  const ovTop = el("section", { class: "td-ov" }), frontBox = el("div", { class: "td-frontbox" }); // (update 837: the front page above it)
+  const ovTop = el("section", { class: "td-ov" }), frontBox = el("div", { class: "td-frontbox" }), frontTop = el("div", { class: "td-frontbox td-fronttop" }); /* (update 1150) the player types (or the player's box) on top, then Your favorites, then the lead story */ // (update 837: the front page above it)
   async function drawOvTop() {
     if (isFresh()) { mount(ovTop, []); ovTop.dataset.sig = ""; return; } // (update 863: a new account's page has no favorites row)
     const ks = ovKeys();
@@ -275,7 +275,7 @@ export async function render(main, { previewClient } = {}) {
     /* (update 1084: no "Your Tour Report" masthead; the date band is the top of the page) */
     el("div", { class: "td-date" }, [el("span", {}, today), nextLine]), /* (update 1121: no "PGA Edition" line) */
     el("div", { class: "td-nav" }, [tourRow, whoRow] /* (update 798: no Ask Cal bar on Home) */),
-    /* (update 1089: no section list) */ frontBox, ovTop, feed, /* (update 1143: no "Ask Cal a question" or "Your Tour Report · tap any story" at the bottom) */
+    /* (update 1089: no section list) */ frontTop, ovTop, frontBox, feed, /* (update 1150: Your favorites above the lead story) */ /* (update 1143: no "Ask Cal a question" or "Your Tour Report · tap any story" at the bottom) */
   ]); void asked;
   drawTabs();
 
@@ -975,7 +975,7 @@ export async function render(main, { previewClient } = {}) {
       el("div", { class: "td-pl-top" }, [search, cnt]), list, el("p", { class: "td-pl-foot" }, [`Rank: strokes gained total per round among the ${nR} players with enough rounds; \u2014 not enough rounds yet.`]), go]);
   }
   function drawFresh(sorted) {
-    mount(frontBox, []); mount(ovTop, []); ovTop.dataset.sig = "";
+    mount(frontTop, []); mount(frontBox, []); mount(ovTop, []); ovTop.dataset.sig = "";
     const crs = sorted.filter((h) => SEC_OF[h.kind] === "course" && !h.k && cgOf(h) !== "player"), trs = sorted.filter((h) => SEC_OF[h.kind] === "tour");
     const sec = (id, title, sub, content, extra = null) => el("section", { class: "td-sec full", id: `td-${id}`, "data-sec": id }, [el("div", { class: "td-sh" }, [el("h2", {}, title), extra, sub ? el("span", {}, sub) : null]), content]);
     const chg = (() => { const b = el("button", { type: "button", class: "td-shuf td-chg" }, "Change event"); b.addEventListener("click", () => changeEvent().catch((e) => console.warn(e))); return b; })();
@@ -1023,8 +1023,8 @@ export async function render(main, { previewClient } = {}) {
   function drawFeed(items) { lastItems = items;
     const seen = new Set(), sorted = items.filter((x) => x && !seen.has(x.id) && seen.add(x.id)).map((x) => ({ ...x, score: x.kind === "Fact" ? x.score : x.score + jit(x.id, x.ever ? 1.6 : 0.6) })) /* (update 791: facts keep their shuffled order) */.sort((a, b) => b.score - a.score);
     if (isFresh()) { drawFresh(sorted); return; } // (update 863) no favorites, no players of your own: Around the Tour, the next event and the players to pick from
-    if (!sorted.length && solo() && ownKey && picked.has(ownKey) && ownAll.length) { mount(secNav, []); mount(frontBox, []); mount(feed, myGame()); return; } // (update 863: your rounds, before there's any story)
-    if (!sorted.length) { mount(secNav, []); mount(frontBox, []); mount(feed, el("p", { class: "td-wait" }, staff && !keys.length ? "Add players to your favorites (the + beside a player's name on Stats › Overview) and their stories will run here every day." : tourPick && tourPick !== ALL ? `Nothing new on the ${tourName(tourPick)} today. Try another tour, or All.` : "Stories will run here once rounds are in.")); return; }
+    if (!sorted.length && solo() && ownKey && picked.has(ownKey) && ownAll.length) { mount(secNav, []); mount(frontTop, []); mount(frontBox, []); mount(feed, myGame()); return; } // (update 863: your rounds, before there's any story)
+    if (!sorted.length) { mount(secNav, []); mount(frontTop, []); mount(frontBox, []); mount(feed, el("p", { class: "td-wait" }, staff && !keys.length ? "Add players to your favorites (the + beside a player's name on Stats › Overview) and their stories will run here every day." : tourPick && tourPick !== ALL ? `Nothing new on the ${tourName(tourPick)} today. Try another tour, or All.` : "Stories will run here once rounds are in.")); return; }
     // the front page: the lead, and the next three (from other sections where there are some)
     // (update 779) the lead changes every 12 hours (local time): one of the top 6 stories, a different one each half day
     const HALF = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 432e5), news0 = sorted.filter((h) => h.kind !== "Fact"), LEADS = new Set(["Result", "Milestone", "Trend", "Slide", "Equipment", "Rank"]) /* (update 781: only real news can lead: no course notes, facts or briefs) */, cands = news0.filter((h) => LEADS.has(h.kind) && h.k).slice(0, 6), pickI = cands.length ? Math.floor(hash(`lead|${HALF}|${tourPick}`) * cands.length) : 0;
@@ -1139,7 +1139,7 @@ export async function render(main, { previewClient } = {}) {
     // two, or no favorites): no top section at all, rather than course notes the Course Strategy section below repeats
     const heroOk = moverMode || (leadM && leadM.k && LEADS.has(leadM.kind));
     // (update 1079) one player: their Skill Shape (the diamond) first, then the front page
-    mount(frontBox, [solo() && subjK ? bcHero(subjK) : !solo() ? typesCard() : null /* (update 1089: the diamond inside it) (update 1135: no player picked: the player types) */, heroOk ? el("section", { class: "td-front", id: "td-front" }, [leadEl, sideEl]) : null]); // (update 837: at the very top)
+    mount(frontTop, solo() && subjK ? bcHero(subjK) : !solo() ? typesCard() : null); /* (update 1089: the diamond inside it) (update 1135: no player picked: the player types) */ mount(frontBox, [heroOk ? el("section", { class: "td-front", id: "td-front" }, [leadEl, sideEl]) : null]); // (update 837: at the very top)
     const meNow = solo() && ownKey && (picked.has(ownKey) || subjK === ownKey) && ownAll.length; // (update 863) "Me": your own game, from whatever you've entered
     mount(feed, [meNow ? myGame() : null, el("div", { class: "td-grid" }, laid), solo() && subjK ? pdfCard(subjK) : null]); // (update 839: no Today) (update 849: and their PDF report at the end)
     // (update 789) Player Spotlight and Where to Improve about the same length: stories added to the shorter one (as many as
@@ -1218,22 +1218,24 @@ export async function render(main, { previewClient } = {}) {
     if (ps.length < 10) return null;
     const tot = ps.length, by = new Map(PT.TYPES.map((t) => [t.id, ps.filter((p) => p.t === t.id)]));
     const mini = (P, R0, on = false) => { const s0 = el("span", { class: "pt-mini" }); s0.innerHTML = PT.shapeSVG(P, { R: R0, on }); return s0; };
-    const share = (n) => `${Math.round((100 * n) / tot)}% of tour`;
+    const share = (n) => `${n} ${n === 1 ? "player" : "players"}`; /* (update 1150: the number of players, not the % of the tour) */
+    /* (update 1150) the average SG: Total per round of the best 10% of a type's players (at least one); the list is best first */
+    const top10 = (xs) => { if (!xs.length) return null; const t = xs.slice(0, Math.max(1, Math.ceil(xs.length / 10))); return t.reduce((a, p) => a + p.v, 0) / t.length; };
     const open = async (t) => { const xs = by.get(t.id) || []; if (!xs.length) return; const { popup } = await import("./insightPages.js"); let close = null;
       const rows = xs.map((p, i) => { const r = el("button", { type: "button", class: "pt-row" }, [el("span", { class: "pt-rk" }, String(i + 1)), mini(p.P, 13), el("span", { class: "pt-nm" }, [el("b", {}, nameOf(p.k)), el("small", {}, cats.map((c) => `${CSH[c]} ${p.P[c]}`).join(" · "))]), el("span", { class: `pt-v ${p.v >= 0 ? "up" : "down"}` }, sg2(p.v))]);
         r.addEventListener("click", () => { close?.(); setCurrent({ key: p.k, label: nameOf(p.k) }); window.scrollTo({ top: 0 }); }); return r; });
       close = popup(`${t.n} · ${xs.length} ${xs.length === 1 ? "player" : "players"}`, [el("div", { class: "td pt-pop", style: `--ptc:${t.c}` }, [
-        el("div", { class: "pt-pophead" }, [mini(t.s, 26), el("p", {}, `${t.rule}. ${share(xs.length)}.`)]),
+        el("div", { class: "pt-pophead" }, [mini(t.s, 26), el("p", {}, `${t.rule}. ${share(xs.length)}; the top 10% average ${sg2(top10(xs))} strokes gained per round.`)]),
         el("div", { class: "pt-cols" }, [el("span", {}, "#"), el("span", {}, ""), el("span", {}, "Player · tour percentiles"), el("span", {}, "SG per round")]),
         el("div", { class: "pt-list" }, rows),
         el("p", { class: "pt-note" }, `${SY}, players with ${minR}+ rounds (as in Rankings), best strokes gained per round first. Tee, App, Arg, Putt: each part of the game's tour percentile (100: the best). Tap a player for their Home.`)])], "Player types"); };
     const CSH = { OTT: "Tee", APP: "App", ARG: "Arg", PUTT: "Putt" };
-    const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${n} players. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n))]);
+    const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${share(n)}${n ? `, the top 10% averaging ${sg2(top10(by.get(t.id)))} strokes gained per round` : ""}. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n)), n ? el("small", { class: "pt-top" }, `Top 10%: ${sg2(top10(by.get(t.id)))}`) : null]);
       b.addEventListener("click", () => open(t)); return b; };
     return el("section", { class: "pt-card", "aria-label": "Player types" }, [
       el("p", { class: "pt-kick" }, `Player types · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "the tour"} · ${SY} · ${tot} players`), /* (update 1136: no split bar) */
       el("div", { class: "pt-grid" }, PT.TYPES.map(tile)),
-      el("p", { class: "pt-note" }, `By shape only: how each player's parts of the game compare with each other, not how good they are. Players with ${minR}+ rounds this season, as in Rankings. Tap a type for its players.`)]);
+      el("p", { class: "pt-note" }, `By shape only: how each player's parts of the game compare with each other, not how good they are. Players with ${minR}+ rounds this season, as in Rankings. Top 10%: the average strokes gained per round of the type's best 10% of players. Tap a type for its players.`)]);
   } catch (e) { console.warn("player types", e); return null; } }
   // the diamond: the player's strokes gained per round in each part of the game this season (solid) against the season's top
   // 10 in SG: Total (dashed). The middle ring is the tour average (0); outward is better. Green: level with or ahead of the top
