@@ -3589,10 +3589,10 @@ html[data-theme] .td.bc .td-side > .td-brief, html[data-theme] .td.bc .td-side >
 .agp-play { font: 600 0.8rem var(--td-sans, Inter, sans-serif); padding: 4px 8px; border-radius: 6px; background: var(--td-paper, rgba(127, 127, 127, 0.12)); }
 .agp-play b { font-weight: 800; margin-right: 2px; } .agp-play.up { color: var(--td-up, #30d158); } .agp-play.down { color: var(--td-down, #ff453a); }
 
-/* (update 1157) the Home Screen app on a phone: less empty space above the header (the band under the clock was the
-   clock's area + 22px, then 0.7rem more above the logo; now + 4px, then 0.3rem) */
+/* (update 1157) the Home Screen app on a phone: less empty space above the header: 0.3rem above the logo, not 0.7rem.
+   (update 1158) the band under the clock back to the clock's area + 22px: iPhone blurs the strip just below the clock, and a
+   header pinned higher than that was blurred with it (update 282's reason for the 22px) */
 @media (display-mode: standalone) {
-  :root { --sat-gap: 4px !important; }
   .rail { padding-top: 0.3rem !important; }
 }
 
@@ -3619,3 +3619,7 @@ html[data-theme] .td.bc .td-side > .td-brief, html[data-theme] .td.bc .td-side >
 .fsq-lg i.now { background: color-mix(in srgb, var(--bc-band, #e3b866) 45%, transparent); border: 2px solid var(--bc-band, #e3b866); }
 .fsq-lg i.prev { background: rgba(142, 142, 147, 0.18); border: 2px dashed #8e8e93; }
 html[data-theme] .td .fsq p.fsq-note, .td .fsq .fsq-note { margin: 6px 0 0 !important; font: 0.74rem/1.4 var(--td-sans, Inter, sans-serif) !important; color: var(--td-soft) !important; text-align: center; }
+
+/* (update 1158) the live tournament line's red glow: room around it, so iPhone doesn't cut it off with a hard edge at the
+   line's own box (the dot's pulse and the text's glow are painted inside it) */
+html[data-theme] .td.bc .td-date a.td-live.on, html[data-theme] .td.bc .td-date a.td-live[data-phase] { box-sizing: border-box; width: auto !important; max-width: calc(100% + 32px) !important; padding: 10px 16px !important; margin: -10px -16px !important; }
