@@ -3203,3 +3203,6 @@ html[data-theme="light"] .td.bc .ts-dot2 { stroke: #fff; }
 html[data-theme] .td.bc .ts-sub { white-space: nowrap; font-size: clamp(0.5rem, 2.6vw, 0.66rem) !important; letter-spacing: 0.1em; }
 html[data-theme] .td.bc .ts-sub .ts-info { margin-left: 6px; }
 html[data-theme] .td.bc .ts-tap { white-space: nowrap; font-size: clamp(0.5rem, 2.55vw, 0.7rem) !important; letter-spacing: 0.06em; }
+/* (update 1128) the ⓘ sits centred on the top line's capitals */
+html[data-theme] .td.bc .ts-sub { display: flex; align-items: center; line-height: 1.2; }
+html[data-theme] .td.bc .ts-sub .ts-info { flex: none; vertical-align: 0; width: 1.5em; height: 1.5em; font-size: 0.95em; line-height: 1; transform: translateY(-0.04em); }
