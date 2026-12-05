@@ -3769,3 +3769,38 @@ html[data-theme] .pm-dt-r:disabled { color: var(--pm-mute); cursor: default; }
   html[data-theme] .sg-panel:has(> .pm-block) > .pm-drop { grid-column: 1 / -1; }
   html[data-theme] .pm-drop-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: center; }
 }
+
+/* (update 1162) Player Stats: the practice plan from What if? (full screen on a phone, a card on a computer) */
+html[data-theme] .pm-cta2 { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; }
+html[data-theme] .pm-cta2 small { font-size: 12px; font-weight: 600; opacity: 0.8; }
+html[data-theme] .pm-plan { padding: 0; border: 0; margin: auto; width: min(560px, 100vw); max-width: 100vw; height: min(900px, 100dvh); max-height: 100dvh; background: var(--bx-paper); color: var(--ink); border-radius: 12px; overflow: hidden; }
+html[data-theme] .pm-plan::backdrop { background: rgba(0, 0, 0, 0.6); }
+html[data-theme] .pm-plan-in { display: flex; flex-direction: column; height: 100%; }
+html[data-theme] .pm-plan-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; border-bottom: 4px solid var(--bx-band); font-weight: 800; font-size: 15px; }
+html[data-theme] .pm-plan-who { margin-left: auto; font-weight: 600; font-size: 13px; }
+html[data-theme] .pm-plan-x { width: 44px; height: 40px; font-size: 24px; line-height: 1; background: none; border: 0; color: var(--ink); cursor: pointer; }
+html[data-theme] .pm-plan-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+html[data-theme] .pm-plan-sec { padding: 16px; border-top: 4px solid var(--bx-band); }
+html[data-theme] .pm-plan-sec:first-child { border-top: 0; }
+html[data-theme] .pm-plan-hero, html[data-theme] .pm-plan-sec:nth-child(3) { background: var(--bx-card); }
+html[data-theme] .pm-plan-hero h2 { margin: 6px 0 4px; font-size: 24px; font-weight: 900; line-height: 1.15; text-transform: none; letter-spacing: -0.02em; }
+html[data-theme] .pm-plan .pm-trio > div { background: var(--bx-paper); }
+html[data-theme] .pm-plan .pm-tg { grid-template-columns: minmax(0, 1fr) 64px 100px; }
+html[data-theme] .pm-wk { border-top: 1px solid var(--bx-rule); padding: 12px 0; }
+html[data-theme] .pm-wk:first-of-type { border-top: 0; }
+html[data-theme] .pm-wk b { font-size: 15px; }
+html[data-theme] .pm-wk-n { margin: 2px 0 6px; }
+html[data-theme] .pm-ss { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+html[data-theme] .pm-ss b { font-size: 13px; }
+html[data-theme] .pm-tag { flex: none; max-width: 48%; text-align: right; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--bx-gold); color: var(--bx-gold); }
+html[data-theme] .pm-plan-foot { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bx-rule); background: var(--bx-paper); }
+html[data-theme] .pm-plan-foot .pm-foot { margin: 0 0 8px; }
+html[data-theme] .pm-plan-btns { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+html[data-theme] .pm-plan-btns .pm-cta { margin: 0; }
+html[data-theme] .pm-ghost { min-height: 48px; font: 700 15px var(--font-body); border-radius: 10px; background: transparent; color: var(--ink); border: 1px solid var(--bx-rule2); cursor: pointer; }
+html[data-theme] .pm-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 640px) { html[data-theme] .pm-plan { width: 100vw; height: 100dvh; border-radius: 0; } }
+html[data-theme] .pm-plan .pm-plan-sec { margin: 0; border-radius: 0; box-shadow: none; }
+html[data-theme] .pm-plan .pm-tag { max-width: none; white-space: nowrap; }
+html[data-theme] .pm-plan .pm-ss > span:first-child { min-width: 0; }
+@media (min-width: 641px) { html[data-theme] .pm-plan { height: min(860px, calc(100dvh - 48px)); } }

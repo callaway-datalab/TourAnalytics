@@ -2,6 +2,7 @@
 // and Gap to a rank. Each function takes S first: the Stats page's state and helpers (see sgDashboard.js).
 import { applyFilters, el, fmtSG, mount, getState, drillFor, drillLine, practiceOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor } from "./sgShared.js";
 import { statDef, fmtStat } from "./sg.js";
+import { goalText } from "./practice/plan.js"; // (update 1162)
 import { formN } from "./defs.js";
 import { formUnits } from "./sgHero.js";
 
@@ -221,15 +222,18 @@ export function whatIfBlock(S, f) {
     const rows = list.slice(lo, lo + 5).map((x, j) => el("div", { class: `pm-lb${x.key === "__wi" ? " on" : ""}` }, [el("span", { class: "num" }, `#${lo + j + 1}`), el("span", {}, x.l), el("span", { class: "num" }, sgTxt(x.v))]));
     const nowRow = el("div", { class: "pm-lb was" }, [el("span", { class: "num" }, `#${tr.rank}`), el("span", {}, `${lastName(S)}, now`), el("span", { class: "num" }, sgTxt(now))]);
     const ups = ks.filter((k) => (Number(st.wi[k]) || 0) > 0.001);
-    const tg = ups.flatMap((k) => STAT_FOR[k].map((sk) => { const m = statOf(mine, sk), b = fit(k, sk); if (m == null || b == null) return null; const def = statDef(sk);
-      let t = m + b * st.wi[k]; if (def.pct) t = Math.max(0, Math.min(100, t));
-      return el("div", { class: "pm-tg" }, [el("span", {}, KEY_NAME[sk] || def.label), el("span", { class: "num muted" }, fmtStat(def, m)), el("span", { class: "num" }, el("b", {}, `about ${fmtStat(def, t)}`))]); }).filter(Boolean));
+    const tgD = ups.flatMap((k) => STAT_FOR[k].map((sk) => { const m = statOf(mine, sk), b = fit(k, sk); if (m == null || b == null) return null; const def = statDef(sk);
+      let t = m + b * st.wi[k]; if (def.pct) t = Math.max(0, Math.min(100, t)); return { sk, def, m, t }; }).filter(Boolean));
+    const tg = tgD.map(({ sk, def, m, t }) => el("div", { class: "pm-tg" }, [el("span", {}, KEY_NAME[sk] || def.label), el("span", { class: "num muted" }, fmtStat(def, m)), el("span", { class: "num" }, el("b", {}, `about ${fmtStat(def, t)}`))]));
+    /* (update 1162) a 4-week practice plan to get there */
+    const planBtn = ups.length ? el("button", { type: "button", class: "pm-cta pm-cta2" }, [el("span", {}, "Make a practice plan to get there"), el("small", {}, "4 weeks \u00b7 2 sessions a week")]) : null;
+    planBtn?.addEventListener("click", () => openPlan(S, { ups, cur, wi: { ...st.wi }, now, nt, nr, tr, tgD, mine, field }));
     mount(res, [
       el("p", { class: "pm-line" }, add === 0 ? "Move a slider to see where the extra strokes would put them." : [el("b", {}, `SG: Total ${sgTxt(now)} → ${sgTxt(nt)}`), ` · about #${nr} of ${tr.of} (now #${tr.rank}).`]),
       el("div", { class: "pm-lb-list" }, [...rows, nr !== tr.rank ? nowRow : null]),
       ups.length ? el("div", { class: "pm-get" }, [el("p", { class: "pm-kick" }, "TO GET THERE"), tg.length ? el("div", { class: "pm-tg-list" }, [el("div", { class: "pm-tg hd" }, [el("span", {}, ""), el("span", {}, "NOW"), el("span", {}, "TARGET")]), ...tg])
         : el("p", { class: "pm-line" }, `${list2(ups.map((k) => `${LOW[k]} ${sgTxt(cur[k])} → ${sgTxt(cur[k] + st.wi[k])}`))} strokes per round.`),
-        tg.length ? el("p", { class: "pm-foot" }, "Targets: what players who gain that much more in the category usually have (a best fit across this field).") : null]) : null,
+        tg.length ? el("p", { class: "pm-foot" }, "Targets: what players who gain that much more in the category usually have (a best fit across this field).") : null, planBtn]) : null,
     ]);
   }
   paint();
@@ -336,4 +340,72 @@ export function dropBlock(S, f) {
     el("p", { class: "pm-line" }, [el("b", {}, take), ` Now #${tr.rank} of ${tr.of} (${sgN(S.perRoundOf(mine))} per round).`]),
     el("div", { class: "pm-key" }, [el("span", { class: "pm-sw loss" }), "Rounds to drop", el("span", { class: "pm-sw mid" }), "Rounds kept", el("span", { class: "muted" }, "worst → best")]),
     el("div", { class: "pm-drop-body" }, [svg, table]), el("p", { class: "pm-foot" }, "Strokes gained per round. Tap a rank to show its cut. Other players’ averages stay as they are.")]);
+}
+
+// ======================== (update 1162) The practice plan from What if?: 4 weeks, 2 sessions a week ========================
+const WEEKS = [["Build the base", "Learn the drills and set a first score."], ["Add pressure", "Keep score every set; a missed set starts again."], ["Harder shots", "The tougher end of each range: longer, odd lies, a smaller target."], ["Test", "The week 1 drills again: beat your week 1 scores."]];
+function openPlan(S, x) {
+  const { ups, cur, wi, now, nt, nr, tr, tgD, mine, field } = x;
+  const ranked = S.rankedField(field), top = ranked.map((p) => ({ p, v: S.perRoundOf(p.rounds) })).filter((q) => q.v != null).sort((a, b) => b.v - a.v).slice(0, 10).map((q) => q.p);
+  const perDist = (rounds, c) => { const m = new Map(); if (!rounds.length) return m; for (const rd of rounds) for (const sh of rd.shots) if (sh.cat === c) m.set(sh.dist || "", (m.get(sh.dist || "") || 0) + sh.sg); for (const [k, v] of m) m.set(k, v / rounds.length); return m; };
+  const topRounds = top.flatMap((p) => p.rounds);
+  const tgtOf = (c, d) => { for (const re of goalStatsFor(c, d)) { let t = 0, w = 0, k0 = null; for (const rd of topRounds) for (const o of rd.obs || []) if (o.cat === c && (o.dist || null) === d && re.test(o.k) && Number.isFinite(o.v)) { t += o.v * (o.w || 1); w += o.w || 1; k0 = o.k; }
+    if (w) return { k: k0, def: statDef(k0), ve: t / w, exact: true }; } return null; };
+  // each category moved: its distances with the most room against the top 10 (theirs less the player's, strokes per round)
+  const byCat = [...ups].sort((a, b) => (wi[b] || 0) - (wi[a] || 0)).map((c) => { const mineD = perDist(mine, c), topD = new Map(); const tps = top.map((p) => perDist(p.rounds, c));
+    for (const m of tps) for (const [k, v] of m) topD.set(k, (topD.get(k) || 0) + v / tps.length);
+    return [...new Set([...mineD.keys(), ...topD.keys()])].map((d) => ({ c, d: d || null, room: (topD.get(d) || 0) - (mineD.get(d) || 0) })).sort((a, b) => b.room - a.room); });
+  const picks = [], seen = new Set();
+  for (let i = 0; picks.length < 4 && i < 6; i++) for (const list of byCat) { const g = list[i]; if (!g || picks.length >= 4) continue; const dr = drillFor(g.c, g.d, tgtOf(g.c, g.d)); if (!dr) continue;
+    const k = `${dr.kind}|${dr.dist || ""}|${dr.title}`; if (seen.has(k)) continue; seen.add(k); dr.from = "top 10’s rounds"; picks.push({ ...g, drill: dr }); }
+  if (!picks.length) return;
+  const A = picks[0], B = picks[1] || picks[0], C = picks[2] || A, D = picks[3] || B;
+  const weeks = [[A, B], [C, D], [A, C === A ? B : C], [A, B]];
+  const mon = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7)); return d; })();
+  const wkDate = (i) => new Date(mon.getTime() + i * 7 * 864e5).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const usedIn = (p) => weeks.map((w, i) => (w.includes(p) ? i + 1 : null)).filter(Boolean);
+  const canAdd = practiceOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}’s`;
+  const N_CHECK = 8;
+  const goals = Object.fromEntries(ups.map((c) => [c, { stat: `sg${c}`, target: Math.round((cur[c] + wi[c]) * 100) / 100, measure: "round", when: "nextN", n: N_CHECK }]));
+  const items = () => picks.map((p) => { const wk = usedIn(p); const first = picks.find((q) => q.c === p.c) === p;
+    return { drill: { ...p.drill, what: `${p.drill.what}. What-if plan: week${wk.length > 1 ? "s" : ""} ${list(wk.map(String))}, from ${wkDate(0)}` }, goal: first ? { ...goals[p.c] } : null }; });
+  const title = ups.length === 1 ? `${NAME[ups[0]]}: ${sgTxt(cur[ups[0]])} → ${sgTxt(cur[ups[0]] + wi[ups[0]])}` : ups.map((c) => `${NAME[c]} ${sgTxt(wi[c])}`).join(" · ");
+  const dlg = el("dialog", { class: "pm-plan", "aria-label": "Practice plan" });
+  const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+  const back = el("button", { type: "button", class: "pm-plan-x", "aria-label": "Back to Player Stats" }, "‹");
+  back.addEventListener("click", close);
+  const status = el("p", { class: "pm-foot", "aria-live": "polite" });
+  const send = async (list, btns) => { btns.forEach((b) => { b.disabled = true; });
+    try { const { addToPlan } = await import("./practice/plan.js"); const n = await addToPlan(getState(), { items: list, playerKey: S.me.key, playerLabel: S.me.label });
+      list.forEach((y) => PLAN_ADDED.add(`${S.me.key}|${y.drill.kind}|${y.drill.dist || ""}|${y.drill.lie || ""}`));
+      const g = list.filter((y) => y.goal).length;
+      mount(status, [`Saved: ${n} ${n === 1 ? "drill" : "drills"} in ${whose} practice plan${g ? ` and ${g} ${g === 1 ? "goal" : "goals"} in Goals` : ""}. `, el("a", { class: "link", href: isMine(S.me.key) ? "#/practice?tool=PLAN" : `#/practice?tool=PLAN&player=${encodeURIComponent(S.me.key)}` }, "Open Practice →")]);
+      btns.forEach((b) => { b.textContent = "✓ Saved"; }); }
+    catch (err) { console.error(err); btns.forEach((b) => { b.disabled = false; }); mount(status, "Couldn’t save that just now. Try again."); } };
+  const save = el("button", { type: "button", class: "pm-cta", disabled: !canAdd }, "Save plan to Practice");
+  const edit = el("button", { type: "button", class: "pm-ghost", disabled: !canAdd }, "Edit");
+  save.addEventListener("click", () => send(items(), [save, edit]));
+  edit.addEventListener("click", () => planEditor(items(), whose, (edited) => send(edited, [save, edit]), el("p", { class: "muted small" }, "The 4-week plan's drills and goals.")));
+  const sec = (kick, kids, cls = "") => el("section", { class: `pm-plan-sec ${cls}` }, [el("p", { class: "pm-kick" }, kick), ...kids]);
+  mount(dlg, el("div", { class: "pm-plan-in" }, [
+    el("header", { class: "pm-plan-top" }, [back, el("span", {}, "Practice plan"), el("span", { class: "muted pm-plan-who" }, S.me.label || "")]),
+    el("div", { class: "pm-plan-scroll" }, [
+      el("section", { class: "pm-plan-sec pm-plan-hero" }, [el("p", { class: "pm-kick" }, "FROM WHAT IF?"), el("h2", {}, title),
+        el("p", { class: "pm-line" }, [`If it gets there: SG: Total ${sgTxt(nt)}, about `, el("b", { class: "gain" }, `#${nr}`), ` (now #${tr.rank}, ${sgTxt(now)}).`]),
+        el("div", { class: "pm-trio" }, [["4", "weeks"], ["8", "sessions"], ["~60", "min each"]].map(([v, l]) => el("div", {}, [el("div", { class: "num pm-big" }, v), el("div", { class: "pm-foot" }, l)])))]),
+      sec("TARGETS", [el("div", { class: "pm-tg-list" }, [el("div", { class: "pm-tg hd" }, [el("span", {}, ""), el("span", {}, "NOW"), el("span", {}, "TARGET")]),
+        ...ups.map((c) => el("div", { class: "pm-tg" }, [el("span", {}, `${NAME[c]}, SG / round`), el("span", { class: "num muted" }, sgTxt(cur[c])), el("span", { class: "num" }, el("b", {}, sgTxt(cur[c] + wi[c])))])),
+        ...tgD.map(({ sk, def, m, t }) => el("div", { class: "pm-tg" }, [el("span", {}, KEY_NAME[sk] || def.label), el("span", { class: "num muted" }, fmtStat(def, m)), el("span", { class: "num" }, el("b", {}, `about ${fmtStat(def, t)}`))]))])]),
+      sec("THE 4 WEEKS", weeks.map((w, i) => el("div", { class: "pm-wk" }, [
+        el("div", { class: "pm-cat-top" }, [el("b", {}, `Week ${i + 1} · ${WEEKS[i][0]}`), el("span", { class: "pm-foot" }, wkDate(i))]),
+        el("p", { class: "pm-foot pm-wk-n" }, WEEKS[i][1]),
+        ...[...new Set(w)].map((p) => el("div", { class: "pm-ss" }, [el("span", {}, [el("b", {}, p.drill.title), el("span", { class: "muted" }, ` · ${p.drill.reps} ${p.c === "PUTT" ? "putts" : "balls"} × 3 sets`)]), el("span", { class: "pm-tag" }, goalText(p.drill))]))]))),
+      sec("CHECK-IN", [el("p", { class: "pm-line" }, ["Saving also adds ", el("b", {}, ups.length === 1 ? "a goal" : `${ups.length} goals`), ` to Goals: ${list(ups.map((c) => `${LOW[c]} ${sgTxt(cur[c] + wi[c])} per round`))} over the next ${N_CHECK} rounds. Goals tracks it from the rounds as they come in.`]),
+        el("p", { class: "pm-foot" }, "Drills come from the distances where the top 10 gain the most over this player. Goals per set come from the top 10’s own stats there when the data has them; otherwise set a first score and beat it.")]),
+    ]),
+    el("footer", { class: "pm-plan-foot" }, [canAdd ? null : el("p", { class: "pm-foot" }, "Only the player or their coach can save this plan."), status, el("div", { class: "pm-plan-btns" }, [edit, save])]),
+  ]));
+  document.body.append(dlg);
+  try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
 }
