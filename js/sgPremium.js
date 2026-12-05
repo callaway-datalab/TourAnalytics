@@ -86,7 +86,7 @@ export function keyStats(S, f) {
     if (x.def.higher != null && others.length >= 10) rank = others.filter((y) => (x.def.higher === false ? y < v - 1e-12 : y > v + 1e-12)).length + 1;
     const pb = pctBetter(rank, of), name = x.dist ? x.dist : b.cat === "ROUND" ? KEY_NAME[x.key] || x.def.label : x.def.label;
     return el("div", { class: `pm-ks${x.dist ? " sub" : ""}` }, [el("span", { class: "pm-ks-name" }, name), el("span", { class: "pm-ks-v num" }, fmtStat(x.def, v)),
-      pb != null && S.showRanks ? el("div", { class: "pm-pbar", role: "img", "aria-label": `Better than ${pb}% of players` }, el("span", { style: `width:${Math.max(2, pb)}%` })) : el("span", { class: "pm-pbar none" }),
+      pb != null && S.showRanks ? el("div", { class: "pm-pbar", role: "img", "aria-label": `Better than ${pb}% of players` }, el("span", { style: `width:${Math.max(2, pb)}%;--pb:${Math.max(2, pb)}` })) : el("span", { class: "pm-pbar none" }),
       el("span", { class: "pm-ks-r num muted" }, rank && S.showRanks ? S.ordinal(rank) : "")]); };
   const secs = blocks.map((b) => { const out = [];
     for (let i = 0; i < b.rows.length; i++) { const x = b.rows[i]; if (x.dist) continue;
@@ -457,8 +457,18 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
   const rankChip = q(".rank-chip"), formChip = chips.find((b) => /^Form:/.test(b.textContent)), chart = q(".hero-chart"), foot = q(".hero-foot"), ins = q(".hero-insights");
   const st = S.st, open = () => { st.panelOpen = true; S.draw(); };
   /* (update 1165) no name block (the top bar names the player); the season and the category are drop-downs; Filters opens the rest */
-  const sel = (label, cls, options, cur, onPick) => { const box = el("select", { "aria-label": label }, options.map(([v, l]) => el("option", { value: v, selected: v === cur }, l)));
-    box.addEventListener("change", () => onPick(box.value)); return el("label", { class: `pm-pill pm-sel ${cls}` }, [box, el("span", { class: "pm-caret", "aria-hidden": "true" }, "\u25be")]); };
+  /* (update 1166) the drop-downs are our own pill menus, not the phone's picker */
+  const sel = (label, cls, options, cur, onPick) => { const curL = (options.find(([v]) => v === cur) || options[0] || ["", ""])[1];
+    const b = el("button", { type: "button", class: `pm-pill pm-sel ${cls}`, "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": `${label}: ${curL}` }, [el("span", { class: "pm-sel-t" }, curL), el("span", { class: "pm-caret", "aria-hidden": "true" }, "\u25be")]);
+    let menu = null; const away = (e) => { if (menu && !menu.contains(e.target) && !b.contains(e.target)) shut(); }, esc = (e) => { if (e.key === "Escape") shut(); }, onScroll = (e) => { if (menu && !menu.contains(e.target)) shut(); };
+    const shut = () => { menu?.remove(); menu = null; b.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); removeEventListener("keydown", esc, true); removeEventListener("scroll", onScroll, true); };
+    b.addEventListener("click", () => { if (menu) { shut(); return; }
+      menu = el("div", { class: "pm-menu", role: "listbox", "aria-label": label }, options.map(([v, l]) => { const o = el("button", { type: "button", role: "option", class: `pm-opt${v === cur ? " on" : ""}`, "aria-selected": String(v === cur) }, l);
+        o.addEventListener("click", () => { shut(); if (v !== cur) onPick(v); }); return o; }));
+      const r = b.getBoundingClientRect(); menu.style.top = `${Math.round(r.bottom + 6)}px`; menu.style.left = `${Math.max(8, Math.min(Math.round(r.left), innerWidth - 228))}px`; menu.style.maxHeight = `${Math.max(160, Math.round(innerHeight - r.bottom - 24))}px`;
+      document.body.append(menu); b.setAttribute("aria-expanded", "true"); menu.querySelector(".pm-opt.on")?.scrollIntoView({ block: "nearest" });
+      addEventListener("pointerdown", away, true); addEventListener("keydown", esc, true); addEventListener("scroll", onScroll, true); });
+    return b; };
   const yrsAll = [...new Set([...(opt?.year || []), ...st.year].map(String))].sort().reverse(), yCur = [...st.year].map(String).sort().join("+");
   const yOpts = [...yrsAll.map((y) => [y, y]), ...(st.year.length > 1 ? [[yCur, [...st.year].sort().join(" + ")]] : []), ["", "All years"]];
   const yearSel = sel("Season", "on", yOpts, yCur, (v) => { st.year = v ? v.split("+") : []; st.yearKept = []; S.draw(); });
