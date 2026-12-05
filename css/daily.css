@@ -3210,3 +3210,9 @@ html[data-theme] .td.bc .ts-sub .ts-info { flex: none; vertical-align: 0; width:
 html[data-theme] .td.bc .bc-hero { padding-top: 10px; }
 html[data-theme] .td.bc .bc-hero .bc-name { margin: 0 0 6px; line-height: 0.95; }
 @media (max-width: 760px) { html[data-theme] .td.bc .ts-sub { margin-bottom: 12px; } }
+
+/* (update 1131) no gaps between the cards beside the hero (At a glance) or the distance cards (Top Skills, Needs Work); a hairline between them */
+html[data-theme] .td.bc .td-side { gap: 0 !important; }
+html[data-theme] .td.bc .td-side > .td-brief + .td-brief { border-top: 1px solid var(--td-rule2); }
+html[data-theme] .td.bc [data-sec="spot"] .td-cols, html[data-theme] .td.bc [data-sec="focus"] .td-cols { gap: 0 !important; }
+html[data-theme] .td.bc [data-sec="spot"] .td-rng + .td-rng, html[data-theme] .td.bc [data-sec="focus"] .td-rng + .td-rng { border-top: 1px solid var(--td-rule2); }
