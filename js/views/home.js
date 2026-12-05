@@ -1211,7 +1211,11 @@ export async function render(main, { previewClient } = {}) {
   function typesCard() { try {
     const SY = seasonYr(), R = ranksFor(SY).by, list = R["TOTAL$"] || [];
     const pc = (c, k) => { const r = R[c]?.get(k), n = R[`${c}#`]; return r && n > 1 ? Math.round((100 * (n - r)) / (n - 1)) : null; };
-    const ps = list.map(([k, v]) => { const P = Object.fromEntries(cats.map((c) => [c, pc(c, k)])); return cats.every((c) => P[c] != null) ? { k, v, P, t: PT.typeOf(P) } : null; }).filter(Boolean);
+    /* (update 1138) who's in: the Rankings rule (Stats › Rankings' default Min. rounds): strokes-gained rounds this season, at
+       least 33% of the most anyone has, rounded down to a 5 (under 15 most: 33% of it, at least 1) */
+    const nR = new Map(seasonField().all.map((p) => [p.k, p.rs.length])), most = Math.max(0, ...nR.values());
+    const minR = most >= 15 ? Math.max(1, Math.floor((most * 0.33) / 5) * 5) : Math.max(1, Math.floor(most * 0.33));
+    const ps = list.filter(([k]) => (nR.get(k) || 0) >= minR).map(([k, v]) => { const P = Object.fromEntries(cats.map((c) => [c, pc(c, k)])); return cats.every((c) => P[c] != null) ? { k, v, P, t: PT.typeOf(P) } : null; }).filter(Boolean);
     if (ps.length < 10) return null;
     const tot = ps.length, by = new Map(PT.TYPES.map((t) => [t.id, ps.filter((p) => p.t === t.id)]));
     const mini = (P, R0, on = false) => { const s0 = el("span", { class: "pt-mini" }); s0.innerHTML = PT.shapeSVG(P, { R: R0, on }); return s0; };
@@ -1223,14 +1227,14 @@ export async function render(main, { previewClient } = {}) {
         el("div", { class: "pt-pophead" }, [mini(t.s, 26), el("p", {}, `${t.rule}. ${share(xs.length)}.`)]),
         el("div", { class: "pt-cols" }, [el("span", {}, "#"), el("span", {}, ""), el("span", {}, "Player · tour percentiles"), el("span", {}, "SG per round")]),
         el("div", { class: "pt-list" }, rows),
-        el("p", { class: "pt-note" }, `${SY}, best strokes gained per round first. Tee, App, Arg, Putt: each part of the game's tour percentile (100: the best). Tap a player for their Home.`)])], "Player types"); };
+        el("p", { class: "pt-note" }, `${SY}, players with ${minR}+ rounds (as in Rankings), best strokes gained per round first. Tee, App, Arg, Putt: each part of the game's tour percentile (100: the best). Tap a player for their Home.`)])], "Player types"); };
     const CSH = { OTT: "Tee", APP: "App", ARG: "Arg", PUTT: "Putt" };
     const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${n} players. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n))]);
       b.addEventListener("click", () => open(t)); return b; };
     return el("section", { class: "pt-card", "aria-label": "Player types" }, [
       el("p", { class: "pt-kick" }, `Player types · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "the tour"} · ${SY} · ${tot} players`), /* (update 1136: no split bar) */
       el("div", { class: "pt-grid" }, PT.TYPES.map(tile)),
-      el("p", { class: "pt-note" }, "By shape only: how each player's parts of the game compare with each other, not how good they are. Tap a type for its players.")]);
+      el("p", { class: "pt-note" }, `By shape only: how each player's parts of the game compare with each other, not how good they are. Players with ${minR}+ rounds this season, as in Rankings. Tap a type for its players.`)]);
   } catch (e) { console.warn("player types", e); return null; } }
   // the diamond: the player's strokes gained per round in each part of the game this season (solid) against the season's top
   // 10 in SG: Total (dashed). The middle ring is the tour average (0); outward is better. Green: level with or ahead of the top
