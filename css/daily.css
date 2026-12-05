@@ -3568,3 +3568,8 @@ html[data-theme] .td.bc .td-ov { margin: 0 !important; }
 /* (update 1152) the hole chart on Home: each hole taps to its own pop-up */
 .td-agp .agp-row[role="button"] { cursor: pointer; } .td-agp .agp-row[role="button"]:hover { background: color-mix(in srgb, var(--td-gold, #e3b866) 8%, transparent); }
 .agp-hole > p { margin: 0 0 12px; line-height: 1.45; }
+
+/* (update 1153) the line under the square chart ("Tap the chart…") clear of the chart, which reaches 5% below its box since 1149 */
+@media (min-width: 761px) {
+  html[data-theme] .td.bc .bc-has-shape .ts-tap { margin-top: 34px; } html[data-theme] .td.bc .bc-has-shape .ts-leg ~ .ts-tap { margin-top: 6px; }
+}
