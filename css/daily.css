@@ -3016,3 +3016,84 @@ html[data-theme] .hero-board .hb-row { padding: 4px 8px; border-radius: 8px; }
   /* the folded Filters bar: no empty strip under its line */
   .fp-head:not(:has(> :nth-child(2))) { padding-bottom: 0; }
 }
+
+/* (update 1119) the Event Feed's header on a phone: a smaller title, a compact Refresh button and Live tag, side by side */
+@media (max-width: 640px) {
+  html[data-theme] .lv-head { flex-wrap: wrap; align-items: center; row-gap: 8px; }
+  html[data-theme] .lv-head h1 { font-size: 1.55rem !important; line-height: 1.05; }
+  html[data-theme] .lv-head-r { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  html[data-theme] .lv-head .lv-refresh { min-height: 0; padding: 5px 9px; font-size: 0.68rem; letter-spacing: 0.06em; }
+  html[data-theme] .lv-head .lv-status { padding: 4px 9px; font-size: 0.7rem; }
+}
+
+/* (update 1119) Home's top line: the date and this week's tournament with no yellow band, tighter above and below. The
+   tournament in white, glowing red while a round is being played, blue once the day's round is complete, green when it's over */
+.td.bc .td-date { background: none !important; color: var(--td-ink) !important; padding: 2px 0 !important; border: 0 !important; flex-direction: column; align-items: flex-start !important; justify-content: flex-start; gap: 2px !important; margin: 0 0 6px !important; }
+.td.bc .td-date > span:first-child { background: none !important; color: var(--td-gold) !important; padding: 0 !important; font-size: 0.72rem; letter-spacing: 0.14em; }
+.td.bc .td-date a.td-live, .td.bc .td-date a.td-live:hover { color: var(--td-ink) !important; font-size: 0.86rem; letter-spacing: 0.08em; animation: none; text-shadow: none; }
+.td.bc .td-date a.td-live[data-phase="live"] { animation: td-glow 2.4s ease-in-out infinite; }
+.td.bc .td-date a.td-live[data-phase="done"] { animation: td-glow-b 2.4s ease-in-out infinite; }
+.td.bc .td-date a.td-live[data-phase="over"] { animation: td-glow-g 2.4s ease-in-out infinite; }
+.td.bc .td-date a.td-live[data-phase]::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+.td.bc .td-date a.td-live[data-phase="live"]::before { background: #ff453a; animation: td-pulse 1.6s ease-out infinite; }
+.td.bc .td-date a.td-live[data-phase="done"]::before { background: #4ea3ff; }
+.td.bc .td-date a.td-live[data-phase="over"]::before { background: #30d158; }
+.td.bc .td-date a.td-live[data-phase="next"]::before, .td.bc .td-date a.td-live[data-phase=""]::before { display: none; }
+@keyframes td-glow-b { 0%, 100% { text-shadow: 0 0 0 rgba(78, 163, 255, 0); } 50% { text-shadow: 0 0 10px rgba(78, 163, 255, 0.7); } }
+@keyframes td-glow-g { 0%, 100% { text-shadow: 0 0 0 rgba(48, 209, 88, 0); } 50% { text-shadow: 0 0 10px rgba(48, 209, 88, 0.65); } }
+@media (prefers-reduced-motion: reduce) { .td.bc .td-date a.td-live[data-phase] { animation: none; } }
+
+/* (update 1119) Skill Shape: a rank opens that skill's whole ranking, a short scrolling list (the player lit) */
+.ts-popbox .ts-rk-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.ts-rank-list { max-height: min(60vh, 30rem); overflow-y: auto; overscroll-behavior: contain; padding: 0 0.8rem 0 0; scrollbar-width: thin; }
+.ts-rank-row { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 8px; border-bottom: 1px solid var(--td-rule); font-family: var(--td-sans, inherit); }
+.ts-rank-row .ts-rank-n { color: var(--td-gold); font-weight: 800; }
+.ts-rank-row .ts-rank-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.ts-rank-row strong { font-variant-numeric: tabular-nums; }
+.ts-rank-row strong.up { color: var(--good); } .ts-rank-row strong.down { color: var(--bad); }
+.ts-rank-row.is-me { background: rgba(227, 184, 102, 0.16); border-radius: 8px; }
+html[data-theme="light"] .ts-rank-row.is-me { background: rgba(128, 94, 42, 0.14); }
+
+/* (update 1119) no coloured block in front of section headers: Home, Player Stats, Rankings, Comparisons, Course Prep and the rest */
+.td-sec .td-sh h2::before, .td.bc .td-sec .td-sh h2::before,
+html[data-theme] .panel > h3::before, html[data-theme] .sg-box > h3::before,
+html[data-theme] main .panel > h3::before, html[data-theme] main .sg-box > h3::before,
+html[data-theme] main .panel > h2::before, html[data-theme] main .chart-panel > h2::before, html[data-theme] main .sg-card > h2::before,
+html[data-theme] main .bs-title > .ms-label::before, html[data-theme] main .cmp-sec-head h2::before { content: none !important; display: none !important; }
+
+/* (update 1119) "Trending up" in green, as "Slipping" is in red */
+.td-kick.up { color: var(--td-up, #30d158); }
+.td.bc .td-kick.up { background: var(--td-up, #30d158); color: var(--td-on, #0b0b0c); }
+
+/* (update 1119) Aggressiveness: the Difference column holds its bar, from a centre line; the number at the bar's end */
+.td-agg-t2 .td-agg-dh { width: 52%; text-align: center !important; }
+.td-agg-t2 .td-agg-dc { width: 52%; padding-left: 0 !important; padding-right: 0 !important; }
+.td-agg-db { position: relative; height: 18px; }
+.td-agg-db .z { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--td-rule2); }
+.td-agg-db .b { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; }
+.td-agg-db .b.pos { background: var(--td-up); border-radius: 0 3px 3px 0; } .td-agg-db .b.neg { background: var(--td-down); border-radius: 3px 0 0 3px; }
+.td-agg-db .l { position: absolute; top: 50%; transform: translateY(-50%); font: 700 0.72rem var(--td-sans); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--td-soft); }
+.td-agg-db .l.up { color: var(--td-up); } .td-agg-db .l.down { color: var(--td-down); }
+/* (update 1119) the stats pop-ups (Form, rankings, events) sat under the bottom menu (200 against 900), so their last
+   rows were hidden behind it: now above it, like the other pop-ups */
+html[data-theme] .gx-pop-overlay { z-index: 1000; }
+@media (max-width: 640px) {
+  html[data-theme] .gx-pop-overlay > .gx-pop > .wl-pop-body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
+}
+/* (update 1119) Results: the by-distance pop-up fits a phone (the first column wraps, short headings) */
+@media (max-width: 600px) {
+  html[data-theme] .tr-pop .tr-dist-ph { width: 100%; font-size: 0.74rem; }
+  html[data-theme] .tr-pop .tr-dist-ph th, html[data-theme] .tr-pop .tr-dist-ph td { padding: 5px 4px; }
+  html[data-theme] .tr-pop .tr-dist-ph th { white-space: normal; line-height: 1.15; vertical-align: bottom; }
+  html[data-theme] .tr-pop .tr-dist-ph td:first-child { white-space: normal; }
+  html[data-theme] .tr-pop-calls { font-size: 0.8rem; }
+}
+/* (update 1119) the Difference bars grow from the column's edges (positives from the left, negatives from the right): a little room each side */
+html[data-theme] .td-agg-t2 .td-agg-dc { padding-left: 6px !important; padding-right: 6px !important; }
+html[data-theme] .td-agg-db .z { display: none; }
+/* (update 1119) My bag: the player's bag's columns (Club, Brand / model, Seasons, Rounds, SG per round); your own rounds,
+   strokes gained, Edit and Remove are in each club's pop-up */
+html[data-theme] .club-table.witb-mine :is(td, th):is(.c-rounds, .c-sg, .actions) { display: none !important; }
+.witb-mine tr.witb-virt td { color: color-mix(in srgb, currentColor 78%, transparent); }
+.witb-mine tr.witb-virt td .c-club strong, .witb-mine tr.witb-virt strong { font-weight: 600; }
+.witb-pop-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }

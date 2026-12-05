@@ -165,7 +165,7 @@ const sectionsFor = (kind) => {
   ];
   return [
     { id: "data", label: "Stats", icon: "data", items: dataItems }, // (update 827: was Analyze)
-    { id: "follow", label: "Leaderboards", icon: "rank", items: followItems }, // (update 827: was Follow)
+    { id: "follow", label: "Results", icon: "rank", items: followItems }, /* (update 1119: was Leaderboards) */ // (update 827: was Follow)
     { id: "plan", label: "Play", icon: "flag", items: planItems },
   ];
 };

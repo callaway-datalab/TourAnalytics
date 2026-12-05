@@ -558,7 +558,9 @@ export function bestWorstBox(S, mine) {
   const cls = (v) => (v > 0.005 ? "pos" : v < -0.005 ? "neg" : "");
   const cell = (v, strong) => el("td", { class: `num ${cls(v)}${strong ? " strong" : ""}` }, fmtSG(v));
   // (update 765) a tournament opens in Tournament Results
-  const open = (r) => { S.st.view2 = "results"; S.st.resKey = r.last || r.key; S.st.resRound = null; S.st.resHole = null; S.draw(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  /* (update 1119) a real move to Results (Historical), so the header and the bottom menu light Results; the tournament goes with it */
+  const open = (r) => { try { sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st: { resKey: r.last || r.key, resRound: null, resHole: null } })); location.hash = "#/historical"; window.scrollTo({ top: 0 }); return; } catch { /* */ }
+    S.st.view2 = "results"; S.st.resKey = r.last || r.key; S.st.resRound = null; S.st.resHole = null; S.draw(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   // (update 825) sorted by any column (a tap on its heading; again to flip); the number before each name stays its rank by total
   rows.forEach((r, i) => { r.rank = i + 1; r.fin = officialBest(S, r); });
   const finN = (f) => (!f ? 9999 : f === "Won" ? 1 : f === "Missed cut" || f === "MC" ? 900 : /\d/.test(f) ? Number(/\d+/.exec(f)[0]) : 950); // ("T5" is 5; "Withdrew", "DQ" after a missed cut)

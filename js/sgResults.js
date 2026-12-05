@@ -492,11 +492,12 @@ export function resultsView(S, rounds, field) {
           .sort((a, b) => CATS.findIndex(([x]) => x === a.cat) - CATS.findIndex(([x]) => x === b.cat) || (parseFloat(a.bd) || 0) - (parseFloat(b.bd) || 0)); }
       const close = () => wrap.remove(), xb = el("button", { type: "button", class: "tr-pop-x", "aria-label": "Close" }, "×"); xb.addEventListener("click", close);
       const back = el("div", { class: "tr-pop-back" }); back.addEventListener("click", close);
+      const phD = matchMedia("(max-width: 600px)").matches; /* (update 1119) a phone: short headings so the rank fits */
       const top3 = [...rows].filter((o) => o.r).sort((a, b) => a.r.r / a.r.n - b.r.r / b.r.n)[0];
       const body = !rows.length ? [el("p", { class: "muted" }, P ? "No distances on these shots." : "Distance ranks need the course's shots (Strategy Maps).")] : [
         top3 ? el("p", { class: "tr-pop-calls" }, [el("strong", { class: "pos" }, `Best: ${CATN[top3.cat]} ${top3.bd}`), ` · ${ord(top3.r.r)} of ${top3.r.n} in the field (${fmtSG(top3.per)} a shot)`]) : null,
-        el("div", { class: "tr-pop-scroll" }, el("table", { class: "tr-shots" }, [el("thead", {}, el("tr", {}, [c ? "Distance" : "Part · distance", "Shots", "SG a shot", "SG per round", "Rank in the field"].map((x, i) => el("th", { class: i ? "num" : null }, x)))),
-          el("tbody", {}, rows.map((o) => el("tr", {}, [el("td", {}, c ? o.bd : `${CATN[o.cat]} · ${o.bd}`), el("td", { class: "num" }, String(o.n)), el("td", { class: `num ${cls(o.per)}` }, fmtSG(o.per)), el("td", { class: `num ${cls(o.rd)}` }, fmtSG(o.rd)), el("td", { class: `num ${o.r && o.r.r <= 10 ? "pos" : ""}` }, o.r ? `${ord(o.r.r)} of ${o.r.n}` : "—")])))]))];
+        el("div", { class: "tr-pop-scroll" }, el("table", { class: `tr-shots${phD ? " tr-dist-ph" : ""}` }, [el("thead", {}, el("tr", {}, (phD ? [c ? "Distance" : "Part · distance", "Shots", "SG a shot", "SG a round", "Rank"] : [c ? "Distance" : "Part · distance", "Shots", "SG a shot", "SG per round", "Rank in the field"]).map((x, i) => el("th", { class: i ? "num" : null }, x)))),
+          el("tbody", {}, rows.map((o) => el("tr", {}, [el("td", {}, c ? o.bd : `${CATN[o.cat]} · ${o.bd}`), el("td", { class: "num" }, String(o.n)), el("td", { class: `num ${cls(o.per)}` }, fmtSG(o.per)), el("td", { class: `num ${cls(o.rd)}` }, fmtSG(o.rd)), el("td", { class: `num ${o.r && o.r.r <= 10 ? "pos" : ""}` }, o.r ? (phD ? `${ord(o.r.r)}/${o.r.n}` : `${ord(o.r.r)} of ${o.r.n}`) : "—")])))]))];
       const box = el("section", { class: "tr-pop", role: "dialog", "aria-modal": "true" }, [xb, el("p", { class: "fx-eyebrow" }, `${ev.event} · ${ev.year}`), el("h3", {}, `${c ? CATN[c] : "Every part of the game"} by distance`), ...body].filter(Boolean));
       const wrap = el("div", { class: "tr-popwrap" }, [back, box]); document.body.appendChild(wrap); xb.focus();
     }

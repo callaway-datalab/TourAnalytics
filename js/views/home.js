@@ -280,13 +280,21 @@ export async function render(main, { previewClient } = {}) {
   // ---- this week's tournament ----
   const nextP = import("../liveData.js").then((m) => m.liveFile("current.json")).then(async (cur) => {
     const ts = (cur?.tours || []).filter((x) => x.name), day = (d) => Date.parse(`${String(d || "").slice(0, 10)}T12:00:00`) || 0, now = Date.now();
-    const live = ts.find((x) => x.status === "live"), on = live || ts.filter((x) => x.status !== "final" && day(x.start) >= now - 864e5).sort((a, b) => day(a.start) - day(b.start))[0];
-    if (!on) return; await heatP;
+    const live = ts.find((x) => x.status === "live");
+    /* (update 1119) a tournament that ended in the last 2 days stays up (glowing green) until the next one starts */
+    const over = live ? null : ts.filter((x) => x.status === "final" && day(x.end || x.start) >= now - 2 * 864e5).sort((a, b) => day(b.end) - day(a.end))[0] || null;
+    const on = live || over || ts.filter((x) => x.status !== "final" && day(x.start) >= now - 864e5).sort((a, b) => day(a.start) - day(b.start))[0];
+    if (!on) return;
+    /* (update 1119) live: someone on the course ("thru N" in the latest round) is a round in play (red), nobody is a round complete (blue) */
+    let phase = live ? "live" : over ? "over" : "next";
+    if (live && live.path) { try { const { liveFile } = await import("../liveData.js"); const b = await liveFile(live.path); const L = b?.rounds?.[String(b?.latest_round)] || b?.rounds?.[b?.latest_round];
+      if (b && !(L?.rows || []).some((r) => r.thru != null && r.thru !== "")) phase = "done"; } catch { /* keep "live" */ } }
+    await heatP;
     const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const c = heat?.find((h) => (h.events || []).some((e) => norm(e.name) === norm(on.name)) || (on.course && norm(h.name) === norm(on.course)));
-    next = { name: on.name, heat: c?.id || null, live: !!live, start: on.start };
+    next = { name: on.name, heat: c?.id || null, live: !!live, start: on.start, phase };
     // (update 919) Course Strategy defaults to this week's tournament (a pick from Change event lasts only for the week it was made)
-    if (c) { let keep = false; try { const v = JSON.parse(localStorage.getItem("ta.homeEvent") || "null"); keep = !!v?.name && v.week === on.name; if (!keep) localStorage.removeItem("ta.homeEvent"); } catch { /* */ }
+    if (c && phase !== "over") { /* (update 1119: a finished one isn't Course Strategy's week) */ let keep = false; try { const v = JSON.parse(localStorage.getItem("ta.homeEvent") || "null"); keep = !!v?.name && v.week === on.name; if (!keep) localStorage.removeItem("ta.homeEvent"); } catch { /* */ }
       if (!keep) UPCOMING = { ...mkUP(on.name, c.name), start: on.start, live: !!live }; }
   }).catch(() => {});
 
@@ -538,7 +546,7 @@ export async function render(main, { previewClient } = {}) {
   }
   const more = () => null; /* (update 1108) no link line under a block: the page it goes to is in the pop-up a tap opens */
   const whoTag = (h) => (staff && h.k && !solo() ? el("div", { class: "td-who" }, nameOf(h.k)) : null); /* (update 1108: no name when only one player is shown) */
-  const kicker = (h, d, withWho) => (!d.kick && !(withWho && staff && h.k) ? null : el("div", { class: `td-kick${d.nc === "down" && /Slipping|Rough/.test(d.kick) ? " down" : ""}` }, `${d.kick}${withWho && staff && h.k ? ` · ${nameOf(h.k)}` : ""}`.replace(/^ · /, "")));
+  const kicker = (h, d, withWho) => (!d.kick && !(withWho && staff && h.k) ? null : el("div", { class: `td-kick${d.nc === "down" && /Slipping|Rough/.test(d.kick) ? " down" : /^Trending up/.test(d.kick || "") ? " up" : ""}` } /* (update 1119: Trending up in green) */, `${d.kick}${withWho && staff && h.k ? ` · ${nameOf(h.k)}` : ""}`.replace(/^ · /, "")));
   function leadStory(h) {
     const cat = catOf(h), d = dress(h), c = h.k ? ctxOf(h.k, cat) : null, lbl = catLbl(cat);
     const body = [d.deck && !h.chartOnly ? deckEl(d.deck) : null];
@@ -635,12 +643,16 @@ export async function render(main, { previewClient } = {}) {
     // (update 866) each hole's aggressiveness index (birdie-or-better % less bogey-or-worse %); (update 867) the field's, a card of its own
     if (x.agg?.rows?.length) { const G = x.agg, mxA = Math.max(0.2, ...G.rows.map((o) => Math.abs(o.f))), pcA = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.round(Math.abs(v) * 100)}`, pc0 = (v) => `${Math.round(v * 100)}%`;
       // (update 868) each hole: its index as a bar (birdie or better % minus bogey or worse %), the two percentages, and a ⚠ on the blow-up holes
-      const barA = (v) => { const w = Math.min(50, (Math.abs(v) / mxA) * 50); return el("div", { class: "td-sk-bar top" }, el("i", { class: v >= 0 ? "pos" : "neg" /* (update 887) */, style: `width:${w.toFixed(1)}%;${v >= 0 ? "left:50%" : `left:${(50 - w).toFixed(1)}%`}` })); };
+      const mxP = Math.max(0.01, ...G.rows.map((o) => o.f)), mxN = Math.max(0.01, ...G.rows.map((o) => -o.f));
+      const diffBar = (v) => { const f = v >= 0 ? v / mxP : -v / mxN, cl = v >= 0.005 ? "up" : v <= -0.005 ? "down" : "", len = `calc((100% - 2.9rem) * ${Math.min(1, f).toFixed(3)})`; /* (update 1119) a positive grows from the column's left edge, a negative from its right edge */
+        return el("div", { class: "td-agg-db" }, [el("i", { class: `b ${v >= 0 ? "pos" : "neg"}`, style: `${v >= 0 ? "left" : "right"}:0;width:${len}` }), el("span", { class: `l ${cl}`, style: `${v >= 0 ? "left" : "right"}:calc(${len} + 4px)` }, pcA(v))]); };
       // (update 869) a table, so the headings sit over their columns; "Difference"; no legend but the blow-up note
       return el("div", { class: "td-chart td-agg" }, [el("div", { class: "td-kick mute" }, "Aggressiveness by hole · birdie or better % minus bogey or worse % · the field"),
-        el("table", { class: "td-agg-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Hole"), el("th", { class: "bar" }, ""), el("th", { class: "num" }, "Difference"), el("th", { class: "num" }, "Birdie+"), el("th", { class: "num" }, "Bogey+")])),
+        /* (update 1119) the bar in the Difference column itself: from the middle, a plus to the right and a minus to the left, each side
+           scaled to its own biggest (that one reaching the edge, leaving room for its number at the end) */
+        el("table", { class: "td-agg-t td-agg-t2" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Hole"), el("th", { class: "td-agg-dh" }, "Difference"), el("th", { class: "num" }, "Birdie+"), el("th", { class: "num" }, "Bogey+")])),
           el("tbody", {}, G.rows.map((o) => el("tr", { class: o.blow ? "blow" : null, title: o.blow ? `Blow-up hole: ${pc0(o.d2)} double bogey or worse` : null }, [el("td", { class: "td-agg-h" }, [`No. ${o.h} \u00b7 P${o.par}`, o.blow ? el("b", { class: "td-agg-warn" }, " \u26a0") : null]),
-            el("td", { class: "bar" }, barA(o.f)), el("td", { class: `num td-agg-v ${o.f >= 0.005 ? "up" : o.f <= -0.005 ? "down" : ""}` }, pcA(o.f)), el("td", { class: "num td-agg-p" }, pc0(o.b)), el("td", { class: "num td-agg-p" }, [pc0(o.g), o.blow ? el("small", {}, ` \u00b7 ${pc0(o.d2)} dbl+`) : null])])))]),
+            el("td", { class: "td-agg-dc" }, diffBar(o.f)), el("td", { class: "num td-agg-p" }, pc0(o.b)), el("td", { class: "num td-agg-p" }, [pc0(o.g), o.blow ? el("small", {}, ` \u00b7 ${pc0(o.d2)} dbl+`) : null])])))]),
         G.rows.some((o) => o.blow) ? el("p", { class: "td-agg-lg" }, "\u26a0 Blow-up hole: 6% or more double bogey or worse") : null]); }
     // (update 797) a skill at the course: the player against the top 10 in each part of the game (strokes gained per round)
     if (x.skill?.bands?.length) { const sk = x.skill, lbl0 = (b0) => String(b0).replace(/^\w+\|/, "").replace(/ tee shots$/, ""), f3 = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(sk.perRound ? 2 : 3);
@@ -1150,7 +1162,7 @@ export async function render(main, { previewClient } = {}) {
     const ps = field.map((p) => ({ k: p.key, rs: rawOf(p).filter((r) => yrOf(r) === year) })).filter((p) => p.rs.length); // (update 729: only the players on the tour picked)
     const most = Math.max(0, ...ps.map((p) => p.rs.length)), minR = Math.max(1, Math.floor((most * 0.33) / 5) * 5);
     const ok = ps.filter((p) => p.rs.length >= minR), by = {};
-    for (const c of ["TOTAL", ...cats]) { const v = ok.map((p) => [p.k, avgOf(p.rs, c === "TOTAL" ? tot : (r) => inCat(r, c))]).sort((a, b) => b[1] - a[1]), q = (x) => Math.round(x * 100) / 100; let rk = 0; by[c] = new Map(v.map(([k, x], i) => { if (!i || q(x) !== q(v[i - 1][1])) rk = i + 1; return [k, rk]; })); by[`${c}#`] = v.length; } // (update 849: ties share the place)
+    for (const c of ["TOTAL", ...cats]) { const v = ok.map((p) => [p.k, avgOf(p.rs, c === "TOTAL" ? tot : (r) => inCat(r, c))]).sort((a, b) => b[1] - a[1]), q = (x) => Math.round(x * 100) / 100; let rk = 0; by[c] = new Map(v.map(([k, x], i) => { if (!i || q(x) !== q(v[i - 1][1])) rk = i + 1; return [k, rk]; })); by[`${c}#`] = v.length; by[`${c}$`] = v; } /* (update 1119: $: the ranked list, for the rank pop-up) */ // (update 849: ties share the place)
     rankMemo = { year, tour: tourPick, by }; return rankMemo; };
   // (update 734) the best round on the tour picked in a season (every player's), to say when a player's best is everyone's
   const tbMemo = new Map();
@@ -1238,28 +1250,36 @@ export async function render(main, { previewClient } = {}) {
     const { popup } = await import("./insightPages.js");
     const RK = ranksFor(SY).by, who = isMe(k) ? "You" : sur(k);
     const sgc = (v) => (v == null || !Number.isFinite(v) ? el("td", { class: "v" }, "—") : el("td", { class: "v", "data-v": String(v) }, sg2(v)));
-    const rkc = (r, n) => el("td", { class: "r", ...(r ? { "data-r": String(r / (n || 1)) } : {}) }, r ? [String(r), el("small", { class: "ts-of" }, ` of ${n}`)] : "—");
+    /* (update 1119) a rank opens that skill's whole ranking (scrolled to the player) */
+    const rankList = (title, rows, fmt) => { const ql = (x) => Math.round(x * 100) / 100; let rk = 0;
+      const list = el("div", { class: "ts-rank-list", tabindex: "0" }, rows.map(([kk, v, n2], i) => { if (!i || ql(v) !== ql(rows[i - 1][1])) rk = i + 1;
+        return el("div", { class: `ts-rank-row${kk === k ? " is-me" : ""}` }, [el("span", { class: "ts-rank-n" }, String(rk)), el("span", { class: "ts-rank-nm" }, nameOf(kk)), el("strong", { class: v > 0.0049 ? "up" : v < -0.0049 ? "down" : "" }, fmt(v, n2))]); }));
+      popup(title, [el("div", { class: "td bc ts-popbox" }, list)], "Rankings");
+      setTimeout(() => { const me = list.querySelector(".is-me"); if (me) list.scrollTop = Math.max(0, me.offsetTop - list.offsetTop - (list.clientHeight - me.offsetHeight) / 2); }, 60); };
+    const rkc = (r, n, open = null) => { const td = el("td", { class: `r${r && open ? " ts-rk-link" : ""}`, ...(r ? { "data-r": String(r / (n || 1)) } : {}), ...(r && open ? { role: "button", tabindex: "0", title: "See the whole ranking" } : {}) }, r ? [String(r), el("small", { class: "ts-of" }, ` of ${n}`)] : "—");
+      if (r && open) { const go2 = (e) => { e.stopPropagation(); open(); }; td.addEventListener("click", go2); td.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go2(e); } }); }
+      return td; };
+    const catOpen = (c) => () => rankList(`${c === "TOTAL" ? "SG: Total" : CATN[c]} · ${SY}`, RK[`${c}$`] || [], (v) => sg2(v));
     const yr = (r) => yrOf(r) === SY && !r.eventLevel && (!detail || detail.tour === "all" || (r.tour || "") === detail.tour);
     const perD = (rs, c) => { const m = new Map(); for (const r of rs) for (const s of r.shots || []) if (s.cat === c && s.dist) { const a = m.get(s.dist) || m.set(s.dist, [0, 0]).get(s.dist); a[0] += s.sg || 0; a[1] += s.w || 1; } return m; };
     const myDet = detRounds(k).filter((r) => yrOf(r) === SY), topDet = detail ? top.map((p) => (detail.by.get(p.k) || []).filter(yr)).filter((rs) => rs.length) : [];
     const tb = el("tbody", {});
     const totP = avgOf(mine, tot), totT = top.reduce((t, p) => t + p.v, 0) / top.length;
-    tb.append(el("tr", { class: "td-rk-tot" }, [el("td", {}, "SG: Total"), sgc(totP), sgc(totT), sgc(totP - totT), rkc(RK.TOTAL?.get(k), RK["TOTAL#"])]));
+    tb.append(el("tr", { class: "td-rk-tot" }, [el("td", {}, "SG: Total"), sgc(totP), sgc(totT), sgc(totP - totT), rkc(RK.TOTAL?.get(k), RK["TOTAL#"], catOpen("TOTAL"))]));
     cats.forEach((c, i) => {
-      const tr = el("tr", {}, [el("td", {}, CATN[c]), sgc(P[i]), sgc(T[i]), sgc(P[i] - T[i]), rkc(RK[c]?.get(k), RK[`${c}#`])]);
+      const tr = el("tr", {}, [el("td", {}, CATN[c]), sgc(P[i]), sgc(T[i]), sgc(P[i] - T[i]), rkc(RK[c]?.get(k), RK[`${c}#`], catOpen(c))]);
       const mD = myDet.length ? perD(myDet, c) : new Map(), tD = topDet.map((rs) => [perD(rs, c), rs.length]);
       const ds = [...new Set([...mD.keys(), ...tD.flatMap(([m]) => [...m.keys()])])].sort((a, b) => dkey(a) - dkey(b));
       const subs = ds.map((d) => { const a = mD.get(d), pv = a && myDet.length ? a[0] / myDet.length : null;
         const tv = tD.length ? tD.reduce((t, [m, nR]) => t + (m.get(d)?.[0] || 0) / nR, 0) / tD.length : null;
         const dr = distRank(k, `${c}|${d}`);
-        return el("tr", { class: "td-rk-sub", title: a ? `${Math.round(a[1])} shots` : "" }, [el("td", {}, [d, a ? el("small", { class: "ts-shots" }, ` ${Math.round(a[1])} shots`) : null]), sgc(pv), sgc(tv), sgc(pv != null && tv != null ? pv - tv : null), rkc(dr?.r, dr?.n)]); });
+        return el("tr", { class: "td-rk-sub", title: a ? `${Math.round(a[1])} shots` : "" }, [el("td", {}, [d, a ? el("small", { class: "ts-shots" }, ` ${Math.round(a[1])} shots`) : null]), sgc(pv), sgc(tv), sgc(pv != null && tv != null ? pv - tv : null), rkc(dr?.r, dr?.n, dr ? () => rankList(`${rngName(c, d)} · ${SY}`, dr.list, (v, n2) => `${sg2(v)}${n2 ? ` (${Math.round(n2)})` : ""}`) : null)]); });
       if (subs.length) tr.firstChild.prepend(chev());
       tb.append(tr, ...subs); expander(tr, subs); });
     recolor(tb);
-    const note = myDet.length ? (detail ? "Distances: strokes gained per round from each range (every round of the season, so a range with few shots is small). Tour rank among players with 15+ shots there." : "The top 10’s distances need the field’s shot detail, which loads on a computer (not on a phone, to save memory).") : "The distance ranges open once the shot detail has loaded.";
+    /* (update 1119: no note under the table) */
     popup(`${isMe(k) ? "Your" : poss(nameOf(k))} skill shape, ${SY}`, [el("div", { class: "td bc ts-popbox" }, [
-      el("div", { class: "td-tw" }, el("table", { class: "td-box td-rk ts-pop-t" }, [el("thead", {}, el("tr", {}, ["Part of the game", who, "Top 10", "Diff.", "Rank"].map((t2) => el("th", {}, t2)))), tb])),
-      el("p", { class: "td-note" }, `Strokes gained per round against the tour average. Top 10: the season’s top 10 in SG: Total (${top.length} players). Diff.: ${who} minus the top 10 (plus: ahead). Tap a part of the game for its distance ranges. ${note}`)])], "Skill Shape");
+      el("div", { class: "td-tw" }, el("table", { class: "td-box td-rk ts-pop-t" }, [el("thead", {}, el("tr", {}, ["Part of the game", who, "Top 10", "Diff.", "Rank"].map((t2) => el("th", {}, t2)))), tb]))])], "Skill Shape");
   }
   function spotlightFor(k, rs, SY) {
     const out = [], F = seasonField(); if (!F.ok.length || !rs.length) return out;
@@ -1414,7 +1434,7 @@ export async function render(main, { previewClient } = {}) {
         // a single round among the season's best on tour (any part of the game)
         for (const c of ["TOTAL", ...cats]) { const f = c === "TOTAL" ? tot : (r) => inCat(r, c), mine = pl.rs.filter((r) => !r.eventLevel).map((r) => [r, f(r)]).sort((a, b) => b[1] - a[1])[0]; if (!mine) continue;
           let better = 0; for (const p of F.all) for (const r of p.rs) if (!r.eventLevel && f(r) > mine[1]) { better++; if (better > 10) break; }
-          if (better < 5) cand.push({ fx: { big: sg2(mine[1]), small: better ? `top ${better + 1} on tour` : "best on tour", lbl: `${c === "TOTAL" ? "SG: Total" : `SG: ${CATN[c]}`}, one round · ${fullEv(mine[0].event)}` }, id: `fx-rd-${c}-${k}`, k, kick: "Round to remember", title: `${me ? "Your" : poss(nameOf(k))} ${sg2(mine[1])} ${c === "TOTAL" ? "round" : `${CATW[c]} round`} at ${mine[0].event} is ${better ? `in the top ${better + 1}` : "the best"} on tour this season`, detail: `Strokes gained ${c === "TOTAL" ? "total" : CAT_IN[c]}${mine[0].roundNo ? `, round ${mine[0].roundNo}` : ""} (${SY}${on})`, run: () => toStats(k, { view2: "full", year: [SY], span: 0, openRounds: true }, null, null), to: "Stats · Player Stats · Rounds" }); } }
+          if (better < 5) cand.push({ fx: { big: sg2(mine[1]), small: better ? `top ${better + 1} on tour` : "best on tour", lbl: `${c === "TOTAL" ? "SG: Total" : `SG: ${CATN[c]}`} · ${mine[0].roundNo ? `Round ${mine[0].roundNo}` : "one round"} · ${fullEv(mine[0].event)}` } /* (update 1119: which round) */, id: `fx-rd-${c}-${k}`, k, kick: "Round to remember", title: `${me ? "Your" : poss(nameOf(k))} ${sg2(mine[1])} ${c === "TOTAL" ? "round" : `${CATW[c]} round`} at ${mine[0].event} is ${better ? `in the top ${better + 1}` : "the best"} on tour this season`, detail: `Strokes gained ${c === "TOTAL" ? "total" : CAT_IN[c]}${mine[0].roundNo ? `, round ${mine[0].roundNo}` : ""} (${SY}${on})`, run: () => toStats(k, { view2: "full", year: [SY], span: 0, openRounds: true }, null, null), to: "Stats · Player Stats · Rounds" }); } }
     }
     // (update 749) at a distance, from the detail: strokes gained a shot (a part of the game from a distance range) and each
     // stat recorded with a distance (proximity, up & down, made putts, hit green …), this season and over the last 12 rounds;
@@ -2130,7 +2150,7 @@ export async function render(main, { previewClient } = {}) {
     const showTours = tours.length > 1;
     mount(tourRow, showTours ? [...[...tours].sort(byTour(tourName)).map((t) => pill(tourPick === t, tourName(t), () => setTour(t), " seg-btn")), pill(tourPick === ALL, "All", () => setTour(ALL), " seg-btn")] : []);
     tourRow.hidden = !showTours;
-    edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; nextLine.textContent = next ? `${next.name} · ${next.live ? "on now" : "coming up"}` : ""; nextLine.classList.toggle("on", !!next?.live); /* (update 735: glows while it's live) */
+    edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; nextLine.textContent = next ? `${next.name} · ${({ live: "on now", done: "round complete", over: "final", next: "coming up" })[next.phase] || (next.live ? "on now" : "coming up")}` : ""; nextLine.classList.toggle("on", next?.phase === "live"); nextLine.dataset.phase = next?.phase || ""; /* (update 1119: red in play, blue round complete, green over) */ /* (update 735: glows while it's live) */
     // (update 822) no players row: Home is every favorite, or just the player picked in the header (on their own tour)
     whoRow.hidden = true; mount(whoRow, []);
     if (picked.size === 1) { const k = [...picked][0]; if (field.length && !playsTour(k)) { const c2 = new Map(); for (const rd of playerOf(k)?.rounds || []) c2.set(tourOf(rd), (c2.get(tourOf(rd)) || 0) + 1); const t = [...c2].sort((a, b) => b[1] - a[1])[0]?.[0]; if (t != null && t !== tourPick) { tourPick = t; tmemo.clear(); rankMemo = null; mount(tourRow, showTours ? [el("span", { class: "hl-pl" }, "Tour"), ...tours.map((t2) => pill(tourPick === t2, tourName(t2), () => setTour(t2))), pill(tourPick === ALL, "All", () => setTour(ALL))] : []); edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; } } }
@@ -2194,7 +2214,7 @@ export async function render(main, { previewClient } = {}) {
     return out;
   }
   const collect = () => { const shown = shownKeys().slice(0, selfKey ? 1 : GEARN);
-    return [...highlightsAll(), ...shownKeys().flatMap(glanceFacts) /* (update 841) */, ...(solo() ? [] : shownKeys().length ? tourLeaders().map((h, i) => ({ ...h, score: 2.9 - i * 0.01 })) : tourLeaders()) /* (update 849) (update 866: with favorites, the tour's leaders only fill in after your players' facts) */, ...shown.flatMap((k) => (gearData.has(k) ? [...gearHighlights(k), ...detailSpots(k)] : [])), /* (update 845: Best Week has its own section) */ ...practice]; };
+    return [...highlightsAll(), ...shownKeys().flatMap(glanceFacts) /* (update 841) */, ...(solo() || shownKeys().length ? [] /* (update 1119: with favorites, only their stories: the tour's leaders only when there are none) */ : tourLeaders()) /* (update 849) (update 866: with favorites, the tour's leaders only fill in after your players' facts) */, ...shown.flatMap((k) => (gearData.has(k) ? [...gearHighlights(k), ...detailSpots(k)] : [])), /* (update 845: Best Week has its own section) */ ...practice]; };
   async function refresh() {
     const my = ++gen; drawPills(); { const t0 = performance.now(), it = collect(), t1 = performance.now(); drawFeed(it); if (!refresh.hL) { refresh.hL = true; bootLog(`home: highlights worked out in ${Math.round(t1 - t0)} ms (${it.length}), drawn in ${Math.round(performance.now() - t1)} ms`); } }
     for (const k of shownKeys().slice(0, selfKey ? 1 : GEARN)) { if (gearData.has(k)) continue; await loadGear(k); if (my !== gen) return; drawFeed(collect()); }

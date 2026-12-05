@@ -411,7 +411,13 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     clubPop({ kicker: viewing ? `${viewing}\u2019s bag` : "My bag", title: clubLabel(c), make: clubMake(c), inBag: on,
       tiles: [["Own rounds", String(use?.used ?? 0)], ["Own SG / attempt", use?.avg == null ? "\u2014" : sgF(use.avg, 3), use?.avg == null ? "" : use.avg >= 0 ? "pos" : "neg"],
         ...(a ? [["Tour seasons", a.seasons || "\u2014"], ["Tour rounds", String(a.rounds)], ["Tour SG / round", sgF(a.sg), a.sg == null ? "" : a.sg >= 0 ? "pos" : "neg"]] : [])],
-      extra: [c.shaft || c.flex || c.weight || c.yards ? el("p", { class: "muted small" }, [c.shaft ? `Shaft: ${shaftText ? shaftText(c) : c.shaft}` : "", c.yards ? `${c.shaft ? " \u00b7 " : ""}Stock ${c.yards} yds` : ""].join("")) : null, c.note ? el("p", { class: "muted small" }, c.note) : null].filter(Boolean),
+      extra: [readOnly ? null : (() => { /* (update 1119) Edit and Remove from list, here now (the table matches the player's bag) */
+        const shut = (e) => e.target.closest(".ip-popwrap")?.querySelector(".ip-pop-x")?.click();
+        const ed = el("button", { type: "button", class: "btn ghost small" }, "Edit"), rm = el("button", { type: "button", class: "btn ghost small" }, "Remove from list");
+        ed.addEventListener("click", (e) => { shut(e); editing = c.id; draw(); setTimeout(() => listBox.querySelector(".club-edit")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); });
+        rm.addEventListener("click", (e) => { if (!confirmAction(`Remove ${clubLabel(c)}${clubMake(c) ? ` \u00b7 ${clubMake(c)}` : ""} from your list? Shots already entered with it keep it.`)) return; shut(e);
+          library = library.filter((x) => x.id !== c.id); inBag = inBag.filter((id) => id !== c.id); draw(); save(); });
+        return el("div", { class: "cp-btns witb-pop-btns" }, [ed, rm]); })(), c.shaft || c.flex || c.weight || c.yards ? el("p", { class: "muted small" }, [c.shaft ? `Shaft: ${shaftText ? shaftText(c) : c.shaft}` : "", c.yards ? `${c.shaft ? " \u00b7 " : ""}Stock ${c.yards} yds` : ""].join("")) : null, c.note ? el("p", { class: "muted small" }, c.note) : null].filter(Boolean),
       evs: tm.length ? mergeEvs(tm) : null, evNote: "Not in the stats data's tournaments.",
       action: readOnly ? null : async (put) => { if (put !== inBag.includes(c.id)) toggle(c); } }); }
   function draw() {
@@ -484,8 +490,8 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       if (balls.length) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "8", scope: "colgroup" }, ["Balls", el("span", { class: "club-group-n" }, ` ${balls.length}`)])));
         for (const b of balls) rows.push(el("tr", { class: "club-row witb-virt" }, [el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, ["Ball", b.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null]), el("span", { class: "mobile-make" }, b.model)]),
           el("td", { class: "c-make" }, [b.model, dataNote(b.gear)]), el("td", { class: "num c-seas" }, b.seasons || "\u2014"), el("td", { class: "num c-trd" }, String(b.rounds)), el("td", { class: "num c-tsg" }, "\u2014"), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, null)])); } }
-    mount(listBox, library.length || tourT?.career?.length || tourT?.balls?.length ? el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-merged" }, [
-      el("thead", {}, el("tr", {}, [["Club", ""], ["Brand / model", "c-make"], ["Seasons", "num c-seas", "On tour"], ["Tour rds", "num c-trd", "Rounds on tour (stats data)"], ["Tour SG / rd", "num c-tsg", "Strokes gained per round on tour, in its part of the game (stats data)"], ["Own rds", "num c-rounds", "Rounds entered in Data Entry"], ["Own SG / att", "num c-sg", "Strokes gained per attempt in the rounds entered"], ["", ""]].map(([h, cls, t]) =>
+    mount(listBox, library.length || tourT?.career?.length || tourT?.balls?.length ? el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-tour-t witb-mine" }, [ /* (update 1119) the player's bag's look and columns */
+      el("thead", {}, el("tr", {}, [["Club", ""], ["Brand / model", "c-make"], ["Seasons", "num c-seas", "On tour"], ["Rounds", "num c-trd", "Rounds on tour (stats data)"], ["SG per round", "num c-tsg", "Strokes gained per round on tour, in its part of the game (stats data)"], ["Own rds", "num c-rounds", "Rounds entered in Data Entry"], ["Own SG / att", "num c-sg", "Strokes gained per attempt in the rounds entered"], ["", ""]].map(([h, cls, t]) =>
         el("th", { class: cls, title: t || null }, h)))), /* (update 842: the stats data's numbers beside your own) */
       el("tbody", {}, rows),
     ])) : el("p", { class: "empty" }, "No clubs yet. Add the clubs you play above."));
@@ -522,11 +528,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   mount(main, [
     readOnly ? el("header", { class: "page-head" }, [el("h1", {}, `${viewing}\u2019s bag`), picker, el("p", { class: "muted" }, `Every club ${viewing} has played, and what\u2019s in their bag. Only ${viewing} and their caddie can change it.`)])
       : caddieFor ? el("header", { class: "page-head" }, [el("h1", {}, `${viewing}\u2019s bag`), picker, el("p", { class: "muted" }, [`Every club ${viewing} has played. As their caddie you can change it: tap a club to put it in the bag or take it out. `, status])])
-      : el("header", { class: "page-head" }, [el("h1", {}, "What's in the bag"), picker, el("p", { class: "muted" }, ["Every club you've played. Tap one to put it in your bag or take it out. ", status])]),
+      : el("header", { class: "page-head" }, [el("h1", {}, "My bag"), picker, el("p", { class: "muted small" }, status)]), /* (update 1119: as the player's bag) */
     /* (update 842: the stats data's clubs are in All clubs now) */
-    readOnly ? null : el("details", { class: "panel bag-panel witb-add" }, [el("summary", {}, el("h3", {}, "Add a club")), addForm, setToggle]), /* (update 849: folded away until opened) */
     el("section", { class: `panel bag-panel${readOnly ? " witb-readonly" : ""}` }, [el("div", { class: "witb-allhead" }, [editBtn]), /* (update 1100: no heading or explainer, as the tour bag) */ listBox]),
-    el("section", { class: "panel bag-panel your-bag" }, [bagTitle, bagBox]),
+    readOnly ? null : el("details", { class: "panel bag-panel witb-add" }, [el("summary", {}, el("h3", {}, "Add a club")), addForm, setToggle]), /* (update 849: folded away until opened; 1119: under the table) */
+    /* (update 1119) no separate bag box: the table's "In bag" tags show it, as on the player's bag */
   ]);
   draw();
 
