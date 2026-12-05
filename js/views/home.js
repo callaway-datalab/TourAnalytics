@@ -275,9 +275,8 @@ export async function render(main, { previewClient } = {}) {
     /* (update 1084: no "Your Tour Report" masthead; the date band is the top of the page) */
     el("div", { class: "td-date" }, [el("span", {}, today), nextLine]), /* (update 1121: no "PGA Edition" line) */
     el("div", { class: "td-nav" }, [tourRow, whoRow] /* (update 798: no Ask Cal bar on Home) */),
-    /* (update 1089: no section list) */ frontBox, ovTop, feed, asked,
-    el("div", { class: "td-foot" }, "Your Tour Report · tap any story to dig deeper"),
-  ]);
+    /* (update 1089: no section list) */ frontBox, ovTop, feed, /* (update 1143: no "Ask Cal a question" or "Your Tour Report · tap any story" at the bottom) */
+  ]); void asked;
   drawTabs();
 
   // ---- this week's tournament ----

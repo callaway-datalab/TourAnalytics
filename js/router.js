@@ -96,6 +96,31 @@ let renderGen = 0;
 let renderedFor; // (update 291)
 let bootDark = false; /* (update 1104) the loading screen shown dark in the light theme */
 let warmFor = null, warmP = null; // (update 312)
+/* (update 1143) The Loading Data screen stays up (as a cover over the page) until the first page has fully drawn: Home
+ * until its stories are in (no half-built page), any other page once it has drawn. At most 25 s, so it can't stick. */
+let bootMsg = null, bootCover = null, coverTimer = 0;
+function coverOn() {
+  if (bootCover || !bootMsg) return;
+  const c = document.createElement("div"); c.className = "boot-cover"; c.setAttribute("aria-busy", "true");
+  const bg = document.createElement("div"); bg.className = "boot-cover-bg";
+  c.append(bg, bootMsg); document.body.append(c); bootCover = c; bootMsg = null;
+  coverTimer = setTimeout(coverOff, 25000);
+}
+function coverOff() {
+  if (!bootCover) return;
+  const c = bootCover; bootCover = null; clearTimeout(coverTimer);
+  requestAnimationFrame(() => requestAnimationFrame(() => { c.classList.add("out"); setTimeout(() => c.remove(), 300); }));
+}
+/* after a page has drawn: Home's stories still being put together (its "Putting today's edition together" line) keep
+ * the cover up until that line is replaced */
+function coverAfter(main) {
+  if (!bootCover) return;
+  const wait = main.querySelector(".td-feed > .td-wait");
+  if (!wait) { coverOff(); return; }
+  const mo = new MutationObserver(() => { if (!wait.isConnected) { mo.disconnect(); coverOff(); } });
+  mo.observe(main, { childList: true, subtree: true });
+  setTimeout(() => mo.disconnect(), 25000);
+}
 let lastRaw = null;
 // (update 816) Back (or Forward) returns to where you were on that page: each history entry gets an id the first time
 // it's drawn and its scroll is kept against it; arriving at an entry that already has one is a Back/Forward
@@ -132,7 +157,7 @@ async function render() {
       const msg = document.createElement("p"); msg.className = "boot-msg ta-loading boot-data"; msg.append(line, sub);
       /* (update 1104) the Loading Data screen looks the same in both themes: the dark one, while it shows */
       if (document.documentElement.getAttribute("data-theme") === "light") { document.documentElement.setAttribute("data-theme", "dark"); bootDark = true; }
-      root.replaceChildren(msg);
+      root.replaceChildren(msg); bootMsg = msg;
       const step = (t) => { if (t) line.textContent = t; };
       const tb = performance.now();
       warmP = import("./preload.js").then((m) => Promise.race([m.warmUp(state, step), new Promise((r) => setTimeout(r, 90000))])).catch(() => {})
@@ -140,6 +165,7 @@ async function render() {
     }
     await warmP;
     if (bootDark) { bootDark = false; document.documentElement.setAttribute("data-theme", window.taTheme?.get?.() || "light"); } /* (update 1104) back to the theme picked */
+    coverOn(); /* (update 1143) */
     document.documentElement.classList.add("ta-booted"); // (update 318: after this, pages change without any loading signs)
     if (gen !== renderGen) return;
   }
@@ -338,12 +364,14 @@ async function render() {
     import("./perf.js").then((p) => p.bootLog(`page ${routeId}: drawn${performance?.memory ? ` \u00b7 ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB` : ""}`)).catch(() => {}); // (update 556: memory, where the browser says)
     if (gen !== renderGen) { if (typeof cleanup === "function") cleanup(); return; }
     currentCleanup = cleanup;
+    coverAfter(main); /* (update 1143) */
     if (["admin-analyze", "leaderboards", "live"].includes(routeId)) import("./highlight.js").then((m) => m.highlightPlayer(main)).catch(() => {}); // (update 818: the header's player lit on the leaderboards)
     restoreScroll(backY); // (update 816: Back keeps your place)
     // (after the page has drawn: the next frame)
     requestAnimationFrame(() => import("./perf.js").then((p) => p.markPage(`#${raw.split("?")[0]}`, performance.now() - t0)).catch(() => {}));
   } catch (err) {
     console.error(err);
+    coverOff(); /* (update 1143) */
     main.textContent = "Something went wrong loading this page. Reloading the page usually fixes it.";
   }
 }
