@@ -270,7 +270,7 @@ export async function render(main, { previewClient } = {}) {
   }
   mount(root, [ // (update 839: the Daily Tour Report and its headings first, then the front page, Your favorites, the sections)
     /* (update 1084: no "Your Tour Report" masthead; the date band is the top of the page) */
-    el("div", { class: "td-date" }, [el("span", {}, today), edition, nextLine]),
+    el("div", { class: "td-date" }, [el("span", {}, today), nextLine]), /* (update 1121: no "PGA Edition" line) */
     el("div", { class: "td-nav" }, [tourRow, whoRow] /* (update 798: no Ask Cal bar on Home) */),
     /* (update 1089: no section list) */ frontBox, ovTop, feed, asked,
     el("div", { class: "td-foot" }, "Your Tour Report · tap any story to dig deeper"),
