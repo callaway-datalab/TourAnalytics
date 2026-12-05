@@ -112,9 +112,11 @@ export function trendsBlock(S, f) {
   const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const fu = formUnits(S, ordered), ev = S.eventMode, nS = formN(ev), nL = ev ? 12 : 48, unit = ev ? "events" : "rounds";
   if (fu.length < 2 * Math.min(nS, 4)) return null;
-  const longOK = fu.length >= 2 * nL, useLong = !!S.st.trendLong && longOK;
-  const n = Math.min(useLong ? nL : nS, Math.floor(fu.length / 2));
-  const lastU = fu.slice(-n), prevU = fu.slice(-2 * n, -n), last = lastU.flat(), prev = prevU.flat();
+  /* (update 1164) 48 vs 48 reaches back across seasons: every year's rounds, the other filters (tour, rounds, courses...) kept */
+  const fuAll = formUnits(S, S.nz(applyFilters(S.me.rounds, { ...f, cats: [], year: [], span: 0, months: 0 })).sort((a, b) => String(a.date).localeCompare(String(b.date))));
+  const longOK = fuAll.length >= 2 * nL, useLong = !!S.st.trendLong && longOK, fuW = useLong ? fuAll : fu;
+  const n = Math.min(useLong ? nL : nS, Math.floor(fuW.length / 2));
+  const lastU = fuW.slice(-n), prevU = fuW.slice(-2 * n, -n), last = lastU.flat(), prev = prevU.flat();
   const ks = S.catsAvail.map(([k]) => k);
   const rows = ks.map((k) => ({ k, a: S.perRoundOf(prev, k), b: S.perRoundOf(last, k) })).filter((x) => x.a != null && x.b != null).map((x) => ({ ...x, d: x.b - x.a }));
   const ta = S.perRoundOf(prev), tb = S.perRoundOf(last), td = tb - ta, flat = 0.05;
@@ -133,7 +135,7 @@ export function trendsBlock(S, f) {
   if (!tk.length) tk.push("Every category within 0.05 strokes per round of before.");
   const vals = rows.flatMap((x) => [x.a, x.b]), lo = Math.min(0, ...vals), hi = Math.max(0.25, ...vals), span = hi - lo || 1;
   const pos = (v) => `${(((v - lo) / span) * 100).toFixed(1)}%`;
-  const rng = (u) => `${shortD(u[0]?.[0]?.date)} – ${shortD(u.at(-1)?.at(-1)?.date)}`;
+  const yr = (d) => String(d || "").slice(0, 4), rng = (u) => { const a = u[0]?.[0]?.date, b = u.at(-1)?.at(-1)?.date; return useLong || yr(a) !== yr(b) ? `${shortD(a)}, ${yr(a)} – ${shortD(b)}, ${yr(b)}` : `${shortD(a)} – ${shortD(b)}`; };
   return el("section", { class: "pm-block pm-trend" }, [
     head("GETTING BETTER OR WORSE", null, seg),
     el("div", { class: `pm-verdict ${tone}` }, [el("span", { class: "pm-ico", "aria-hidden": "true" }, tone === "gain" ? "▲" : tone === "loss" ? "▼" : "●"), el("div", {}, [
