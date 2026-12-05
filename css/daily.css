@@ -3258,3 +3258,30 @@ html[data-theme="light"] .hero-tile .ht-name { color: var(--ink) !important; }
 .cf-plan { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ip-gold) 8%, transparent); }
 .cf-plan-h { margin: 0 0 6px; font-weight: 700; }
 @media (max-width: 520px) { .cf-bi { grid-template-columns: 3.1rem minmax(0, 1fr) auto; } .cf-bi .cf-lk { grid-column: 2 / 4; justify-self: start; min-height: 30px; } .cf-ch-h { font-size: 0.7rem; } }
+
+/* (update 1134) the game plan by hole (js/aggPlan.js): Home, Course Prep's Game plan, the course report on screen */
+.agp { --agp-b: #30d158; --agp-p: #3a3a40; --agp-g: #ff8a5c; --agp-d: #ff453a; --agp-mute: #85817a; --agp-ink: #f2efe8; margin-top: 4px; }
+html[data-theme="light"] .agp { --agp-b: #1fa955; --agp-p: #d5d8dd; --agp-g: #f29a6c; --agp-d: #d93025; --agp-mute: #5b6068; --agp-ink: #16171a; }
+.agp-kick { margin: 0 0 8px; font: 700 0.66rem var(--td-sans, inherit); letter-spacing: 0.1em; text-transform: uppercase; color: var(--agp-mute); }
+.agp-lg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 10px; font: 700 0.7rem var(--td-sans, inherit); color: var(--agp-mute); }
+.agp-lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.agp-gh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 14px 0 6px; font: 900 0.82rem var(--td-sans, inherit); letter-spacing: 0.08em; text-transform: uppercase; }
+.agp-g:first-of-type .agp-gh { margin-top: 0; }
+.agp-gh span { font-weight: 600; font-size: 0.72rem; letter-spacing: 0; text-transform: none; color: var(--agp-mute); }
+.agp-g.att .agp-gh { color: var(--agp-b); } .agp-g.mid .agp-gh { color: #e8b850; } .agp-g.hold .agp-gh { color: var(--agp-d); }
+html[data-theme="light"] .agp-g.mid .agp-gh { color: #9a6a12; }
+.agp-row { display: grid; grid-template-columns: 4.8rem minmax(0, 1fr) 2.4rem; align-items: center; gap: 8px; min-height: 26px; padding: 2px 0 2px 8px; border-left: 4px solid var(--c); font-size: 0.82rem; color: var(--agp-ink); }
+.agp-row[role="button"] { cursor: pointer; } .agp-row[role="button"]:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
+.agp-h { font-weight: 800; white-space: nowrap; } .agp-h small { color: var(--agp-mute); font-weight: 600; } .agp-w { color: #ffb020; font-weight: 400; }
+.agp-mb { display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: var(--agp-p); } .agp-mb i { display: block; height: 100%; }
+.agp-mb .b, .agp-lg .b { background: var(--agp-b); } .agp-mb .p, .agp-lg .p { background: var(--agp-p); } .agp-mb .g, .agp-lg .g { background: var(--agp-g); } .agp-mb .d, .agp-lg .d { background: var(--agp-d); }
+.agp-n { font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; } .agp-n.up { color: var(--agp-b); } .agp-n.dn { color: var(--agp-d); }
+.agp-note { margin: 10px 0 0 !important; font-size: 0.76rem !important; color: var(--agp-mute) !important; line-height: 1.4; }
+.ci2-agp { margin: 0 0 16px; }
+html[data-theme] .agp .agp-h small, html[data-theme] .agp .agp-h b { display: inline !important; margin: 0 !important; font-size: inherit; }
+html[data-theme] .agp .agp-h small { font-size: 0.85em; }
+html[data-theme] .agp .agp-row > span, html[data-theme] .agp p { margin: 0; }
+html[data-theme] .agp .agp-gh { display: flex !important; font-size: 0.82rem !important; font-weight: 900 !important; letter-spacing: 0.08em !important; text-transform: uppercase !important; line-height: 1.3 !important; margin: 14px 0 6px !important; }
+html[data-theme] .agp .agp-g:first-of-type .agp-gh { margin-top: 0 !important; }
+html[data-theme] .agp .agp-gh span { display: inline !important; font-size: 0.72rem !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; }
+html[data-theme] .agp .agp-lg { font-size: 0.7rem !important; font-weight: 700 !important; }

@@ -2,8 +2,9 @@
  * (update 1063) The course strategy report's pages, letter portrait: the cover, the course page (Historical SG/Round vs
  * Top 10, the optimal approach distribution) and a page for each pin (the maps cropped to where the hole is played, with
  * Cal's targets circled; its scoring, tee misses, up & down, what matters, and the expected shots on the hole, as Course
- * Insights shows them). Only HTML strings here (no imports), so the layout can be checked on its own.
+ * Insights shows them). Only HTML strings here (one import, itself import-free), so the layout can be checked on its own.
  */
+import { aggPlanHTML, AGG_PRINT_CSS } from "./aggPlan.js"; // (update 1134: the game plan by hole)
 export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const toPar = (v) => (v == null ? "—" : v > 0 ? `+${v}` : v === 0 ? "E" : `−${Math.abs(v)}`);
 export const sgn = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : `${v > 0.0049 ? "+" : v < -0.0049 ? "−" : ""}${Math.abs(v).toFixed(d)}`);
@@ -79,13 +80,7 @@ export function holeHtml(o) {
 const STRAT_T = [["talk", "Talking Points"], ["player", "Player Outlook"], ["skill", "Skill Importance"], ["hole", "Hole Strategy"]];
 export function stratChart(c) {
   if (!c) return "";
-  if (c.type === "agg") { /* (update 1067) as Home shows it: each hole's index as a bar, its birdie+ and bogey+ rates, ⚠ on the blow-up holes */
-    /* (update 1122) the Difference column holds the bar: zero in the middle, a positive grows right, a negative left, each side scaled to its biggest, the value at the bar's end */
-    const mxP = Math.max(0.01, ...c.rows.map((r) => r.f)), mxN = Math.max(0.01, ...c.rows.map((r) => -r.f)), P = (v) => `${Math.round(v * 100)}%`;
-    const bar = (v) => { const f = Math.min(1, v >= 0 ? v / mxP : -v / mxN), side = v >= 0 ? "left" : "right", len = `calc((50% - 2.5em) * ${f.toFixed(3)})`, cl = v >= 0.005 ? "up" : v <= -0.005 ? "dn" : "";
-      return `<span class="cs-db"><s class="z"></s><i class="${v >= 0 ? "up" : "dn"}" style="${side}:50%;width:${len}"></i><b class="v ${cl}" style="${side}:calc(50% + ${len} + 3px)">${v >= 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}</b></span>`; };
-    return `<div class="cs-agg"><div class="cs-kick">Aggressiveness by hole · birdie or better % minus bogey or worse % · the field</div><table class="cs-agg-t"><thead><tr><th>Hole</th><th class="dcol">Difference</th><th class="num">Birdie+</th><th class="num">Bogey+</th></tr></thead><tbody>${c.rows.map((r) => `<tr${r.blow ? ' class="blow"' : ""}><td class="h">No. ${r.h} · P${r.par}${r.blow ? ' <b class="warn">⚠</b>' : ""}</td><td class="dcol">${bar(r.f)}</td><td class="num p">${P(r.b)}</td><td class="num p">${P(r.g)}${r.blow ? ` <small>· ${P(r.d2)} dbl+</small>` : ""}</td></tr>`).join("")}</tbody></table>${c.rows.some((r) => r.blow) ? `<p class="cs-warn">⚠ Blow-up hole: 6% or more double bogey or worse</p>` : ""}</div>`;
-  }
+  if (c.type === "agg") return `<div class="cs-agg">${aggPlanHTML(c.rows)}</div>`; /* (update 1134) the game plan by hole: Attack, Play it straight, Hold back, each hole's scoring mix (was a bar of the index) */
   /* (update 1077) as Home draws it: each part of the game with its two bars stacked (the player, or the rest of the field, above the
      top 10), their numbers stacked beside them, and the difference (them against the top 10) in a pill */
   const vals = c.rows.flatMap((r) => [r.a, r.b]).filter((v) => v != null), mx = Math.max(0.01, ...vals.map(Math.abs));
@@ -116,7 +111,8 @@ const CS_CSS = `.stratp{display:flex;flex-direction:column;gap:10px;flex:1;min-h
 .cs-agg-t .cs-bar{display:block;height:9px}.cs-agg-t .cs-bar i.up{background:#2fbf71}.cs-agg-t .cs-bar i.dn{background:#e8685a}.cs-agg-t .v{font-weight:800}.cs-agg-t .v.up{color:#1e8a4c}.cs-agg-t .v.dn{color:#c8372d}.cs-agg-t .p{color:#4a535e}.cs-agg-t small{color:#c8372d;font-weight:700;font-size:8px}
 .cs-agg-t tr.blow td{background:#ffe9e7}.cs-agg-t tr.blow td:first-child{box-shadow:inset 3px 0 0 #ff453a}.cs-agg-t .warn,.cs-warn{color:#d93025;font-weight:800}.cs-warn{font-size:9px!important;margin:3px 0 0!important}
 .hblow{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:5px;background:#ffe9e7;color:#c8372d;font-size:10px;font-weight:800;letter-spacing:0;vertical-align:2px}
-.cs-none{font-size:10px;color:#6b7480;margin:0}`;
+.cs-none{font-size:10px;color:#6b7480;margin:0}
+${AGG_PRINT_CSS}`;
 export const CSS = `@page{size:letter portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{.page{height:10.99in;overflow:hidden;padding:0.35in!important}}
 body{font:12px/1.4 -apple-system,"Segoe UI",Inter,Roboto,sans-serif;color:#1b1f24;margin:0;background:#fff}

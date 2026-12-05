@@ -5,6 +5,7 @@
 // it, with a one-time pop-up on how Cal answers it (askExplain.js). Players see "my"; coaches and analysts their players;
 // the admin any player, and the tour.
 import { el, mount, calAllowed, holdToTalk, icon, byTour } from "../ui.js";
+import { aggPlanHTML } from "../aggPlan.js"; // (update 1134)
 import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
 import { bootLog } from "../perf.js"; // (update 1076: each step of Home in the Performance report)
 import { getState } from "../auth.js";
@@ -650,14 +651,8 @@ export async function render(main, { previewClient } = {}) {
       const mxP = Math.max(0.01, ...G.rows.map((o) => o.f)), mxN = Math.max(0.01, ...G.rows.map((o) => -o.f));
       const diffBar = (v) => { const f = v >= 0 ? v / mxP : -v / mxN, cl = v >= 0.005 ? "up" : v <= -0.005 ? "down" : "", len = `calc((50% - 2.7rem) * ${Math.min(1, f).toFixed(3)})`; /* (update 1122) zero in the middle: a positive grows right from it, a negative left */
         return el("div", { class: "td-agg-db" }, [el("i", { class: "z" }), el("i", { class: `b ${v >= 0 ? "pos" : "neg"}`, style: `${v >= 0 ? "left" : "right"}:50%;width:${len}` }), el("span", { class: `l ${cl}`, style: `${v >= 0 ? "left" : "right"}:calc(50% + ${len} + 4px)` }, pcA(v))]); };
-      // (update 869) a table, so the headings sit over their columns; "Difference"; no legend but the blow-up note
-      return el("div", { class: "td-chart td-agg" }, [el("div", { class: "td-kick mute" }, "Aggressiveness by hole · birdie or better % minus bogey or worse % · the field"),
-        /* (update 1119) the bar in the Difference column itself: from the middle, a plus to the right and a minus to the left, each side
-           scaled to its own biggest (that one reaching the edge, leaving room for its number at the end) */
-        el("table", { class: "td-agg-t td-agg-t2" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Hole"), el("th", { class: "td-agg-dh" }, "Difference"), el("th", { class: "num" }, "Birdie+"), el("th", { class: "num" }, "Bogey+")])),
-          el("tbody", {}, G.rows.map((o) => el("tr", { class: o.blow ? "blow" : null, title: o.blow ? `Blow-up hole: ${pc0(o.d2)} double bogey or worse` : null }, [el("td", { class: "td-agg-h" }, [`No. ${o.h} \u00b7 P${o.par}`, o.blow ? el("b", { class: "td-agg-warn" }, " \u26a0") : null]),
-            el("td", { class: "td-agg-dc" }, diffBar(o.f)), el("td", { class: "num td-agg-p" }, pc0(o.b)), el("td", { class: "num td-agg-p" }, [pc0(o.g), o.blow ? el("small", {}, ` \u00b7 ${pc0(o.d2)} dbl+`) : null])])))]),
-        G.rows.some((o) => o.blow) ? el("p", { class: "td-agg-lg" }, "\u26a0 Blow-up hole: 6% or more double bogey or worse") : null]); }
+      /* (update 1134) the game plan by hole (shared with Course Prep and the report): Attack, Play it straight, Hold back, each hole's scoring mix and index */
+      { const box = el("div", { class: "td-chart td-agg td-agp" }); box.innerHTML = aggPlanHTML(G.rows); return box; } }
     // (update 797) a skill at the course: the player against the top 10 in each part of the game (strokes gained per round)
     if (x.skill?.bands?.length) { const sk = x.skill, lbl0 = (b0) => String(b0).replace(/^\w+\|/, "").replace(/ tee shots$/, ""), f3 = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(sk.perRound ? 2 : 3);
       // (update 846) readable at any width: a row for each distance, two bars from a centre line
