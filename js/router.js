@@ -159,7 +159,7 @@ async function render() {
       const line = document.createElement("span"); line.className = "boot-line"; line.textContent = "Loading Data\u2026";
       const msg = document.createElement("p"); msg.className = "boot-msg ta-loading boot-data"; msg.append(line, sub);
       /* (update 1104) the Loading Data screen looks the same in both themes: the dark one, while it shows */
-      if (document.documentElement.getAttribute("data-theme") === "light") { document.documentElement.setAttribute("data-theme", "dark"); bootDark = true; }
+      /* (update 1147) no longer switched to dark while loading: the light theme has its own Loading Data screen (daily.css) */
       root.replaceChildren(); bootMsg = msg; coverOn(false); /* (update 1146: the full-screen cover from the start) */
       const step = (t) => { if (t) line.textContent = t; };
       const tb = performance.now();

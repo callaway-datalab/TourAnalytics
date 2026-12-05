@@ -3518,3 +3518,12 @@ html[data-theme] main .st-bag .page-head h1::after { margin-top: 6px; }
 
 /* (update 1146) 16 player types: on a phone (3 across) the last one, Mixed, takes the whole last row rather than sitting alone */
 @media (max-width: 640px) { html[data-theme] .td .pt-grid > .pt-tile:last-child:nth-child(3n+1) { grid-column: 1 / -1; } }
+
+/* (update 1147) The Loading Data screen in the light theme: the same course photo, lightened, under the light page's
+   soft white wash and bronze glow; dark ink for the words, the light theme's gold band, bronze for the sub-line */
+html[data-theme="light"] .boot-cover { background: #e8ebef; }
+html[data-theme="light"] .boot-cover-bg { background: url("../media/background.jpg") center / cover no-repeat, #e8ebef; filter: grayscale(1) brightness(1.08) contrast(0.92); }
+html[data-theme="light"] .boot-cover::after { background: radial-gradient(1200px 600px at 50% -10%, rgba(118, 88, 48, 0.16), transparent 60%), linear-gradient(180deg, rgba(250, 250, 251, 0.38) 0%, rgba(250, 250, 251, 0.62) 55%, rgba(250, 250, 251, 0.86) 100%); }
+html[data-theme="light"] .boot-cover .boot-data .boot-line { color: #0b0d12 !important; }
+html[data-theme="light"] .boot-cover .boot-data .boot-line::after { background: #e8a317; }
+html[data-theme="light"] .boot-cover .boot-data .boot-sub { color: #8a5a00 !important; }
