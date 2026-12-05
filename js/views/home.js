@@ -632,6 +632,28 @@ export async function render(main, { previewClient } = {}) {
   const holeImg = (h) => { const meta = heat?.find((x) => x.id === h.cid); if (!meta || !h.hole) return null; const img = el("img", { class: "td-hole", alt: `Hole ${h.hole}`, loading: "lazy" });
     import("../courseHeat.js").then((m) => m.heatImage(meta, h.hole)).then((u) => { if (u) img.src = u; else img.remove(); }).catch(() => img.remove()); return el("div", { class: "td-holewrap" }, withTrail(img, h, meta)); };
   const catBars = (all, hot) => barSvg(all.map(([c0, v]) => ({ v, label: CATN[c0], short: CSHORT[c0], hot: c0 === hot })), { note: "By part of the game" });
+  /* (update 1157) Form (the last stretch against the one before), as a square like the player's box at the top: off the tee top
+     left, approach top right, around the green bottom left, putting bottom right; the middle ring is 0 (the tour average),
+     outward better; the stretch before dashed grey, the last one gold; beside each corner its name, the last stretch's
+     strokes gained per round and the one before */
+  function formSquare(x) {
+    const S = 150, LW = 214, GAP = 14, W = 2 * (LW + GAP + S), H = 2 * S + 8, cx = W / 2, cy = H / 2;
+    const dir = [[-1, -1], [1, -1], [-1, 1], [1, 1]], ORD = [0, 1, 3, 2], NM = ["OFF THE TEE", "APPROACH", "AROUND GREEN", "PUTTING"];
+    const mx = Math.max(0.3, ...[...x.ra, ...x.rb].map((v) => Math.abs(v || 0))), fOf = (v) => Math.max(0.03, Math.min(1, 0.5 + (0.5 * (v || 0)) / mx));
+    const xy = (i, f) => [cx + dir[i][0] * S * f, cy + dir[i][1] * S * f], pts = (f) => ORD.map((i) => xy(i, f(i)).map((n) => n.toFixed(1)).join(",")).join(" ");
+    const sg = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v || 0).toFixed(2)}`;
+    const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, class: "fsq-svg", preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": cats.map((c, i) => `${CATN[c]}: last ${x.FL} ${sg(x.ra[i])}, the ${x.n} before ${sg(x.rb[i])}`).join("; ") });
+    for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: pts(() => f), class: f === 0.5 ? "fsq-ring fsq-zero" : "fsq-ring" }));
+    cats.forEach((_, i) => { const [x2, y2] = xy(i, 1); svg.append(mk0("line", { x1: cx, y1: cy, x2, y2, class: "fsq-ax" })); });
+    svg.append(mk0("polygon", { points: pts((i) => fOf(x.rb[i])), class: "fsq-prev" }), mk0("polygon", { points: pts((i) => fOf(x.ra[i])), class: "fsq-now" }));
+    cats.forEach((_, i) => { const [px, py] = xy(i, fOf(x.ra[i])); svg.append(mk0("circle", { cx: px.toFixed(1), cy: py.toFixed(1), r: 7, class: "fsq-dot" })); });
+    cats.forEach((_, i) => { const left = dir[i][0] < 0, top = dir[i][1] < 0, tx = left ? cx - S - GAP : cx + S + GAP, anc = left ? "end" : "start", d = (x.ra[i] || 0) - (x.rb[i] || 0);
+      const ys = top ? [cy - S + 18, cy - S + 48, cy - S + 72] : [cy + S - 54, cy + S - 24, cy + S];
+      svg.append(mk0("text", { x: tx, y: ys[0], "text-anchor": anc, class: "fsq-lab" }, NM[i]), mk0("text", { x: tx, y: ys[1], "text-anchor": anc, class: `fsq-v ${(x.ra[i] || 0) >= 0 ? "up" : "down"}` }, sg(x.ra[i])),
+        mk0("text", { x: tx, y: ys[2], "text-anchor": anc, class: `fsq-was ${d >= 0.005 ? "up" : d <= -0.005 ? "down" : ""}` }, `was ${sg(x.rb[i])}`)); });
+    return el("div", { class: "td-chart fsq" }, [svg, el("div", { class: "fsq-lg" }, [el("span", {}, [el("i", { class: "now" }), `Last ${x.FL}`]), el("span", {}, [el("i", { class: "prev" }), `The ${x.n} before`])]),
+      el("p", { class: "fsq-note" }, "Strokes gained per round. The middle ring is the tour average (0); further out is better.")]);
+  }
   function chartFor(h) { try {
     const t = h.id.split("-")[0], x = h.x || {};
     // (update 858) the shots you'll face here: each part of the game and distance, a round here against a usual week
@@ -659,9 +681,17 @@ export async function render(main, { previewClient } = {}) {
           const byF = [...G.rows].sort((x, y) => (y.b - y.g) - (x.b - x.g)), rk = byF.findIndex((x) => x === o) + 1, f = o.b - o.g;
           const grp = f >= 0.1 ? "Attack" : f <= -0.1 ? "Hold back" : "Play it straight";
           const rows = [hasE ? ["Eagle or better", pc(o.e)] : null, [hasE ? "Birdie" : "Birdie or better", pc(hasE ? o.b - o.e : o.b)], ["Par", pc(par)], [hasD ? "Bogey" : "Bogey or worse", pc(hasD ? o.g - o.d2 : o.g)], hasD ? ["Double bogey or worse", pc(o.d2)] : null].filter(Boolean);
+          /* (update 1157) the player picked: their own plays of this hole, beside the field's */
+          const one = shownKeys().length === 1 ? shownKeys()[0] : null, P1 = one && upRaw ? upRaw.ply?.get(one) || upRaw.plyName?.get(nmKey(nameOf(one))) : null, ph = P1?.holes?.get(o.h) || P1?.holes?.get(Number(o.h)), pl = ph?.plays || [];
+          const nm1 = one ? (isMe(one) ? "You" : sur(one)) : "", nP = pl.length, cnt = (fn) => (nP ? pc(pl.filter((q) => fn(q.s)).length / nP) : "");
+          const mine = nP ? [hasE ? cnt((v) => v <= -2) : null, hasE ? cnt((v) => v === -1) : cnt((v) => v <= -1), cnt((v) => v === 0), hasD ? cnt((v) => v === 1) : cnt((v) => v >= 1), hasD ? cnt((v) => v >= 2) : null].filter((v) => v != null) : null;
+          const avg2 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`, SC = { "-3": "Albatross", "-2": "Eagle", "-1": "Birdie", 0: "Par", 1: "Bogey", 2: "Double bogey" }, toPar = (v) => (v > 0 ? `+${v}` : `−${-v}`);
+          const playsEl = nP ? el("div", { class: "agp-mine" }, [
+            el("p", {}, `${nm1} here: ${nP} ${nP === 1 ? "play" : "plays"}, averaging ${avg2(pl.reduce((t, q) => t + q.s, 0) / nP)} to par, against the field's ${Number.isFinite(o.avg) ? avg2(o.avg) : "—"}.`),
+            el("div", { class: "agp-plays" }, [...pl].sort((a2, b2) => String(b2.yr).localeCompare(String(a2.yr)) || String(a2.rd).localeCompare(String(b2.rd), undefined, { numeric: true })).map((q) => el("span", { class: `agp-play ${q.s < 0 ? "up" : q.s > 0 ? "down" : ""}` }, [el("b", {}, `${q.yr}${q.rd ? ` R${q.rd}` : ""}`), ` ${SC[q.s] || toPar(q.s)}`])))]) : one ? el("p", { class: "agp-mine muted" }, `${nm1 === "You" ? "You haven’t" : `${nm1} hasn’t`} played this hole in the data.`) : null;
           popup(`No. ${o.h} · Par ${o.par}`, [el("div", { class: "td agp-hole" }, [
             el("p", {}, `${grp}: an aggressiveness index of ${pcA(f)} (birdie or better ${pc(o.b)} minus bogey or worse ${pc(o.g)}), the ${ord1(rk)} most attackable of ${G.rows.length} holes.${o.blow ? " A blow-up hole: 6% or more of plays are a double bogey or worse." : ""}`),
-            el("div", { class: "ip-tw" }, el("table", { class: "ip-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Score"), el("th", {}, "% of the field's plays")])), el("tbody", {}, rows.map(([l, v]) => el("tr", {}, [el("td", {}, l), el("td", {}, v)])))]))])], "Hole"); };
+            el("div", { class: "ip-tw" }, el("table", { class: "ip-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Score"), el("th", {}, "The field"), mine ? el("th", {}, nm1) : null])), el("tbody", {}, rows.map(([l, v], i) => el("tr", {}, [el("td", {}, l), el("td", {}, v), mine ? el("td", {}, mine[i]) : null])))])), playsEl])], "Hole"); };
         const pick = (e) => { const r = e.target.closest?.(".agp-row"); if (!r) return; e.stopPropagation(); e.preventDefault(); holeOpen(r.dataset.h); };
         box.addEventListener("click", pick); box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") pick(e); });
         return box; } }
@@ -682,6 +712,7 @@ export async function render(main, { previewClient } = {}) {
         el("div", { class: "td-legend" }, [el("span", { class: "gray" }, sk.who), el("span", { class: "gold" }, "Top 10")])]);
       const g = 0 && groupBars(sk.bands.map((b0) => ({ label: String(b0).replace(/^\w+\|/, "").replace(/ tee shots$/, ""), a: sk.a[b0] ?? 0, b: sk.top[b0] ?? 0 })), { la: sk.who, lb: "Top 10", fmt: (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(3) }); /* (update 799: that part of the game by distance; 803: a shot, 3 decimals) */
       return g ? el("div", { class: "td-chart" }, [el("div", { class: "td-kick mute" }, `${CATN[sk.cat]} by distance · strokes gained a shot ${sk.where}`), g, el("div", { class: "td-legend" }, [el("span", { class: "gray" }, sk.who), el("span", { class: "gold" }, "Top 10")])]) : null; }
+    if (t === "fm" && x.ra && x.rb) return formSquare(x); /* (update 1157: a square, as the player's box at the top, not the diamond) */
     if (t === "fm" && x.ra && x.rb) return el("div", { class: "td-chart" }, [radarSvg(cats.map((c0) => CSHORT[c0]), [{ vals: x.rb, cls: "a", label: `The ${x.n} before` }, { vals: x.ra, cls: "b", label: `The last ${x.FL}` }]), el("div", { class: "td-legend" }, [el("span", { class: "gold" }, `Last ${x.FL}`), el("span", { class: "gray" }, `${x.FL} before`)])]);
     if (t === "fd" && x.lastR) return formRounds(x, x.c); /* (update 805: a range's form, round by round) */
     if (t === "cm" && x.a != null) return el("div", { class: "td-chart" }, pairBars(x.b, x.a, { la: `${x.n} before`, lb: `Last ${x.n}` }) /* (update 793: a chart runs in time order, before then now) */);
@@ -1874,7 +1905,7 @@ export async function render(main, { previewClient } = {}) {
     const fAvg = new Map(); for (const t of T) { const o = fAvg.get(t.h) || fAvg.set(t.h, [0, 0]).get(t.h); o[0] += t.s; o[1]++; }
     const ply = new Map(); // (keyOf: above)
     for (const t of T) { const pk = keyOf(t.who), P = ply.get(pk) || ply.set(pk, { nm: t.nm, cat: { OTT: 0, APP: 0, ARG: 0, PUTT: 0 }, rds: new Set(), holes: new Map(), notes: [] }).get(pk);
-      P.rds.add(`${t.yr}|${t.rd}`); const hh = P.holes.get(t.h) || P.holes.set(t.h, [0, 0, t.par, 0, 0]).get(t.h); hh[0] += t.s; hh[1]++; if (t.s <= -1) hh[3]++; if (t.s >= 1) hh[4]++; /* (update 859: birdies and bogeys too) */
+      P.rds.add(`${t.yr}|${t.rd}`); const hh = P.holes.get(t.h) || P.holes.set(t.h, [0, 0, t.par, 0, 0]).get(t.h); hh[0] += t.s; hh[1]++; if (t.s <= -1) hh[3]++; if (t.s >= 1) hh[4]++; (hh.plays ||= []).push({ yr: t.yr, rd: t.rd, s: t.s }); /* (update 1157: each play, for the hole pop-up) */ /* (update 859: birdies and bogeys too) */
       const sg1 = sgOfT(t); for (let i = 0; i < t.qs.length; i++) if (sg1[i] != null) { const c1 = catOfQ(t.qs[i]); P.cat[c1] += sg1[i]; (P.n ||= {})[c1] = (P.n[c1] || 0) + 1; const bk = bandOf(t.qs[i], t.par); if (bk) { (P.band ||= {})[bk] = (P.band[bk] || 0) + sg1[i]; (P.bandN ||= {})[bk] = (P.bandN[bk] || 0) + 1; } }
       if ((t.par || 4) >= 5 && t.s <= -1) { const q2 = t.qs.find((q) => q.st === 2), q3 = t.qs.find((q) => q.st === 3), gs = goShare.get(t.h);
         if (q2 && q3 && q2.d != null && q2.d <= 300 && gs != null) { const g = goOf(arr7(q2), arr7(q3), t.par, null);

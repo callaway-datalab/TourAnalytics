@@ -3557,7 +3557,7 @@ html[data-theme] .td.bc .td-side > .td-brief > :last-child, html[data-theme] .td
   html[data-theme] .td.bc .bc-has-shape .ts-leg { margin-top: 38px; }
 }
 
-/* (update 1150) player types: each box's top-10% strokes gained under its player count */
+/* (update 1150) player types: each box's top-10 strokes gained under its player count */
 html[data-theme] .td .pt-tile small.pt-top { font: 800 0.66rem var(--td-sans); letter-spacing: 0.02em; color: var(--td-gold); }
 
 /* (update 1151) player types on a computer or tablet: 5 across, 3 rows (15 types) */
@@ -3576,3 +3576,46 @@ html[data-theme] .td.bc .td-ov { margin: 0 !important; }
 
 /* (update 1154) each story beside the lead has the same gold top border as the lead story (4px, the band colour), not a thin grey line */
 html[data-theme] .td.bc .td-side > .td-brief, html[data-theme] .td.bc .td-side > .td-brief + .td-brief { border-top: 4px solid var(--bc-band) !important; }
+
+/* (update 1157) the skill chart (each part of the game against the top 10): the label column as wide as its longest label,
+   so a long one (Around-the-Green) never runs over the bars; every row shares the columns (a subgrid), so the bars line up */
+.td-skill .td-sk-rows { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; column-gap: 10px; }
+.td-skill .td-sk-rows > .td-sk-row { grid-column: 1 / -1; grid-template-columns: subgrid !important; }
+.td-skill .td-sk-l { max-width: 42vw; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+
+/* (update 1157) the hole pop-up: the picked player's own plays of the hole */
+.agp-mine { margin-top: 14px; } .agp-mine > p { margin: 0 0 8px; line-height: 1.45; }
+.agp-plays { display: flex; flex-wrap: wrap; gap: 6px; }
+.agp-play { font: 600 0.8rem var(--td-sans, Inter, sans-serif); padding: 4px 8px; border-radius: 6px; background: var(--td-paper, rgba(127, 127, 127, 0.12)); }
+.agp-play b { font-weight: 800; margin-right: 2px; } .agp-play.up { color: var(--td-up, #30d158); } .agp-play.down { color: var(--td-down, #ff453a); }
+
+/* (update 1157) the Home Screen app on a phone: less empty space above the header (the band under the clock was the
+   clock's area + 22px, then 0.7rem more above the logo; now + 4px, then 0.3rem) */
+@media (display-mode: standalone) {
+  :root { --sat-gap: 4px !important; }
+  .rail { padding-top: 0.3rem !important; }
+}
+
+/* (update 1157) light theme, the bottom menu: every item black, only the page you're on in gold */
+@media (max-width: 860px) {
+  html[data-theme="light"] .botbar > a, html[data-theme="light"] .botbar > button, html[data-theme="light"] .botbar .botbar-plus { color: #0b0d12 !important; opacity: 1 !important; }
+  html[data-theme="light"] .botbar > [aria-current="page"], html[data-theme="light"] .botbar .on-pop, html.cal-open[data-theme="light"] .botbar .botbar-cal { color: #c98f12 !important; }
+}
+
+/* (update 1157) Form as a square (the Player Spotlight and its pop-up): the stretch before dashed grey, the last one gold */
+.fsq-svg { display: block; width: 100%; max-width: 640px; height: auto; margin: 6px auto 4px; overflow: visible; }
+.fsq-ring { fill: none; stroke: var(--td-rule, rgba(127, 127, 127, 0.25)); stroke-width: 1.5; } .fsq-zero { stroke: var(--td-soft, #8e8e93); stroke-dasharray: 4 4; }
+.fsq-ax { stroke: var(--td-rule, rgba(127, 127, 127, 0.25)); stroke-width: 1.5; }
+.fsq-prev { fill: rgba(142, 142, 147, 0.14); stroke: #8e8e93; stroke-width: 3; stroke-dasharray: 8 6; stroke-linejoin: round; }
+.fsq-now { fill: color-mix(in srgb, var(--bc-band, #e3b866) 30%, transparent); stroke: var(--bc-band, #e3b866); stroke-width: 4; stroke-linejoin: round; }
+.fsq-dot { fill: var(--bc-band, #e3b866); stroke: var(--td-card, #161618); stroke-width: 2; }
+.fsq-lab { fill: var(--td-ink, currentColor); font: 800 20px var(--td-sans, Inter, sans-serif); letter-spacing: 0.04em; }
+.fsq-v { font: 900 26px var(--td-sans, Inter, sans-serif); } .fsq-was { fill: var(--td-soft, #8e8e93); font: 700 17px var(--td-sans, Inter, sans-serif); }
+.fsq-v.up { fill: var(--td-up, #30d158); } .fsq-v.down { fill: var(--td-down, #ff453a); }
+.fsq-note { margin: 4px 0 0; font: 0.72rem var(--td-sans, Inter, sans-serif); color: var(--td-soft); }
+@media (max-width: 560px) { .fsq-lab { font-size: 26px; } .fsq-v { font-size: 32px; } .fsq-was { font-size: 22px; } }
+.fsq-lg { display: flex; gap: 16px; justify-content: center; font: 700 0.76rem var(--td-sans, Inter, sans-serif); color: var(--td-soft); }
+.fsq-lg i { display: inline-block; width: 18px; height: 10px; margin-right: 6px; vertical-align: 0; border-radius: 2px; }
+.fsq-lg i.now { background: color-mix(in srgb, var(--bc-band, #e3b866) 45%, transparent); border: 2px solid var(--bc-band, #e3b866); }
+.fsq-lg i.prev { background: rgba(142, 142, 147, 0.18); border: 2px dashed #8e8e93; }
+html[data-theme] .td .fsq p.fsq-note, .td .fsq .fsq-note { margin: 6px 0 0 !important; font: 0.74rem/1.4 var(--td-sans, Inter, sans-serif) !important; color: var(--td-soft) !important; text-align: center; }
