@@ -3097,3 +3097,9 @@ html[data-theme] .club-table.witb-mine :is(td, th):is(.c-rounds, .c-sg, .actions
 .witb-mine tr.witb-virt td { color: color-mix(in srgb, currentColor 78%, transparent); }
 .witb-mine tr.witb-virt td .c-club strong, .witb-mine tr.witb-virt strong { font-weight: 600; }
 .witb-pop-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+/* (update 1119) Course Prep's aggressiveness table: the bar in the Difference column, positives from its left edge, negatives from its right */
+.cs-site .cs-agg-t .dcol { width: 50%; text-align: center !important; }
+.cs-site .cs-db { position: relative; display: block; height: 18px; }
+.cs-site .cs-db i { position: absolute; top: 3px; bottom: 3px; }
+.cs-site .cs-db i.up { background: #30d158; border-radius: 0 3px 3px 0; } .cs-site .cs-db i.dn { background: #ff453a; border-radius: 3px 0 0 3px; }
+.cs-site .cs-db b { position: absolute; top: 50%; transform: translateY(-50%); font-size: 0.74rem; white-space: nowrap; }
