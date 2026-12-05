@@ -1,6 +1,7 @@
 // (update 1160) The new Player Stats blocks: strokes gained by category, Key Stats, Getting better or worse,
 // and Gap to a rank. Each function takes S first: the Stats page's state and helpers (see sgDashboard.js).
-import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor } from "./sgShared.js";
+import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor, gearInfo } from "./sgShared.js";
+import { officialBest } from "./sgDetail.js"; // (update 1167)
 import { statDef, fmtStat } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
 import { formN } from "./defs.js";
@@ -9,6 +10,8 @@ import { formUnits } from "./sgHero.js";
 const NAME = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };
 const LOW = { OTT: "off the tee", APP: "approach", ARG: "around the green", PUTT: "putting" };
 const sgTxt = (v) => (v == null || !Number.isFinite(v) ? "—" : fmtSG(v));
+/* (update 1167) one solid colour a bar: red near 0, yellow at the middle, green at the right end */
+const pbCol = (pb) => (pb <= 50 ? `color-mix(in oklab, var(--pm-g2) ${Math.round(pb * 2)}%, var(--pm-g1))` : `color-mix(in oklab, var(--pm-g3) ${Math.round((pb - 50) * 2)}%, var(--pm-g2))`);
 const pctBetter = (rank, of) => (rank && of > 1 ? Math.round(((of - rank) / (of - 1)) * 100) : null);
 const shortD = (d) => { const t = Date.parse(String(d || "").slice(0, 10)); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }) : ""; };
 const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
@@ -86,7 +89,7 @@ export function keyStats(S, f) {
     if (x.def.higher != null && others.length >= 10) rank = others.filter((y) => (x.def.higher === false ? y < v - 1e-12 : y > v + 1e-12)).length + 1;
     const pb = pctBetter(rank, of), name = x.dist ? x.dist : b.cat === "ROUND" ? KEY_NAME[x.key] || x.def.label : x.def.label;
     return el("div", { class: `pm-ks${x.dist ? " sub" : ""}` }, [el("span", { class: "pm-ks-name" }, name), el("span", { class: "pm-ks-v num" }, fmtStat(x.def, v)),
-      pb != null && S.showRanks ? el("div", { class: "pm-pbar", role: "img", "aria-label": `Better than ${pb}% of players` }, el("span", { style: `width:${Math.max(2, pb)}%;--pb:${Math.max(2, pb)}` })) : el("span", { class: "pm-pbar none" }),
+      pb != null && S.showRanks ? el("div", { class: "pm-pbar", role: "img", "aria-label": `Better than ${pb}% of players` }, el("span", { style: `width:${Math.max(2, pb)}%;background:${pbCol(pb)}` })) : el("span", { class: "pm-pbar none" }),
       el("span", { class: "pm-ks-r num muted" }, rank && S.showRanks ? S.ordinal(rank) : "")]); };
   const secs = blocks.map((b) => { const out = [];
     for (let i = 0; i < b.rows.length; i++) { const x = b.rows[i]; if (x.dist) continue;
@@ -368,8 +371,9 @@ function dropPractice(S, worst, kept, sel) {
         el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, where(x)), el("span", { class: "num pm-cat-v loss" }, `\u2212${x.g.toFixed(2)}`)]),
         el("div", { class: "pm-cat-sub num" }, `${sgTxt(x.r)} in the worst ${wN} vs ${sgTxt(x.b)} in the other ${kN} rounds, per round`),
         x.drill ? el("div", { class: "pm-rec-d" }, [el("span", {}, [el("b", {}, x.drill.title), el("span", { class: "muted" }, ` \u00b7 ${x.drill.reps} ${x.c === "PUTT" ? "putts" : "balls"} a set`)]), el("span", { class: "pm-tag" }, goalText(x.drill))]) : null,
-        howBox([`The worst ${wN} rounds are the ones dropped to average what #${sel.t} does. In them, ${where(x)} gains ${sgTxt(x.r)} strokes per round; in the other ${kN} rounds it gains ${sgTxt(x.b)}.`,
-          `The difference, ${x.g.toFixed(2)} per round, is the ${x.order === 1 ? "" : `${S.ordinal(x.order)} `}biggest of any part of the game and distance.`, goalWhy(x.drill, x.tgt, `the other ${kN} rounds`, x.d)])])]); }),
+        howBox([`Which rounds: the worst ${wN} are the rounds dropped above (without them they'd average what #${sel.t} does). The other ${kN} are all the rest of their rounds, good and ordinary, not only elite ones.`,
+          `The gap: ${where(x)} gained ${sgTxt(x.r)} strokes per round in the worst ${wN} and ${sgTxt(x.b)} in the other ${kN}. That ${x.g.toFixed(2)} difference is the ${x.order === 1 ? "" : `${S.ordinal(x.order)} `}biggest of any part of the game and distance.`,
+          goalWhy(x.drill, x.tgt, `the other ${kN} rounds`, x.d), x.drill?.goal != null && x.tgt ? "So the goal is their own normal level: the one missing in the bad rounds." : null].filter(Boolean))])]); }),
     canAdd ? go : el("p", { class: "pm-foot" }, "Drills can be added to the practice plan by the player or their coach."), canAdd ? status : null].filter(Boolean);
 }
 
@@ -379,7 +383,8 @@ function howBox(lines) { return el("details", { class: "pm-how" }, [el("summary"
 // where a drill's goal came from (or why it has none)
 function goalWhy(d, tgt, whose, dist) {
   if (!d) return null;
-  if (d.goal != null && tgt) return `Drill goal: ${goalText(d)}. From ${whose}: ${tgt.def.label}${dist ? ` from ${dist}` : ""} of ${fmtStat(tgt.def, tgt.ve)}, over ${Math.round(tgt.w)} ${Math.round(tgt.w) === 1 ? "attempt" : "attempts"}${d.kind === "prox" ? "" : `, so ${d.goal} of ${d.reps} a set`}.`;
+  if (d.goal != null && tgt) { const n = Math.round(tgt.w);
+    return `The target (${goalText(d)}): in ${whose}, their ${tgt.def.label}${dist ? ` from ${dist}` : ""} was ${fmtStat(tgt.def, tgt.ve)}, over ${n} ${n === 1 ? "attempt" : "attempts"}. ${d.kind === "prox" ? "Each set aims to match that average." : `At that rate, ${d.goal} of ${d.reps} in a set.`}`; }
   const what = { OTT: "fairway", APP: "proximity or greens hit", ARG: "proximity", PUTT: "putts made" }[d.cat] || "matching";
   return `No number for the drill goal: the data has no ${what} stat${dist ? ` from ${dist}` : ""} to set one from. The first set's score becomes the mark to beat.`;
 }
@@ -449,6 +454,51 @@ function openPlan(S, x) {
   try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
 }
 
+// ======================== (update 1167) The main card's chart: the rolling 12-round average, with what each level is worth ========================
+// The line: strokes gained per round over the last 12 rounds (3 events on the DP World Tour), after each round. The bands: this
+// selection's field: the #10 player's average (Top 10 pace), the #50 player's (Top 50) and the tour average (0 strokes gained).
+const SVGN = "http://www.w3.org/2000/svg";
+const sv = (tag, at = {}, txt = null) => { const n = document.createElementNS(SVGN, tag); for (const [k, v] of Object.entries(at)) if (v != null) n.setAttribute(k, String(v)); if (txt != null) n.textContent = txt; return n; };
+function rollChart(S, mine, slicedField, onTap) {
+  const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const fu = formUnits(S, ordered), N = formN(S.eventMode); if (fu.length < 4) return null;
+  const n = fu.length >= N + 3 ? N : Math.max(2, Math.min(N, Math.floor(fu.length / 2)));
+  const pts = []; for (let i = n - 1; i < fu.length; i++) { const w = fu.slice(i - n + 1, i + 1).flat(), v = S.metric(w); if (v != null && Number.isFinite(v)) pts.push({ v, d: String(w.at(-1)?.date || "").slice(0, 10), ev: w.at(-1)?.event || "" }); }
+  if (pts.length < 2) return null;
+  const vals = S.rankAmong(slicedField, S.me.key).vals || [], at = (k) => (vals.length >= k ? vals[k - 1].v : null);
+  const bands = [[at(10), "Top 10 pace"], [at(50), "Top 50"], [0, "Tour avg"]].filter(([v]) => v != null && Number.isFinite(v));
+  const unit = S.eventMode ? "events" : "rounds";
+  const info = el("p", { class: "pm-roll-info", "aria-live": "polite" }, `Each point: the average of the ${n} ${unit} up to that ${S.eventMode ? "event" : "round"}. Tap a point.`);
+  const box = el("div", { class: "pm-roll", role: "img", "aria-label": `Rolling ${n}-${S.eventMode ? "event" : "round"} average, now ${sgTxt(pts.at(-1).v)} strokes gained per round` });
+  const mon = (d) => { const t = Date.parse(d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : ""; };
+  let sel = pts.length - 1;
+  const draw = () => {
+    const W = Math.max(260, Math.round(box.clientWidth || 320)), H = Math.round(Math.min(240, Math.max(170, W * 0.5))), L = 30, Rt = 8, T = 10, B = H - 22;
+    const all = [...pts.map((p) => p.v), ...bands.map(([v]) => v)], lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2;
+    const y = (v) => T + ((hi - v) / (hi - lo || 1)) * (B - T), x = (i) => L + (i / (pts.length - 1)) * (W - L - Rt);
+    const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "pm-roll-svg" });
+    const b10 = bands.find(([, t]) => t === "Top 10 pace")?.[0], b50 = bands.find(([, t]) => t === "Top 50")?.[0];
+    if (b10 != null) s.append(sv("rect", { x: L, y: T, width: W - L - Rt, height: Math.max(0, y(b10) - T), class: "pm-band top" }));
+    if (b10 != null && b50 != null) s.append(sv("rect", { x: L, y: y(b10), width: W - L - Rt, height: Math.max(0, y(b50) - y(b10)), class: "pm-band mid" }));
+    const step = hi - lo > 3 ? 1 : 0.5; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) s.append(sv("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "pm-roll-t" }, `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`));
+    bands.forEach(([v, t]) => { s.append(sv("line", { x1: L, x2: W - Rt, y1: y(v), y2: y(v), class: `pm-band-l${v === 0 ? " zero" : ""}` }), sv("text", { x: W - Rt - 2, y: y(v) + 13, "text-anchor": "end", class: "pm-roll-t pm-band-t" }, `${t} ${sgTxt(v)}`)); });
+    s.append(sv("polyline", { points: pts.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" "), class: "pm-roll-line" }));
+    const p = pts[sel], cx = x(sel), cy = y(p.v);
+    s.append(sv("line", { x1: cx, x2: cx, y1: T, y2: B, class: "pm-roll-x" }), sv("circle", { cx, cy, r: 5, class: "pm-roll-dot" }));
+    const lab = `${sgTxt(p.v)}${sel === pts.length - 1 ? " now" : ""}`, right = cx > W * 0.6;
+    s.append(sv("text", { x: right ? cx - 9 : cx + 9, y: cy - 9 < T + 10 ? cy + 18 : cy - 9, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, lab));
+    s.append(sv("text", { x: L, y: H - 4, class: "pm-roll-t" }, mon(pts[0].d)), sv("text", { x: W - Rt, y: H - 4, "text-anchor": "end", class: "pm-roll-t" }, mon(pts.at(-1).d)));
+    const hit = sv("rect", { x: L, y: 0, width: W - L - Rt, height: H, fill: "transparent", class: "pm-roll-hit" });
+    const pick = (e) => { const r = s.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W; sel = Math.max(0, Math.min(pts.length - 1, Math.round(((px - L) / (W - L - Rt)) * (pts.length - 1)))); draw();
+      const q = pts[sel]; mount(info, [el("b", {}, sgTxt(q.v)), ` strokes gained per round over the ${n} ${unit} up to ${shortD(q.d)}, ${q.d.slice(0, 4)}${q.ev ? ` (${q.ev})` : ""}`]); };
+    hit.addEventListener("pointerdown", pick); s.append(hit);
+    box.replaceChildren(s);
+  };
+  try { new ResizeObserver(() => draw()).observe(box); } catch { /* */ } requestAnimationFrame(draw);
+  const more = onTap ? el("button", { type: "button", class: "pm-link pm-roll-more" }, `Every ${S.eventMode ? "event" : "tournament"} \u2192`) : null; more?.addEventListener("click", onTap);
+  return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, [el("p", { class: "pm-kick pm-kick-m" }, `${S.st.cats.length === 1 ? (NAME[S.st.cats[0]] || "").toUpperCase() : "SG: TOTAL"} \u00b7 ROLLING ${n} ${unit.toUpperCase()}`), more]), box, info]);
+}
+
 // ======================== (update 1163) The main card, as in the mock-up ========================
 // Built around the old card's own parts (its chart, and its rank, form, rounds and finishes pop-ups), moved in.
 export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
@@ -493,11 +543,141 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
     fp,
     /* the old card's own pills, moved in: rounds, events, wins and top 10s, each still opening its pop-up */
     (() => { const keep = chips.filter((b) => b !== rankChip && b !== formChip); return keep.length ? el("div", { class: "pm-hero-chips" }, keep) : null; })(),
-    chart, el("div", { class: "pm-hero-foot" }, [ins, foot]),
+    rollChart(S, mine, slicedField, chart ? () => chart.click() : null) || chart, el("div", { class: "pm-hero-foot" }, [ins, foot]),
   ]);
   return el("div", { class: "pm-hero-wrap" }, [pageHead, card, el("div", { class: "pm-hidden", hidden: true }, heroEl)]);
 }
 
 // (update 1165) the older sections below the new blocks (Elite Round Share, SG Trends by Product, Ability vs Consistency,
 // Best & worst tournaments): tagged so the new look's styles reach them
-export function legacy(list, from) { list.forEach((n, i) => { if (i >= from && n?.classList) n.classList.add("pm-legacy"); }); return list; }
+// ======================== (update 1167) the four lower sections, in the new look ========================
+const chips = (label, items, cur, onPick) => el("div", { class: "pm-chips", role: "group", "aria-label": label }, items.map(([v, l, off]) => {
+  const on = v === cur, b = el("button", { type: "button", class: `pm-chip${on ? " on" : ""}`, "aria-pressed": String(on), disabled: !!off }, l);
+  b.addEventListener("click", () => { if (!on) onPick(v); }); return b; }));
+const roundsOnly = (rs) => (rs || []).filter((rd) => !rd.eventLevel);
+const avg = (xs) => (xs.length ? xs.reduce((t, v) => t + v, 0) / xs.length : null);
+// a chart drawn at the width it's given (and again when that changes)
+function sized(cls, draw) { const box = el("div", { class: cls }); const go = () => { const W = Math.round(box.clientWidth || 300); if (W > 40) box.replaceChildren(draw(W)); };
+  box.redraw = go; try { new ResizeObserver(go).observe(box); } catch { /* */ } requestAnimationFrame(go); return box; }
+
+// ---- Elite rounds: the share of their rounds at a #1 level, and what those rounds have that the rest don't ----
+export function eliteBlock(S, mine, slicedField) {
+  if (!S.me) return null;
+  const rs = roundsOnly(mine), vals = S.rankAmong(slicedField, S.me.key).vals || [];
+  const best = vals.find((x) => x.key !== S.me.key)?.v; if (rs.length < 8 || best == null) return null;
+  const per = rs.map((rd) => ({ rd, v: S.metric([rd]) })).filter((x) => x.v != null && Number.isFinite(x.v));
+  const elite = per.filter((x) => x.v >= best).map((x) => x.rd), rest = per.filter((x) => x.v < best).map((x) => x.rd);
+  const pct = Math.round((elite.length / per.length) * 100);
+  const rows = S.catsAvail.map(([k]) => ({ k, a: elite.length ? S.perRoundOf(elite, k) : null, b: rest.length ? S.perRoundOf(rest, k) : null })).filter((x) => x.a != null || x.b != null);
+  const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, `${elite.length} of ${per.length} rounds at a #1 level`)]);
+  const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"),
+    ...rows.flatMap((x) => [el("span", {}, NAME[x.k]), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b))])]) : null;
+  return el("section", { class: "pm-block pm-elite" }, [head("ELITE ROUNDS", null), big, tbl,
+    howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: the ${elite.length} rounds at that level or better. Rest: the other ${rest.length}. Each column is strokes gained per round in those rounds.`])]);
+}
+
+// ---- SG trends by product: a bar a round / event / month / year; bars since the last change of product in gold ----
+export function productBlock(S, mine) {
+  if (!S.me || !mine?.length) return null;
+  const st = S.st, cat = st.cats.length === 1 ? st.cats[0] : "";
+  const ottBand = { Driver: /driver/i, "Non-Driver": /wood|hybrid|non.?driver|3w|5w/i, Irons: /iron/i };
+  const prodOf = (s, kind) => (kind === "Balls" ? (s.ball ? `Ball|${s.ball}` : null) : s.gear || null);
+  const fits = (s, kind) => { if (cat && s.cat !== cat) return false; if (kind === "Balls") return !!s.ball;
+    if (cat === "OTT" && ottBand[kind]) return ottBand[kind].test(String(s.dist || "")) && !!s.gear;
+    return !!s.gear && (S.PROD_KINDS[kind] || []).includes(gearInfo(s.gear).kind); };
+  const kinds = (S.PROD_FOR[cat] || S.PROD_FOR[""]).filter((k) => mine.some((rd) => (rd.shots || []).some((s) => fits(s, k))));
+  if (!kinds.includes(st.productKind)) st.productKind = kinds[0] || null;
+  const kind = st.productKind, by = ["round", "event", "month", "year"].includes(st.pmBy) ? st.pmBy : "event";
+  let rs = kind ? mine.map((rd) => ({ ...rd, shots: (rd.shots || []).filter((s) => fits(s, kind)) })).filter((rd) => rd.shots.length) : [];
+  const noProd = !rs.length; if (noProd) rs = mine;
+  const ordered = [...rs].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const keyOf = (rd, i) => { const d = String(rd.date || ""); return by === "round" ? `r${i}` : by === "year" ? d.slice(0, 4) : by === "month" ? d.slice(0, 7) : `${rd.event || d}|${d.slice(0, 4)}`; };
+  const G = new Map(); ordered.forEach((rd, i) => { const k = keyOf(rd, i), g = G.get(k) || G.set(k, { k, rs: [], prods: new Map(), d: String(rd.date || "").slice(0, 10), ev: rd.event }).get(k); g.rs.push(rd);
+    if (!noProd) for (const s of rd.shots) { const p = prodOf(s, kind); if (p) g.prods.set(p, (g.prods.get(p) || 0) + (s.w || 1)); } });
+  const list = [...G.values()].map((g) => ({ ...g, v: noProd ? S.metric(g.rs) : g.rs.reduce((t, rd) => t + rd.shots.reduce((u, s) => u + (s.sg || 0), 0), 0) / g.rs.length, top: [...g.prods].sort((a, b) => b[1] - a[1])[0]?.[0] || null })).filter((g) => g.v != null && Number.isFinite(g.v));
+  if (list.length < 2) return null;
+  const nameOf = (p) => { if (!p) return "No product recorded"; if (p.startsWith("Ball|")) return p.slice(5); const gi = gearInfo(p); return `${gi.brand} ${gi.model}`.trim() || p; };
+  const cur = noProd ? null : list.at(-1).top; let from = list.length; if (cur) { from = list.length - 1; while (from > 0 && (list[from - 1].top === cur || !list[from - 1].top)) from--; }
+  const changed = cur && from > 0, word = { Driver: "driver", "Non-Driver": "woods", Irons: "irons", Wedges: "wedges", Putters: "putter", Balls: "ball" }[kind] || "product";
+  const lab = (g) => (by === "round" ? `${shortD(g.d)}${g.rs[0]?.roundNo ? ` R${g.rs[0].roundNo}` : ""}` : by === "event" ? (g.ev || shortD(g.d)) : by === "month" ? mon(g.d) : g.d.slice(0, 4));
+  const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, "Tap a bar for its numbers.");
+  let sel = -1;
+  const chart = sized("pm-pt", (W) => {
+    const H = 150, T = 8, B = H - 22, mx = Math.max(0.5, ...list.map((g) => g.v)), mn = Math.min(0, ...list.map((g) => g.v)), y = (v) => T + ((mx - v) / (mx - mn || 1)) * (B - T);
+    const bw = W / list.length, s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
+    s.append(sv("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "pm-pt-0" }));
+    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("rect", { x: (i * bw + Math.min(2, bw * 0.15)).toFixed(1), y: Math.min(y(g.v), y(0)).toFixed(1), width: Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), height: Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), rx: Math.min(3, bw / 4), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}` });
+      const h = sv("rect", { x: (i * bw).toFixed(1), y: 0, width: bw.toFixed(1), height: H, fill: "transparent", class: "pm-hit" });
+      h.addEventListener("click", () => { sel = i; chart.redraw(); mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`]); });
+      s.append(r, h); });
+    if (changed) { const xx = from * bw; s.append(sv("line", { x1: xx, x2: xx, y1: T, y2: H - 4, class: "pm-pt-cut" }), sv("text", { x: xx + 5, y: H - 6, class: "pm-roll-t" }, `New ${word}`)); }
+    return s; });
+  const kindChips = kinds.length > 1 ? chips("Product", kinds.map((k) => [k, k]), kind, (v) => { st.productKind = v; S.draw(); }) : null;
+  const byChips = chips("Bars by", [["round", "Round", S.eventView], ["event", "Event"], ["month", "Month"], ["year", "Year"]], by, (v) => { st.pmBy = v; S.draw(); });
+  const note = noProd ? el("p", { class: "pm-foot" }, "No product recorded on these rounds, so every bar is grey. Products come from Enter New Round (with WITB) or a club column in an uploaded file.")
+    : el("p", { class: "pm-pt-key" }, changed ? [el("i", { class: "k old" }), "Before ", el("i", { class: "k now" }), `${nameOf(cur)} (since ${shortD(list[from].d)})`] : [el("i", { class: "k now" }), `${nameOf(cur)} all along`]);
+  const more = noProd ? null : el("details", { class: "pm-more-d", open: !!st.ptMore }, [el("summary", {}, "Products table, Compare and editing"), S.productTrend(mine, cat, null)]);
+  more?.addEventListener("toggle", () => { st.ptMore = more.open; });
+  return el("section", { class: "pm-block pm-prod" }, [head(`SG TRENDS · BY PRODUCT${kind ? ` · ${kind.toUpperCase()}` : ""}`, null), byChips, kindChips, chart, note, info, more]);
+}
+const mon = (d) => { const t = Date.parse(String(d).length === 7 ? `${d}-15` : d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : String(d); };
+
+// ---- Ability vs consistency: the top 20 by average (and this player), average across, steadiness up ----
+export function steadyBlock(S, slicedField) {
+  if (!S.me) return null;
+  const cat = S.st.cats.length === 1 ? S.st.cats[0] : null;
+  const pts = S.rankedField(slicedField).map((p) => { const vs = roundsOnly(p.rounds).map((rd) => S.perRoundOf([rd], cat)).filter((v) => v != null && Number.isFinite(v));
+    return vs.length >= 8 ? { p, x: avg(vs), y: S.sdOf(vs) } : null; }).filter((o) => o && o.y != null).sort((a, b) => b.x - a.x);
+  const me = pts.find((o) => o.p.key === S.me.key); if (!me || pts.length < 6) return null;
+  const top = pts.slice(0, 20), inTop = top.includes(me), shown = inTop ? top : [...top, me], others = top.filter((o) => o !== me);
+  const med = (xs) => { const a = [...xs].sort((u, v) => u - v); return a.length ? a[Math.floor(a.length / 2)] : 0; };
+  const mx = med(top.map((o) => o.x)), my = med(top.map((o) => o.y)), steadier = others.filter((o) => o.y > me.y).length;
+  const lvl = !inTop ? "Outside the top 20 by average" : me.x >= mx ? "High level" : "Lower level than most of the top 20";
+  const stw = steadier > others.length / 2 ? "steadier than most of the top 20" : steadier === Math.floor(others.length / 2) ? "as steady as the middle of the top 20" : "less steady than most of the top 20";
+  const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, `Swing of ±${me.y.toFixed(2)} per round against the top 20's typical ±${my.toFixed(2)}. Tap a dot.`);
+  const nm = (o) => (o.p.label || o.p.name || "").split(/\s+/).at(-1);
+  const chart = sized("pm-sc", (W) => {
+    const H = Math.round(Math.min(230, Math.max(170, W * 0.55))), L = 8, Rt = 8, T = 18, B = H - 18;
+    const xs = shown.map((o) => o.x), ys = shown.map((o) => o.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const X = (v) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - Rt), Y = (v) => T + ((v - y0) / (y1 - y0 || 1)) * (B - T);
+    const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
+    s.append(sv("line", { x1: X(mx), x2: X(mx), y1: T - 6, y2: B, class: "pm-sc-q" }), sv("line", { x1: L, x2: W - Rt, y1: Y(my), y2: Y(my), class: "pm-sc-q" }),
+      sv("text", { x: L, y: 10, class: "pm-roll-t" }, "↑ Steadier"), sv("text", { x: W - Rt, y: H - 2, "text-anchor": "end", class: "pm-roll-t" }, "Better average →"));
+    shown.filter((o) => o !== me).forEach((o) => { const c = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 4, class: "pm-sc-d" }), h = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 12, fill: "transparent", class: "pm-hit" });
+      h.addEventListener("click", () => mount(info, [el("b", {}, o.p.label || ""), `: ${sgTxt(o.x)} per round, swing ±${o.y.toFixed(2)}`])); s.append(c, h); });
+    const cx = X(me.x), cy = Y(me.y), right = cx > W * 0.65;
+    s.append(sv("circle", { cx, cy, r: 6.5, class: "pm-sc-me" }), sv("text", { x: right ? cx - 10 : cx + 10, y: cy + 4, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, nm(me)));
+    return s; });
+  return el("section", { class: "pm-block pm-steady" }, [head("ABILITY vs CONSISTENCY", null), el("p", { class: "pm-sc-line" }, `${lvl}, and ${stw}.`), chart, info,
+    howBox([`Each dot is one of the 20 best players by average in this selection${inTop ? "" : `, plus ${S.me.label || "this player"}`}, with 8 or more rounds.`, "Across: strokes gained per round. Up: steadier (a smaller round-to-round swing, the standard deviation of their rounds). The lines are the top 20's middle values."])]);
+}
+
+// ---- Best & worst tournaments: the best 3 and worst 3 weeks (every one behind a button) ----
+export function bestWorstBlock(S, mine) {
+  if (!S.me) return null;
+  const yrOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4)), evN = (e) => String(e || "").replace(/\s+\d{4}$/, "").trim();
+  const ckey = (c) => String(c || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w && !["golf", "club", "course", "links", "gc", "cc", "country", "the", "and", "resort"].includes(w)).join(" ");
+  const ev = new Map(); for (const rd of mine || []) { if (!rd.event) continue; const k = `${evN(rd.event)}|${ckey(rd.course)}`;
+    const e = ev.get(k) || ev.set(k, { key: k, name: evN(rd.event), course: rd.course || null, rs: [], yrs: new Set(), last: null }).get(k); e.rs.push(rd); e.yrs.add(yrOf(rd)); if (!e.course && rd.course) e.course = rd.course;
+    const yk = `${rd.event}|${yrOf(rd)}`; if (!e.last || yrOf(rd) > e.last.split("|").at(-1)) e.last = yk; }
+  const rows = [...ev.values()].map((e) => ({ ...e, tot: S.metric(e.rs) })).filter((e) => e.tot != null && Number.isFinite(e.tot)).sort((a, b) => b.tot - a.tot);
+  const full = (e) => e.rs.length >= 2 || e.rs.some((r) => r.eventLevel), counted = rows.filter(full); if (counted.length < 4) return null;
+  const k3 = Math.min(3, Math.floor(counted.length / 2)), top = counted.slice(0, k3), bot = counted.slice(-k3), all = !!S.st.bwAll;
+  const list = all ? rows : [...top, ...bot];
+  const yrsT = (e) => { const y = [...e.yrs].sort(); return y.length === 1 ? y[0] : `${y[0]}–${y.at(-1).slice(2)}`; };
+  const open = (r) => { try { sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st: { resKey: r.last || r.key, resRound: null, resHole: null } })); location.hash = "#/historical"; window.scrollTo({ top: 0 }); } catch { /* */ } };
+  const finT = (f) => (!f ? "—" : f === "Won" ? "WIN" : f);
+  const tr = (r) => { const f = officialBest(S, r), row = el("tr", { class: `pm-bw-r${top.includes(r) ? " top" : bot.includes(r) ? " bot" : ""}`, tabindex: "0", title: `Open ${r.name} in Tournament Results` }, [
+    el("td", { class: `num b ${r.tot >= 0 ? "gain" : "loss"}` }, sgTxt(r.tot)), el("td", { class: "pm-bw-n" }, [el("b", {}, r.name), el("small", {}, [r.course, yrsT(r)].filter(Boolean).join(" · "))]),
+    el("td", { class: "pm-bw-c" }, r.course || "—"), el("td", { class: "pm-bw-c num" }, yrsT(r)), el("td", { class: "num" }, String(r.rs.length)), el("td", { class: `num pm-bw-f${f === "Won" ? " win" : f === "MC" ? " mc" : ""}` }, finT(f))]);
+    row.addEventListener("click", () => open(r)); row.addEventListener("keydown", (e) => { if (e.key === "Enter") open(r); }); return row; };
+  const body = all ? list.map(tr) : [...top.map(tr), el("tr", { class: "pm-bw-gap" }, el("td", { colspan: "6" }, "⋯")), ...bot.map(tr)];
+  const lead = (() => { const c = S.catsAvail.map(([k]) => ({ k, d: (avg(top.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0) - (avg(bot.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0) })).sort((a, b) => b.d - a.d)[0];
+    return c ? el("p", { class: "pm-sc-line" }, [el("b", {}, `${NAME[c.k]} drives the good weeks`), `: ${sgTxt(c.d)} per round better in the best ${k3} than the worst ${k3}.`]) : null; })();
+  const btn = el("button", { type: "button", class: "pm-link pm-ks-all" }, all ? `Show only the best and worst ${k3}` : `Show all ${rows.length} tournaments`); btn.addEventListener("click", () => { S.st.bwAll = !all; S.draw(); });
+  return el("section", { class: "pm-block pm-bw" }, [head("BEST & WORST TOURNAMENTS", null), lead,
+    el("div", { class: "pm-bw-scroll" }, el("table", { class: "pm-bw-t" }, [el("thead", {}, el("tr", {}, [["SG a round", "num"], ["Tournament", ""], ["Course", "pm-bw-c"], ["Years", "pm-bw-c num"], ["Rounds", "num"], ["Finish", "num"]].map(([t, c]) => el("th", { class: c }, t)))), el("tbody", {}, body)])),
+    btn, el("p", { class: "pm-foot" }, "Tap a tournament to open it in Tournament Results. Weeks with one round on record are listed but not counted in the best or worst.")]);
+}
+
+export function legacy(list, from) { list.forEach((n, i) => { if (i >= from && n?.classList && !n.classList.contains("pm-block")) n.classList.add("pm-legacy"); }); return list; }

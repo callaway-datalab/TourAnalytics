@@ -519,7 +519,7 @@ let PIres = null, PIwant = new Set(); const PIestBy = new Map(); /* (update 1085
 /* (update 1085) each season's finish: the official result (matched by name, else by the week's dates, as Tournament Results
    does); for a tournament with no official result (the majors), the finish worked out from the shots' hole-by-hole scores;
    a missed cut "MC". The best of the seasons shown; "MC" only when every season was a missed cut. */
-function officialBest(S, r) {
+export function officialBest(S, r) {
   const who = S.me?.label; if (!who) return null;
   const code = { PGA: "R", "PGA TOUR": "R", R: "R", KFT: "H", "Korn Ferry": "H", H: "H" }[String(r.rs[0]?.tour || "PGA")] || (/korn|kft/i.test(String(r.rs[0]?.tour)) ? "H" : /dp|euro/i.test(String(r.rs[0]?.tour)) ? null : "R");
   if (!code) return null;

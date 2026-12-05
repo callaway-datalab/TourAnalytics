@@ -1319,8 +1319,12 @@ export async function render(main, { previewClient } = {}) {
     svg.append(defs);
     for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: sq(f), class: "ts-ring" }));
     cats.forEach((_, i) => { const [x1, y1] = xy(i, 0), [x2, y2] = xy(i, 1); svg.append(mk0("line", { x1, y1, x2: x2.toFixed(1), y2: y2.toFixed(1), stroke: `url(#${gid}a${i})`, class: "ts-axis" })); });
-    svg.append(mk0("polygon", { points: ORD.map((i) => xy(i, rad(i)).map((n) => n.toFixed(1)).join(",")).join(" "), class: "ts-me", style: `fill:url(#${gid}g)` }));
     const DC = cats.map((_, i) => colAt(posOf(i, P[i])));
+    svg.append(mk0("polygon", { points: ORD.map((i) => xy(i, rad(i)).map((n) => n.toFixed(1)).join(",")).join(" "), class: "ts-me", style: `fill:url(#${gid}g);stroke:none !important` }));
+    /* (update 1167) each side of the shape runs from one dot's colour to the next */
+    ORD.forEach((i, j) => { const k2 = ORD[(j + 1) % ORD.length], [x1, y1] = xy(i, rad(i)), [x2, y2] = xy(k2, rad(k2)), id = `${gid}e${j}`;
+      const lg = mk0("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1: x1.toFixed(1), y1: y1.toFixed(1), x2: x2.toFixed(1), y2: y2.toFixed(1) }); lg.append(mk0("stop", { offset: "0", "stop-color": DC[i] }), mk0("stop", { offset: "1", "stop-color": DC[k2] })); defs.append(lg);
+      svg.append(mk0("line", { x1: x1.toFixed(1), y1: y1.toFixed(1), x2: x2.toFixed(1), y2: y2.toFixed(1), stroke: `url(#${id})`, "stroke-width": "3", "stroke-linecap": "round", class: "ts-edge" })); });
     cats.forEach((_, i) => { const [x, y] = xy(i, rad(i)); svg.append(mk0("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 11, fill: DC[i], class: "ts-glow", filter: `url(#${gid}f)` }), mk0("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 6.5, fill: DC[i], class: "ts-dot2" })); });
     const LAB = [["OFF THE TEE"], ["APPROACH"], ["AROUND", "THE GREEN"], ["PUTTING"]];
     dir.forEach(([dx, dy], i) => { const x = cx + dx * (S + GAP), an = dx < 0 ? "end" : "start", L = LAB[i];
