@@ -3538,3 +3538,21 @@ html[data-theme] .td.bc .td-sec { margin: 0 !important; border-radius: 0; }
 html[data-theme] .td.bc .td-grid, html[data-theme] .td.bc .td-three, html[data-theme] .td.bc .td-stackc { gap: 0 !important; }
 html[data-theme] .td.bc .pt-card { margin: 0 !important; }
 html[data-theme] .td.bc .td-secs { margin-top: 0 !important; margin-bottom: 0 !important; }
+
+/* (update 1149) Home: the last gaps between blocks. Side-by-side sections meet (no gap, no padding between the columns),
+   and each column's last section stretches so both columns end level (no grey under the shorter one) */
+html[data-theme] .td.bc .td-two, html[data-theme] .td.bc .td-pair, html[data-theme] .td.bc .td-three { column-gap: 0 !important; row-gap: 0 !important; align-items: stretch !important; margin: 0 !important; }
+html[data-theme] .td.bc .td-stackc { padding: 0 !important; border-left: 0 !important; display: flex; flex-direction: column; }
+html[data-theme] .td.bc .td-stackc > .td-sec:last-child { flex: 1; }
+html[data-theme] .td.bc .td-side { align-self: stretch; } html[data-theme] .td.bc .td-side > .td-brief:last-child { flex: 1; }
+/* and less empty space at the foot of each story beside the lead */
+html[data-theme] .td.bc .td-side > .td-brief > :last-child, html[data-theme] .td.bc .td-sec > :last-child { margin-bottom: 0 !important; }
+
+/* (update 1149) the square skill chart 10% bigger on a computer: its column wider, the chart 10% taller than the stat boxes
+   (centred on them), with room above and below for its corner labels */
+@media (min-width: 761px) {
+  html[data-theme] .td.bc .bc-has-shape .bc-main { grid-template-columns: minmax(0, 750px) minmax(200px, 280px); }
+  html[data-theme] .td.bc .bc-has-shape .ts-plot .ts-svg { top: -5%; bottom: auto; height: 110%; }
+  html[data-theme] .td.bc .bc-has-shape .ts-sub { margin-bottom: 36px; }
+  html[data-theme] .td.bc .bc-has-shape .ts-leg { margin-top: 38px; }
+}
