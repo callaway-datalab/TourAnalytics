@@ -1,6 +1,6 @@
 // (update 1160) The new Player Stats blocks: strokes gained by category, Key Stats, Getting better or worse,
 // and Gap to a rank. Each function takes S first: the Stats page's state and helpers (see sgDashboard.js).
-import { applyFilters, el, fmtSG, mount, getState, drillFor, drillLine, practiceOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor } from "./sgShared.js";
+import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor } from "./sgShared.js";
 import { statDef, fmtStat } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
 import { formN } from "./defs.js";
@@ -71,32 +71,39 @@ function statOf(rounds, k) {
   for (const rd of rounds) for (const o of rd.obs || []) if (o.k === k && !o.dist && !o.lie && Number.isFinite(o.v)) { const ww = o.w || 1; t += o.v * ww; w += ww; }
   const v = w ? t / w : null; m.set(k, v); return v;
 }
-export function keyStats(S, f, tableBox = null) {
+export function keyStats(S, f) {
+  /* (update 1163) every traditional stat in the data (scoring, then each part of the game), each with its percentile and
+     rank among the ranked players; a stat with distances opens to show each one */
   if (!S.me) return null;
   const { mine, field } = cats(S, f);
-  const ranked = S.rankedField(field);
-  const rows = KEYS.map((k) => {
-    const v = statOf(mine, k); if (v == null) return null;
-    const def = statDef(k), vals = ranked.map((p) => ({ key: p.key, v: p.key === S.me.key ? v : statOf(p.rounds, k) })).filter((x) => x.v != null);
-    let rank = null, of = vals.length;
-    if (of >= 5 && def.higher != null) { vals.sort((a, b) => (def.higher ? b.v - a.v : a.v - b.v)); rank = vals.findIndex((x) => x.key === S.me.key) + 1 || null; }
-    return { k, def, v, rank, of, pb: pctBetter(rank, of) };
-  }).filter(Boolean);
-  if (!rows.length && !tableBox) return null;
-  const open = !!S.st.fullTableOpen;
-  const btn = tableBox ? el("button", { type: "button", class: "pm-link", "aria-expanded": String(open) }, open ? "Hide the full table" : "Open the full table") : null;
-  btn?.addEventListener("click", () => { S.st.fullTableOpen = !open; S.draw(); });
+  const ranked = S.rankedField(field).filter((p) => p.key !== S.me.key);
+  let m = ksMemo.get(mine); if (!m || m.field !== field) { m = { field, blocks: statBlocksCmp([mine, ...ranked.map((p) => p.rounds)]) }; ksMemo.set(mine, m); }
+  const order = ["ROUND", "OTT", "APP", "ARG", "PUTT"], SEC = { ROUND: "Scoring", ...NAME };
+  const blocks = [...m.blocks].filter((b) => order.includes(b.cat)).sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat));
+  const st = S.st; if (!st.ksOpen || typeof st.ksOpen !== "object") st.ksOpen = {};
+  const rowOf = (b, x) => { const v = x.values[0]; if (v == null || !Number.isFinite(v)) return null;
+    const others = x.values.slice(1).filter((y) => y != null && Number.isFinite(y)); let rank = null, of = others.length + 1;
+    if (x.def.higher != null && others.length >= 10) rank = others.filter((y) => (x.def.higher === false ? y < v - 1e-12 : y > v + 1e-12)).length + 1;
+    const pb = pctBetter(rank, of), name = x.dist ? x.dist : b.cat === "ROUND" ? KEY_NAME[x.key] || x.def.label : x.def.label;
+    return el("div", { class: `pm-ks${x.dist ? " sub" : ""}` }, [el("span", { class: "pm-ks-name" }, name), el("span", { class: "pm-ks-v num" }, fmtStat(x.def, v)),
+      pb != null && S.showRanks ? el("div", { class: "pm-pbar", role: "img", "aria-label": `Better than ${pb}% of players` }, el("span", { style: `width:${Math.max(2, pb)}%` })) : el("span", { class: "pm-pbar none" }),
+      el("span", { class: "pm-ks-r num muted" }, rank && S.showRanks ? S.ordinal(rank) : "")]); };
+  const secs = blocks.map((b) => { const out = [];
+    for (let i = 0; i < b.rows.length; i++) { const x = b.rows[i]; if (x.dist) continue;
+      const subs = []; for (let k = i + 1; k < b.rows.length && b.rows[k].dist && b.rows[k].key === x.key; k++) subs.push(b.rows[k]);
+      const r = rowOf(b, x); if (!r) continue; out.push(r);
+      const sr = subs.map((y) => rowOf(b, y)).filter(Boolean);
+      if (sr.length) { const id = `${b.cat}|${x.key}`, box = el("div", { class: "pm-ks-subs", hidden: !st.ksOpen[id] }, sr);
+        const t = el("button", { type: "button", class: "pm-ks-more", "aria-expanded": String(!!st.ksOpen[id]) }, `${st.ksOpen[id] ? "Hide" : "By distance"} (${sr.length})`);
+        t.addEventListener("click", () => { st.ksOpen[id] = !st.ksOpen[id]; box.hidden = !st.ksOpen[id]; t.setAttribute("aria-expanded", String(!!st.ksOpen[id])); t.textContent = `${st.ksOpen[id] ? "Hide" : "By distance"} (${sr.length})`; });
+        out.push(t, box); } }
+    return out.length ? el("div", { class: "pm-ks-sec" }, [el("p", { class: "pm-ks-h" }, SEC[b.cat]), ...out]) : null; }).filter(Boolean);
   return el("section", { class: "pm-block pm-keys" }, [
     head("KEY STATS", null, S.showRanks ? el("span", { class: "pm-unit" }, "percentile · rank") : null),
-    rows.length ? el("div", { class: "pm-key-list" }, rows.map((x) => el("div", { class: "pm-ks" }, [
-      el("span", { class: "pm-ks-name" }, KEY_NAME[x.k] || x.def.label),
-      el("span", { class: "pm-ks-v num" }, fmtStat(x.def, x.v)),
-      x.pb != null && S.showRanks ? el("div", { class: "pm-pbar", role: "img", "aria-label": `Better than ${x.pb}% of players` }, el("span", { style: `width:${Math.max(2, x.pb)}%` })) : el("span", { class: "pm-pbar none" }),
-      el("span", { class: "pm-ks-r num muted" }, x.rank && S.showRanks ? S.ordinal(x.rank) : ""),
-    ]))) : el("p", { class: "pm-line muted" }, "No scoring, driving or putting stats in this data."),
-    btn, open && tableBox ? el("div", { class: "pm-table" }, tableBox) : null,
+    secs.length ? el("div", { class: "pm-key-list" }, secs) : el("p", { class: "pm-line muted" }, "No traditional stats (scoring, driving, greens, putting) in this data."),
   ]);
 }
+const ksMemo = new WeakMap();
 
 // ---- Getting better or worse: the last 12 rounds against the 12 before (or 48 vs 48) ----
 export function trendsBlock(S, f) {
@@ -144,44 +151,6 @@ export function trendsBlock(S, f) {
   ]);
 }
 
-// ---- Gap to a rank: the player against whoever is ranked #N, category by category ----
-export const gapTarget = (r) => (r <= 1 ? 2 : r <= 5 ? 1 : Math.floor((r - 1) / 5) * 5);
-export function gapBlock(S, f) {
-  if (!S.me || !S.showRanks || S.catsAvail.length < 2) return null;
-  const { mine, field } = cats(S, f);
-  const tr = S.rankAmong(field, S.me.key);
-  if (!tr.rank || tr.of < 2) return null;
-  const st = S.st, sig = `${S.me.key}|${tr.rank}|${tr.of}`;
-  if (st.gapFor !== sig || !(st.gapRank >= 1 && st.gapRank <= tr.of)) { st.gapFor = sig; st.gapRank = Math.min(tr.of, gapTarget(tr.rank)); }
-  let t = st.gapRank === tr.rank ? (tr.rank > 1 ? tr.rank - 1 : 2) : st.gapRank;
-  t = Math.max(1, Math.min(tr.of, t));
-  const them = tr.vals[t - 1], tp = field.find((p) => p.key === them?.key);
-  if (!tp) return null;
-  const step = (d) => { let n = t + d; if (n === tr.rank) n += d; if (n < 1 || n > tr.of) return; st.gapRank = n; S.draw(); };
-  const minus = el("button", { type: "button", class: "pm-step", "aria-label": "Compare with a better rank", disabled: t - 1 < 1 || (t - 1 === tr.rank && t - 2 < 1) }, "−");
-  const plus = el("button", { type: "button", class: "pm-step", "aria-label": "Compare with a lower rank", disabled: t + 1 > tr.of || (t + 1 === tr.rank && t + 2 > tr.of) }, "+");
-  minus.addEventListener("click", () => step(-1)); plus.addEventListener("click", () => step(1));
-  const rows = S.catsAvail.map(([k]) => ({ k, d: (S.perRoundOf(mine, k) ?? 0) - (S.perRoundOf(tp.rounds, k) ?? 0) }));
-  const total = S.perRoundOf(mine) - them.v;
-  const ahead = rows.filter((x) => x.d >= 0.005), behind = rows.filter((x) => x.d < -0.005);
-  const tot = total >= 0 ? `Already ${Math.abs(total).toFixed(2)} ahead of #${t}.` : `${Math.abs(total).toFixed(2)} strokes per round behind #${t}.`;
-  const where = !behind.length ? "Ahead in every category." : !ahead.length ? "Behind in every category."
-    : behind.length === 1 ? `Ahead everywhere except ${LOW[behind[0].k]}.` : ahead.length === 1 ? `Behind everywhere except ${LOW[ahead[0].k]}.`
-      : `Ahead ${list(ahead.map((x) => LOW[x.k]))}; behind ${list(behind.map((x) => LOW[x.k]))}.`;
-  const max = Math.max(0.3, ...rows.map((x) => Math.abs(x.d)));
-  return el("section", { class: "pm-block pm-gap" }, [
-    head("GAP TO A RANK", `Gap to #${t}`, el("div", { class: "pm-stepper", role: "group", "aria-label": "Rank to compare with" }, [minus, el("span", { class: "num", "aria-live": "polite" }, `#${t}`), plus])),
-    el("p", { class: "pm-line" }, [el("b", {}, tot), " ", where]),
-    el("div", { class: "pm-key" }, [el("span", { class: "pm-sw gain" }), "Ahead", el("span", { class: "pm-sw loss" }), "Behind", el("span", { class: "muted" }, "strokes per round")]),
-    el("div", { class: "pm-cat-list" }, rows.map((x) => { const w = Math.min(50, (Math.abs(x.d) / max) * 50);
-      return el("div", { class: "pm-cat static" }, [
-        el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[x.k]), el("span", { class: `pm-cat-v num ${x.d >= 0 ? "gain" : "loss"}` }, sgTxt(x.d))]),
-        el("div", { class: "pm-zbar", "aria-hidden": "true" }, [el("span", { class: "pm-zero" }), el("span", { class: `pm-fill ${x.d >= 0 ? "gain" : "loss"}`, style: x.d >= 0 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%` })]),
-      ]); })),
-    el("p", { class: "pm-foot" }, `Now #${tr.rank} of ${tr.of}. Against the player ranked #${t} (${sgTxt(them.v)}).`),
-  ]);
-}
-
 // ======================== (update 1161) What if, Recent Performance vs Their Best, Drop the worst rounds ========================
 const totOf = (rd) => { let t = 0; for (const x of rd.shots) t += x.sg; return t; };
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -204,13 +173,21 @@ export function whatIfBlock(S, f) {
     if (pts.length < 20) return null; const mx = mean(pts.map((q) => q[0])), my = mean(pts.map((q) => q[1]));
     let sxy = 0, sxx = 0, syy = 0; for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; }
     if (!sxx || !syy || (sxy * sxy) / (sxx * syy) < 0.05) return null; return sxy / sxx; };
+  /* (update 1163) each slider runs from the player's worst to best stretch of 12 rounds (3 events) in that category */
+  const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const fu = formUnits(S, ordered), wn = formN(S.eventMode), wu = S.eventMode ? "events" : "rounds";
+  const range = Object.fromEntries(ks.map((k) => { let lo = Infinity, hi = -Infinity;
+    if (fu.length >= wn) for (let i = 0; i + wn <= fu.length; i++) { const v = S.perRoundOf(fu.slice(i, i + wn).flat(), k); if (v != null && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    if (!Number.isFinite(lo)) { lo = cur[k] - 0.5; hi = cur[k] + 0.5; }
+    return [k, [Math.min(lo, cur[k]), Math.max(hi, cur[k])]]; }));
   const outs = {}, res = el("div", { class: "pm-wi-res" });
   const sliders = ks.map((k) => {
-    const v0 = Number(st.wi[k]) || 0;
+    const [lo, hi] = range[k], v0 = Math.max(lo, Math.min(hi, cur[k] + (Number(st.wi[k]) || 0))); st.wi[k] = v0 - cur[k];
     const out = el("span", { class: "num pm-wi-v" }); outs[k] = out;
-    const r = el("input", { type: "range", min: "-0.5", max: "1", step: "0.05", value: String(v0), class: "pm-range", "aria-label": `${NAME[k]}: change in strokes gained per round` });
-    r.addEventListener("input", () => { st.wi[k] = Number(r.value); paint(); });
-    return el("label", { class: "pm-wi-row" }, [el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[k]), out]), r]);
+    const r = el("input", { type: "range", min: lo.toFixed(2), max: hi.toFixed(2), step: "0.01", value: v0.toFixed(2), class: "pm-range", "aria-label": `${NAME[k]}: strokes gained per round, from their worst to their best ${wn}-${wu.slice(0, -1)} stretch` });
+    r.addEventListener("input", () => { st.wi[k] = Number(r.value) - cur[k]; if (Math.abs(st.wi[k]) < 0.005) st.wi[k] = 0; paint(); });
+    return el("label", { class: "pm-wi-row" }, [el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[k]), out]), r,
+      el("div", { class: "pm-wi-ends num" }, [el("span", {}, `Worst ${wn}: ${sgTxt(lo)}`), el("span", {}, `Now ${sgTxt(cur[k])}`), el("span", {}, `Best ${wn}: ${sgTxt(hi)}`)])]);
   });
   const reset = el("button", { type: "button", class: "pm-link pm-small" }, "Reset");
   reset.addEventListener("click", () => { st.wi = { key: S.me.key }; S.draw(); });
@@ -226,10 +203,10 @@ export function whatIfBlock(S, f) {
       let t = m + b * st.wi[k]; if (def.pct) t = Math.max(0, Math.min(100, t)); return { sk, def, m, t }; }).filter(Boolean));
     const tg = tgD.map(({ sk, def, m, t }) => el("div", { class: "pm-tg" }, [el("span", {}, KEY_NAME[sk] || def.label), el("span", { class: "num muted" }, fmtStat(def, m)), el("span", { class: "num" }, el("b", {}, `about ${fmtStat(def, t)}`))]));
     /* (update 1162) a 4-week practice plan to get there */
-    const planBtn = ups.length ? el("button", { type: "button", class: "pm-cta pm-cta2" }, [el("span", {}, "Make a practice plan to get there"), el("small", {}, "4 weeks \u00b7 2 sessions a week")]) : null;
+    const planBtn = ups.length ? el("button", { type: "button", class: "pm-cta" }, "Practice recommendations to get there") : null;
     planBtn?.addEventListener("click", () => openPlan(S, { ups, cur, wi: { ...st.wi }, now, nt, nr, tr, tgD, mine, field }));
     mount(res, [
-      el("p", { class: "pm-line" }, add === 0 ? "Move a slider to see where the extra strokes would put them." : [el("b", {}, `SG: Total ${sgTxt(now)} → ${sgTxt(nt)}`), ` · about #${nr} of ${tr.of} (now #${tr.rank}).`]),
+      el("p", { class: "pm-line" }, Math.abs(add) < 0.005 ? "Move a slider to see where it would put them." : [el("b", {}, `SG: Total ${sgTxt(now)} → ${sgTxt(nt)}`), ` · about #${nr} of ${tr.of} (now #${tr.rank}).`]),
       el("div", { class: "pm-lb-list" }, [...rows, nr !== tr.rank ? nowRow : null]),
       ups.length ? el("div", { class: "pm-get" }, [el("p", { class: "pm-kick" }, "TO GET THERE"), tg.length ? el("div", { class: "pm-tg-list" }, [el("div", { class: "pm-tg hd" }, [el("span", {}, ""), el("span", {}, "NOW"), el("span", {}, "TARGET")]), ...tg])
         : el("p", { class: "pm-line" }, `${list2(ups.map((k) => `${LOW[k]} ${sgTxt(cur[k])} → ${sgTxt(cur[k] + st.wi[k])}`))} strokes per round.`),
@@ -237,7 +214,7 @@ export function whatIfBlock(S, f) {
     ]);
   }
   paint();
-  return el("section", { class: "pm-block pm-wi" }, [head("WHAT IF?", "Hypothetical rankings", reset), el("p", { class: "pm-foot pm-top" }, "Change in strokes gained per round, by category"), el("div", { class: "pm-wi-list" }, sliders), res]);
+  return el("section", { class: "pm-block pm-wi" }, [head("WHAT IF?", "Hypothetical rankings", reset), el("p", { class: "pm-foot pm-top" }, `Strokes gained per round. Each slider runs from their worst to their best ${wn}-${wu.slice(0, -1)} stretch this season.`), el("div", { class: "pm-wi-list" }, sliders), res]);
 }
 const list2 = (a) => { const t = list(a); return t.charAt(0).toUpperCase() + t.slice(1); };
 
@@ -273,11 +250,11 @@ export function recentBestBlock(S, f) {
   const gaps = [...keys].map((k) => { const [c, d] = k.split("|"); return { c, d: d || null, r: pr.get(k) || 0, b: pb.get(k) || 0 }; }).map((x) => ({ ...x, g: x.b - x.r })).filter((x) => x.g > 0.01).sort((x, y) => y.g - x.g);
   // the drill's goal from the best rounds' own stat at that distance, when the data has one
   const tgtOf = (c, d) => { for (const re of goalStatsFor(c, d)) { let t = 0, w = 0, k0 = null; for (const rd of best) for (const o of rd.obs || []) if (o.cat === c && (o.dist || null) === d && re.test(o.k) && Number.isFinite(o.v)) { t += o.v * (o.w || 1); w += o.w || 1; k0 = o.k; }
-    if (w) return { k: k0, def: statDef(k0), ve: t / w, exact: true }; } return null; };
+    if (w) return { k: k0, def: statDef(k0), ve: t / w, w, exact: true }; } return null; };
   if (!st.rbOff || typeof st.rbOff !== "object" || st.rbOff instanceof Set) st.rbOff = {}; /* ticked off: a plain object, so the page state can be saved */
   /* the 3 biggest, one drill each (Par 4 and Par 5 tee shots are the same drill: the next gap instead) */
   const seen = new Set(), items = [];
-  for (const x of gaps) { if (items.length >= 3) break; const dr = drillFor(x.c, x.d, tgtOf(x.c, x.d)); const dk = dr ? `${dr.kind}|${dr.dist || ""}|${dr.title}` : `${x.c}|${x.d}`; if (seen.has(dk)) continue; seen.add(dk);
+  for (const x of gaps) { if (items.length >= 3) break; const tg = tgtOf(x.c, x.d); x.tgt = tg; x.order = gaps.indexOf(x) + 1; const dr = drillFor(x.c, x.d, tg); const dk = dr ? `${dr.kind}|${dr.dist || ""}|${dr.title}` : `${x.c}|${x.d}`; if (seen.has(dk)) continue; seen.add(dk);
     if (dr) dr.from = mode === "stretch" ? "best stretch" : mode === "contender" ? "contender rounds" : "best rounds"; items.push({ ...x, drill: dr, sig: `${S.me.key}|${x.c}|${x.d || ""}` }); }
   gaps.length = items.length;
   const canAdd = practiceOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}’s`;
@@ -303,7 +280,9 @@ export function recentBestBlock(S, f) {
       return el("label", { class: "pm-gaprow" }, [canAdd ? cb : null, el("div", {}, [
         el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, where(x)), el("span", { class: "num pm-cat-v loss" }, `−${x.g.toFixed(2)}`)]),
         el("div", { class: "pm-cat-sub num" }, `${sgTxt(x.r)} → target ${sgTxt(x.b)} strokes per round`),
-        x.drill ? el("p", { class: "pm-drill" }, drillLine(x.drill)) : null])]); }),
+        x.drill ? el("div", { class: "pm-rec-d" }, [el("span", {}, [el("b", {}, x.drill.title), el("span", { class: "muted" }, ` \u00b7 ${x.drill.reps} ${x.c === "PUTT" ? "putts" : "balls"} a set`)]), el("span", { class: "pm-tag" }, goalText(x.drill))]) : null,
+        howBox([`${where(x)}: ${sgTxt(x.r)} strokes gained per round over the last ${N} rounds, against ${sgTxt(x.b)} in ${what}. The gap, ${x.g.toFixed(2)} per round, is the ${x.order === 1 ? "" : `${S.ordinal(x.order)} `}biggest of any part of the game and distance.`,
+          `Target: ${sgTxt(x.b)} per round, the average from here in ${what}.`, goalWhy(x.drill, x.tgt, what, x.d)])])]); }),
     gaps.length && canAdd ? go : null, gaps.length && canAdd ? status : null,
     gaps.length && !canAdd ? el("p", { class: "pm-foot" }, "Drills can be added to the practice plan by the player or their coach.") : null,
   ].filter((x) => x instanceof Node));
@@ -342,39 +321,44 @@ export function dropBlock(S, f) {
     el("div", { class: "pm-drop-body" }, [svg, table]), el("p", { class: "pm-foot" }, "Strokes gained per round. Tap a rank to show its cut. Other players’ averages stay as they are.")]);
 }
 
-// ======================== (update 1162) The practice plan from What if?: 4 weeks, 2 sessions a week ========================
-const WEEKS = [["Build the base", "Learn the drills and set a first score."], ["Add pressure", "Keep score every set; a missed set starts again."], ["Harder shots", "The tougher end of each range: longer, odd lies, a smaller target."], ["Test", "The week 1 drills again: beat your week 1 scores."]];
+// ======================== (update 1162; 1163: recommendations in order, each explained) Practice from What if? ========================
+// "How this was worked out": a tap opens it
+function howBox(lines) { return el("details", { class: "pm-how" }, [el("summary", {}, "How this was worked out"), ...lines.filter(Boolean).map((t) => el("p", {}, t))]); }
+// where a drill's goal came from (or why it has none)
+function goalWhy(d, tgt, whose, dist) {
+  if (!d) return null;
+  if (d.goal != null && tgt) return `Drill goal: ${goalText(d)}. From ${whose}: ${tgt.def.label}${dist ? ` from ${dist}` : ""} of ${fmtStat(tgt.def, tgt.ve)}, over ${Math.round(tgt.w)} ${Math.round(tgt.w) === 1 ? "attempt" : "attempts"}${d.kind === "prox" ? "" : `, so ${d.goal} of ${d.reps} a set`}.`;
+  const what = { OTT: "fairway", APP: "proximity or greens hit", ARG: "proximity", PUTT: "putts made" }[d.cat] || "matching";
+  return `No number for the drill goal: the data has no ${what} stat${dist ? ` from ${dist}` : ""} to set one from. The first set's score becomes the mark to beat.`;
+}
 function openPlan(S, x) {
   const { ups, cur, wi, now, nt, nr, tr, tgD, mine, field } = x;
   const ranked = S.rankedField(field), top = ranked.map((p) => ({ p, v: S.perRoundOf(p.rounds) })).filter((q) => q.v != null).sort((a, b) => b.v - a.v).slice(0, 10).map((q) => q.p);
   const perDist = (rounds, c) => { const m = new Map(); if (!rounds.length) return m; for (const rd of rounds) for (const sh of rd.shots) if (sh.cat === c) m.set(sh.dist || "", (m.get(sh.dist || "") || 0) + sh.sg); for (const [k, v] of m) m.set(k, v / rounds.length); return m; };
   const topRounds = top.flatMap((p) => p.rounds);
   const tgtOf = (c, d) => { for (const re of goalStatsFor(c, d)) { let t = 0, w = 0, k0 = null; for (const rd of topRounds) for (const o of rd.obs || []) if (o.cat === c && (o.dist || null) === d && re.test(o.k) && Number.isFinite(o.v)) { t += o.v * (o.w || 1); w += o.w || 1; k0 = o.k; }
-    if (w) return { k: k0, def: statDef(k0), ve: t / w, exact: true }; } return null; };
-  // each category moved: its distances with the most room against the top 10 (theirs less the player's, strokes per round)
-  const byCat = [...ups].sort((a, b) => (wi[b] || 0) - (wi[a] || 0)).map((c) => { const mineD = perDist(mine, c), topD = new Map(); const tps = top.map((p) => perDist(p.rounds, c));
+    if (w) return { k: k0, def: statDef(k0), ve: t / w, w, exact: true }; } return null; };
+  // every distance in the categories raised: how far the player is behind the top 10 there (strokes per round), biggest first
+  const gaps = ups.flatMap((c) => { const mineD = perDist(mine, c), topD = new Map(), tps = top.map((p) => perDist(p.rounds, c));
     for (const m of tps) for (const [k, v] of m) topD.set(k, (topD.get(k) || 0) + v / tps.length);
-    return [...new Set([...mineD.keys(), ...topD.keys()])].map((d) => ({ c, d: d || null, room: (topD.get(d) || 0) - (mineD.get(d) || 0) })).sort((a, b) => b.room - a.room); });
-  const picks = [], seen = new Set();
-  for (let i = 0; picks.length < 4 && i < 6; i++) for (const list of byCat) { const g = list[i]; if (!g || picks.length >= 4) continue; const dr = drillFor(g.c, g.d, tgtOf(g.c, g.d)); if (!dr) continue;
-    const k = `${dr.kind}|${dr.dist || ""}|${dr.title}`; if (seen.has(k)) continue; seen.add(k); dr.from = "top 10’s rounds"; picks.push({ ...g, drill: dr }); }
-  if (!picks.length) return;
-  const A = picks[0], B = picks[1] || picks[0], C = picks[2] || A, D = picks[3] || B;
-  const weeks = [[A, B], [C, D], [A, C === A ? B : C], [A, B]];
-  const mon = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7)); return d; })();
-  const wkDate = (i) => new Date(mon.getTime() + i * 7 * 864e5).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  const usedIn = (p) => weeks.map((w, i) => (w.includes(p) ? i + 1 : null)).filter(Boolean);
-  const canAdd = practiceOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}’s`;
+    return [...new Set([...mineD.keys(), ...topD.keys()])].map((d) => ({ c, d: d || null, me: mineD.get(d) || 0, them: topD.get(d) || 0 })).map((g) => ({ ...g, room: g.them - g.me })); })
+    .filter((g) => g.room > 0.005).sort((a, b) => b.room - a.room);
+  const recs = [], seen = new Set();
+  for (const g of gaps) { if (recs.length >= 5) break; const tg = tgtOf(g.c, g.d), dr = drillFor(g.c, g.d, tg); if (!dr) continue;
+    const k = `${dr.kind}|${dr.dist || ""}|${dr.title}`; if (seen.has(k)) continue; seen.add(k); dr.from = "top 10’s rounds"; recs.push({ ...g, drill: dr, tgt: tg, order: gaps.indexOf(g) + 1 }); }
+  const canAdd = practiceOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}’s`, nm = lastName(S);
   const N_CHECK = 8;
   const goals = Object.fromEntries(ups.map((c) => [c, { stat: `sg${c}`, target: Math.round((cur[c] + wi[c]) * 100) / 100, measure: "round", when: "nextN", n: N_CHECK }]));
-  const items = () => picks.map((p) => { const wk = usedIn(p); const first = picks.find((q) => q.c === p.c) === p;
-    return { drill: { ...p.drill, what: `${p.drill.what}. What-if plan: week${wk.length > 1 ? "s" : ""} ${list(wk.map(String))}, from ${wkDate(0)}` }, goal: first ? { ...goals[p.c] } : null }; });
+  const items = () => recs.map((p) => ({ drill: { ...p.drill }, goal: recs.find((q) => q.c === p.c) === p ? { ...goals[p.c] } : null }));
   const title = ups.length === 1 ? `${NAME[ups[0]]}: ${sgTxt(cur[ups[0]])} → ${sgTxt(cur[ups[0]] + wi[ups[0]])}` : ups.map((c) => `${NAME[c]} ${sgTxt(wi[c])}`).join(" · ");
-  const dlg = el("dialog", { class: "pm-plan", "aria-label": "Practice plan" });
+  const dlg = el("dialog", { class: "pm-plan", "aria-label": "Practice recommendations" });
   const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
-  const back = el("button", { type: "button", class: "pm-plan-x", "aria-label": "Back to Player Stats" }, "‹");
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); }); // a tap outside the card (a computer)
+  const back = el("button", { type: "button", class: "pm-plan-x", "aria-label": "Close" }, "✕");
   back.addEventListener("click", close);
+  const shut = el("button", { type: "button", class: "pm-ghost" }, "Close");
+  shut.addEventListener("click", close);
   const status = el("p", { class: "pm-foot", "aria-live": "polite" });
   const send = async (list, btns) => { btns.forEach((b) => { b.disabled = true; });
     try { const { addToPlan } = await import("./practice/plan.js"); const n = await addToPlan(getState(), { items: list, playerKey: S.me.key, playerLabel: S.me.label });
@@ -383,29 +367,71 @@ function openPlan(S, x) {
       mount(status, [`Saved: ${n} ${n === 1 ? "drill" : "drills"} in ${whose} practice plan${g ? ` and ${g} ${g === 1 ? "goal" : "goals"} in Goals` : ""}. `, el("a", { class: "link", href: isMine(S.me.key) ? "#/practice?tool=PLAN" : `#/practice?tool=PLAN&player=${encodeURIComponent(S.me.key)}` }, "Open Practice →")]);
       btns.forEach((b) => { b.textContent = "✓ Saved"; }); }
     catch (err) { console.error(err); btns.forEach((b) => { b.disabled = false; }); mount(status, "Couldn’t save that just now. Try again."); } };
-  const save = el("button", { type: "button", class: "pm-cta", disabled: !canAdd }, "Save plan to Practice");
-  const edit = el("button", { type: "button", class: "pm-ghost", disabled: !canAdd }, "Edit");
+  const save = el("button", { type: "button", class: "pm-cta", disabled: !canAdd || !recs.length }, "Save to Practice");
+  const edit = el("button", { type: "button", class: "pm-ghost", disabled: !canAdd || !recs.length }, "Edit");
   save.addEventListener("click", () => send(items(), [save, edit]));
-  edit.addEventListener("click", () => planEditor(items(), whose, (edited) => send(edited, [save, edit]), el("p", { class: "muted small" }, "The 4-week plan's drills and goals.")));
-  const sec = (kick, kids, cls = "") => el("section", { class: `pm-plan-sec ${cls}` }, [el("p", { class: "pm-kick" }, kick), ...kids]);
+  edit.addEventListener("click", () => planEditor(items(), whose, (edited) => send(edited, [save, edit])));
+  const sec = (kick, kids) => el("section", { class: "pm-plan-sec" }, [el("p", { class: "pm-kick" }, kick), ...kids]);
+  const where = (g) => `${NAME[g.c]}${g.d ? `, ${g.d}` : ""}`;
   mount(dlg, el("div", { class: "pm-plan-in" }, [
-    el("header", { class: "pm-plan-top" }, [back, el("span", {}, "Practice plan"), el("span", { class: "muted pm-plan-who" }, S.me.label || "")]),
+    el("header", { class: "pm-plan-top" }, [el("span", {}, "Practice recommendations"), el("span", { class: "muted pm-plan-who" }, S.me.label || ""), back]),
     el("div", { class: "pm-plan-scroll" }, [
       el("section", { class: "pm-plan-sec pm-plan-hero" }, [el("p", { class: "pm-kick" }, "FROM WHAT IF?"), el("h2", {}, title),
-        el("p", { class: "pm-line" }, [`If it gets there: SG: Total ${sgTxt(nt)}, about `, el("b", { class: "gain" }, `#${nr}`), ` (now #${tr.rank}, ${sgTxt(now)}).`]),
-        el("div", { class: "pm-trio" }, [["4", "weeks"], ["8", "sessions"], ["~60", "min each"]].map(([v, l]) => el("div", {}, [el("div", { class: "num pm-big" }, v), el("div", { class: "pm-foot" }, l)])))]),
+        el("p", { class: "pm-line" }, [`SG: Total ${sgTxt(now)} → ${sgTxt(nt)}: about `, el("b", { class: "gain" }, `#${nr}`), ` of ${tr.of} (now #${tr.rank}).`])]),
       sec("TARGETS", [el("div", { class: "pm-tg-list" }, [el("div", { class: "pm-tg hd" }, [el("span", {}, ""), el("span", {}, "NOW"), el("span", {}, "TARGET")]),
         ...ups.map((c) => el("div", { class: "pm-tg" }, [el("span", {}, `${NAME[c]}, SG / round`), el("span", { class: "num muted" }, sgTxt(cur[c])), el("span", { class: "num" }, el("b", {}, sgTxt(cur[c] + wi[c])))])),
-        ...tgD.map(({ sk, def, m, t }) => el("div", { class: "pm-tg" }, [el("span", {}, KEY_NAME[sk] || def.label), el("span", { class: "num muted" }, fmtStat(def, m)), el("span", { class: "num" }, el("b", {}, `about ${fmtStat(def, t)}`))]))])]),
-      sec("THE 4 WEEKS", weeks.map((w, i) => el("div", { class: "pm-wk" }, [
-        el("div", { class: "pm-cat-top" }, [el("b", {}, `Week ${i + 1} · ${WEEKS[i][0]}`), el("span", { class: "pm-foot" }, wkDate(i))]),
-        el("p", { class: "pm-foot pm-wk-n" }, WEEKS[i][1]),
-        ...[...new Set(w)].map((p) => el("div", { class: "pm-ss" }, [el("span", {}, [el("b", {}, p.drill.title), el("span", { class: "muted" }, ` · ${p.drill.reps} ${p.c === "PUTT" ? "putts" : "balls"} × 3 sets`)]), el("span", { class: "pm-tag" }, goalText(p.drill))]))]))),
-      sec("CHECK-IN", [el("p", { class: "pm-line" }, ["Saving also adds ", el("b", {}, ups.length === 1 ? "a goal" : `${ups.length} goals`), ` to Goals: ${list(ups.map((c) => `${LOW[c]} ${sgTxt(cur[c] + wi[c])} per round`))} over the next ${N_CHECK} rounds. Goals tracks it from the rounds as they come in.`]),
-        el("p", { class: "pm-foot" }, "Drills come from the distances where the top 10 gain the most over this player. Goals per set come from the top 10’s own stats there when the data has them; otherwise set a first score and beat it.")]),
+        ...tgD.map(({ sk, def, m, t }) => el("div", { class: "pm-tg" }, [el("span", {}, KEY_NAME[sk] || def.label), el("span", { class: "num muted" }, fmtStat(def, m)), el("span", { class: "num" }, el("b", {}, `about ${fmtStat(def, t)}`))]))]),
+        tgD.length ? el("p", { class: "pm-foot" }, "Stat targets: a best fit across this field of each stat against strokes gained in its part of the game.") : null]),
+      sec("PRACTICE, MOST IMPORTANT FIRST", recs.length ? recs.map((g, i) => el("div", { class: "pm-rec" }, [
+        el("div", { class: "pm-rec-top" }, [el("span", { class: "pm-rec-n num" }, String(i + 1)), el("div", { class: "pm-rec-main" }, [
+          el("div", { class: "pm-rec-d" }, [el("span", {}, [el("b", {}, g.drill.title), el("span", { class: "muted" }, ` · ${g.drill.reps} ${g.c === "PUTT" ? "putts" : "balls"} a set`)]), el("span", { class: "pm-tag" }, goalText(g.drill))]),
+          el("div", { class: "pm-cat-sub num" }, `${where(g)}: ${sgTxt(g.me)} vs the top 10’s ${sgTxt(g.them)} per round`),
+          howBox([`Ranked by the gap to the top 10 players by SG: Total (their average), in strokes gained per round, across every distance in ${list(ups.map((c) => LOW[c]))}. This is the ${g.order === 1 ? "" : `${S.ordinal(g.order)} `}biggest gap: ${g.room.toFixed(2)} per round.`,
+            `${nm} gains ${sgTxt(g.me)} per round from here over ${mine.length} rounds; the top 10 average ${sgTxt(g.them)}.`, goalWhy(g.drill, g.tgt, "the top 10’s rounds", g.d)])])])]))
+        : [el("p", { class: "pm-line" }, `${nm} is already level with or ahead of the top 10 at every distance in ${list(ups.map((c) => LOW[c]))}.`)]),
+      sec("WHEN SAVED", [el("p", { class: "pm-line" }, [`The drills go into ${whose} practice plan, and Goals gets ${ups.length === 1 ? "a goal" : `${ups.length} goals`}: ${list(ups.map((c) => `${LOW[c]} ${sgTxt(cur[c] + wi[c])} per round`))} over the next ${N_CHECK} rounds, checked against the rounds as they come in.`])]),
     ]),
-    el("footer", { class: "pm-plan-foot" }, [canAdd ? null : el("p", { class: "pm-foot" }, "Only the player or their coach can save this plan."), status, el("div", { class: "pm-plan-btns" }, [edit, save])]),
+    el("footer", { class: "pm-plan-foot" }, [canAdd ? null : el("p", { class: "pm-foot" }, "Only the player or their coach can save these."), status, el("div", { class: "pm-plan-btns" }, [shut, edit, save])]),
   ]));
   document.body.append(dlg);
   try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
+}
+
+// ======================== (update 1163) The main card, as in the mock-up ========================
+// Built around the old card's own parts (its chart, and its rank, form, rounds and finishes pop-ups), moved in.
+export function heroPremium(S, heroEl, mine, slicedField) {
+  if (!heroEl || !S.me || !mine?.length) return heroEl;
+  const q = (sel) => heroEl.querySelector(sel), chips = [...heroEl.querySelectorAll(".hero-chip")];
+  const rankChip = q(".rank-chip"), formChip = chips.find((b) => /^Form:/.test(b.textContent)), chart = q(".hero-chart"), foot = q(".hero-foot"), ins = q(".hero-insights");
+  const st = S.st, open = () => { st.panelOpen = true; S.draw(); };
+  const yrs = st.year.length ? `${[...st.year].sort().join(" + ")} season${st.year.length > 1 ? "s" : ""}` : "All seasons";
+  const tour = st.tour?.length === 1 ? S.tourName(st.tour[0]) : null;
+  const catTxt = S.catsAvail.length < 2 ? null : st.cats.length ? st.cats.map((k) => NAME[k] || k).join(" + ") : "All categories";
+  const pill = (txt, cls) => { const b = el("button", { type: "button", class: `pm-pill ${cls}` }, txt); b.addEventListener("click", open); return b; };
+  const pageHead = el("section", { class: "pm-page-head" }, [
+    el("p", { class: "pm-kick" }, "PLAYER STATS"),
+    el("h1", { class: "pm-name" }, S.me.label || "Player"),
+    el("p", { class: "pm-sub" }, [tour, yrs, `${mine.length} ${mine.length === 1 ? "round" : "rounds"}`].filter(Boolean).join(" · ")),
+    el("div", { class: "pm-pills" }, [pill(st.year.length ? [...st.year].sort().join(" + ") : "All years", "on"), catTxt ? pill(catTxt, "") : null, pill("Filters", "ghost")]),
+  ]);
+  const v = S.metric(mine), r = S.rankAmong(slicedField, S.me.key);
+  const kick = `${st.cats.length === 1 ? (NAME[st.cats[0]] || st.cats[0]).toUpperCase() : "SG: TOTAL"} · PER ROUND`;
+  const rk = S.showRanks && r.rank && r.of > 1 ? el("button", { type: "button", class: "pm-hero-rank", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${r.of}. Show the rankings` }, [el("span", { class: "num" }, `#${r.rank}`), el("small", {}, `of ${r.of} players`)]) : null;
+  rk?.addEventListener("click", () => rankChip ? rankChip.click() : S.rankPopup());
+  // form: the last 12 rounds (3 events) against the 12 before, in the old chip's own word
+  const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const fu = formUnits(S, ordered), n = Math.min(formN(S.eventMode), Math.floor(fu.length / 2));
+  let fp = null;
+  if (formChip && n >= 1) { const a = S.metric(fu.slice(-2 * n, -n).flat()), b = S.metric(fu.slice(-n).flat()), d = b - a, word = (/Form:\s*([^·]+)/.exec(formChip.textContent)?.[1] || "").trim();
+    const tone = Math.abs(d) < 0.05 ? "flat" : d > 0 ? "gain" : "loss";
+    fp = el("button", { type: "button", class: `pm-form ${tone}` }, `${tone === "gain" ? "▲" : tone === "loss" ? "▼" : "●"} ${word || (tone === "gain" ? "Improving" : tone === "loss" ? "Sliding" : "Steady")} · ${sgTxt(d)} last ${n} ${S.eventMode ? "events" : "rounds"}`);
+    fp.addEventListener("click", () => formChip.click()); }
+  const card = el("section", { class: "pm-hero" }, [
+    el("div", { class: "pm-hero-top" }, [el("div", {}, [el("p", { class: "pm-kick pm-kick-m" }, kick), el("div", { class: `pm-hero-v num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))]), rk]),
+    fp,
+    /* the old card's own pills, moved in: rounds, events, wins and top 10s, each still opening its pop-up */
+    (() => { const keep = chips.filter((b) => b !== rankChip && b !== formChip); return keep.length ? el("div", { class: "pm-hero-chips" }, keep) : null; })(),
+    chart, el("div", { class: "pm-hero-foot" }, [ins, foot]),
+  ]);
+  return el("div", { class: "pm-hero-wrap" }, [pageHead, card, el("div", { class: "pm-hidden", hidden: true }, heroEl)]);
 }

@@ -503,6 +503,7 @@ export function sgDashboard(container, opts) {
       focusOn || resultsOn || tabOn || histOn ? null : rangeChip(), // (update 322)
       histOn ? yearOnly(opt) : null, // (update 933: Historical: just the season)
       el("div", { class: "sg-panel" }, (() => {
+        container.classList.remove("pm-on"); /* (update 1163) on again below for a player's full stats */
         // nothing to show (no player picked, or no rounds yet): the same Filters panel, and why it's empty
         if (opts.emptyNote) return [el("section", { class: "panel sg-empty-note" }, el("p", { class: "empty center" }, opts.emptyNote))];
         if (!isSG()) return statBlocks(mine, slicedField, f);
@@ -525,7 +526,8 @@ export function sgDashboard(container, opts) {
         // (update 379) the Summary right under the hero card, above the stats table
         /* (update 1160) a player: the new look: categories, Key Stats (the full table behind a button), Getting better or worse, Gap to a rank */
         S.noTiles = !!me;
-        if (me) return [heroBox(mine, slicedField, f), sgPremium.catBlock(S, f), sgPremium.keyStats(S, f, blocks[0] || null), sgPremium.trendsBlock(S, f), sgPremium.gapBlock(S, f), sgPremium.whatIfBlock(S, f), sgPremium.recentBestBlock(S, f), sgPremium.dropBlock(S, f), /* (update 1161) */ ...blocks.slice(1), sgSummary.steadyBox(S, slicedField), !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null];
+        container.classList.toggle("pm-on", !!me); /* (update 1163) the new main card's pills open the Filters sheet; the old Filters bar is hidden */
+        if (me) return [sgPremium.heroPremium(S, heroBox(mine, slicedField, f), mine, slicedField), sgPremium.catBlock(S, f), sgPremium.keyStats(S, f), sgPremium.trendsBlock(S, f), /* (update 1163: no Gap to #N) */ sgPremium.whatIfBlock(S, f), sgPremium.recentBestBlock(S, f), sgPremium.dropBlock(S, f), /* (update 1161) */ ...blocks.slice(1), sgSummary.steadyBox(S, slicedField), !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null];
         return [heroBox(mine, slicedField, f), me ? summaryBox(mine, slicedField) : null, blocks[0] || null, careerBox("trajectory", f), ...blocks.slice(1), me ? sgSummary.steadyBox(S, slicedField) : null, ...(!me ? tourBlocks(slicedField) : []), me && !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null]; // (update 762: Best & worst tournaments at the bottom) // (update 760: Ability vs Consistency for the player too)
       })()),
       // (update 219) "Where they play their best" is on the Compare page now

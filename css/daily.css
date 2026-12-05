@@ -3804,3 +3804,79 @@ html[data-theme] .pm-plan .pm-plan-sec { margin: 0; border-radius: 0; box-shadow
 html[data-theme] .pm-plan .pm-tag { max-width: none; white-space: nowrap; }
 html[data-theme] .pm-plan .pm-ss > span:first-child { min-width: 0; }
 @media (min-width: 641px) { html[data-theme] .pm-plan { height: min(860px, calc(100dvh - 48px)); } }
+
+/* (update 1163) Player Stats: green for gains / improving, red for losses; the main card as in the mock-up; Key Stats
+   with every stat; What if? sliders from worst to best stretch; practice recommendations, each explained */
+html[data-theme] { --pm-gain: #30d158; --pm-loss: #ff453a; }
+html[data-theme="light"] { --pm-gain: #0f7a35; --pm-loss: #c0262d; }
+html[data-theme] .pm-pbar > span { background: var(--bx-band); }
+html[data-theme] .pm-cat:not(.static):hover .pm-cat-name { color: inherit; }
+@media (hover: hover) { html[data-theme] .pm-cat:not(.static):hover .pm-cat-name { color: var(--bx-gold); } }
+/* the page head and main card */
+html[data-theme] .pm-hero-wrap { margin: 0 0 12px; }
+html[data-theme] .pm-page-head { padding: 18px 16px 16px; background: linear-gradient(var(--bx-card), var(--bx-paper)); }
+html[data-theme] main .pm-name { margin: 6px 0 2px; font-size: 34px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.02; text-transform: none; }
+html[data-theme] main .pm-name::after { display: none !important; }
+html[data-theme] .pm-sub { margin: 0; font-size: 13px; color: var(--pm-soft); }
+html[data-theme] .pm-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+html[data-theme] .pm-pill { min-height: 40px; padding: 0 14px; font: 700 13px var(--font-body); border-radius: 999px; background: var(--bx-card); color: var(--ink); border: 1px solid var(--bx-rule2); cursor: pointer; }
+html[data-theme] .pm-pill.on { background: var(--bx-band); color: #0b0b0c; border-color: var(--bx-band); }
+html[data-theme] .pm-pill.ghost { background: transparent; color: var(--bx-gold); border-color: var(--bx-gold); }
+html[data-theme] .pm-hero { background: var(--bx-card); border-top: 4px solid var(--bx-band); padding: 18px 16px 14px; }
+html[data-theme] .pm-hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+html[data-theme] .pm-kick-m { color: var(--pm-mute); }
+html[data-theme] .pm-hero-v { font-size: 64px; font-weight: 900; letter-spacing: -0.04em; line-height: 1; margin-top: 6px; }
+html[data-theme] .pm-hero-rank { display: flex; flex-direction: column; align-items: flex-end; margin-top: 14px; background: none; border: 0; padding: 4px 0; color: inherit; cursor: pointer; font: inherit; }
+html[data-theme] .pm-hero-rank .num { font-size: 30px; font-weight: 800; color: var(--bx-gold); line-height: 1; }
+html[data-theme] .pm-hero-rank small { font-size: 12px; color: var(--pm-soft); margin-top: 4px; }
+html[data-theme] .pm-form { display: inline-flex; align-items: center; min-height: 36px; margin-top: 12px; padding: 0 12px; border-radius: 999px; border: 0; font: 700 13px var(--font-body); cursor: pointer; background: color-mix(in srgb, currentColor 14%, transparent); }
+html[data-theme] .pm-form.flat { color: var(--pm-soft); }
+html[data-theme] .pm-hero-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+html[data-theme] .pm-hero-chips .hero-chip { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 999px; background: var(--bx-paper); color: var(--ink); border: 1px solid var(--bx-rule2); }
+html[data-theme] .pm-hero .hero-chart { margin-top: 14px; }
+html[data-theme] .pm-hero-foot { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+html[data-theme] .pm-hero-foot .hero-insights { align-self: flex-start; min-height: 40px; }
+html[data-theme] .pm-hero-foot .hero-foot { margin: 0; font-size: 12px; color: var(--pm-mute); }
+/* Filters: the old bar hidden; the pills open the sheet (a sheet on a phone, a card on a computer) */
+html[data-theme] .pm-on .filters-panel .fp-head, html[data-theme] .pm-on .filters-panel:not(.open) { display: none; }
+html[data-theme] .pm-on .filters-panel.open { margin: 0; padding: 0; border: 0; background: none; }
+html[data-theme] .pm-on .filters-panel.open .fp-scrim { display: block; position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.55); }
+html[data-theme] .pm-on .filters-panel.open .fp-sheet-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2; background: var(--bx-card); padding: 14px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--bx-rule); }
+html[data-theme] .pm-on .fp-sheet-head h2 { margin: 0; font-size: 20px; font-weight: 900; }
+html[data-theme] .pm-on .fp-done { min-height: 44px; padding: 0 20px; font: 800 15px var(--font-body); border: 0; border-radius: 8px; background: var(--bx-band); color: #0b0b0c; cursor: pointer; }
+@media (min-width: 641px) {
+  html[data-theme] .pm-on .filters-panel.open .fp-body { position: fixed; z-index: 1001; left: 50%; top: 8vh; transform: translateX(-50%); width: min(680px, calc(100vw - 32px)); max-height: 84vh; overflow-y: auto;
+    background: var(--bx-card); border-top: 4px solid var(--bx-band); border-radius: 12px; padding: 0 20px 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+}
+/* Key Stats sections */
+html[data-theme] .pm-ks-sec + .pm-ks-sec { margin-top: 14px; }
+html[data-theme] .pm-ks-h { margin: 0 0 2px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pm-soft); }
+html[data-theme] .pm-ks.sub { padding-left: 14px; font-size: 13px; border-top-style: dashed; }
+html[data-theme] .pm-ks.sub .pm-ks-name { color: var(--pm-soft); }
+html[data-theme] .pm-ks-more { display: block; margin: 0 0 4px auto; min-height: 36px; padding: 0 4px; background: none; border: 0; color: var(--bx-gold); font: 700 12px var(--font-body); cursor: pointer; }
+/* What if? slider ends */
+html[data-theme] .pm-wi-ends { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--pm-mute); margin-top: -2px; }
+/* practice recommendations, and "How this was worked out" */
+html[data-theme] .pm-rec { border-top: 1px solid var(--bx-rule); padding: 12px 0; }
+html[data-theme] .pm-rec:first-of-type { border-top: 0; }
+html[data-theme] .pm-rec-top { display: flex; gap: 10px; align-items: flex-start; }
+html[data-theme] .pm-rec-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--bx-band); color: #0b0b0c; font-weight: 900; font-size: 13px; }
+html[data-theme] .pm-rec-main { flex: 1; min-width: 0; }
+html[data-theme] .pm-rec-d { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; margin-top: 6px; }
+html[data-theme] .pm-rec-main > .pm-rec-d:first-child { margin-top: 0; }
+html[data-theme] .pm-rec-d > span:first-child { min-width: 0; }
+html[data-theme] .pm-rec-d .pm-tag { max-width: none; white-space: nowrap; }
+html[data-theme] .pm-how { margin-top: 6px; font-size: 13px; color: var(--pm-soft); }
+html[data-theme] .pm-how summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; color: var(--bx-gold); font-weight: 700; font-size: 12px; list-style: none; }
+html[data-theme] .pm-how summary::-webkit-details-marker { display: none; }
+html[data-theme] .pm-how summary::before { content: "\25B8"; margin-right: 6px; } html[data-theme] .pm-how[open] summary::before { content: "\25BE"; }
+html[data-theme] .pm-how p { margin: 4px 0 0; line-height: 1.45; padding-left: 12px; border-left: 2px solid var(--bx-rule2); }
+/* the pop-up: clear of the phone's status bar; Close, Edit and Save at the bottom */
+html[data-theme] .pm-plan-top { padding-top: calc(10px + env(safe-area-inset-top)); justify-content: space-between; }
+html[data-theme] .pm-plan-top .pm-plan-who { margin-left: auto; }
+html[data-theme] .pm-plan-x { font-size: 20px; }
+html[data-theme] .pm-plan-btns { grid-template-columns: 1fr 1fr 2fr; }
+html[data-theme] .pm-hero-wrap > .pm-hero { margin: 0; }
+html[data-theme] .pm-page-head { margin: 0; }
+html[data-theme] .pm-ks { grid-template-columns: minmax(0, 1fr) auto minmax(44px, 22%) 38px; }
+@media (min-width: 641px) { html[data-theme] .pm-on .fp-grab { display: none; } }
