@@ -210,8 +210,26 @@ export async function fitTab(box, key, name) {
       g.append(e.row ? sv0("rect", { x: x + bw * 0.14, width: Math.max(1.5, bw * 0.72), y: v >= 0 ? y(v) : y(0), height: Math.max(1, h), rx: 1.5, class: `cf-wk-b ${v >= 0 ? "pos" : "neg"}${on ? " on" : ""}${lk === "skip" ? " skip" : ""}` }) : sv0("rect", { x: x + bw * 0.3, width: Math.max(1, bw * 0.4), y: y(0) - 1, height: 2, class: "cf-wk-na" }));
       if (on) g.append(sv0("circle", { cx: x + bw / 2, cy: v >= 0 ? y(v) - 7 : y(v) + 7, r: Math.min(4, bw * 0.3 + 1), class: "cf-wk-pk" }));
       svg.append(g); const m = e.start.slice(5, 7); if (m !== lastM) { lastM = m; svg.append(sv0("line", { x1: x, x2: x, y1: T, y2: H - B + 4, class: "cf-wk-m" }), sv0("text", { x: x + 2, y: H - B + 16, class: "cf-wk-ax" }, MON[Number(m) - 1])); } });
-    return el("div", { class: "cf-chart" }, [el("p", { class: "cf-ch-h" }, ST.yr === "all" ? "Edge vs the field, week by week (the weeks to come)" : `Edge vs the field, week by week, ${ST.yr}`), svg,
-      el("p", { class: "muted small cf-ch-n" }, ST.plan?.picks?.length ? "Green: an edge · red: the field gains more · gold dot: in the schedule built below · a dash: no edge on record there. Tap a course in the table for why." : "Green: an edge · red: the field gains more there · a dash: no edge on record. Tap a course in the table for why.")]); };
+    /* (update 1144) tap a bar for its details; hold and slide a finger along the chart and they follow it */
+    const tip = el("div", { class: "cf-tip", hidden: true, role: "status" }), bars = [...svg.querySelectorAll(":scope > g")];
+    let hot = -1, down = false;
+    const show = (i) => { if (i === hot) return; hot = i; bars.forEach((g, j) => g.classList.toggle("hot", j === i)); const e = es[i]; if (!e) { tip.hidden = true; return; }
+      const r = e.row, v = valOf(e);
+      mount(tip, [el("p", { class: "cf-tip-h" }, e.name), el("p", { class: "cf-tip-s" }, `${md(e.start)}${ST.yr === "all" ? `, ${e.start.slice(0, 4)}` : ""}${r?.name || e.course ? ` \u00b7 ${r?.name || e.course}` : ""}`),
+        r ? el("div", { class: "cf-tip-g" }, [el("span", {}, "Edge vs field"), el("b", { class: cls(v) }, sg2(v)), el("span", {}, "Game edge"), el("b", { class: cls(r.eff) }, sg2(r.eff)),
+          el("span", {}, "History here"), el("b", { class: r.hist ? cls(r.hist.resid) : "muted" }, r.hist ? `${sg2(r.hist.resid)} (${r.hist.n} rds)` : "\u2014")]) : el("p", { class: "cf-tip-s" }, "No edge on record at this course."),
+        el("p", { class: "cf-tip-u" }, "Strokes gained per round")]);
+      tip.hidden = false; tip.style.left = `${Math.max(0, Math.min(100, ((L + (i + 0.5) * bw) / W) * 100)).toFixed(1)}%`; tip.classList.toggle("r", i > es.length * 0.55); tip.classList.toggle("l", i < es.length * 0.45); };
+    const at = (ev) => { const b0 = svg.getBoundingClientRect(); const vx = ((ev.clientX - b0.left) / b0.width) * W; return Math.max(0, Math.min(es.length - 1, Math.floor((vx - L) / bw))); };
+    svg.addEventListener("pointerdown", (ev) => { down = true; hot = -1; show(at(ev)); try { svg.setPointerCapture(ev.pointerId); } catch { /* */ } });
+    svg.addEventListener("pointermove", (ev) => { if (down || ev.pointerType === "mouse") show(at(ev)); });
+    const up = () => { down = false; }; svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+    svg.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse" && !down) { hot = -1; bars.forEach((g) => g.classList.remove("hot")); tip.hidden = true; } });
+    const off = (ev) => { if (!wrap.isConnected) { document.removeEventListener("pointerdown", off, true); return; } if (!wrap.contains(ev.target)) { hot = -1; bars.forEach((g) => g.classList.remove("hot")); tip.hidden = true; } };
+    document.addEventListener("pointerdown", off, true);
+    const wrap = el("div", { class: "cf-wkwrap" }, [svg, tip]);
+    return el("div", { class: "cf-chart" }, [el("p", { class: "cf-ch-h" }, ST.yr === "all" ? "Edge vs the field, week by week (the weeks to come)" : `Edge vs the field, week by week, ${ST.yr}`), wrap,
+      el("p", { class: "muted small cf-ch-n" }, ST.plan?.picks?.length ? "Green: an edge · red: the field gains more · gold dot: in the schedule built below · a dash: no edge on record there. Tap or drag along the chart for each week." : "Green: an edge · red: the field gains more there · a dash: no edge on record. Tap or drag along the chart for each week.")]); };
   // chart 2: game edge (across) against history there (up), each course a dot coloured by its edge vs the field
   // the table
   const tableEl = () => { const xs = ordered(), max = Math.max(0.01, ...xs.map((o) => Math.abs(o.r.vs)));
@@ -227,10 +245,11 @@ export async function fitTab(box, key, name) {
         tr.addEventListener("click", toggle); tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } });
         return [tr, open]; }))])); };
   // the controls: the year and the order
-  const pills = (opts, cur, set) => el("div", { class: "cf-pills" }, opts.map(([v, l]) => { const b = el("button", { type: "button", class: `cf-pill${v === cur ? " on" : ""}`, "aria-pressed": v === cur ? "true" : "false" }, l); b.addEventListener("click", () => { if (v === cur) return; set(v); keep(); draw(); }); return b; }));
-  const controls = () => el("div", { class: "cf-ctl" }, [
-    yrsS.length ? el("div", { class: "cf-ctl-g" }, [el("span", { class: "cf-ctl-l" }, "Year"), pills([...yrsS.map((y0) => [y0, y0]), ["all", "All"]], ST.yr, (v) => { ST.yr = v; ST.plan = null; })]) : null,
-    el("div", { class: "cf-ctl-g" }, [el("span", { class: "cf-ctl-l" }, "Sort"), pills([["edge", "Edge"], ["date", "Date"]], ST.sort, (v) => { ST.sort = v; })])]);
+  /* (update 1144) the segmented filters used on the other pages (Equipment, Home's tours) */
+  const pills = (opts, cur, set, label = "") => el("div", { class: "seg small eq-seg cf-seg", role: "group", "aria-label": label }, opts.map(([v, l]) => { const b = el("button", { type: "button", class: `seg-btn${v === cur ? " on" : ""}`, "aria-pressed": v === cur ? "true" : "false" }, l); b.addEventListener("click", () => { if (v === cur) return; set(v); keep(); draw(); }); return b; }));
+  const controls = () => el("div", { class: "cf-ctl cf-ctl2" }, [
+    yrsS.length ? pills([...yrsS.map((y0) => [y0, y0]), ["all", "All years"]], ST.yr, (v) => { ST.yr = v; ST.plan = null; }, "Year") : null,
+    pills([["edge", "By edge"], ["date", "By date"]], ST.sort, (v) => { ST.sort = v; }, "Order")]);
   // (update 1133) the schedule builder: how many events and how many weeks in a row at most; each week to come can be a must-play or a skip
   const builder = () => { if (!sched.length) return null; const es = pool();
     const num = (lbl, v, min, mx, set) => { const i0 = el("input", { type: "number", inputmode: "numeric", min: String(min), max: String(mx), value: String(v), class: "cf-num" }); i0.addEventListener("change", () => { const n0 = Math.round(Number(i0.value)); if (Number.isFinite(n0)) { set(Math.max(min, Math.min(mx, n0))); keep(); } }); return el("label", { class: "cf-numl" }, [el("span", {}, lbl), i0]); };

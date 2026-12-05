@@ -144,7 +144,7 @@ export function holeFacts(I, holeNums, yardsOf, S) {
     const miss = ok(L) && ok(R) ? { worse: mean2(L) > mean2(R) ? "left" : "right", by: Math.abs(mean2(L) - mean2(R)) } : null;
     const ws = Object.entries(X.widths || {}).map(([c, w]) => [Number(c), w]).sort((a, b) => a[0] - b[0]);
     return { h, par: X.par, yds: yardsOf(h), field: f, me: S.holes[h], top: S.top[h], toPar: f.n ? f.sum / f.n : null,
-      birdie: (100 * (f.e + f.b)) / n, bogey: (100 * f.g) / n, d2: X.dbl?.[0] != null && f.n ? X.dbl[0] / n : null, /* (update 1134: double or worse, a share) */ fwy: X.par >= 4 ? val(X, "fwy") : null, gir: val(X, "gir"), go: X.par >= 4 ? val(X, "go") : null, miss, widths: ws };
+      birdie: (100 * (f.e + f.b)) / n, eagle: (100 * (f.e || 0)) / n /* (update 1144) */, bogey: (100 * f.g) / n, d2: X.dbl?.[0] != null && f.n ? X.dbl[0] / n : null, /* (update 1134: double or worse, a share) */ fwy: X.par >= 4 ? val(X, "fwy") : null, gir: val(X, "gir"), go: X.par >= 4 ? val(X, "go") : null, miss, widths: ws };
   });
   [...out].sort((a, b) => (b.toPar ?? -9) - (a.toPar ?? -9)).forEach((x, i) => { x.hcp = i + 1; });
   return out;
@@ -180,7 +180,7 @@ function plan(H, openHole) {
   ].filter(([, , , list]) => list.length);
   // (update 965) two columns (Attack beside Play safe …), each hole a short row: less empty space
   // (update 1134) first, every hole: Attack, Play it straight, Hold back, each with the field's scoring mix (tap one for its numbers)
-  const gp = el("div", { class: "ci2-agp" }); gp.innerHTML = aggPlanHTML(agg.map((x) => ({ h: x.h, par: x.par, b: (x.birdie || 0) / 100, g: (x.bogey || 0) / 100, d2: x.d2 ?? undefined, blow: (x.d2 || 0) >= 0.06 })), { kick: "", tap: true });
+  const gp = el("div", { class: "ci2-agp" }); gp.innerHTML = aggPlanHTML(agg.map((x) => ({ h: x.h, par: x.par, b: (x.birdie || 0) / 100, e: Number.isFinite(x.eagle) ? x.eagle / 100 : undefined, g: (x.bogey || 0) / 100, d2: x.d2 ?? undefined, blow: (x.d2 || 0) >= 0.06 })), { kick: "", tap: true });
   const go = (e) => { const r = e.target.closest?.(".agp-row"); if (r) openHole(Number(r.dataset.h)); }; gp.addEventListener("click", go); gp.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(e); } });
   return sec("GAME PLAN", [gp, blocks.length ? el("div", { class: "ci2-plan" }, blocks.map(([t, tone, sub, list, val]) => el("div", { class: `ci2-blk ${tone}` }, [
     el("div", { class: "ci2-blk-h" }, [el("h3", {}, t), el("span", { class: "muted small" }, sub)]),

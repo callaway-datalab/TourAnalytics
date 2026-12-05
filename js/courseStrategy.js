@@ -49,9 +49,9 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
         mine ? `${who.label} here: ${p2(top.me)} per round in ${CATN[top.c].toLowerCase()}, against the top 10’s ${p2(top.top)}` : null].filter(Boolean),
       chart: { type: "pair", la: "Top 10", lb: mine ? first : "Rest of the field", rows: CATS.map((c) => cat.find((x) => x.c === c)).filter(Boolean).map((x) => ({ k: CATN[x.c], a: x.top, b: mine ? x.me : x.rest })) } });
   }
-  const hs = Object.entries(I.holes).map(([h, X]) => { const f = X.field || {}, n = f.n || 0; return n >= 20 ? { h: Number(h), par: X.par, n, avg: f.sum / n, b: ((f.e || 0) + (f.b || 0)) / n, g: (f.g || 0) / n, d2: (X.dbl?.[0] || 0) / n, top: X.top, f } : null; }).filter(Boolean).sort((a, b) => a.h - b.h);
+  const hs = Object.entries(I.holes).map(([h, X]) => { const f = X.field || {}, n = f.n || 0; return n >= 20 ? { h: Number(h), par: X.par, n, avg: f.sum / n, b: ((f.e || 0) + (f.b || 0)) / n, e: (f.e || 0) / n /* (update 1144: eagles or better, a share) */, g: (f.g || 0) / n, d2: (X.dbl?.[0] || 0) / n, top: X.top, f } : null; }).filter(Boolean).sort((a, b) => a.h - b.h);
   if (hs.length >= 9) {
-    const rows = hs.map((o) => ({ h: o.h, par: o.par, f: o.b - o.g, b: o.b, g: o.g, d2: o.d2 })), by = [...rows].sort((a, b) => b.f - a.f), hi = by[0], lo = by.at(-1);
+    const rows = hs.map((o) => ({ h: o.h, par: o.par, f: o.b - o.g, b: o.b, e: o.e, g: o.g, d2: o.d2 })), by = [...rows].sort((a, b) => b.f - a.f), hi = by[0], lo = by.at(-1);
     const blow = rows.filter((o) => o.d2 >= 0.06).sort((a, b) => b.d2 - a.d2).slice(0, 3); for (const o of blow) o.blow = true;
     const parG = [3, 4, 5].map((pp) => { const xs = hs.filter((o) => o.par === pp); if (!xs.length) return null; const av = (f) => xs.reduce((t, o) => t + f(o), 0) / xs.length;
       return { pp, n: xs.length, f: av((o) => o.b - o.g), b: av((o) => o.b), g: av((o) => o.g), toPar: xs.reduce((t, o) => t + o.avg, 0), up: xs.filter((o) => o.b - o.g > 0.02).length }; }).filter(Boolean).sort((a, b) => b.f - a.f);

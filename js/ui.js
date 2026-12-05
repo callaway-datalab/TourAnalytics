@@ -383,7 +383,9 @@ window.addEventListener("hashchange", () => { for (const m of liveMenus()) m.set
   const vis = (n) => { if (!n?.isConnected || n.hidden) return false; const r = n.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false; const cs = getComputedStyle(n); return cs.display !== "none" && cs.visibility !== "hidden"; };
   const openPops = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')].filter(vis);
   const panelOf = (d) => { const r = d.getBoundingClientRect(), full = r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9 && d.tagName !== "DIALOG";
-    if (!full) return d; const kids = [...d.children].filter((k) => vis(k) && getComputedStyle(k).position !== "fixed"); return kids.sort((a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return y.width * y.height - x.width * x.height; })[0] || null; };
+    if (!full) return d;
+    { const bg = getComputedStyle(d).backgroundColor; if (bg && bg !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(bg)) return d; } /* (update 1144) a pop-up that fills a phone's screen with its own card: all of it is "inside" */
+    const kids = [...d.children].filter((k) => vis(k) && getComputedStyle(k).position !== "fixed"); return kids.sort((a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return y.width * y.height - x.width * x.height; })[0] || null; };
   const closeOf = (d) => d.querySelector('.gx-pop-x, [class*="pop-x"], [aria-label="Close"], [aria-label="close"], .ps-close, [data-close]');
   let at = null;
   document.addEventListener("pointerdown", (e) => { const ps = openPops(); at = ps.length ? { ps, x: e.clientX, y: e.clientY, t: e.target } : null; }, true);
@@ -391,6 +393,10 @@ window.addEventListener("hashchange", () => { for (const m of liveMenus()) m.set
     const d = s0.ps.at(-1), p = panelOf(d); if (!p) return;
     const inn = (t) => t !== d && p.contains(t); /* a <dialog>'s backdrop reports the dialog itself */
     if (d.tagName === "DIALOG" ? false : inn(s0.t) || inn(e.target)) return;
+    /* (update 1144) a pop-up filling a phone's screen: a tap on its own search box, button or link isn't "outside" (it was closing
+     * Compare's player search the moment the box was tapped) */
+    const CTRL = "input, textarea, select, button, a, label, [contenteditable], [role='button'], [role='option']";
+    if (d.tagName !== "DIALOG" && [s0.t, e.target].some((t) => t && t !== d && d.contains(t) && t.closest?.(CTRL))) return;
     const r = p.getBoundingClientRect(); if (s0.x >= r.left && s0.x <= r.right && s0.y >= r.top && s0.y <= r.bottom) return;
     if (e.target.closest?.(".account, .account-menu")) return;
     setTimeout(() => { if (!vis(d)) return; /* its own code closed it */
@@ -793,3 +799,16 @@ if (typeof window !== "undefined" && typeof MutationObserver !== "undefined") {
   const start = () => { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); window.addEventListener("resize", later); later(); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 }
+
+/* (update 1144) Tapping a menu link (top menu, the row under it, the phone's bar or its pop-up) for the page you're already on:
+ * back to the top of it. Checked before the link's own handlers run (they may switch the Stats view in place). */
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("a[href^='#/']");
+  if (!a || a.getAttribute("aria-haspopup") || e.button > 0 || e.metaKey || e.ctrlKey) return;
+  if (!a.closest(".rail, .botbar, .botpop, .subhead, .section-nav, .menu, .menu-item, nav")) return;
+  const path = (h) => String(h || "").split("?")[0].replace(/\/$/, "").toLowerCase();
+  if (path(a.getAttribute("href")) !== path(location.hash)) return;
+  const vw = (h) => new URLSearchParams(String(h || "").split("?")[1] || "").get("view") || ""; /* (another Stats view on the same address: not the same page) */
+  if (vw(a.getAttribute("href")) !== vw(location.hash)) return;
+  setTimeout(() => { try { scrollTo({ top: 0, behavior: "smooth" }); } catch { scrollTo(0, 0); } }, 0);
+}, true);

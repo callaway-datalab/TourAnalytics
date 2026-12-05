@@ -29,7 +29,7 @@ const dk = (d) => String(d || "").slice(0, 10);
 const yearOf = (rd) => String(rd.year || dk(rd.date).slice(0, 4));
 const monthOf = (rd) => { const m = /^\d{4}-(\d{2})/.exec(dk(rd.date)); return m ? Number(m[1]) - 1 : null; };
 const evKey = (rd) => `${rd.event}|${yearOf(rd)}`;
-const rdId = (rd) => `${dk(rd.date)}|${rd.event || ""}|${rd.roundNo || ""}`;
+const rdId = (rd) => `${rd.pk || ""}|${dk(rd.date)}|${rd.event || ""}|${rd.roundNo || ""}`; /* (update 1144: whose, in a group) */
 const sgN = (v, dp) => { if (v == null || !Number.isFinite(v)) return "—"; const t = Math.abs(v).toFixed(dp); return Number(t) === 0 ? t : `${v > 0 ? "+" : "−"}${t}`; }; /* (no "−0.00") */
 const sg2 = (v) => sgN(v, 2);
 const sg3 = (v) => sgN(v, 3);
@@ -42,8 +42,9 @@ const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { retur
 
 /* the kinds of filter, in the order "+ filter" offers them */
 const KINDS = [
+  ["rest", "Exclude the other group"], /* (update 1144: first, so it's easy to find) */
   ["tour", "Tour"], ["year", "Season"], ["recent", "Recent form"], ["event", "Tournament"], ["course", "Course"],
-  ["round", "Round"], ["month", "Month"], ["gear", "Club or ball"], ["dates", "Dates"], ["rest", "Everything else"],
+  ["round", "Round"], ["month", "Month"], ["gear", "Club or ball"], ["dates", "Dates"],
 ];
 const WINDOW_TYPES = new Set(["last", "prev", "lastEv", "prevEv", "best", "worst", "stretch", "rest"]);
 
@@ -87,8 +88,21 @@ export async function render(main) {
     waiting.set(k, p);
     return p;
   }
-  const raw = (s) => (s.who ? rawBy.get(s.who.key) || [] : []);
-  const loading = () => [S.A, S.B].some((s) => s.who && !rawBy.has(s.who.key));
+  /* (update 1144) a side can be a group of players: who = { key, label, members: [{ key, label }] }, their rounds pooled (each tagged pk) */
+  const membersOf = (w) => (!w ? [] : w.members || [w]);
+  const groupWho = (ms) => (ms.length === 1 ? { key: ms[0].key, label: ms[0].label }
+    : { key: `grp:${ms.map((m) => m.key).sort().join("+")}`, label: ms.length <= 3 ? ms.map((m) => lastName(m.label)).join(" + ") : `${ms.slice(0, 2).map((m) => lastName(m.label)).join(", ")} + ${ms.length - 2} more`, members: ms });
+  const whoName = (w) => (!w ? "?" : w.members ? w.label : lastName(w.label));
+  const pooled = new Map();
+  const raw = (s) => {
+    const ms = membersOf(s.who); if (!ms.length) return [];
+    if (ms.length === 1) return rawBy.get(ms[0].key) || [];
+    let c = pooled.get(s.who.key);
+    if (!c && ms.every((m) => rawBy.has(m.key))) { c = ms.flatMap((m) => (rawBy.get(m.key) || []).map((rd) => ({ ...rd, pk: m.key }))); pooled.set(s.who.key, c); }
+    return c || [];
+  };
+  const loading = () => [S.A, S.B].some((s) => membersOf(s.who).some((m) => !rawBy.has(m.key)));
+  const overlap = () => { const a = new Set(membersOf(S.A.who).map((m) => m.key)); return membersOf(S.B.who).some((m) => a.has(m.key)); };
   const other = (s) => (s === S.A ? S.B : S.A);
   const sameWho = () => S.A.who && S.B.who && S.A.who.key === S.B.who.key;
 
@@ -117,7 +131,7 @@ export async function render(main) {
     const gs = gearOf(chips);
     if (gs) rs = rs.map((rd) => ({ ...rd, shots: rd.shots.filter((x) => gearHit(x, gs)) })).filter((rd) => rd.shots.length);
     const ch = (t) => chips.find((c) => c.t === t);
-    if (ch("rest") && depth < 1) { const o = other(s); if (o.who && s.who && o.who.key === s.who.key) { const drop = new Set(roundsOf(o, null, depth + 1).map(rdId)); rs = rs.filter((rd) => !drop.has(rdId(rd))); } }
+    if (ch("rest") && depth < 1) { const o = other(s); if (o.who && s.who && overlap()) { const drop = new Set(roundsOf(o, null, depth + 1).map(rdId)); rs = rs.filter((rd) => !drop.has(rdId(rd))); } }
     const evOrder = () => [...new Set(rs.map(evKey))];
     if (ch("lastEv")) { const keep = new Set(evOrder().slice(-ch("lastEv").v)); rs = rs.filter((rd) => keep.has(evKey(rd))); }
     if (ch("prevEv")) { const n = ch("prevEv").v, o = evOrder(); const keep = new Set(o.slice(-2 * n, -n)); rs = rs.filter((rd) => keep.has(evKey(rd))); }
@@ -156,7 +170,7 @@ export async function render(main) {
   /* ---------------- names ---------------- */
   const chipText = (c) => c.label;
   function sideName(s) {
-    const o = other(s), who = s.who ? lastName(s.who.label) : "?";
+    const o = other(s), who = whoName(s.who);
     const mine = s.chips.filter((c) => c.t !== "tour").map(chipText), theirs = o.chips.filter((c) => c.t !== "tour").map(chipText);
     const differ = mine.join("|") !== theirs.join("|");
     if (!sameWho()) return differ && mine.length ? `${who} · ${mine.join(", ")}` : who;
@@ -179,26 +193,37 @@ export async function render(main) {
   }
   const defaultTour = (k) => { const t = TP.getTour(); if (!t || t === TP.ALL_TOURS) return null; return sgRounds(rawBy.get(k) || []).some((rd) => rd.tour === t) ? t : null; };
   function seasons(k) { return [...new Set(sgRounds(rawBy.get(k) || []).map(yearOf))].sort().reverse(); }
-  function withTour(s) { if (!s.who || s.chips.some((c) => c.t === "tour")) return; const t = defaultTour(s.who.key); if (t) addChip(s, { t: "tour", v: t, label: TP.tourLabel(t) }); }
+  function withTour(s) { if (!s.who || s.chips.some((c) => c.t === "tour")) return; const t0 = TP.getTour(), t = t0 && t0 !== TP.ALL_TOURS && sgRounds(raw(s)).some((rd) => rd.tour === t0) ? t0 : null; void defaultTour; if (t) addChip(s, { t: "tour", v: t, label: TP.tourLabel(t) }); }
 
   /* ---------------- pop-ups ---------------- */
   async function pop(title, body, kick = "") { const { popup } = await import("./insightPages.js"); return popup(title, body, kick); }
+  /* (update 1144) one player (tap the name), or several grouped together (tick + beside each, then "Group these"): their rounds pooled */
   async function pickWho(s, tag) {
-    const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a player", "aria-label": "Find a player" });
-    const list = el("div", { class: "cx-list" });
+    const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a player", "aria-label": "Find a player", autocomplete: "off" });
+    const list = el("div", { class: "cx-list" }), foot = el("div", { class: "cx-pfoot" });
+    const picked = new Map(membersOf(s.who).length > 1 ? membersOf(s.who).map((m) => [m.key, m]) : []);
     let close = () => {};
+    const apply = async (ms) => {
+      close(); const w = groupWho(ms); s.who = w; if (s === S.A && !w.members) ls.set("ta:cmp2:player", w.key);
+      s.chips = s.chips.filter((c) => !["event", "course", "gear", "xevent"].includes(c.t));
+      if (!overlap()) for (const x of [S.A, S.B]) x.chips = x.chips.filter((c) => c.t !== "rest"); /* (no players in common: nothing to exclude) */
+      draw(); await Promise.all(ms.map((m) => loadKey(m.key))); withTour(s); draw();
+    };
+    const drawFoot = () => mount(foot, picked.size
+      ? [el("p", { class: "cx-muted" }, `Group: ${[...picked.values()].map((m) => lastName(m.label)).join(", ")}`),
+        el("button", { type: "button", class: "cx-go", onclick: () => apply([...picked.values()]) }, picked.size === 1 ? `Use ${lastName([...picked.values()][0].label)}` : `Group these ${picked.size} players`)]
+      : el("p", { class: "cx-muted" }, "Tap a name to pick one player, or tap + beside several to group them (their rounds pooled together)."));
     const fill = () => {
       const t = inp.value.trim().toLowerCase();
       const hits = players.filter(([, l]) => !t || String(l).toLowerCase().includes(t)).slice(0, 200);
-      mount(list, hits.length ? hits.map(([k, l]) => el("button", { type: "button", class: `cx-opt${s.who?.key === k ? " on" : ""}`, onclick: async () => {
-        close(); s.who = { key: k, label: l }; if (s === S.A) ls.set("ta:cmp2:player", k);
-        s.chips = s.chips.filter((c) => !["event", "course", "gear", "xevent", "rest"].includes(c.t));
-        draw(); await loadKey(k); withTour(s); draw();
-      } }, l)) : el("p", { class: "cx-muted" }, "No player by that name."));
+      mount(list, hits.length ? hits.map(([k, l]) => el("div", { class: "cx-prow" }, [
+        el("button", { type: "button", class: `cx-opt${!s.who?.members && s.who?.key === k ? " on" : ""}`, onclick: () => apply([{ key: k, label: l }]) }, l),
+        el("button", { type: "button", class: `cx-tick${picked.has(k) ? " on" : ""}`, "aria-pressed": String(picked.has(k)), "aria-label": `${picked.has(k) ? "Take" : "Add"} ${l} ${picked.has(k) ? "out of" : "to"} the group`,
+          onclick: () => { if (picked.has(k)) picked.delete(k); else picked.set(k, { key: k, label: l }); fill(); drawFoot(); } }, picked.has(k) ? "\u2713" : "+"),
+      ])) : el("p", { class: "cx-muted" }, "No player by that name."));
     };
-    inp.addEventListener("input", fill); fill();
-    close = await pop(`Who is ${tag}?`, [inp, list], "Pick a player");
-    setTimeout(() => inp.focus(), 30);
+    inp.addEventListener("input", fill); fill(); drawFoot();
+    close = await pop(`Who is ${tag}?`, [inp, foot, list], "Pick a player or a group");
   }
   async function addFilter(s, tag) {
     let close = () => {};
@@ -238,19 +263,19 @@ export async function render(main) {
         const a = el("input", { type: "date", class: "cx-date", "aria-label": "From" }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To" });
         const go = el("button", { type: "button", class: "cx-go sm", onclick: () => { if (!a.value && !b.value) return; close(); addChip(s, { t: "dates", v: { from: a.value || null, to: b.value || null }, label: `${a.value || "start"} to ${b.value || "now"}` }); draw(); } }, "Add these dates");
         extra = [el("label", { class: "cx-dl" }, ["From ", a]), el("label", { class: "cx-dl" }, ["To ", b]), go];
-      } else if (kind === "rest") items = [opt(`Every round not in ${tag === "A" ? "B" : "A"}`, null, { t: "rest", v: 1, label: `Not in ${tag === "A" ? "B" : "A"}` })];
+      } else if (kind === "rest") items = [opt(`Leave out every round that\u2019s in ${tag === "A" ? "B" : "A"}`, null, { t: "rest", v: 1, label: `Excluding ${tag === "A" ? "B" : "A"}` }), el("p", { class: "cx-muted" }, `For example: A is the last 5 events, B is 2026 excluding A, so B is the rest of 2026.`)];
       mount(body, [el("button", { type: "button", class: "cx-back", onclick: () => showKinds() }, "‹ All filters"), ...(extra || (items.length ? items : [el("p", { class: "cx-muted" }, "Nothing to pick with the other filters on.")]))]);
     };
-    const showKinds = () => mount(body, KINDS.filter(([k]) => k !== "rest" || sameWho()).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
+    const showKinds = () => mount(body, KINDS.filter(([k]) => k !== "rest" || overlap()).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
     showKinds();
-    close = await pop(`Add a filter to ${tag}`, body, s.who ? lastName(s.who.label) : "");
+    close = await pop(`Add a filter to ${tag}`, body, whoName(s.who));
   }
 
   /* ---------------- the input screen ---------------- */
   function slotBox(s, tag) {
     const rs = roundsOf(s);
-    const busy = s.who && !rawBy.has(s.who.key);
-    const whoBtn = el("button", { type: "button", class: "cx-who", disabled: players.length < 2, onclick: () => pickWho(s, tag) }, [s.who ? lastName(s.who.label) : "Pick a player", players.length > 1 ? el("span", { class: "cx-caret" }, " ▾") : null]);
+    const busy = membersOf(s.who).some((m) => !rawBy.has(m.key));
+    const whoBtn = el("button", { type: "button", class: "cx-who", disabled: players.length < 2, onclick: () => pickWho(s, tag) }, [s.who ? whoName(s.who) : "Pick a player", players.length > 1 ? el("span", { class: "cx-caret" }, " ▾") : null]);
     const chips = s.chips.map((c) => el("span", { class: `cx-chip${c.cal ? " bycal" : ""}` }, [c.cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, chipText(c),
       el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${chipText(c)}`, onclick: () => { s.chips = s.chips.filter((x) => x !== c); draw(); } }, "×")]));
     return el("section", { class: `cx-slot ${tag.toLowerCase()}` }, [
@@ -427,7 +452,7 @@ export async function render(main) {
       el("div", { class: "cx-total" }, totRow),
       ...onParts().map((c) => partBlock(c, A, B, statBy)),
       trad,
-      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each row: A’s / B’s shot count. Distances need 3+ shots on both sides. The score is the rows each side wins in that part. Stats follow the distance picks but not the lie picks.`),
+      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each row: A’s / B’s shot count. Distances need 3+ shots on both sides. The score is the rows each side wins in that part. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}`),
     ]);
   }
 
@@ -508,7 +533,7 @@ export async function render(main) {
     const cal = (c) => ({ ...c, cal: true });
     for (const c of ga) addChip(S.A, cal(c));
     for (const c of gb) addChip(S.B, cal(c));
-    if (!found[1] && !g[1] && ga.length && !ga.some((c) => c.t === "rest")) addChip(S.B, cal({ t: "rest", v: 1, label: "Not in A" }));
+    if (!found[1] && !g[1] && ga.length && !ga.some((c) => c.t === "rest")) addChip(S.B, cal({ t: "rest", v: 1, label: "Excluding A" }));
     // clubs and balls Cal named: matched to the products in the rounds
     for (const [i, s] of [[0, S.A], [1, S.B]]) {
       const want = String(g[i]?.gear || "").toLowerCase(); if (!want) continue;
@@ -565,7 +590,7 @@ export async function render(main) {
       const c = d === "round" ? { t: "round", v, label: `R${v}` } : d === "course" ? { t: "course", v, label: v } : d === "month" ? { t: "month", v: Number(v), label: MONTHS[Number(v)] || v } : d === "year" ? { t: "year", v, label: v } : d === "tour" ? { t: "tour", v, label: TP.tourLabel(v) } : null;
       if (c) addChip(S.A, c);
       else if (d === "event") { for (const rd of sgRounds(raw(S.A))) if (rd.event === v) addChip(S.A, { t: "event", v: evKey(rd), label: `${rd.event} ${yearOf(rd)}` }); }
-      addChip(S.B, { t: "rest", v: 1, label: "Not in A" });
+      addChip(S.B, { t: "rest", v: 1, label: "Excluding A" });
     }
     for (const s of [S.A, S.B]) withTour(s);
     S.view = "out"; draw();

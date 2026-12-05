@@ -3462,3 +3462,55 @@ html[data-theme="light"] .pl-sug:hover { background: rgba(0, 0, 0, 0.04); }
 html[data-theme] .boot-cover .boot-data .boot-line { color: #f2f3f5 !important; }
 html[data-theme] .boot-cover .boot-data .boot-line::after { background: #e3b866; }
 html[data-theme] .boot-cover .boot-data .boot-sub { color: #e3b866 !important; }
+
+/* (update 1144) eagles or better: a darker green than birdies */
+.agp { --agp-e: #138a3e; } html[data-theme="light"] .agp { --agp-e: #0c5e2b; }
+.agp-mb .e, .agp-lg .e { background: var(--agp-e); }
+
+/* (update 1144) favorites: no initials circle; the rank on its own line under "SG: Total" */
+.td-ov button.td-fav.nav { grid-template-columns: minmax(0, 1fr) auto auto; }
+.td-fav-rk { display: block; white-space: nowrap; }
+@media (max-width: 640px) {
+  .td-ov button.td-fav.nav { grid-template-columns: minmax(0, 1fr) auto; }
+  .td-ov button.td-fav.nav .td-ov-chev { grid-row: 1; grid-column: 2; }
+}
+
+/* (update 1144) Course Edge: the shared segmented filters, and the weekly chart's pop-up (tap a bar, or hold and slide) */
+.cf-ctl.cf-ctl2 { gap: 8px 10px; }
+.cf-ctl2 .cf-seg .seg-btn { font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .cf-ctl.cf-ctl2 { flex-direction: column; align-items: stretch; } .cf-ctl2 .cf-seg { width: 100%; } .cf-ctl2 .cf-seg .seg-btn { flex: 1 1 0; } }
+.cf-wkwrap { position: relative; }
+.cf-wkwrap .cf-wk { touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cf-wk g.hot .cf-wk-b, .cf-wk g.hot .cf-wk-na { stroke: var(--ip-ink, #f2efe8); stroke-width: 1.2; }
+.cf-wk g.hot .cf-wk-b { opacity: 1; }
+.cf-tip { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 3; width: max-content; max-width: min(260px, 86%); padding: 10px 12px; border-radius: 12px;
+  background: var(--ip-card, #1c1c1e); border: 1px solid var(--ip-rule, #3d3b36); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); pointer-events: none; }
+.cf-tip.l { transform: translateX(-12%); } .cf-tip.r { transform: translateX(-88%); }
+.cf-tip[hidden] { display: none; }
+.cf-tip p { margin: 0; }
+.cf-tip .cf-tip-h { font-weight: 800; font-size: 0.92rem; line-height: 1.25; }
+.cf-tip .cf-tip-s { font-size: 0.78rem; color: var(--ip-mute, #85817a); margin-top: 2px; }
+.cf-tip-g { display: grid; grid-template-columns: auto auto; gap: 3px 14px; margin-top: 8px; font-size: 0.82rem; }
+.cf-tip-g b { text-align: right; font-variant-numeric: tabular-nums; }
+.cf-tip .cf-tip-u { font-size: 0.7rem; color: var(--ip-mute, #85817a); margin-top: 6px; }
+html[data-theme="light"] .cf-tip { background: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16); }
+
+/* (update 1144) Compare's player picker: tap a name for one player, or + beside several to group them */
+.ip-popwrap .cx-prow { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule, #2b2a27); }
+.ip-popwrap .cx-prow .cx-opt { border-bottom: 0; flex: 1 1 auto; min-width: 0; }
+.ip-popwrap .cx-tick { flex: none; width: 46px; min-height: 46px; margin: 4px 0; border: 1px solid var(--rule, #3d3b36); border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; }
+.ip-popwrap .cx-tick.on { background: #e3b866; border-color: #e3b866; color: #0b0b0c; }
+.ip-popwrap .cx-pfoot { position: sticky; top: 0; z-index: 2; background: inherit; padding: 4px 0 8px; }
+.ip-popwrap .cx-pfoot .cx-go { margin-top: 6px; }
+.ip-pop:has(.cx-pfoot) .cx-pfoot { background: var(--ip-card, #161618); }
+
+/* (update 1144) What's in the Bag: less space around the bag tabs and the heading */
+.st-pg-top .st-pg-pills { margin: 0 0 6px; }
+.st-bag .page-head, html[data-theme] main .st-bag .page-head { margin: 0 0 8px; padding: 0; }
+.st-bag .page-head h1 { margin: 0; }
+html[data-theme] main .st-bag .page-head h1::after { margin-top: 6px; }
+.st-bag .page-head p { margin: 4px 0 0; }
+.st-bag .page-head p:has(> .save-status:empty):not(:has(> :not(.save-status))) { display: none; }
+.st-bag .page-head .witb-who-row { margin: 4px auto; }
+.st-bag .bag-panel { margin-top: 0; padding-top: 10px; }
+#main > .page-head + .bag-panel, main .page-head + .bag-panel { margin-top: 0; }

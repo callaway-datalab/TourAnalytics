@@ -244,7 +244,7 @@ export async function render(main, { previewClient } = {}) {
     const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, class: "td-fav-spark", "aria-hidden": "true" }); svg.append(mk0("line", { x1: 0, x2: W, y1: H / 2, y2: H / 2, class: "td-fav-zero" }));
     last.forEach((r, i) => { const v = tot(r), h = Math.max(1, (Math.abs(v) / mx) * (H / 2 - 1)); svg.append(mk0("rect", { x: (i * bw + bw * 0.15).toFixed(1), y: (v >= 0 ? H / 2 - h : H / 2).toFixed(1), width: (bw * 0.7).toFixed(1), height: h.toFixed(1), rx: 0.8, class: v >= 0 ? "up" : "down" })); });
     const stat = (big, lab, g, v) => el("div", { class: "td-fav-stat" }, [el("strong", { "data-g": g, "data-v": String(v) }, big), el("span", {}, lab)]);
-    mount(hb.stats, [stat(sg2(av), rk ? `SG: Total · ${ord1(rk)} of ${n}` : "SG: Total per round", "sg", av),
+    mount(hb.stats, [stat(sg2(av), rk ? ["SG: Total", el("span", { class: "td-fav-rk" }, `${ord1(rk)} of ${n}`)] : "SG: Total per round", "sg", av), /* (update 1144: the rank on a line of its own) */
       fm ? stat(`${fm.d >= 0 ? "▲" : "▼"} ${Math.abs(fm.d).toFixed(2)}`, `form, last ${fm.n}${/event/.test(fm.FL || "") ? " events" : ""}`, "fm", fm.d) : null,
       el("div", { class: "td-fav-sparkw", title: "The last 20 rounds, strokes gained total" }, svg)]);
   } catch (e) { console.warn("favorite card", e); } }; // (update 839) a favorite's row: its sections' box
@@ -265,7 +265,7 @@ export async function render(main, { previewClient } = {}) {
         // (update 845) a card: initials, the name and a line under it (tour, rounds, next event), then their numbers
         const nm = nameOf(k), ini = nm.split(/\s+/).filter(Boolean).map((w) => w[0]).filter((ch) => /[A-Z]/.test(ch)).slice(0, 1).concat(nm.split(/\s+/).filter(Boolean).slice(-1).map((w) => w[0].toUpperCase())).join("");
         const hb = { sub: el("span", { class: "td-fav-sub" }, ""), stats: el("div", { class: "td-fav-stats" }) }; headBoxes.set(k, hb);
-        const card = el("button", { type: "button", class: "td-fav", title: `Open ${nm}'s pages` }, [el("span", { class: "td-fav-av", "aria-hidden": "true", style: `--h:${Math.round(hash(nm) * 360)}` }, ini),
+        void ini; const card = el("button", { type: "button", class: "td-fav nav", title: `Open ${nm}'s pages` }, [ /* (update 1144: no initials circle) */
           el("div", { class: "td-fav-id" }, [el("strong", {}, nm), hb.sub]), hb.stats, el("span", { class: "td-ov-chev", "aria-hidden": "true" }, "›")]);
         card.addEventListener("click", () => { setCurrent({ key: k, label: nm }); window.scrollTo({ top: 0 }); }); // (update 848: their Home, as the header's player) void openStatsTab;
         fillHead(k); return card; }))]));
@@ -1813,8 +1813,8 @@ export async function render(main, { previewClient } = {}) {
     greens.sort((a, b) => a - b); const toGo = greens.length ? greens[Math.floor(greens.length / 2)] < 2.6 : true;
     const T = [...trails.values()].filter((t) => t.s != null); for (const t of T) t.qs.sort((a, b) => a.st - b.st);
     // each hole: birdie (or better) and bogey (or worse) rates; the attack / defend index (birdies per bogey)
-    const byH = new Map(); for (const t of T) { const o = byH.get(t.h) || byH.set(t.h, { h: t.h, par: t.par, n: 0, bird: 0, bog: 0, dbl: 0, sum: 0 }).get(t.h); o.n++; o.sum += t.s; if (t.s <= -1) o.bird++; if (t.s >= 1) o.bog++; if (t.s >= 2) o.dbl++; } /* (update 868: doubles or worse too) */
-    const holesR = [...byH.values()].filter((o) => o.n >= 40).map((o) => ({ ...o, b: o.bird / o.n, g: o.bog / o.n, d2: o.dbl / o.n, avg: o.sum / o.n, idx: (o.bird / o.n) / Math.max(0.01, o.bog / o.n) }));
+    const byH = new Map(); for (const t of T) { const o = byH.get(t.h) || byH.set(t.h, { h: t.h, par: t.par, n: 0, bird: 0, eag: 0, bog: 0, dbl: 0, sum: 0 }).get(t.h); o.n++; o.sum += t.s; if (t.s <= -1) o.bird++; if (t.s <= -2) o.eag++; /* (update 1144) */ if (t.s >= 1) o.bog++; if (t.s >= 2) o.dbl++; } /* (update 868: doubles or worse too) */
+    const holesR = [...byH.values()].filter((o) => o.n >= 40).map((o) => ({ ...o, b: o.bird / o.n, e: o.eag / o.n, g: o.bog / o.n, d2: o.dbl / o.n, avg: o.sum / o.n, idx: (o.bird / o.n) / Math.max(0.01, o.bog / o.n) }));
     // the top 10 each year (of those who played every round), against the rest: by hole and by part of the game
     const tot = new Map(); for (const t of T) { const k = `${t.who}|${t.yr}`, o = tot.get(k) || tot.set(k, { who: t.who, yr: t.yr, s: 0, rds: new Set(), holes: 0 }).get(k); o.s += t.s; o.rds.add(t.rd); o.holes++; }
     const top = new Set(); const byYr = new Map(); for (const o of tot.values()) (byYr.get(o.yr) || byYr.set(o.yr, []).get(o.yr)).push(o);
@@ -2010,7 +2010,7 @@ export async function render(main, { previewClient } = {}) {
           // the player's own where they've played it (2+ plays)
           // (update 867: the field's only, and a card of its own)
           const HA = (R0.holesR || []).slice().sort((a, b) => a.h - b.h);
-          if (HA.length >= 9) { const rowsA = HA.map((o) => ({ h: o.h, par: o.par, f: o.b - o.g, b: o.b, g: o.g, d2: o.d2 || 0 })), byA = [...rowsA].sort((a, b) => b.f - a.f), hi = byA[0], lo = byA.at(-1), pcA = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.round(Math.abs(v) * 100)}`;
+          if (HA.length >= 9) { const rowsA = HA.map((o) => ({ h: o.h, par: o.par, f: o.b - o.g, b: o.b, e: o.e, g: o.g, d2: o.d2 || 0 })), byA = [...rowsA].sort((a, b) => b.f - a.f), hi = byA[0], lo = byA.at(-1), pcA = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.round(Math.abs(v) * 100)}`;
             // (update 868) the blow-up holes: the most doubles or worse (6% of plays or more), up to 3
             const blow = [...rowsA].filter((o) => o.d2 >= 0.06).sort((a, b) => b.d2 - a.d2).slice(0, 3); for (const o of blow) o.blow = true; const pc0 = (v) => `${Math.round(v * 100)}%`;
             // (update 897) the par 3s, 4s and 5s as groups: when one kind of hole is clearly where the scoring is (its average index

@@ -530,7 +530,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       : caddieFor ? el("header", { class: "page-head" }, [el("h1", {}, `${viewing}\u2019s bag`), picker, el("p", { class: "muted" }, [`Every club ${viewing} has played. As their caddie you can change it: tap a club to put it in the bag or take it out. `, status])])
       : el("header", { class: "page-head" }, [el("h1", {}, "My bag"), picker, el("p", { class: "muted small" }, status)]), /* (update 1119: as the player's bag) */
     /* (update 842: the stats data's clubs are in All clubs now) */
-    el("section", { class: `panel bag-panel${readOnly ? " witb-readonly" : ""}` }, [el("div", { class: "witb-allhead" }, [editBtn]), /* (update 1100: no heading or explainer, as the tour bag) */ listBox]),
+    el("section", { class: `panel bag-panel${readOnly ? " witb-readonly" : ""}` }, [/* (update 1100: no heading or explainer, as the tour bag; 1144: no Edit button, edit by tapping a club) */ listBox]),
     readOnly ? null : el("details", { class: "panel bag-panel witb-add" }, [el("summary", {}, el("h3", {}, "Add a club")), addForm, setToggle]), /* (update 849: folded away until opened; 1119: under the table) */
     /* (update 1119) no separate bag box: the table's "In bag" tags show it, as on the player's bag */
   ]);
