@@ -6,6 +6,7 @@
 // the admin any player, and the tour.
 import { el, mount, calAllowed, holdToTalk, icon, byTour } from "../ui.js";
 import { aggPlanHTML } from "../aggPlan.js"; // (update 1134)
+import * as PT from "../playerTypes.js"; // (update 1135)
 import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
 import { bootLog } from "../perf.js"; // (update 1076: each step of Home in the Performance report)
 import { getState } from "../auth.js";
@@ -1139,7 +1140,7 @@ export async function render(main, { previewClient } = {}) {
     // two, or no favorites): no top section at all, rather than course notes the Course Strategy section below repeats
     const heroOk = moverMode || (leadM && leadM.k && LEADS.has(leadM.kind));
     // (update 1079) one player: their Skill Shape (the diamond) first, then the front page
-    mount(frontBox, [solo() && subjK ? bcHero(subjK) : null /* (update 1089: the diamond inside it) */, heroOk ? el("section", { class: "td-front", id: "td-front" }, [leadEl, sideEl]) : null]); // (update 837: at the very top)
+    mount(frontBox, [solo() && subjK ? bcHero(subjK) : !solo() ? typesCard() : null /* (update 1089: the diamond inside it) (update 1135: no player picked: the player types) */, heroOk ? el("section", { class: "td-front", id: "td-front" }, [leadEl, sideEl]) : null]); // (update 837: at the very top)
     const meNow = solo() && ownKey && (picked.has(ownKey) || subjK === ownKey) && ownAll.length; // (update 863) "Me": your own game, from whatever you've entered
     mount(feed, [meNow ? myGame() : null, el("div", { class: "td-grid" }, laid), solo() && subjK ? pdfCard(subjK) : null]); // (update 839: no Today) (update 849: and their PDF report at the end)
     // (update 789) Player Spotlight and Where to Improve about the same length: stories added to the shorter one (as many as
@@ -1204,6 +1205,35 @@ export async function render(main, { previewClient } = {}) {
     return el("section", { class: `bc-hero${shape ? " bc-has-shape" : ""}`, "aria-label": `${nm}: player spotlight` }, [/* (update 1090: no kicker) */ el("h2", { class: "bc-name" }, nmEl),
       el("div", { class: "bc-main" }, [shape, stats])]);
   } catch (e) { console.warn("hero", e); return null; } }
+  // (update 1135) no player picked: the tour by player type (option J), each player typed by the shape of their Skill Shape
+  // chart (each part of the game's tour percentile, as the chart has it). A tap on a type: every player of that type on the
+  // tour picked (not only favorites), best strokes gained per round first; a tap on a player makes them the header's player.
+  function typesCard() { try {
+    const SY = seasonYr(), R = ranksFor(SY).by, list = R["TOTAL$"] || [];
+    const pc = (c, k) => { const r = R[c]?.get(k), n = R[`${c}#`]; return r && n > 1 ? Math.round((100 * (n - r)) / (n - 1)) : null; };
+    const ps = list.map(([k, v]) => { const P = Object.fromEntries(cats.map((c) => [c, pc(c, k)])); return cats.every((c) => P[c] != null) ? { k, v, P, t: PT.typeOf(P) } : null; }).filter(Boolean);
+    if (ps.length < 10) return null;
+    const tot = ps.length, by = new Map(PT.TYPES.map((t) => [t.id, ps.filter((p) => p.t === t.id)]));
+    const mini = (P, R0, on = false) => { const s0 = el("span", { class: "pt-mini" }); s0.innerHTML = PT.shapeSVG(P, { R: R0, on }); return s0; };
+    const share = (n) => `${Math.round((100 * n) / tot)}% of tour`;
+    const open = async (t) => { const xs = by.get(t.id) || []; if (!xs.length) return; const { popup } = await import("./insightPages.js"); let close = null;
+      const rows = xs.map((p, i) => { const r = el("button", { type: "button", class: "pt-row" }, [el("span", { class: "pt-rk" }, String(i + 1)), mini(p.P, 13), el("span", { class: "pt-nm" }, [el("b", {}, nameOf(p.k)), el("small", {}, cats.map((c) => `${CSH[c]} ${p.P[c]}`).join(" · "))]), el("span", { class: `pt-v ${p.v >= 0 ? "up" : "down"}` }, sg2(p.v))]);
+        r.addEventListener("click", () => { close?.(); setCurrent({ key: p.k, label: nameOf(p.k) }); window.scrollTo({ top: 0 }); }); return r; });
+      close = popup(`${t.n} · ${xs.length} ${xs.length === 1 ? "player" : "players"}`, [el("div", { class: "td pt-pop", style: `--ptc:${t.c}` }, [
+        el("div", { class: "pt-pophead" }, [mini(t.s, 26), el("p", {}, `${t.rule}. ${share(xs.length)}.`)]),
+        el("div", { class: "pt-cols" }, [el("span", {}, "#"), el("span", {}, ""), el("span", {}, "Player · tour percentiles"), el("span", {}, "SG per round")]),
+        el("div", { class: "pt-list" }, rows),
+        el("p", { class: "pt-note" }, `${SY}, best strokes gained per round first. Tee, App, Arg, Putt: each part of the game's tour percentile (100: the best). Tap a player for their Home.`)])], "Player types"); };
+    const CSH = { OTT: "Tee", APP: "App", ARG: "Arg", PUTT: "Putt" };
+    const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${n} players. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n))]);
+      b.addEventListener("click", () => open(t)); return b; };
+    return el("section", { class: "pt-card", "aria-label": "Player types" }, [
+      el("p", { class: "pt-kick" }, `Player types · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "the tour"} · ${SY}`),
+      el("p", { class: "pt-sub" }, `How the tour splits · ${tot} players`),
+      el("div", { class: "pt-stk", "aria-hidden": "true" }, PT.TYPES.filter((t) => (by.get(t.id) || []).length).map((t) => el("i", { style: `width:${((100 * by.get(t.id).length) / tot).toFixed(2)}%;background:${t.c}`, title: t.n }))),
+      el("div", { class: "pt-grid" }, PT.TYPES.map(tile)),
+      el("p", { class: "pt-note" }, "By shape only: how each player's parts of the game compare with each other, not how good they are. Tap a type for its players.")]);
+  } catch (e) { console.warn("player types", e); return null; } }
   // the diamond: the player's strokes gained per round in each part of the game this season (solid) against the season's top
   // 10 in SG: Total (dashed). The middle ring is the tour average (0); outward is better. Green: level with or ahead of the top
   // 10; orange: behind.
