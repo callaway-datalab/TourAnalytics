@@ -3562,3 +3562,9 @@ html[data-theme] .td .pt-tile small.pt-top { font: 800 0.66rem var(--td-sans); l
 
 /* (update 1151) player types on a computer or tablet: 5 across, 3 rows (15 types) */
 @media (min-width: 641px) { html[data-theme] .td .pt-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } }
+
+/* (update 1152) no space between Your favorites and the lead story under it */
+html[data-theme] .td.bc .td-ov { margin: 0 !important; }
+/* (update 1152) the hole chart on Home: each hole taps to its own pop-up */
+.td-agp .agp-row[role="button"] { cursor: pointer; } .td-agp .agp-row[role="button"]:hover { background: color-mix(in srgb, var(--td-gold, #e3b866) 8%, transparent); }
+.agp-hole > p { margin: 0 0 12px; line-height: 1.45; }

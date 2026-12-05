@@ -652,7 +652,19 @@ export async function render(main, { previewClient } = {}) {
       const diffBar = (v) => { const f = v >= 0 ? v / mxP : -v / mxN, cl = v >= 0.005 ? "up" : v <= -0.005 ? "down" : "", len = `calc((50% - 2.7rem) * ${Math.min(1, f).toFixed(3)})`; /* (update 1122) zero in the middle: a positive grows right from it, a negative left */
         return el("div", { class: "td-agg-db" }, [el("i", { class: "z" }), el("i", { class: `b ${v >= 0 ? "pos" : "neg"}`, style: `${v >= 0 ? "left" : "right"}:50%;width:${len}` }), el("span", { class: `l ${cl}`, style: `${v >= 0 ? "left" : "right"}:calc(50% + ${len} + 4px)` }, pcA(v))]); };
       /* (update 1134) the game plan by hole (shared with Course Prep and the report): Attack, Play it straight, Hold back, each hole's scoring mix and index */
-      { const box = el("div", { class: "td-chart td-agg td-agp" }); box.innerHTML = aggPlanHTML(G.rows); return box; } }
+      { const box = el("div", { class: "td-chart td-agg td-agp" }); box.innerHTML = aggPlanHTML(G.rows, { tap: true });
+        /* (update 1152) a tap on a hole: a pop-up of that hole only (not the whole story) */
+        const holeOpen = async (h) => { const o = G.rows.find((r) => String(r.h) === String(h)); if (!o) return; const { popup } = await import("./insightPages.js");
+          const pc = (v) => `${(Math.max(0, v) * 100).toFixed(0)}%`, hasE = Number.isFinite(o.e), hasD = Number.isFinite(o.d2) && o.d2 > 0, par = Math.max(0, 1 - o.b - o.g);
+          const byF = [...G.rows].sort((x, y) => (y.b - y.g) - (x.b - x.g)), rk = byF.findIndex((x) => x === o) + 1, f = o.b - o.g;
+          const grp = f >= 0.1 ? "Attack" : f <= -0.1 ? "Hold back" : "Play it straight";
+          const rows = [hasE ? ["Eagle or better", pc(o.e)] : null, [hasE ? "Birdie" : "Birdie or better", pc(hasE ? o.b - o.e : o.b)], ["Par", pc(par)], [hasD ? "Bogey" : "Bogey or worse", pc(hasD ? o.g - o.d2 : o.g)], hasD ? ["Double bogey or worse", pc(o.d2)] : null].filter(Boolean);
+          popup(`No. ${o.h} · Par ${o.par}`, [el("div", { class: "td agp-hole" }, [
+            el("p", {}, `${grp}: an aggressiveness index of ${pcA(f)} (birdie or better ${pc(o.b)} minus bogey or worse ${pc(o.g)}), the ${ord1(rk)} most attackable of ${G.rows.length} holes.${o.blow ? " A blow-up hole: 6% or more of plays are a double bogey or worse." : ""}`),
+            el("div", { class: "ip-tw" }, el("table", { class: "ip-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Score"), el("th", {}, "% of the field's plays")])), el("tbody", {}, rows.map(([l, v]) => el("tr", {}, [el("td", {}, l), el("td", {}, v)])))]))])], "Hole"); };
+        const pick = (e) => { const r = e.target.closest?.(".agp-row"); if (!r) return; e.stopPropagation(); e.preventDefault(); holeOpen(r.dataset.h); };
+        box.addEventListener("click", pick); box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") pick(e); });
+        return box; } }
     // (update 797) a skill at the course: the player against the top 10 in each part of the game (strokes gained per round)
     if (x.skill?.bands?.length) { const sk = x.skill, lbl0 = (b0) => String(b0).replace(/^\w+\|/, "").replace(/ tee shots$/, ""), f3 = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(sk.perRound ? 2 : 3);
       // (update 846) readable at any width: a row for each distance, two bars from a centre line
