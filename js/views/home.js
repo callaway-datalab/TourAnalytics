@@ -1379,6 +1379,7 @@ export async function render(main, { previewClient } = {}) {
   // (update 749) the field's shot-by-shot detail (each shot's distance and lie), this season on the tour picked, for facts at
   // a distance; one shared copy (the Stats page uses the same), loaded after the page is up
   const onHome = () => /^(#\/?(home)?)?([?].*)?$/.test(location.hash); /* (update 1035: still on Home; the detail is 31 MB on a phone, so it isn't loaded for a page you've left) */
+  const homeGone = () => !feed.isConnected || !onHome(); /* (update 1145: Home stops working once you leave it, so a page you can't see doesn't compete for the phone's memory) */
   /* (update 1076) not on a phone: it's 31 MB once unpacked, for a few "Did you know?" facts at a distance, and the iPhone was
      closing the page for memory soon after (the Performance report's unexpected reloads); a computer still loads it */
   const phoneNow = () => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } };
@@ -2297,17 +2298,18 @@ export async function render(main, { previewClient } = {}) {
     return [...highlightsAll(), ...shownKeys().flatMap(glanceFacts) /* (update 841) */, ...(solo() || shownKeys().length ? [] /* (update 1119: with favorites, only their stories: the tour's leaders only when there are none) */ : tourLeaders()) /* (update 849) (update 866: with favorites, the tour's leaders only fill in after your players' facts) */, ...shown.flatMap((k) => (gearData.has(k) ? [...gearHighlights(k), ...detailSpots(k)] : [])), /* (update 845: Best Week has its own section) */ ...practice]; };
   async function refresh() {
     const my = ++gen; drawPills(); { const t0 = performance.now(), it = collect(), t1 = performance.now(); drawFeed(it); if (!refresh.hL) { refresh.hL = true; bootLog(`home: highlights worked out in ${Math.round(t1 - t0)} ms (${it.length}), drawn in ${Math.round(performance.now() - t1)} ms`); } }
-    for (const k of shownKeys().slice(0, selfKey ? 1 : GEARN)) { if (gearData.has(k)) continue; await loadGear(k); if (my !== gen) return; drawFeed(collect()); }
+    for (const k of shownKeys().slice(0, selfKey ? 1 : GEARN)) { if (gearData.has(k)) continue; if (homeGone()) return; await loadGear(k); if (my !== gen || homeGone()) return; drawFeed(collect()); }
   }
   // (the data, once everything above is defined)
   // (the data, once everything above is defined)
   if (window.__homeTest) Object.assign(window.__homeTest, { setField: (f) => { field = f; tmemo.clear(); rankMemo = null; }, setKeys: (k) => { keys = k; }, setFavs: (f) => { favs = f; }, setGear: (k, rs) => { gearData.set(k, rs); gearP.set(k, Promise.resolve()); }, setHeat: (h) => { heat = h; }, upFromData, setDetail: (tour, by) => { detail = { tour, by }; factMemo = null; }, upRawFrom: async (c, rows) => upRawFrom(c, rows, await import("../courseHeat.js")), setOwn: (k, rs) => { ownP = { key: k, name: "Charlie Test", rounds: rs, own: true }; labels.set(k, "Charlie Test"); gearData.set(k, rs); gearP.set(k, Promise.resolve()); keys = [k, ...keys]; }, setTour, setWho, draw: () => { drawPills(); drawFeed(collect()); }, state: () => ({ tourPick, who: [...picked][0] || null, picked: [...picked] }) }); // (tests only)
   /* (update 1076) Home's steps, timed, in the Performance report: which one makes Home slow on a phone */
+  /* (update 1145) the steps below stop once you leave Home (homeGone, beside onHome) */
   let hLast = performance.now(); const hT = (what) => { const t = performance.now(); bootLog(`home: ${what} (${Math.round(t - hLast)} ms)`); hLast = t; };
   try {
     if (selfKey) keys = [selfKey];
     else {
-      if (admin) await playersList();
+      if (admin) await playersList(); if (homeGone()) return;
       let fav = []; try { const wl = await import("../watchlist.js"); await wl.loadWatch(true).catch(() => {}); fav = wl.watchPrefs().players || []; } catch { /* */ }
       // (update 863) a coach or caddie with several players: all of them are favorites (saved so every page has them)
       if (!admin && team.isTeam && teamKeys.length > 1) { const miss = teamKeys.filter((k) => !fav.includes(k)); if (miss.length) { fav = [...fav, ...miss]; import("../watchlist.js").then((wl) => wl.saveWatch({ players: fav })).catch((e) => console.warn("auto favorites", e)); } }
@@ -2315,20 +2317,20 @@ export async function render(main, { previewClient } = {}) {
       keys = admin ? fav : [...fav.filter((k) => teamKeys.includes(k)), ...teamKeys.filter((k) => !fav.includes(k))];
       keys = keys.slice(0, 12); focus ||= keys[0] || null;
     }
-    hT("favorites"); const via = keys[0] || teamKeys[0];
+    if (homeGone()) return; hT("favorites"); const via = keys[0] || teamKeys[0];
     const dsList = admin ? await once((cb) => store.watchAdminDatasets(cb)) : via ? await once((cb) => store.watchClientDatasets(via, cb)) : [];
     const ds = (dsList || []).filter((d) => isShotData(detectColumns(d.columns || []))).sort((a, b) => (b.uploadedAt?.toMillis?.() ?? 0) - (a.uploadedAt?.toMillis?.() ?? 0))[0];
-    hT("datasets"); const summary = ds ? await store.getFieldStats(ds.id).catch(() => null) : null; dsRef = ds; // (update 749)
-    hT("summary");
+    if (homeGone()) return; hT("datasets"); const summary = ds ? await store.getFieldStats(ds.id).catch(() => null) : null; dsRef = ds; // (update 749)
+    if (homeGone()) { bootLog("home: left before the summary was in, stopped"); return; } hT("summary");
     field = summaryPlayers(summary).filter((p) => p.rounds.length);
     for (const p of field) if (!labels.has(p.key) && p.name) labels.set(p.key, p.name);
     syncPicked(); drawTabs(); drawOvTop().catch((e) => console.warn(e));
-    { const offT = TP.onTour((t) => { if (!main.isConnected) { offT(); return; } setTour(t); }); } /* (update 1124) the top bar's tour */
-    { const off = onCurrent(() => { if (!main.isConnected) { off(); return; } syncPicked(); drawTabs(); refresh(); drawOvTop().catch(() => {}); }); }
+    { const offT = TP.onTour((t) => { if (homeGone()) { offT(); return; } setTour(t); }); } /* (update 1124) the top bar's tour */
+    { const off = onCurrent(() => { if (homeGone()) { off(); return; } syncPicked(); drawTabs(); refresh(); drawOvTop().catch(() => {}); }); }
     if (ownKey) { try { const { loadSource } = await import("../reportGen.js"); const d = await loadSource("entered", ownKey, myName || "Me").catch(() => null), rs = (d?.me?.rounds || []).filter((r) => r.shots?.length);
       ownAll = (d?.me?.rounds || []).filter((r) => r.shots?.length || r.basic?.holes); if (ownAll.length && !labels.has(ownKey)) labels.set(ownKey, myName || "Me"); /* (update 863: even part of one round) */
       if (rs.length) { ownP = { key: ownKey, name: myName || "Me", rounds: rs, own: true }; labels.set(ownKey, myName || "Me"); gearData.set(ownKey, rs); gearP.set(ownKey, Promise.resolve()); if (!keys.includes(ownKey)) keys = [ownKey, ...keys]; } } catch (e) { console.warn("own rounds", e); } }
-    hT("entered rounds"); await nextP; hT("next event"); await heatP; hT("courses"); /* (update 736: the courses, for Course Insights & Strategy) */
+    if (homeGone()) return; hT("entered rounds"); await nextP; hT("next event"); await heatP; if (homeGone()) return; hT("courses"); /* (update 736: the courses, for Course Insights & Strategy) */
     refresh();
     loadUpCourse().catch(() => {}); /* (update 737) */
     loadDetail().catch((e) => console.warn("detail", e)); /* (update 749) */
