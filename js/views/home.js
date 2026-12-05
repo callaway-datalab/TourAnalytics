@@ -1231,18 +1231,18 @@ export async function render(main, { previewClient } = {}) {
     const tot = ps.length, by = new Map(PT.TYPES.map((t) => [t.id, ps.filter((p) => p.t === t.id)]));
     const mini = (P, R0, on = false) => { const s0 = el("span", { class: "pt-mini" }); s0.innerHTML = PT.shapeSVG(P, { R: R0, on }); return s0; };
     const share = (n) => `${n} ${n === 1 ? "player" : "players"}`; /* (update 1150: the number of players, not the % of the tour) */
-    /* (update 1150) the average SG: Total per round of the best 10% of a type's players (at least one); the list is best first */
-    const top10 = (xs) => { if (!xs.length) return null; const t = xs.slice(0, Math.max(1, Math.ceil(xs.length / 10))); return t.reduce((a, p) => a + p.v, 0) / t.length; };
+    /* (update 1156) the average SG: Total per round of a type's best 5 players (all of them when fewer); the list is best first */
+    const top10 = (xs) => { if (!xs.length) return null; const t = xs.slice(0, 5); return t.reduce((a, p) => a + p.v, 0) / t.length; };
     const open = async (t) => { const xs = by.get(t.id) || []; if (!xs.length) return; const { popup } = await import("./insightPages.js"); let close = null;
       const rows = xs.map((p, i) => { const r = el("button", { type: "button", class: "pt-row" }, [el("span", { class: "pt-rk" }, String(i + 1)), mini(p.P, 13), el("span", { class: "pt-nm" }, [el("b", {}, nameOf(p.k)), el("small", {}, cats.map((c) => `${CSH[c]} ${p.P[c]}`).join(" · "))]), el("span", { class: `pt-v ${p.v >= 0 ? "up" : "down"}` }, sg2(p.v))]);
         r.addEventListener("click", () => { close?.(); setCurrent({ key: p.k, label: nameOf(p.k) }); window.scrollTo({ top: 0 }); }); return r; });
       close = popup(`${t.n} · ${xs.length} ${xs.length === 1 ? "player" : "players"}`, [el("div", { class: "td pt-pop", style: `--ptc:${t.c}` }, [
-        el("div", { class: "pt-pophead" }, [mini(t.s, 26), el("p", {}, `${t.rule}. ${share(xs.length)}; the top 10% average ${sg2(top10(xs))} strokes gained per round.`)]),
+        el("div", { class: "pt-pophead" }, [mini(t.s, 26), el("p", {}, `${t.rule}. ${share(xs.length)}; the top ${Math.min(5, xs.length)} average ${sg2(top10(xs))} strokes gained per round.`)]),
         el("div", { class: "pt-cols" }, [el("span", {}, "#"), el("span", {}, ""), el("span", {}, "Player · tour percentiles"), el("span", {}, "SG per round")]),
         el("div", { class: "pt-list" }, rows),
         el("p", { class: "pt-note" }, `${SY}, players with ${minR}+ rounds (as in Rankings), best strokes gained per round first. Tee, App, Arg, Putt: each part of the game's tour percentile (100: the best). Tap a player for their Home.`)])], "Player types"); };
     const CSH = { OTT: "Tee", APP: "App", ARG: "Arg", PUTT: "Putt" };
-    const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${share(n)}${n ? `, the top 10% averaging ${sg2(top10(by.get(t.id)))} strokes gained per round` : ""}. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n)), n ? el("small", { class: "pt-top" }, `Top 10%: ${sg2(top10(by.get(t.id)))}`) : null]);
+    const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${share(n)}${n ? `, the top ${Math.min(5, n)} averaging ${sg2(top10(by.get(t.id)))} strokes gained per round` : ""}. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n)), n ? el("small", { class: "pt-top" }, `Top 5: ${sg2(top10(by.get(t.id)))}`) : null]);
       b.addEventListener("click", () => open(t)); return b; };
     return el("section", { class: "pt-card", "aria-label": "Player types" }, [
       el("p", { class: "pt-kick" }, `Player types · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "the tour"} · ${SY} · ${tot} players`), /* (update 1136: no split bar) */
