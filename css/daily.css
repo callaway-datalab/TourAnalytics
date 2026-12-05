@@ -3527,3 +3527,14 @@ html[data-theme="light"] .boot-cover::after { background: radial-gradient(1200px
 html[data-theme="light"] .boot-cover .boot-data .boot-line { color: #0b0d12 !important; }
 html[data-theme="light"] .boot-cover .boot-data .boot-line::after { background: #e8a317; }
 html[data-theme="light"] .boot-cover .boot-data .boot-sub { color: #8a5a00 !important; }
+
+/* (update 1148) Home: no space between the blocks (the hero, the lead story and the stories beside it, player types, the
+   sections below); each block's gold top band and edge still mark where one ends */
+html[data-theme] .td.bc .bc-hero { margin-bottom: 0 !important; }
+html[data-theme] .td.bc .td-front { gap: 0 !important; margin: 0 !important; }
+html[data-theme] .td.bc .td-side { gap: 0 !important; }
+html[data-theme] .td.bc .td-side > .td-brief { margin: 0 !important; }
+html[data-theme] .td.bc .td-sec { margin: 0 !important; border-radius: 0; }
+html[data-theme] .td.bc .td-grid, html[data-theme] .td.bc .td-three, html[data-theme] .td.bc .td-stackc { gap: 0 !important; }
+html[data-theme] .td.bc .pt-card { margin: 0 !important; }
+html[data-theme] .td.bc .td-secs { margin-top: 0 !important; margin-bottom: 0 !important; }
