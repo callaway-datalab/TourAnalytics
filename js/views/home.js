@@ -371,6 +371,9 @@ export async function render(main, { previewClient } = {}) {
     const o = { kick: h.kick ?? (h.kind === "Course" ? "" : h.kind), hl: h.title, /* (update 745: no "Course" over the course cards) */ deck: h.detail || "", num: null, nc: "", cap: "" };
     if (t === "ev") { o.kick = x.best ? "Milestone" : x.worst ? "Rough week" : "Result"; o.hl = me ? h.title : x.best ? `${poss(S)} best week of ${x.yr}, at ${x.ev}` : x.worst ? `A tough week for ${S} at ${x.ev}` : x.d > 0 ? `${S} beats the ${x.yr} average at ${x.ev}` : `${S} slips below the ${x.yr} average at ${x.ev}`; o.num = sg2(x.v); o.nc = cls(x.v); o.cap = `strokes gained total per round, over ${x.n} rounds there`; }
     else if (t === "br") { const on = tourPick && tourPick !== ALL ? `the ${tourName(tourPick)}` : "tour"; o.kick = x.tourBest ? "Best on tour" : "Personal best"; o.hl = x.tourBest ? `${me ? "You" : S} fired the best round on ${on} in ${x.yr}` : me ? h.title : `${poss(S)} best round of ${x.yr}`; o.num = sg2(x.v); o.nc = cls(x.v); o.cap = `strokes gained total, at ${x.ev}${x.tourBest ? "" : ` (${me ? "your" : poss(S)} best this season; not the tour’s best)`}`; }
+    else if (t === "pb") { o.kick = "Personal best"; o.hl = `${me ? "Your" : poss(S)} best ${x.unit} of ${x.yr}`; o.num = sg2(x.v); o.nc = cls(x.v); o.cap = `strokes gained total, ${x.at}`; } /* (update 1130) */
+    else if (t === "es") { o.kick = "Elite stretch"; o.hl = `${me ? "Your" : poss(S)} best elite stretch: ${x.n} ${x.unit}s in a row at a #1 level`; o.num = String(x.n); o.nc = "up"; o.cap = `${x.unit}s in a row averaging ${sg2(x.avg)}, above the #1 level (${sg2(x.bar)}), ${x.from === x.to ? `at ${x.from}` : `${x.from} to ${x.to}`}`; o.deck = ""; }
+    else if (t === "lv") { o.kick = "Next level"; o.hl = `${x.n} ${x.unit}${x.n === 1 ? "" : "s"} from the ${x.lv} level`; o.num = String(x.n); o.nc = "up"; o.cap = `${x.n === 1 ? `${x.unit}` : `${x.unit}s`} to drop, of ${x.of}, for ${me ? "your" : poss(S)} average to reach ${x.T === 1 ? "the best on tour" : `the top ${x.T}`}`; }
     else if (t === "st") { o.hl = me ? h.title : `${S} stretches the streak to ${x.n} ${x.unit || "round"}s in the black`; o.num = String(x.n); o.nc = "up"; o.cap = `${x.unit || "round"}s in a row with strokes gained total above zero`; }
     else if (t === "fm") { o.kick = x.d > 0 ? "Trending up" : "Slipping"; o.hl = me ? h.title : x.d > 0 ? `${S} is heating up` : `${S} is cooling off`; o.num = sg2(x.d); o.nc = cls(x.d); o.cap = `change in strokes gained total per round`; } /* (update 854: the before and after are in the line under it) */
     else if (t === "cm") { o.kick = x.d > 0 ? "Trending up" : "Slipping"; o.hl = me ? h.title : x.d > 0 ? `${poss(S)} ${CATW[x.c]} is on the rise` : `${poss(S)} ${CATW[x.c]} slips`; o.num = sg2(x.d); o.nc = cls(x.d); o.cap = `strokes gained per round ${CAT_IN[x.c]}: ${sg2(x.a)} lately, from ${sg2(x.b)}`; }
@@ -1598,7 +1601,29 @@ export async function render(main, { previewClient } = {}) {
           detail: `${good.length > 1 ? `Also ${good.slice(1).map((x) => `${ordN(x.r)} in ${nm(x.c)}`).join(", ")} · ` : ""}out of ${f.n} players with enough rounds ${where}`, to: "Leaderboards · Rankings", run: run(f.c) }); }
         if (bad.length) { const f = bad[0]; out.push({ id: `rkb-${k}`, k, x: { hits: bad, yr: last, bad: true }, kind: "Rank", score: 4.6 + (f.r / f.n) * 0.5, title: `${ordN(f.r)} of ${f.n} in ${nm(f.c)} this season`,
           detail: `${bad.length > 1 ? `Also ${bad.slice(1).map((x) => `${ordN(x.r)} in ${nm(x.c)}`).join(", ")} · ` : ""}near the bottom of the players with enough rounds ${where}`, to: "Leaderboards · Rankings", run: run(f.c) }); } } }
+    // (update 1130) every player gets at least one milestone, two at most: besides the news above, their best round (event on
+    // the DP World Tour) of the season, their best elite stretch (in a row at a #1 level) and how many of their worst rounds
+    // they'd drop to reach the next level (Signature event, Tour Championship, Contender, Best on Tour)
+    try { const LV = { 1: "Best on Tour", 10: "Contender", 25: "Tour Championship", 50: "Signature event" };
+      const units = stU.map((u) => ({ rs: u, v: avgOf(u, tot), ev: u[0]?.event || "", rd: u[0]?.roundNo })).filter((u) => Number.isFinite(u.v));
+      const where = (u) => (stEv || !u.rd ? u.ev : `round ${u.rd} at ${u.ev}`);
+      if (units.length && !out.some((h) => h.id === `br-${k}`)) { const b = [...units].sort((a, c) => c.v - a.v)[0];
+        out.push({ id: `pb-${k}`, k, x: { v: b.v, at: where(b), unit: stW, yr: last, n: units.length }, kind: "Milestone", score: 3.2, title: `${His(k)} best ${stW} of ${last}: ${sg2(b.v)}`, detail: `${where(b).replace(/^./, (c) => c.toUpperCase())} · the best of ${units.length} ${stW}s this season`, to: "Stats · SG Trends", run: () => toStats(k, { view2: "full", year: [last], span: 0, openRounds: true }, null, null) }); }
+      const F = seasonField(), others = F.ok.filter((p) => p.k !== k).map((p) => avgOf(p.rs, tot)).filter(Number.isFinite).sort((a, c) => c - a);
+      if (others.length >= 30 && units.length >= 5) { const top = others[0];
+        // the longest run in a row whose average beats the best season average of anyone else
+        let bestN = 0, bestI = 0; const pre = [0]; for (const u of units) pre.push(pre.at(-1) + u.v);
+        for (let n = units.length; n >= 2 && !bestN; n--) for (let i = 0; i + n <= units.length; i++) if ((pre[i + n] - pre[i]) / n >= top) { bestN = n; bestI = i; break; }
+        if (bestN >= 2) { const run0 = units.slice(bestI, bestI + bestN), a0 = avgOf(run0.flatMap((u) => u.rs), tot), e0 = run0[0].ev, e1 = run0.at(-1).ev;
+          out.push({ id: `es-${k}`, k, x: { n: bestN, unit: stW, avg: a0, bar: top, from: e0, to: e1, yr: last }, kind: "Milestone", score: 3.4 + Math.min(1, bestN * 0.05), title: `${His(k)} best elite stretch of ${last}: ${bestN} ${stW}s in a row at a #1 level`, detail: `${e0 === e1 ? `At ${e0}` : `From ${e0} to ${e1}`} · the #1 level is ${sg2(top)} per round, the best season average of anyone else on tour`, to: "Stats · Elite stretches", run: () => toStats(k, { view2: "full", year: [], span: 0 }, "Elite Stretches", EX.elite(`When ${isMe(k) ? "do I" : `does ${firstOf(k)}`} play best?`)) }); }
+        // the next level up, and the fewest of their worst rounds (events) to drop to reach it
+        const myAvg = avgOf(units.flatMap((u) => u.rs), tot), rk = 1 + others.filter((v) => v > myAvg + 1e-12).length, T = [50, 25, 10, 1].find((t) => t < rk);
+        if (T) { const thr = others[T - 1], asc = [...units].sort((a, c) => a.v - c.v); let sum = units.reduce((a, u) => a + u.v, 0), n = 0;
+          while (n < asc.length - 5 && sum / (asc.length - n) < thr) { sum -= asc[n].v; n++; }
+          if (n >= 1 && sum / (asc.length - n) >= thr && n <= Math.ceil(units.length * 0.4)) out.push({ id: `lv-${k}`, k, x: { n, T, lv: LV[T], unit: stW, of: units.length, thr, r: rk, yr: last }, kind: "Milestone", score: 3.3 + (T <= 10 ? 0.3 : 0),
+            title: `${n} ${stW}${n === 1 ? "" : "s"} from the ${LV[T]} level`, detail: `Without ${his(k)} worst ${n === 1 ? stW : `${n} ${stW}s`} of ${units.length}, ${he(k)} would average ${sg2(sum / (asc.length - n))} per round, ${T === 1 ? "the best on tour" : `the tour's top ${T}`} (${sg2(thr)}) · ${ordN(rk).replace("No. ", "")} now`, to: "Stats · Best stretches", run: () => toStats(k, { view2: "full", year: [last], span: 0 }, null, null) }); } } } catch (e) { console.warn(e); }
     out.push(...spotlightFor(k, rs, SY)); // (update 740)
+    { const ms = out.filter((h) => h.kind === "Milestone").sort((a, c) => c.score - a.score).slice(2); for (const h of ms) out.splice(out.indexOf(h), 1); } // (update 1130) two milestones at most
     return out;
   }
   function highlightsAll() {
