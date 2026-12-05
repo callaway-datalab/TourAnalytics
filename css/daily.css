@@ -3559,3 +3559,6 @@ html[data-theme] .td.bc .td-side > .td-brief > :last-child, html[data-theme] .td
 
 /* (update 1150) player types: each box's top-10% strokes gained under its player count */
 html[data-theme] .td .pt-tile small.pt-top { font: 800 0.66rem var(--td-sans); letter-spacing: 0.02em; color: var(--td-gold); }
+
+/* (update 1151) player types on a computer or tablet: 5 across, 3 rows (15 types) */
+@media (min-width: 641px) { html[data-theme] .td .pt-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } }

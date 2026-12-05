@@ -1235,7 +1235,7 @@ export async function render(main, { previewClient } = {}) {
     return el("section", { class: "pt-card", "aria-label": "Player types" }, [
       el("p", { class: "pt-kick" }, `Player types · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "the tour"} · ${SY} · ${tot} players`), /* (update 1136: no split bar) */
       el("div", { class: "pt-grid" }, PT.TYPES.map(tile)),
-      el("p", { class: "pt-note" }, `By shape only: how each player's parts of the game compare with each other, not how good they are. Players with ${minR}+ rounds this season, as in Rankings. Top 10%: the average strokes gained per round of the type's best 10% of players. Tap a type for its players.`)]);
+      /* (update 1151: no note under the boxes) */]);
   } catch (e) { console.warn("player types", e); return null; } }
   // the diamond: the player's strokes gained per round in each part of the game this season (solid) against the season's top
   // 10 in SG: Total (dashed). The middle ring is the tour average (0); outward is better. Green: level with or ahead of the top
