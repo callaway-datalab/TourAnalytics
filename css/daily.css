@@ -3880,3 +3880,57 @@ html[data-theme] .pm-hero-wrap > .pm-hero { margin: 0; }
 html[data-theme] .pm-page-head { margin: 0; }
 html[data-theme] .pm-ks { grid-template-columns: minmax(0, 1fr) auto minmax(44px, 22%) 38px; }
 @media (min-width: 641px) { html[data-theme] .pm-on .fp-grab { display: none; } }
+
+/* (update 1165) phones: the header's gold line sits right under the pills (was about 12px of space; now about 1px) */
+@media (max-width: 640px) {
+  html[data-theme] .rail { grid-template-rows: auto 0 !important; padding-bottom: 1px !important; row-gap: 0 !important; min-height: 0 !important; height: auto !important; }
+  html[data-theme] .rail > .brand, html[data-theme] .rail > .rail-foot { align-self: end !important; margin-bottom: 0 !important; }
+  html[data-theme] .rail > nav { min-height: 0 !important; height: 0 !important; }
+}
+
+/* (update 1165) Stats: pill drop-downs, smaller trend buttons, the drop-rounds tap, Key Stats extra, the older sections in the new look */
+html[data-theme] .pm-page-head { padding: 12px 16px 12px; }
+html[data-theme] .pm-pills { margin-top: 0; align-items: center; }
+html[data-theme] .pm-sel { position: relative; display: inline-flex; align-items: center; padding: 0; max-width: 100%; }
+html[data-theme] .pm-sel select { appearance: none; -webkit-appearance: none; background: transparent; border: 0; color: inherit; font: inherit; min-height: 38px; padding: 0 30px 0 14px; cursor: pointer; max-width: 62vw; text-overflow: ellipsis; }
+html[data-theme] .pm-sel select:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 2px; border-radius: 999px; }
+html[data-theme] .pm-sel option { color: #111; background: #fff; }
+html[data-theme] .pm-caret { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 12px; line-height: 1; }
+html[data-theme] .pm-pill.on .pm-caret { color: #0b0b0c; }
+html[data-theme] .pm-seg .seg-btn { font-size: 11.5px !important; padding: 6px 12px !important; line-height: 1.25; white-space: normal; }
+html[data-theme] .pm-hit { fill: transparent; cursor: pointer; }
+html[data-theme] .pm-r.on { opacity: 1; fill: var(--bx-gold); }
+html[data-theme] .pm-r.drop.on { fill: var(--pm-loss); stroke: var(--bx-gold); stroke-width: 1.5; }
+html[data-theme] .pm-drop-info { margin: 6px 0 0; min-height: 2.6em; font-size: 13px; color: var(--pm-soft); }
+html[data-theme] .pm-drop-info b { color: var(--ink); } html[data-theme] .pm-drop-info b.gain { color: var(--pm-gain); } html[data-theme] .pm-drop-info b.loss { color: var(--pm-loss); }
+html[data-theme] .pm-ks-more-box { margin-top: 4px; }
+html[data-theme] .pm-ks-more-box[hidden] { display: none !important; }
+html[data-theme] .pm-ks-all { display: block; width: 100%; min-height: 42px; margin: 10px 0 0; background: transparent; border: 1px solid var(--bx-rule2); color: var(--bx-gold); font: 700 13px var(--font-body); cursor: pointer; }
+/* the older sections (Elite round share, SG trends by product, Ability vs consistency, Best & worst tournaments): flat card, gold top line */
+html[data-theme] .pm-legacy.panel, html[data-theme] .pm-legacy.panel.full { background: var(--bx-card) !important; border: 0 !important; border-top: 4px solid var(--bx-band) !important; border-radius: 0 !important; box-shadow: none !important; padding: 16px !important; margin: 0 0 12px !important; }
+html[data-theme] main .pm-legacy h3, html[data-theme] .pm-legacy .bs-title .ms-label { font-size: 20px !important; font-weight: 900 !important; text-transform: none !important; letter-spacing: -0.01em !important; line-height: 1.15; }
+html[data-theme] main .pm-legacy h3::after { display: none !important; }
+html[data-theme] .pm-legacy .bs-row { background: var(--bx-paper) !important; border: 0 !important; border-radius: 0 !important; }
+html[data-theme] .pm-legacy .bs-row .bs-lvl, html[data-theme] .pm-legacy .bs-row .bs-lvl-n { color: var(--bx-gold); }
+html[data-theme] .pm-legacy .hero-chart-mode, html[data-theme] .pm-legacy .trend-kinds { border-radius: 0 !important; background: var(--bx-paper) !important; border: 1px solid var(--bx-rule) !important; }
+html[data-theme] .pm-legacy .hcm-btn { border-radius: 0 !important; text-transform: none; font-size: 13px; }
+html[data-theme] .pm-legacy .hcm-btn.on { background: var(--bx-band) !important; color: #0b0b0c !important; }
+html[data-theme] .pm-legacy .trend-kinds a[aria-current="page"], html[data-theme] .pm-legacy .trend-kinds a.on { background: var(--bx-band) !important; color: #0b0b0c !important; border-radius: 0 !important; }
+html[data-theme] .pm-legacy .pos, html[data-theme] .pm-legacy .bs-there { color: var(--pm-gain) !important; }
+html[data-theme] .pm-legacy .neg { color: var(--pm-loss) !important; }
+html[data-theme] .pm-legacy table th { color: var(--pm-mute); font-size: 10.5px; letter-spacing: 0.1em; }
+html[data-theme] .pm-legacy .chart-holder, html[data-theme] .pm-legacy .sv-wrap { background: var(--bx-paper); padding: 8px; }
+html[data-theme] main .pm-sel select { background: transparent !important; border: 0 !important; border-radius: 999px !important; box-shadow: none !important; width: auto !important; min-width: 0 !important; height: 38px !important; min-height: 0 !important; margin: 0 !important; color: inherit !important; font: 700 13px var(--font-body) !important; text-transform: none !important; letter-spacing: 0 !important; }
+html[data-theme] .pm-sel { min-height: 40px; height: 40px; box-sizing: border-box; }
+html[data-theme] .pm-page-head .pm-pills { flex-wrap: nowrap; }
+html[data-theme] .pm-page-head .pm-sel { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+html[data-theme] main .pm-page-head .pm-sel select { width: 100% !important; overflow: hidden; white-space: nowrap; }
+html[data-theme] .pm-page-head .pm-pill.ghost { flex: none; }
+html[data-theme] .pm-page-head .pm-sel:first-child { min-width: 66px; flex-shrink: 0.4; }
+@media (max-width: 400px) {
+  html[data-theme] .pm-page-head { padding-left: 12px; padding-right: 12px; }
+  html[data-theme] .pm-page-head .pm-pills { gap: 5px; }
+  html[data-theme] main .pm-page-head .pm-sel select { padding: 0 22px 0 11px !important; font-size: 12.5px !important; }
+  html[data-theme] .pm-page-head .pm-caret { right: 9px; }
+  html[data-theme] .pm-page-head .pm-pill.ghost { padding: 0 11px; font-size: 12.5px; }
+}

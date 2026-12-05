@@ -355,7 +355,7 @@ export function sgDashboard(container, opts) {
     // Stat Type: every stat in the data on screen (the player's, or everyone's), Strokes Gained first.
     statList = statsIn(meAll ? [meAll.rounds] : fieldAll.map((p) => p.rounds));
     if (!statList.length) statList = ["sg"];
-    statKey = statList.includes(st.statWanted) ? st.statWanted : statList.includes("sg") ? "sg" : statList[0];
+    statKey = meAll && statList.includes("sg") ? "sg" /* (update 1165) a player's Stats: always strokes gained */ : statList.includes(st.statWanted) ? st.statWanted : statList.includes("sg") ? "sg" : statList[0];
     def = statDef(statKey);
     me = meAll ? { ...meAll, rounds: statRounds(meAll.rounds, statKey) } : null;
     field = fieldAll.map((p) => ({ ...p, rounds: statRounds(p.rounds, statKey) }));
@@ -527,7 +527,7 @@ export function sgDashboard(container, opts) {
         /* (update 1160) a player: the new look: categories, Key Stats (the full table behind a button), Getting better or worse, Gap to a rank */
         S.noTiles = !!me;
         container.classList.toggle("pm-on", !!me); /* (update 1163) the new main card's pills open the Filters sheet; the old Filters bar is hidden */
-        if (me) return [sgPremium.heroPremium(S, heroBox(mine, slicedField, f), mine, slicedField), sgPremium.catBlock(S, f), sgPremium.keyStats(S, f), sgPremium.trendsBlock(S, f), /* (update 1163: no Gap to #N) */ sgPremium.whatIfBlock(S, f), sgPremium.recentBestBlock(S, f), sgPremium.dropBlock(S, f), /* (update 1161) */ ...blocks.slice(1), sgSummary.steadyBox(S, slicedField), !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null];
+        if (me) return sgPremium.legacy([sgPremium.heroPremium(S, heroBox(mine, slicedField, f), mine, slicedField, opt), sgPremium.catBlock(S, f), sgPremium.keyStats(S, f), sgPremium.trendsBlock(S, f), /* (update 1163: no Gap to #N) */ sgPremium.whatIfBlock(S, f), sgPremium.recentBestBlock(S, f), sgPremium.dropBlock(S, f), /* (update 1161) */ ...blocks.slice(1), sgSummary.steadyBox(S, slicedField), !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null], 7);
         return [heroBox(mine, slicedField, f), me ? summaryBox(mine, slicedField) : null, blocks[0] || null, careerBox("trajectory", f), ...blocks.slice(1), me ? sgSummary.steadyBox(S, slicedField) : null, ...(!me ? tourBlocks(slicedField) : []), me && !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null]; // (update 762: Best & worst tournaments at the bottom) // (update 760: Ability vs Consistency for the player too)
       })()),
       // (update 219) "Where they play their best" is on the Compare page now
@@ -649,8 +649,9 @@ export function sgDashboard(container, opts) {
   const placeView = () => { if (opts.viewHost && !container.closest("[hidden]")) mount(opts.viewHost, null); return null; };
   // One row of pills: the page's Tour Events / Entered Rounds (lent to us; a hidden dashboard leaves them),
   // the years, the Tour and the categories this stat has (a Category dropdown on phones).
-  const yearsRow = (opt, { cats = false } = {}) => {
+  const yearsRow = (opt, { cats = false, leadOnly = false } = {}) => {
     const lead = opts.lead && !container.closest("[hidden]") ? opts.lead : null;
+    if (leadOnly) return lead ? el("div", { class: "pill-row years-row stats-pills" }, [lead]) : null; /* (update 1165) a player's Stats: the season and category are pills on the main card, and the stat is always strokes gained */
     cats = cats && catsAvail.length > 1;
     const catDrop = cats ? el("div", { class: "cat-drop" }, multi("Category", "cats", catsAvail.map(([v, l]) => ({ value: v, label: l })), "All categories", { plural: "categories" })) : null;
     // two rows: data source, years and tour on top; the categories and Stat Type under them
