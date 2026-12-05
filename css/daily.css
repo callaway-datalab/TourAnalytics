@@ -3718,3 +3718,54 @@ html[data-theme] .pm-foot { margin: 10px 0 0; font-size: 12px; color: var(--pm-m
   html[data-theme] .fp-done { min-height: 44px; padding: 0 20px; font: 800 15px var(--font-body); border: 0; border-radius: 8px; background: var(--bx-band); color: #0b0b0c; cursor: pointer; }
   html[data-theme] .pm-block { padding: 14px; margin-left: 0; margin-right: 0; }
 }
+
+/* (update 1161) Player Stats: What if?, Recent Performance vs Their Best, Drop the worst rounds */
+html[data-theme] .pm-small { width: auto; margin: 0; min-height: 40px; padding: 0 14px; font-size: 13px; }
+html[data-theme] .pm-top { margin: 0 0 4px; }
+html[data-theme] .pm-mt { margin-top: 14px; }
+html[data-theme] .pm-wi-row { display: block; border-top: 1px solid var(--bx-rule); padding: 10px 0 4px; }
+html[data-theme] .pm-wi-v { font-size: 14px; font-weight: 800; }
+html[data-theme] .pm-range { width: 100%; height: 36px; margin: 2px 0 0; accent-color: var(--bx-band); cursor: pointer; }
+html[data-theme] .pm-wi-res { margin-top: 10px; }
+html[data-theme] .pm-lb-list { border-top: 1px solid var(--bx-rule); margin-bottom: 4px; }
+html[data-theme] .pm-lb { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--bx-rule); font-size: 14px; }
+html[data-theme] .pm-lb > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme] .pm-lb > :last-child { text-align: right; font-weight: 700; }
+html[data-theme] .pm-lb.on { background: color-mix(in srgb, var(--bx-band) 18%, transparent); box-shadow: inset 3px 0 0 var(--bx-band); font-weight: 800; }
+html[data-theme] .pm-lb.was { color: var(--pm-mute); border-bottom-style: dashed; }
+html[data-theme] .pm-get { margin-top: 12px; padding: 12px; border-radius: 8px; background: var(--bx-paper); border: 1px solid var(--bx-rule); }
+html[data-theme] .pm-tg { display: grid; grid-template-columns: minmax(0, 1fr) 70px 104px; gap: 8px; padding: 7px 0; border-top: 1px solid var(--bx-rule); font-size: 14px; }
+html[data-theme] .pm-tg > :not(:first-child) { text-align: right; }
+html[data-theme] .pm-tg.hd { border-top: 0; font-size: 11px; color: var(--pm-mute); padding-top: 6px; }
+html[data-theme] .pm-tg.hd > :last-child { color: var(--bx-gold); font-weight: 700; }
+html[data-theme] .pm-stps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0 4px; }
+html[data-theme] .pm-stp { display: flex; flex-direction: column; gap: 4px; }
+html[data-theme] .pm-stp.off { opacity: 0.6; }
+html[data-theme] .pm-stp-l { font-size: 12px; color: var(--pm-mute); }
+html[data-theme] .pm-stp .pm-stepper > .num { min-width: 34px; }
+html[data-theme] .pm-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 10px; text-align: center; }
+html[data-theme] .pm-trio > div { background: var(--bx-paper); border-radius: 8px; padding: 10px 4px; }
+html[data-theme] .pm-trio .pm-foot { margin: 2px 0 0; }
+html[data-theme] .pm-big { font-size: 20px; font-weight: 900; }
+html[data-theme] .pm-gaprow { display: flex; gap: 12px; align-items: flex-start; border-top: 1px solid var(--bx-rule); padding: 10px 0; cursor: pointer; }
+html[data-theme] .pm-gaprow > div { flex: 1; min-width: 0; }
+html[data-theme] .pm-gaprow input[type="checkbox"] { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--bx-band); }
+html[data-theme] .pm-drill { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--pm-soft); }
+html[data-theme] .pm-cta { display: block; width: 100%; min-height: 48px; margin-top: 12px; font: 800 15px var(--font-body); border: 0; border-radius: 10px; background: var(--bx-band); color: #0b0b0c; cursor: pointer; }
+html[data-theme] .pm-cta:disabled { opacity: 0.45; cursor: not-allowed; }
+html[data-theme] .pm-sw.mid { background: var(--pm-mute); }
+html[data-theme] .pm-drop-svg { display: block; width: 100%; height: auto; margin: 6px 0 10px; }
+html[data-theme] .pm-r { fill: var(--pm-mute); opacity: 0.55; } html[data-theme] .pm-r.drop { fill: var(--pm-loss); opacity: 1; }
+html[data-theme] .pm-r0 { stroke: var(--pm-soft); stroke-width: 1; }
+html[data-theme] .pm-cut { stroke: var(--pm-mute); stroke-width: 1; stroke-dasharray: 3 3; } html[data-theme] .pm-cut.on { stroke: var(--bx-gold); stroke-width: 2; stroke-dasharray: none; }
+html[data-theme] .pm-cut-t { font: 700 10px var(--font-body); fill: var(--pm-mute); } html[data-theme] .pm-cut-t.on { fill: var(--bx-gold); }
+html[data-theme] .pm-dt { border-top: 1px solid var(--bx-rule); }
+html[data-theme] .pm-dt-r { display: grid; grid-template-columns: 52px repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; padding: 10px 6px; min-height: 44px; align-items: center; font: inherit; font-size: 14px; color: inherit; text-align: right; background: none; border: 0; border-bottom: 1px solid var(--bx-rule); border-radius: 0; cursor: pointer; }
+html[data-theme] .pm-dt-r > :first-child { text-align: left; font-weight: 800; }
+html[data-theme] .pm-dt-r.hd { font-size: 10px; letter-spacing: 0.06em; color: var(--pm-mute); cursor: default; min-height: 0; padding: 6px; }
+html[data-theme] .pm-dt-r.on { background: color-mix(in srgb, var(--bx-band) 16%, transparent); box-shadow: inset 3px 0 0 var(--bx-band); }
+html[data-theme] .pm-dt-r:disabled { color: var(--pm-mute); cursor: default; }
+@media (min-width: 1100px) {
+  html[data-theme] .sg-panel:has(> .pm-block) > .pm-drop { grid-column: 1 / -1; }
+  html[data-theme] .pm-drop-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+}

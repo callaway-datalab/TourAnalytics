@@ -191,7 +191,7 @@ export function heroBox(S, mine, slicedField, f) {
         })(),
       ]),
       tiles.length && !S.noTiles ? el("div", { class: `hero-tiles n${tiles.length}` }, tiles) : null, /* (update 1160: the new category block below does this) */
-      S.heroHypo ? el("div", { class: "hero-hypo" }, S.heroHypo) : null,
+      S.heroHypo && !S.noTiles ? el("div", { class: "hero-hypo" }, S.heroHypo) : null, /* (update 1161: What if? below does this) */
       foot,
     ]);
   }
