@@ -3187,3 +3187,14 @@ html[data-theme="light"] .td.bc .ts-band.b2 { fill: rgba(230, 190, 0, 0.13); } h
 .td.bc .ts-band.b0 { fill: rgba(255, 69, 58, 0.22); } .td.bc .ts-band.b1 { fill: rgba(255, 159, 10, 0.18); }
 .td.bc .ts-band.b2 { fill: rgba(255, 214, 10, 0.15); } .td.bc .ts-band.b3 { fill: rgba(48, 209, 88, 0.16); }
 .ip-pop:has(.ts-popbox) > .ts-popbox, .ip-pop:has(.ts-popbox) .ts-popbox { padding-bottom: 0 !important; margin-bottom: 0 !important; min-height: 0 !important; }
+/* (update 1126) Skill Shape, premium: faint rings, gradient axes (red → yellow → green), a soft gold shape, glowing dots */
+.td.bc .ts-ring { stroke: rgba(255, 255, 255, 0.10) !important; stroke-width: 1; fill: none; }
+.td.bc .ts-axis { stroke-width: 4; stroke-linecap: round; opacity: 0.6; }
+.td.bc .ts-me { stroke: var(--bc-band, #e3b866) !important; stroke-width: 2.5; stroke-linejoin: round; }
+.td.bc .ts-gold0 { stop-color: var(--bc-band, #e3b866); stop-opacity: 0.05; } .td.bc .ts-gold1 { stop-color: var(--bc-band, #e3b866); stop-opacity: 0.34; }
+.td.bc .ts-glow { opacity: 0.55; } .td.bc .ts-dot2 { stroke: #111; stroke-width: 2; }
+.td.bc .ts-pc { font-weight: 700 !important; }
+.ts-grad { height: 8px; border-radius: 4px; margin: 0 0 10px; background: linear-gradient(90deg, #ff453a, #ffd60a, #30d158); }
+html[data-theme="light"] .td.bc .ts-ring { stroke: rgba(0, 0, 0, 0.12) !important; }
+html[data-theme="light"] .td.bc .ts-me { stroke: var(--td-gold, #b8860b) !important; }
+html[data-theme="light"] .td.bc .ts-dot2 { stroke: #fff; }

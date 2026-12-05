@@ -1233,25 +1233,34 @@ export async function render(main, { previewClient } = {}) {
     const sq = (f) => ORD.map((i) => xy(i, f).map((n) => n.toFixed(1)).join(",")).join(" ");
     const sg = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`, who = isMe(k) ? "You" : sur(k);
     const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, class: "ts-svg", preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": `${who}, strokes gained per round and tour percentile: ` + cats.map((c, i) => `${CATN[c]} ${sg(P[i])} (${PCT[i] == null ? "no" : ord1(PCT[i])} percentile)`).join(", ") });
-    /* the bands, faint: worst to 10th red, 10th to 50th orange, 50th to 90th yellow, 90th to best green */
-    const sqPath = (f) => { const ps = ORD.map((i) => xy(i, f).map((n) => n.toFixed(1)).join(",")); return `M${ps.join("L")}Z`; };
-    [["b0", 0, 0.25], ["b1", 0.25, 0.5], ["b2", 0.5, 0.75], ["b3", 0.75, 1]].forEach(([c0, a, b]) => svg.append(mk0("path", { d: `${sqPath(b)}${a ? sqPath(a) : ""}`, "fill-rule": "evenodd", class: `ts-band ${c0}` })));
-    for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: sq(f), class: f === 0.5 ? "ts-ring ts-zero" : "ts-ring" }));
-    svg.append(mk0("line", { x1: cx - S, y1: cy - S, x2: cx + S, y2: cy + S, class: "ts-ring" }), mk0("line", { x1: cx + S, y1: cy - S, x2: cx - S, y2: cy + S, class: "ts-ring" }));
-    svg.append(mk0("polygon", { points: ORD.map((i) => xy(i, rad(i)).map((n) => n.toFixed(1)).join(",")).join(" "), class: "ts-me" }));
-    cats.forEach((_, i) => { const [x, y] = xy(i, rad(i)); svg.append(mk0("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 5, class: "ts-dot" })); });
+    /* (update 1126) premium: faint rings; each axis a smooth gradient from red (the centre, worst on tour) through yellow (the
+       50th percentile) to green (the corner, best on tour); a soft gold shape; each dot the axis's colour where it sits, glowing */
+    const GS = [[0, [255, 69, 58]], [0.5, [255, 214, 10]], [1, [48, 209, 88]]];
+    const colAt = (f) => { for (let j = 0; j < GS.length - 1; j++) { const [a, ca] = GS[j], [b, cb] = GS[j + 1]; if (f <= b) { const t = (f - a) / (b - a); return `rgb(${ca.map((x, q) => Math.round(x + (cb[q] - x) * t)).join(",")})`; } } return "rgb(48,209,88)"; };
+    const gid = `ts${Math.random().toString(36).slice(2, 8)}`, defs = mk0("defs", {});
+    const rg = mk0("radialGradient", { id: `${gid}g`, cx: "50%", cy: "50%", r: "60%" }); rg.append(mk0("stop", { offset: "0", class: "ts-gold0" }), mk0("stop", { offset: "1", class: "ts-gold1" })); defs.append(rg);
+    cats.forEach((_, i) => { const [x1, y1] = xy(i, 0), [x2, y2] = xy(i, 1), lg = mk0("linearGradient", { id: `${gid}a${i}`, gradientUnits: "userSpaceOnUse", x1, y1, x2, y2 });
+      GS.forEach(([o, c]) => lg.append(mk0("stop", { offset: String(o), "stop-color": `rgb(${c.join(",")})` }))); defs.append(lg); });
+    const fl = mk0("filter", { id: `${gid}f`, x: "-50%", y: "-50%", width: "200%", height: "200%" }); fl.append(mk0("feGaussianBlur", { stdDeviation: "4" })); defs.append(fl);
+    svg.append(defs);
+    for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: sq(f), class: "ts-ring" }));
+    cats.forEach((_, i) => { const [x1, y1] = xy(i, 0), [x2, y2] = xy(i, 1); svg.append(mk0("line", { x1, y1, x2: x2.toFixed(1), y2: y2.toFixed(1), stroke: `url(#${gid}a${i})`, class: "ts-axis" })); });
+    svg.append(mk0("polygon", { points: ORD.map((i) => xy(i, rad(i)).map((n) => n.toFixed(1)).join(",")).join(" "), class: "ts-me", style: `fill:url(#${gid}g)` }));
+    const DC = cats.map((_, i) => colAt(posOf(i, P[i])));
+    cats.forEach((_, i) => { const [x, y] = xy(i, rad(i)); svg.append(mk0("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 11, fill: DC[i], class: "ts-glow", filter: `url(#${gid}f)` }), mk0("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 6.5, fill: DC[i], class: "ts-dot2" })); });
     const LAB = [["OFF THE TEE"], ["APPROACH"], ["AROUND", "THE GREEN"], ["PUTTING"]];
     dir.forEach(([dx, dy], i) => { const x = cx + dx * (S + GAP), an = dx < 0 ? "end" : "start", L = LAB[i];
       const ys = []; let y = dy < 0 ? cy - S + 20 : cy + S - 2 - 24 - 30 - 26 * (L.length - 1);
       for (let j = 0; j < L.length; j++) { ys.push(y); y += 26; } const yv = y + 4, yr = yv + 24;
       L.forEach((t, j) => svg.append(mk0("text", { x, y: ys[j], "text-anchor": an, class: "ts-lab" }, t)));
-      svg.append(mk0("text", { x, y: yv, "text-anchor": an, class: `ts-v ${P[i] >= 0 ? "up" : "down"}` }, sg(P[i])), mk0("text", { x, y: yr, "text-anchor": an, class: "ts-rk" }, PCT[i] == null ? "" : `${ord1(PCT[i])} percentile`)); });
+      svg.append(mk0("text", { x, y: yv, "text-anchor": an, class: `ts-v ${P[i] >= 0 ? "up" : "down"}` }, sg(P[i])), mk0("text", { x, y: yr, "text-anchor": an, class: "ts-rk ts-pc", style: `fill:${DC[i]}` }, PCT[i] == null ? "" : `${ord1(PCT[i])} percentile`)); });
     const info = el("button", { type: "button", class: "ts-info", "aria-label": "What the rings mean" }, "i");
     info.addEventListener("click", async (e) => { e.stopPropagation(); const { popup } = await import("./insightPages.js");
       popup("The rings: tour percentiles", [el("div", { class: "td bc ts-popbox ts-infobox" }, [
         el("p", {}, `Each corner is one part of the game: ${who === "You" ? "your" : `${who}’s`} strokes gained per round this season, placed against every player on the tour with enough rounds (${okP.length} players).`),
-        el("ul", { class: "ts-info-l" }, [["b0", "Centre", "the worst on tour"], ["b1", "1st ring", "10th percentile: better than 10% of the tour"], ["b2", "2nd ring", "50th percentile: the middle of the tour"], ["b3", "3rd ring", "90th percentile: better than 90% of the tour"], ["b3", "Outer edge", "the best on tour"]].map(([c0, a, b]) => el("li", {}, [el("i", { class: `ts-sw ${c0}` }), el("b", {}, a), ` · ${b}`]))),
-        el("p", { class: "muted small" }, "The number under each value is the percentile: the share of the tour they're better than (100th: the best, 0th: the worst). The shading runs red, orange, yellow, green from the centre out.")])], "Skill Shape"); });
+        el("ul", { class: "ts-info-l" }, [[0, "Centre", "the worst on tour"], [0.25, "1st ring", "10th percentile: better than 10% of the tour"], [0.5, "2nd ring", "50th percentile: the middle of the tour"], [0.75, "3rd ring", "90th percentile: better than 90% of the tour"], [1, "Outer edge", "the best on tour"]].map(([f, a, b]) => el("li", {}, [el("i", { class: "ts-sw", style: `background:${colAt(f)}` }), el("b", {}, a), ` · ${b}`]))),
+        el("div", { class: "ts-grad", "aria-hidden": "true" }),
+        el("p", { class: "muted small" }, "The number under each value is the percentile: the share of the tour they're better than (100th: the best, 0th: the worst). Each axis runs red to yellow to green from the centre out, and each dot takes the colour where it sits.")])], "Skill Shape"); });
     const box = el("div", { class: "ts-box", title: "Tap for the numbers behind it" }, [
       el("p", { class: "ts-sub" }, [`Strokes gained per round · ${SY} · ${mine.length} rounds · rings = tour percentiles `, info]),
       el("div", { class: "ts-plot", role: "button", tabindex: "0", "aria-label": "Skill shape: tap for the numbers behind it" }, svg),
