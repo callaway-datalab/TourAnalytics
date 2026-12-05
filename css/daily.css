@@ -3103,3 +3103,6 @@ html[data-theme] .club-table.witb-mine :is(td, th):is(.c-rounds, .c-sg, .actions
 .cs-site .cs-db i { position: absolute; top: 3px; bottom: 3px; }
 .cs-site .cs-db i.up { background: #30d158; border-radius: 0 3px 3px 0; } .cs-site .cs-db i.dn { background: #ff453a; border-radius: 3px 0 0 3px; }
 .cs-site .cs-db b { position: absolute; top: 50%; transform: translateY(-50%); font-size: 0.74rem; white-space: nowrap; }
+/* (update 1122) the aggressiveness bars: zero in the middle again (a centre line), positives right, negatives left */
+html[data-theme] .td-agg-db .z { display: block; }
+.cs-site .cs-db .z { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: color-mix(in srgb, var(--muted, #8e8e93) 70%, transparent); }

@@ -644,8 +644,8 @@ export async function render(main, { previewClient } = {}) {
     if (x.agg?.rows?.length) { const G = x.agg, mxA = Math.max(0.2, ...G.rows.map((o) => Math.abs(o.f))), pcA = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.round(Math.abs(v) * 100)}`, pc0 = (v) => `${Math.round(v * 100)}%`;
       // (update 868) each hole: its index as a bar (birdie or better % minus bogey or worse %), the two percentages, and a ⚠ on the blow-up holes
       const mxP = Math.max(0.01, ...G.rows.map((o) => o.f)), mxN = Math.max(0.01, ...G.rows.map((o) => -o.f));
-      const diffBar = (v) => { const f = v >= 0 ? v / mxP : -v / mxN, cl = v >= 0.005 ? "up" : v <= -0.005 ? "down" : "", len = `calc((100% - 2.9rem) * ${Math.min(1, f).toFixed(3)})`; /* (update 1119) a positive grows from the column's left edge, a negative from its right edge */
-        return el("div", { class: "td-agg-db" }, [el("i", { class: `b ${v >= 0 ? "pos" : "neg"}`, style: `${v >= 0 ? "left" : "right"}:0;width:${len}` }), el("span", { class: `l ${cl}`, style: `${v >= 0 ? "left" : "right"}:calc(${len} + 4px)` }, pcA(v))]); };
+      const diffBar = (v) => { const f = v >= 0 ? v / mxP : -v / mxN, cl = v >= 0.005 ? "up" : v <= -0.005 ? "down" : "", len = `calc((50% - 2.7rem) * ${Math.min(1, f).toFixed(3)})`; /* (update 1122) zero in the middle: a positive grows right from it, a negative left */
+        return el("div", { class: "td-agg-db" }, [el("i", { class: "z" }), el("i", { class: `b ${v >= 0 ? "pos" : "neg"}`, style: `${v >= 0 ? "left" : "right"}:50%;width:${len}` }), el("span", { class: `l ${cl}`, style: `${v >= 0 ? "left" : "right"}:calc(50% + ${len} + 4px)` }, pcA(v))]); };
       // (update 869) a table, so the headings sit over their columns; "Difference"; no legend but the blow-up note
       return el("div", { class: "td-chart td-agg" }, [el("div", { class: "td-kick mute" }, "Aggressiveness by hole · birdie or better % minus bogey or worse % · the field"),
         /* (update 1119) the bar in the Difference column itself: from the middle, a plus to the right and a minus to the left, each side
