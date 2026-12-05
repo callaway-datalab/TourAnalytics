@@ -287,13 +287,13 @@ export async function render(main, { previewClient } = {}) {
     const on = live || over || ts.filter((x) => x.status !== "final" && day(x.start) >= now - 864e5).sort((a, b) => day(a.start) - day(b.start))[0];
     if (!on) return;
     /* (update 1119) live: someone on the course ("thru N" in the latest round) is a round in play (red), nobody is a round complete (blue) */
-    let phase = live ? "live" : over ? "over" : "next";
+    let phase = live ? "live" : over ? "over" : "next", rdNo = null;
     if (live && live.path) { try { const { liveFile } = await import("../liveData.js"); const b = await liveFile(live.path); const L = b?.rounds?.[String(b?.latest_round)] || b?.rounds?.[b?.latest_round];
-      if (b && !(L?.rows || []).some((r) => r.thru != null && r.thru !== "")) phase = "done"; } catch { /* keep "live" */ } }
+      if (b && !(L?.rows || []).some((r) => r.thru != null && r.thru !== "")) phase = "done"; rdNo = Number(b?.latest_round) || null; /* (update 1125: which round) */ } catch { /* keep "live" */ } }
     await heatP;
     const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const c = heat?.find((h) => (h.events || []).some((e) => norm(e.name) === norm(on.name)) || (on.course && norm(h.name) === norm(on.course)));
-    next = { name: on.name, heat: c?.id || null, live: !!live, start: on.start, phase };
+    next = { name: on.name, heat: c?.id || null, live: !!live, start: on.start, phase, rdNo };
     // (update 919) Course Strategy defaults to this week's tournament (a pick from Change event lasts only for the week it was made)
     if (c && phase !== "over") { /* (update 1119: a finished one isn't Course Strategy's week) */ let keep = false; try { const v = JSON.parse(localStorage.getItem("ta.homeEvent") || "null"); keep = !!v?.name && v.week === on.name; if (!keep) localStorage.removeItem("ta.homeEvent"); } catch { /* */ }
       if (!keep) UPCOMING = { ...mkUP(on.name, c.name), start: on.start, live: !!live }; }
@@ -1212,42 +1212,58 @@ export async function render(main, { previewClient } = {}) {
   function skillShape(k) { try {
     const F = seasonField(), SY = F.SY, has = (r) => r.shots.some((s) => cats.includes(s.cat));
     const mine = (F.all.find((p) => p.k === k)?.rs || []).filter(has); if (mine.length < 3) return null;
-    const top = F.ok.map((p) => ({ k: p.k, rs: p.rs.filter(has) })).filter((p) => p.rs.length).map((p) => ({ ...p, v: avgOf(p.rs, tot) })).sort((a, b) => b.v - a.v).slice(0, 10);
-    if (top.length < 5) return null;
-    const P = cats.map((c) => avgOf(mine, (r) => inCat(r, c))), T = cats.map((c) => top.reduce((t, p) => t + avgOf(p.rs, (r) => inCat(r, c)), 0) / top.length);
-    if (![...P, ...T].every(Number.isFinite)) return null;
-    const RK = ranksFor(SY).by, rkOf = (c) => { const r = RK[c]?.get(k); return r ? `${ord1(r)} of ${RK[`${c}#`]}` : ""; };
+    /* (update 1125) the rings are tour percentiles: the centre is the worst on tour, then the 10th, the 50th, the 90th percentile,
+       and the outer ring the best on tour; each part of the game against this season's players (the Stats page's Min. rounds) */
+    const okP = F.ok.map((p) => ({ k: p.k, rs: p.rs.filter(has) })).filter((p) => p.rs.length); if (okP.length < 5) return null;
+    const P = cats.map((c) => avgOf(mine, (r) => inCat(r, c))); if (!P.every(Number.isFinite)) return null;
+    const VAL = cats.map((c) => okP.map((p) => avgOf(p.rs, (r) => inCat(r, c))).filter(Number.isFinite).sort((a, b) => a - b));
+    const qOf = (xs, q) => { const t = q * (xs.length - 1), lo = Math.floor(t), hi = Math.ceil(t); return xs[lo] + (xs[hi] - xs[lo]) * (t - lo); };
+    const QS = [0, 0.1, 0.5, 0.9, 1], FS = [0, 0.25, 0.5, 0.75, 1];
+    const posOf = (i, v) => { const xs = VAL[i], qv = QS.map((q) => qOf(xs, q)); if (v <= qv[0]) return 0; if (v >= qv[4]) return 1;
+      for (let j = 0; j < 4; j++) if (v <= qv[j + 1]) { const w = qv[j + 1] - qv[j]; return FS[j] + (w > 0 ? (v - qv[j]) / w : 0) * 0.25; } return 1; };
+    const RK = ranksFor(SY).by;
+    const pctOf = (i) => { const c = cats[i], r = RK[c]?.get(k), n = RK[`${c}#`]; if (r && n > 1) return Math.round((100 * (n - r)) / (n - 1));
+      const xs = VAL[i]; return xs.length ? Math.round((100 * xs.filter((x) => x < P[i] - 1e-9).length) / xs.length) : null; };
+    const PCT = cats.map((_, i) => pctOf(i));
     /* (update 1090) a square: off the tee top left, approach top right, around the green bottom left, putting bottom right */
     /* (update 1091) the labels sit beside the corners; the square fills the full height (it lines up with the stat boxes) */
-    const M = Math.max(0.4, ...P.map(Math.abs), ...T.map(Math.abs)) * 1.15, S = 150, LW = 200, GAP = 14, W = 2 * (LW + GAP + S), H = 2 * S, cx = W / 2, cy = H / 2;
-    const dir = [[-1, -1], [1, -1], [-1, 1], [1, 1]], ORD = [0, 1, 3, 2], rad = (v) => Math.max(0.04, Math.min(1, 0.5 + (0.5 * v) / M));
+    const S = 150, LW = 200, GAP = 14, W = 2 * (LW + GAP + S), H = 2 * S, cx = W / 2, cy = H / 2;
+    const dir = [[-1, -1], [1, -1], [-1, 1], [1, 1]], ORD = [0, 1, 3, 2], rad = (i) => Math.max(0.03, posOf(i, P[i]));
     const xy = (i, f) => [cx + dir[i][0] * S * f, cy + dir[i][1] * S * f];
-    const pts = (vs) => ORD.map((i) => xy(i, rad(vs[i])).map((n) => n.toFixed(1)).join(",")).join(" ");
+    const sq = (f) => ORD.map((i) => xy(i, f).map((n) => n.toFixed(1)).join(",")).join(" ");
     const sg = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`, who = isMe(k) ? "You" : sur(k);
-    const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, class: "ts-svg", preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": `${who} against the top 10, strokes gained per round: ` + cats.map((c, i) => `${CATN[c]} ${sg(P[i])} (top 10 ${sg(T[i])})`).join(", ") });
-    for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: ORD.map((i) => xy(i, f).map((n) => n.toFixed(1)).join(",")).join(" "), class: f === 0.5 ? "ts-ring ts-zero" : "ts-ring" }));
+    const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, class: "ts-svg", preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": `${who}, strokes gained per round and tour percentile: ` + cats.map((c, i) => `${CATN[c]} ${sg(P[i])} (${PCT[i] == null ? "no" : ord1(PCT[i])} percentile)`).join(", ") });
+    /* the bands, faint: worst to 10th red, 10th to 50th orange, 50th to 90th yellow, 90th to best green */
+    const sqPath = (f) => { const ps = ORD.map((i) => xy(i, f).map((n) => n.toFixed(1)).join(",")); return `M${ps.join("L")}Z`; };
+    [["b0", 0, 0.25], ["b1", 0.25, 0.5], ["b2", 0.5, 0.75], ["b3", 0.75, 1]].forEach(([c0, a, b]) => svg.append(mk0("path", { d: `${sqPath(b)}${a ? sqPath(a) : ""}`, "fill-rule": "evenodd", class: `ts-band ${c0}` })));
+    for (const f of [0.25, 0.5, 0.75, 1]) svg.append(mk0("polygon", { points: sq(f), class: f === 0.5 ? "ts-ring ts-zero" : "ts-ring" }));
     svg.append(mk0("line", { x1: cx - S, y1: cy - S, x2: cx + S, y2: cy + S, class: "ts-ring" }), mk0("line", { x1: cx + S, y1: cy - S, x2: cx - S, y2: cy + S, class: "ts-ring" }));
-    svg.append(mk0("polygon", { points: pts(T), class: "ts-top" }), mk0("polygon", { points: pts(P), class: "ts-me" }));
-    P.forEach((v, i) => { const [x, y] = xy(i, rad(v)); svg.append(mk0("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 5, class: "ts-dot" })); });
+    svg.append(mk0("polygon", { points: ORD.map((i) => xy(i, rad(i)).map((n) => n.toFixed(1)).join(",")).join(" "), class: "ts-me" }));
+    cats.forEach((_, i) => { const [x, y] = xy(i, rad(i)); svg.append(mk0("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 5, class: "ts-dot" })); });
     const LAB = [["OFF THE TEE"], ["APPROACH"], ["AROUND", "THE GREEN"], ["PUTTING"]];
     dir.forEach(([dx, dy], i) => { const x = cx + dx * (S + GAP), an = dx < 0 ? "end" : "start", L = LAB[i];
-      /* top corners: the block starts level with the square's top; bottom corners: it ends level with the square's bottom */
       const ys = []; let y = dy < 0 ? cy - S + 20 : cy + S - 2 - 24 - 30 - 26 * (L.length - 1);
       for (let j = 0; j < L.length; j++) { ys.push(y); y += 26; } const yv = y + 4, yr = yv + 24;
       L.forEach((t, j) => svg.append(mk0("text", { x, y: ys[j], "text-anchor": an, class: "ts-lab" }, t)));
-      svg.append(mk0("text", { x, y: yv, "text-anchor": an, class: `ts-v ${P[i] >= 0 ? "up" : "down"}` /* (update 1092: green above tour average, red below) */ }, sg(P[i])), mk0("text", { x, y: yr, "text-anchor": an, class: "ts-rk" }, rkOf(cats[i]))); });
+      svg.append(mk0("text", { x, y: yv, "text-anchor": an, class: `ts-v ${P[i] >= 0 ? "up" : "down"}` }, sg(P[i])), mk0("text", { x, y: yr, "text-anchor": an, class: "ts-rk" }, PCT[i] == null ? "" : `${ord1(PCT[i])} percentile`)); });
+    const info = el("button", { type: "button", class: "ts-info", "aria-label": "What the rings mean" }, "i");
+    info.addEventListener("click", async (e) => { e.stopPropagation(); const { popup } = await import("./insightPages.js");
+      popup("The rings: tour percentiles", [el("div", { class: "td bc ts-popbox ts-infobox" }, [
+        el("p", {}, `Each corner is one part of the game: ${who === "You" ? "your" : `${who}’s`} strokes gained per round this season, placed against every player on the tour with enough rounds (${okP.length} players).`),
+        el("ul", { class: "ts-info-l" }, [["b0", "Centre", "the worst on tour"], ["b1", "1st ring", "10th percentile: better than 10% of the tour"], ["b2", "2nd ring", "50th percentile: the middle of the tour"], ["b3", "3rd ring", "90th percentile: better than 90% of the tour"], ["b3", "Outer edge", "the best on tour"]].map(([c0, a, b]) => el("li", {}, [el("i", { class: `ts-sw ${c0}` }), el("b", {}, a), ` · ${b}`]))),
+        el("p", { class: "muted small" }, "The number under each value is the percentile: the share of the tour they're better than (100th: the best, 0th: the worst). The shading runs red, orange, yellow, green from the centre out.")])], "Skill Shape"); });
     const box = el("div", { class: "ts-box", title: "Tap for the numbers behind it" }, [
-      el("p", { class: "ts-sub" }, `Strokes gained per round · ${SY} · ${mine.length} rounds · middle ring = tour average`),
+      el("p", { class: "ts-sub" }, [`Strokes gained per round · ${SY} · ${mine.length} rounds · rings = tour percentiles `, info]),
       el("div", { class: "ts-plot", role: "button", tabindex: "0", "aria-label": "Skill shape: tap for the numbers behind it" }, svg),
-      el("div", { class: "ts-leg" }, [el("span", { class: "ts-k me" }, who), el("span", { class: "ts-k top" }, "Top 10 average")]),
+      /* (update 1125: no legend, no top 10 line) */
       el("p", { class: "ts-tap" }, "Tap the chart for every number and distance →")]);
-    const go = () => shapePop(k, { SY, mine, top, P, T });
-    box.addEventListener("click", go); box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    const go = () => shapePop(k, { SY, mine, P });
+    box.addEventListener("click", go); box.addEventListener("keydown", (e) => { if (e.target !== info && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go(); } });
     return box;
   } catch (e) { console.warn("skill shape", e); return null; } }
   // (update 1089) the diamond's pop-up: each part of the game, the player against the top 10's average, the difference and the
   // tour rank; a part of the game opens to its distance ranges (the player's shots; the top 10's from the field's shot detail)
-  async function shapePop(k, { SY, mine, top, P, T }) {
+  async function shapePop(k, { SY, mine, P }) { /* (update 1125) each part of the game and distance: the average, the tour percentile and the rank */
     const { popup } = await import("./insightPages.js");
     const RK = ranksFor(SY).by, who = isMe(k) ? "You" : sur(k);
     const sgc = (v) => (v == null || !Number.isFinite(v) ? el("td", { class: "v" }, "—") : el("td", { class: "v", "data-v": String(v) }, sg2(v)));
@@ -1263,24 +1279,25 @@ export async function render(main, { previewClient } = {}) {
     const catOpen = (c) => () => rankList(`${c === "TOTAL" ? "SG: Total" : CATN[c]} · ${SY}`, RK[`${c}$`] || [], (v) => sg2(v));
     const yr = (r) => yrOf(r) === SY && !r.eventLevel && (!detail || detail.tour === "all" || (r.tour || "") === detail.tour);
     const perD = (rs, c) => { const m = new Map(); for (const r of rs) for (const s of r.shots || []) if (s.cat === c && s.dist) { const a = m.get(s.dist) || m.set(s.dist, [0, 0]).get(s.dist); a[0] += s.sg || 0; a[1] += s.w || 1; } return m; };
-    const myDet = detRounds(k).filter((r) => yrOf(r) === SY), topDet = detail ? top.map((p) => (detail.by.get(p.k) || []).filter(yr)).filter((rs) => rs.length) : [];
+    const myDet = detRounds(k).filter((r) => yrOf(r) === SY); void yr;
+    /* the percentile from the rank: the share of the tour they're better than (100th the best, 0th the worst) */
+    const pcc = (r, n) => { const v = r && n > 1 ? Math.round((100 * (n - r)) / (n - 1)) : null; return el("td", { class: "pc", ...(v != null ? { "data-r": String(r / n) } : {}) }, v == null ? "—" : ord1(v)); };
     const tb = el("tbody", {});
-    const totP = avgOf(mine, tot), totT = top.reduce((t, p) => t + p.v, 0) / top.length;
-    tb.append(el("tr", { class: "td-rk-tot" }, [el("td", {}, "SG: Total"), sgc(totP), sgc(totT), sgc(totP - totT), rkc(RK.TOTAL?.get(k), RK["TOTAL#"], catOpen("TOTAL"))]));
+    const totP = avgOf(mine, tot);
+    tb.append(el("tr", { class: "td-rk-tot" }, [el("td", {}, "SG: Total"), sgc(totP), pcc(RK.TOTAL?.get(k), RK["TOTAL#"]), rkc(RK.TOTAL?.get(k), RK["TOTAL#"], catOpen("TOTAL"))]));
     cats.forEach((c, i) => {
-      const tr = el("tr", {}, [el("td", {}, CATN[c]), sgc(P[i]), sgc(T[i]), sgc(P[i] - T[i]), rkc(RK[c]?.get(k), RK[`${c}#`], catOpen(c))]);
-      const mD = myDet.length ? perD(myDet, c) : new Map(), tD = topDet.map((rs) => [perD(rs, c), rs.length]);
-      const ds = [...new Set([...mD.keys(), ...tD.flatMap(([m]) => [...m.keys()])])].sort((a, b) => dkey(a) - dkey(b));
+      const tr = el("tr", {}, [el("td", {}, CATN[c]), sgc(P[i]), pcc(RK[c]?.get(k), RK[`${c}#`]), rkc(RK[c]?.get(k), RK[`${c}#`], catOpen(c))]);
+      const mD = myDet.length ? perD(myDet, c) : new Map();
+      const ds = [...mD.keys()].sort((a, b) => dkey(a) - dkey(b));
       const subs = ds.map((d) => { const a = mD.get(d), pv = a && myDet.length ? a[0] / myDet.length : null;
-        const tv = tD.length ? tD.reduce((t, [m, nR]) => t + (m.get(d)?.[0] || 0) / nR, 0) / tD.length : null;
         const dr = distRank(k, `${c}|${d}`);
-        return el("tr", { class: "td-rk-sub", title: a ? `${Math.round(a[1])} shots` : "" }, [el("td", {}, [d, a ? el("small", { class: "ts-shots" }, ` ${Math.round(a[1])} shots`) : null]), sgc(pv), sgc(tv), sgc(pv != null && tv != null ? pv - tv : null), rkc(dr?.r, dr?.n, dr ? () => rankList(`${rngName(c, d)} · ${SY}`, dr.list, (v, n2) => `${sg2(v)}${n2 ? ` (${Math.round(n2)})` : ""}`) : null)]); });
+        return el("tr", { class: "td-rk-sub", title: a ? `${Math.round(a[1])} shots` : "" }, [el("td", {}, [d, a ? el("small", { class: "ts-shots" }, ` ${Math.round(a[1])} shots`) : null]), sgc(pv), pcc(dr?.r, dr?.n), rkc(dr?.r, dr?.n, dr ? () => rankList(`${rngName(c, d)} · ${SY}`, dr.list, (v, n2) => `${sg2(v)}${n2 ? ` (${Math.round(n2)})` : ""}`) : null)]); });
       if (subs.length) tr.firstChild.prepend(chev());
       tb.append(tr, ...subs); expander(tr, subs); });
     recolor(tb);
     /* (update 1119: no note under the table) */
     popup(`${isMe(k) ? "Your" : poss(nameOf(k))} skill shape, ${SY}`, [el("div", { class: "td bc ts-popbox" }, [
-      el("div", { class: "td-tw" }, el("table", { class: "td-box td-rk ts-pop-t" }, [el("thead", {}, el("tr", {}, ["Part of the game", who, "Top 10", "Diff.", "Rank"].map((t2) => el("th", {}, t2)))), tb]))])], "Skill Shape");
+      el("div", { class: "td-tw" }, el("table", { class: "td-box td-rk ts-pop-t" }, [el("thead", {}, el("tr", {}, ["Part of the game", "Avg", "Percentile", "Rank"].map((t2) => el("th", {}, t2)))), tb]))])], "Skill Shape");
   }
   function spotlightFor(k, rs, SY) {
     const out = [], F = seasonField(); if (!F.ok.length || !rs.length) return out;
@@ -2153,7 +2170,7 @@ export async function render(main, { previewClient } = {}) {
     const showTours = tours.length > 1;
     mount(tourRow, showTours ? [...[...tours].sort(byTour(tourName)).map((t) => pill(tourPick === t, tourName(t), () => setTour(t), " seg-btn")), pill(tourPick === ALL, "All", () => setTour(ALL), " seg-btn")] : []);
     tourRow.hidden = true; /* (update 1124: the tour is in the top bar) */
-    edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; nextLine.textContent = next ? `${next.name} · ${({ live: "on now", done: "round complete", over: "final", next: "coming up" })[next.phase] || (next.live ? "on now" : "coming up")}` : ""; nextLine.classList.toggle("on", next?.phase === "live"); nextLine.dataset.phase = next?.phase || ""; /* (update 1119: red in play, blue round complete, green over) */ /* (update 735: glows while it's live) */
+    edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; nextLine.textContent = next ? `${next.name} · ${({ live: next.rdNo ? `round ${next.rdNo} on now` : "on now", done: next.rdNo ? `round ${next.rdNo} complete` : "round complete", over: "final", next: "coming up" })[next.phase] || (next.live ? "on now" : "coming up")}` : ""; /* (update 1125: the round) */ nextLine.classList.toggle("on", next?.phase === "live"); nextLine.dataset.phase = next?.phase || ""; /* (update 1119: red in play, blue round complete, green over) */ /* (update 735: glows while it's live) */
     // (update 822) no players row: Home is every favorite, or just the player picked in the header (on their own tour)
     whoRow.hidden = true; mount(whoRow, []);
     if (picked.size === 1) { const k = [...picked][0]; if (field.length && !playsTour(k)) { const c2 = new Map(); for (const rd of playerOf(k)?.rounds || []) c2.set(tourOf(rd), (c2.get(tourOf(rd)) || 0) + 1); const t = [...c2].sort((a, b) => b[1] - a[1])[0]?.[0]; if (t != null && t !== tourPick) { tourPick = t; tmemo.clear(); rankMemo = null; TP.showing(t); /* (update 1124) */ mount(tourRow, showTours ? [el("span", { class: "hl-pl" }, "Tour"), ...tours.map((t2) => pill(tourPick === t2, tourName(t2), () => setTour(t2))), pill(tourPick === ALL, "All", () => setTour(ALL))] : []); edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; } } }

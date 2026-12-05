@@ -3159,3 +3159,31 @@ html[data-theme] .rail .tour-chip, html[data-theme] .rail .tour-chip .tour-go { 
 /* (update 1124) the tour box the same gold as the player's */
 html[data-theme] .rail .tour-chip { padding: 0; }
 html[data-theme] .rail .tour-chip .tour-go { background: var(--bx-band) !important; color: var(--bx-ink) !important; clip-path: none; }
+/* (update 1125) Home's date lines: the event on one line (smaller, cut with "…" if it still doesn't fit); no empty strip under it
+   (the tour row moved to the top bar, so the row under the date is empty) */
+html[data-theme] .td.bc a.td-live { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: clamp(0.62rem, 3.1vw, 0.86rem); }
+html[data-theme] .td.bc .td-nav:not(:has(> :not([hidden]))) { display: none; }
+/* (update 1125) Skill Shape: the rings are tour percentiles; faint bands from the centre out (red, orange, yellow, green) */
+.td.bc .ts-band { stroke: none; }
+.td.bc .ts-band.b0 { fill: rgba(255, 69, 58, 0.16); } .td.bc .ts-band.b1 { fill: rgba(255, 159, 10, 0.13); }
+.td.bc .ts-band.b2 { fill: rgba(255, 214, 10, 0.10); } .td.bc .ts-band.b3 { fill: rgba(48, 209, 88, 0.13); }
+html[data-theme="light"] .td.bc .ts-band.b0 { fill: rgba(255, 69, 58, 0.14); } html[data-theme="light"] .td.bc .ts-band.b1 { fill: rgba(255, 149, 0, 0.13); }
+html[data-theme="light"] .td.bc .ts-band.b2 { fill: rgba(230, 190, 0, 0.13); } html[data-theme="light"] .td.bc .ts-band.b3 { fill: rgba(40, 180, 80, 0.13); }
+.td.bc .ts-me { fill: rgba(255, 255, 255, 0.1); }
+.td.bc .ts-info, .ts-info { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; margin-left: 4px; vertical-align: -0.2em; border-radius: 50%; border: 1.5px solid currentColor; background: none; color: var(--bc-band, #e3b866); font: 900 0.9em/1 Georgia, serif; font-style: italic; cursor: pointer; padding: 0; }
+.ts-infobox p { margin: 0 0 10px; line-height: 1.45; font-size: 0.9rem; }
+.ts-info-l { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; font-size: 0.86rem; }
+.ts-info-l li { display: flex; align-items: center; gap: 8px; } .ts-info-l b { font-weight: 800; }
+.ts-sw { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+.ts-sw.b0 { background: rgba(255, 69, 58, 0.55); } .ts-sw.b1 { background: rgba(255, 159, 10, 0.55); } .ts-sw.b2 { background: rgba(255, 214, 10, 0.55); } .ts-sw.b3 { background: rgba(48, 209, 88, 0.55); }
+.ts-popbox .ts-pop-t td.pc { font-weight: 700; white-space: nowrap; }
+/* (update 1125) the Skill Shape pop-ups (the numbers, the rings, a ranking): only as big as what's in them, not the whole screen */
+.ip-popwrap:has(.ts-popbox) { align-items: center; justify-content: center; }
+.ip-pop:has(.ts-popbox) { width: min(560px, calc(100vw - 24px)) !important; height: auto !important; max-height: calc(100dvh - var(--sat, 0px) - 48px) !important;
+  margin: auto !important; border-radius: 6px !important; padding: 16px 14px 14px !important; box-sizing: border-box; overflow-y: auto; }
+.ip-pop:has(.ts-popbox) .ip-pop-x { position: absolute !important; top: 8px !important; right: 8px !important; width: 36px !important; height: 36px !important; box-shadow: none; }
+.ip-pop:has(.ts-popbox) .ip-pop-h { padding-right: 40px; }
+@media (max-width: 640px) { .ip-popwrap:has(.ts-popbox) { display: flex !important; padding: calc(var(--sat, 0px) + 12px) 0 12px !important; } }
+.td.bc .ts-band.b0 { fill: rgba(255, 69, 58, 0.22); } .td.bc .ts-band.b1 { fill: rgba(255, 159, 10, 0.18); }
+.td.bc .ts-band.b2 { fill: rgba(255, 214, 10, 0.15); } .td.bc .ts-band.b3 { fill: rgba(48, 209, 88, 0.16); }
+.ip-pop:has(.ts-popbox) > .ts-popbox, .ip-pop:has(.ts-popbox) .ts-popbox { padding-bottom: 0 !important; margin-bottom: 0 !important; min-height: 0 !important; }
