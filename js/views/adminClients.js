@@ -15,6 +15,32 @@ import { clientKey, formatCode, isTeamKey, roleLabel, ANALYST_ROLE } from "../da
 const USER_TYPES = [["player", "Player"], ["coach", "Coach"], ["caddy", "Caddie"], ["employee", "Employee"], ["other", "Other"]];
 const CODE_FILTERS = [["player", "Player"], ["coach", "Coach"], ["caddy", "Caddie"], ["employee", "Employee"], ["other", "Other"]];
 
+
+/* (update 1142) Up to 8 matching players under a search box as you type (2+ letters). This replaces a <datalist> of
+ * every player: thousands of options froze phones the moment the box was tapped. Tap a name to fill the box. */
+function suggestBox(input, labels, onPick) {
+  const box = el("div", { class: "pl-suggest", hidden: true, role: "listbox" });
+  const fill = () => {
+    const t = input.value.trim().toLowerCase();
+    if (t.length < 2 || document.activeElement !== input) { box.hidden = true; return; }
+    const first = [], rest = [];
+    for (const l of labels()) {
+      const x = String(l).toLowerCase();
+      if (x.startsWith(t) || x.split(/\s+/).some((w) => w.startsWith(t))) first.push(l); else if (x.includes(t)) rest.push(l);
+      if (first.length >= 8) break;
+    }
+    const hits = [...first, ...rest].slice(0, 8);
+    if (!hits.length || (hits.length === 1 && String(hits[0]).toLowerCase() === t)) { box.hidden = true; return; }
+    mount(box, hits.map((l) => el("button", { type: "button", class: "pl-sug", role: "option", onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(),
+      onclick: (e) => { e.preventDefault(); input.value = l; box.hidden = true; if (onPick) onPick(l); } }, l)));
+    box.hidden = false;
+  };
+  input.addEventListener("input", fill);
+  input.addEventListener("focus", fill);
+  input.addEventListener("blur", () => setTimeout(() => { box.hidden = true; }, 200));
+  return box;
+}
+
 export async function render(main, { flash }) {
   let clientsCache = { labels: new Map() };
   let invitesCache = [];
@@ -320,13 +346,12 @@ export async function render(main, { flash }) {
     let chosen = [...new Set(selected)];
     const allBox = el("input", { type: "checkbox", checked: all });
     const listId = "players-" + Math.random().toString(36).slice(2, 8);
-    const search = el("input", { type: "search", list: listId, placeholder: "Search players to add\u2026", autocomplete: "off", "aria-label": "Add a player" });
-    const options = el("datalist", { id: listId });
+    const search = el("input", { type: "search", placeholder: "Search players to add\u2026", autocomplete: "off", "aria-label": "Add a player" }); /* (update 1142: no datalist of every player; it froze phones) */
+    void listId;
     const chips = el("ul", { class: "attach-list chosen-players" });
     const which = el("div", { class: "which-player", hidden: true });
-    const adder = el("div", { class: "player-adder" }, [search, which, options, chips]);
+    const adder = el("div", { class: "player-adder" }, [search, suggestBox(search, () => players().filter((p) => !chosen.includes(p.key)).map((p) => p.label), () => tryAdd()), which, chips]);
     const draw = () => {
-      mount(options, players().filter((p) => !chosen.includes(p.key)).map((p) => el("option", { value: p.label })));
       mount(chips, chosen.length
         ? chosen.map((k) => el("li", {}, [el("span", {}, labelOf(k)),
             linkButton("\u00d7", () => { chosen = chosen.filter((x) => x !== k); draw(); }, "link danger")]))
@@ -372,18 +397,17 @@ export async function render(main, { flash }) {
   const typeSel = el("select", { "aria-label": "User type" }, USER_TYPES.map(([v, l]) => el("option", { value: v }, l)));
   const fieldsBox = el("div", { class: "code-fields" });
   const createBtn = el("button", { class: "btn", type: "submit" }, "Create code");
-  const knownIds = el("datalist", { id: "known-ids" });
   let fields = {};
 
   const drawFields = () => {
     const type = typeSel.value;
     if (type === "player") {
       fields = {
-        id: el("input", { list: "known-ids", placeholder: "Start typing a name\u2026", required: true, autocomplete: "off" }),
+        id: el("input", { type: "search", placeholder: "Start typing a name\u2026", required: true, autocomplete: "off" }),
         note: el("input", { maxLength: 200, placeholder: "Who is this for?" }),
       };
       mount(fieldsBox, el("div", { class: "inline-form" }, [
-        el("label", {}, ["Player", fields.id, knownIds]),
+        el("label", {}, ["Player", fields.id, suggestBox(fields.id, () => [...clientsCache.labels.values()])]),
         el("label", {}, ["Note (optional)", fields.note]),
       ]));
       return;
@@ -526,7 +550,7 @@ export async function render(main, { flash }) {
     const nameIn = el("input", { maxLength: 80, value: user?.name || (isPlayer ? "" : inv.clientLabel || ""), placeholder: user ? "Their name" : "Only for you, until they sign up" });
     const emailIn = el("input", { type: "email", maxLength: 120, value: user?.email || inv.email || "", placeholder: user ? "" : "Optional", autocomplete: "off" });
     const curKey = isPlayer ? (user?.clientKey ?? inv.clientKey) : null;
-    const playerIn = el("input", { list: "known-ids", value: curKey ? (clientsCache.labels.get(curKey) || inv.clientLabel || "") : "", placeholder: "Start typing a name\u2026", autocomplete: "off" });
+    const playerIn = el("input", { type: "search", value: curKey ? (clientsCache.labels.get(curKey) || inv.clientLabel || "") : "", placeholder: "Start typing a name\u2026", autocomplete: "off" });
     const roleIn = el("input", { maxLength: 30, value: curType === "other" ? roles[0] || "" : "", placeholder: "e.g. Physio, Trainer, Swing coach", autocomplete: "off" });
     const teamBox = el("div");
     let picker = null;
@@ -541,7 +565,7 @@ export async function render(main, { flash }) {
       mount(teamBox, picker.node);
     };
     const roleRow = el("label", {}, ["Role", roleIn]);
-    const playerRow = el("label", {}, ["Which player they are", playerIn]);
+    const playerRow = el("label", {}, ["Which player they are", playerIn, suggestBox(playerIn, () => [...clientsCache.labels.values()])]);
     typeSel.addEventListener("change", drawType);
     const save = el("button", { class: "btn", type: "submit" }, "Save");
     openDialog([
@@ -843,7 +867,6 @@ export async function render(main, { flash }) {
     syncAllPlayersAnalysts(usersCache, invitesCache, labels).then(() => syncAccessLabels(usersCache, invitesCache, labels)).catch(() => {});
     // who each player can share questions with: everyone with access to them (update 150: no roster file)
     if (usersCache.length || invitesCache.length) syncTeams(usersCache, invitesCache).catch(() => {});
-    mount(knownIds, [...labels.values()].map((label) => el("option", { value: label })));
   }
 
   // (update 842) Reset usage metrics: every usage figure here (sign-ins, reports, AI questions and cost, time on the site,
