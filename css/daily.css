@@ -3321,3 +3321,7 @@ html[data-theme] .td .pt-note { font-size: 0.76rem; color: var(--td-mute); margi
 @media (max-width: 380px) { html[data-theme] .td .pt-tile b { font-size: 0.6rem; } }
 @media (min-width: 1000px) { html[data-theme] .td .pt-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 html[data-theme] .td .pt-card .pt-kick { margin-bottom: 10px; }
+/* (update 1137) no colour band on the type boxes; the pop-up's rule in gold */
+html[data-theme] .td .pt-tile, html[data-theme] .td .pt-tile:hover { border-top: 1px solid var(--td-rule); }
+html[data-theme] .td .pt-tile:hover { border-color: var(--td-rule2); }
+.td.pt-pop .pt-pophead { border-bottom-color: var(--td-gold); }
