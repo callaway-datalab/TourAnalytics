@@ -17,6 +17,7 @@ import * as sgPath from "./sgPath.js";
 import * as sgCharts from "./sgCharts.js";
 import * as sgFocus from "./sgFocus.js"; // (update 470) the Focus view
 import * as sgResults from "./sgResults.js"; // (update 756)
+import * as sgPremium from "./sgPremium.js"; // (update 1160) the new Player Stats blocks
 /** (update 523) the DP World Tour (its file: one value an event, repeated on each round) */
 export const isDpwt = (t) => /^(dpwt|dp world tour)$/i.test(String(t || "").trim());
 // (update 679) "All": every tour together (PGA TOUR, Korn Ferry, DP World Tour); any DP World Tour in it: event level for everything
@@ -522,6 +523,9 @@ export function sgDashboard(container, opts) {
         // (update 205) "Getting better or worse?" right under the hero card
         // (update 370) the stats table right under the hero card, above "Getting better or worse?"
         // (update 379) the Summary right under the hero card, above the stats table
+        /* (update 1160) a player: the new look: categories, Key Stats (the full table behind a button), Getting better or worse, Gap to a rank */
+        S.noTiles = !!me;
+        if (me) return [heroBox(mine, slicedField, f), sgPremium.catBlock(S, f), sgPremium.keyStats(S, f, blocks[0] || null), sgPremium.trendsBlock(S, f), sgPremium.gapBlock(S, f), ...blocks.slice(1), sgSummary.steadyBox(S, slicedField), !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null];
         return [heroBox(mine, slicedField, f), me ? summaryBox(mine, slicedField) : null, blocks[0] || null, careerBox("trajectory", f), ...blocks.slice(1), me ? sgSummary.steadyBox(S, slicedField) : null, ...(!me ? tourBlocks(slicedField) : []), me && !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null]; // (update 762: Best & worst tournaments at the bottom) // (update 760: Ability vs Consistency for the player too)
       })()),
       // (update 219) "Where they play their best" is on the Compare page now

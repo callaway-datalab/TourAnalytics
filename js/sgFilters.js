@@ -170,7 +170,14 @@ export function filtersPanel(S, opt) {
   ]);
   btn.addEventListener("click", () => { S.st.panelOpen = !S.st.panelOpen; S.draw(); });
   // Stat Type sits beside the Filters button, so it's there whether the panel is open or folded
-  return el("section", { class: `filters-panel${open ? " open" : ""}` }, [el("div", { class: "fp-head" }, [btn]), open ? el("div", { class: "fp-body" }, [
+  /* (update 1160) on a phone the open panel is a sheet from the bottom: a header with Done, and the page behind it dimmed (tap it to close) */
+  const shut = () => { S.st.panelOpen = false; S.draw(); };
+  const done = el("button", { type: "button", class: "fp-done" }, "Done");
+  done.addEventListener("click", shut);
+  const scrim = open ? el("div", { class: "fp-scrim", "aria-hidden": "true" }) : null;
+  scrim?.addEventListener("click", shut);
+  return el("section", { class: `filters-panel${open ? " open" : ""}` }, [el("div", { class: "fp-head" }, [btn]), scrim, open ? el("div", { class: "fp-body", role: "dialog", "aria-label": "Filters" }, [
+    el("div", { class: "fp-sheet-head" }, [el("span", { class: "fp-grab", "aria-hidden": "true" }), el("h2", {}, "Filters"), done]),
     S.yearsRow(opt, { cats: true }), S.filterBar(opt, { bare: true }),
   ]) : null]);
 }

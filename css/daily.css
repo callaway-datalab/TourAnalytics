@@ -3630,3 +3630,91 @@ html[data-theme] .td.bc .td-date a.td-live.on, html[data-theme] .td.bc .td-date 
   html[data-theme] .rail { padding-bottom: 3px !important; row-gap: 0 !important; }
   html[data-theme] .ah.td.bc { padding-top: 6px !important; }
 }
+
+/* (update 1160) Player Stats, the new look: flat blocks with a gold top rule; gold = gain / ahead, orange = loss / behind */
+html[data-theme] { --pm-gain: var(--bx-gold); --pm-loss: #ff8a5c; --pm-soft: #b9b4a9; --pm-mute: #85817a; }
+html[data-theme="light"] { --pm-gain: #8a5a00; --pm-loss: #c2410c; --pm-soft: #3d434e; --pm-mute: #5b6270; }
+html[data-theme] .pm-block { background: var(--bx-card); border-top: 4px solid var(--bx-band); padding: 16px; margin: 0 0 12px; color: var(--ink); }
+html[data-theme] .pm-block .num { font-variant-numeric: tabular-nums; }
+html[data-theme] .pm-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+html[data-theme] .pm-kick { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: var(--bx-gold); }
+html[data-theme] main .pm-title { margin: 4px 0 0; font-size: 20px; font-weight: 900; text-transform: none; letter-spacing: -0.01em; }
+html[data-theme] .pm-unit { font-size: 12px; color: var(--pm-mute); }
+html[data-theme] .pm-line { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--pm-soft); }
+html[data-theme] .pm-line b { color: var(--ink); }
+html[data-theme] .pm-key { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 12px; color: var(--pm-mute); margin-bottom: 6px; }
+html[data-theme] .pm-key .muted { margin-left: auto; }
+html[data-theme] .pm-sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+html[data-theme] .gain { color: var(--pm-gain); } html[data-theme] .loss { color: var(--pm-loss); } html[data-theme] .flat { color: var(--pm-mute); }
+html[data-theme] .pm-sw.gain, html[data-theme] .pm-fill.gain { background: var(--pm-gain); }
+html[data-theme] .pm-sw.loss, html[data-theme] .pm-fill.loss { background: var(--pm-loss); }
+/* category rows: a bar left or right of a zero line */
+html[data-theme] .pm-cat { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--bx-rule); padding: 10px 0; min-height: 44px; cursor: pointer; border-radius: 0; }
+html[data-theme] .pm-cat.static { cursor: default; }
+html[data-theme] .pm-cat:not(.static):hover .pm-cat-name, html[data-theme] .pm-cat.on .pm-cat-name { color: var(--bx-gold); }
+html[data-theme] .pm-cat.on { box-shadow: inset 3px 0 0 var(--bx-band); padding-left: 10px; }
+html[data-theme] .pm-cat-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+html[data-theme] .pm-cat-name { font-size: 14px; font-weight: 700; }
+html[data-theme] .pm-cat-v { font-size: 16px; font-weight: 900; }
+html[data-theme] .pm-cat-sub { display: flex; align-items: center; font-size: 12px; color: var(--pm-mute); margin-top: 4px; min-height: 14px; }
+html[data-theme] .pm-go { margin-left: auto; font-size: 16px; color: var(--pm-mute); }
+html[data-theme] .pm-zbar { position: relative; height: 10px; margin-top: 6px; background: color-mix(in srgb, var(--bx-rule) 55%, transparent); border-radius: 3px; }
+html[data-theme] .pm-zbar .pm-zero { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--pm-mute); }
+html[data-theme] .pm-fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+html[data-theme] .pm-cat-total { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid var(--bx-rule2); padding-top: 10px; font-size: 14px; font-weight: 700; }
+html[data-theme] .pm-cat-total b { font-size: 18px; font-weight: 900; }
+/* Key Stats: name, value, percentile bar, rank */
+html[data-theme] .pm-ks { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(60px, 34%) 40px; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--bx-rule); font-size: 14px; }
+html[data-theme] .pm-ks-v { text-align: right; font-weight: 800; }
+html[data-theme] .pm-ks-r { text-align: right; font-size: 12px; }
+html[data-theme] .pm-pbar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--bx-rule) 70%, transparent); overflow: hidden; }
+html[data-theme] .pm-pbar.none { background: none; }
+html[data-theme] .pm-pbar > span { display: block; height: 100%; background: var(--bx-gold); border-radius: 3px; }
+html[data-theme] .pm-link { margin-top: 10px; width: 100%; min-height: 44px; font: 700 14px var(--font-body); background: none; color: var(--bx-gold); border: 1px solid var(--bx-rule2); border-radius: 6px; cursor: pointer; }
+html[data-theme] .pm-table { margin-top: 12px; }
+/* Getting better or worse */
+html[data-theme] .pm-seg { flex: 1 1 100%; }
+html[data-theme] .pm-seg .seg-btn { font-size: 13px; }
+html[data-theme] .pm-seg .seg-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+html[data-theme] .pm-verdict { display: flex; gap: 12px; align-items: center; padding: 12px; margin: 4px 0 10px; border-radius: 8px; background: color-mix(in srgb, currentColor 10%, transparent); }
+html[data-theme] .pm-verdict b { display: block; font-size: 20px; font-weight: 900; }
+html[data-theme] .pm-verdict .num { color: var(--ink); font-size: 14px; }
+html[data-theme] .pm-ico { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 15px; border: 2px solid currentColor; }
+html[data-theme] .pm-take { margin: 0 0 10px; padding-left: 18px; font-size: 14px; line-height: 1.45; color: var(--pm-soft); }
+html[data-theme] .pm-take li + li { margin-top: 4px; }
+html[data-theme] .pm-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+html[data-theme] .pm-dot.hollow { background: var(--bx-card); border: 2px solid var(--pm-mute); }
+html[data-theme] .pm-dates { flex-direction: column; align-items: flex-start; gap: 4px; } html[data-theme] .pm-kv { white-space: nowrap; }
+html[data-theme] .pm-dbl { border-top: 1px solid var(--bx-rule); padding: 10px 0; }
+html[data-theme] .pm-chg { font-size: 13px; font-weight: 800; }
+html[data-theme] .pm-track { position: relative; height: 14px; margin: 8px 6px 2px; }
+html[data-theme] .pm-track::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--bx-rule); }
+html[data-theme] .pm-track .pm-zero { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--pm-mute); }
+html[data-theme] .pm-span { position: absolute; top: 5px; height: 4px; background: currentColor; opacity: 0.6; }
+html[data-theme] .pm-track .pm-dot { position: absolute; top: 2px; margin-left: -5px; }
+html[data-theme] .pm-track .pm-dot.gain { background: var(--pm-gain); } html[data-theme] .pm-track .pm-dot.loss { background: var(--pm-loss); } html[data-theme] .pm-track .pm-dot.flat { background: var(--pm-mute); }
+/* Gap to a rank */
+html[data-theme] .pm-stepper { display: flex; align-items: center; gap: 4px; }
+html[data-theme] .pm-stepper > .num { min-width: 44px; text-align: center; font-weight: 900; font-size: 16px; }
+html[data-theme] .pm-step { width: 44px; height: 44px; border-radius: 8px; background: var(--bx-paper); color: var(--ink); border: 1px solid var(--bx-rule2); font-size: 20px; cursor: pointer; }
+html[data-theme] .pm-step:disabled { opacity: 0.35; cursor: not-allowed; }
+html[data-theme] .pm-foot { margin: 10px 0 0; font-size: 12px; color: var(--pm-mute); }
+/* desktop: the new blocks two across (categories beside Key Stats, trends beside the gap); everything else full width */
+@media (min-width: 1100px) {
+  html[data-theme] .sg-panel:has(> .pm-block) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
+  html[data-theme] .sg-panel:has(> .pm-block) > :not(.pm-block) { grid-column: 1 / -1; }
+  html[data-theme] .sg-panel:has(> .pm-block) > .pm-block:has(.pm-table) { grid-column: 1 / -1; }
+}
+/* phone: the open Filters panel is a sheet from the bottom, with Done */
+.fp-sheet-head, .fp-scrim { display: none; }
+@media (max-width: 640px) {
+  html[data-theme] .filters-panel.open .fp-scrim { display: block; position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.55); }
+  html[data-theme] body:has(.filters-panel.open) .botbar { display: none !important; }
+  html[data-theme] .filters-panel.open .fp-body { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001; max-height: 86vh; max-height: 86dvh; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--bx-card); border-top: 4px solid var(--bx-band); border-radius: 16px 16px 0 0; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); margin: 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.4); }
+  html[data-theme] .filters-panel.open .fp-sheet-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2; background: var(--bx-card); padding: 14px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--bx-rule); }
+  html[data-theme] .fp-sheet-head h2 { margin: 0; font-size: 20px; font-weight: 900; }
+  html[data-theme] .fp-grab { position: absolute; top: 5px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--bx-rule2); }
+  html[data-theme] .fp-done { min-height: 44px; padding: 0 20px; font: 800 15px var(--font-body); border: 0; border-radius: 8px; background: var(--bx-band); color: #0b0b0c; cursor: pointer; }
+  html[data-theme] .pm-block { padding: 14px; margin-left: 0; margin-right: 0; }
+}
