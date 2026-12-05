@@ -3573,3 +3573,6 @@ html[data-theme] .td.bc .td-ov { margin: 0 !important; }
 @media (min-width: 761px) {
   html[data-theme] .td.bc .bc-has-shape .ts-tap { margin-top: 34px; } html[data-theme] .td.bc .bc-has-shape .ts-leg ~ .ts-tap { margin-top: 6px; }
 }
+
+/* (update 1154) each story beside the lead has the same gold top border as the lead story (4px, the band colour), not a thin grey line */
+html[data-theme] .td.bc .td-side > .td-brief, html[data-theme] .td.bc .td-side > .td-brief + .td-brief { border-top: 4px solid var(--bc-band) !important; }
