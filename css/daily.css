@@ -3623,3 +3623,10 @@ html[data-theme] .td .fsq p.fsq-note, .td .fsq .fsq-note { margin: 6px 0 0 !impo
 /* (update 1158) the live tournament line's red glow: room around it, so iPhone doesn't cut it off with a hard edge at the
    line's own box (the dot's pulse and the text's glow are painted inside it) */
 html[data-theme] .td.bc .td-date a.td-live.on, html[data-theme] .td.bc .td-date a.td-live[data-phase] { box-sizing: border-box; width: auto !important; max-width: calc(100% + 32px) !important; padding: 10px 16px !important; margin: -10px -16px !important; }
+
+/* (update 1159) phone: the header's gold line just under the logo and pills (it had 8px of padding and a row gap for the
+   hidden page links below them), and the page a little closer under it */
+@media (max-width: 640px) {
+  html[data-theme] .rail { padding-bottom: 3px !important; row-gap: 0 !important; }
+  html[data-theme] .ah.td.bc { padding-top: 6px !important; }
+}
