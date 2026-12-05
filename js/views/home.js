@@ -1212,13 +1212,13 @@ export async function render(main, { previewClient } = {}) {
   function skillShape(k) { try {
     const F = seasonField(), SY = F.SY, has = (r) => r.shots.some((s) => cats.includes(s.cat));
     const mine = (F.all.find((p) => p.k === k)?.rs || []).filter(has); if (mine.length < 3) return null;
-    /* (update 1125) the rings are tour percentiles: the centre is the worst on tour, then the 10th, the 50th, the 90th percentile,
+    /* (update 1125) the rings are tour percentiles: the centre is the worst on tour, then the 25th, the 50th, the 75th percentile (update 1127),
        and the outer ring the best on tour; each part of the game against this season's players (the Stats page's Min. rounds) */
     const okP = F.ok.map((p) => ({ k: p.k, rs: p.rs.filter(has) })).filter((p) => p.rs.length); if (okP.length < 5) return null;
     const P = cats.map((c) => avgOf(mine, (r) => inCat(r, c))); if (!P.every(Number.isFinite)) return null;
     const VAL = cats.map((c) => okP.map((p) => avgOf(p.rs, (r) => inCat(r, c))).filter(Number.isFinite).sort((a, b) => a - b));
     const qOf = (xs, q) => { const t = q * (xs.length - 1), lo = Math.floor(t), hi = Math.ceil(t); return xs[lo] + (xs[hi] - xs[lo]) * (t - lo); };
-    const QS = [0, 0.1, 0.5, 0.9, 1], FS = [0, 0.25, 0.5, 0.75, 1];
+    const QS = [0, 0.25, 0.5, 0.75, 1], FS = [0, 0.25, 0.5, 0.75, 1];
     const posOf = (i, v) => { const xs = VAL[i], qv = QS.map((q) => qOf(xs, q)); if (v <= qv[0]) return 0; if (v >= qv[4]) return 1;
       for (let j = 0; j < 4; j++) if (v <= qv[j + 1]) { const w = qv[j + 1] - qv[j]; return FS[j] + (w > 0 ? (v - qv[j]) / w : 0) * 0.25; } return 1; };
     const RK = ranksFor(SY).by;
@@ -1258,11 +1258,11 @@ export async function render(main, { previewClient } = {}) {
     info.addEventListener("click", async (e) => { e.stopPropagation(); const { popup } = await import("./insightPages.js");
       popup("The rings: tour percentiles", [el("div", { class: "td bc ts-popbox ts-infobox" }, [
         el("p", {}, `Each corner is one part of the game: ${who === "You" ? "your" : `${who}’s`} strokes gained per round this season, placed against every player on the tour with enough rounds (${okP.length} players).`),
-        el("ul", { class: "ts-info-l" }, [[0, "Centre", "the worst on tour"], [0.25, "1st ring", "10th percentile: better than 10% of the tour"], [0.5, "2nd ring", "50th percentile: the middle of the tour"], [0.75, "3rd ring", "90th percentile: better than 90% of the tour"], [1, "Outer edge", "the best on tour"]].map(([f, a, b]) => el("li", {}, [el("i", { class: "ts-sw", style: `background:${colAt(f)}` }), el("b", {}, a), ` · ${b}`]))),
+        el("ul", { class: "ts-info-l" }, [[0, "Centre", "the worst on tour"], [0.25, "1st ring", "25th percentile: better than 25% of the tour"], [0.5, "2nd ring", "50th percentile: the middle of the tour"], [0.75, "3rd ring", "75th percentile: better than 75% of the tour"], [1, "Outer edge", "the best on tour"]].map(([f, a, b]) => el("li", {}, [el("i", { class: "ts-sw", style: `background:${colAt(f)}` }), el("b", {}, a), ` · ${b}`]))),
         el("div", { class: "ts-grad", "aria-hidden": "true" }),
         el("p", { class: "muted small" }, "The number under each value is the percentile: the share of the tour they're better than (100th: the best, 0th: the worst). Each axis runs red to yellow to green from the centre out, and each dot takes the colour where it sits.")])], "Skill Shape"); });
     const box = el("div", { class: "ts-box", title: "Tap for the numbers behind it" }, [
-      el("p", { class: "ts-sub" }, [`Strokes gained per round · ${SY} · ${mine.length} rounds · rings = tour percentiles `, info]),
+      el("p", { class: "ts-sub" }, [`Strokes gained per round · ${SY} · ${mine.length} rounds`, info]),
       el("div", { class: "ts-plot", role: "button", tabindex: "0", "aria-label": "Skill shape: tap for the numbers behind it" }, svg),
       /* (update 1125: no legend, no top 10 line) */
       el("p", { class: "ts-tap" }, "Tap the chart for every number and distance →")]);

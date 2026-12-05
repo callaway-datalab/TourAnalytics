@@ -3198,3 +3198,8 @@ html[data-theme="light"] .td.bc .ts-band.b2 { fill: rgba(230, 190, 0, 0.13); } h
 html[data-theme="light"] .td.bc .ts-ring { stroke: rgba(0, 0, 0, 0.12) !important; }
 html[data-theme="light"] .td.bc .ts-me { stroke: var(--td-gold, #b8860b) !important; }
 html[data-theme="light"] .td.bc .ts-dot2 { stroke: #fff; }
+
+/* (update 1127) the skill shape's top line and tap line each on one line; the ⓘ at the end of the top line */
+html[data-theme] .td.bc .ts-sub { white-space: nowrap; font-size: clamp(0.5rem, 2.6vw, 0.66rem) !important; letter-spacing: 0.1em; }
+html[data-theme] .td.bc .ts-sub .ts-info { margin-left: 6px; }
+html[data-theme] .td.bc .ts-tap { white-space: nowrap; font-size: clamp(0.5rem, 2.55vw, 0.7rem) !important; letter-spacing: 0.06em; }
