@@ -3320,3 +3320,4 @@ html[data-theme] .td .pt-note { font-size: 0.76rem; color: var(--td-mute); margi
 @media (max-width: 640px) { html[data-theme] .td .pt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } html[data-theme] .td .pt-card { padding: 12px 12px 12px; } }
 @media (max-width: 380px) { html[data-theme] .td .pt-tile b { font-size: 0.6rem; } }
 @media (min-width: 1000px) { html[data-theme] .td .pt-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+html[data-theme] .td .pt-card .pt-kick { margin-bottom: 10px; }

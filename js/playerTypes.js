@@ -1,7 +1,7 @@
 // (update 1135) Player types by the shape of the Skill Shape chart only, not how good a player is: each part of the game's tour
 // percentile (off the tee, approach, around the green, putting) compared with the player's own other parts.
 // Checked in order: Balanced (all four within 20 points), a Heavy part (15+ above the next best), a Light part (15+ below the
-// next worst), Long or Short Game Heavy (one pair averaging 15+ above the other); a shape that fits none takes the closest type.
+// next worst), Long or Short Game Heavy (one pair averaging 15+ above the other); a shape that fits none is Mixed (update 1136).
 export const AX = ["OTT", "APP", "ARG", "PUTT"];
 export const TYPES = [
   { id: "bal", n: "Balanced", c: "#8e8e93", s: { OTT: 60, APP: 60, ARG: 60, PUTT: 60 }, rule: "All four within 20 percentile points of each other" },
@@ -15,6 +15,7 @@ export const TYPES = [
   { id: "lAPP", n: "Approach Light", c: "#1b7a33", s: { OTT: 72, APP: 30, ARG: 72, PUTT: 72 }, rule: "Approach 15+ points below their next-worst part" },
   { id: "lARG", n: "Around-Green Light", c: "#6c3290", s: { OTT: 72, APP: 72, ARG: 30, PUTT: 72 }, rule: "Around the green 15+ points below their next-worst part" },
   { id: "lPUTT", n: "Putting Light", c: "#2f7591", s: { OTT: 72, APP: 72, ARG: 72, PUTT: 30 }, rule: "Putting 15+ points below their next-worst part" },
+  { id: "mix", n: "Mixed", c: "#40c8b0", s: { OTT: 78, APP: 50, ARG: 40, PUTT: 68 }, rule: "Parts spread more than 20 points apart, but no one part or pair stands out" },
 ];
 export const typeById = (id) => TYPES.find((t) => t.id === id);
 /* shape only: each part minus the player's own average, so the level drops out */
@@ -29,7 +30,7 @@ export function typeOf(P) {
   if (P[o[2]] - P[o[3]] >= 15) return `l${o[3]}`;
   if (long - short >= 15) return "lg";
   if (short - long >= 15) return "sg";
-  return TYPES.map((t) => [t.id, shapeFit(P, t.s)]).sort((a, b) => b[1] - a[1])[0][0];
+  return "mix";
 }
 /** a small square chart as SVG markup, like Home's Skill Shape: off the tee top left, approach top right, around the green
  * bottom left, putting bottom right; a percentile p sits p/100 of the way out. cls: "on" lights it */

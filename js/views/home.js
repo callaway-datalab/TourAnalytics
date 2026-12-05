@@ -1228,9 +1228,7 @@ export async function render(main, { previewClient } = {}) {
     const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${n} players. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n))]);
       b.addEventListener("click", () => open(t)); return b; };
     return el("section", { class: "pt-card", "aria-label": "Player types" }, [
-      el("p", { class: "pt-kick" }, `Player types · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "the tour"} · ${SY}`),
-      el("p", { class: "pt-sub" }, `How the tour splits · ${tot} players`),
-      el("div", { class: "pt-stk", "aria-hidden": "true" }, PT.TYPES.filter((t) => (by.get(t.id) || []).length).map((t) => el("i", { style: `width:${((100 * by.get(t.id).length) / tot).toFixed(2)}%;background:${t.c}`, title: t.n }))),
+      el("p", { class: "pt-kick" }, `Player types · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "the tour"} · ${SY} · ${tot} players`), /* (update 1136: no split bar) */
       el("div", { class: "pt-grid" }, PT.TYPES.map(tile)),
       el("p", { class: "pt-note" }, "By shape only: how each player's parts of the game compare with each other, not how good they are. Tap a type for its players.")]);
   } catch (e) { console.warn("player types", e); return null; } }
