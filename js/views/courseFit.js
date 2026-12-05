@@ -13,6 +13,7 @@ import * as PI from "../playerInsights.js";
 import { card, samp, sg2, cls } from "./insightPages.js";
 import { openStatsTab, lastName } from "../current.js";
 import { fitShotsBlock } from "./fitShotsView.js"; // (update 862)
+import { courseKey } from "../sg.js"; // (update 1139)
 
 export function render() { openStatsTab("fit"); }
 
@@ -78,7 +79,15 @@ export async function fitTab(box, key, name) {
   rows.sort((a, b) => b.vs - a.vs);
   // (update 1133) the schedule (this year and next, from the live feed): each tournament matched to its course's row
   const today = new Date().toISOString().slice(0, 10), SCH = code ? await PI.loadSchedule() : null;
-  const sched = (SCH?.tours?.[code] || []).filter((e) => e.start && e.name).map((e) => ({ name: e.name, start: String(e.start).slice(0, 10), end: String(e.end || e.start).slice(0, 10), row: rows.find((r) => PI.matchEventName(e.name, evList(r))) || null })).sort((a, b) => a.start.localeCompare(b.start));
+  /* (update 1139) by the course the schedule names for that year (tournaments move: The Genesis at Riviera, The Sentry at
+     Torrey Pines), not by the tournament's name: the same course name first, else the closest that contains the other (Torrey
+     Pines South, not North). The tournament's name only when the schedule names no course, or for a row the stats file never
+     named a course for; a named course with no row of its own: no edge on record, rather than another course's */
+  const rowFor = (e) => { const k = e.course ? courseKey(e.course) : "";
+    if (k) { const named = rows.filter((r) => !r.noCourse), hit = named.find((r) => r.key === k) || named.filter((r) => r.key.length >= 5 && k.length >= 5 && (r.key.includes(k) || k.includes(r.key))).sort((x, y) => Math.abs(x.key.length - k.length) - Math.abs(y.key.length - k.length))[0];
+      return hit || rows.find((r) => r.noCourse && PI.matchEventName(e.name, evList(r))) || null; }
+    return rows.find((r) => PI.matchEventName(e.name, evList(r))) || null; };
+  const sched = (SCH?.tours?.[code] || []).filter((e) => e.start && e.name).map((e) => ({ name: e.name, course: e.course || null, start: String(e.start).slice(0, 10), end: String(e.end || e.start).slice(0, 10), row: rowFor(e) })).sort((a, b) => a.start.localeCompare(b.start));
   const xx = (v) => `${v.toFixed(2)}×`, part = (c) => PI.CATN[c].toLowerCase();
   const why = (r) => { const most = [...r.parts].sort((a, b) => b.room - a.room)[0], least = [...r.parts].sort((a, b) => a.room - b.room)[0], big = [...r.parts].sort((a, b) => Math.abs(b.edge) - Math.abs(a.edge))[0];
     const edgeTxt = Math.abs(big.edge) < 0.01 ? `${Poss} game is worth about the same here as in a normal week.`
@@ -166,9 +175,9 @@ export async function fitTab(box, key, name) {
   const keep = () => sv({ yr: ST.yr, sort: ST.sort, n: ST.n, k: ST.k, lock: ST.lock });
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], md = (d) => `${MON[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
   const evId = (e) => `${e.start}|${e.name}`;
-  // the rows on show: a year: each course on that year's schedule once (its first date); all years: every course, dated by its next (else latest) week
+  // the rows on show: a year: each tournament on that year's schedule, at its course that year; all years: every course, dated by its next (else latest) week
   const shown = () => { if (ST.yr === "all") { return rows.map((r) => { const es = sched.filter((e) => e.row === r), nx = es.find((e) => e.end >= today) || es.at(-1); return { r, e: nx || null }; }); }
-    const seen = new Set(), out = []; for (const e of sched) { if (!e.start.startsWith(ST.yr) || !e.row || seen.has(e.row)) continue; seen.add(e.row); out.push({ r: e.row, e }); } return out; };
+    const out = []; for (const e of sched) { if (!e.start.startsWith(ST.yr) || !e.row) continue; out.push({ r: e.row, e }); } return out; }; /* (update 1139: every tournament that year, so a course hosting two shows twice) */
   const ordered = () => { const xs = shown(); return ST.sort === "date" ? xs.sort((a, b) => (a.e ? (ST.yr === "all" ? a.e.start.slice(5) : a.e.start) : "~").localeCompare(b.e ? (ST.yr === "all" ? b.e.start.slice(5) : b.e.start) : "~")) : xs.sort((a, b) => b.r.vs - a.r.vs); };
   // the weeks the builder can pick: the chosen year's tournaments not yet finished (all years: every one to come)
   const pool = () => sched.filter((e) => e.end >= today && (ST.yr === "all" || e.start.startsWith(ST.yr)));
@@ -204,29 +213,12 @@ export async function fitTab(box, key, name) {
     return el("div", { class: "cf-chart" }, [el("p", { class: "cf-ch-h" }, ST.yr === "all" ? "Edge vs the field, week by week (the weeks to come)" : `Edge vs the field, week by week, ${ST.yr}`), svg,
       el("p", { class: "muted small cf-ch-n" }, ST.plan?.picks?.length ? "Green: an edge · red: the field gains more · gold dot: in the schedule built below · a dash: no edge on record there. Tap a course in the table for why." : "Green: an edge · red: the field gains more there · a dash: no edge on record. Build a schedule below to mark its weeks.")]); };
   // chart 2: game edge (across) against history there (up), each course a dot coloured by its edge vs the field
-  const scatter = () => { const xs = shown().map((o) => o.r); if (xs.length < 4) return null;
-    const W = 360, H = 280, L = 34, Rr = 6, T = 10, B = 24, iw = W - L - Rr, ih = H - T - B;
-    const gx = Math.max(0.15, ...xs.map((r) => Math.abs(r.eff))) * 1.1, gy = Math.max(0.3, ...xs.map((r) => Math.abs(r.hist?.resid || 0))) * 1.1, vm = Math.max(0.1, ...xs.map((r) => Math.abs(r.vs)));
-    const X = (v) => L + ((v + gx) / (2 * gx)) * iw, Y = (v) => T + ((gy - v) / (2 * gy)) * ih, svg = sv0("svg", { viewBox: `0 0 ${W} ${H}`, class: "cf-sc", role: "img", "aria-label": "Game edge against history" });
-    svg.append(sv0("line", { x1: L, x2: W - Rr, y1: Y(0), y2: Y(0), class: "cf-wk-0" }), sv0("line", { x1: X(0), x2: X(0), y1: T, y2: H - B, class: "cf-wk-0" }),
-      sv0("text", { x: X(0), y: H - 8, class: "cf-wk-ax", "text-anchor": "middle" }, "game edge →"), sv0("text", { x: L, y: H - 8, class: "cf-wk-ax" }, `${sg2(-gx)}`), sv0("text", { x: W - Rr, y: H - 8, class: "cf-wk-ax", "text-anchor": "end" }, `${sg2(gx)}`),
-      sv0("text", { x: L - 4, y: T + 10, class: "cf-wk-ax", "text-anchor": "end" }, sg2(gy)), sv0("text", { x: L - 4, y: H - B, class: "cf-wk-ax", "text-anchor": "end" }, sg2(-gy)), sv0("text", { x: X(0) + 5, y: T + 10, class: "cf-wk-ax" }, "↑ history"));
-    const short = (r) => String(r.name).split(/\s+[-–]\s+|\s+/).slice(0, 2).join(" "), boxOf = (r) => { const cx = X(r.eff), cy = Y(r.hist ? r.hist.resid : 0), w = short(r).length * 6.2 + 4, right = cx > W * 0.7; return { x0: right ? cx - 8 - w : cx - 6, x1: right ? cx + 6 : cx + 8 + w, y0: cy - 8, y1: cy + 8 }; };
-    const lab = new Set(), boxes = []; for (const r of [...[...xs].sort((a, b) => b.vs - a.vs).slice(0, 3), ...[...xs].sort((a, b) => a.vs - b.vs).slice(0, 2)]) { const b = boxOf(r); if (boxes.every((q) => b.x1 < q.x0 || b.x0 > q.x1 || b.y1 < q.y0 || b.y0 > q.y1)) { lab.add(r); boxes.push(b); } } /* (no two labels on top of each other) */
-    const col = (v) => { const f = Math.max(-1, Math.min(1, v / vm)); return f >= 0 ? `color-mix(in srgb, var(--ip-up, #30d158) ${Math.round(35 + 65 * f)}%, #8a8a8a)` : `color-mix(in srgb, var(--ip-down, #ff453a) ${Math.round(35 + 65 * -f)}%, #8a8a8a)`; };
-    for (const r of [...xs].sort((a, b) => Math.abs(a.vs) - Math.abs(b.vs))) { const cx = X(r.eff), cy = Y(r.hist ? r.hist.resid : 0), g = sv0("g", {});
-      g.append(sv0("title", {}, `${r.name} · game edge ${sg2(r.eff)} · history ${r.hist ? `${sg2(r.hist.resid)} (${r.hist.n} rds)` : "none"} · vs the field ${sg2(r.vs)}`));
-      g.append(sv0("circle", { cx, cy, r: 5, class: `cf-sc-d${r.hist ? "" : " nh"}`, style: r.hist ? `fill:${col(r.vs)}` : `stroke:${col(r.vs)}` }));
-      if (lab.has(r)) g.append(sv0("text", { x: cx + (cx > W * 0.7 ? -8 : 8), y: cy + 4, class: "cf-sc-l", "text-anchor": cx > W * 0.7 ? "end" : "start" }, short(r)));
-      svg.append(g); }
-    return el("div", { class: "cf-chart" }, [el("p", { class: "cf-ch-h" }, "Where the edge comes from: game fit against history"), svg,
-      el("p", { class: "muted small cf-ch-n" }, "Right: the course rewards their game. Up: they’ve played it better than usual. Hollow: no history there. Colour: the edge vs the field (green an edge, red the field gains more). Labelled: the biggest edges and the toughest courses.")]); };
   // the table
   const tableEl = () => { const xs = ordered(), max = Math.max(0.01, ...xs.map((o) => Math.abs(o.r.vs)));
     return el("div", { class: "ip-tw" }, el("table", { class: "ip-t cf-t" }, [
       el("thead", {}, el("tr", {}, ["#", "Course", "Game edge", "History", "Edge vs field", ""].map((h, i) => el("th", { class: i >= 2 && i <= 4 ? "num" : null, title: ["", "", "What their game gains on the field here, against a normal week", "How they've actually played there against their usual those years (rounds there)", "Their overall edge (game and history) minus the expected field's: an edge only counts if it beats everyone else's", ""][i] || null }, h)))),
       el("tbody", {}, xs.flatMap(({ r, e }, i) => { const open = el("tr", { class: "cf-open", hidden: true }, el("td", { colspan: "6" }, null));
-        const tr = el("tr", { class: "cf-tr", tabindex: "0", role: "button", "aria-expanded": "false" }, [el("td", { class: "ip-rk" }, String(i + 1)), el("td", {}, [el("span", { class: "cf-caret", "aria-hidden": "true" }, "▸"), r.name, e ? el("small", { class: "cf-date" }, `${md(e.start)}${ST.yr === "all" ? `, ${e.start.slice(0, 4)}` : ""} · ${e.name}`) : null, evLine(r) && !e ? el("small", { class: "cf-evs" }, evLine(r)) : null, r.small ? el("span", { class: "cf-tag", title: "Small field: a rough guide" }, "small field") : null, r.sh ? el("span", { class: "cf-tag cf-sh", title: "Includes the shot data: misses and blow-up holes" }, "shot data") : null, (() => { const en = evList(r).map(entered).find(Boolean); return en ? el("span", { class: "cf-tag cf-in", title: `${name} is in the field${en.start ? ` (${en.start})` : ""}` }, "✓ entered") : null; })()]),
+        const tr = el("tr", { class: "cf-tr", tabindex: "0", role: "button", "aria-expanded": "false" }, [el("td", { class: "ip-rk" }, String(i + 1)), el("td", {}, [el("span", { class: "cf-caret", "aria-hidden": "true" }, "▸"), r.name, e ? el("small", { class: "cf-date" }, `${md(e.start)}${ST.yr === "all" ? `, ${e.start.slice(0, 4)}` : ""} · ${e.name}`) : null, evLine(r) && !e ? el("small", { class: "cf-evs" }, evLine(r)) : null, r.small ? el("span", { class: "cf-tag", title: "Small field: a rough guide" }, "small field") : null, r.sh ? el("span", { class: "cf-tag cf-sh", title: "Includes the shot data: misses and blow-up holes" }, "shot data") : null, (() => { const en = (e ? [e.name] : evList(r)).map(entered).find(Boolean); /* (update 1139: that week's tournament) */ return en ? el("span", { class: "cf-tag cf-in", title: `${name} is in the field${en.start ? ` (${en.start})` : ""}` }, "✓ entered") : null; })()]),
           el("td", { class: `num ${cls(r.eff)}` }, sg2(r.eff)),
           el("td", { class: `num ${r.hist ? cls(r.hist.resid) : "muted"}` }, r.hist ? [sg2(r.hist.resid), el("small", { class: "cf-rds" }, `${r.hist.n} rds`)] : "—"),
           el("td", { class: `num strong ${cls(r.vs)}` }, sg2(r.vs)),
@@ -254,12 +246,12 @@ export async function fitTab(box, key, name) {
       el("p", { class: "muted small" }, `The ${ST.yr === "all" ? "weeks to come" : `${ST.yr} weeks to come`} with the most edge vs the field, in total. Tap Auto on a week to make it a must-play, again to skip it. A week with no edge on record counts as even.`),
       el("div", { class: "cf-b-in" }, [num("Events", ST.n, 1, 60, (v) => { ST.n = v; }), num("Max weeks in a row", ST.k, 1, 52, (v) => { ST.k = v; }), go]), plan,
       es.length ? list : el("p", { class: "muted small" }, "No weeks left on this year's schedule: pick the next year above.")]); };
-  const draw = () => { const xs = ordered().map((o) => o.r), byV = [...xs].sort((a, b) => b.vs - a.vs), best = byV.slice(0, 3), worst = byV.slice(-3).reverse();
+  const draw = () => { const xs = [...new Set(ordered().map((o) => o.r))], byV = [...xs].sort((a, b) => b.vs - a.vs), best = byV.slice(0, 3), worst = byV.slice(-3).reverse();
     mount(wrap, [el("header", { class: "ip-head ip-head-slim" }, el("div", {}, [/* (update 1087: no kicker above the title) */ el("h2", { class: "ip-h" }, `Where ${self ? "you gain" : `${last} gains`} the most on the field`)])),
       controls(),
       el("div", { class: "ip-grid2" }, [fold(card("Biggest edges", "#30d158", el("ul", { class: "ip-bul" }, best.map((r) => el("li", {}, [el("b", {}, r.name), ` ${sg2(r.vs)} · ${reason(r)}`]))))),
         fold(card("Toughest courses", "#ff453a", el("ul", { class: "ip-bul" }, worst.map((r) => el("li", {}, [el("b", {}, r.name), ` ${sg2(r.vs)} · ${reason(r)}`])))))]),
-      weekChart(), tableEl(), scatter(), builder(),
+      weekChart(), tableEl(), /* (update 1139: no game fit vs history scatter) */ builder(),
       el("details", { class: "cf-more cf-how" }, [el("summary", {}, "How this works"), samp(`Edge: how much better (or worse) than the field ${self ? "you" : last} should do at each course, in strokes per round. Game edge: a course rewards the parts of the game where its field spreads out the most. Where everyone putts about the same (easy greens), a great putter gains little; where approach play separates players, a great iron player gains a lot. It’s ${Poss.toLowerCase() === "your" ? "your" : Poss} ${year} season in each part (${P.n} rounds) times how much more (or less) that part separates the field there than in a normal ${tour || "tour"} week. History: how ${self ? "you’ve" : `${last} has`} actually played there, against ${their} usual that same season (8 or more other rounds that year to compare with). Overall edge: the two together, history counting more the more rounds there are (half at ${KH}). Edge vs the field: the overall edge minus the average overall edge of the players expected there (the entry list once it’s posted, else whoever played there the last year it was held), worked out the same way for each of them; so a course that suits everyone gives no one an edge. The schedule builder picks the weeks with the most edge vs the field in total, one event a week. A guide, not a forecast.`)])]); };
   draw();
 }
