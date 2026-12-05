@@ -3106,3 +3106,8 @@ html[data-theme] .club-table.witb-mine :is(td, th):is(.c-rounds, .c-sg, .actions
 /* (update 1122) the aggressiveness bars: zero in the middle again (a centre line), positives right, negatives left */
 html[data-theme] .td-agg-db .z { display: block; }
 .cs-site .cs-db .z { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: color-mix(in srgb, var(--muted, #8e8e93) 70%, transparent); }
+/* (update 1123) filters and toggles in ALL CAPS, every page */
+html[data-theme] :is(.seg-btn, .ip-pill, .cmp-chip, .tr-rd, .hl-pill, .fp-sum, .filters-panel .ms-btn, .filters-panel select, .filters-panel .ms-row span) { text-transform: uppercase; letter-spacing: 0.04em; }
+@media (max-width: 640px) {
+  html[data-theme] .eq-kinds-wrap .eq-seg.eq-kinds .seg-btn { font-size: 0.64rem !important; letter-spacing: 0 !important; }
+}
