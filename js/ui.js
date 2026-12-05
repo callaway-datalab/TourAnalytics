@@ -5,6 +5,7 @@ import { portalName } from "./firebase-init.js";
 import { subscribe, signOut } from "./auth.js";
 import { openPalette, setPages } from "./palette.js"; // (update 816: search everything)
 import { currentPlayer, setCurrent, onCurrent, lastName } from "./current.js"; // (update 816: the current player)
+import { getTour, setTour, onTour, tourOptions, tourLabel, ALL_TOURS } from "./tourPick.js"; // (update 1124: the tour, in the top bar)
 
 /** Builds a DOM element without ever touching innerHTML, so nothing here can be an XSS vector.
  *  el('div', {class: 'x', onClick: fn}, ['text', childEl]) */
@@ -498,6 +499,23 @@ function paintChip(n, c) {
   const x = locked ? null : el("button", { type: "button", class: "cur-x", "aria-label": `Clear ${c.label}` }, "×"); x?.addEventListener("click", () => setCurrent(null));
   n.replaceChildren(...[a, x].filter(Boolean));
 }
+/* (update 1124) the tour, in the top bar beside the player: tap for the list (PGA, DPWT … All); every page follows */
+function tourChip() {
+  const btn = el("button", { type: "button", class: "tour-go", "aria-haspopup": "listbox", "aria-expanded": "false", title: "Tour" });
+  const n = el("span", { class: "tour-chip" }, btn);
+  const paint = () => { btn.textContent = tourLabel(getTour()); btn.setAttribute("aria-label", `Tour: ${tourLabel(getTour())}. Tap to change`); };
+  let off = null; const f = () => { if (!n.isConnected && n.dataset.on) { off?.(); return; } paint(); };
+  paint(); off = onTour(f, true); setTimeout(() => { if (n.isConnected) n.dataset.on = "1"; else off?.(); }, 3000); /* (a header that wasn't kept: let go) */
+  let menu = null; const shut = () => { menu?.remove(); menu = null; btn.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); };
+  const away = (e) => { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) shut(); };
+  btn.addEventListener("click", () => { if (menu) { shut(); return; }
+    const xs = [...tourOptions()].sort((a, b) => tourRank(a) - tourRank(b)), list = xs.length > 1 ? [...xs, ALL_TOURS] : xs, now = getTour();
+    menu = el("div", { class: "tour-menu", role: "listbox", "aria-label": "Tour" }, list.map((t) => { const o = el("button", { type: "button", role: "option", class: `tour-opt${t === now ? " on" : ""}`, "aria-selected": String(t === now) }, tourLabel(t));
+      o.addEventListener("click", () => { shut(); setTour(t); }); return o; }));
+    const r = btn.getBoundingClientRect(); menu.style.top = `${Math.round(r.bottom + 6)}px`; menu.style.left = `${Math.max(8, Math.round(r.left))}px`;
+    document.body.append(menu); btn.setAttribute("aria-expanded", "true"); addEventListener("pointerdown", away, true); });
+  return n;
+}
 function curChip() { const n = el("span", { class: "cur-chip" }); paintChip(n, currentPlayer()); return n; }
 onCurrent((c) => { for (const n of document.querySelectorAll(".cur-chip")) paintChip(n, c); });
 export function renderShell(root, { previewClient, currentRoute }) {
@@ -543,7 +561,7 @@ export function renderShell(root, { previewClient, currentRoute }) {
   const searchBtn = el("button", { type: "button", class: "hdr-icon search-btn", "aria-label": "Search (Ctrl+K)", title: "Search players, pages, courses (Ctrl+K)" }, [icon("search")]);
   searchBtn.addEventListener("click", () => openPalette());
   // (update 829) the top bar: the player picker, Cal and the ☰ menu (Chat & support and What's in the Bag moved: the menu, a Stats tab)
-  footItems.splice(0, footItems.length, curChip(), callieButton(), accountMenu(state)); // (update 873: no Site Directory: Cal finds things)
+  footItems.splice(0, footItems.length, tourChip(), curChip(), callieButton(), accountMenu(state)); /* (update 1124: the tour first) */ // (update 873: no Site Directory: Cal finds things)
   void searchBtn;
   const plan = secs.find((x) => x.id === "plan"), data = secs.find((x) => x.id === "data");
   const fol = secs.find((x) => x.id === "follow");

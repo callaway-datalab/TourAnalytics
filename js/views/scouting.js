@@ -6,7 +6,10 @@
 // A board of every player (sortable: year-end ranks each season and the change from the season before, seasons improving
 // in a row, the rolling rank now and a year ago), and one player's career: a chart of the rolling rank (and the OWGR) over
 // time with each season's year-end rank, the seasons in a table (strokes gained and rank in each part of the game).
-import { el, mount, byTour } from "../ui.js";
+import { el, mount, byTour, tourRank } from "../ui.js";
+import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
+/* (update 1124) the top bar's tour among this list (matched by kind: PGA, DPWT, Korn Ferry); All, or one not here: all */
+const tourFromBar = (list, nameOf = (x) => x) => { const g = TP.getTour(); if (g === TP.ALL_TOURS) return "all"; return list.find((x) => tourRank(nameOf(x)) === tourRank(g)) ?? "all"; };
 import * as PI from "../playerInsights.js";
 import { card, samp, sg2, ord } from "./insightPages.js";
 import { lastName } from "../current.js";
@@ -251,6 +254,7 @@ export async function scoutTab(box, key0, name0) {
     mount(wrap, [el("header", { class: "ip-head ip-head-slim" }, el("div", {}, [/* (update 1087: no kicker above the title) */ el("h2", { class: "ip-h" }, "Scouting"),
       el("p", { class: "muted" }, "How good is a player, is he getting better, and where is he likely to finish next season? Pick a player below for a plain-English report.")])),
       partPills(), boardBox, cmpBox, detail]); // (update 928: the table first; a player's report opens below it) (update 939: the comparison between)
+    { const offT = TP.onTour(() => { if (!wrap.isConnected) { offT(); return; } if (part === "board") drawBoard(); else if (part === "clutch") drawClutch(); }); } /* (update 1124) the top bar's tour */
     // (update 1008) the tabs: All Player Forecasts, Clutch, and the player picked (his report and his clutch record), with \u2715 to close him
     function partPills() { const selNm = sel ? (allRows().find((x) => x.k === sel)?.nm || name0 || "Player") : null;
       const tabs = [["board", "All Player Forecasts"], ["clutch", "Clutch"], ...(selNm ? [["player", selNm]] : [])];
@@ -264,6 +268,7 @@ export async function scoutTab(box, key0, name0) {
 
     // (update 903) the board, simply: path of year-end ranks, rank now, direction, next season's best guess, top-10 chance
     function drawBoard() {
+      tourF = tourFromBar(tours, TS); /* (update 1124) */
       // (update 910) every tour together: each player on his main tour; the forecasts all on the PGA Tour
       // (update 1005) the tour filter: by the tour he's ranked on (his main tour when he isn't ranked)
       const tourOfRow = (r) => R12().get(r.k)?.T ?? R12().why(r.k)?.T ?? r.T;
@@ -287,7 +292,7 @@ export async function scoutTab(box, key0, name0) {
         const clr = n ? (() => { const c = el("button", { type: "button", class: "link small" }, "Clear"); c.addEventListener("click", () => { cmpSet.clear(); cmpOpen = false; drawBoard(); drawCompare(); }); return c; })() : null;
         mount(cmpBar, [el("span", { class: "muted small" }, n ? `${[...cmpSet].map((k) => lastName(allRows().find((x) => x.k === k)?.nm || k)).join(", ")} ticked (up to 4)` : "Tick up to 4 players to compare them side by side and make a PDF report"), go, clr]); };
       drawBar();
-      const tourBar = el("div", { class: "ip-pills sc-tourf", role: "group", "aria-label": "Tour" }, [...tours.filter((T) => tourF === T || allRows().some((r) => r.nSeasons >= 1 && tourOfRow(r) === T)).map((T) => [T, TS(T)]).sort(byTour((x) => x[1])), ["all", "All"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${tourF === v ? " on" : ""}`, "aria-pressed": String(tourF === v) }, l); b.addEventListener("click", () => { if (tourF === v) return; tourF = v; shown = 25; drawBoard(); }); return b; }));
+      const tourBar = null && el("div", { class: "ip-pills sc-tourf", role: "group", "aria-label": "Tour" }, [...tours.filter((T) => tourF === T || allRows().some((r) => r.nSeasons >= 1 && tourOfRow(r) === T)).map((T) => [T, TS(T)]).sort(byTour((x) => x[1])), ["all", "All"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${tourF === v ? " on" : ""}`, "aria-pressed": String(tourF === v) }, l); b.addEventListener("click", () => { if (tourF === v) return; tourF = v; shown = 25; drawBoard(); }); return b; }));
       const boardTitle = `All Player Forecasts \u00b7 ${tourF === "all" ? "all tours" : TS(tourF)}`;
       const tick = (r0) => { const c = el("input", { type: "checkbox", class: "sc-tick", "aria-label": `Compare ${r0.nm}`, ...(cmpSet.has(r0.k) ? { checked: true } : {}) });
         c.addEventListener("click", (e) => { e.stopPropagation(); if (c.checked) { if (cmpSet.size >= 4) { c.checked = false; return; } cmpSet.add(r0.k); } else cmpSet.delete(r0.k); drawBar(); if (cmpOpen) drawCompare(); }); return c; };
@@ -593,6 +598,7 @@ export async function scoutTab(box, key0, name0) {
       // (update 1007) a redesign: fewer, wider columns; each player's tour (where he played most of these rounds) and a tour
       // filter; the weighting in plain words; what each type means
       const TN = { R: "PGA", H: "KFT" }, codes = [...new Set(C0.list.map((o) => o.code))].sort((x, y) => (x === "R" ? -1 : y === "R" ? 1 : 0));
+      clTour = tourFromBar(codes, (c) => TN[c] || c); /* (update 1124) */
       if (clTour !== "all" && !codes.includes(clTour)) clTour = "all";
       // (update 1008) filters: at least N times in contention, and a type
       const typeNames = [...new Set((C0.types || []).map((x) => x[1]))]; if (clType !== "all" && clType !== "none" && !typeNames.includes(clType)) clType = "all";
@@ -605,7 +611,7 @@ export async function scoutTab(box, key0, name0) {
       const pct = (w) => `${Math.round(w * 100)}%`, tone = (v) => ((v ?? 0) >= 0.005 ? "pos" : (v ?? 0) <= -0.005 ? "neg" : "");
       const SORTS = [["clutch", "Clutch (rises to it first)"], ["cont", "Most times in contention"], ["pct", "Most weekend holes in contention (%)"], ["wins", "Most wins"], ["lead", "Best with the 54-hole lead"], ["behind", "Most wins from behind"], ["blown", "Most leads let slip"], ["nm", "Name"]];
       const sortSel = el("select", { class: "ip-sel sc-sortsel", "aria-label": "Sort by" }, SORTS.map(([k, l]) => el("option", { value: k, ...(k === clSort ? { selected: true } : {}) }, `Sort: ${l}`))); sortSel.addEventListener("change", () => { clSort = sortSel.value; drawClutch(); });
-      const tourBar = el("div", { class: "ip-pills sc-tourf", role: "group", "aria-label": "Tour" }, [...codes.map((c) => [c, TN[c] || c]).sort(byTour((x) => x[1])), ["all", "All"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${clTour === v ? " on" : ""}`, "aria-pressed": String(clTour === v) }, l); b.addEventListener("click", () => { if (clTour === v) return; clTour = v; shown = 25; drawClutch(); }); return b; }));
+      const tourBar = null && el("div", { class: "ip-pills sc-tourf", role: "group", "aria-label": "Tour" }, [...codes.map((c) => [c, TN[c] || c]).sort(byTour((x) => x[1])), ["all", "All"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${clTour === v ? " on" : ""}`, "aria-pressed": String(clTour === v) }, l); b.addEventListener("click", () => { if (clTour === v) return; clTour = v; shown = 25; drawClutch(); }); return b; }));
       const ex = C0.list.find((o) => o.contH >= 10 && o.contH <= 24 && o.clutchRaw != null && o.clutchRaw > 1);
       const how = el("div", { class: "sc-cl-how small" }, [
         el("p", {}, [el("b", {}, "Clutch"), " = how much better (+) or worse (−) than his usual round he plays on weekend holes in contention, per 18 holes, counted less when he's played only a few holes there."]),

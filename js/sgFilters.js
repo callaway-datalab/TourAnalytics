@@ -176,6 +176,7 @@ export function filtersPanel(S, opt) {
 }
 // Tour: one at a time (never mixed). Pills here and the tour buttons on the hero card.
 export function tourPills(S) {
+  return null; /* (update 1124) the tour is picked in the top bar now */
   if (!S.tourCounts.length) return null;
   return el("nav", { class: "subnav sg-tours", role: "radiogroup", "aria-label": "Tour" }, withAll(S).map(([t]) => {
     const on = S.st.tour[0] === t;
@@ -200,6 +201,7 @@ export function statSelect(S) {
 /* (update 1103) the buttons in one fixed order, whichever tour is picked: PGA, DPWT, Korn Ferry, any others, All */
 const withAll = (S) => { const real = S.tourCounts.filter(([t]) => t && !/^practice$/i.test(String(t).trim())); const xs = [...S.tourCounts].sort((a, b) => tourRank(S.tourName(a[0])) - tourRank(S.tourName(b[0]))); return real.length > 1 && !S.opts?.entered ? [...xs, ["__all", 0]] : xs; };
 export function tourButtons(S, seg = false) { /* (update 1100) seg: the segmented style of Equipment's filters (the Rankings leaderboard) */
+  return null; /* (update 1124) the tour is picked in the top bar now */
   if (!S.tourCounts.length || (S.tourCounts.length === 1 && S.tourCounts[0][0] === "")) return null;
   return el("div", { class: seg ? "seg small eq-seg eq-tours hb-tours" : "tour-chips", role: "radiogroup", "aria-label": "Tour" }, withAll(S).map(([t, n]) => {
     const on = S.st.tour[0] === t;

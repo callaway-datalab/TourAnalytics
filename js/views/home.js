@@ -5,6 +5,7 @@
 // it, with a one-time pop-up on how Cal answers it (askExplain.js). Players see "my"; coaches and analysts their players;
 // the admin any player, and the tour.
 import { el, mount, calAllowed, holdToTalk, icon, byTour } from "../ui.js";
+import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
 import { bootLog } from "../perf.js"; // (update 1076: each step of Home in the Performance report)
 import { getState } from "../auth.js";
 import { setCurrent, currentPlayer, onCurrent, openStatsTab } from "../current.js"; // (update 817: a story's player becomes the header's player)
@@ -2143,17 +2144,19 @@ export async function render(main, { previewClient } = {}) {
     const srcR = [...src.map((p) => p.rounds), ...(ownP && selK.includes(ownP.key) && !src.some((p) => p.key === ownP.key) ? [ownP.rounds] : [])];
     for (const rs of srcR) for (const rd of rs) cnt.set(tourOf(rd), (cnt.get(tourOf(rd)) || 0) + 1);
     const tours = [...cnt].sort((a, b) => b[1] - a[1]).map(([t]) => t);
-    if (tourPick !== ALL && !tours.includes(tourPick)) { tourPick = tours[0] ?? null; tmemo.clear(); }
-    // (update 841) one player (yours, or picked in the header): the tour they've played the most, until a tour is tapped
-    { const k1 = selfKey || (picked.size === 1 ? [...picked][0] : null); if (k1 && !tourTouched && field.length) { const c1 = new Map(); for (const rd of (ownP?.key === k1 ? ownP.rounds : playerOf(k1)?.rounds) || []) c1.set(tourOf(rd), (c1.get(tourOf(rd)) || 0) + 1);
-      const t1 = [...c1].sort((a, b) => b[1] - a[1])[0]?.[0]; if (t1 != null && tours.includes(t1) && t1 !== tourPick) { tourPick = t1; tmemo.clear(); rankMemo = null; setTimeout(() => { refresh(); loadDetail().catch(() => {}); }, 0); } } }
+    /* (update 1124) the top bar's tour; one the players on Home haven't played: the one they've played most, and the top bar follows */
+    { const want = TP.getTour(), ok = (t) => tours.includes(t) || (t === ALL && tours.length > 1);
+      const t0 = ok(want) ? want : (() => { const k1 = selfKey || (picked.size === 1 ? [...picked][0] : null); if (k1 && field.length) { const c1 = new Map(); for (const rd of (ownP?.key === k1 ? ownP.rounds : playerOf(k1)?.rounds) || []) c1.set(tourOf(rd), (c1.get(tourOf(rd)) || 0) + 1); const t1 = [...c1].sort((a, b) => b[1] - a[1])[0]?.[0]; if (t1 != null && tours.includes(t1)) return t1; } return tours[0] ?? null; })();
+      if (t0 !== tourPick) { tourPick = t0; tmemo.clear(); rankMemo = null; setTimeout(() => { refresh(); loadDetail().catch(() => {}); }, 0); }
+      if (field.length) { TP.setTourOptions(tours); if (tourPick) TP.showing(tourPick); } }
+    /* (update 1124: the one-player tour pick is above, after the top bar's) */
     const showTours = tours.length > 1;
     mount(tourRow, showTours ? [...[...tours].sort(byTour(tourName)).map((t) => pill(tourPick === t, tourName(t), () => setTour(t), " seg-btn")), pill(tourPick === ALL, "All", () => setTour(ALL), " seg-btn")] : []);
-    tourRow.hidden = !showTours;
+    tourRow.hidden = true; /* (update 1124: the tour is in the top bar) */
     edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; nextLine.textContent = next ? `${next.name} · ${({ live: "on now", done: "round complete", over: "final", next: "coming up" })[next.phase] || (next.live ? "on now" : "coming up")}` : ""; nextLine.classList.toggle("on", next?.phase === "live"); nextLine.dataset.phase = next?.phase || ""; /* (update 1119: red in play, blue round complete, green over) */ /* (update 735: glows while it's live) */
     // (update 822) no players row: Home is every favorite, or just the player picked in the header (on their own tour)
     whoRow.hidden = true; mount(whoRow, []);
-    if (picked.size === 1) { const k = [...picked][0]; if (field.length && !playsTour(k)) { const c2 = new Map(); for (const rd of playerOf(k)?.rounds || []) c2.set(tourOf(rd), (c2.get(tourOf(rd)) || 0) + 1); const t = [...c2].sort((a, b) => b[1] - a[1])[0]?.[0]; if (t != null && t !== tourPick) { tourPick = t; tmemo.clear(); rankMemo = null; mount(tourRow, showTours ? [el("span", { class: "hl-pl" }, "Tour"), ...tours.map((t2) => pill(tourPick === t2, tourName(t2), () => setTour(t2))), pill(tourPick === ALL, "All", () => setTour(ALL))] : []); edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; } } }
+    if (picked.size === 1) { const k = [...picked][0]; if (field.length && !playsTour(k)) { const c2 = new Map(); for (const rd of playerOf(k)?.rounds || []) c2.set(tourOf(rd), (c2.get(tourOf(rd)) || 0) + 1); const t = [...c2].sort((a, b) => b[1] - a[1])[0]?.[0]; if (t != null && t !== tourPick) { tourPick = t; tmemo.clear(); rankMemo = null; TP.showing(t); /* (update 1124) */ mount(tourRow, showTours ? [el("span", { class: "hl-pl" }, "Tour"), ...tours.map((t2) => pill(tourPick === t2, tourName(t2), () => setTour(t2))), pill(tourPick === ALL, "All", () => setTour(ALL))] : []); edition.textContent = tourPick ? `${tourName(tourPick)} Edition` : ""; } } }
   }
   const playsTour = (k) => !tourPick || tourPick === ALL || !field.length || (ownP && k === ownP.key) || (playerOf(k)?.rounds || []).some((rd) => tourOf(rd) === tourPick);
   const shownKeys = () => (picked.size ? [...picked] : keys.filter(playsTour));
@@ -2243,6 +2246,7 @@ export async function render(main, { previewClient } = {}) {
     field = summaryPlayers(summary).filter((p) => p.rounds.length);
     for (const p of field) if (!labels.has(p.key) && p.name) labels.set(p.key, p.name);
     syncPicked(); drawTabs(); drawOvTop().catch((e) => console.warn(e));
+    { const offT = TP.onTour((t) => { if (!main.isConnected) { offT(); return; } setTour(t); }); } /* (update 1124) the top bar's tour */
     { const off = onCurrent(() => { if (!main.isConnected) { off(); return; } syncPicked(); drawTabs(); refresh(); drawOvTop().catch(() => {}); }); }
     if (ownKey) { try { const { loadSource } = await import("../reportGen.js"); const d = await loadSource("entered", ownKey, myName || "Me").catch(() => null), rs = (d?.me?.rounds || []).filter((r) => r.shots?.length);
       ownAll = (d?.me?.rounds || []).filter((r) => r.shots?.length || r.basic?.holes); if (ownAll.length && !labels.has(ownKey)) labels.set(ownKey, myName || "Me"); /* (update 863: even part of one round) */

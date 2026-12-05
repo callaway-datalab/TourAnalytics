@@ -3111,3 +3111,51 @@ html[data-theme] :is(.seg-btn, .ip-pill, .cmp-chip, .tr-rd, .hl-pill, .fp-sum, .
 @media (max-width: 640px) {
   html[data-theme] .eq-kinds-wrap .eq-seg.eq-kinds .seg-btn { font-size: 0.64rem !important; letter-spacing: 0 !important; }
 }
+/* (update 1124) the tour in the top bar, beside the player: the same slanted box, dark with a gold edge; its list drops below */
+.tour-chip { display: inline-flex; align-items: center; flex: none; }
+html[data-theme] .rail .tour-chip { margin-right: 6px; background: var(--bx-band); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); padding: 1.5px; min-height: 2.3rem; box-sizing: border-box; }
+html[data-theme] .rail .tour-chip .tour-go { display: inline-flex; align-items: center; align-self: stretch; border: 0; cursor: pointer; background: var(--bx-bg, #0b0b0c); color: var(--bx-band); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  padding: 6px 16px 6px 16px; font: 900 0.86rem var(--font-body) !important; letter-spacing: 0.08em; text-transform: uppercase; }
+html[data-theme] .rail .tour-chip .tour-go::after { content: ""; margin-left: 7px; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 5px solid currentColor; }
+html[data-theme] .rail .tour-chip:hover { filter: brightness(1.08); }
+.tour-menu { position: fixed; z-index: 1200; display: flex; flex-direction: column; min-width: 7.5rem; padding: 4px; background: var(--bx-bg, #111214); border: 1px solid var(--bx-band, #e3b866); border-radius: 3px; box-shadow: 0 12px 30px rgba(0,0,0,0.45); }
+.tour-menu .tour-opt { text-align: left; border: 0; background: none; color: var(--ink, #f5f5f7); padding: 9px 12px; font: 800 0.82rem var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
+.tour-menu .tour-opt:hover { background: color-mix(in srgb, var(--bx-band, #e3b866) 18%, transparent); }
+.tour-menu .tour-opt.on { background: var(--bx-band, #e3b866); color: var(--bx-ink, #111); }
+html[data-theme="light"] .tour-menu { background: #fff; } html[data-theme="light"] .tour-menu .tour-opt { color: #1d1d1f; }
+/* (update 1124) a phone: everything in the top bar a little smaller so the tour fits beside the player */
+@media (max-width: 640px) {
+  html[data-theme] .rail > .brand { font-size: 0.7rem !important; }
+  html[data-theme] .rail > .brand .brand-logo { height: 1.35rem; margin-right: 0.28rem; }
+  html[data-theme] .rail .tour-chip { min-height: 1.95rem; margin-right: 3px; }
+  html[data-theme] .rail .tour-chip .tour-go { padding: 4px 10px 4px 11px; font-size: 0.68rem !important; letter-spacing: 0.04em; }
+  html[data-theme] .rail .tour-chip .tour-go::after { margin-left: 4px; border-left-width: 3.5px; border-right-width: 3.5px; border-top-width: 4px; }
+  html[data-theme] .rail .cur-chip { min-height: 1.95rem; max-width: calc(100vw - 17.4rem); }
+  html[data-theme] .rail .cur-chip button.cur-go { font-size: 0.68rem !important; letter-spacing: 0.04em; padding: 5px 3px 5px 11px; }
+  html[data-theme] .rail .rail-foot .account-btn.hdr-icon, html[data-theme] .rail .rail-foot .account-btn.hdr-icon:hover { width: 2.1rem !important; min-width: 2.1rem !important; height: 2.1rem !important; }
+}
+@media (max-width: 640px) {
+  html[data-theme] .rail > .brand { font-size: 0.64rem !important; }
+  html[data-theme] .rail > .brand .brand-logo { height: 1.25rem; margin-right: 0.22rem; }
+  html[data-theme] .rail .rail-foot { column-gap: 2px !important; }
+  html[data-theme] .rail .tour-chip { margin-right: 0; }
+  html[data-theme] .rail .tour-chip .tour-go { padding: 4px 9px 4px 10px; }
+  html[data-theme] .rail .cur-chip { max-width: calc(100vw - 15.6rem); }
+}
+@media (max-width: 380px) {
+  html[data-theme] .rail > .brand { font-size: 0.56rem !important; letter-spacing: 0 !important; }
+  html[data-theme] .rail > .brand .brand-logo { height: 1.1rem; margin-right: 0.18rem; }
+  html[data-theme] .rail .tour-chip .tour-go { padding: 4px 7px 4px 9px; font-size: 0.62rem !important; }
+  html[data-theme] .rail .cur-chip button.cur-go { font-size: 0.62rem !important; padding-left: 10px; }
+  html[data-theme] .rail .cur-chip { max-width: calc(100vw - 13.4rem); }
+}
+@media (max-width: 640px) { html[data-theme] .rail > .brand { min-width: max-content !important; } }
+@media (max-width: 380px) { html[data-theme] .rail .cur-chip { max-width: calc(100vw - 14rem); } }
+@media (max-width: 380px) { html[data-theme] .rail .cur-chip .cur-go::after { display: none; } html[data-theme] .rail .cur-chip button.cur-go { padding-right: 5px; } }
+/* (update 1124) the tour and the player boxes nearly touching: their slants nest, a tiny gap between */
+html[data-theme] .rail .tour-chip { margin-right: calc(-0.5rem - 7px) !important; }
+@media (max-width: 640px) { html[data-theme] .rail .tour-chip { margin-right: -9px !important; } }
+html[data-theme] .rail .tour-chip, html[data-theme] .rail .tour-chip .tour-go { border-radius: 0 !important; }
+/* (update 1124) the tour box the same gold as the player's */
+html[data-theme] .rail .tour-chip { padding: 0; }
+html[data-theme] .rail .tour-chip .tour-go { background: var(--bx-band) !important; color: var(--bx-ink) !important; clip-path: none; }

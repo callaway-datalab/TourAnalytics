@@ -11,6 +11,7 @@
  */
 import { isSelfKey as isSelfKeyC } from "../playerInsights.js"; // (update 836)
 import { el, mount, icon, infoTip, byTour } from "../ui.js";
+import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
 import { bar0 } from "../miniCharts.js"; // (update 760: bars square at zero)
 import { getState } from "../auth.js";
 // (update 522) Future Outlook: only for the admin, analysts and employees (Callaway Access)
@@ -133,7 +134,7 @@ export async function render(main) {
   const rawOfKey = (k) => (k === player?.key ? data.rounds : others.get(`${k}|${source}`) || []);
   // (update 222) the Tour filter: only the rounds on the tours picked (none picked = every tour), everywhere on the page
   let tourSel = new Set(q.get("tour") ? [q.get("tour")] : []); // (update 729: a link can pick the tour, as Home does)
-  let tourTouched = !!q.get("tour"); // (update 841) until a tour chip is tapped, the tour with the most rounds for the players picked
+  let tourTouched = !!q.get("tour"); void tourTouched; // (update 841) until a tour chip is tapped, the tour with the most rounds for the players picked
   const tourCache = new Map();
   // (update 244) Leave out: tournaments (a year's playing of one), date ranges and round numbers, taken out of every
   // player's rounds everywhere on the page (every selection, leaderboard, table and report)
@@ -160,7 +161,11 @@ export async function render(main) {
     const withEvery = ps.some((p) => p.key === EVERY) || productsOnly;
     void withEvery; void oneMulti; // (update 546: shown whenever the selections cover more than one tour, between players too)
     // (update 841) not All tours by default: the tour the players picked have the most rounds on (again whenever the players change, until a chip is tapped)
-    if (!tourTouched && counts.size >= 2) { const top = [...counts].sort((a, b) => b[1] - a[1])[0][0]; if (!(tourSel.size === 1 && tourSel.has(top))) { tourSel = new Set([top]); allMemo = null; setTimeout(() => { if (data) opts = options(allRounds()); draw(); }, 0); } }
+    /* (update 1124) the top bar's tour (one the players haven't played: the one they've played most, and the top bar follows); no chips here */
+    if (counts.size >= 2) { const want = TP.getTour(), top = [...counts].sort((a, b) => b[1] - a[1])[0][0], t = want === TP.ALL_TOURS ? null : counts.has(want) ? want : top;
+      const next = t ? new Set([t]) : new Set(); if ([...next].join() !== [...tourSel].join()) { tourSel = next; allMemo = null; setTimeout(() => { if (data) opts = options(allRounds()); draw(); }, 0); }
+      TP.setTourOptions([...counts.keys()]); TP.showing(t || TP.ALL_TOURS); return null; }
+    if (false && !tourTouched && counts.size >= 2) { const top = [...counts].sort((a, b) => b[1] - a[1])[0][0]; if (!(tourSel.size === 1 && tourSel.has(top))) { tourSel = new Set([top]); allMemo = null; setTimeout(() => { if (data) opts = options(allRounds()); draw(); }, 0); } }
     if (counts.size < 2 && !tourSel.size) { if (tourSel.size) { tourSel = new Set(); allMemo = null; setTimeout(() => { if (data) opts = options(allRounds()); draw(); }, 0); } return null; }
     const pill = (on, label, n, click) => { const b = el("button", { type: "button", class: `cmp-chip small${on ? " on" : ""}`, "aria-pressed": String(on) }, [on ? el("span", { class: "cmp-chip-tick", "aria-hidden": "true" }, "\u2713") : null, label, n != null ? el("span", { class: "cmp-chip-n" }, `${n.toLocaleString()} rds`) : null]); b.addEventListener("click", click); return b; };
     const redo = () => { allMemo = null; if (data) opts = options(allRounds()); draw(); };
@@ -283,6 +288,7 @@ export async function render(main) {
     draw();
   }
   const root = el("div", { class: "cmp" });
+  { const offT = TP.onTour(() => { if (!root.isConnected) { offT(); return; } allMemo = null; if (data) opts = options(allRounds()); draw(); }); } /* (update 1124) */
   mount(main, root);
 
   /* ------------------------------ selections ------------------------------ */

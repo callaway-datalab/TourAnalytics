@@ -6,6 +6,7 @@
 // scorecard from it (par, score, strokes gained a hole), a hole's shots (each with its rank in the field), and the hole
 // itself with the trail, into the cup. A tournament whose course isn't in Strategy Maps: the stats file's numbers, and
 // a picker to link the course.
+import * as TP from "./tourPick.js"; // (update 1124: the top bar's tour)
 import { el, mount } from "./ui.js";
 import { fmtSG } from "./sg.js";
 import { currentPlayer } from "./current.js"; // (update 1048)
@@ -93,7 +94,10 @@ export function resultsView(S, rounds, field) {
   const st = S.st, me = S.me, rsAll = (rounds || []).filter((r) => r.event);
   const tourN = new Map(); { const ly = rsAll.map(yrOf).sort().at(-1); for (const r of rsAll) if (r.tour && yrOf(r) === ly) tourN.set(r.tour, (tourN.get(r.tour) || 0) + 1); }
   const toursAll = [...new Set(rsAll.map((r) => r.tour).filter(Boolean))].sort((a, b) => (tourN.get(b) || 0) - (tourN.get(a) || 0));
-  if (!st.resTour || !(st.resTour === "all" || toursAll.includes(st.resTour))) st.resTour = toursAll[0] || "all";
+  /* (update 1124) the top bar's tour; one they haven't played: their first, and the top bar follows */
+  { const g = TP.getTour(), was = st.resTour; st.resTour = g === TP.ALL_TOURS ? (toursAll.length > 1 ? "all" : toursAll[0] || "all") : toursAll.includes(g) ? g : toursAll[0] || "all";
+    if (was && was !== st.resTour && !st.resKeyKeep) { st.resOpen = false; st.resX = null; }
+    if (toursAll.length) { TP.setTourOptions(toursAll); TP.showing(st.resTour === "all" ? TP.ALL_TOURS : st.resTour); } }
   const rs0 = rsAll.filter((r) => st.resTour === "all" || r.tour === st.resTour);
   const evMap = new Map();
   for (const r of rs0) { const k = `${r.event}|${yrOf(r)}`; (evMap.get(k) || evMap.set(k, { key: k, event: r.event, year: yrOf(r), rs: [] }).get(k)).rs.push(r); }
@@ -108,7 +112,7 @@ export function resultsView(S, rounds, field) {
   const ySel = el("select", { class: "tr-sel", "aria-label": "Season" }, [...years.map((y) => el("option", { value: y }, y)), el("option", { value: "all" }, "All seasons")]);
   ySel.value = st.resYear;
   ySel.addEventListener("change", () => { st.resYear = ySel.value; st.resOpen = false; st.resX = null; S.draw(); });
-  const tSel = toursAll.length > 1 ? el("select", { class: "tr-sel", "aria-label": "Tour" }, [...toursAll.map((t) => el("option", { value: t }, t)), el("option", { value: "all" }, "All tours")]) : null;
+  const tSel = null && toursAll.length > 1 ? el("select", { class: "tr-sel", "aria-label": "Tour" }, [...toursAll.map((t) => el("option", { value: t }, t)), el("option", { value: "all" }, "All tours")]) : null;
   if (tSel) { tSel.value = st.resTour; tSel.addEventListener("change", () => { st.resTour = tSel.value; st.resOpen = false; st.resKey = null; st.resX = null; S.draw(); }); }
   const inYr = evs.filter((e) => st.resYear === "all" || e.year === st.resYear), who = me?.label || "", whoL = String(who).replace(/\s*\([^)]*\)\s*$/, "").trim().split(/\s+/).slice(-1)[0] || "His";
   const sumBox = el("div", { class: "tr-sum" }, el("p", { class: "muted small" }, "Loading the season…"));

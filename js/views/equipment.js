@@ -9,6 +9,7 @@
 import { el, mount, byTour } from "../ui.js";
 import { gearInfo, statDef, fmtStat } from "../sg.js";
 import { currentPlayer, onCurrent } from "../current.js";
+import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
 import { bootLog } from "../perf.js"; /* (update 1114) the steps after the shot detail is read, for the Performance readout (a phone reloaded there) */
 
 const KINDS = [["Driver", "Driver"], ["Fairway Wood", "Fairway"], ["Hybrid", "Hybrid"], ["Non-Driver", "Non-Driver"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putter"], ["Ball", "Ball"]];
@@ -100,7 +101,7 @@ export function equipTab(box, me = null) {
     const kinds = Array.isArray(seen) ? KINDS.filter(([k]) => seen.includes(k)) : [];
     if (D?.kinds && !D.kinds.has(ST.kind)) ST.kind = kinds[0]?.[0] || "Driver";
     /* (update 1100) the tours: at the top, the same segmented style as the other filters */
-    const tourPills = D?.tours?.length > 1 ? seg([...[...D.tours].sort(byTour()).map((t) => [t, t]), ...(phone() ? [] : [["all", "All"]])], D.tour ?? "all", (v) => { ST.tour = v; save(); load(); }, "Tour", "eq-tours") : null;
+    const tourPills = null && D?.tours?.length > 1 ? seg([...[...D.tours].sort(byTour()).map((t) => [t, t]), ...(phone() ? [] : [["all", "All"]])], D.tour ?? "all", (v) => { ST.tour = v; save(); load(); }, "Tour", "eq-tours") : null;
     mount(head, [
       el("div", { class: "eq-top" }, [el("p", { class: "fx-eyebrow" }, "Equipment"), el("h2", { class: "eq-title" }, PAGES.find(([k]) => k === ST.page)[1])]),
       tourPills,
@@ -109,7 +110,10 @@ export function equipTab(box, me = null) {
       fbox]);
   };
   const fbox = el("div", { class: "eq-filters eq-topf" });
-  const load = async () => { mount(body, el("p", { class: "muted ta-loading" }, "Reading every player’s equipment…")); D = await loadData(ST.tour); if (!root.isConnected) return; drawHead(); draw(); };
+  /* (update 1124) the top bar's tour (All is "all" here; a phone reads one tour at a time, so the first); the tour read goes back to the top bar */
+  const load = async () => { mount(body, el("p", { class: "muted ta-loading" }, "Reading every player’s equipment…")); const g = TP.getTour(); ST.tour = g === TP.ALL_TOURS ? "all" : g; D = await loadData(ST.tour); if (!root.isConnected) return;
+    if (D?.tours?.length) TP.setTourOptions(D.tours); if (D?.tour) TP.showing(D.tour === "all" ? TP.ALL_TOURS : D.tour); drawHead(); draw(); };
+  { const offT = TP.onTour(() => { if (!root.isConnected) { offT(); return; } load(); }); }
   const draw = () => { fm = null; if (!D) return; if (!D.why) drawFilters(); if (D.why) { mount(body, el("div", { class: "panel eq-panel" }, el("p", { class: "muted" }, D.why))); return; }
     try { bootLog(`equipment: drawing ${ST.page}`); mount(body, ST.page === "changes" ? changesPage() : ST.page === "entry" ? entryPage() : [playerPanel(), countPage()]); bootLog(`equipment: drawn (${body.getElementsByTagName("*").length} elements)`); /* (1054) the player's products on Product Count only */ } catch (e) { console.error(e); mount(body, el("p", { class: "muted" }, `This couldn’t be drawn (${e?.message || e}).`)); } };
   const meP = () => (me ? D?.players?.get(me.key) || D?.byName?.get(nk(me.label || String(me.key || "").replace(/^c_/, ""))) || null : null);

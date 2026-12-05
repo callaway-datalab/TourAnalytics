@@ -8,6 +8,7 @@ import { careerBlocks, statBlocksCmp, getState, drillFor, drillLine, practiceOpe
 import * as sgFilters from "./sgFilters.js";
 import * as sgHero from "./sgHero.js";
 import { currentPlayer, onCurrent } from "./current.js"; // (update 931)
+import { getTour, onTour, showing as tourShowing, setTourOptions } from "./tourPick.js"; // (update 1124: the top bar's tour)
 import * as sgSummary from "./sgSummary.js";
 import * as sgFullTable from "./sgFullTable.js";
 import * as sgDetail from "./sgDetail.js";
@@ -232,6 +233,7 @@ export function sgDashboard(container, opts) {
     { const onTheme = () => { if (!container.isConnected) { removeEventListener("ta-theme", onTheme); return; } draw(); }; addEventListener("ta-theme", onTheme); } /* (update 1100) charts redrawn in the new theme's colours */
     const onView = (e) => { if (!container.isConnected) { removeEventListener("ta-stats-view", onView); return; } st.view2 = e.detail.view; if (e.detail.sub) st.pgSub = e.detail.sub; draw(); window.scrollTo({ top: 0 }); };
     addEventListener("ta-stats-view", onView); }
+  { const off = onTour(() => { if (!container.isConnected) { off(); return; } draw(); }); } /* (update 1124) the top bar's tour: redraw on it */
   // Year, tournament, round, lie and distance each hold a list (pick several); empty means all.
   const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
   if (!SPANS.some(([v]) => v === String(st.span ?? 0))) st.span = 0; // (an old "last N rounds" pick)
@@ -380,12 +382,16 @@ export function sgDashboard(container, opts) {
     tourCounts = [...tourCount].sort((a, b) => (inYrs.get(b[0]) || 0) - (inYrs.get(a[0]) || 0) || b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))); // for the tour buttons
     if (tourList.length > 1 || (tourList.length === 1 && tourList[0] !== "")) {
       const who = me?.key ?? "__field";
-      if (st.tourFor !== who || (!tourList.includes(st.tour?.[0]) && !(st.tour?.[0] === ALL_TOURS && tourList.length > 1))) {
+      /* (update 1124) the top bar's tour; one this data hasn't got (a player with no rounds on it): the one they've played most, and the top bar follows */
+      const want = opts.entered ? null : getTour();
+      if (want && (tourList.includes(want) || (want === ALL_TOURS && tourList.length > 1))) { st.tourFor = who; st.tour = [want]; }
+      else if (st.tourFor !== who || (!tourList.includes(st.tour?.[0]) && !(st.tour?.[0] === ALL_TOURS && tourList.length > 1))) {
         st.tourFor = who;
         const byRounds = [...tourCount].sort((a, b) => b[1] - a[1]).map(([t]) => t);
         const pga = !me && tourList.find((t) => /^pga(\s*tour)?$/i.test(String(t).trim()));
         st.tour = [pga || byRounds[0]];
       } else st.tour = [st.tour[0]];
+      if (!opts.entered && !opts.practice) { setTourOptions(tourList); if (st.tour[0]) tourShowing(st.tour[0]); }
     } else st.tour = [];
     // (update 1000) the year to start on: the latest year of the tour on screen (not of every tour: the DP World Tour's
     // 2027 events had the PGA TOUR open on 2027, where it has no rounds yet). While the year is still the one picked for
