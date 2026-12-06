@@ -4033,3 +4033,50 @@ html[data-theme] main .pm-bw-t tr.bot td:first-child { box-shadow: inset 3px 0 0
 html[data-theme] main .pm-bw-t td { border-bottom: 0 !important; }
 html[data-theme] main .pm-bw-t tbody tr { border-bottom: 1px solid var(--bx-rule); }
 html[data-theme] main .pm-bw-t tbody tr.pm-bw-gap { border-bottom: 0; }
+
+/* (update 1168) Practice & Goals in the new look: From the data | Make your own | Goals; flat cards with the gold top line */
+html[data-theme] .pp-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--bx-card); border: 1px solid var(--bx-rule2); border-radius: 12px; }
+html[data-theme] .pp-tab { min-height: 42px; padding: 0 6px; border: 0; border-radius: 9px; background: transparent; color: var(--pm-soft); font: 700 13px var(--font-body); cursor: pointer; }
+html[data-theme] .pp-tab.on { background: var(--bx-band); color: #0b0b0c; }
+html[data-theme] .pp .st-pg-top { padding-bottom: 0 !important; margin-bottom: 0 !important; }
+html[data-theme] .pp-src { margin: 14px 0 12px; }
+html[data-theme] .pp-l { margin: 0 0 6px; font: 700 11px var(--font-body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--pm-mute); }
+html[data-theme] .pp .ip { padding-left: 0; padding-right: 0; }
+/* headings and kickers */
+html[data-theme] main .pp .ip-h, html[data-theme] main .pp .ps-head h1, html[data-theme] main .pp .gx-head h2 { font-size: 22px !important; font-weight: 900 !important; text-transform: none !important; letter-spacing: -0.01em !important; line-height: 1.15; }
+html[data-theme] main .pp .ip-h::after, html[data-theme] main .pp .ps-head h1::after { display: none !important; }
+html[data-theme] .pp .ip-kick, html[data-theme] .pp .gx-eyebrow { color: var(--bx-gold) !important; font-size: 11px !important; letter-spacing: 0.12em !important; }
+/* cards */
+html[data-theme] .pp .ip-card, html[data-theme] .pp .ip-sess, html[data-theme] .pp .gx-ch, html[data-theme] .pp .ps-card, html[data-theme] .pp .ps-scard { background: var(--bx-card) !important; border: 0 !important; border-top: 4px solid var(--bx-band) !important; border-radius: 0 !important; box-shadow: none !important; }
+html[data-theme] .pp .ip-sess .ip-kick { color: var(--bx-gold) !important; }
+html[data-theme] .pp .rp-tick { accent-color: var(--bx-band); }
+html[data-theme] .pp .ip-why { color: var(--pm-soft); }
+/* tiles */
+html[data-theme] .pp .ps-tile, html[data-theme] .pp .gx-ov-stat { background: var(--bx-card) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+/* buttons: one gold pill */
+html[data-theme] .pp .ip-btn, html[data-theme] .pp .btn.ps-big, html[data-theme] .pp .gx-add-foot { min-height: 46px; border: 0 !important; border-radius: 999px !important; background: var(--bx-band) !important; color: #0b0b0c !important; font: 800 15px var(--font-body) !important; text-transform: none !important; letter-spacing: 0 !important; }
+html[data-theme] .pp .ip-btn { padding: 0 20px; }
+html[data-theme] .pp .gx-add-foot { width: 100%; }
+/* segmented controls as chips */
+html[data-theme] .pp .ps-seg, html[data-theme] .pp .gx-seg { display: flex; flex-wrap: wrap; gap: 6px; background: none !important; border: 0 !important; padding: 0 !important; border-radius: 0 !important; }
+html[data-theme] .pp .ps-seg > button, html[data-theme] .pp .gx-seg > button { min-height: 34px; padding: 0 14px; border-radius: 999px !important; border: 1px solid var(--bx-rule2) !important; background: transparent !important; color: var(--pm-soft) !important; font: 700 12.5px var(--font-body) !important; box-shadow: none !important; }
+html[data-theme] .pp .ps-seg > button.on, html[data-theme] .pp .gx-seg > button.on { background: var(--bx-band) !important; border-color: var(--bx-band) !important; color: #0b0b0c !important; }
+html[data-theme] .pp .ip-sel { border-radius: 999px; border: 1px solid var(--bx-rule2) !important; background: var(--bx-card) !important; padding: 0 14px; min-height: 42px; font-size: 14px; }
+/* the data tab already is the planner: no link to it from Make your own */
+html[data-theme] .pp .ps-week-link { display: none; }
+html[data-theme] .pp .gx-ch-badge { background: var(--bx-rule2); }
+html[data-theme] .pp .st-pg-body { margin-top: 14px; }
+html[data-theme] .pp .ip-sess .rp-day { display: flex !important; align-items: center; gap: 8px; width: auto !important; min-width: 0 !important; margin: 0 0 6px; padding: 0 !important; white-space: nowrap; font: 700 11px var(--font-body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--bx-gold) !important; background: none !important; }
+html[data-theme] .pp .ip-sess .rp-tick { width: 20px; height: 20px; margin: 0; flex: none; }
+html[data-theme] .pp .ip-sess.off { opacity: 0.55; }
+html[data-theme] .pp .gx-ring circle[stroke="#64d2ff"], html[data-theme] .pp .gx-ring circle[stroke="#d4b483"] { stroke: var(--bx-band); }
+html[data-theme] main .pp .gx-section-head h2 { font-size: 20px !important; font-weight: 900 !important; text-transform: none !important; letter-spacing: -0.01em !important; }
+/* (update 1168) the main card: the chart in the old chart's footprint; tighter gaps */
+html[data-theme] .pm-rollwrap { margin-top: 12px; }
+html[data-theme] .pm-roll-head { margin-bottom: 2px; }
+html[data-theme] .pm-roll { min-height: 160px; }
+html[data-theme] .pm-roll-info { min-height: 0; margin: 4px 0 0; }
+html[data-theme] .pm-roll-info:empty { display: none; }
+html[data-theme] .pm-band-t { font-weight: 700; fill: var(--pm-soft); }
+html[data-theme] .pm-hero-foot { margin-top: 12px !important; }
+@media (min-width: 641px) { html[data-theme] .pm-hero-chips { flex-wrap: wrap; } html[data-theme] .pm-hero-chips .hero-chip { flex: 0 0 auto; padding: 0 14px; } }

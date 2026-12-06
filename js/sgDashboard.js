@@ -32,7 +32,7 @@ function statsTab(kind, me, st, opts) {
   if (tabMemo.size > 6) tabMemo.delete(tabMemo.keys().next().value); tabMemo.set(k, box);
   // (update 962) a tab that fails isn't kept (it stayed broken for the rest of the visit): it says why, with Try again, and
   // the reason goes in the Performance log
-  const run = () => import("./statsTabs.js").then((m) => m.fill(box, kind, me, { sub, st, previewClient: opts.previewClient || null, redraw: () => { tabMemo.delete(k); opts.redraw?.(); } })).catch((e) => {
+  const run = () => import("./statsTabs.js").then((m) => m.fill(box, kind, me, { sub, st, S: opts.S || null, f: opts.f || null, previewClient: opts.previewClient || null, redraw: () => { tabMemo.delete(k); opts.redraw?.(); } })).catch((e) => {
     console.error(e); tabMemo.delete(k);
     const why = String(e?.message || e || "unknown").slice(0, 160);
     import("./perf.js").then((p) => p.bootLog(`tab ${kind} failed: ${why}`)).catch(() => {});
@@ -513,7 +513,7 @@ export function sgDashboard(container, opts) {
         // (update 756) Tournament Results: every tournament on this tour (any year), each against that week's field
         if (!resultsOn && !histOn) sgResults.freeWeek?.(); /* (update 1047: a tournament week's shots let go once you leave Results) */
         if (histOn) return sgSummary.historyBlocks(S, slicedField); // (update 930)
-        if (tabOn) return [statsTab(tabOn, me, st, opts)]; // (update 817)
+        if (tabOn) return [statsTab(tabOn, me, st, { ...opts, S, f })]; // (update 817)
         if (resultsOn) return sgResults.resultsView(S, nz(me.rounds), field.map((p) => ({ key: p.key, rounds: p.rounds }))); // (update 936: every tour; the page has its own tour picker)
         if (focusOn) { const fv = [].concat(sgFocus.focusView(S, focusMine, focusField, f, nz(applyFilters(me.rounds, { tour: f.tour })))), sb = sgSummary.steadyBox(S, slicedField);
           // (update 767) Ability vs Consistency up beside the radar (one above the other on a phone)
@@ -527,7 +527,7 @@ export function sgDashboard(container, opts) {
         /* (update 1160) a player: the new look: categories, Key Stats (the full table behind a button), Getting better or worse, Gap to a rank */
         S.noTiles = !!me;
         container.classList.toggle("pm-on", !!me); /* (update 1163) the new main card's pills open the Filters sheet; the old Filters bar is hidden */
-        if (me) return sgPremium.legacy([sgPremium.heroPremium(S, heroBox(mine, slicedField, f), mine, slicedField, opt), sgPremium.catBlock(S, f), sgPremium.keyStats(S, f), sgPremium.trendsBlock(S, f), /* (update 1163: no Gap to #N) */ sgPremium.whatIfBlock(S, f), sgPremium.recentBestBlock(S, f), sgPremium.dropBlock(S, f), /* (update 1161) */ /* (update 1167) the four lower sections in the new look; a category's own charts after them */ sgPremium.eliteBlock(S, mine, slicedField), sgPremium.productBlock(S, mine), sgPremium.steadyBlock(S, slicedField), sgPremium.bestWorstBlock(S, mine), ...blocks.slice(1).filter((n) => n?.classList?.contains("sg-grid"))], 7);
+        if (me) return sgPremium.legacy([sgPremium.heroPremium(S, heroBox(mine, slicedField, f), mine, slicedField, opt), sgPremium.catBlock(S, f), sgPremium.keyStats(S, f), sgPremium.trendsBlock(S, f), /* (update 1163: no Gap to #N) */ sgPremium.whatIfBlock(S, f), /* (update 1168: Recent vs best is on Practice now) */ sgPremium.dropBlock(S, f), /* (update 1161) */ /* (update 1167) the four lower sections in the new look; a category's own charts after them */ sgPremium.eliteBlock(S, mine, slicedField), sgPremium.productBlock(S, mine), sgPremium.steadyBlock(S, slicedField), sgPremium.bestWorstBlock(S, mine), ...blocks.slice(1).filter((n) => n?.classList?.contains("sg-grid"))], 7);
         return [heroBox(mine, slicedField, f), me ? summaryBox(mine, slicedField) : null, blocks[0] || null, careerBox("trajectory", f), ...blocks.slice(1), me ? sgSummary.steadyBox(S, slicedField) : null, ...(!me ? tourBlocks(slicedField) : []), me && !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null]; // (update 762: Best & worst tournaments at the bottom) // (update 760: Ability vs Consistency for the player too)
       })()),
       // (update 219) "Where they play their best" is on the Compare page now

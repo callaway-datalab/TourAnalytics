@@ -4,7 +4,7 @@
 import { el, mount } from "./ui.js";
 
 const flash = () => {};
-export async function fill(box, kind, me, { st }) {
+export async function fill(box, kind, me, { st, S = null, f = null }) {
   if (kind === "equip") { if (!window.__taEquip) { mount(box, el("div", { class: "ip ip-embed" }, el("p", { class: "muted" }, "Equipment isn't open for your account. Ask Callaway to turn it on."))); return; } const m = await import("./views/equipment.js"); return m.equipTab(box, me || null); } // (update 1049)
   if (kind === "scout" && !me) { if (!window.__taScout) return; const m = await import("./views/scouting.js"); return m.scoutTab(box, null, ""); } // (update 928: no player picked)
   const pv = window.__previewClient || null, name = me.label || me.key.replace(/^c_/, "");
@@ -27,15 +27,26 @@ export async function fill(box, kind, me, { st }) {
   }
   // (update 827) Compare, on the Stats page (it opens on the header's player, as on its own page)
   if (kind === "compare") { const inner = el("div", { class: "st-cmp" }); mount(box, inner); try { await (await import("./views/comparisons.js")).render(inner, { previewClient: pv, flash, routeId: "comparisons" }); } catch (e) { console.error(e); mount(inner, el("p", { class: "muted center" }, "Couldn’t open Compare just now.")); } return; }
-  // Practice & Goals: three parts, one at a time (the plan for the week first)
-  const PARTS = [["week", "Recommended Practice"], ["practice", "Custom Practice"], ["goals", "Goals"]];
+  /* (update 1168) Practice & Goals: From the data (three sources of recommendations), Make your own, Goals */
+  const PARTS = [["week", "From the data"], ["practice", "Make your own"], ["goals", "Goals"]];
+  const SRC = [["season", "Season & lately"], ["recent", "Recent vs best"], ["worst", "Worst rounds"]];
   const body = el("div", { class: "st-pg-body" });
-  const pills = el("div", { class: "ip-pills st-pg-pills", role: "group", "aria-label": "Practice & Goals" });
+  const pills = el("div", { class: "pp-tabs", role: "group", "aria-label": "Practice & Goals" });
+  const chipRow = (label, items, cur, pick) => el("div", { class: "pm-chips", role: "group", "aria-label": label }, items.map(([v, l]) => { const b = el("button", { type: "button", class: `pm-chip${v === cur ? " on" : ""}`, "aria-pressed": String(v === cur) }, l); b.addEventListener("click", () => { if (v !== cur) pick(v); }); return b; }));
+  const fromData = async (inner) => { const src = SRC.some(([v]) => v === st.pgSrc) ? st.pgSrc : "season", out = el("div", { class: "pp-src-body" });
+    const head = el("div", { class: "pp-src" }, [el("p", { class: "pp-l" }, "Recommendations from"), chipRow("Recommendations from", SRC, src, (v) => { st.pgSrc = v; fromData(inner); })]);
+    mount(inner, [head, out]);
+    if (src === "season") { await (await import("./views/practiceWeek.js")).render(out, { previewClient: pv, key: me.key, label: name }); return; }
+    const P = await import("./sgPremium.js"), ok = S && f && S.me && S.me.key === me.key;
+    const paint = () => { if (!ok) { mount(out, el("p", { class: "pm-foot" }, "Open Player Stats for this player once, then come back: these use the season's numbers from there.")); return; }
+      const S2 = Object.create(S, { draw: { value: paint } }), blk = src === "recent" ? P.recentBestBlock(S2, f) : P.dropBlock(S2, f, "practice");
+      mount(out, blk || el("p", { class: "pm-foot" }, src === "recent" ? "Not enough rounds this season to compare recent rounds with their best." : "Not enough rounds this season (8 or more) to find the worst ones.")); };
+    paint(); };
   const show = async (sub) => { st.pgSub = sub;
-    mount(pills, PARTS.map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${v === sub ? " on" : ""}`, "aria-pressed": String(v === sub) }, l); b.addEventListener("click", () => { if (v !== sub) show(v); }); return b; }));
+    mount(pills, PARTS.map(([v, l]) => { const b = el("button", { type: "button", class: `pp-tab${v === sub ? " on" : ""}`, "aria-pressed": String(v === sub) }, l); b.addEventListener("click", () => { if (v !== sub) show(v); }); return b; }));
     const inner = el("div", {}); mount(body, inner);
     try {
-      if (sub === "week") await (await import("./views/practiceWeek.js")).render(inner, { previewClient: pv, key: me.key, label: name });
+      if (sub === "week") await fromData(inner);
       else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: pv, flash, player: { key: me.key, label: name } });
       else { /* (update 1100) pills: the header player's goals | My Goals; no picker, no header block */
         const st0 = window.__authState || {}, G = await import("./views/goals.js"), D = await import("./views/dataEntry.js");
@@ -51,6 +62,6 @@ export async function fill(box, kind, me, { st }) {
       const again = el("button", { type: "button", class: "btn small" }, "Try again"); again.addEventListener("click", () => (/dynamically imported module|module script failed|Load failed|Failed to fetch|NetworkError/i.test(why) ? location.reload() : show(sub)));
       mount(inner, el("div", { class: "center" }, [el("p", { class: "muted" }, "Couldn\u2019t open this just now."), again, el("p", { class: "muted small" }, `(${why})`)])); }
   };
-  mount(box, [el("div", { class: "ip ip-embed st-pg-top" }, pills), body]);
+  mount(box, el("div", { class: "pp" }, [el("div", { class: "ip ip-embed st-pg-top" }, pills), body]));
   await show(PARTS.some(([v]) => v === st.pgSub) ? st.pgSub : "week");
 }

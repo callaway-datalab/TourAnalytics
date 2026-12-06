@@ -301,7 +301,8 @@ export function recentBestBlock(S, f) {
 }
 
 // ---- Drop the worst rounds: how many of their worst rounds would have to go to average what #1 / 5 / 10 / 25 / 50 / 100 do ----
-export function dropBlock(S, f) {
+/* (update 1168) mode "stats": the chart and the table (Player Stats); "practice": the drills from those rounds (Practice) */
+export function dropBlock(S, f, mode = "stats") {
   if (!S.me || !S.showRanks) return null;
   const { mine, field } = cats(S, f);
   const tr = S.rankAmong(field, S.me.key);
@@ -331,11 +332,16 @@ export function dropBlock(S, f) {
     ...rows.map((x) => { const on = sel && x.t === sel.t, r = el("button", { type: "button", class: `pm-dt-r${on ? " on" : ""}`, "aria-pressed": String(!!on), disabled: x.k == null }, [el("span", { class: "num" }, `#${x.t}`), el("span", { class: "num" }, sgN(x.T)), el("span", { class: "num" }, x.k == null ? "Over half" : x.k === 0 ? "None" : `${x.k} (${Math.round((x.k / n) * 100)}%)`), el("span", { class: "num" }, x.avg == null ? "—" : sgN(x.avg))]);
       r.addEventListener("click", () => { st.dropT = x.t; S.draw(); }); return r; })]);
   const take = sel ? (sel.k === 0 ? `Already averaging what #${sel.t} does.` : `Drop the worst ${sel.k} of ${n} rounds (${Math.round((sel.k / n) * 100)}%) and they’d average ${sgN(sel.avg)}, enough for about #${sel.t}.`) : `Even dropping half the rounds wouldn’t reach #${targets.at(-1)}.`;
+  if (mode === "practice") { const opts = rows.filter((x) => x.k != null && x.k > 0);
+    if (!sel || !sel.k) return el("section", { class: "pm-block pm-drop" }, [head("WORST ROUNDS", "Practice from the rounds that cost them"), el("p", { class: "pm-line" }, `No rounds to drop: ${S.me.label || "they"} already average${sel ? ` what #${sel.t} does` : " enough"}.`)]);
+    return el("section", { class: "pm-block pm-drop" }, [head("WORST ROUNDS", "Practice from the rounds that cost them"),
+      el("p", { class: "pm-line" }, [el("b", {}, take), ` Now #${tr.rank} of ${tr.of}.`]),
+      opts.length > 1 ? el("div", {}, [el("p", { class: "pm-stp-l" }, "Rank to reach"), chips("Rank to reach", opts.map((x) => [x.t, `#${x.t} · drop ${x.k}`]), sel.t, (v) => { st.dropT = v; S.draw(); })]) : null,
+      ...dropPractice(S, byV.slice(0, sel.k).map((x) => x.rd), byV.slice(sel.k).map((x) => x.rd), sel)]); }
   return el("section", { class: "pm-block pm-drop" }, [head("DROP THE WORST ROUNDS", "How many bad rounds cost them", null),
     el("p", { class: "pm-line" }, [el("b", {}, take), ` Now #${tr.rank} of ${tr.of} (${sgN(S.perRoundOf(mine))} per round).`]),
     el("div", { class: "pm-key" }, [el("span", { class: "pm-sw loss" }), "Rounds to drop", el("span", { class: "pm-sw mid" }), "Rounds kept", el("span", { class: "muted" }, "worst → best")]),
-    el("div", { class: "pm-drop-body" }, [el("div", {}, [svg, info]), table]), el("p", { class: "pm-foot" }, "Strokes gained per round. Tap a rank to show its cut. Other players\u2019 averages stay as they are."),
-    ...(sel && sel.k > 0 ? dropPractice(S, byV.slice(0, sel.k).map((x) => x.rd), byV.slice(sel.k).map((x) => x.rd), sel) : [])]);
+    el("div", { class: "pm-drop-body" }, [el("div", {}, [svg, info]), table]), el("p", { class: "pm-foot" }, "Strokes gained per round. Tap a rank to show its cut. Other players\u2019 averages stay as they are.")]);
 }
 
 // (update 1165) Drop the worst rounds: what goes wrong in the rounds that would be dropped, against the rounds kept,
@@ -468,12 +474,13 @@ function rollChart(S, mine, slicedField, onTap) {
   const vals = S.rankAmong(slicedField, S.me.key).vals || [], at = (k) => (vals.length >= k ? vals[k - 1].v : null);
   const bands = [[at(10), "Top 10 pace"], [at(50), "Top 50"], [0, "Tour avg"]].filter(([v]) => v != null && Number.isFinite(v));
   const unit = S.eventMode ? "events" : "rounds";
-  const info = el("p", { class: "pm-roll-info", "aria-live": "polite" }, `Each point: the average of the ${n} ${unit} up to that ${S.eventMode ? "event" : "round"}. Tap a point.`);
+  const info = el("p", { class: "pm-roll-info", "aria-live": "polite", title: `Each point: the average of the ${n} ${unit} up to that ${S.eventMode ? "event" : "round"}` });
   const box = el("div", { class: "pm-roll", role: "img", "aria-label": `Rolling ${n}-${S.eventMode ? "event" : "round"} average, now ${sgTxt(pts.at(-1).v)} strokes gained per round` });
   const mon = (d) => { const t = Date.parse(d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : ""; };
   let sel = pts.length - 1;
   const draw = () => {
-    const W = Math.max(260, Math.round(box.clientWidth || 320)), H = Math.round(Math.min(240, Math.max(170, W * 0.5))), L = 30, Rt = 8, T = 10, B = H - 22;
+    /* (update 1168) the old chart's footprint: 160px tall (180 on a wide screen); the band names in their own margin on the right */
+    const W = Math.max(260, Math.round(box.clientWidth || 320)), H = W > 640 ? 180 : 160, L = 26, Rt = 50, T = 8, B = H - 18;
     const all = [...pts.map((p) => p.v), ...bands.map(([v]) => v)], lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2;
     const y = (v) => T + ((hi - v) / (hi - lo || 1)) * (B - T), x = (i) => L + (i / (pts.length - 1)) * (W - L - Rt);
     const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "pm-roll-svg" });
@@ -481,13 +488,14 @@ function rollChart(S, mine, slicedField, onTap) {
     if (b10 != null) s.append(sv("rect", { x: L, y: T, width: W - L - Rt, height: Math.max(0, y(b10) - T), class: "pm-band top" }));
     if (b10 != null && b50 != null) s.append(sv("rect", { x: L, y: y(b10), width: W - L - Rt, height: Math.max(0, y(b50) - y(b10)), class: "pm-band mid" }));
     const step = hi - lo > 3 ? 1 : 0.5; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) s.append(sv("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "pm-roll-t" }, `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`));
-    bands.forEach(([v, t]) => { s.append(sv("line", { x1: L, x2: W - Rt, y1: y(v), y2: y(v), class: `pm-band-l${v === 0 ? " zero" : ""}` }), sv("text", { x: W - Rt - 2, y: y(v) + 13, "text-anchor": "end", class: "pm-roll-t pm-band-t" }, `${t} ${sgTxt(v)}`)); });
+    const short = { "Top 10 pace": "Top 10", "Top 50": "Top 50", "Tour avg": "Tour avg" }, ys = bands.map(([v]) => y(v)); for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] < 22) ys[i] = ys[i - 1] + 22;
+    bands.forEach(([v, t], i) => { s.append(sv("line", { x1: L, x2: W - Rt, y1: y(v), y2: y(v), class: `pm-band-l${v === 0 ? " zero" : ""}` }), sv("text", { x: W - Rt + 5, y: ys[i] - 1, class: "pm-roll-t pm-band-t" }, short[t] || t), sv("text", { x: W - Rt + 5, y: ys[i] + 10, class: "pm-roll-t" }, sgTxt(v))); });
     s.append(sv("polyline", { points: pts.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" "), class: "pm-roll-line" }));
     const p = pts[sel], cx = x(sel), cy = y(p.v);
     s.append(sv("line", { x1: cx, x2: cx, y1: T, y2: B, class: "pm-roll-x" }), sv("circle", { cx, cy, r: 5, class: "pm-roll-dot" }));
     const lab = `${sgTxt(p.v)}${sel === pts.length - 1 ? " now" : ""}`, right = cx > W * 0.6;
     s.append(sv("text", { x: right ? cx - 9 : cx + 9, y: cy - 9 < T + 10 ? cy + 18 : cy - 9, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, lab));
-    s.append(sv("text", { x: L, y: H - 4, class: "pm-roll-t" }, mon(pts[0].d)), sv("text", { x: W - Rt, y: H - 4, "text-anchor": "end", class: "pm-roll-t" }, mon(pts.at(-1).d)));
+    s.append(sv("text", { x: L, y: H - 3, class: "pm-roll-t" }, mon(pts[0].d)), sv("text", { x: W - Rt, y: H - 3, "text-anchor": "end", class: "pm-roll-t" }, mon(pts.at(-1).d)));
     const hit = sv("rect", { x: L, y: 0, width: W - L - Rt, height: H, fill: "transparent", class: "pm-roll-hit" });
     const pick = (e) => { const r = s.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W; sel = Math.max(0, Math.min(pts.length - 1, Math.round(((px - L) / (W - L - Rt)) * (pts.length - 1)))); draw();
       const q = pts[sel]; mount(info, [el("b", {}, sgTxt(q.v)), ` strokes gained per round over the ${n} ${unit} up to ${shortD(q.d)}, ${q.d.slice(0, 4)}${q.ev ? ` (${q.ev})` : ""}`]); };
@@ -496,7 +504,7 @@ function rollChart(S, mine, slicedField, onTap) {
   };
   try { new ResizeObserver(() => draw()).observe(box); } catch { /* */ } requestAnimationFrame(draw);
   const more = onTap ? el("button", { type: "button", class: "pm-link pm-roll-more" }, `Every ${S.eventMode ? "event" : "tournament"} \u2192`) : null; more?.addEventListener("click", onTap);
-  return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, [el("p", { class: "pm-kick pm-kick-m" }, `${S.st.cats.length === 1 ? (NAME[S.st.cats[0]] || "").toUpperCase() : "SG: TOTAL"} \u00b7 ROLLING ${n} ${unit.toUpperCase()}`), more]), box, info]);
+  return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, [el("p", { class: "pm-kick pm-kick-m" }, `ROLLING ${n} ${unit.toUpperCase()}`), more]), box, info]);
 }
 
 // ======================== (update 1163) The main card, as in the mock-up ========================
