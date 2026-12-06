@@ -4175,3 +4175,18 @@ html[data-theme] .pm-bw-hr > :not(:first-child) { text-align: right; }
 html[data-theme] .pm-bw-hr.hd { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pm-mute); border-top: 0; }
 html[data-theme] .pm-bw-hr.lead { font-weight: 800; color: var(--ink); }
 html[data-theme] .pm-bw-hr .gain { color: var(--pm-gain); } html[data-theme] .pm-bw-hr .loss { color: var(--pm-loss); }
+
+/* (update 1180) Event Feed on a phone: Refresh and Live level with the EVENT FEED title (not the LIVE line above it);
+   the leaderboard's text a little smaller, with room on the right so the scroll bar doesn't sit on the last column */
+@media (max-width: 640px) {
+  html[data-theme] .lv-head .lv-head-r { align-self: end; }
+  html[data-theme] .lv-board table.lv-table { font-size: 0.8rem; }
+  html[data-theme] .lv-board table.lv-table th, html[data-theme] .lv-board table.lv-table td { padding-left: 0.45rem; padding-right: 0.45rem; }
+  html[data-theme] .lv-board table.lv-table th:last-child, html[data-theme] .lv-board table.lv-table td:last-child { padding-right: 14px; }
+}
+
+/* (update 1180) Compare's "What is A?" pop-up: Players | Top 1/5/10 | Everyone else | Products, on one line */
+.ip-popwrap .cx-wt { display: flex; gap: 3px; padding: 3px; margin: 2px 0 10px; border: 1px solid var(--rule, #3d3b36); border-radius: 12px; }
+.ip-popwrap .cx-wt-b { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 4px; border: 0; border-radius: 9px; background: none; color: inherit; opacity: .75; font: inherit; font-weight: 700; font-size: clamp(10.5px, 3.1vw, 13.5px); white-space: nowrap; cursor: pointer; }
+.ip-popwrap .cx-wt-b.on { background: #e3b866; color: #0b0b0c; opacity: 1; }
+.ip-popwrap .cx-oth { font-weight: 700; }

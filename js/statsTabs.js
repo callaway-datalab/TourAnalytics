@@ -32,36 +32,38 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
   const SRC = [["season", "Season & lately"], ["recent", "Recent vs best"], ["worst", "Worst rounds"]];
   const body = el("div", { class: "st-pg-body" });
   const pills = el("div", { class: "pp-tabs", role: "group", "aria-label": "Practice & Goals" });
+  /* (update 1180) whose: one switch at the top for all three (the header player's or mine) */
+  const st0 = window.__authState || {}, D0 = await import("./views/dataEntry.js"), myKey = D0.myEntryKey(st0), myLabel = D0.myName(st0);
+  const both = !pv && (st0.isAdmin || st0.isTeam) && !!myKey && me.key !== myKey;
+  const mineOn = () => both && !!st.pgMine;
+  const whose = el("div", { class: "ip-pills st-pg-pills", role: "group", "aria-label": "Whose practice" });
   const chipRow = (label, items, cur, pick) => el("div", { class: "pm-chips", role: "group", "aria-label": label }, items.map(([v, l]) => { const b = el("button", { type: "button", class: `pm-chip${v === cur ? " on" : ""}`, "aria-pressed": String(v === cur) }, l); b.addEventListener("click", () => { if (v !== cur) pick(v); }); return b; }));
   const fromData = async (inner) => { const src = SRC.some(([v]) => v === st.pgSrc) ? st.pgSrc : "season", out = el("div", { class: "pp-src-body" });
     const head = el("div", { class: "pp-src" }, [el("p", { class: "pp-l" }, "Recommendations from"), chipRow("Recommendations from", SRC, src, (v) => { st.pgSrc = v; fromData(inner); })]);
     mount(inner, [head, out]);
-    if (src === "season") { await (await import("./views/practiceWeek.js")).render(out, { previewClient: pv, key: me.key, label: name }); return; }
+    if (src === "season") { await (await import("./views/practiceWeek.js")).render(out, mineOn() ? { previewClient: pv, key: myKey, label: myLabel } : { previewClient: pv, key: me.key, label: name }); return; }
     const P = await import("./sgPremium.js"), ok = S && f && S.me && S.me.key === me.key;
-    const paint = () => { if (!ok) { mount(out, el("p", { class: "pm-foot" }, "Open Player Stats for this player once, then come back: these use the season's numbers from there.")); return; }
+    const paint = () => { if (mineOn()) { mount(out, el("p", { class: "pm-foot" }, "These come from the player in the header. Pick yourself in the header to see yours.")); return; }
+      if (!ok) { mount(out, el("p", { class: "pm-foot" }, "Open Player Stats for this player once, then come back: these use the season's numbers from there.")); return; }
       const S2 = Object.create(S, { draw: { value: paint } }), blk = src === "recent" ? P.recentBestBlock(S2, f) : P.dropBlock(S2, f, "practice");
       mount(out, blk || el("p", { class: "pm-foot" }, src === "recent" ? "Not enough rounds this season to compare recent rounds with their best." : "Not enough rounds this season (8 or more) to find the worst ones.")); };
     paint(); };
   const show = async (sub) => { st.pgSub = sub;
+    if (both) mount(whose, [[false, `${name}\u2019s`], [true, "Mine"]].map(([v, l]) => { const on = v === mineOn(), b = el("button", { type: "button", class: `ip-pill${on ? " on" : ""}`, "aria-pressed": String(on) }, l); b.addEventListener("click", () => { if (!on) { st.pgMine = v; st.pgGoalsMine = v; show(st.pgSub); } }); return b; }));
     mount(pills, PARTS.map(([v, l]) => { const b = el("button", { type: "button", class: `pp-tab${v === sub ? " on" : ""}`, "aria-pressed": String(v === sub) }, l); b.addEventListener("click", () => { if (v !== sub) show(v); }); return b; }));
     const inner = el("div", {}); mount(body, inner);
     try {
       if (sub === "week") await fromData(inner);
-      else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: pv, flash, player: { key: me.key, label: name } });
+      else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: pv, flash, player: mineOn() ? null : { key: me.key, label: name }, noPills: both });
       else { /* (update 1100) pills: the header player's goals | My Goals; no picker, no header block */
-        const st0 = window.__authState || {}, G = await import("./views/goals.js"), D = await import("./views/dataEntry.js");
-        const myKey = D.myEntryKey(st0), both = !pv && (st0.isAdmin || st0.isTeam) && myKey && me.key !== myKey;
+        const G = await import("./views/goals.js");
         if (!both && (pv || !myKey || !st0.isAdmin)) { const ownKey = pv ? pv.key : myKey; if (ownKey) { G.goalsPanel(inner, { playerKey: ownKey, label: pv?.label || "My", flash, own: !pv, embedded: true }); return; } }
-        const gp = el("div", { class: "ip-pills st-pg-pills st-pg-sub", role: "group", "aria-label": "Whose goals" }), gb = el("div", {});
-        let panel = null;
-        const showG = (mine) => { st.pgGoalsMine = mine; panel?.destroy?.();
-          mount(gp, [[false, `${name}\u2019s Goals`], [true, "My Goals"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${v === mine ? " on" : ""}`, "aria-pressed": String(v === mine) }, l); b.addEventListener("click", () => { if (v !== mine) showG(v); }); return b; }));
-          panel = G.goalsPanel(gb, mine ? { playerKey: myKey, label: "My", flash, own: true, embedded: true } : { playerKey: me.key, label: name, flash, embedded: true }); };
-        mount(inner, both ? [gp, gb] : gb); showG(both ? !!st.pgGoalsMine : true); }
+        const gb = el("div", {}), mine = both ? mineOn() : true; /* (update 1180: the switch at the top) */
+        mount(inner, gb); G.goalsPanel(gb, mine ? { playerKey: myKey, label: "My", flash, own: true, embedded: true } : { playerKey: me.key, label: name, flash, embedded: true }); }
     } catch (e) { console.error(e); const why = String(e?.message || e || "unknown").slice(0, 160); import("./perf.js").then((p) => p.bootLog(`practice ${sub} failed: ${why}`)).catch(() => {}); // (update 962: why, and Try again)
       const again = el("button", { type: "button", class: "btn small" }, "Try again"); again.addEventListener("click", () => (/dynamically imported module|module script failed|Load failed|Failed to fetch|NetworkError/i.test(why) ? location.reload() : show(sub)));
       mount(inner, el("div", { class: "center" }, [el("p", { class: "muted" }, "Couldn\u2019t open this just now."), again, el("p", { class: "muted small" }, `(${why})`)])); }
   };
-  mount(box, el("div", { class: "pp" }, [el("div", { class: "ip ip-embed st-pg-top" }, pills), body]));
+  mount(box, el("div", { class: "pp" }, [el("div", { class: "ip ip-embed st-pg-top" }, both ? [whose, pills] : pills), body]));
   await show(PARTS.some(([v]) => v === st.pgSub) ? st.pgSub : "week");
 }

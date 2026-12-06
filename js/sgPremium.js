@@ -244,7 +244,7 @@ export function recentBestBlock(S, f) {
   const { mine, field } = cats(S, f);
   const season = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)) || (Number(a.roundNo) || 0) - (Number(b.roundNo) || 0));
   if (season.length < 10) return null;
-  const st = S.st, mode = st.rbMode === "stretch" ? "stretch" : "best"; /* (update 1165: no Contender) */
+  const st = S.st, mode = "best"; /* (update 1180: always best rounds, no toggle) */
   const N = Math.max(3, Math.min(season.length - 3, Number(st.rbN) || 12)), M = Math.max(3, Math.min(season.length, Number(st.rbM) || 18));
   const recent = season.slice(-N);
   let best = [], what = "";
@@ -252,15 +252,12 @@ export function recentBestBlock(S, f) {
   else { let bi = 0, bs = -Infinity, sum = 0; const t = season.map(totOf), m = Math.min(M, season.length);
     for (let i = 0; i < t.length; i++) { sum += t[i]; if (i >= m) sum -= t[i - m]; if (i >= m - 1 && sum > bs) { bs = sum; bi = i - m + 1; } }
     best = season.slice(bi, bi + m); what = `their best ${m}-round stretch (${shortD(best[0]?.date)} – ${shortD(best.at(-1)?.date)})`; }
-  const seg = el("div", { class: "seg seg-sm pm-seg", role: "group", "aria-label": "Compare with" }, [["best", "Best rounds"], ["stretch", "Best stretch"]].map(([v, l]) => {
-    const on = v === mode, b = el("button", { type: "button", class: `seg-btn${on ? " on" : ""}`, "aria-pressed": String(on) }, l);
-    b.addEventListener("click", () => { if (!on) { st.rbMode = v; S.draw(); } }); return b; }));
   const stepper = (label, val, min, max, set, dis = false) => { const m = el("button", { type: "button", class: "pm-step", "aria-label": `Fewer ${label.toLowerCase()}`, disabled: dis || val <= min }, "−"), p = el("button", { type: "button", class: "pm-step", "aria-label": `More ${label.toLowerCase()}`, disabled: dis || val >= max }, "+");
     m.addEventListener("click", () => set(val - 1)); p.addEventListener("click", () => set(val + 1));
     return el("div", { class: `pm-stp${dis ? " off" : ""}` }, [el("span", { class: "pm-stp-l" }, label), el("div", { class: "pm-stepper" }, [m, el("span", { class: "num" }, String(val)), p])]); };
   const steps = el("div", { class: "pm-stps" }, [stepper("Recent rounds", N, 3, season.length - 3, (v) => { st.rbN = v; S.draw(); }), stepper("Their best rounds", M, 3, season.length, (v) => { st.rbM = v; S.draw(); })]);
-  const top = el("section", { class: "pm-block pm-rb" }, [head("RECENT PERFORMANCE VS THEIR BEST", null, null), seg, steps]);
-  if (best.length < 3) { top.append(el("p", { class: "pm-line" }, `Fewer than 3 rounds at a #10 level this season, so nothing to compare with yet. Try Best rounds.`)); return top; }
+  const top = el("section", { class: "pm-block pm-rb" }, [head("RECENT PERFORMANCE VS THEIR BEST", null, null), steps]);
+  if (best.length < 3) { top.append(el("p", { class: "pm-line" }, `Fewer than 3 rounds at a #10 level this season, so nothing to compare with yet.`)); return top; }
   const a = mean(recent.map(totOf)), b = mean(best.map(totOf));
   // where the gap is: each category and distance, strokes gained per round
   const per = (rs) => { const m = new Map(); for (const rd of rs) for (const x of rd.shots) { const k = `${x.cat}|${x.dist || ""}`; m.set(k, (m.get(k) || 0) + x.sg); } for (const [k, v] of m) m.set(k, v / rs.length); return m; };

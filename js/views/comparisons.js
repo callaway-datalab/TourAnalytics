@@ -12,7 +12,7 @@ import * as TP from "../tourPick.js";
 import { getState } from "../auth.js";
 import { effectiveTeam } from "../preview.js";
 import { teamLabels, plainName } from "../names.js";
-import { CATEGORIES, fmtStat, statDef } from "../sg.js";
+import { CATEGORIES, fmtStat, statDef, gearInfo } from "../sg.js";
 import { sgRounds, stretchOf, statBlocks, products, confidence } from "../compareData.js";
 import { readAsk, matchEvents } from "../compareAsk.js";
 
@@ -44,8 +44,19 @@ const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { retur
 const KINDS = [
   ["rest", "Exclude the other group"], /* (update 1144: first, so it's easy to find) */
   ["tour", "Tour"], ["year", "Season"], ["recent", "Recent form"], ["event", "Tournament"], ["course", "Course"],
-  ["round", "Round"], ["month", "Month"], ["gear", "Club or ball"], ["dates", "Dates"],
+  ["round", "Round"], ["month", "Month"], ["gear", "Club or ball"], ["dates", "Dates"], ["pl", "Players"],
 ];
+/* (update 1180) a box can hold players, the top 1/5/10 (their average), everyone else, or products (every player's shots) */
+const FIELD_KINDS = new Set(["tour", "year", "event", "course", "round", "month", "dates"]);
+const kindOk = (w, k) => (!w?.kind ? k !== "pl" : FIELD_KINDS.has(k) || (k === "pl" && w.kind === "prod"));
+const phone = () => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } };
+const plural = (t) => (/s$/i.test(t) ? t : /y$/i.test(t) ? `${t}s` : /h$/i.test(t) ? `${t}es` : `${t}s`);
+const gBrand = (v) => gearInfo(v).brand || "\u2014", gModel = (v) => gearInfo(v).model || "";
+const prodTxt = (v) => `${gBrand(v)} ${gModel(v)}`.trim();
+const specLabel = (x) => (x.t === "type" ? `All ${plural(x.type).toLowerCase()}` : x.t === "brand" ? `${x.brand} ${plural(x.type).toLowerCase()}` : prodTxt(x.v));
+const specKey = (x) => (x.t === "model" ? `m|${x.v}` : `${x.t}|${x.type}|${x.brand || ""}`);
+const specHit = (x, v) => { if (!v) return false; if (x.t === "model") return v === x.v; const g = gearInfo(v); return g.kind === x.type && (x.t === "type" || g.brand === x.brand); };
+const shotVals = (x) => [x.gear, x.ball ? `Ball|${x.ball}` : null];
 const WINDOW_TYPES = new Set(["last", "prev", "lastEv", "prevEv", "best", "worst", "stretch", "rest"]);
 
 export async function render(main) {
@@ -89,22 +100,80 @@ export async function render(main) {
     return p;
   }
   /* (update 1144) a side can be a group of players: who = { key, label, members: [{ key, label }] }, their rounds pooled (each tagged pk) */
-  const membersOf = (w) => (!w ? [] : w.members || [w]);
+  const membersOf = (w) => (!w || w.kind ? [] : w.members || [w]); /* (update 1180: top, everyone else and products have no members) */
   const groupWho = (ms) => (ms.length === 1 ? { key: ms[0].key, label: ms[0].label }
     : { key: `grp:${ms.map((m) => m.key).sort().join("+")}`, label: ms.length <= 3 ? ms.map((m) => lastName(m.label)).join(" + ") : `${ms.slice(0, 2).map((m) => lastName(m.label)).join(", ")} + ${ms.length - 2} more`, members: ms });
-  const whoName = (w) => (!w ? "?" : w.members ? w.label : lastName(w.label));
+  const whoName = (w) => (!w ? "?" : w.kind || w.members ? w.label : lastName(w.label));
   const pooled = new Map();
+  /* (update 1180) every player's rounds (the newest stats file's shot detail), for Top N, Everyone else and products */
+  let FIELD = null, fieldWhy = "", fieldP = null;
+  async function loadField() {
+    if (FIELD || fieldWhy) return; if (fieldP) return fieldP;
+    fieldP = (async () => {
+      try {
+        const { watchNewestDataset } = await import("../fieldSummary.js");
+        const ds = await new Promise((res) => { let done = false, stop = () => {}; stop = watchNewestDataset((d) => { if (done) return; done = true; setTimeout(() => stop(), 0); res(d); }); });
+        if (!ds) { fieldWhy = "No stats file yet."; return; }
+        const FS = await import("../fieldStore.js"), at = ds.uploadedAt?.toMillis?.() ?? 0;
+        const tours = (await FS.detailTours(ds.id))?.tours || [], t0 = TP.getTour();
+        const T = t0 && t0 !== TP.ALL_TOURS && tours.includes(t0) ? t0 : tours.length > 1 && phone() ? tours[0] : tours.length > 1 ? "all" : undefined;
+        const res = await FS.getFieldDetail(ds.id, at, { ...(T !== undefined ? { tour: T } : {}), newest: phone() ? 1 : 3 });
+        if (!res?.players?.length) { fieldWhy = res?.why === "phone" ? "Every player\u2019s shots are too big for this phone. Use a computer for Top, Everyone else and Products." : "The stats file has no shot detail for every player yet."; return; }
+        const names = new Map(), all = [];
+        for (const p0 of res.players) { names.set(p0.key, plainName(p0.name || p0.key)); for (const rd of p0.rounds) all.push({ ...rd, pk: p0.key }); }
+        FIELD = { all, names };
+      } catch (e) { console.warn(e); fieldWhy = "Couldn\u2019t read every player\u2019s shots just now."; }
+    })();
+    return fieldP;
+  }
+  const memo = new Map(); /* worked-out rounds, cleared each draw (the whole field is big) */
+  const keyOf = (w) => (w ? w.key : "");
+  const nameKey = (t) => plainName(String(t || "")).toLowerCase().replace(/[^a-z]/g, "");
+  /** the top n players by SG: Total per round with this box's filters; 10+ rounds (4+ when too few have 10) */
+  function topPick(s) {
+    const mk = `top|${s.who.n}|${JSON.stringify(s.chips)}`; if (memo.has(mk)) return memo.get(mk);
+    const by = new Map();
+    if (FIELD) for (const rd of sgRounds(FIELD.all).filter(baseOk(s.chips))) (by.get(rd.pk) || by.set(rd.pk, []).get(rd.pk)).push(rd);
+    const tot = (rd) => rd.shots.reduce((t, x) => t + (x.sg || 0), 0);
+    let minR = 10, c = [...by].filter(([, rs]) => rs.length >= minR);
+    if (c.length < s.who.n) { minR = 4; c = [...by].filter(([, rs]) => rs.length >= minR); }
+    const out = { minR, list: c.map(([k, rs]) => ({ key: k, name: FIELD.names.get(k) || k, rs, avg: rs.reduce((t, rd) => t + tot(rd), 0) / rs.length })).sort((a, b) => b.avg - a.avg).slice(0, s.who.n) };
+    memo.set(mk, out); return out;
+  }
+  /** who "Everyone else" leaves out: the other box's players (or its top N) */
+  function restOut(s) {
+    const o = other(s), keys = new Set(), names = new Set();
+    if (o.who?.kind === "top") for (const p of topPick(o).list) keys.add(p.key);
+    else if (!o.who?.kind) for (const m of membersOf(o.who)) { keys.add(m.key); names.add(nameKey(m.label)); }
+    if (FIELD && names.size) for (const [k, n] of FIELD.names) if (names.has(nameKey(n))) keys.add(k);
+    return keys;
+  }
+  /** a product box's test for one shot (its own picks, or "all others of this type/brand" not in the other box) */
+  function prodTest(s) {
+    const w = s.who;
+    if (!w.others) return (x) => shotVals(x).some((v) => w.specs.some((sp) => specHit(sp, v)));
+    const ow = other(s).who, theirs = ow?.kind === "prod" && !ow.others ? ow.specs : [];
+    const base = w.others.brand ? { t: "brand", type: w.others.type, brand: w.others.brand } : { t: "type", type: w.others.type };
+    return (x) => shotVals(x).some((v) => specHit(base, v) && !theirs.some((sp) => specHit(sp, v)));
+  }
   const raw = (s) => {
+    if (s.who?.kind) {
+      if (!FIELD) return [];
+      if (s.who.kind === "top") return topPick(s).list.flatMap((p) => p.rs);
+      if (s.who.kind === "rest") { const out = restOut(s), mk = `rest|${[...out].sort().join(",")}`; if (!pooled.has(mk)) pooled.set(mk, out.size ? FIELD.all.filter((rd) => !out.has(rd.pk)) : FIELD.all); return pooled.get(mk); }
+      return FIELD.all;
+    }
     const ms = membersOf(s.who); if (!ms.length) return [];
     if (ms.length === 1) return rawBy.get(ms[0].key) || [];
     let c = pooled.get(s.who.key);
     if (!c && ms.every((m) => rawBy.has(m.key))) { c = ms.flatMap((m) => (rawBy.get(m.key) || []).map((rd) => ({ ...rd, pk: m.key }))); pooled.set(s.who.key, c); }
     return c || [];
   };
-  const loading = () => [S.A, S.B].some((s) => membersOf(s.who).some((m) => !rawBy.has(m.key)));
+  const busyOf = (s) => (s.who?.kind ? !FIELD && !fieldWhy : membersOf(s.who).some((m) => !rawBy.has(m.key)));
+  const loading = () => [S.A, S.B].some(busyOf);
   const overlap = () => { const a = new Set(membersOf(S.A.who).map((m) => m.key)); return membersOf(S.B.who).some((m) => a.has(m.key)); };
   const other = (s) => (s === S.A ? S.B : S.A);
-  const sameWho = () => S.A.who && S.B.who && S.A.who.key === S.B.who.key;
+  const sameWho = () => S.A.who && S.B.who && S.A.who.key === S.B.who.key && !S.A.who.kind;
 
   /* ---------------- which rounds a slot has ---------------- */
   // same kind of filter: any of them (OR); different kinds: all of them (AND)
@@ -113,7 +182,7 @@ export async function render(main) {
     for (const c of chips) if (!WINDOW_TYPES.has(c.t) && c.t !== "gear") (by.get(c.t) || by.set(c.t, []).get(c.t)).push(c.v);
     const is = (t, v, rd) => (t === "tour" ? (rd.tour || "") === v : t === "year" ? yearOf(rd) === String(v) : t === "event" || t === "xevent" ? evKey(rd) === v
       : t === "course" ? (rd.course || "") === v : t === "round" || t === "xround" ? String(rd.roundNo || "") === String(v) : t === "month" ? monthOf(rd) === Number(v)
-        : t === "dates" ? (!v.from || dk(rd.date) >= v.from) && (!v.to || dk(rd.date) <= v.to) : true);
+        : t === "dates" ? (!v.from || dk(rd.date) >= v.from) && (!v.to || dk(rd.date) <= v.to) : t === "pl" ? rd.pk === v : true);
     return (rd) => {
       for (const [t, vs] of by) {
         const out = t === "xevent" || t === "xround";
@@ -126,8 +195,14 @@ export async function render(main) {
   const gearHit = (x, gs) => gs.has(x.gear) || (x.ball && gs.has(`Ball|${x.ball}`));
   /** the SG rounds (oldest first) a slot's chips pick; skip: a chip left out (for counting the choices of one kind) */
   function roundsOf(s, skipKind = null, depth = 0) {
+    const mk = `r|${s === S.A ? "A" : "B"}|${skipKind}|${depth}|${keyOf(s.who)}|${JSON.stringify(s.chips)}|${keyOf(other(s).who)}|${JSON.stringify(other(s).chips)}`;
+    if (memo.has(mk)) return memo.get(mk);
+    const out = roundsOf0(s, skipKind, depth); memo.set(mk, out); return out;
+  }
+  function roundsOf0(s, skipKind, depth) {
     const chips = s.chips.filter((c) => !skipKind || kindOf(c.t) !== skipKind);
     let rs = sgRounds(raw(s)).filter(baseOk(chips));
+    if (s.who?.kind === "prod") { const hit = prodTest(s); rs = rs.map((rd) => ({ ...rd, shots: rd.shots.filter(hit) })).filter((rd) => rd.shots.length); }
     const gs = gearOf(chips);
     if (gs) rs = rs.map((rd) => ({ ...rd, shots: rd.shots.filter((x) => gearHit(x, gs)) })).filter((rd) => rd.shots.length);
     const ch = (t) => chips.find((c) => c.t === t);
@@ -154,6 +229,7 @@ export async function render(main) {
     if (chips.some((c) => WINDOW_TYPES.has(c.t))) { const ids = new Set(sgSet.map(rdId)), evs = new Set(sgSet.map(evKey)); all = all.filter((rd) => ids.has(rdId(rd)) || (rd.eventLevel && evs.has(evKey(rd)))); }
     const gs = gearOf(chips);
     if (gs) all = all.map((rd) => { const obs = (rd.obs || []).filter((o) => gearHit(o, gs)); return { ...rd, obs }; }).filter((rd) => rd.obs.length);
+    if (s.who?.kind === "prod") { const hit = prodTest(s); all = all.map((rd) => ({ ...rd, obs: (rd.obs || []).filter(hit) })).filter((rd) => rd.obs.length); }
     return all;
   }
 
@@ -197,33 +273,92 @@ export async function render(main) {
 
   /* ---------------- pop-ups ---------------- */
   async function pop(title, body, kick = "") { const { popup } = await import("./insightPages.js"); return popup(title, body, kick); }
-  /* (update 1144) one player (tap the name), or several grouped together (tick + beside each, then "Group these"): their rounds pooled */
+  /* (update 1144) one player (tap the name), or several grouped together (tick + beside each, then "Group these"): their rounds pooled.
+     (update 1180) or the top 1/5/10 (the average of their averages), everyone else, or products (every player's shots) */
   async function pickWho(s, tag) {
-    const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a player", "aria-label": "Find a player", autocomplete: "off" });
-    const list = el("div", { class: "cx-list" }), foot = el("div", { class: "cx-pfoot" });
-    const picked = new Map(membersOf(s.who).length > 1 ? membersOf(s.who).map((m) => [m.key, m]) : []);
-    let close = () => {};
-    const apply = async (ms) => {
-      close(); const w = groupWho(ms); s.who = w; if (s === S.A && !w.members) ls.set("ta:cmp2:player", w.key);
-      s.chips = s.chips.filter((c) => !["event", "course", "gear", "xevent"].includes(c.t));
+    const o = other(s), oTag = tag === "A" ? "B" : "A";
+    let mode = s.who?.kind || "people", close = () => {};
+    const tabs = el("div", { class: "cx-wt", role: "group", "aria-label": `What ${tag} is` }), body = el("div", { class: "cx-fbody" });
+    const setWho = async (w) => {
+      close(); s.who = w; if (s === S.A && !w.kind && !w.members) ls.set("ta:cmp2:player", w.key);
+      s.chips = s.chips.filter((c) => kindOk(w, kindOf(c.t)) && !["event", "course", "gear", "xevent", "pl"].includes(c.t));
       if (!overlap()) for (const x of [S.A, S.B]) x.chips = x.chips.filter((c) => c.t !== "rest"); /* (no players in common: nothing to exclude) */
-      draw(); await Promise.all(ms.map((m) => loadKey(m.key))); withTour(s); draw();
+      draw(); if (w.kind) await loadField(); else await Promise.all(membersOf(w).map((m) => loadKey(m.key))); withTour(s); draw();
     };
-    const drawFoot = () => mount(foot, picked.size
-      ? [el("p", { class: "cx-muted" }, `Group: ${[...picked.values()].map((m) => lastName(m.label)).join(", ")}`),
-        el("button", { type: "button", class: "cx-go", onclick: () => apply([...picked.values()]) }, picked.size === 1 ? `Use ${lastName([...picked.values()][0].label)}` : `Group these ${picked.size} players`)]
-      : el("p", { class: "cx-muted" }, "Tap a name to pick one player, or tap + beside several to group them (their rounds pooled together)."));
-    const fill = () => {
-      const t = inp.value.trim().toLowerCase();
-      const hits = players.filter(([, l]) => !t || String(l).toLowerCase().includes(t)).slice(0, 200);
-      mount(list, hits.length ? hits.map(([k, l]) => el("div", { class: "cx-prow" }, [
-        el("button", { type: "button", class: `cx-opt${!s.who?.members && s.who?.key === k ? " on" : ""}`, onclick: () => apply([{ key: k, label: l }]) }, l),
-        el("button", { type: "button", class: `cx-tick${picked.has(k) ? " on" : ""}`, "aria-pressed": String(picked.has(k)), "aria-label": `${picked.has(k) ? "Take" : "Add"} ${l} ${picked.has(k) ? "out of" : "to"} the group`,
-          onclick: () => { if (picked.has(k)) picked.delete(k); else picked.set(k, { key: k, label: l }); fill(); drawFoot(); } }, picked.has(k) ? "\u2713" : "+"),
-      ])) : el("p", { class: "cx-muted" }, "No player by that name."));
+    const people = () => {
+      const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a player", "aria-label": "Find a player", autocomplete: "off" });
+      const list = el("div", { class: "cx-list" }), foot = el("div", { class: "cx-pfoot" });
+      const picked = new Map(!s.who?.kind && membersOf(s.who).length > 1 ? membersOf(s.who).map((m) => [m.key, m]) : []);
+      const drawFoot = () => mount(foot, picked.size
+        ? [el("p", { class: "cx-muted" }, `Group: ${[...picked.values()].map((m) => lastName(m.label)).join(", ")}`),
+          el("button", { type: "button", class: "cx-go", onclick: () => setWho(groupWho([...picked.values()])) }, picked.size === 1 ? `Use ${lastName([...picked.values()][0].label)}` : `Group these ${picked.size} players`)]
+        : el("p", { class: "cx-muted" }, "Tap a name to pick one player, or tap + beside several to group them (their rounds pooled together)."));
+      const fill = () => {
+        const t = inp.value.trim().toLowerCase();
+        const hits = players.filter(([, l]) => !t || String(l).toLowerCase().includes(t)).slice(0, 200);
+        mount(list, hits.length ? hits.map(([k, l]) => el("div", { class: "cx-prow" }, [
+          el("button", { type: "button", class: `cx-opt${!s.who?.kind && !s.who?.members && s.who?.key === k ? " on" : ""}`, onclick: () => setWho({ key: k, label: l }) }, l),
+          el("button", { type: "button", class: `cx-tick${picked.has(k) ? " on" : ""}`, "aria-pressed": String(picked.has(k)), "aria-label": `${picked.has(k) ? "Take" : "Add"} ${l} ${picked.has(k) ? "out of" : "to"} the group`,
+            onclick: () => { if (picked.has(k)) picked.delete(k); else picked.set(k, { key: k, label: l }); fill(); drawFoot(); } }, picked.has(k) ? "✓" : "+"),
+        ])) : el("p", { class: "cx-muted" }, players.length ? "No player by that name." : "No players you can pick. Use Top, Everyone else or Products."));
+      };
+      inp.addEventListener("input", fill); fill(); drawFoot();
+      mount(body, [inp, foot, list]);
     };
-    inp.addEventListener("input", fill); fill(); drawFoot();
-    close = await pop(`Who is ${tag}?`, [inp, foot, list], "Pick a player or a group");
+    const top = () => mount(body, [
+      ...[1, 5, 10].map((n) => el("button", { type: "button", class: `cx-opt${s.who?.kind === "top" && s.who.n === n ? " on" : ""}`, onclick: () => setWho({ kind: "top", n, key: `top:${n}`, label: n === 1 ? "Top 1" : `Top ${n} avg` }) }, [el("span", {}, n === 1 ? "The top player" : `The top ${n} players`), el("span", { class: "cx-n" }, "›")])),
+      el("p", { class: "cx-muted" }, "Ranked by SG: Total per round with this box’s filters (season, tour and so on), among players with 10 or more rounds there (4 or more when too few have 10). Each player’s own average, then the average of those, so each player counts the same."),
+    ]);
+    const rest = () => mount(body, [
+      el("button", { type: "button", class: `cx-opt${s.who?.kind === "rest" ? " on" : ""}`, onclick: () => setWho({ kind: "rest", key: "rest", label: "Everyone else" }) }, [el("span", {}, "Everyone else"), el("span", { class: "cx-n" }, "›")]),
+      el("p", { class: "cx-muted" }, o.who && !o.who.kind ? `Every player in the stats file except ${whoName(o.who)} (${oTag}), every round pooled.` : o.who?.kind === "top" ? `Every player in the stats file except ${oTag}’s top players, every round pooled.` : "Every player in the stats file, every round pooled."),
+    ]);
+    const prods = async () => {
+      if (!FIELD && !fieldWhy) { mount(body, el("p", { class: "cx-muted ta-loading" }, "Loading every player’s shots…")); await loadField(); if (mode !== "prod") return; }
+      if (!FIELD) { mount(body, el("p", { class: "cx-muted" }, fieldWhy)); return; }
+      const cmk = "catalog"; let cat = memo.get(cmk) || pooled.get(cmk);
+      if (!cat) { cat = new Map(); /* type → { n, brands: brand → { n, models: value → n } } */
+        for (const rd of sgRounds(FIELD.all)) for (const x of rd.shots) for (const v of shotVals(x)) { if (!v) continue; const g = gearInfo(v); if (!g.kind) continue;
+          const T = cat.get(g.kind) || cat.set(g.kind, { n: 0, brands: new Map() }).get(g.kind), Bn = g.brand || "—", B = T.brands.get(Bn) || T.brands.set(Bn, { n: 0, models: new Map() }).get(Bn);
+          T.n++; B.n++; B.models.set(v, (B.models.get(v) || 0) + 1); }
+        pooled.set(cmk, cat); }
+      const picked = new Map(s.who?.kind === "prod" && !s.who.others ? s.who.specs.map((x) => [specKey(x), x]) : []);
+      const foot = el("div", { class: "cx-pfoot" }), list = el("div", { class: "cx-list" });
+      let at = null; /* null: the types; { type }: its brands; { type, brand }: its models */
+      const use = () => { const sp = [...picked.values()]; if (!sp.length) return; const lab = sp.length <= 2 ? sp.map(specLabel).join(" + ") : `${specLabel(sp[0])} + ${sp.length - 1} more`;
+        setWho({ kind: "prod", specs: sp, key: `prod:${sp.map(specKey).sort().join(",")}`, label: lab }); };
+      const drawFoot = () => mount(foot, picked.size ? [el("p", { class: "cx-muted" }, `Picked: ${[...picked.values()].map(specLabel).join(", ")}`), el("button", { type: "button", class: "cx-go", onclick: use }, `Use ${picked.size === 1 ? "this" : `these ${picked.size}`}`)]
+        : el("p", { class: "cx-muted" }, "Tap a type, then a brand, then models. Tap + to pick a whole type, a whole brand or a model; pick as many as you like (their shots pooled)."));
+      const tick = (sp) => { const k = specKey(sp), on = picked.has(k); return el("button", { type: "button", class: `cx-tick${on ? " on" : ""}`, "aria-pressed": String(on), "aria-label": `${on ? "Take out" : "Pick"} ${specLabel(sp)}`, onclick: () => { if (on) picked.delete(k); else picked.set(k, sp); fill(); drawFoot(); } }, on ? "✓" : "+"); };
+      const nTxt = (n) => `${n0(n)} shots`;
+      const fill = () => {
+        const rows = [];
+        if (!at) {
+          /* "All others of this type or brand (not in the other box)" */
+          const ow = o.who;
+          if (ow?.kind === "prod" && !ow.others) {
+            const bases = new Map(); for (const sp of ow.specs) { const tp = sp.t === "model" ? gearInfo(sp.v).kind : sp.type, br = sp.t === "model" ? gearInfo(sp.v).brand : sp.brand;
+              bases.set(`${tp}|`, { type: tp, brand: null }); if (br && sp.t !== "type") bases.set(`${tp}|${br}`, { type: tp, brand: br }); }
+            for (const x of bases.values()) { const lab = `All other ${x.brand ? `${x.brand} ` : ""}${plural(x.type).toLowerCase()} (not in ${oTag})`;
+              rows.push(el("button", { type: "button", class: `cx-opt cx-oth${s.who?.others && s.who.others.type === x.type && (s.who.others.brand || null) === x.brand ? " on" : ""}`, onclick: () => setWho({ kind: "prod", others: x, specs: [], key: `oth:${x.type}|${x.brand || ""}`, label: lab }) }, [el("span", {}, lab), el("span", { class: "cx-n" }, "›")])); }
+          }
+          for (const [tp, T] of [...cat].sort((x, y) => y[1].n - x[1].n)) rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { at = { type: tp }; fill(); } }, [el("span", {}, plural(tp)), el("span", { class: "cx-n" }, `${nTxt(T.n)} ›`)]), tick({ t: "type", type: tp })]));
+        } else if (!at.brand) {
+          rows.push(el("button", { type: "button", class: "cx-back", onclick: () => { at = null; fill(); } }, "‹ All types"));
+          for (const [br, B] of [...cat.get(at.type).brands].sort((x, y) => y[1].n - x[1].n)) rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { at = { type: at.type, brand: br }; fill(); } }, [el("span", {}, br), el("span", { class: "cx-n" }, `${nTxt(B.n)} ›`)]), tick({ t: "brand", type: at.type, brand: br })]));
+        } else {
+          rows.push(el("button", { type: "button", class: "cx-back", onclick: () => { at = { type: at.type }; fill(); } }, `‹ All ${plural(at.type).toLowerCase()}`));
+          for (const [v, n] of [...cat.get(at.type).brands.get(at.brand).models].sort((x, y) => y[1] - x[1]).slice(0, 150)) rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { const sp = { t: "model", v }, k = specKey(sp); if (picked.has(k)) picked.delete(k); else picked.set(k, sp); fill(); drawFoot(); } }, [el("span", {}, gModel(v) || prodTxt(v)), el("span", { class: "cx-n" }, nTxt(n))]), tick({ t: "model", v })]));
+        }
+        mount(list, rows.length ? rows : el("p", { class: "cx-muted" }, "No clubs or balls in the shot detail."));
+      };
+      fill(); drawFoot(); mount(body, [foot, list]);
+    };
+    const MODES = [["people", "Players"], ["top", "Top 1/5/10"], ["rest", "Everyone else"], ["prod", "Products"]];
+    const show = () => { mount(tabs, MODES.map(([v, l]) => el("button", { type: "button", class: `cx-wt-b${v === mode ? " on" : ""}`, "aria-pressed": String(v === mode), onclick: () => { if (v !== mode) { mode = v; show(); } } }, l)));
+      if (mode === "people") people(); else if (mode === "top") top(); else if (mode === "rest") rest(); else prods(); };
+    show();
+    close = await pop(`What is ${tag}?`, [tabs, body], "Players, the top players, everyone else or products");
   }
   async function addFilter(s, tag) {
     let close = () => {};
@@ -263,10 +398,17 @@ export async function render(main) {
         const a = el("input", { type: "date", class: "cx-date", "aria-label": "From" }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To" });
         const go = el("button", { type: "button", class: "cx-go sm", onclick: () => { if (!a.value && !b.value) return; close(); addChip(s, { t: "dates", v: { from: a.value || null, to: b.value || null }, label: `${a.value || "start"} to ${b.value || "now"}` }); draw(); } }, "Add these dates");
         extra = [el("label", { class: "cx-dl" }, ["From ", a]), el("label", { class: "cx-dl" }, ["To ", b]), go];
+      } else if (kind === "pl") {
+        const m = count(rs, (rd) => rd.pk), all = [...m].map(([k, n]) => ({ k, n, l: FIELD?.names.get(k) || k })).sort((x, y) => y.n - x.n);
+        const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a player", "aria-label": "Find a player" });
+        const list = el("div", { class: "cx-list" });
+        const fill = () => { const t = inp.value.trim().toLowerCase(); mount(list, all.filter((e) => !t || e.l.toLowerCase().includes(t)).slice(0, 150).map((e) => opt(e.l, e.n, { t: "pl", v: e.k, label: lastName(e.l) }))); };
+        inp.addEventListener("input", fill); fill();
+        extra = [inp, el("p", { class: "cx-muted" }, "Only these players’ shots. Pick more than one for any of them."), list];
       } else if (kind === "rest") items = [opt(`Leave out every round that\u2019s in ${tag === "A" ? "B" : "A"}`, null, { t: "rest", v: 1, label: `Excluding ${tag === "A" ? "B" : "A"}` }), el("p", { class: "cx-muted" }, `For example: A is the last 5 events, B is 2026 excluding A, so B is the rest of 2026.`)];
       mount(body, [el("button", { type: "button", class: "cx-back", onclick: () => showKinds() }, "‹ All filters"), ...(extra || (items.length ? items : [el("p", { class: "cx-muted" }, "Nothing to pick with the other filters on.")]))]);
     };
-    const showKinds = () => mount(body, KINDS.filter(([k]) => k !== "rest" || overlap()).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
+    const showKinds = () => mount(body, KINDS.filter(([k]) => (k !== "rest" || overlap()) && kindOk(s.who, k)).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
     showKinds();
     close = await pop(`Add a filter to ${tag}`, body, whoName(s.who));
   }
@@ -274,12 +416,14 @@ export async function render(main) {
   /* ---------------- the input screen ---------------- */
   function slotBox(s, tag) {
     const rs = roundsOf(s);
-    const busy = membersOf(s.who).some((m) => !rawBy.has(m.key));
-    const whoBtn = el("button", { type: "button", class: "cx-who", disabled: players.length < 2, onclick: () => pickWho(s, tag) }, [s.who ? whoName(s.who) : "Pick a player", players.length > 1 ? el("span", { class: "cx-caret" }, " ▾") : null]);
+    const busy = busyOf(s);
+    const whoBtn = el("button", { type: "button", class: "cx-who", onclick: () => pickWho(s, tag) }, [s.who ? whoName(s.who) : "Pick a player", el("span", { class: "cx-caret" }, " ▾")]); /* (update 1180: always: top, everyone else, products) */
     const chips = s.chips.map((c) => el("span", { class: `cx-chip${c.cal ? " bycal" : ""}` }, [c.cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, chipText(c),
       el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${chipText(c)}`, onclick: () => { s.chips = s.chips.filter((x) => x !== c); draw(); } }, "×")]));
     return el("section", { class: `cx-slot ${tag.toLowerCase()}` }, [
-      el("div", { class: "cx-slot-top" }, [el("span", { class: "cx-tag" }, tag), el("span", { class: "cx-cnt" }, busy ? "loading…" : s.who ? `${n0(rs.length)} rounds · ${n0(shotCount(rs))} shots` : "")]),
+      el("div", { class: "cx-slot-top" }, [el("span", { class: "cx-tag" }, tag), el("span", { class: "cx-cnt" }, busy ? "loading…" : s.who?.kind && fieldWhy ? "" : s.who ? `${s.who.kind === "top" ? `${topPick(s).list.length} players · ` : ""}${n0(rs.length)} rounds · ${n0(shotCount(rs))} shots` : "")]),
+      s.who?.kind && fieldWhy ? el("p", { class: "cx-note" }, fieldWhy) : null,
+      s.who?.kind === "top" && topPick(s).list.length ? el("p", { class: "cx-note" }, topPick(s).list.map((p) => lastName(p.name)).join(", ")) : null,
       whoBtn,
       el("div", { class: "cx-chips" }, [...chips, s.who ? el("button", { type: "button", class: "cx-add", onclick: () => addFilter(s, tag) }, "+ filter") : null]),
     ]);
@@ -331,7 +475,7 @@ export async function render(main) {
   function inputView() {
     const ready = S.A.who && S.B.who && !loading();
     const nA = roundsOf(S.A).length, nB = roundsOf(S.B).length;
-    const why = !S.A.who || !S.B.who ? "Pick a player for A and B." : loading() ? "Loading rounds…" : !nA || !nB ? `${!nA ? "A" : "B"} has no rounds with those filters. Take a filter off.` : "";
+    const why = !S.A.who || !S.B.who ? "Pick a player for A and B." : loading() ? "Loading rounds…" : [S.A, S.B].some((x) => x.who?.kind) && fieldWhy ? fieldWhy : !nA || !nB ? `${!nA ? "A" : "B"} has no rounds with those filters. Take a filter off.` : "";
     return el("div", { class: "cx-card" }, [
       el("p", { class: "cx-kick" }, "Compare"),
       calBox(),
@@ -348,6 +492,17 @@ export async function render(main) {
   /* ---------------- the numbers ---------------- */
   function side(s) {
     const rs = roundsOf(s);
+    if (s.who?.kind !== "top") return core(s, rs);
+    /* (update 1180) Top N: each player's own numbers, then the average of those (each player counts the same) */
+    const by = new Map(); for (const rd of rs) (by.get(rd.pk) || by.set(rd.pk, []).get(rd.pk)).push(rd);
+    const each = [...by.values()].map((prs) => core(s, prs)), out = core(s, rs), k = each.length;
+    const avg = (o, get) => { if (!o || !k) return; let r0 = 0, sh = 0, ns = 0; for (const e of each) { const x = get(e); if (x && e.n) r0 += x.sg / e.n; if (x && x.w) { sh += x.sg / x.w; ns++; } } o.ar = r0 / k; o.as = ns ? sh / ns : null; };
+    avg(out.all, (e) => e.all);
+    for (const c of Object.keys(out.parts)) { const P = out.parts[c]; avg(P, (e) => e.parts[c]);
+      for (const m of ["d", "l"]) for (const [key, o] of P[m]) avg(o, (e) => e.parts[c][m].get(key)); }
+    return out;
+  }
+  function core(s, rs) {
     const n = rs.length;
     const parts = {}, per = [];
     for (const c of onParts()) parts[c] = { sg: 0, w: 0, d: new Map(), l: new Map() };
@@ -365,7 +520,7 @@ export async function render(main) {
     const all = Object.values(parts).reduce((a, p) => ({ sg: a.sg + p.sg, w: a.w + p.w }), { sg: 0, w: 0 });
     return { s, rs, n, parts, all, per };
   }
-  const val = (o, n) => (!o || !o.w ? null : S.per === "shot" ? o.sg / o.w : n ? o.sg / n : null);
+  const val = (o, n) => (!o || !o.w ? null : o.ar !== undefined ? (S.per === "shot" ? o.as : o.ar) : S.per === "shot" ? o.sg / o.w : n ? o.sg / n : null);
   const unitWord = () => (S.per === "shot" ? "per shot" : "per round");
   const fmtV = (v) => (S.per === "shot" ? sg3(v) : sg2(v));
 
@@ -416,7 +571,7 @@ export async function render(main) {
     const gap = va - vb, who = gap >= 0 ? nameA : nameB;
     const conf = confidence(A.per, B.per);
     const sure = conf.word === "too few rounds" ? " Too few rounds to be sure." : conf.word === "clear" ? " That gap is clear." : conf.word === "likely" ? " That gap is likely real." : conf.word === "possible" ? " That gap might be real." : " Too close to call.";
-    const what = narrowed() ? "in the shots compared" : "in total";
+    const what = narrowed() || [S.A, S.B].some((x) => x.who?.kind === "prod") ? "in the shots compared" : "in total";
     let big = null;
     for (const c of onParts()) for (const [k, m] of [["d", "dist"], ["l", "lie"]]) for (const [d, oa] of (A.parts[c][k].size > 1 ? A.parts[c][k] : [])) { const ob = B.parts[c][k].get(d); if (!ob || oa.w < 10 || ob.w < 10) continue; const g = val(oa, A.n) - val(ob, B.n); if (!big || Math.abs(g) > Math.abs(big.g)) big = { g, c, d, m }; }
     const bigTxt = big && Math.abs(big.g) >= (S.per === "shot" ? 0.01 : 0.05) ? ` Biggest gap: ${PART[big.c].toLowerCase()} ${big.d}, ${(S.per === "shot" ? Math.abs(big.g).toFixed(3) : Math.abs(big.g).toFixed(2))} strokes ${unitWord()} to ${big.g >= 0 ? nameA : nameB}.` : "";
@@ -441,7 +596,7 @@ export async function render(main) {
       el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit"),
     ]);
     const all = onParts().length === 4;
-    const totRow = row({ label: all && !narrowed() ? "SG: Total" : "SG: shots compared", sub: unitWord(), a: val(A.all, A.n), b: val(B.all, B.n), fa: fmtV, fb: fmtV, better: true, strong: true });
+    const totRow = row({ label: all && !narrowed() && ![S.A, S.B].some((x) => x.who?.kind === "prod") ? "SG: Total" : "SG: shots compared", sub: unitWord(), a: val(A.all, A.n), b: val(B.all, B.n), fa: fmtV, fb: fmtV, better: true, strong: true });
     const scoring = statBy.get("ROUND");
     const trad = S.stats && scoring && !narrowed() ? el("section", { class: "cx-part-out" }, [el("div", { class: "cx-ph" }, [el("span", {}, "Scoring")]),
       ...scoring.rows.filter((r) => !r.dist).map((r) => row({ label: r.label, a: r.values[0], b: r.values[1], fa: (v) => fmtStat(r.def, v), fb: (v) => fmtStat(r.def, v), better: r.def.higher ?? null }))]) : null;
@@ -450,9 +605,9 @@ export async function render(main) {
       el("div", { class: "cx-keyrow" }, [el("span", { class: "cx-key a" }, nameA), el("span", { class: "cx-key b" }, nameB), el("span", { class: "cx-grow" }), perToggle()]),
       el("p", { class: "cx-verdict" }, verdict(A, B, nameA, nameB)),
       el("div", { class: "cx-total" }, totRow),
-      ...onParts().map((c) => partBlock(c, A, B, statBy)),
+      ...onParts().filter((c) => A.parts[c].w || B.parts[c].w).map((c) => partBlock(c, A, B, statBy)), /* (update 1180: none on either side, e.g. a putter: left out) */
       trad,
-      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each row: A’s / B’s shot count. Distances need 3+ shots on both sides. The score is the rows each side wins in that part. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}`),
+      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each row: A’s / B’s shot count. Distances need 3+ shots on both sides. The score is the rows each side wins in that part. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}${[S.A, S.B].map((x) => x.who?.kind === "top" ? ` ${x.who.label}: ${topPick(x).list.map((p) => lastName(p.name)).join(", ")} (each player\u2019s own average, then the average of those; their stats pooled).` : x.who?.kind === "rest" ? " Everyone else: every round of every other player in the stats file." : x.who?.kind === "prod" ? ` ${x.who.label}: every player\u2019s shots with ${x.who.others ? "those" : "that gear"}, pooled; a round counts when it has one of those shots.` : "").join("")}`),
     ]);
   }
 
@@ -560,6 +715,7 @@ export async function render(main) {
 
   /* ---------------- drawing ---------------- */
   function draw() {
+    memo.clear();
     if (!players.length && !start) { mount(root, el("div", { class: "cx-card" }, [el("p", { class: "cx-kick" }, "Compare"), el("p", {}, "There are no players you can compare yet.")])); return; }
     { const r = document.querySelector(".rail"); root.style.setProperty("--cx-top", r && getComputedStyle(r).position === "sticky" ? `${r.offsetHeight}px` : "0px"); }
     mount(root, S.view === "out" && S.A.who && S.B.who && !loading() ? outputView() : inputView());
