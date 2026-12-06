@@ -589,7 +589,7 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
     const fmtM = (x) => (x == null ? "" : S.isSG() ? `${x > 0 ? "+" : x < 0 ? "\u2212" : ""}${Math.abs(x).toFixed(2)}` : S.fmtV(x));
     const b = el("button", { type: "button", class: "pm-rk", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${of}, top ${top}%. Show the rankings` }, [
       el("span", { class: "pm-rk-h" }, [el("span", { class: "pm-rk-n num", style: `color:${colAt(at)}` }, `#${r.rank}`), el("span", { class: "pm-rk-of" }, `of ${of} players`), el("span", { class: `pm-rk-pct ${top <= 50 ? "gain" : "loss"}` }, top <= 50 ? `Top ${top}%` : `Bottom ${Math.max(1, Math.round((100 * (of - r.rank + 1)) / of))}%`)]),
-      el("span", { class: "pm-rk-track" }, [el("span", { class: "pm-rk-m", style: `left:${at.toFixed(2)}%` })]),
+      el("span", { class: "pm-rk-track" }, [el("span", { class: "pm-rk-m", style: `left:${at.toFixed(2)}%;box-shadow:0 0 0 2px ${colAt(at)}` }) /* (update 1186: the ring in the colour under it) */]),
       el("span", { class: "pm-rk-ax" }, [el("span", {}, `#${of}`), med != null ? el("span", {}, `Median ${fmtM(med)}`) : null, el("span", {}, "#1")])]);
     b.addEventListener("click", () => rk.click()); return b; })() : null;
   // form: the last 12 rounds (3 events) against the 12 before, in the old chip's own word

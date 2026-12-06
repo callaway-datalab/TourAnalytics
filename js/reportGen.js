@@ -529,13 +529,14 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
   const heroH = 236;
   d.gradient(0, 0, d.W, heroH, P.night, P.night2, { dir: "v", steps: 60 });
   d.gradient(0, heroH - 3, d.W, 3, P.gold, P.goldLight, { dir: "h", steps: 40 });
-  cap(CMP ? (SEAS ? "Season Comparison Report" : "Comparison Report") : "Performance Report", M, 40, P.goldLight, "left", 7.5);
-  if (logo) { const lh = Math.min(26, (logo.h / logo.w) * 150), lw = (logo.w / logo.h) * lh; d.image(logo.dataUrl, M + W - lw, 24, lw, lh, logo.pw, logo.ph); }
-  d.text(wrap(a.me.label, W * 0.6, 30, true)[0], M, 78, { size: 30, bold: true, color: "#ffffff" });
+  /* (update 1186) the logo at the top left, the title under it */
+  if (logo) { const lh = Math.min(20, (logo.h / logo.w) * 120), lw = (logo.w / logo.h) * lh; d.image(logo.dataUrl, M, 16, lw, lh, logo.pw, logo.ph); }
+  cap(CMP ? (SEAS ? "Season Comparison Report" : "Comparison Report") : "Performance Report", M, logo ? 52 : 40, P.goldLight, "left", 7.5);
+  d.text(wrap(a.me.label, W * 0.44, 30, true)[0], M, logo ? 84 : 78, { size: 30, bold: true, color: "#ffffff" });
   // the period: the preset you picked ("Last 30 days", "All time" …) or your dates (2/14/26 – 4/20/26)
   const short = (t) => shortDate(new Date(t));
   const period = rangeLabel || (a.from != null || a.to != null ? `${a.from != null ? short(a.from) : "start"} \u2013 ${a.to != null ? short(a.to) : "today"}` : "All time");
-  d.text(period, M, 96, { size: 8.5, color: "#8e8e93" });
+  d.text(period, M, logo ? 100 : 96, { size: 8.5, color: "#8e8e93" });
   cap("Strokes gained per round", M, 122, "#8e8e93");
   if (CMP) {
     // (update 694) one big number a season, side by side, each in its season's colour; the change on the right
@@ -578,11 +579,10 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const units = []; if (a.rollByEvent) { const at = new Map(); for (const q of ser) { const k = `${q.event}|${q.year}`; if (!at.has(k)) { at.set(k, []); units.push(at.get(k)); } at.get(k).push(q); } } else for (const q of ser) units.push([q]);
     const N = a.rollByEvent ? 3 : 12, n = units.length >= N + 3 ? N : Math.max(2, Math.min(N, Math.floor(units.length / 2)));
     const vals = []; for (let i = n - 1; i < units.length; i++) { const w = units.slice(i - n + 1, i + 1).flat(); vals.push(mean(w.map((q) => q.value))); }
-    const b10 = a.overall.top10, season = a.overall.value, x0 = M + W * 0.62, w = W * 0.38, top = 104, ht = 74;
+    const b10 = a.overall.top10, season = a.overall.value, x0 = M + W * 0.47, w = W * 0.53 + 12, top = 46, ht = 128; /* (update 1186) bigger, the right half of the hero, no box behind it */
     const all = [...vals, ...(b10 != null ? [b10] : []), ...(season != null ? [season] : [])];
     const lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2, Y = (v) => top + ((hi - v) / (hi - lo || 1)) * ht, L = 16, pw = w - 12 - L;
-    d.roundRect(x0 - 12, top - 22, w + 12, ht + 52, 12, { fill: "#141815" });
-    cap(`SG: Total \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0, top - 6, "#8e8e93", "left", 6.5);
+    cap(`SG: Total \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0 + 16, top - 10, "#8e8e93", "left", 6.5);
     if (b10 != null && b10 < hi) d.rect(x0 + L, top, pw, Math.max(0, Y(b10) - top), { fill: "#1c3322" });
     if (lo < 0) { const y0 = Math.max(top, Math.min(top + ht, Y(0))); d.rect(x0 + L, y0, pw, top + ht - y0, { fill: "#34191b" }); }
     const step = hi - lo > 3 ? 1 : 0.5; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) d.text(`${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`, x0 + L - 4, Y(v) + 2.2, { size: 6, color: "#8e8e93", align: "right" });
@@ -591,7 +591,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const pts = vals.map((v, i) => [x0 + L + (i / Math.max(1, vals.length - 1)) * pw, Y(v)]);
     d.polyline(pts, { color: P.goldLight, width: 1.8 });
     d.dot(...pts[pts.length - 1], 3, P.goldLight);
-    d.text(`Green: top 10 pace${b10 != null ? ` (${b10 >= 0 ? "+" : "\u2212"}${Math.abs(b10).toFixed(2)})` : ""} \u00b7 red: below 0 \u00b7 dashed: season avg`, x0, top + ht + 18, { size: 6.5, color: "#8e8e93" });
+    d.text(`Green: top 10 pace${b10 != null ? ` (${b10 >= 0 ? "+" : "\u2212"}${Math.abs(b10).toFixed(2)})` : ""} \u00b7 red: below 0 \u00b7 dashed: season avg`, x0 + 16, top + ht + 16, { size: 7, color: "#8e8e93" });
   } else if (a.series.length >= 3) {
     const vals = ma(a.series.map((q) => q.value)), x0 = M + W * 0.62, w = W * 0.38, top = 104, ht = 74;
     const lo = Math.min(...vals, 0), hi = Math.max(...vals, 0), Y = (v) => top + ht - ((v - lo) / (hi - lo || 1)) * ht;
@@ -1415,10 +1415,11 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
         r.cells.forEach((b, c) => {
           const cx = x + NAME_W + cellW * c;
           if (!b) { d.text("\u2014", cx + cellW / 2 - 3, ry + ROW_H / 2 + 3, { size: 8.5, color: P.faint, align: "center" }); return; }
-          d.text(fmtStat(b.def, b.value), cx + 4 + 2 * k, ry + 4 + vs * 0.85, { size: vs, bold: true, color: P.ink }); // (colour is for the ranks)
-          // (update 1000) what it's from, on its own line under the value (smaller when the cell is narrow; never into the next cell)
-          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, cx + 4 + 2 * k, ry + 4 + vs * 0.85 + z + 5, { size: z, color: P.soft }); } }
-          pillAt(b, cx + cellW - 8, ry + 4 + vs * 0.8, 5.6 + 1.6 * k);
+          /* (update 1186) the value and its rank together, centred in the cell; what it's from centred under them */
+          const vt = fmtStat(b.def, b.value), ps0 = 5.6 + 1.6 * k, gw = textWidth(vt, vs, true) + (b.rank ? 8 + pillW(b, ps0) : 0), mid = cx + cellW / 2 - 3, gx = Math.max(cx + 2, mid - gw / 2);
+          d.text(vt, gx, ry + 4 + vs * 0.85, { size: vs, bold: true, color: P.ink }); // (colour is for the ranks)
+          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + 5, { size: z, color: P.soft, align: "center" }); } }
+          pillAt(b, gx + gw, ry + 4 + vs * 0.8, ps0);
           // (update 678: no "Avg" under the value: the player's own numbers only)
           // (update 571) where they sit in the field: worst on the left, best on the right; the tick is the field's average
           if (SLIDERS && b.def.higher != null && b.lo != null && b.hi != null && b.hi > b.lo) { // (update 627: every tour, not only a short page; 998: off)
