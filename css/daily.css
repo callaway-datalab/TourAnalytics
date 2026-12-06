@@ -4275,6 +4275,22 @@ html[data-theme] .pm-rk-pct { letter-spacing: 0.04em; }
 /* (update 1188) phones: the Player Stats cards run edge to edge (the year and Filters pills keep their margin) */
 @media (max-width: 640px) {
   html[data-theme] main .pm-on .pm-hero-wrap > .pm-hero, html[data-theme] main .pm-on .sg-panel > .pm-block {
-    margin-left: calc(-1 * clamp(1rem, 4vw, 3rem)) !important; margin-right: calc(-1 * clamp(1rem, 4vw, 3rem)) !important; }
+    margin-left: calc(50% - 50vw) !important; margin-right: 0 !important; width: 100vw; box-sizing: border-box; } /* (update 1190: measured from the screen's edge) */
   html[data-theme] main .pm-on .pm-hero, html[data-theme] main .pm-on .sg-panel > .pm-block { padding-left: 18px; padding-right: 18px; }
 }
+/* (update 1190) phones: the cards on Home and every Stats page run to the screen's edges (not inside another card, a pop-up or
+   a side-by-side grid) */
+@media (max-width: 640px) {
+  html[data-theme] main :is(.ip-card, .cf-chart, .ip-tw, .td-sec, .pt-card, .bc-hero, .td-lead, .cx-card, .pm-legacy.panel, .cpm):not(:is(.ip-card, .cf-chart, .ip-tw, .td-sec, .pt-card, .cx-card, .bc-hero, .td-lead, .pm-block, .pm-hero, .ip-pop, .popup, .modal, dialog, [role="dialog"], .td-tiles, .td-my-tiles, .ip-tiles) *) {
+    margin-left: calc(50% - 50vw) !important; margin-right: 0 !important; width: 100vw !important; max-width: none !important; box-sizing: border-box !important;
+    border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; }
+  html[data-theme] main :is(.ip-card, .cf-chart, .td-sec, .pt-card, .bc-hero, .td-lead, .cx-card):not(:is(.ip-card, .cf-chart, .td-sec, .pt-card, .cx-card, .pm-block, .pm-hero, .ip-pop, .popup, .modal, dialog, [role="dialog"], .td-tiles, .td-my-tiles, .ip-tiles) *) { padding-left: 18px !important; padding-right: 18px !important; }
+}
+/* (update 1190) Course Edge: the week's details under the chart, not over it */
+html[data-theme] .cf-wkwrap .cf-tip { position: static; transform: none !important; width: auto; max-width: none; margin: 8px 0 0; padding: 10px 12px; box-shadow: none; }
+html[data-theme] .cf-wkwrap .cf-tip .cf-tip-g { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 8px; row-gap: 2px; }
+html[data-theme] .cf-wkwrap .cf-tip .cf-tip-g span { grid-row: 1; font-size: 0.72rem; color: var(--ip-mute, #85817a); padding-right: 14px; }
+html[data-theme] .cf-wkwrap .cf-tip .cf-tip-g b { grid-row: 2; text-align: left; padding-right: 14px; }
+html[data-theme] .cf-wkwrap .cf-tip .cf-tip-u { display: none; }
+/* (update 1190) the tables' headers: a little smaller, with more room */
+html[data-theme] .ip-t th { font-size: 0.64rem; padding: 9px 10px; line-height: 1.25; }

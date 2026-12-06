@@ -232,6 +232,12 @@ export async function fitTab(box, key, name) {
       el("p", { class: "muted small cf-ch-n" }, ST.plan?.picks?.length ? "Green: an edge · red: the field gains more · gold dot: in the schedule built below · a dash: no edge on record there. Tap or drag along the chart for each week." : "Green: an edge · red: the field gains more there · a dash: no edge on record. Tap or drag along the chart for each week.")]); };
   // chart 2: game edge (across) against history there (up), each course a dot coloured by its edge vs the field
   // the table
+  /* (update 1190) the edge vs the field on a colour scale: red (the most lost) through orange and yellow (none) to green (the
+     biggest edge), as the rank bar on Player Stats */
+  const vsCol = (v, max) => { const light = document.documentElement.dataset.theme === "light";
+    const Z = light ? [[200, 30, 30], [235, 110, 10], [190, 150, 0], [110, 170, 20], [20, 150, 60]] : [[235, 55, 50], [255, 140, 30], [255, 205, 20], [165, 220, 50], [48, 209, 88]];
+    const t = Math.max(0, Math.min(1, (v / (max || 1) + 1) / 2)) * 4, i = Math.min(3, Math.floor(t)), f = t - i;
+    return `rgb(${Z[i].map((c, j) => Math.round(c + (Z[i + 1][j] - c) * f)).join(",")})`; };
   const tableEl = () => { const xs = ordered(), max = Math.max(0.01, ...xs.map((o) => Math.abs(o.r.vs)));
     return el("div", { class: "ip-tw" }, el("table", { class: "ip-t cf-t" }, [
       el("thead", {}, el("tr", {}, ["#", "Course", "Game edge", "History", "Edge vs field", ""].map((h, i) => el("th", { class: i >= 2 && i <= 4 ? "num" : null, title: ["", "", "What their game gains on the field here, against a normal week", "How they've actually played there against their usual those years (rounds there)", "Their overall edge (game and history) minus the expected field's: an edge only counts if it beats everyone else's", ""][i] || null }, h)))),
@@ -239,7 +245,7 @@ export async function fitTab(box, key, name) {
         const tr = el("tr", { class: "cf-tr", tabindex: "0", role: "button", "aria-expanded": "false" }, [el("td", { class: "ip-rk" }, String(i + 1)), el("td", {}, [el("span", { class: "cf-caret", "aria-hidden": "true" }, "▸"), r.name, e ? el("small", { class: "cf-date" }, `${md(e.start)}${ST.yr === "all" ? `, ${e.start.slice(0, 4)}` : ""} · ${e.name}`) : null, evLine(r) && !e ? el("small", { class: "cf-evs" }, evLine(r)) : null, r.small ? el("span", { class: "cf-tag", title: "Small field: a rough guide" }, "small field") : null, r.sh ? el("span", { class: "cf-tag cf-sh", title: "Includes the shot data: misses and blow-up holes" }, "shot data") : null, (() => { const en = (e ? [e.name] : evList(r)).map(entered).find(Boolean); /* (update 1139: that week's tournament) */ return en ? el("span", { class: "cf-tag cf-in", title: `${name} is in the field${en.start ? ` (${en.start})` : ""}` }, "✓ entered") : null; })()]),
           el("td", { class: `num ${cls(r.eff)}` }, sg2(r.eff)),
           el("td", { class: `num ${r.hist ? cls(r.hist.resid) : "muted"}` }, r.hist ? [sg2(r.hist.resid), el("small", { class: "cf-rds" }, `${r.hist.n} rds`)] : "—"),
-          el("td", { class: `num strong ${cls(r.vs)}` }, sg2(r.vs)),
+          el("td", { class: "num strong cf-vs", style: `color:${vsCol(r.vs, max)}` }, sg2(r.vs)), /* (update 1190: a colour scale, red to green) */
           el("td", { class: "cf-bart" }, el("span", { class: "cf-mid" }, el("i", { class: r.vs >= 0 ? "pos" : "neg", style: `width:${Math.round((Math.abs(r.vs) / max) * 50)}%` })))]);
         const toggle = () => { const on = open.hidden; if (on && !open.firstChild.firstChild) open.firstChild.append(detail(r)); open.hidden = !on; tr.classList.toggle("on", on); tr.setAttribute("aria-expanded", String(on)); };
         tr.addEventListener("click", toggle); tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } });
