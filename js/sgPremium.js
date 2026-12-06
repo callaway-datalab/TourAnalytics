@@ -572,11 +572,25 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
   const rk = S.showRanks && r.rank && r.of > 1 ? el("button", { type: "button", class: "pm-hero-rank", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${r.of}. Show the rankings` }, [el("span", { class: "num" }, `#${r.rank}`), el("small", {}, `of ${r.of} players`)]) : null;
   rk?.addEventListener("click", () => rankChip ? rankChip.click() : S.rankPopup());
   /* (update 1182) the rank as a track under the number: the field from last (left) to #1 (right), the player's dot on it, the top 10 marked */
-  const track = rk ? (() => { const of = r.of, at = ((of - r.rank) / (of - 1)) * 100, t10 = of > 10 ? (9 / (of - 1)) * 100 : 0, top = Math.max(1, Math.round((100 * r.rank) / of));
+  const track = rk ? (() => { const of = r.of, top = Math.max(1, Math.round((100 * r.rank) / of));
+    /* (update 1185) placed by the raw number, not the rank: the worst in the field at the left, the median player's number in
+       the middle (yellow), the best at the right; so a close #2 and #3 sit close. The rank wears the colour under the dot. */
+    const vs = (r.vals || []).map((x) => x.v), best = vs[0], worst = vs.at(-1), med = vs.length ? (vs.length % 2 ? vs[(vs.length - 1) / 2] : (vs[vs.length / 2 - 1] + vs[vs.length / 2]) / 2) : null;
+    const sgn = best >= worst ? 1 : -1, g = (x) => sgn * x; /* (lower-is-better stats turned round, so right is always better) */
+    const posOf = (x) => { if (x == null || best == null || best === worst) return ((of - r.rank) / Math.max(1, of - 1)) * 100;
+      const gx = g(x), gw = g(worst), gm = g(med), gb = g(best), cl = (t) => Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0.5));
+      return gx <= gm ? 50 * (gm === gw ? 1 : cl((gx - gw) / (gm - gw))) : 50 + 50 * (gb === gm ? 1 : cl((gx - gm) / (gb - gm))); };
+    const at = posOf(v);
+    const light = document.documentElement.dataset.theme === "light";
+    const stops = light ? [[0, [150, 0, 22]], [20, [225, 38, 30]], [35, [235, 100, 10]], [50, [225, 150, 0]], [65, [120, 190, 20]], [80, [30, 185, 80]], [100, [0, 128, 46]]]
+      : [[0, [176, 0, 26]], [20, [255, 59, 48]], [35, [255, 122, 26]], [50, [255, 179, 0]], [65, [155, 226, 45]], [80, [52, 227, 106]], [100, [0, 168, 58]]];
+    const colAt = (p) => { let i = 1; while (i < stops.length - 1 && p > stops[i][0]) i++; const [p0, c0] = stops[i - 1], [p1, c1] = stops[i], t = p1 === p0 ? 0 : Math.max(0, Math.min(1, (p - p0) / (p1 - p0)));
+      return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * t)).join(",")})`; };
+    const fmtM = (x) => (x == null ? "" : S.isSG() ? `${x > 0 ? "+" : x < 0 ? "\u2212" : ""}${Math.abs(x).toFixed(2)}` : S.fmtV(x));
     const b = el("button", { type: "button", class: "pm-rk", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${of}, top ${top}%. Show the rankings` }, [
-      el("span", { class: "pm-rk-h" }, [el("span", { class: "pm-rk-n num" }, `#${r.rank}`), el("span", { class: "pm-rk-of" }, `of ${of} players`), el("span", { class: `pm-rk-pct ${top <= 50 ? "gain" : "loss"}` }, top <= 50 ? `Top ${top}%` : `Bottom ${Math.max(1, Math.round((100 * (of - r.rank + 1)) / of))}%`)]),
-      el("span", { class: "pm-rk-track" }, [t10 ? el("span", { class: "pm-rk-t10", style: `width:${t10.toFixed(2)}%` }) : null, el("span", { class: "pm-rk-m", style: `left:${at.toFixed(2)}%` })]),
-      el("span", { class: "pm-rk-ax" }, [el("span", {}, `#${of}`), el("span", {}, of > 10 ? "Top 10 \u00b7 #1" : "#1")])]);
+      el("span", { class: "pm-rk-h" }, [el("span", { class: "pm-rk-n num", style: `color:${colAt(at)}` }, `#${r.rank}`), el("span", { class: "pm-rk-of" }, `of ${of} players`), el("span", { class: `pm-rk-pct ${top <= 50 ? "gain" : "loss"}` }, top <= 50 ? `Top ${top}%` : `Bottom ${Math.max(1, Math.round((100 * (of - r.rank + 1)) / of))}%`)]),
+      el("span", { class: "pm-rk-track" }, [el("span", { class: "pm-rk-m", style: `left:${at.toFixed(2)}%` })]),
+      el("span", { class: "pm-rk-ax" }, [el("span", {}, `#${of}`), med != null ? el("span", {}, `Median ${fmtM(med)}`) : null, el("span", {}, "#1")])]);
     b.addEventListener("click", () => rk.click()); return b; })() : null;
   // form: the last 12 rounds (3 events) against the 12 before, in the old chip's own word
   const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -659,16 +673,28 @@ export function productBlock(S, mine) {
   const cur = noProd ? null : list.at(-1).top; let from = list.length; if (cur) { from = list.length - 1; while (from > 0 && (list[from - 1].top === cur || !list[from - 1].top)) from--; }
   const changed = cur && from > 0, word = { Driver: "driver", "Non-Driver": "woods", Irons: "irons", Wedges: "wedges", Putters: "putter", Balls: "ball" }[kind] || "product";
   const lab = (g) => (by === "round" ? `${shortD(g.d)}${g.rs[0]?.roundNo ? ` R${g.rs[0].roundNo}` : ""}` : by === "event" ? (g.ev || shortD(g.d)) : by === "month" ? mon(g.d) : g.d.slice(0, 4));
-  const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, "Tap a bar for its numbers.");
+  const info = el("p", { class: "pm-drop-info pm-pt-info", "aria-live": "polite" }); /* (update 1185: no "Tap a bar" line) */
   let sel = -1;
+  const say = (i) => { const g = list[i]; if (!g) { mount(info, null); return; } mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`]); };
   const chart = sized("pm-pt", (W) => {
     const H = 150, T = 8, B = H - 22, mx = Math.max(0.5, ...list.map((g) => g.v)), mn = Math.min(0, ...list.map((g) => g.v)), y = (v) => T + ((mx - v) / (mx - mn || 1)) * (B - T);
     const bw = W / list.length, s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
     s.append(sv("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "pm-pt-0" }));
+    const bars = [];
     list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("rect", { x: (i * bw + Math.min(2, bw * 0.15)).toFixed(1), y: Math.min(y(g.v), y(0)).toFixed(1), width: Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), height: Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), rx: Math.min(3, bw / 4), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
-      const h = sv("rect", { x: (i * bw).toFixed(1), y: 0, width: bw.toFixed(1), height: H, fill: "transparent", class: "pm-hit" });
-      h.addEventListener("click", () => { if (editOn && g.ev) { EDIT.ev = edKey(g); S.draw(); return; } sel = i; chart.redraw(); mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`]); });
-      s.append(r, h); });
+      bars.push(r); s.append(r);
+      if (editOn) { const h = sv("rect", { x: (i * bw).toFixed(1), y: 0, width: bw.toFixed(1), height: H, fill: "transparent", class: "pm-hit" });
+        h.addEventListener("click", () => { if (g.ev) { EDIT.ev = edKey(g); S.draw(); } }); s.append(h); } });
+    /* (update 1185) as Drop the worst rounds: tap anywhere on the chart, or hold and drag left and right, and the bar under the
+       finger is picked as it moves; a double tap clears it */
+    if (!editOn) { s.classList.add("pm-pt-svg"); let down = false, lastT = 0, lastI = -9;
+      const at = (e) => { const b = s.getBoundingClientRect(); if (!b.width) return -1; return Math.max(0, Math.min(list.length - 1, Math.floor(((e.clientX - b.left) / b.width) * list.length))); };
+      const pick = (i) => { if (i < 0 || i === sel) return; sel = i; bars.forEach((b, j) => b.classList.toggle("on", j === i)); say(i); };
+      s.addEventListener("pointerdown", (e) => { const now = e.timeStamp || Date.now(), i0 = at(e);
+        if (now - lastT < 350 && Math.abs(i0 - lastI) <= Math.max(2, Math.round(list.length / 25))) { lastT = 0; down = false; sel = -1; bars.forEach((b) => b.classList.remove("on")); say(-1); return; }
+        lastT = now; lastI = i0; down = true; try { s.setPointerCapture(e.pointerId); } catch { /* */ } pick(i0); });
+      s.addEventListener("pointermove", (e) => { if (down) pick(at(e)); });
+      const up = () => { down = false; }; s.addEventListener("pointerup", up); s.addEventListener("pointercancel", up); s.addEventListener("lostpointercapture", up); }
     return s; });
   /* (update 1179) the product picker as the Equipment page's toggle, on one line; no Round / Event / Month / Year row */
   const kindChips = kinds.length > 1 ? el("div", { class: "seg pm-seg pm-kinds", role: "group", "aria-label": "Product" }, kinds.map((k) => { const on = k === kind, b = el("button", { type: "button", class: `seg-btn${on ? " on" : ""}`, "aria-pressed": String(on) }, k); b.addEventListener("click", () => { if (!on) { st.productKind = k; S.draw(); } }); return b; })) : null;

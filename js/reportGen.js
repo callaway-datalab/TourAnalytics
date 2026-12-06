@@ -86,7 +86,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     const vals = everyone.map((p) => ({ key: p.key, v: perRound(p.rounds, cat) })).filter((x) => x.v != null && Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
     const i = vals.findIndex((x) => x.key === me.key);
     const fieldVals = vals.filter((x) => x.key !== me.key).map((x) => x.v);
-    return { rank: i >= 0 && vals.length > 1 ? i + 1 : null, of: vals.length, fieldAvg: mean(fieldVals), best: vals[0] || null, low: vals[vals.length - 1] || null };
+    return { rank: i >= 0 && vals.length > 1 ? i + 1 : null, of: vals.length, fieldAvg: mean(fieldVals), best: vals[0] || null, low: vals[vals.length - 1] || null, top10: vals.length >= 10 ? vals[9].v : null }; /* (update 1185: top10, the #10 player's number: the hero chart's green zone) */
   };
   const overall = { value: perRound(mine), rounds: mine.length, ...rankOf(null) };
   const byCat = cats.map((k) => ({ cat: k, name: CAT_NAME[k], value: perRound(mine, k), ...rankOf(k) }));
@@ -459,7 +459,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     if (e) basics.push(e);
   }
   return { catShift, shiftSpan, me: { key: me.key, label: me.label }, cats, from: ySet && series.length ? day(series[0].date) : from, to: ySet && series.length ? day(series.at(-1).date) : to, overall, // (update 550: seasons: their first and last rounds)
-    byCat, series, rankHist, slope, catTrend, netTrend, numbers, elite: elite.filter((e) => e.kind !== "category").slice(0, 4), eliteAll: elite, strong, rising, focusAll: focus, form, halves, peaks: peaks.map((s) => ({ ...s, best: bestCat(s), worst: worstCat(s) })),
+    byCat, series, rankHist, rollByEvent: byEvent, slope, catTrend, netTrend, numbers, elite: elite.filter((e) => e.kind !== "category").slice(0, 4), eliteAll: elite, strong, rising, focusAll: focus, form, halves, peaks: peaks.map((s) => ({ ...s, best: bestCat(s), worst: worstCat(s) })),
     minShots, extraCharts, formSeries: ser, unit: byEvent ? "event" : "round", valleys: valleys.map((s) => ({ ...s, best: bestCat(s), worst: worstCat(s) })), groups, products, productTable, focus: top, players: everyone.length, detail, minRounds: minR, compared: others.length, tour, basics, grid, bands: BANDS.map(([l]) => l), udGrid, puttGrid, teeGrid, teeSplit, teeAllRow, parScoring: parScoring.some(Boolean) ? parScoring : null,
     shotlink: [...new Set(mine.concat(myAll).map((rd) => String(rd.tour || "")))].some((t) => /^(pga|korn)/i.test(t)) };
 }
@@ -571,23 +571,27 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     d.text(r2 == null ? "Not enough rounds to compare." : r2 === 0 ? "The same per round." : `A round ${r2 > 0 ? "better" : "worse"} than ${A0.label}.`, x0, 191, { size: 8, color: "#a1a1a6" });
     const k0 = A0.a.overall.rank, k1 = A1.a.overall.rank;
     if (k0 && k1) d.text(`Rank ${k0} \u2192 ${k1}${k1 < k0 ? ` (up ${k0 - k1})` : k1 > k0 ? ` (down ${k1 - k0})` : " (the same)"}`, x0, 203, { size: 7.5, bold: true, color: k1 < k0 ? "#7ee2a2" : k1 > k0 ? "#ff8a80" : "#c7c7cc" });
-  } else if (a.rankHist?.length >= 2) {
-    // (update 227) Weekly Rank History: 1st at the top, a gold line, the latest rank marked
-    // (update 595) the last 6 months only (back from their latest tournament; at least the last two points)
-    const lastMs = Date.parse(String(a.rankHist.at(-1).date).slice(0, 10)), from6 = Number.isFinite(lastMs) ? lastMs - 182.6 * 864e5 : null;
-    const h6 = from6 == null ? a.rankHist : a.rankHist.filter((q) => (Date.parse(String(q.date).slice(0, 10)) || 0) >= from6);
-    const h = h6.length >= 2 ? h6 : a.rankHist.slice(-2), x0 = M + W * 0.62, w = W * 0.38, top = 104, ht = 74;
-    const worst = Math.max(...h.map((q) => q.rank)), best = Math.min(...h.map((q) => q.rank));
-    const lo = Math.max(1, best - Math.ceil((worst - best) * 0.1) - 1), hi = worst + Math.ceil((worst - best) * 0.1) + 1;
-    const Y = (rk) => top + ((rk - lo) / (hi - lo || 1)) * ht;
+  } else if (a.series.length >= 4) {
+    // (update 1185) the Stats page's hero chart: the rolling 12-round average (3 events on the DP World Tour), the green
+    // zone at the top 10 pace (the #10 player's average), red below 0, the season average dashed
+    const ser = [...a.series].sort((p, q) => String(p.date).localeCompare(String(q.date)));
+    const units = []; if (a.rollByEvent) { const at = new Map(); for (const q of ser) { const k = `${q.event}|${q.year}`; if (!at.has(k)) { at.set(k, []); units.push(at.get(k)); } at.get(k).push(q); } } else for (const q of ser) units.push([q]);
+    const N = a.rollByEvent ? 3 : 12, n = units.length >= N + 3 ? N : Math.max(2, Math.min(N, Math.floor(units.length / 2)));
+    const vals = []; for (let i = n - 1; i < units.length; i++) { const w = units.slice(i - n + 1, i + 1).flat(); vals.push(mean(w.map((q) => q.value))); }
+    const b10 = a.overall.top10, season = a.overall.value, x0 = M + W * 0.62, w = W * 0.38, top = 104, ht = 74;
+    const all = [...vals, ...(b10 != null ? [b10] : []), ...(season != null ? [season] : [])];
+    const lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2, Y = (v) => top + ((hi - v) / (hi - lo || 1)) * ht, L = 16, pw = w - 12 - L;
     d.roundRect(x0 - 12, top - 22, w + 12, ht + 52, 12, { fill: "#141815" });
-    cap("Season Rank Trend - Past 6 Months", x0, top - 6, "#8e8e93", "left", 6.5); // (update 669) // (update 663: rolling, as the Trend)
-    const pts = h.map((q, i) => [x0 + (i / (h.length - 1)) * (w - 12), Y(q.rank)]);
+    cap(`SG: Total \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0, top - 6, "#8e8e93", "left", 6.5);
+    if (b10 != null && b10 < hi) d.rect(x0 + L, top, pw, Math.max(0, Y(b10) - top), { fill: "#1c3322" });
+    if (lo < 0) { const y0 = Math.max(top, Math.min(top + ht, Y(0))); d.rect(x0 + L, y0, pw, top + ht - y0, { fill: "#34191b" }); }
+    const step = hi - lo > 3 ? 1 : 0.5; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) d.text(`${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`, x0 + L - 4, Y(v) + 2.2, { size: 6, color: "#8e8e93", align: "right" });
+    if (b10 != null) d.line(x0 + L, Y(b10), x0 + L + pw, Y(b10), { color: "#30d158", width: 0.6 });
+    if (season != null) d.line(x0 + L, Y(season), x0 + L + pw, Y(season), { color: "#e5e5ea", width: 0.8, dash: [3, 2] });
+    const pts = vals.map((v, i) => [x0 + L + (i / Math.max(1, vals.length - 1)) * pw, Y(v)]);
     d.polyline(pts, { color: P.goldLight, width: 1.8 });
     d.dot(...pts[pts.length - 1], 3, P.goldLight);
-    const lastQ = h[h.length - 1], ord = (n) => { const t = ["th", "st", "nd", "rd"], v = n % 100; return n + (t[(v - 20) % 10] || t[v] || t[0]); };
-    d.text(`${ord(lastQ.rank)} of ${lastQ.of}`, Math.min(pts[pts.length - 1][0] + 6, x0 + w - 40), pts[pts.length - 1][1] + (pts[pts.length - 1][1] < top + 10 ? 12 : -5), { size: 7.5, bold: true, color: P.goldLight });
-    d.text(`Best ${ord(best)} \u00b7 higher on the chart = better rank`, x0, top + ht + 18, { size: 6.5, color: "#8e8e93" });
+    d.text(`Green: top 10 pace${b10 != null ? ` (${b10 >= 0 ? "+" : "\u2212"}${Math.abs(b10).toFixed(2)})` : ""} \u00b7 red: below 0 \u00b7 dashed: season avg`, x0, top + ht + 18, { size: 6.5, color: "#8e8e93" });
   } else if (a.series.length >= 3) {
     const vals = ma(a.series.map((q) => q.value)), x0 = M + W * 0.62, w = W * 0.38, top = 104, ht = 74;
     const lo = Math.min(...vals, 0), hi = Math.max(...vals, 0), Y = (v) => top + ht - ((v - lo) / (hi - lo || 1)) * ht;
