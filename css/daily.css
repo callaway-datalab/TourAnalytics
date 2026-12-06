@@ -4158,3 +4158,6 @@ html[data-theme] .pm-ks-bar .pm-pbar { height: 7px; }
 
 /* (update 1176) no What if?: on a computer, Drop the worst rounds sits beside Getting better or worse (no empty half) */
 @media (min-width: 0px) { html[data-theme] .sg-panel:has(> .pm-block) > .pm-drop { grid-column: auto; } }
+
+/* (update 1178) Drop the worst rounds: hold and drag across the chart (side to side picks bars; up and down still scrolls the page) */
+html[data-theme] .pm-drop-svg { touch-action: pan-y; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

@@ -328,7 +328,13 @@ export function dropBlock(S, f, mode = "stats") {
     mount(info, [el("b", {}, rd.event || "Round"), `${rd.roundNo ? ` \u00b7 Round ${rd.roundNo}` : ""} \u00b7 ${shortD(rd.date)}, ${String(rd.date || "").slice(0, 4)}: `, el("b", { class: v >= 0 ? "gain" : "loss" }, `${sgN(v)} strokes gained`), sel && i < sel.k ? ` \u00b7 one of the ${sel.k} dropped for #${sel.t}` : ""]); };
   tots.forEach((v, i) => { const r = mk("rect", { x: (P + i * bw + Math.min(1, bw * 0.15)).toFixed(1), y: Math.min(y(v), y(0)).toFixed(1), width: Math.max(1, bw - Math.min(2, bw * 0.3)).toFixed(1), height: Math.max(1, Math.abs(y(v) - y(0))).toFixed(1), rx: "1", class: sel && i < sel.k ? "pm-r drop" : "pm-r" });
     r.append(mk("title", {}, [document.createTextNode(`${sgN(v)} strokes gained`)])); svg.append(r);
-    const h = mk("rect", { x: (P + i * bw).toFixed(1), y: 0, width: Math.max(1, bw).toFixed(1), height: H, class: "pm-hit" }); h.addEventListener("click", () => pick(i)); hits.push(r); svg.append(h); });
+    hits.push(r); });
+  /* (update 1178) tap anywhere on the chart, or hold and drag left and right: the bar under the finger is picked as it moves */
+  { let cur = -1, down = false; const at = (e) => { const b = svg.getBoundingClientRect(); if (!b.width) return -1; const px = ((e.clientX - b.left) / b.width) * W; return Math.max(0, Math.min(n - 1, Math.floor((px - P) / bw))); };
+    const go = (e) => { const i = at(e); if (i >= 0 && i !== cur) { cur = i; pick(i); } };
+    svg.addEventListener("pointerdown", (e) => { down = true; cur = -1; try { svg.setPointerCapture(e.pointerId); } catch { /* */ } go(e); });
+    svg.addEventListener("pointermove", (e) => { if (down) go(e); });
+    const up = () => { down = false; }; svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up); svg.addEventListener("lostpointercapture", up); }
   svg.append(mk("line", { x1: P, x2: W - P, y1: y(0), y2: y(0), class: "pm-r0" }));
   /* (update 1177) each line's label centred under it; smaller when lines are close, and on a second row if they still would touch */
   const cuts = rows.filter((x) => x.k).map((x) => ({ x, xx: P + x.k * bw, s: `#${x.t}` })).sort((a, b) => a.xx - b.xx), CW = 0.62;
