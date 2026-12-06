@@ -4155,3 +4155,6 @@ html[data-theme] .pm-ks-bar { position: relative; padding-top: 15px; min-width: 
 html[data-theme] .pm-ks-bar .pm-ks-r { position: absolute; top: 0; white-space: nowrap; font-size: 11px; line-height: 1; text-align: left; }
 html[data-theme] .pm-ks-bar .pm-ks-r0 { position: static; display: block; text-align: right; }
 html[data-theme] .pm-ks-bar .pm-pbar { height: 7px; }
+
+/* (update 1176) no What if?: on a computer, Drop the worst rounds sits beside Getting better or worse (no empty half) */
+@media (min-width: 0px) { html[data-theme] .sg-panel:has(> .pm-block) > .pm-drop { grid-column: auto; } }
