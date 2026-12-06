@@ -472,7 +472,8 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
   const pts = []; for (let i = n - 1; i < fu.length; i++) { const w = fu.slice(i - n + 1, i + 1).flat(), v = S.metric(w); if (v != null && Number.isFinite(v)) pts.push({ v, d: String(w.at(-1)?.date || "").slice(0, 10), ev: w.at(-1)?.event || "" }); }
   if (pts.length < 2) return null;
   const vals = S.rankAmong(slicedField, S.me.key).vals || [], at = (k) => (vals.length >= k ? vals[k - 1].v : null);
-  const bands = [[at(10), "Top 10 pace"], [at(50), "Top 50"], [0, "Tour avg"]].filter(([v]) => v != null && Number.isFinite(v));
+  /* (update 1172) only the top 10 zone and the season line; their values and what they mean behind the header's info button */
+  const bands = [[at(10), "Top 10 pace"]].filter(([v]) => v != null && Number.isFinite(v));
   const unit = S.eventMode ? "events" : "rounds";
   const season = S.metric(mine), hasSeason = season != null && Number.isFinite(season); /* (update 1171) the big number, as a line on the chart */
   /* (update 1169) no line under the chart; a tap anywhere on it opens every tournament (the old chart's pop-up) */
@@ -482,23 +483,15 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
   const sel = pts.length - 1;
   const draw = () => {
     /* (update 1168) the old chart's footprint: 160px tall (180 on a wide screen); the band names in their own margin on the right */
-    const W = Math.max(260, Math.round(box.clientWidth || 320)), H = W > 640 ? 180 : 160, L = 26, Rt = 50, T = 8, B = H - 18;
+    const W = Math.max(260, Math.round(box.clientWidth || 320)), H = W > 640 ? 180 : 160, L = 26, Rt = 6, T = 8, B = H - 18;
     const all = [...pts.map((p) => p.v), ...bands.map(([v]) => v), ...(hasSeason ? [season] : [])], lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2;
     const y = (v) => T + ((hi - v) / (hi - lo || 1)) * (B - T), x = (i) => L + (i / (pts.length - 1)) * (W - L - Rt);
     const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "pm-roll-svg" });
     const b10 = bands.find(([, t]) => t === "Top 10 pace")?.[0], b50 = bands.find(([, t]) => t === "Top 50")?.[0];
     if (b10 != null) s.append(sv("rect", { x: L, y: T, width: W - L - Rt, height: Math.max(0, y(b10) - T), class: "pm-band top" }));
-    if (b10 != null && b50 != null) s.append(sv("rect", { x: L, y: y(b10), width: W - L - Rt, height: Math.max(0, y(b50) - y(b10)), class: "pm-band mid" }));
     const step = hi - lo > 3 ? 1 : 0.5; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) s.append(sv("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "pm-roll-t" }, `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`));
-    const short = { "Top 10 pace": "Top 10", "Top 50": "Top 50", "Tour avg": "Tour avg" };
-    /* (update 1171) the season average (the big number above) as a white dashed line, named in the right margin with the bands */
-    const marks = [...bands.map(([v, t]) => ({ v, t: short[t] || t, c: "" })), ...(hasSeason ? [{ v: season, t: "Season", c: " season" }] : [])].sort((a, b) => b.v - a.v);
-    const GP = 25, ys = marks.map((m) => y(m.v)); for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] < GP) ys[i] = ys[i - 1] + GP;
-    for (let i = ys.length - 1; i >= 0; i--) ys[i] = Math.min(ys[i], i === ys.length - 1 ? B - 2 : ys[i + 1] - GP);
-    for (let i = 0; i < ys.length; i++) ys[i] = Math.max(ys[i], i === 0 ? T + 9 : ys[i - 1] + GP);
-    bands.forEach(([v]) => s.append(sv("line", { x1: L, x2: W - Rt, y1: y(v), y2: y(v), class: `pm-band-l${v === 0 ? " zero" : ""}` })));
+    bands.forEach(([v]) => s.append(sv("line", { x1: L, x2: W - Rt, y1: y(v), y2: y(v), class: "pm-band-l" })));
     if (hasSeason) s.append(sv("line", { x1: L, x2: W - Rt, y1: y(season), y2: y(season), class: "pm-season-l" }));
-    marks.forEach((m, i) => s.append(sv("text", { x: W - Rt + 5, y: ys[i] - 1, class: `pm-roll-t pm-band-t${m.c}` }, m.t), sv("text", { x: W - Rt + 5, y: ys[i] + 10, class: `pm-roll-t${m.c}` }, sgTxt(m.v))));
     s.append(sv("polyline", { points: pts.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" "), class: "pm-roll-line" }));
     const p = pts[sel], cx = x(sel), cy = y(p.v);
     s.append(sv("line", { x1: cx, x2: cx, y1: T, y2: B, class: "pm-roll-x" }), sv("circle", { cx, cy, r: 5, class: "pm-roll-dot" }));
@@ -508,7 +501,15 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
     box.replaceChildren(s);
   };
   try { new ResizeObserver(() => draw()).observe(box); } catch { /* */ } requestAnimationFrame(draw);
-  return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, el("p", { class: "pm-kick pm-kick-m pm-roll-k" }, `${what} Season Form \u2022 Rolling ${n}-${S.eventMode ? "event" : "round"} avg`)), box]);
+  const one = S.eventMode ? "event" : "round", b10v = bands[0]?.[0];
+  const key = el("div", { class: "pm-roll-key", hidden: true, id: `rk${Math.random().toString(36).slice(2, 8)}` }, [
+    el("p", {}, [el("i", { class: "pm-rk-sw line" }), el("b", {}, `Gold line: ${sgTxt(pts.at(-1).v)} now. `), `The average of the last ${n} ${unit}, worked out again after each ${one}.`]),
+    hasSeason ? el("p", {}, [el("i", { class: "pm-rk-sw season" }), el("b", {}, `Dashed line: ${sgTxt(season)}. `), "The season average (the big number above)."]) : null,
+    b10v != null ? el("p", {}, [el("i", { class: "pm-rk-sw top" }), el("b", {}, `Green zone: ${sgTxt(b10v)} or better. `), "Top 10 pace: the season average of the #10 player in this selection."]) : null,
+    el("p", { class: "pm-rk-tap" }, `Tap the chart for every ${S.eventMode ? "event" : "tournament"}.`)]);
+  const ib = el("button", { type: "button", class: "pm-roll-i", "aria-label": "What the chart shows", "aria-expanded": "false", "aria-controls": key.id }, "i");
+  ib.addEventListener("click", () => { const on = key.hidden; key.hidden = !on; ib.setAttribute("aria-expanded", String(on)); ib.classList.toggle("on", on); });
+  return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, [el("p", { class: "pm-kick pm-kick-m pm-roll-k" }, `${what} Season Form \u2022 Rolling ${n}-${one} avg`), ib]), key, box]);
 }
 
 // ======================== (update 1163) The main card, as in the mock-up ========================

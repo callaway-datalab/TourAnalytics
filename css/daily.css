@@ -4108,3 +4108,18 @@ html[data-theme] .pm-season-l { stroke: var(--ink); stroke-width: 1.5; stroke-da
 html[data-theme] .pm-roll-t.season { fill: var(--ink); font-weight: 800; }
 /* (update 1171) Home's square chart on a phone: the labels 15% smaller (category, value and percentile) */
 @media (max-width: 760px) { .td.bc .ts-lab { font-size: 21.25px; } .td.bc .ts-v { font-size: 23.8px; } .td.bc .ts-rk { font-size: 17px; } }
+
+/* (update 1172) the hero chart's info button (end of the header) and what it opens: each line's value and meaning */
+html[data-theme] .pm-roll-head { align-items: center; }
+html[data-theme] .pm-roll-i { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--bx-rule2); background: transparent; color: var(--pm-soft); font: italic 700 12px/1 Georgia, serif; cursor: pointer; position: relative; }
+html[data-theme] .pm-roll-i::after { content: ""; position: absolute; inset: -11px; }
+html[data-theme] .pm-roll-i.on { background: var(--bx-band); border-color: var(--bx-band); color: #0b0b0c; }
+html[data-theme] .pm-roll-key { margin: 4px 0 8px; padding: 10px 12px; border: 1px solid var(--bx-rule); border-radius: 8px; background: var(--bx-card); font-size: 12.5px; color: var(--pm-soft); }
+html[data-theme] .pm-roll-key p { margin: 0 0 6px; line-height: 1.4; }
+html[data-theme] .pm-roll-key p:last-child { margin-bottom: 0; }
+html[data-theme] .pm-roll-key b { color: var(--ink); }
+html[data-theme] .pm-rk-sw { display: inline-block; width: 16px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 3px solid var(--bx-gold); }
+html[data-theme] .pm-rk-sw.season { border-top: 2px dashed var(--ink); }
+html[data-theme] .pm-rk-sw.top { height: 10px; border: 0; border-radius: 2px; background: rgba(48, 209, 88, 0.35); }
+html[data-theme] .pm-rk-tap { font-size: 11.5px; color: var(--pm-mute); }
+html[data-theme] .pm-band-l { stroke-dasharray: none; stroke: var(--pm-gain); opacity: 0.45; } /* (update 1172) the top 10 zone's edge solid: the only dashed line is the season's */
