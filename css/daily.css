@@ -4310,3 +4310,30 @@ html[data-theme] .ip-t th { font-size: 0.64rem; padding: 9px 10px; line-height: 
 }
 html[data-theme] .pm-drop-body { display: block !important; }
 html[data-theme] .pm-drop-body > .pm-dt { margin-top: 12px; }
+/* (update 1193) chart headers: no grey box, a line under them instead (as the Around the Tour group headers) */
+html[data-theme] .td.bc .td-kick.mute { display: block; background: none !important; color: var(--td-soft) !important; padding: 0 0 6px !important; margin-bottom: 10px; letter-spacing: 0.14em; border-bottom: 1px solid var(--td-rule2); }
+/* (update 1193) Compare: no empty band above the card */
+html[data-theme] main:has(> .td.cx) { padding-top: 0 !important; }
+html[data-theme] .td.cx > .cx-card:first-child { margin-top: 0 !important; }
+@media (max-width: 640px) {
+  /* (update 1193) Course Edge: the bar column (hidden on phones) and its header out; Edge vs field keeps 18 px from the edge */
+  html[data-theme] .cf-t th:last-child, html[data-theme] .cf-t td.cf-bart { display: none !important; }
+  html[data-theme] main .ip-tw .cf-t td.cf-vs, html[data-theme] main .ip-tw .cf-t th:nth-child(5) { padding-right: 18px !important; }
+  /* (update 1193) Home: the three stories beside the lead run to the screen's edges, no gold line down the left */
+  html[data-theme] main .td.bc .td-side > .td-brief { border-left: 0 !important; margin-left: calc(50% - 50vw) !important; margin-right: 0 !important; width: 100vw !important; max-width: none !important; box-sizing: border-box !important; border-radius: 0 !important;
+    padding-left: max(18px, clamp(1rem, 4vw, 3rem)) !important; padding-right: max(18px, clamp(1rem, 4vw, 3rem)) !important; }
+}
+/* (update 1193) Ability vs consistency: the player's own dot when tapped */
+html[data-theme] .pm-sc-me.on { stroke: var(--ink); stroke-width: 2.5; }
+/* (update 1193) Drop the worst rounds: "+ Practice" and its pop-up */
+html[data-theme] .pm-addp { display: inline-flex; align-items: center; min-height: 40px; margin: 2px 0 10px; padding: 0 16px; border: 1.5px solid var(--bx-band); border-radius: 999px; background: transparent; color: var(--ink); font: 800 14px var(--font-body); cursor: pointer; }
+html[data-theme] .pm-addp:active { background: color-mix(in srgb, var(--bx-band) 18%, transparent); }
+html[data-theme] .pm-pp { padding: 18px; }
+html[data-theme] .pm-pp-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+html[data-theme] .pm-pp-x { min-width: 40px; min-height: 40px; border: 0; background: none; color: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
+html[data-theme] .pm-pp-list { display: grid; gap: 2px; margin: 12px 0 4px; }
+html[data-theme] .pm-pp-r { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 48px; padding: 6px 2px; border-bottom: 1px solid var(--bx-rule, rgba(128,128,128,.25)); font-size: 15px; line-height: 1.3; cursor: pointer; }
+html[data-theme] .pm-pp-r input { width: 20px; height: 20px; margin: 0; accent-color: var(--bx-band); }
+html[data-theme] .pm-pp-dot { opacity: 0.5; }
+html[data-theme] .pm-pp-r b.gain { color: var(--pm-gain); }
+html[data-theme] .pm-pp-nw { white-space: nowrap; }

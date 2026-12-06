@@ -2109,7 +2109,7 @@ export async function render(main, { previewClient } = {}) {
     // course form: the best there over the years (on the tour picked)
     const hist = field.map((p) => { const rs = sgRounds(rawOf(p)).filter(isU); return rs.length ? { k: p.key, rs, v: perRound(rs), yrs: new Set(rs.map(yrOf)).size } : null; }).filter(Boolean);
     const horses = hist.filter((x) => x.rs.length >= 8).sort((a, b) => b.v - a.v).slice(0, 3);
-    if (horses.length >= 2) out.push({ id: "up-horses", k: null, kind: "Course", score: 4.4, title: `Horses for courses at ${U.name}`, detail: horses.map((x) => `${nameOf(x.k)} ${sg2(x.v)} per round (${x.rs.length} rounds, ${x.yrs} year${x.yrs === 1 ? "" : "s"})`).join(" · "),
+    if (false /* (update 1193) Horses for courses removed */ && horses.length >= 2) out.push({ id: "up-horses", k: null, kind: "Course", score: 4.4, title: `Horses for courses at ${U.name}`, detail: horses.map((x) => `${nameOf(x.k)} ${sg2(x.v)} per round (${x.rs.length} rounds, ${x.yrs} year${x.yrs === 1 ? "" : "s"})`).join(" · "),
       to: "Leaderboards", run: toLead(`Who plays ${U.name} best?`) });
     // (update 760) the players picked: their record there, always with its context (is it good, is it enough to win, how
     // it compares with their other events), the skills that win here against theirs, and their own holes
@@ -2170,7 +2170,7 @@ export async function render(main, { previewClient } = {}) {
             detail: [nl, b && hs.length >= 6 ? `At ${c.name}, No. ${b.h} (par ${b.par}) is ${me ? "your" : poss(S)} best hole: ${me ? "you score" : "they score"} ${(-b.d).toFixed(2)} strokes a play lower than the field's average (${b.n} plays). ${w && w.d > 0.15 ? `On No. ${w.h} (par ${w.par}) ${me ? "you score" : "they score"} ${w.d.toFixed(2)} a play higher than the field: the one to plan for.` : ""}` : ""].filter(Boolean).join(" · ").trim(),
             to: "Strategy Maps · Cal’s Targets", run: () => toHole(c.id, note ? note.h : b.h, EX.hole(`How should I play hole ${note ? note.h : b.h}?`)) }); } }
     }
-    return out;
+    return out.filter((o) => o.id !== "up-side"); /* (update 1193) aim-miss insights not shown on Home */
   }
   // equipment: a club switched in the last few tournaments. (update 729) Each model's number is the one in the SG Trends by
   // Product table on Stats (every round on the tour picked, all years): strokes gained in that club's part of the game with
