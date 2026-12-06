@@ -4268,3 +4268,13 @@ html[data-theme] main .pm-bw-t { font-size: 12.5px; }
 html[data-theme] main .pm-bw-t th { font-size: 9.5px !important; letter-spacing: 0.06em; padding-right: 6px; }
 html[data-theme] main .pm-bw-t td { padding-right: 6px; }
 html[data-theme] main .pm-bw-n small { font-size: 10.5px; }
+/* (update 1188) the rank bar's zones (when there's no field to place by): red, orange, yellow, yellow-green, green */
+html[data-theme] .pm-rk-track { background: linear-gradient(90deg, rgb(235,55,50) 0 8%, rgb(255,140,30) 12% 38%, rgb(255,205,20) 42% 58%, rgb(165,220,50) 62% 88%, rgb(48,209,88) 92% 100%); }
+html[data-theme="light"] .pm-rk-track { background: linear-gradient(90deg, rgb(200,30,30) 0 8%, rgb(235,110,10) 12% 38%, rgb(222,170,0) 42% 58%, rgb(125,185,25) 62% 88%, rgb(20,150,60) 92% 100%); }
+html[data-theme] .pm-rk-pct { letter-spacing: 0.04em; }
+/* (update 1188) phones: the Player Stats cards run edge to edge (the year and Filters pills keep their margin) */
+@media (max-width: 640px) {
+  html[data-theme] main .pm-on .pm-hero-wrap > .pm-hero, html[data-theme] main .pm-on .sg-panel > .pm-block {
+    margin-left: calc(-1 * clamp(1rem, 4vw, 3rem)) !important; margin-right: calc(-1 * clamp(1rem, 4vw, 3rem)) !important; }
+  html[data-theme] main .pm-on .pm-hero, html[data-theme] main .pm-on .sg-panel > .pm-block { padding-left: 18px; padding-right: 18px; }
+}
