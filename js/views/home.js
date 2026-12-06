@@ -1330,8 +1330,17 @@ export async function render(main, { previewClient } = {}) {
     dir.forEach(([dx, dy], i) => { const x = cx + dx * (S + GAP), an = dx < 0 ? "end" : "start", L = LAB[i];
       const ys = []; let y = dy < 0 ? cy - S + 20 : cy + S - 2 - 24 - 30 - 26 * (L.length - 1);
       for (let j = 0; j < L.length; j++) { ys.push(y); y += 26; } const yv = y + 4, yr = yv + 24;
-      L.forEach((t, j) => svg.append(mk0("text", { x, y: ys[j], "text-anchor": an, class: "ts-lab" }, t)));
-      svg.append(mk0("text", { x, y: yv, "text-anchor": an, class: `ts-v ${P[i] >= 0 ? "up" : "down"}` }, sg(P[i])), mk0("text", { x, y: yr, "text-anchor": an, class: "ts-rk ts-pc", style: `fill:${DC[i]}` }, PCT[i] == null ? "" : `${ord1(PCT[i])} percentile`)); });
+      L.forEach((t, j) => svg.append(mk0("text", { x, y: ys[j], "text-anchor": an, class: "ts-lab", "data-dx": dx }, t)));
+      svg.append(mk0("text", { x, y: yv, "text-anchor": an, class: `ts-v ${P[i] >= 0 ? "up" : "down"}`, "data-dx": dx }, sg(P[i])), mk0("text", { x, y: yr, "text-anchor": an, class: "ts-rk ts-pc", style: `fill:${DC[i]}`, "data-dx": dx }, PCT[i] == null ? "" : `${ord1(PCT[i])} percentile`)); });
+    /* (update 1170) on a phone the space beside the square is only as wide as the widest label, so the square is as big as it can be */
+    { const G2 = 8, full = `0 0 ${W} ${H}`, labs = [...svg.querySelectorAll("text[data-dx]")];
+      const fit = () => { if (!svg.isConnected || !svg.getBoundingClientRect().width) return; let vb = full;
+        const mob = matchMedia("(max-width: 760px)").matches;
+        labs.forEach((t) => t.setAttribute("x", String(cx + Number(t.dataset.dx) * (S + (mob ? G2 : GAP)))));
+        if (mob) { const wm = { "-1": 0, 1: 0 }; for (const t of labs) { try { wm[t.dataset.dx] = Math.max(wm[t.dataset.dx], t.getComputedTextLength()); } catch { /* */ } }
+          const l = Math.ceil(S + G2 + wm["-1"] + 4), r = Math.ceil(S + G2 + wm[1] + 4); if (wm["-1"] > 0 && wm[1] > 0 && l + r < W) vb = `${(cx - l).toFixed(0)} 0 ${l + r} ${H}`; }
+        if (svg.getAttribute("viewBox") !== vb) svg.setAttribute("viewBox", vb); };
+      try { new ResizeObserver(() => fit()).observe(svg); } catch { /* */ } document.fonts?.ready?.then(() => fit()).catch(() => {}); }
     const info = el("button", { type: "button", class: "ts-info", "aria-label": "What the rings mean" }, "i");
     info.addEventListener("click", async (e) => { e.stopPropagation(); const { popup } = await import("./insightPages.js");
       popup("The rings: tour percentiles", [el("div", { class: "td bc ts-popbox ts-infobox" }, [
