@@ -36,6 +36,7 @@ export async function render(main, { flash, routeId }) {
   let datasets = [];
   let loadToken = 0;
   let dash = null;                 // the dashboard for the current file
+  let applied = null; /* (update 1184: the detail last put into the dashboard) */
   let fieldPlayers = [];           // [{ key, label, rounds }]
   const dashState = {};
   // (update 931) Leaderboards › Historical (?view=results) on the board: every tournament, the winners, wins and top 10s;
@@ -364,11 +365,16 @@ export async function render(main, { flash, routeId }) {
     }
     if (lastDetailKey !== dk || !dash || source !== "tour" || fileId !== ds.id) return;
     const idx = detectColumns(ds.columns || []);
-    const list = await detailList(ds, idx, detailCache.get(dk));
+    /* (update 1184) the same detail already in this dashboard (asked for again under another tour or season key, but the
+       same files): no second merge and redraw (each one held another copy of the field for a moment on a phone) */
+    const det0 = detailCache.get(dk), pk0 = player?.key || "";
+    if (applied && applied.players === (det0.players || det0) && applied.dash === dash && applied.pk === pk0 && applied.file === ds.id && applied.list === fieldPlayers) return;
+    const list = await detailList(ds, idx, det0);
     if (lastDetailKey !== dk || !dash || fileId !== ds.id) return;
     fieldPlayers = list; status.textContent = "";
     const me = meFrom();
     dash.update({ field: fieldPlayers, me: me && !me.summaryOnly ? me : null });
+    applied = { players: det0.players || det0, dash, pk: pk0, file: ds.id, list: fieldPlayers };
     import("../perf.js").then((m) => m.bootLog(`stats: detail put in place${performance?.memory ? ` \u00b7 ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB` : ""}`)).catch(() => {});
   }
   // (update 568) the key for the detail on screen: the file, its upload, the tour and the seasons (one place makes it)

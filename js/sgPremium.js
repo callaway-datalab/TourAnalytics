@@ -525,9 +525,9 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
     s.append(sv("text", { x: L, y: H - 3, class: "pm-roll-t" }, mon(pts[0].d)), sv("text", { x: W - Rt, y: H - 3, "text-anchor": "end", class: "pm-roll-t" }, mon(pts.at(-1).d)));
     box.replaceChildren(s);
   };
-  try { new ResizeObserver(() => draw()).observe(box); } catch { /* */ } requestAnimationFrame(draw);
+  watchSize(box, [box], () => draw()); requestAnimationFrame(draw);
   /* (update 1182) on a desktop the hero's left column sets the height: redrawn when it changes (fonts, pills) */
-  try { let lastH = 0; const ro = new ResizeObserver(() => { const h = deskH(); if (h && Math.abs(h - lastH) > 2) { lastH = h; draw(); } }); requestAnimationFrame(() => { const hero = box.closest(".pm-hero"); if (hero) for (const k of hero.children) if (!k.contains(box)) ro.observe(k); }); } catch { /* */ }
+  { let lastH = 0; requestAnimationFrame(() => { const hero = box.closest(".pm-hero"); if (hero) watchSize(box, [...hero.children].filter((k) => !k.contains(box)), () => { const h = deskH(); if (h && Math.abs(h - lastH) > 2) { lastH = h; draw(); } }); }); }
   const one = S.eventMode ? "event" : "round", b10v = bands[0]?.[0];
   const key = el("div", { class: "pm-roll-key", hidden: true, id: `rk${Math.random().toString(36).slice(2, 8)}` }, [
     el("p", {}, [el("i", { class: "pm-rk-sw line" }), el("b", {}, `Gold line: ${sgTxt(pts.at(-1).v)} now. `), `The average of the last ${n} ${unit}, worked out again after each ${one}.`]),
@@ -606,7 +606,12 @@ const roundsOnly = (rs) => (rs || []).filter((rd) => !rd.eventLevel);
 const avg = (xs) => (xs.length ? xs.reduce((t, v) => t + v, 0) / xs.length : null);
 // a chart drawn at the width it's given (and again when that changes)
 function sized(cls, draw) { const box = el("div", { class: cls }); const go = () => { const W = Math.round(box.clientWidth || 300); if (W > 40) box.replaceChildren(draw(W)); };
-  box.redraw = go; try { new ResizeObserver(go).observe(box); } catch { /* */ } requestAnimationFrame(go); return box; }
+  box.redraw = go; watchSize(box, [box], go); requestAnimationFrame(go); return box; }
+/* (update 1184) a size watcher that stops itself once its chart has left the page (a redraw builds new ones; the old
+   ones were never stopped, which can add up on a phone) */
+function watchSize(box, targets, fn) { try { let seen = false; const ro = new ResizeObserver(() => {
+  if (box.isConnected) { seen = true; fn(); } else if (seen) ro.disconnect(); });
+  for (const t of targets) ro.observe(t); } catch { /* */ } }
 
 // ---- Elite rounds: the share of their rounds at a #1 level, and what those rounds have that the rest don't ----
 export function eliteBlock(S, mine, slicedField) {

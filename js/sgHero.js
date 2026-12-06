@@ -4,7 +4,7 @@ import { CATEGORIES, applyFilters, el, fmtSG, fmtStat, getState, infoTip, mount,
 import { formWord, formMeaning } from "./sg.js"; // (update 670; 671: the meaning)
 import { formN } from "./defs.js"; // (update 814: the shared form window)
 
-export function heroBox(S, mine, slicedField, f) {
+export function heroBox(S, mine, slicedField, f, lite = false) { /* (update 1184) lite: kept hidden under the new hero, so no rank history or chart is built */
   const foot = el("p", { class: "hero-foot" }, S.updatedTxt());
   const sg = S.isSG();
   if (S.me && mine && mine.length) {
@@ -13,7 +13,7 @@ export function heroBox(S, mine, slicedField, f) {
     const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const per = ordered.map((rd) => S.metric([rd]));
     // (update 168) the rank after each round: where they stood in the field on that date, this selection
-    const hist0 = S.showRanks ? S.rankHistory(ordered, slicedField, r) : S.rollingOnly(ordered); // (update 183: no ranks: the rolling average alone)
+    const hist0 = S.showRanks && !lite ? S.rankHistory(ordered, slicedField, r) : S.rollingOnly(ordered); // (update 183: no ranks: the rolling average alone)
     // (update 669) the graph: the last 6 months of it (the season's rank / average as it was each week, ending at today's)
     const hist = (() => { const lastMs = Date.parse(String(hist0.at(-1)?.date || "").slice(0, 10)); if (!Number.isFinite(lastMs)) return hist0;
       const h = hist0.filter((q) => (Date.parse(String(q.date).slice(0, 10)) || 0) >= lastMs - 182.6 * 864e5); return h.length >= 2 ? h : hist0.slice(-2); })();
@@ -118,7 +118,7 @@ export function heroBox(S, mine, slicedField, f) {
             return b;
           }));
           for (const ev of ["click", "keydown", "pointerdown"]) seg.addEventListener(ev, (e) => e.stopPropagation());
-          let chartEl = makeChart();
+          let chartEl = lite ? el("div") : makeChart();
           const box = el("div", { class: "hero-chart hero-chart-tap", role: "button", tabindex: "0", title: `Show every ${S.unit === "event" ? "event" : "tournament"}`, "aria-label": `${trendName} history chart. Show every tournament in a table.` }, [
             el("span", { class: "hero-chart-label" }, [titleEl, S.showRanks ? el("span", { class: "hero-chart-ctrls" }, [seg]) : null]),
             chartEl]);
