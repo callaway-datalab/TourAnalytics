@@ -4102,3 +4102,9 @@ html[data-theme] .pm-evpop-load { padding: 16px 4px; }
   html[data-theme] .pm-evpop-in { width: 100vw; height: 92dvh; border-radius: 16px 16px 0 0; }
   html[data-theme] .pm-evpop-scroll { padding: 10px 8px calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* (update 1171) the hero chart: the season average (the big number) as a white dashed line, named "Season" in the right margin */
+html[data-theme] .pm-season-l { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: 0.85; }
+html[data-theme] .pm-roll-t.season { fill: var(--ink); font-weight: 800; }
+/* (update 1171) Home's square chart on a phone: the labels 15% smaller (category, value and percentile) */
+@media (max-width: 760px) { .td.bc .ts-lab { font-size: 21.25px; } .td.bc .ts-v { font-size: 23.8px; } .td.bc .ts-rk { font-size: 17px; } }
