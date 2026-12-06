@@ -4202,3 +4202,51 @@ html[data-theme] .pm-pt-edit { margin-left: auto; border: 1px solid var(--bx-rul
 html[data-theme] .pm-pt-edit.on { background: var(--bx-gold); border-color: var(--bx-gold); color: #0b0b0c; }
 html[data-theme] .pm-prod .prod-table-wrap, html[data-theme] .pm-prod .pe-panel, html[data-theme] .pm-prod .pe-hint { margin-top: 12px; }
 html[data-theme] .pm-sc-pick { fill: #fff; stroke: #000; stroke-width: 2; }
+
+/* (update 1182) Stats hero: the rank as a track (last on the left, #1 on the right) under the number;
+   on a desktop the chart takes the right half, everything else the left */
+html[data-theme] .pm-rk { display: block; width: 100%; max-width: 440px; margin: 12px 0 14px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+html[data-theme] .pm-rk-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+html[data-theme] .pm-rk-n { font-size: 26px; font-weight: 900; color: var(--bx-gold); letter-spacing: -0.02em; line-height: 1; }
+html[data-theme] .pm-rk-of { font-size: 13px; color: var(--pm-soft); }
+html[data-theme] .pm-rk-pct { margin-left: auto; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+html[data-theme] .pm-rk-pct.gain { color: var(--pm-gain); } html[data-theme] .pm-rk-pct.loss { color: var(--pm-loss); }
+html[data-theme] .pm-rk-track { position: relative; display: block; height: 10px; margin: 0 9px; border-radius: 999px; background: linear-gradient(90deg, rgb(176,0,26) 0%, rgb(255,59,48) 20%, rgb(255,122,26) 35%, rgb(255,179,0) 50%, rgb(155,226,45) 65%, rgb(52,227,106) 80%, rgb(0,168,58) 100%); }
+html[data-theme="light"] .pm-rk-track { background: linear-gradient(90deg, rgb(150,0,22) 0%, rgb(225,38,30) 20%, rgb(235,100,10) 35%, rgb(225,150,0) 50%, rgb(120,190,20) 65%, rgb(30,185,80) 80%, rgb(0,128,46) 100%); }
+html[data-theme] .pm-rk-t10 { position: absolute; top: -4px; bottom: -4px; right: -3px; min-width: 6px; border: 1px dashed var(--ink); opacity: 0.6; border-radius: 4px; }
+html[data-theme] .pm-rk-m { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #0b0b0c; box-shadow: 0 0 0 2px var(--bx-gold); transform: translate(-50%, -50%); }
+html[data-theme] .pm-rk-ax { display: flex; justify-content: space-between; margin-top: 7px; font-size: 11px; font-weight: 600; color: var(--pm-mute); }
+@media (min-width: 900px) {
+  html[data-theme] .pm-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; padding: 22px 24px 18px; }
+  html[data-theme] .pm-hero > * { grid-column: 1; }
+  html[data-theme] .pm-hero > .pm-form { justify-self: start; }
+  html[data-theme] .pm-hero > .pm-rollwrap, html[data-theme] .pm-hero > .hero-chart { grid-column: 2; grid-row: 1 / span 5; align-self: stretch; display: flex; flex-direction: column; justify-content: center; margin: 0 0 0 -40px; padding-left: 40px; border-left: 1px solid var(--bx-rule); }
+  html[data-theme] .pm-hero .pm-hero-v { font-size: 76px; }
+}
+
+/* (update 1182) Strategy Maps: no player-view line at the top */
+.sh-who[hidden] { display: none !important; }
+
+/* (update 1182) Course Prep's course page in the Stats page's look: gold-edged card, number pills, rows with an icon and › */
+html[data-theme] .cpm { background: var(--bx-card); border-top: 4px solid var(--bx-band); padding: 20px 18px 18px; margin: 4px 0 16px; }
+html[data-theme] .cpm-kick { margin: 0; font-size: 11.5px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bx-gold); }
+html[data-theme] .cpm-h { margin: 6px 0 0; font-size: clamp(26px, 6.4vw, 38px); font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; text-transform: none; color: var(--ink); }
+html[data-theme] .cpm-sub { margin: 6px 0 0; font-size: 13px; color: var(--pm-soft); }
+html[data-theme] .cpm-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 6px; }
+html[data-theme] .cpm-pill { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--bx-paper); border: 1px solid var(--bx-rule2); font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+html[data-theme] .cpm-list { display: flex; flex-direction: column; margin-top: 10px; border-top: 1px solid var(--bx-rule); }
+html[data-theme] .cpm-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 2px; border: 0; border-bottom: 1px solid var(--bx-rule); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+html[data-theme] .cpm-row:hover .cpm-t strong, html[data-theme] .cpm-row:focus-visible .cpm-t strong { color: var(--bx-gold); }
+html[data-theme] .cpm-ic { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--bx-paper); border: 1px solid var(--bx-rule2); color: var(--bx-gold); }
+html[data-theme] .cpm-ic svg { width: 22px; height: 22px; }
+html[data-theme] .cpm-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+html[data-theme] .cpm-t strong { font-size: 16.5px; font-weight: 800; color: var(--ink); }
+html[data-theme] .cpm-t span { font-size: 13px; line-height: 1.35; color: var(--pm-soft); }
+html[data-theme] .cpm-tag { flex: none; font-size: 11.5px; font-weight: 800; color: var(--bx-gold); white-space: nowrap; }
+html[data-theme] .cpm-go { flex: none; font-size: 22px; line-height: 1; color: var(--pm-mute); }
+html[data-theme] .cpm-pdfrow { margin-top: 16px; }
+html[data-theme] .cpm .cpm-pdf { margin-top: 0; min-height: 44px; }
+html[data-theme] .cpm-note { margin: 8px 0 0; font-size: 12px; color: var(--pm-mute); }
+@media (min-width: 900px) { html[data-theme] .cpm { padding: 24px 26px 22px; } html[data-theme] .cpm-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; border-top: 0; margin-top: 16px; }
+  html[data-theme] .cpm-row { flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px; border: 1px solid var(--bx-rule2); border-radius: 14px; background: var(--bx-paper); position: relative; }
+  html[data-theme] .cpm-row .cpm-go { position: absolute; top: 18px; right: 16px; } html[data-theme] .cpm-row .cpm-tag { order: 5; } }

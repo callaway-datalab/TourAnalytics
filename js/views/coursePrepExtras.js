@@ -87,30 +87,39 @@ export function drawPrepMenu(ctx, course) {
   const back = el("button", { type: "button", class: "link" }, "← Course Prep");
   back.addEventListener("click", () => ctx.home());
   const par = course.par.reduce((a, b) => a + (b || 0), 0), yds = course.yards.reduce((a, b) => a + (Number(b) || 0), 0);
-  // (update 462) no Course Maps or Course Reports: Strategy Maps, Course History and Simulate Round
-  const opt = (title, sub, extra, go) => {
-    const b = el("button", { type: "button", class: "cp-opt" }, [el("strong", {}, title), el("span", { class: "muted small" }, sub), extra]);
+  /* (update 1182) in the Stats page's look: a card with a gold top edge, the course's numbers as pills, the choices as rows with an icon and › */
+  const ICON = {
+    map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13.5m6-11v13.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5m5 5V6m5 10v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 0h10l-2 3.5 2 3.5H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="9" cy="21" rx="5" ry="1.3" fill="currentColor" opacity=".45"/></svg>',
+  };
+  const opt = (icon, title, sub, tag, go) => {
+    const ic = el("span", { class: "cpm-ic" }); ic.innerHTML = ICON[icon];
+    const b = el("button", { type: "button", class: "cpm-row" }, [ic, el("span", { class: "cpm-t" }, [el("strong", {}, title), el("span", {}, sub)]), tag ? el("span", { class: "cpm-tag" }, tag) : null, el("span", { class: "cpm-go", "aria-hidden": "true" }, "›")]);
     b.addEventListener("click", go);
     return b;
   };
-  mount(ctx.body, [el("p", { class: "crumb" }, back), el("section", { class: "panel pr-plan" }, [
-    el("p", { class: "pr-eyebrow" }, "Course Prep"), el("h1", {}, course.name), course.mapEvents ? el("p", { class: "muted small" }, course.mapEvents) : null, /* (update 486: which event's map) */
-    el("p", { class: "muted" }, [course.location, course.par.length ? `${course.par.length} holes · par ${par}${yds ? ` · ${yds.toLocaleString()} yds` : ""}` : null].filter(Boolean).join(" · ")),
-    el("div", { class: "cp-opts" }, [
-      course.heat ? opt("Strategy Maps", "Where to aim and what to stay away from on every hole and pin, from the tour\u2019s scoring (and your own game)", el("span", { class: "cp-opt-n" }, `${Object.keys(course.heat.holes || {}).length || course.heat.par?.length || ""} holes`), () => ctx.go({ name: "prepHeat", course })) : null, // (update 456)
-      course.heat?.shotLevel ? opt("Course Insights & History", "The course report and your history here, together: scores to beat, the shots you\u2019ll face (weighted to your game), each hole, against the Top 10, and your rounds here", null, () => ctx.go({ name: "prepInsights", course })) : null, // (update 488)
-      course.heat?.shotLevel ? null : opt("Course History", "Your numbers at this course, from the stats", null, () => ctx.go({ name: "prepHistory", course })), /* (update 849: in Course Insights when the course has shot data) */
+  const pills = [course.par.length ? `${course.par.length} holes` : null, par ? `Par ${par}` : null, yds ? `${yds.toLocaleString()} yds` : null].filter(Boolean);
+  mount(ctx.body, [el("p", { class: "crumb" }, back), el("section", { class: "cpm" }, [
+    el("p", { class: "cpm-kick" }, "Course Prep"), el("h1", { class: "cpm-h" }, course.name),
+    course.location || course.mapEvents ? el("p", { class: "cpm-sub" }, [course.location, course.mapEvents].filter(Boolean).join(" · ")) : null, /* (update 486: which event's map) */
+    pills.length ? el("div", { class: "cpm-pills" }, pills.map((t) => el("span", { class: "cpm-pill" }, t))) : null,
+    el("div", { class: "cpm-list" }, [
+      course.heat ? opt("map", "Strategy Maps", "Where to aim and what to avoid, every hole and pin", null, () => ctx.go({ name: "prepHeat", course })) : null,
+      course.heat?.shotLevel ? opt("chart", "Course Insights & History", "Scores to beat, the shots you’ll face, each hole against the Top 10, and your rounds here", null, () => ctx.go({ name: "prepInsights", course })) : null, // (update 488)
+      course.heat?.shotLevel ? null : opt("chart", "Course History", "Your numbers at this course, from the stats", null, () => ctx.go({ name: "prepHistory", course })), /* (update 849: in Course Insights when the course has shot data) */
       /* (update 510) a course only from your own rounds (not in the tour data, no hole images): just its history */
-      course.heat || course.holeMaps ? opt("Simulate Round", "Play it on the range, shot by shot", null, () => ctx.go({ name: "prepCourse", course })) : null,
+      course.heat || course.holeMaps ? opt("flag", "Simulate Round", "Play it on the range, shot by shot", null, () => ctx.go({ name: "prepCourse", course })) : null,
     ]),
-  ]), pdfRow(ctx, course)]);
+    pdfRow(ctx, course),
+  ])]);
 }
 /** (update 506) Generate PDF: the course strategy report (courseReport.js), for a player or the field */
 function pdfRow(ctx, course) {
   if (!course.heat?.shotLevel) return null;
-  const b = el("button", { type: "button", class: "btn cp-pdf" }, "Generate PDF");
+  const b = el("button", { type: "button", class: "hero-insights cpm-pdf" }, "\u2728 Generate PDF Report"); /* (update 1182: the Stats page's button) */
   b.addEventListener("click", async () => { const m = await import("../courseReport.js"); m.openReportDialog(ctx, course, b); });
-  return el("div", { class: "cp-pdf-row" }, [b, el("span", { class: "muted small" }, "A course strategy report: the course insights, a page a hole with its strategy maps, scoring, tee misses and up & down.")]);
+  return el("div", { class: "cpm-pdfrow" }, [b, el("p", { class: "cpm-note" }, "The course insights, then a page a hole: strategy maps, scoring, tee misses and up & down.")]);
 }
 
 export async function drawMaps(ctx, course) {

@@ -31,7 +31,7 @@ export async function drawHeat(ctx, course) {
   // parts of the page not made yet ("Cannot access 'trails' before initialization") and the page failed
   const W = await pickWho(ctx, (p) => { who = p; if (ready) loadWho(); });
   who = W.who;
-  const whoLine = el("p", { class: "muted small sh-who" });
+  const whoLine = el("p", { class: "muted small sh-who", hidden: true }); /* (update 1182) not shown: the player view line and Course History link at the top */
   mount(ctx.body, [el("p", { class: "crumb" }, back), el("section", { class: "sh sh-bare" /* (update 617: no card round it) */ }, [
     // (update 616) no title block: just the player search
     W.node, whoLine]), body]);

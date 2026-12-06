@@ -501,9 +501,14 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
   if (onTap) { box.addEventListener("click", onTap); box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); } }); }
   const mon = (d) => { const t = Date.parse(d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : ""; };
   const sel = pts.length - 1;
+  /* (update 1182) a desktop's hero: the chart as tall as the left column (the number, rank, pills and PDF), less the chart's title */
+  const deskH = () => { try { if (!matchMedia("(min-width: 900px)").matches) return 0; const hero = box.closest(".pm-hero"); if (!hero) return 0;
+    const ks = [...hero.children].filter((k) => !k.contains(box) && k.getClientRects().length); if (!ks.length) return 0;
+    const t = Math.min(...ks.map((k) => k.getBoundingClientRect().top)), b = Math.max(...ks.map((k) => k.getBoundingClientRect().bottom)), hd = box.parentElement?.querySelector(".pm-roll-head");
+    return Math.max(220, Math.round(b - t - (hd ? hd.offsetHeight + 8 : 30))); } catch { return 0; } };
   const draw = () => {
     /* (update 1168) the old chart's footprint: 160px tall (180 on a wide screen); the band names in their own margin on the right */
-    const W = Math.max(260, Math.round(box.clientWidth || 320)), H = W > 640 ? 180 : 160, L = 26, Rt = 6, T = 8, B = H - 18;
+    const W = Math.max(260, Math.round(box.clientWidth || 320)), H = deskH() || (W > 640 ? 180 : 160), L = 26, Rt = 6, T = 8, B = H - 18;
     const all = [...pts.map((p) => p.v), ...bands.map(([v]) => v), ...(hasSeason ? [season] : [])], lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2;
     const y = (v) => T + ((hi - v) / (hi - lo || 1)) * (B - T), x = (i) => L + (i / (pts.length - 1)) * (W - L - Rt);
     const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "pm-roll-svg" });
@@ -521,6 +526,8 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
     box.replaceChildren(s);
   };
   try { new ResizeObserver(() => draw()).observe(box); } catch { /* */ } requestAnimationFrame(draw);
+  /* (update 1182) on a desktop the hero's left column sets the height: redrawn when it changes (fonts, pills) */
+  try { let lastH = 0; const ro = new ResizeObserver(() => { const h = deskH(); if (h && Math.abs(h - lastH) > 2) { lastH = h; draw(); } }); requestAnimationFrame(() => { const hero = box.closest(".pm-hero"); if (hero) for (const k of hero.children) if (!k.contains(box)) ro.observe(k); }); } catch { /* */ }
   const one = S.eventMode ? "event" : "round", b10v = bands[0]?.[0];
   const key = el("div", { class: "pm-roll-key", hidden: true, id: `rk${Math.random().toString(36).slice(2, 8)}` }, [
     el("p", {}, [el("i", { class: "pm-rk-sw line" }), el("b", {}, `Gold line: ${sgTxt(pts.at(-1).v)} now. `), `The average of the last ${n} ${unit}, worked out again after each ${one}.`]),
@@ -564,6 +571,13 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
   const kick = `${st.cats.length === 1 ? (NAME[st.cats[0]] || st.cats[0]).toUpperCase() : "SG: TOTAL"} · PER ROUND`;
   const rk = S.showRanks && r.rank && r.of > 1 ? el("button", { type: "button", class: "pm-hero-rank", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${r.of}. Show the rankings` }, [el("span", { class: "num" }, `#${r.rank}`), el("small", {}, `of ${r.of} players`)]) : null;
   rk?.addEventListener("click", () => rankChip ? rankChip.click() : S.rankPopup());
+  /* (update 1182) the rank as a track under the number: the field from last (left) to #1 (right), the player's dot on it, the top 10 marked */
+  const track = rk ? (() => { const of = r.of, at = ((of - r.rank) / (of - 1)) * 100, t10 = of > 10 ? (9 / (of - 1)) * 100 : 0, top = Math.max(1, Math.round((100 * r.rank) / of));
+    const b = el("button", { type: "button", class: "pm-rk", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${of}, top ${top}%. Show the rankings` }, [
+      el("span", { class: "pm-rk-h" }, [el("span", { class: "pm-rk-n num" }, `#${r.rank}`), el("span", { class: "pm-rk-of" }, `of ${of} players`), el("span", { class: `pm-rk-pct ${top <= 50 ? "gain" : "loss"}` }, top <= 50 ? `Top ${top}%` : `Bottom ${Math.max(1, Math.round((100 * (of - r.rank + 1)) / of))}%`)]),
+      el("span", { class: "pm-rk-track" }, [t10 ? el("span", { class: "pm-rk-t10", style: `width:${t10.toFixed(2)}%` }) : null, el("span", { class: "pm-rk-m", style: `left:${at.toFixed(2)}%` })]),
+      el("span", { class: "pm-rk-ax" }, [el("span", {}, `#${of}`), el("span", {}, of > 10 ? "Top 10 \u00b7 #1" : "#1")])]);
+    b.addEventListener("click", () => rk.click()); return b; })() : null;
   // form: the last 12 rounds (3 events) against the 12 before, in the old chip's own word
   const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const fu = formUnits(S, ordered), n = Math.min(formN(S.eventMode), Math.floor(fu.length / 2));
@@ -573,8 +587,8 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
     fp = el("button", { type: "button", class: `pm-form ${tone}` }, `${tone === "gain" ? "▲" : tone === "loss" ? "▼" : "●"} ${word || (tone === "gain" ? "Improving" : tone === "loss" ? "Sliding" : "Steady")} · ${sgTxt(d)} last ${n} ${S.eventMode ? "events" : "rounds"}`);
     fp.addEventListener("click", () => formChip.click()); }
   const card = el("section", { class: "pm-hero" }, [
-    el("div", { class: "pm-hero-top" }, [el("div", {}, [el("p", { class: "pm-kick pm-kick-m" }, kick), el("div", { class: `pm-hero-v num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))]), rk]),
-    fp,
+    el("div", { class: "pm-hero-top" }, [el("div", {}, [el("p", { class: "pm-kick pm-kick-m" }, kick), el("div", { class: `pm-hero-v num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))])]),
+    track, fp,
     /* the old card's own pills, moved in: rounds, events, wins and top 10s, each still opening its pop-up */
     (() => { const keep = chips.filter((b) => b !== rankChip && b !== formChip); return keep.length ? el("div", { class: "pm-hero-chips" }, keep) : null; })(),
     rollChart(S, mine, slicedField, chart ? () => chart.click() : null, st.cats.length === 1 ? `SG: ${NAME[st.cats[0]] || st.cats[0]}` : "SG: Total") || chart, el("div", { class: "pm-hero-foot" }, [ins, foot]),
