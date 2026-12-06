@@ -4148,3 +4148,10 @@ html[data-theme] .td-gear, html[data-theme] .td-gear2, html[data-theme] .td-gear
 }
 html[data-theme] .td.bc [data-sec="gear"], html[data-theme] .td.bc [data-sec="gear"] > * { min-width: 0; max-width: 100%; }
 @media (max-width: 860px) { html[data-theme] .td-gear2 { grid-template-columns: minmax(0, 1fr) !important; } }
+
+/* (update 1175) Key Stats: name, value, then the bar to the right edge with the rank sitting just above the end of its fill */
+html[data-theme] .pm-ks, html[data-theme] .pm-ks.sub { grid-template-columns: minmax(0, 1fr) auto minmax(100px, 40%) !important; }
+html[data-theme] .pm-ks-bar { position: relative; padding-top: 15px; min-width: 0; }
+html[data-theme] .pm-ks-bar .pm-ks-r { position: absolute; top: 0; white-space: nowrap; font-size: 11px; line-height: 1; text-align: left; }
+html[data-theme] .pm-ks-bar .pm-ks-r0 { position: static; display: block; text-align: right; }
+html[data-theme] .pm-ks-bar .pm-pbar { height: 7px; }

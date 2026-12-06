@@ -90,8 +90,10 @@ export function keyStats(S, f) {
     if (x.def.higher != null && others.length >= 10) rank = others.filter((y) => (x.def.higher === false ? y < v - 1e-12 : y > v + 1e-12)).length + 1;
     const pb = pctBetter(rank, of), name = x.dist ? x.dist : b.cat === "ROUND" ? KEY_NAME[x.key] || x.def.label : x.def.label;
     return el("div", { class: `pm-ks${x.dist ? " sub" : ""}` }, [el("span", { class: "pm-ks-name" }, name), el("span", { class: "pm-ks-v num" }, fmtStat(x.def, v)),
-      pb != null && S.showRanks ? el("div", { class: "pm-pbar", role: "img", "aria-label": `Better than ${pb}% of players` }, el("span", { style: `width:${Math.max(2, pb)}%;background:${pbCol(pb)}` })) : el("span", { class: "pm-pbar none" }),
-      el("span", { class: "pm-ks-r num muted" }, rank && S.showRanks ? S.ordinal(rank) : "")]); };
+      /* (update 1175) the bar the full width; the rank right above the end of its filled part */
+      el("div", { class: "pm-ks-bar" }, pb != null && S.showRanks ? [el("span", { class: "pm-ks-r num muted", style: `left:${Math.max(2, pb)}%;transform:translateX(-${Math.max(2, pb)}%)` }, rank ? S.ordinal(rank) : ""),
+        el("div", { class: "pm-pbar", role: "img", "aria-label": `${rank ? `${S.ordinal(rank)} of ${of}, ` : ""}better than ${pb}% of players` }, el("span", { style: `width:${Math.max(2, pb)}%;background:${pbCol(pb)}` }))]
+        : [el("span", { class: "pm-ks-r num muted pm-ks-r0" }, rank && S.showRanks ? S.ordinal(rank) : "")])]); };
   const secs = blocks.map((b) => { const out = [];
     for (let i = 0; i < b.rows.length; i++) { const x = b.rows[i]; if (x.dist) continue;
       const subs = []; for (let k = i + 1; k < b.rows.length && b.rows[k].dist && b.rows[k].key === x.key; k++) subs.push(b.rows[k]);
@@ -109,7 +111,7 @@ export function keyStats(S, f) {
   const tgl = more.length ? el("button", { type: "button", class: "pm-link pm-ks-all", "aria-expanded": String(!!st.ksMore) }, st.ksMore ? "Hide additional stats" : "Show additional stats") : null;
   tgl?.addEventListener("click", () => { st.ksMore = !st.ksMore; box.hidden = !st.ksMore; tgl.setAttribute("aria-expanded", String(!!st.ksMore)); tgl.textContent = st.ksMore ? "Hide additional stats" : "Show additional stats"; });
   return el("section", { class: "pm-block pm-keys" }, [
-    head("KEY STATS", null, S.showRanks ? el("span", { class: "pm-unit" }, "percentile \u00b7 rank") : null),
+    head("KEY STATS", null, S.showRanks ? el("span", { class: "pm-unit" }, "rank") : null),
     secs.length ? el("div", { class: "pm-key-list" }, [...shown, box]) : el("p", { class: "pm-line muted" }, "No traditional stats (scoring, driving, greens, putting) in this data."),
     tgl,
   ]);
@@ -152,7 +154,7 @@ export function trendsBlock(S, f) {
     el("div", { class: `pm-verdict ${tone}` }, [el("span", { class: "pm-ico", "aria-hidden": "true" }, tone === "gain" ? "▲" : tone === "loss" ? "▼" : "●"), el("div", {}, [
       el("b", {}, word), el("div", { class: "num" }, `SG: Total ${sgTxt(ta)} → ${sgTxt(tb)} (${sgTxt(td)})`)])]),
     /* (update 1173) no bullet lines: the rows below say the same */
-    el("div", { class: "pm-key pm-dates" }, [el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot hollow" }), ` ${n} ${unit} before: ${rng(prevU)}`]), el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot" }), ` Last ${n}: ${rng(lastU)}`])]),
+    el("div", { class: "pm-key pm-dates" }, [/* (update 1175) the latest first */ el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot" }), ` Last ${n}: ${rng(lastU)}`]), el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot hollow" }), ` ${n} ${unit} before: ${rng(prevU)}`])]),
     el("div", { class: "pm-dbl-list" }, rows.map((x) => {
       const t = Math.abs(x.d) < flat ? "flat" : x.d > 0 ? "gain" : "loss", l = Math.min(x.a, x.b), r = Math.max(x.a, x.b);
       return el("div", { class: "pm-dbl" }, [
