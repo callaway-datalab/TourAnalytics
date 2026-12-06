@@ -95,7 +95,9 @@ export function resultsView(S, rounds, field) {
   const tourN = new Map(); { const ly = rsAll.map(yrOf).sort().at(-1); for (const r of rsAll) if (r.tour && yrOf(r) === ly) tourN.set(r.tour, (tourN.get(r.tour) || 0) + 1); }
   const toursAll = [...new Set(rsAll.map((r) => r.tour).filter(Boolean))].sort((a, b) => (tourN.get(b) || 0) - (tourN.get(a) || 0));
   /* (update 1124) the top bar's tour; one they haven't played: their first, and the top bar follows */
-  { const g = TP.getTour(), was = st.resTour; st.resTour = g === TP.ALL_TOURS ? (toursAll.length > 1 ? "all" : toursAll[0] || "all") : toursAll.includes(g) ? g : toursAll[0] || "all";
+  /* (update 1169) in the Stats page's pop-up: one tournament's rounds, and the top bar's tour left alone */
+  if (S.resPopup) st.resTour = "all";
+  else { const g = TP.getTour(), was = st.resTour; st.resTour = g === TP.ALL_TOURS ? (toursAll.length > 1 ? "all" : toursAll[0] || "all") : toursAll.includes(g) ? g : toursAll[0] || "all";
     if (was && was !== st.resTour && !st.resKeyKeep) { st.resOpen = false; st.resX = null; }
     if (toursAll.length) { TP.setTourOptions(toursAll); TP.showing(st.resTour === "all" ? TP.ALL_TOURS : st.resTour); } }
   const rs0 = rsAll.filter((r) => st.resTour === "all" || r.tour === st.resTour);
@@ -142,6 +144,7 @@ export function resultsView(S, rounds, field) {
   drawList();
   // the cards: events, cuts, wins, top 10s, average finish; and from the scorecards, contention and clutch
   (async () => {
+    if (S.resPopup) return; /* (update 1169: the pop-up has no season summary) */
     const PI = await import("./playerInsights.js"), yrs = [...new Set(inYr.map((e) => e.year))];
     // (update 936) each tournament's official finish from its own tour's results; the clutch numbers from the tours picked only
     const codeOf = (e) => PI.tourCodeOf(e.rs[0]?.tour), codes = [...new Set(inYr.map(codeOf).filter(Boolean))];
@@ -508,6 +511,7 @@ export function resultsView(S, rounds, field) {
 
     shotPop = openShots;
   })().catch((e) => { console.warn("results", e); mount(heroBox, el("p", { class: "muted small" }, `This tournament couldn’t be drawn (${e?.message || e}).`)); }); // (update 760: never a blank page)
+  if (S.resPopup) return [heroBox, storyBox, lbBox]; /* (update 1169) */
   return [picker, heroBox, storyBox, lbBox]; // (update 925: each player's scorecard opens inside the leaderboard)
 }
 

@@ -4080,3 +4080,25 @@ html[data-theme] .pm-roll-info:empty { display: none; }
 html[data-theme] .pm-band-t { font-weight: 700; fill: var(--pm-soft); }
 html[data-theme] .pm-hero-foot { margin-top: 12px !important; }
 @media (min-width: 641px) { html[data-theme] .pm-hero-chips { flex-wrap: wrap; } html[data-theme] .pm-hero-chips .hero-chip { flex: 0 0 auto; padding: 0 14px; } }
+
+/* (update 1169) the hero chart: no link or line under it, its title as written, a tap anywhere opens every tournament */
+html[data-theme] .pm-roll-k { letter-spacing: 0.04em; font-size: 12px; }
+html[data-theme] .pm-roll.tap { cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 6px; }
+html[data-theme] .pm-roll.tap:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 2px; }
+html[data-theme] .pm-roll.tap:active { opacity: 0.85; }
+/* (update 1169) Best & worst: a tournament in a scrollable pop-up (a sheet from the bottom on a phone) */
+html.pm-evpop-on, html.pm-evpop-on body { overflow: hidden; }
+html[data-theme] .pm-evpop { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; background: rgba(0, 0, 0, 0.6); }
+html[data-theme] .pm-evpop-in { display: flex; flex-direction: column; width: min(760px, 100vw); height: min(920px, 94dvh); background: var(--bx-paper); color: var(--ink); border-radius: 12px; overflow: hidden; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); }
+html[data-theme] .pm-evpop-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme] .pm-evpop .pm-plan-x { margin-left: auto; flex: 0 0 auto; }
+html[data-theme] .pm-evpop-yrs { margin: 0; padding: 8px 12px 0; flex: 0 0 auto; }
+html[data-theme] .pm-evpop-yrs:empty { display: none; }
+html[data-theme] .pm-evpop-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 12px 12px calc(16px + env(safe-area-inset-bottom, 0px)); }
+html[data-theme] .pm-evpop-scroll > .panel { margin: 0 0 12px; }
+html[data-theme] .pm-evpop-load { padding: 16px 4px; }
+@media (max-width: 600px) {
+  html[data-theme] .pm-evpop { place-items: end center; }
+  html[data-theme] .pm-evpop-in { width: 100vw; height: 92dvh; border-radius: 16px 16px 0 0; }
+  html[data-theme] .pm-evpop-scroll { padding: 10px 8px calc(16px + env(safe-area-inset-bottom, 0px)); }
+}

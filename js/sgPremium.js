@@ -465,7 +465,7 @@ function openPlan(S, x) {
 // selection's field: the #10 player's average (Top 10 pace), the #50 player's (Top 50) and the tour average (0 strokes gained).
 const SVGN = "http://www.w3.org/2000/svg";
 const sv = (tag, at = {}, txt = null) => { const n = document.createElementNS(SVGN, tag); for (const [k, v] of Object.entries(at)) if (v != null) n.setAttribute(k, String(v)); if (txt != null) n.textContent = txt; return n; };
-function rollChart(S, mine, slicedField, onTap) {
+function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
   const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const fu = formUnits(S, ordered), N = formN(S.eventMode); if (fu.length < 4) return null;
   const n = fu.length >= N + 3 ? N : Math.max(2, Math.min(N, Math.floor(fu.length / 2)));
@@ -474,10 +474,11 @@ function rollChart(S, mine, slicedField, onTap) {
   const vals = S.rankAmong(slicedField, S.me.key).vals || [], at = (k) => (vals.length >= k ? vals[k - 1].v : null);
   const bands = [[at(10), "Top 10 pace"], [at(50), "Top 50"], [0, "Tour avg"]].filter(([v]) => v != null && Number.isFinite(v));
   const unit = S.eventMode ? "events" : "rounds";
-  const info = el("p", { class: "pm-roll-info", "aria-live": "polite", title: `Each point: the average of the ${n} ${unit} up to that ${S.eventMode ? "event" : "round"}` });
-  const box = el("div", { class: "pm-roll", role: "img", "aria-label": `Rolling ${n}-${S.eventMode ? "event" : "round"} average, now ${sgTxt(pts.at(-1).v)} strokes gained per round` });
+  /* (update 1169) no line under the chart; a tap anywhere on it opens every tournament (the old chart's pop-up) */
+  const box = el("div", { class: `pm-roll${onTap ? " tap" : ""}`, role: onTap ? "button" : "img", tabindex: onTap ? "0" : null, title: onTap ? `Every ${S.eventMode ? "event" : "tournament"}` : null, "aria-label": `Rolling ${n}-${S.eventMode ? "event" : "round"} average, now ${sgTxt(pts.at(-1).v)} strokes gained per round${onTap ? `. Opens every ${S.eventMode ? "event" : "tournament"}` : ""}` });
+  if (onTap) { box.addEventListener("click", onTap); box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); } }); }
   const mon = (d) => { const t = Date.parse(d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : ""; };
-  let sel = pts.length - 1;
+  const sel = pts.length - 1;
   const draw = () => {
     /* (update 1168) the old chart's footprint: 160px tall (180 on a wide screen); the band names in their own margin on the right */
     const W = Math.max(260, Math.round(box.clientWidth || 320)), H = W > 640 ? 180 : 160, L = 26, Rt = 50, T = 8, B = H - 18;
@@ -496,15 +497,10 @@ function rollChart(S, mine, slicedField, onTap) {
     const lab = `${sgTxt(p.v)}${sel === pts.length - 1 ? " now" : ""}`, right = cx > W * 0.6;
     s.append(sv("text", { x: right ? cx - 9 : cx + 9, y: cy - 9 < T + 10 ? cy + 18 : cy - 9, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, lab));
     s.append(sv("text", { x: L, y: H - 3, class: "pm-roll-t" }, mon(pts[0].d)), sv("text", { x: W - Rt, y: H - 3, "text-anchor": "end", class: "pm-roll-t" }, mon(pts.at(-1).d)));
-    const hit = sv("rect", { x: L, y: 0, width: W - L - Rt, height: H, fill: "transparent", class: "pm-roll-hit" });
-    const pick = (e) => { const r = s.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W; sel = Math.max(0, Math.min(pts.length - 1, Math.round(((px - L) / (W - L - Rt)) * (pts.length - 1)))); draw();
-      const q = pts[sel]; mount(info, [el("b", {}, sgTxt(q.v)), ` strokes gained per round over the ${n} ${unit} up to ${shortD(q.d)}, ${q.d.slice(0, 4)}${q.ev ? ` (${q.ev})` : ""}`]); };
-    hit.addEventListener("pointerdown", pick); s.append(hit);
     box.replaceChildren(s);
   };
   try { new ResizeObserver(() => draw()).observe(box); } catch { /* */ } requestAnimationFrame(draw);
-  const more = onTap ? el("button", { type: "button", class: "pm-link pm-roll-more" }, `Every ${S.eventMode ? "event" : "tournament"} \u2192`) : null; more?.addEventListener("click", onTap);
-  return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, [el("p", { class: "pm-kick pm-kick-m" }, `ROLLING ${n} ${unit.toUpperCase()}`), more]), box, info]);
+  return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, el("p", { class: "pm-kick pm-kick-m pm-roll-k" }, `${what} Season Form \u2022 Rolling ${n}-${S.eventMode ? "event" : "round"} avg`)), box]);
 }
 
 // ======================== (update 1163) The main card, as in the mock-up ========================
@@ -551,7 +547,7 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
     fp,
     /* the old card's own pills, moved in: rounds, events, wins and top 10s, each still opening its pop-up */
     (() => { const keep = chips.filter((b) => b !== rankChip && b !== formChip); return keep.length ? el("div", { class: "pm-hero-chips" }, keep) : null; })(),
-    rollChart(S, mine, slicedField, chart ? () => chart.click() : null) || chart, el("div", { class: "pm-hero-foot" }, [ins, foot]),
+    rollChart(S, mine, slicedField, chart ? () => chart.click() : null, st.cats.length === 1 ? `SG: ${NAME[st.cats[0]] || st.cats[0]}` : "SG: Total") || chart, el("div", { class: "pm-hero-foot" }, [ins, foot]),
   ]);
   return el("div", { class: "pm-hero-wrap" }, [pageHead, card, el("div", { class: "pm-hidden", hidden: true }, heroEl)]);
 }
@@ -673,9 +669,10 @@ export function bestWorstBlock(S, mine) {
   const k3 = Math.min(3, Math.floor(counted.length / 2)), top = counted.slice(0, k3), bot = counted.slice(-k3), all = !!S.st.bwAll;
   const list = all ? rows : [...top, ...bot];
   const yrsT = (e) => { const y = [...e.yrs].sort(); return y.length === 1 ? y[0] : `${y[0]}–${y.at(-1).slice(2)}`; };
-  const open = (r) => { try { sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st: { resKey: r.last || r.key, resRound: null, resHole: null } })); location.hash = "#/historical"; window.scrollTo({ top: 0 }); } catch { /* */ } };
+  /* (update 1169) a tap opens the tournament in a pop-up: Tournament Results' own view of it (the latest year; the others a tap away) */
+  const open = (r) => { const ks = [...new Set(r.rs.map((rd) => `${rd.event}|${yrOf(rd)}`))].sort((a, b) => b.split("|").at(-1).localeCompare(a.split("|").at(-1))); evPopup(S, ks.length ? ks : [r.last || r.key], r.name); };
   const finT = (f) => (!f ? "—" : f === "Won" ? "WIN" : f);
-  const tr = (r) => { const f = officialBest(S, r), row = el("tr", { class: `pm-bw-r${top.includes(r) ? " top" : bot.includes(r) ? " bot" : ""}`, tabindex: "0", title: `Open ${r.name} in Tournament Results` }, [
+  const tr = (r) => { const f = officialBest(S, r), row = el("tr", { class: `pm-bw-r${top.includes(r) ? " top" : bot.includes(r) ? " bot" : ""}`, tabindex: "0", title: `Open ${r.name}` }, [
     el("td", { class: `num b ${r.tot >= 0 ? "gain" : "loss"}` }, sgTxt(r.tot)), el("td", { class: "pm-bw-n" }, [el("b", {}, r.name), el("small", {}, [r.course, yrsT(r)].filter(Boolean).join(" · "))]),
     el("td", { class: "pm-bw-c" }, r.course || "—"), el("td", { class: "pm-bw-c num" }, yrsT(r)), el("td", { class: "num" }, String(r.rs.length)), el("td", { class: `num pm-bw-f${f === "Won" ? " win" : f === "MC" ? " mc" : ""}` }, finT(f))]);
     row.addEventListener("click", () => open(r)); row.addEventListener("keydown", (e) => { if (e.key === "Enter") open(r); }); return row; };
@@ -685,7 +682,31 @@ export function bestWorstBlock(S, mine) {
   const btn = el("button", { type: "button", class: "pm-link pm-ks-all" }, all ? `Show only the best and worst ${k3}` : `Show all ${rows.length} tournaments`); btn.addEventListener("click", () => { S.st.bwAll = !all; S.draw(); });
   return el("section", { class: "pm-block pm-bw" }, [head("BEST & WORST TOURNAMENTS", null), lead,
     el("div", { class: "pm-bw-scroll" }, el("table", { class: "pm-bw-t" }, [el("thead", {}, el("tr", {}, [["SG a round", "num"], ["Tournament", ""], ["Course", "pm-bw-c"], ["Years", "pm-bw-c num"], ["Rounds", "num"], ["Finish", "num"]].map(([t, c]) => el("th", { class: c }, t)))), el("tbody", {}, body)])),
-    btn, el("p", { class: "pm-foot" }, "Tap a tournament to open it in Tournament Results. Weeks with one round on record are listed but not counted in the best or worst.")]);
+    btn, el("p", { class: "pm-foot" }, "Tap a tournament for its scores, how it played out and the leaderboard. Weeks with one round on record are listed but not counted in the best or worst.")]);
+}
+
+// (update 1169) one tournament, as on Tournament Results (the scores, how it played out, the leaderboard and scorecards), over the page
+function evPopup(S, keys, name) {
+  const yrOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4)), all = (S.me?.rounds || []).filter((rd) => rd.event);
+  const field = (S.field || []).map((p) => ({ key: p.key, rounds: p.rounds }));
+  let key = keys[0], R = null, scrollY = 0;
+  const wrap = el("div", { class: "pm-evpop", role: "dialog", "aria-modal": "true", "aria-label": name });
+  const body = el("div", { class: "pm-evpop-scroll" }), yrs = el("div", { class: "pm-chips pm-evpop-yrs" });
+  const close = () => { wrap.remove(); document.documentElement.classList.remove("pm-evpop-on"); removeEventListener("keydown", esc); R?.freeWeek?.(); };
+  const esc = (e) => { if (e.key === "Escape" && !document.querySelector(".tr-popwrap")) close(); };
+  const x = el("button", { type: "button", class: "pm-plan-x", "aria-label": "Close" }, "\u2715"); x.addEventListener("click", close);
+  wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
+  const st2 = () => Object.assign(Object.create(S.st), { resKey: key, resOpen: true, resRound: null, resHole: null, resLbOpen: null, resX: null, resYear: key.split("|").at(-1), resTour: "all", resKeyKeep: true });
+  let st = st2();
+  const paint = () => { if (!R) return; scrollY = body.scrollTop;
+    const S2 = Object.create(S, { st: { value: st }, draw: { value: paint }, resPopup: { value: true } });
+    let out; try { out = R.resultsView(S2, all.filter((rd) => `${rd.event}|${yrOf(rd)}` === key), field); } catch (e) { console.warn("tournament pop-up", e); out = [el("p", { class: "muted" }, "This tournament couldn\u2019t be drawn just now.")]; }
+    mount(body, out); body.scrollTop = scrollY;
+    mount(yrs, keys.length > 1 ? keys.map((k) => { const b = el("button", { type: "button", class: `pm-chip${k === key ? " on" : ""}`, "aria-pressed": String(k === key) }, k.split("|").at(-1)); b.addEventListener("click", () => { if (k === key) return; key = k; st = st2(); body.scrollTop = 0; scrollY = 0; paint(); }); return b; }) : null); };
+  mount(wrap, el("div", { class: "pm-evpop-in" }, [el("header", { class: "pm-plan-top" }, [el("span", { class: "pm-evpop-t" }, name), x]), yrs, body]));
+  mount(body, el("p", { class: "muted small pm-evpop-load" }, "Loading the tournament\u2026"));
+  document.body.append(wrap); document.documentElement.classList.add("pm-evpop-on"); addEventListener("keydown", esc); x.focus();
+  import("./sgResults.js").then((m) => { R = m; paint(); }).catch((e) => { console.warn(e); mount(body, el("p", { class: "muted" }, "This tournament couldn\u2019t be opened just now.")); });
 }
 
 export function legacy(list, from) { list.forEach((n, i) => { if (i >= from && n?.classList && !n.classList.contains("pm-block")) n.classList.add("pm-legacy"); }); return list; }
