@@ -4263,3 +4263,8 @@ html[data-theme] .cpm-note { margin: 8px 0 0; font-size: 12px; color: var(--pm-m
 /* (update 1185) SG trend by product: hold and drag across the chart; nothing under it until a bar is picked */
 html[data-theme] .pm-pt-svg { touch-action: pan-y; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 html[data-theme] .pm-pt-info:empty { min-height: 0; margin: 0; }
+/* (update 1187) Best & worst tournaments: a little smaller, so names wrap less */
+html[data-theme] main .pm-bw-t { font-size: 12.5px; }
+html[data-theme] main .pm-bw-t th { font-size: 9.5px !important; letter-spacing: 0.06em; padding-right: 6px; }
+html[data-theme] main .pm-bw-t td { padding-right: 6px; }
+html[data-theme] main .pm-bw-n small { font-size: 10.5px; }

@@ -580,17 +580,22 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
     const posOf = (x) => { if (x == null || best == null || best === worst) return ((of - r.rank) / Math.max(1, of - 1)) * 100;
       const gx = g(x), gw = g(worst), gm = g(med), gb = g(best), cl = (t) => Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0.5));
       return gx <= gm ? 50 * (gm === gw ? 1 : cl((gx - gw) / (gm - gw))) : 50 + 50 * (gb === gm ? 1 : cl((gx - gm) / (gb - gm))); };
-    const at = posOf(v);
+    const at = posOf(v), pctl = ((of - r.rank) / Math.max(1, of - 1)) * 100; /* (update 1187) the player's percentile: their colour */
     const light = document.documentElement.dataset.theme === "light";
     const stops = light ? [[0, [150, 0, 22]], [20, [225, 38, 30]], [35, [235, 100, 10]], [50, [225, 150, 0]], [65, [120, 190, 20]], [80, [30, 185, 80]], [100, [0, 128, 46]]]
       : [[0, [176, 0, 26]], [20, [255, 59, 48]], [35, [255, 122, 26]], [50, [255, 179, 0]], [65, [155, 226, 45]], [80, [52, 227, 106]], [100, [0, 168, 58]]];
     const colAt = (p) => { let i = 1; while (i < stops.length - 1 && p > stops[i][0]) i++; const [p0, c0] = stops[i - 1], [p1, c1] = stops[i], t = p1 === p0 ? 0 : Math.max(0, Math.min(1, (p - p0) / (p1 - p0)));
       return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * t)).join(",")})`; };
+    /* (update 1187) the bar's colours by percentile: each 5% of the field gets its colour where that player's number sits,
+       so the colours bunch up where most players are and stretch out where few are */
+    const grad = (() => { if (vs.length < 3 || best === worst) return null; const st = [];
+      for (let p = 0; p <= 100; p += 5) { const i = Math.round((1 - p / 100) * (vs.length - 1)); st.push(`${colAt(p)} ${posOf(vs[i]).toFixed(1)}%`); }
+      return `linear-gradient(90deg, ${st.join(", ")})`; })();
     const fmtM = (x) => (x == null ? "" : S.isSG() ? `${x > 0 ? "+" : x < 0 ? "\u2212" : ""}${Math.abs(x).toFixed(2)}` : S.fmtV(x));
     const b = el("button", { type: "button", class: "pm-rk", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${of}, top ${top}%. Show the rankings` }, [
-      el("span", { class: "pm-rk-h" }, [el("span", { class: "pm-rk-n num", style: `color:${colAt(at)}` }, `#${r.rank}`), el("span", { class: "pm-rk-of" }, `of ${of} players`), el("span", { class: `pm-rk-pct ${top <= 50 ? "gain" : "loss"}` }, top <= 50 ? `Top ${top}%` : `Bottom ${Math.max(1, Math.round((100 * (of - r.rank + 1)) / of))}%`)]),
-      el("span", { class: "pm-rk-track" }, [el("span", { class: "pm-rk-m", style: `left:${at.toFixed(2)}%;box-shadow:0 0 0 2px ${colAt(at)}` }) /* (update 1186: the ring in the colour under it) */]),
-      el("span", { class: "pm-rk-ax" }, [el("span", {}, `#${of}`), med != null ? el("span", {}, `Median ${fmtM(med)}`) : null, el("span", {}, "#1")])]);
+      el("span", { class: "pm-rk-h" }, [el("span", { class: "pm-rk-n num", style: `color:${colAt(grad ? pctl : at)}` }, `#${r.rank}`), el("span", { class: "pm-rk-of" }, `of ${of} players`), el("span", { class: `pm-rk-pct ${top <= 50 ? "gain" : "loss"}` }, top <= 50 ? `Top ${top}%` : `Bottom ${Math.max(1, Math.round((100 * (of - r.rank + 1)) / of))}%`)]),
+      el("span", { class: "pm-rk-track", style: grad ? `background:${grad}` : null }, [el("span", { class: "pm-rk-m", style: `left:${at.toFixed(2)}%;box-shadow:0 0 0 2px ${colAt(grad ? pctl : at)}` }) /* (update 1186: the ring in the colour under it) */]),
+      el("span", { class: "pm-rk-ax" }, best != null ? [el("span", {}, `Worst: ${fmtM(worst)}`), el("span", {}, `Median: ${fmtM(med)}`), el("span", {}, `Best: ${fmtM(best)}`)] : [el("span", {}, `#${of}`), el("span", {}, "#1")])]);
     b.addEventListener("click", () => rk.click()); return b; })() : null;
   // form: the last 12 rounds (3 events) against the 12 before, in the old chip's own word
   const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));

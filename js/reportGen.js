@@ -532,11 +532,11 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
   /* (update 1186) the logo at the top left, the title under it */
   if (logo) { const lh = Math.min(20, (logo.h / logo.w) * 120), lw = (logo.w / logo.h) * lh; d.image(logo.dataUrl, M, 16, lw, lh, logo.pw, logo.ph); }
   cap(CMP ? (SEAS ? "Season Comparison Report" : "Comparison Report") : "Performance Report", M, logo ? 52 : 40, P.goldLight, "left", 7.5);
-  d.text(wrap(a.me.label, W * 0.44, 30, true)[0], M, logo ? 84 : 78, { size: 30, bold: true, color: "#ffffff" });
+  d.text(wrap(a.me.label, W * 0.44, 30, true)[0], M, logo ? 86 : 78, { size: 30, bold: true, color: "#ffffff" });
   // the period: the preset you picked ("Last 30 days", "All time" …) or your dates (2/14/26 – 4/20/26)
   const short = (t) => shortDate(new Date(t));
   const period = rangeLabel || (a.from != null || a.to != null ? `${a.from != null ? short(a.from) : "start"} \u2013 ${a.to != null ? short(a.to) : "today"}` : "All time");
-  d.text(period, M, logo ? 100 : 96, { size: 8.5, color: "#8e8e93" });
+  d.text(period, M, logo ? 103 : 96, { size: 8.5, color: "#8e8e93" });
   cap("Strokes gained per round", M, 122, "#8e8e93");
   if (CMP) {
     // (update 694) one big number a season, side by side, each in its season's colour; the change on the right
@@ -579,7 +579,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const units = []; if (a.rollByEvent) { const at = new Map(); for (const q of ser) { const k = `${q.event}|${q.year}`; if (!at.has(k)) { at.set(k, []); units.push(at.get(k)); } at.get(k).push(q); } } else for (const q of ser) units.push([q]);
     const N = a.rollByEvent ? 3 : 12, n = units.length >= N + 3 ? N : Math.max(2, Math.min(N, Math.floor(units.length / 2)));
     const vals = []; for (let i = n - 1; i < units.length; i++) { const w = units.slice(i - n + 1, i + 1).flat(); vals.push(mean(w.map((q) => q.value))); }
-    const b10 = a.overall.top10, season = a.overall.value, x0 = M + W * 0.47, w = W * 0.53 + 12, top = 46, ht = 128; /* (update 1186) bigger, the right half of the hero, no box behind it */
+    const b10 = a.overall.top10, season = a.overall.value, x0 = M + W * 0.47, w = W * 0.53 + 12, top = logo ? 62 : 50, ht = logo ? 112 : 124; /* (update 1187: its title level with Performance Report) */ /* (update 1186) bigger, the right half of the hero, no box behind it */
     const all = [...vals, ...(b10 != null ? [b10] : []), ...(season != null ? [season] : [])];
     const lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2, Y = (v) => top + ((hi - v) / (hi - lo || 1)) * ht, L = 16, pw = w - 12 - L;
     cap(`SG: Total \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0 + 16, top - 10, "#8e8e93", "left", 6.5);
