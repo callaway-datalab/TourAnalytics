@@ -171,14 +171,19 @@ export async function fitTab(box, key, name) {
   const sv = (o) => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch { /* */ } };
   const saved = ld(), yrsS = [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort();
   const firstUp = sched.find((e) => e.end >= today);
-  const ST = { yr: saved.yr && (saved.yr === "all" || yrsS.includes(saved.yr)) ? saved.yr : firstUp ? firstUp.start.slice(0, 4) : "all", sort: saved.sort === "date" ? "date" : "edge", n: saved.n || 20, k: saved.k || 3, lock: saved.lock || {}, plan: null };
-  const keep = () => sv({ yr: ST.yr, sort: ST.sort, n: ST.n, k: ST.k, lock: ST.lock });
+  const ST = { yr: saved.yr && (saved.yr === "all" || yrsS.includes(saved.yr)) ? saved.yr : firstUp ? firstUp.start.slice(0, 4) : "all", sort: ["date", "eff", "hist", "vs"].includes(saved.sort) ? saved.sort : "vs", dir: saved.dir === 1 || saved.dir === -1 ? saved.dir : null, /* (update 1194: a column, tapped in the table head) */ n: saved.n || 20, k: saved.k || 3, lock: saved.lock || {}, plan: null };
+  const keep = () => sv({ yr: ST.yr, sort: ST.sort, dir: ST.dir, n: ST.n, k: ST.k, lock: ST.lock });
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], md = (d) => `${MON[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
   const evId = (e) => `${e.start}|${e.name}`;
   // the rows on show: a year: each tournament on that year's schedule, at its course that year; all years: every course, dated by its next (else latest) week
   const shown = () => { if (ST.yr === "all") { return rows.map((r) => { const es = sched.filter((e) => e.row === r), nx = es.find((e) => e.end >= today) || es.at(-1); return { r, e: nx || null }; }); }
     const out = []; for (const e of sched) { if (!e.start.startsWith(ST.yr) || !e.row) continue; out.push({ r: e.row, e }); } return out; }; /* (update 1139: every tournament that year, so a course hosting two shows twice) */
-  const ordered = () => { const xs = shown(); return ST.sort === "date" ? xs.sort((a, b) => (a.e ? (ST.yr === "all" ? a.e.start.slice(5) : a.e.start) : "~").localeCompare(b.e ? (ST.yr === "all" ? b.e.start.slice(5) : b.e.start) : "~")) : xs.sort((a, b) => b.r.vs - a.r.vs); };
+  /* (update 1194) sorted by the column tapped: the date (Course) earliest first, the numbers biggest first; a second tap turns it round */
+  const dirOf = () => ST.dir || (ST.sort === "date" ? 1 : -1);
+  const ordered = () => { const xs = shown(), d = dirOf(), dk = (o) => (o.e ? (ST.yr === "all" ? o.e.start.slice(5) : o.e.start) : null);
+    if (ST.sort === "date") return xs.sort((a, b) => { const x = dk(a), y = dk(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : d * x.localeCompare(y); });
+    const v = (o) => (ST.sort === "eff" ? o.r.eff : ST.sort === "hist" ? o.r.hist?.resid : o.r.vs);
+    return xs.sort((a, b) => { const x = v(a), y = v(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : d * (x - y); }); };
   // the weeks the builder can pick: the chosen year's tournaments not yet finished (all years: every one to come)
   const pool = () => sched.filter((e) => e.end >= today && (ST.yr === "all" || e.start.startsWith(ST.yr)));
   const valOf = (e) => (e.row ? e.row.vs : 0);
@@ -240,7 +245,10 @@ export async function fitTab(box, key, name) {
     return `rgb(${Z[i].map((c, j) => Math.round(c + (Z[i + 1][j] - c) * f)).join(",")})`; };
   const tableEl = () => { const xs = ordered(), max = Math.max(0.01, ...xs.map((o) => Math.abs(o.r.vs)));
     return el("div", { class: "ip-tw" }, el("table", { class: "ip-t cf-t" }, [
-      el("thead", {}, el("tr", {}, ["#", "Course", "Game edge", "History", "Edge vs field", ""].map((h, i) => el("th", { class: i >= 2 && i <= 4 ? "num" : null, title: ["", "", "What their game gains on the field here, against a normal week", "How they've actually played there against their usual those years (rounds there)", "Their overall edge (game and history) minus the expected field's: an edge only counts if it beats everyone else's", ""][i] || null }, h)))),
+      el("thead", {}, el("tr", {}, ["#", "Course", "Game edge", "History", "Edge vs field", ""].map((h, i) => { const sk = [null, "date", "eff", "hist", "vs", null][i], on = sk && ST.sort === sk;
+        const th = el("th", { class: [i >= 2 && i <= 4 ? "num" : "", sk ? "cf-sort" : "", on ? "on" : ""].filter(Boolean).join(" ") || null, title: ["", "Tap to sort by date", "What their game gains on the field here, against a normal week", "How they've actually played there against their usual those years (rounds there)", "Their overall edge (game and history) minus the expected field's: an edge only counts if it beats everyone else's", ""][i] || null, "aria-sort": on ? (dirOf() === 1 ? "ascending" : "descending") : null },
+          sk ? el("button", { type: "button", class: "cf-sort-b" }, [h, el("span", { class: "cf-sort-a", "aria-hidden": "true" }, on ? (dirOf() === 1 ? " \u25b2" : " \u25bc") : "")]) : h);
+        if (sk) th.querySelector("button").addEventListener("click", () => { if (ST.sort === sk) ST.dir = -dirOf(); else { ST.sort = sk; ST.dir = null; } keep(); draw(); }); return th; }))),
       el("tbody", {}, xs.flatMap(({ r, e }, i) => { const open = el("tr", { class: "cf-open", hidden: true }, el("td", { colspan: "6" }, null));
         const tr = el("tr", { class: "cf-tr", tabindex: "0", role: "button", "aria-expanded": "false" }, [el("td", { class: "ip-rk" }, String(i + 1)), el("td", {}, [el("span", { class: "cf-caret", "aria-hidden": "true" }, "▸"), r.name, e ? el("small", { class: "cf-date" }, `${md(e.start)}${ST.yr === "all" ? `, ${e.start.slice(0, 4)}` : ""} · ${e.name}`) : null, evLine(r) && !e ? el("small", { class: "cf-evs" }, evLine(r)) : null, r.small ? el("span", { class: "cf-tag", title: "Small field: a rough guide" }, "small field") : null, r.sh ? el("span", { class: "cf-tag cf-sh", title: "Includes the shot data: misses and blow-up holes" }, "shot data") : null, (() => { const en = (e ? [e.name] : evList(r)).map(entered).find(Boolean); /* (update 1139: that week's tournament) */ return en ? el("span", { class: "cf-tag cf-in", title: `${name} is in the field${en.start ? ` (${en.start})` : ""}` }, "✓ entered") : null; })()]),
           el("td", { class: `num ${cls(r.eff)}` }, sg2(r.eff)),
@@ -254,8 +262,7 @@ export async function fitTab(box, key, name) {
   /* (update 1144) the segmented filters used on the other pages (Equipment, Home's tours) */
   const pills = (opts, cur, set, label = "") => el("div", { class: "seg small eq-seg cf-seg", role: "group", "aria-label": label }, opts.map(([v, l]) => { const b = el("button", { type: "button", class: `seg-btn${v === cur ? " on" : ""}`, "aria-pressed": v === cur ? "true" : "false" }, l); b.addEventListener("click", () => { if (v === cur) return; set(v); keep(); draw(); }); return b; }));
   const controls = () => el("div", { class: "cf-ctl cf-ctl2" }, [
-    yrsS.length ? pills([...yrsS.map((y0) => [y0, y0]), ["all", "All years"]], ST.yr, (v) => { ST.yr = v; ST.plan = null; }, "Year") : null,
-    pills([["edge", "By edge"], ["date", "By date"]], ST.sort, (v) => { ST.sort = v; }, "Order")]);
+    yrsS.length ? pills([...yrsS.map((y0) => [y0, y0]), ["all", "All years"]], ST.yr, (v) => { ST.yr = v; ST.plan = null; }, "Year") : null]); /* (update 1194: no By edge / By date: tap a column head in the table) */
   // (update 1133) the schedule builder: how many events and how many weeks in a row at most; each week to come can be a must-play or a skip
   const builder = () => { if (!sched.length) return null; const es = pool();
     const num = (lbl, v, min, mx, set) => { const i0 = el("input", { type: "number", inputmode: "numeric", min: String(min), max: String(mx), value: String(v), class: "cf-num" }); i0.addEventListener("change", () => { const n0 = Math.round(Number(i0.value)); if (Number.isFinite(n0)) { set(Math.max(min, Math.min(mx, n0))); keep(); } }); return el("label", { class: "cf-numl" }, [el("span", {}, lbl), i0]); };

@@ -1,7 +1,7 @@
 // (sgDashboard split) The category detail: stat blocks, trends, rankings, SG Trends by Product, SG by Club.
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
 import { LEAVE_SCALE, catName, el, fmtSG, gearInfo, gearList, getState, groupObs, infoTip, leaveHistogram, leavePoints, localDay, missSplit, nf1, shortDate, sliceTotals, statAgg, trend } from "./sgShared.js";
-import { formN } from "./defs.js"; // (update 814: the shared form window)
+import { formN, pctColor, pctOfRank } from "./defs.js"; // (update 814: the shared form window)
 
 /* ------------------------------ category detail ------------------------------ */
 export function detailBlocks(S, mine, slicedField) {
@@ -229,6 +229,7 @@ export function rankingsBlock(S, slicedField, onMin = null) {
   const body = el("tbody", {}, ranked.map((r) => el("tr", {
     class: `tier-${r.rank <= third ? "top" : r.rank > ranked.length - third ? "bottom" : "mid"}` + (r.key === S.me?.key ? " me" : ""),
     "data-name": r.label.toLowerCase(),
+    style: `--tc:${pctColor(pctOfRank(r.rank, ranked.length))}`, /* (update 1194) the side colour as the rank slider's */
   }, [
     el("td", { class: "num" }, String(r.rank)),
     el("td", {}, S.starred(r.key, r.label)),

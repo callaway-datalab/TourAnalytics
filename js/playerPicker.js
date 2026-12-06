@@ -121,7 +121,8 @@ export function playerPicker(labels, onPick, ids = new Map(), pinKey = null, { a
     const inList = (c) => !!c && players.some((x) => x.key === c.key); // (update 829: "Me" in the header picks a page's own "Me" too)
     const sync = () => { node.hidden = inList(currentPlayer()); };
     setTimeout(() => { sync(); if (touched) return; const c = autoPlayer(); if (inList(c)) choose(players.find((x) => x.key === c.key)); }, 0);
-    const off = onCurrent((c) => { if (!node.isConnected) { off(); return; } sync(); if (inList(c) && c.key !== lastPick?.key) choose(players.find((x) => x.key === c.key)); });
+    const off = onCurrent((c) => { if (!node.isConnected) { off(); return; } sync(); if (inList(c) && c.key !== lastPick?.key) choose(players.find((x) => x.key === c.key));
+      else if (!c && (input.value || (lastPick && lastPick.key !== pinKey))) choose(null); /* (update 1194) the header's ×: the page's search cleared too, and its content with it */ });
   }
   return { node, restore, select, preset };
 }

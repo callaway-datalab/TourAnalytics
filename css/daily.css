@@ -4337,3 +4337,17 @@ html[data-theme] .pm-pp-r input { width: 20px; height: 20px; margin: 0; accent-c
 html[data-theme] .pm-pp-dot { opacity: 0.5; }
 html[data-theme] .pm-pp-r b.gain { color: var(--pm-gain); }
 html[data-theme] .pm-pp-nw { white-space: nowrap; }
+/* (update 1194) Practice pop-up: a tighter ×; the part and distance, then the target and the strokes on a second line */
+html[data-theme] .pm-pp-h h3 { outline: none; }
+html[data-theme] .pm-pp-x { min-width: 32px; min-height: 32px; width: 32px; height: 32px; padding: 0; margin: -4px -6px 0 0; border-radius: 8px; font-size: 24px; display: grid; place-items: center; }
+html[data-theme] .pm-pp-x:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+html[data-theme] .pm-pp-w { display: block; font-weight: 700; color: var(--ink); }
+html[data-theme] .pm-pp-t { display: block; margin-top: 2px; font-size: 14px; color: var(--pm-soft, var(--pm-mute)); }
+/* (update 1194) Rankings pop-up: each row's side colour by its percentile, as the rank slider */
+table.rankings tbody tr[style*="--tc"] td:first-child { box-shadow: inset 3px 0 0 var(--tc) !important; }
+/* (update 1194) Course Edge: tap a column head to sort */
+html[data-theme] .cf-t th.cf-sort { padding: 0 !important; }
+html[data-theme] .cf-t .cf-sort-b { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 9px 10px; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: inherit; }
+html[data-theme] .cf-t th.cf-sort.on { color: var(--ip-gold, var(--bx-band)); }
+html[data-theme] .cf-t .cf-sort-a { font-size: 0.85em; }
+@media (max-width: 640px) { html[data-theme] main .ip-tw .cf-t th.cf-sort:nth-child(5) { padding-right: 0 !important; } html[data-theme] main .ip-tw .cf-t th.cf-sort:nth-child(5) .cf-sort-b { padding-right: 18px; } }

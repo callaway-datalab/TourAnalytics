@@ -70,3 +70,17 @@ export function clearDiff(a, b, minN = 8) {
   const d = m(a) - m(b), t = Math.abs(d) / Math.max(1e-6, Math.sqrt(sd(a) ** 2 / a.length + sd(b) ** 2 / b.length));
   return { clear: a.length >= minN && b.length >= minN && t >= 1.65, t, d };
 }
+
+/* (update 1194) the rank colour by percentile (0 the worst, 100 the best), as the Player Stats rank slider: red the bottom
+   10%, orange to 40%, yellow the middle 20%, yellow-green to the top 40%, green the top 10%, blended smoothly */
+export function pctColor(p) {
+  const light = typeof document !== "undefined" && document.documentElement.dataset.theme === "light";
+  const Z = light ? { r: [200, 30, 30], o: [235, 110, 10], y: [222, 170, 0], yg: [125, 185, 25], g: [20, 150, 60] }
+    : { r: [235, 55, 50], o: [255, 140, 30], y: [255, 205, 20], yg: [165, 220, 50], g: [48, 209, 88] };
+  const stops = [[0, Z.r], [4, Z.r], [25, Z.o], [50, Z.y], [75, Z.yg], [96, Z.g], [100, Z.g]];
+  let i = 1; while (i < stops.length - 1 && p > stops[i][0]) i++;
+  const [p0, c0] = stops[i - 1], [p1, c1] = stops[i], t = p1 === p0 ? 0 : Math.max(0, Math.min(1, (p - p0) / (p1 - p0)));
+  return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * t)).join(",")})`;
+}
+/** The percentile (0 the worst, 100 the best) of a rank among `of`. */
+export const pctOfRank = (rank, of) => (of > 1 ? ((of - rank) / (of - 1)) * 100 : 100);

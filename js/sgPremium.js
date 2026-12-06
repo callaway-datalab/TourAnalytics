@@ -4,7 +4,7 @@ import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, prac
 import { officialBest, EDIT, canEditProducts, prodTable, productEditPanel } from "./sgDetail.js"; // (update 1167; 1181: the product table and Edit)
 import { statDef, fmtStat } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
-import { formN } from "./defs.js";
+import { formN, pctColor, pctOfRank } from "./defs.js";
 import { formUnits } from "./sgHero.js";
 
 const NAME = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };
@@ -46,12 +46,12 @@ export function catBlock(S, f) {
     return el("div", { class: "pm-zbar", "aria-hidden": "true" }, [el("span", { class: "pm-zero" }), el("span", { class: `pm-fill ${v >= 0 ? "gain" : "loss"}`, style: v >= 0 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%` })]); };
   const items = rows.map((x) => {
     const on = S.st.cats.length === 1 && S.st.cats[0] === x.k, pb = pctBetter(x.rank, x.of);
-    const b = el("button", { type: "button", class: `pm-cat${on ? " on" : ""}`, "aria-pressed": String(on), "aria-label": `${NAME[x.k]}: ${sgTxt(x.v)} strokes per round${x.rank ? `, ranked ${S.ordinal(x.rank)} of ${x.of}` : ""}. Tap to ${on ? "show every category" : "open"}.` }, [
+    /* (update 1194) not a button any more; the rank line in the rank slider's colour for that percentile */
+    const b = el("div", { class: `pm-cat static${on ? " on" : ""}`, "aria-label": `${NAME[x.k]}: ${sgTxt(x.v)} strokes per round${x.rank ? `, ranked ${S.ordinal(x.rank)} of ${x.of}` : ""}.` }, [
       el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[x.k]), el("span", { class: `pm-cat-v num ${x.v >= 0 ? "gain" : "loss"}` }, sgTxt(x.v))]),
       bar(x.v),
-      el("div", { class: "pm-cat-sub" }, [S.showRanks && x.rank ? `${S.ordinal(x.rank)} of ${x.of}` : "", pb != null && S.showRanks ? ` · better than ${pb}%` : "", el("span", { class: "pm-go", "aria-hidden": "true" }, on ? "✕" : "›")]),
+      el("div", { class: "pm-cat-sub", style: S.showRanks && x.rank && x.of > 1 ? `color:${pctColor(pctOfRank(x.rank, x.of))}` : null }, [S.showRanks && x.rank ? `${S.ordinal(x.rank)} of ${x.of}` : "", pb != null && S.showRanks ? ` · better than ${pb}%` : ""]),
     ]);
-    b.addEventListener("click", () => { S.st.cats = on ? [] : [x.k]; S.draw(); });
     return b;
   });
   const gains = rows.filter((x) => x.v >= 0.005).sort((a, b) => b.v - a.v), losses = rows.filter((x) => x.v <= -0.005).sort((a, b) => a.v - b.v);
@@ -62,7 +62,7 @@ export function catBlock(S, f) {
       : `Gains ${list(gains.map((x) => `${LOW[x.k]} (${sgTxt(x.v)})`))}, then gives back ${list(losses.map((x) => `${LOW[x.k]} (${sgTxt(x.v)})`))}.`;
   return el("section", { class: "pm-block pm-cats" }, [
     head("STROKES GAINED BY CATEGORY", "Where the strokes come from", el("span", { class: "pm-unit" }, "strokes per round")),
-    el("div", { class: "pm-key" }, [el("span", { class: "pm-sw gain" }), "Gain", el("span", { class: "pm-sw loss" }), "Loss", el("span", { class: "muted" }, "Tap a row to open it")]),
+    el("div", { class: "pm-key" }, [el("span", { class: "pm-sw gain" }), "Gain", el("span", { class: "pm-sw loss" }), "Loss"]),
     el("div", { class: "pm-cat-list" }, items),
     el("div", { class: "pm-cat-total" }, [el("span", {}, "= SG: Total"), el("span", { class: "num" }, [el("b", { class: total >= 0 ? "gain" : "loss" }, sgTxt(total)), S.showRanks && tr.rank ? el("span", { class: "muted" }, ` · ${S.ordinal(tr.rank)} of ${tr.of}`) : null])]),
   ]);
@@ -392,16 +392,17 @@ function dropPracticePop(S, worst, kept, sel) {
   const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
   dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
-  const where = (x) => `${NAME[x.c].toLowerCase()}${!x.d ? "" : /^par \d$/i.test(x.d) ? ` on ${x.d.toLowerCase()}s` : ` ${String(x.d).replace(/ ft$/, "\u2032")}`}`;
-  const tgt = (d) => { if (d.goal == null) return "beat your best";
-    if (d.kind === "prox") return d.higher ? `avg ${d.goal} ${d.unit || "yds"}+` : `avg inside ${d.goal}\u2032`;
+  const where = (x) => `${NAME[x.c]}${!x.d ? "" : /^par \d$/i.test(x.d) ? ` on ${x.d.toLowerCase()}s` : ` ${String(x.d).replace(/ ft$/, "\u2032")}`}`;
+  const tgt = (d) => { if (d.goal == null) return "Beat your best";
+    if (d.kind === "prox") return d.higher ? `Avg ${d.goal} ${d.unit || "yds"}+` : `Avg inside ${d.goal}\u2032`;
     const tail = { make: "makes", lag: "inside 3\u2032", bunker: "inside 10\u2032", fairway: "fairways", green: d.cat === "ARG" ? "on the green" : "greens", updown: "up & down" }[d.kind] || "";
     return `${d.goal}/${d.reps}${tail ? ` ${tail}` : ""}`; };
   const on = items.map(() => true), status = el("p", { class: "pm-foot", "aria-live": "polite" }), go = el("button", { type: "button", class: "pm-cta" });
   const label = () => { const n = on.filter(Boolean).length; go.textContent = "Create practice session"; go.disabled = !n; };
   const rows = items.map((x, i) => { const cb = el("input", { type: "checkbox", checked: true, "aria-label": `Include ${where(x)}` });
     cb.addEventListener("change", () => { on[i] = cb.checked; label(); });
-    return el("label", { class: "pm-pp-r" }, [cb, el("span", {}, [where(x), el("span", { class: "pm-pp-dot" }, " \u2022 "), tgt(x.drill), el("span", { class: "pm-pp-nw" }, [el("span", { class: "pm-pp-dot" }, " \u2022 "), el("b", { class: "gain" }, `+${x.g.toFixed(2)}`)])])]); });
+    /* (update 1194) the part and distance on the first line; the target and the strokes on the second */
+    return el("label", { class: "pm-pp-r" }, [cb, el("span", {}, [el("span", { class: "pm-pp-w" }, where(x)), el("span", { class: "pm-pp-t" }, [tgt(x.drill), el("span", { class: "pm-pp-dot" }, " \u2022 "), el("b", { class: "gain" }, `+${x.g.toFixed(2)}`)])])]); });
   go.addEventListener("click", async () => { const list = items.filter((_, i) => on[i]).map((x) => ({ drill: { ...x.drill }, goal: null })); if (!list.length) return; go.disabled = true;
     try { const { addToPlan } = await import("./practice/plan.js"); const n = await addToPlan(getState(), { items: list, playerKey: S.me.key, playerLabel: S.me.label });
       list.forEach((y) => PLAN_ADDED.add(`${S.me.key}|${y.drill.kind}|${y.drill.dist || ""}|${y.drill.lie || ""}`));
@@ -409,7 +410,7 @@ function dropPracticePop(S, worst, kept, sel) {
     catch (err) { console.error(err); mount(status, "Couldn\u2019t add that just now. Try again."); go.disabled = false; } });
   label();
   const x0 = el("button", { type: "button", class: "pm-pp-x", "aria-label": "Close" }, "\u00d7"); x0.addEventListener("click", close);
-  mount(dlg, [el("div", { class: "pm-pp-h" }, [el("h3", {}, "Practice"), x0]),
+  mount(dlg, [el("div", { class: "pm-pp-h" }, [el("h3", { tabindex: "-1", autofocus: "" }, "Practice"), x0]), /* (update 1194: the heading takes the focus on open, not the ×) */
     el("p", { class: "muted small" }, `Where the worst ${worst.length} rounds lose the most against the other ${kept.length}, strokes gained per round. Targets are ${whose === "your" ? "your" : "their"} level in the other rounds.`),
     items.length ? el("div", { class: "pm-pp-list" }, rows) : el("p", {}, "No drills to suggest from these rounds."),
     items.length ? go : null, status]);
@@ -793,7 +794,7 @@ export function steadyBlock(S, slicedField) {
     mh.addEventListener("click", () => { pick = me; mount(info, [el("b", {}, me.p.label || ""), `: ${sgTxt(me.x)} per round, swing \u00b1${me.y.toFixed(2)} (the top 100's typical \u00b1${my.toFixed(2)})`]); chart.redraw(); });
     s.append(sv("circle", { cx, cy, r: 6.5, class: `pm-sc-me${pick === me ? " on" : ""}` }), sv("text", { x: right ? cx - 10 : cx + 10, y: cy + 4, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, nm(me)), ...hits, mh);
     return s; });
-  return el("section", { class: "pm-block pm-steady" }, [head("ABILITY vs CONSISTENCY", null), el("p", { class: "pm-sc-line" }, "vs Top 100"), chart, info,
+  return el("section", { class: "pm-block pm-steady" }, [head("ABILITY vs CONSISTENCY", null), el("p", { class: "pm-sc-line" }, `vs Top 100 (avg ability: ${sgTxt(avg(top.map((o) => o.x)))} SG & avg consistency: \u00b1${avg(top.map((o) => o.y)).toFixed(2)})`), /* (update 1194: the axes\u2019 averages) */ chart, info,
     howBox([`Each dot is one of the 100 best players by average in this selection${inTop ? "" : `, plus ${S.me.label || "this player"}`}, with 8 or more rounds.`, "Across: strokes gained per round. Up: steadier (a smaller round-to-round swing, the standard deviation of their rounds). The lines are the top 100's middle values."])]);
 }
 
