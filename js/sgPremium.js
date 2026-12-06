@@ -586,7 +586,7 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
        middle 20%, yellow-green to the top 40%, green the top 10% */
     const Z = light ? { r: [200, 30, 30], o: [235, 110, 10], y: [222, 170, 0], yg: [125, 185, 25], g: [20, 150, 60] }
       : { r: [235, 55, 50], o: [255, 140, 30], y: [255, 205, 20], yg: [165, 220, 50], g: [48, 209, 88] };
-    const stops = [[0, Z.r], [8, Z.r], [12, Z.o], [38, Z.o], [42, Z.y], [58, Z.y], [62, Z.yg], [88, Z.yg], [92, Z.g], [100, Z.g]];
+    const stops = [[0, Z.r], [4, Z.r], [25, Z.o], [50, Z.y], [75, Z.yg], [96, Z.g], [100, Z.g]]; /* (update 1189: smooth, each colour at its zone's middle) */
     const colAt = (p) => { let i = 1; while (i < stops.length - 1 && p > stops[i][0]) i++; const [p0, c0] = stops[i - 1], [p1, c1] = stops[i], t = p1 === p0 ? 0 : Math.max(0, Math.min(1, (p - p0) / (p1 - p0)));
       return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * t)).join(",")})`; };
     /* (update 1187) the bar's colours by percentile: each 5% of the field gets its colour where that player's number sits,
