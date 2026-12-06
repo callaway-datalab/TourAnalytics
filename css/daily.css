@@ -4302,3 +4302,11 @@ html[data-theme] .ip-t th { font-size: 0.64rem; padding: 9px 10px; line-height: 
   html[data-theme] main .ip-tw:not(:is(.ip-card, .cf-chart, .td-sec, .pt-card, .cx-card, .pm-block, .pm-hero, .ip-pop, .popup, .modal, dialog, [role="dialog"]) *) .ip-t th:first-child, html[data-theme] main .ip-tw:not(:is(.ip-card, .cf-chart, .td-sec, .pt-card, .cx-card, .pm-block, .pm-hero, .ip-pop, .popup, .modal, dialog, [role="dialog"]) *) .ip-t td:first-child { padding-left: 18px !important; }
   html[data-theme] main .ip-tw:not(:is(.ip-card, .cf-chart, .td-sec, .pt-card, .cx-card, .pm-block, .pm-hero, .ip-pop, .popup, .modal, dialog, [role="dialog"]) *) .ip-t th:last-child, html[data-theme] main .ip-tw:not(:is(.ip-card, .cf-chart, .td-sec, .pt-card, .cx-card, .pm-block, .pm-hero, .ip-pop, .popup, .modal, dialog, [role="dialog"]) *) .ip-t td:last-child { padding-right: 18px !important; }
 }
+/* (update 1192) computers: the hero chart without the line down its left, closer to the numbers; Drop the worst rounds: the
+   table under the chart, each the card's full width */
+@media (min-width: 900px) {
+  html[data-theme] .pm-hero { column-gap: 32px; grid-template-columns: minmax(300px, 440px) minmax(0, 1fr); }
+  html[data-theme] .pm-hero > .pm-rollwrap, html[data-theme] .pm-hero > .hero-chart { border-left: 0 !important; margin-left: 0 !important; padding-left: 0 !important; }
+}
+html[data-theme] .pm-drop-body { display: block !important; }
+html[data-theme] .pm-drop-body > .pm-dt { margin-top: 12px; }

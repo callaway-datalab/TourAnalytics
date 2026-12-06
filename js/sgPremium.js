@@ -319,11 +319,13 @@ export function dropBlock(S, f, mode = "stats") {
   const rows = targets.map((t) => { const T = tr.vals[t - 1].v; let s = sum, k = 0; while (k <= cap && s / (n - k) < T) { s -= tots[k]; k++; } return { t, T, k: k <= cap ? k : null, avg: k <= cap ? s / (n - k) : null }; });
   const st = S.st; let sel = rows.find((x) => x.t === st.dropT && x.k != null) || [...rows].reverse().find((x) => x.k != null) || null; /* (update 1177: the highest rank number to start, as before) */
   // the chart: every round, worst to best; the rounds to drop for the target picked in orange; a line where each target cuts
-  const W = 360, H = 150, P = 4, lo = Math.min(0, tots[0]), hi = Math.max(0, tots[n - 1]), y = (v) => P + (1 - (v - lo) / (hi - lo || 1)) * (H - 2 * P), bw = (W - 2 * P) / n;
+  const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, "Tap a bar to see the round.");
+  /* (update 1192) drawn at the width it's given (the whole card on a computer), so the bars and labels stay the same size */
+  const drawChart = (W) => {
+  const H = 150, P = 4, lo = Math.min(0, tots[0]), hi = Math.max(0, tots[n - 1]), y = (v) => P + (1 - (v - lo) / (hi - lo || 1)) * (H - 2 * P), bw = (W - 2 * P) / n;
   const NS = "http://www.w3.org/2000/svg", mk = (tag, at, kids = []) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); kids.forEach((c) => e.append(c)); return e; };
   const svg = mk("svg", { viewBox: `0 0 ${W} ${H + 16}`, class: "pm-drop-svg", role: "img", "aria-label": `Every round's strokes gained, worst to best${sel ? `; the worst ${sel.k} in orange` : ""}` });
   /* (update 1165) tap a bar: that round's tournament, round, date and strokes gained, under the chart */
-  const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, "Tap a bar to see the round.");
   const hits = [];
   const pick = (i) => { const { rd, v } = byV[i]; hits.forEach((h, j) => h.classList.toggle("on", j === i));
     mount(info, [el("b", {}, rd.event || "Round"), `${rd.roundNo ? ` \u00b7 Round ${rd.roundNo}` : ""} \u00b7 ${shortD(rd.date)}, ${String(rd.date || "").slice(0, 4)}: `, el("b", { class: v >= 0 ? "gain" : "loss" }, `${sgN(v)} strokes gained`), sel && i < sel.k ? ` \u00b7 one of the ${sel.k} dropped for #${sel.t}` : ""]); };
@@ -348,6 +350,8 @@ export function dropBlock(S, f, mode = "stats") {
   for (const c of cuts) { const w = wOf(c); c.cx = Math.min(W - w / 2, Math.max(w / 2, c.xx)); const row = c.cx - w / 2 >= lastR[0] + 3 ? 0 : 1; c.row = row; lastR[row] = c.cx + w / 2; if (row) rowsN = 2; }
   if (rowsN === 2) svg.setAttribute("viewBox", `0 0 ${W} ${H + 16 + fs + 2}`);
   for (const c of cuts) { const on = sel && c.x.t === sel.t; svg.append(mk("line", { x1: c.xx, x2: c.xx, y1: 0, y2: H, class: `pm-cut${on ? " on" : ""}` }), mk("text", { x: c.cx.toFixed(1), y: (H + 3 + fs + c.row * (fs + 2)).toFixed(1), class: `pm-cut-t${on ? " on" : ""}`, "text-anchor": "middle", style: `font-size:${fs.toFixed(1)}px` }, [document.createTextNode(c.s)])); }
+  return svg; };
+  const chart = sized("pm-drop-c", (w) => drawChart(Math.max(300, w)));
   const table = el("div", { class: "pm-dt" }, [el("div", { class: "pm-dt-r hd" }, [el("span", {}, "RANK"), el("span", {}, "THEIR AVERAGE"), el("span", {}, "ROUNDS TO DROP"), el("span", {}, "NEW AVERAGE")]),
     ...[...rows].reverse().map((x) => { /* (update 1177: the highest rank number first) */ const on = sel && x.t === sel.t, r = el("button", { type: "button", class: `pm-dt-r${on ? " on" : ""}`, "aria-pressed": String(!!on), disabled: x.k == null }, [el("span", { class: "num" }, `#${x.t}`), el("span", { class: "num" }, sgN(x.T)), el("span", { class: "num" }, x.k == null ? "Over half" : x.k === 0 ? "None" : `${x.k} (${Math.round((x.k / n) * 100)}%)`), el("span", { class: "num" }, x.avg == null ? "—" : sgN(x.avg))]);
       r.addEventListener("click", () => { st.dropT = x.t; S.draw(); }); return r; })]);
@@ -361,7 +365,7 @@ export function dropBlock(S, f, mode = "stats") {
   return el("section", { class: "pm-block pm-drop" }, [head("DROP THE WORST ROUNDS", "How many bad rounds cost them", null),
     el("p", { class: "pm-line" }, [el("b", {}, take), ` Now #${tr.rank} of ${tr.of} (${sgN(S.perRoundOf(mine))} per round).`]),
     el("div", { class: "pm-key" }, [el("span", { class: "pm-sw loss" }), "Rounds to drop", el("span", { class: "pm-sw mid" }), "Rounds kept", el("span", { class: "muted" }, "worst → best")]),
-    el("div", { class: "pm-drop-body" }, [el("div", {}, [svg, info]), table]), el("p", { class: "pm-foot" }, "Strokes gained per round. Tap a rank to show its cut. Other players\u2019 averages stay as they are.")]);
+    el("div", { class: "pm-drop-body" }, [el("div", {}, [chart, info]), table]), el("p", { class: "pm-foot" }, "Strokes gained per round. Tap a rank to show its cut. Other players\u2019 averages stay as they are.")]);
 }
 
 // (update 1165) Drop the worst rounds: what goes wrong in the rounds that would be dropped, against the rounds kept,
