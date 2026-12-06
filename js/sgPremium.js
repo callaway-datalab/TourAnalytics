@@ -539,7 +539,7 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
   const cCur = [...st.cats].join("+");
   const catSel = S.catsAvail.length < 2 ? null : sel("Category", "", [["", "All categories"], ...S.catsAvail.map(([k]) => [k, NAME[k] || k]), ...(st.cats.length > 1 ? [[cCur, st.cats.map((k) => NAME[k] || k).join(" + ")]] : [])], cCur, (v) => { st.cats = v ? v.split("+") : []; S.draw(); });
   const fb = el("button", { type: "button", class: "pm-pill ghost" }, "Filters"); fb.addEventListener("click", open);
-  const pageHead = el("section", { class: "pm-page-head" }, [el("div", { class: "pm-pills" }, [yearSel, catSel, fb])]);
+  const pageHead = el("section", { class: "pm-page-head" }, [el("div", { class: "pm-pills" }, [yearSel, /* (update 1174: no category pill; Filters has the categories) */ fb])]);
   const v = S.metric(mine), r = S.rankAmong(slicedField, S.me.key);
   const kick = `${st.cats.length === 1 ? (NAME[st.cats[0]] || st.cats[0]).toUpperCase() : "SG: TOTAL"} · PER ROUND`;
   const rk = S.showRanks && r.rank && r.of > 1 ? el("button", { type: "button", class: "pm-hero-rank", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${r.of}. Show the rankings` }, [el("span", { class: "num" }, `#${r.rank}`), el("small", {}, `of ${r.of} players`)]) : null;

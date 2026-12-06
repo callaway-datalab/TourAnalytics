@@ -4140,12 +4140,11 @@ html[data-theme] .td-gear, html[data-theme] .td-gear2, html[data-theme] .td-gear
   html[data-theme] .td-gear .td-tape td { padding-left: 8px; }
   html[data-theme] .td-gear .td-tape td:first-child { white-space: normal; }
 }
-/* (update 1173) the Home Screen app: the header right under the clock (no extra strip), the strip under the clock the header's own colour */
+/* (update 1173, 1174) the Home Screen app: the header back where it was (the 22px strip under the clock keeps it clear of the
+   iPhone's blur); the strip under the clock the header's own colour, so it reads as one band */
 @media (display-mode: standalone) {
-  :root { --sat-gap: 0px !important; }
   html[data-theme]::after { background: #0b0b0c; }
   html[data-theme="light"]::after { background: #fafafb; }
-  html[data-theme] .rail { padding-top: 4px !important; }
 }
 html[data-theme] .td.bc [data-sec="gear"], html[data-theme] .td.bc [data-sec="gear"] > * { min-width: 0; max-width: 100%; }
 @media (max-width: 860px) { html[data-theme] .td-gear2 { grid-template-columns: minmax(0, 1fr) !important; } }
