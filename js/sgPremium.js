@@ -794,7 +794,7 @@ export function steadyBlock(S, slicedField) {
     mh.addEventListener("click", () => { pick = me; mount(info, [el("b", {}, me.p.label || ""), `: ${sgTxt(me.x)} per round, swing \u00b1${me.y.toFixed(2)} (the top 100's typical \u00b1${my.toFixed(2)})`]); chart.redraw(); });
     s.append(sv("circle", { cx, cy, r: 6.5, class: `pm-sc-me${pick === me ? " on" : ""}` }), sv("text", { x: right ? cx - 10 : cx + 10, y: cy + 4, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, nm(me)), ...hits, mh);
     return s; });
-  return el("section", { class: "pm-block pm-steady" }, [head("ABILITY vs CONSISTENCY", null), el("p", { class: "pm-sc-line" }, `vs Top 100 (avg ability: ${sgTxt(avg(top.map((o) => o.x)))} SG & avg consistency: \u00b1${avg(top.map((o) => o.y)).toFixed(2)})`), /* (update 1194: the axes\u2019 averages) */ chart, info,
+  return el("section", { class: "pm-block pm-steady" }, [head("ABILITY vs CONSISTENCY", null), el("p", { class: "pm-sc-line" }, ["vs Top 100", el("br"), `(avg ability: ${sgTxt(avg(top.map((o) => o.x)))} SG & avg consistency: \u00b1${avg(top.map((o) => o.y)).toFixed(2)})`]), /* (update 1198: the averages on a line of their own) */ /* (update 1194: the axes\u2019 averages) */ chart, info,
     howBox([`Each dot is one of the 100 best players by average in this selection${inTop ? "" : `, plus ${S.me.label || "this player"}`}, with 8 or more rounds.`, "Across: strokes gained per round. Up: steadier (a smaller round-to-round swing, the standard deviation of their rounds). The lines are the top 100's middle values."])]);
 }
 

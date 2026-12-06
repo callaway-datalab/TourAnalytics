@@ -4359,3 +4359,7 @@ html[data-theme] main:has(.st-cmp) { padding-top: 0 !important; }
 html[data-theme] .st-tab:has(> .st-cmp) { margin-top: 0 !important; }
 html[data-theme] .st-cmp .td.cx { padding-top: 0 !important; margin-top: 0 !important; }
 html[data-theme] .st-cmp .td.cx > .cx-card:first-child { margin-top: 0 !important; border-top: 0 !important; }
+/* (update 1198) the Loading screen (and the page's photo behind everything) always reach the bottom of the screen: on iPhone
+   the fixed layer was sometimes measured short at start-up, leaving a black bar at the bottom and the photo shifted up */
+.boot-cover, body::before, body::after { bottom: auto !important; height: 100vh !important; height: 100lvh !important; min-height: 100% !important; }
+.boot-cover-bg { bottom: auto !important; height: 100% !important; }

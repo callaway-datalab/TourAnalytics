@@ -49,7 +49,7 @@ export async function fitTab(box, key, name) {
   // (update 950) course history: how they've actually played there against their own usual in those same years (the rest
   // of that season's rounds), in total and in each part of the game; blended with the game fit by rounds played there:
   // history counts for half once there are KH rounds of it (a week or two there is mostly luck; ten years of it isn't)
-  const KH = 32, RSD = 2.8, inC = (r, c) => (r.shots || []).reduce((t, s) => t + (s.cat === c ? s.sg || 0 : 0), 0);
+  const KH = 8 /* (update 1198: history counts half at 8 rounds there, was 32) */, RSD = 2.8, inC = (r, c) => (r.shots || []).reduce((t, s) => t + (s.cat === c ? s.sg || 0 : 0), 0);
   const usualOf = (rs0) => { const U0 = new Map(); for (const r of rs0) { if (r.eventLevel) continue; const y = PI.yrOf(r), o = U0.get(y) || U0.set(y, { n: 0, s: 0, c: Object.fromEntries(PI.CATS.map((c) => [c, 0])) }).get(y); o.n++; o.s += tot(r); for (const c of PI.CATS) o.c[c] += inC(r, c); } return U0; }, U = usualOf(mine); /* (update 1133: any player's, for the field's edges) */
   const histOf = (here, UU = U) => { const by = new Map(); for (const r of here) { if (r.eventLevel) continue; const y = PI.yrOf(r); (by.get(y) || by.set(y, []).get(y)).push(r); }
     let n = 0, s = 0; const cs = Object.fromEntries(PI.CATS.map((c) => [c, 0])), yrs = [];
