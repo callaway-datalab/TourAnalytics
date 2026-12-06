@@ -11,7 +11,8 @@ const NAME = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUT
 const LOW = { OTT: "off the tee", APP: "approach", ARG: "around the green", PUTT: "putting" };
 const sgTxt = (v) => (v == null || !Number.isFinite(v) ? "—" : fmtSG(v));
 /* (update 1167) one solid colour a bar: red near 0, yellow at the middle, green at the right end */
-const pbCol = (pb) => (pb <= 50 ? `color-mix(in oklab, var(--pm-g2) ${Math.round(pb * 2)}%, var(--pm-g1))` : `color-mix(in oklab, var(--pm-g3) ${Math.round((pb - 50) * 2)}%, var(--pm-g2))`);
+/* (update 1173) red below 40 (deeper the lower), green above 60 (deeper the higher), a short amber step between: no yellow tint */
+const pbCol = (pb) => (pb < 40 ? `color-mix(in srgb, var(--pm-r1) ${Math.round((pb / 40) * 100)}%, var(--pm-r0))` : pb > 60 ? `color-mix(in srgb, var(--pm-n1) ${Math.round(((pb - 60) / 40) * 100)}%, var(--pm-n0))` : "var(--pm-mid)");
 const pctBetter = (rank, of) => (rank && of > 1 ? Math.round(((of - rank) / (of - 1)) * 100) : null);
 const shortD = (d) => { const t = Date.parse(String(d || "").slice(0, 10)); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }) : ""; };
 const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
@@ -131,9 +132,9 @@ export function trendsBlock(S, f) {
   const rows = ks.map((k) => ({ k, a: S.perRoundOf(prev, k), b: S.perRoundOf(last, k) })).filter((x) => x.a != null && x.b != null).map((x) => ({ ...x, d: x.b - x.a }));
   const ta = S.perRoundOf(prev), tb = S.perRoundOf(last), td = tb - ta, flat = 0.05;
   const word = Math.abs(td) < flat ? "Holding steady" : td > 0 ? "Getting better" : "Getting worse", tone = Math.abs(td) < flat ? "flat" : td > 0 ? "gain" : "loss";
-  const seg = el("div", { class: "seg seg-sm pm-seg", role: "group", "aria-label": "Which rounds" }, [[false, `Last ${Math.min(nS, n)} vs ${Math.min(nS, n)} before`], [true, `Last ${nL} vs ${nL} before`]].map(([lg, l]) => {
+  const seg = el("div", { class: "seg seg-sm pm-seg", role: "group", "aria-label": "Which rounds" }, [[false, "Short-term", `Last ${Math.min(nS, n)} vs ${Math.min(nS, n)} before`], [true, "Long-term", `Last ${nL} vs ${nL} before`]].map(([lg, l, tip]) => { /* (update 1173) short-term / long-term; the rounds in the tooltip and the dates below */
     const cur = useLong === lg, dis = lg && !longOK;
-    const b = el("button", { type: "button", class: `seg-btn${cur ? " on" : ""}`, "aria-pressed": String(cur), disabled: dis, title: dis ? `Needs ${2 * nL} ${unit}` : null }, l);
+    const b = el("button", { type: "button", class: `seg-btn${cur ? " on" : ""}`, "aria-pressed": String(cur), disabled: dis, title: dis ? `Needs ${2 * nL} ${unit}` : `${tip} ${unit}` }, l);
     b.addEventListener("click", () => { if (!cur && !dis) { S.st.trendLong = lg; S.draw(); } });
     return b;
   }));
@@ -150,7 +151,7 @@ export function trendsBlock(S, f) {
     head("GETTING BETTER OR WORSE", null, seg),
     el("div", { class: `pm-verdict ${tone}` }, [el("span", { class: "pm-ico", "aria-hidden": "true" }, tone === "gain" ? "▲" : tone === "loss" ? "▼" : "●"), el("div", {}, [
       el("b", {}, word), el("div", { class: "num" }, `SG: Total ${sgTxt(ta)} → ${sgTxt(tb)} (${sgTxt(td)})`)])]),
-    el("ul", { class: "pm-take" }, tk.map((t) => el("li", {}, t))),
+    /* (update 1173) no bullet lines: the rows below say the same */
     el("div", { class: "pm-key pm-dates" }, [el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot hollow" }), ` ${n} ${unit} before: ${rng(prevU)}`]), el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot" }), ` Last ${n}: ${rng(lastU)}`])]),
     el("div", { class: "pm-dbl-list" }, rows.map((x) => {
       const t = Math.abs(x.d) < flat ? "flat" : x.d > 0 ? "gain" : "loss", l = Math.min(x.a, x.b), r = Math.max(x.a, x.b);

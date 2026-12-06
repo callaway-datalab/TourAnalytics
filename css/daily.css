@@ -4123,3 +4123,29 @@ html[data-theme] .pm-rk-sw.season { border-top: 2px dashed var(--ink); }
 html[data-theme] .pm-rk-sw.top { height: 10px; border: 0; border-radius: 2px; background: rgba(48, 209, 88, 0.35); }
 html[data-theme] .pm-rk-tap { font-size: 11.5px; color: var(--pm-mute); }
 html[data-theme] .pm-band-l { stroke-dasharray: none; stroke: var(--pm-gain); opacity: 0.45; } /* (update 1172) the top 10 zone's edge solid: the only dashed line is the season's */
+
+/* (update 1173) Player Stats: no space between the cards (as on Home); side by side on a computer, the columns meet */
+html[data-theme] .pm-on .sg-panel { gap: 0 !important; align-items: stretch !important; }
+html[data-theme] .pm-on .sg-panel > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+html[data-theme] .pm-on .sg-panel > .pm-hero-wrap .pm-hero { margin-bottom: 0 !important; }
+/* (update 1173) Key Stats bars: vivid reds and greens */
+html[data-theme] .pm-pbar { --pm-r0: #c4001a; --pm-r1: #ff3b30; --pm-mid: #ff9f0a; --pm-n0: #34e36a; --pm-n1: #00a83a; }
+html[data-theme="light"] .pm-pbar { --pm-r0: #a8001a; --pm-r1: #ef2b22; --pm-mid: #f08a00; --pm-n0: #22c55e; --pm-n1: #00852e; }
+/* (update 1173) Home, In the bag: the cards fit a phone (no column wider than the screen; the table squeezes, its headings wrap) */
+html[data-theme] .td-gearcols { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)) !important; }
+html[data-theme] .td-gear, html[data-theme] .td-gear2, html[data-theme] .td-gear2 > * { min-width: 0; max-width: 100%; }
+@media (max-width: 640px) {
+  html[data-theme] .td-gear .td-tape { display: table; width: 100%; table-layout: auto; }
+  html[data-theme] .td-gear .td-tape th { white-space: normal; letter-spacing: 0.06em; padding-left: 8px; }
+  html[data-theme] .td-gear .td-tape td { padding-left: 8px; }
+  html[data-theme] .td-gear .td-tape td:first-child { white-space: normal; }
+}
+/* (update 1173) the Home Screen app: the header right under the clock (no extra strip), the strip under the clock the header's own colour */
+@media (display-mode: standalone) {
+  :root { --sat-gap: 0px !important; }
+  html[data-theme]::after { background: #0b0b0c; }
+  html[data-theme="light"]::after { background: #fafafb; }
+  html[data-theme] .rail { padding-top: 4px !important; }
+}
+html[data-theme] .td.bc [data-sec="gear"], html[data-theme] .td.bc [data-sec="gear"] > * { min-width: 0; max-width: 100%; }
+@media (max-width: 860px) { html[data-theme] .td-gear2 { grid-template-columns: minmax(0, 1fr) !important; } }
