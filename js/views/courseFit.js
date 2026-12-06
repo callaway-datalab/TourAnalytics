@@ -124,7 +124,7 @@ export async function fitTab(box, key, name) {
   const luckOf = (h, eff) => h.n < 16 || Math.abs(h.resid - eff) <= 1.5 * (2.8 / Math.sqrt(h.n));
   // the causes, biggest first: the part of the game that counts most here, the usual misses (shot data), history
   const causes = (r) => { const b = bigPart(r), out = [];
-    out.push({ v: b.edge, full: Math.abs(b.edge) < 0.03 ? `${self ? "Your" : possS} game is worth about the same here as anywhere.` : `${PLAIN[b.c]} counts ${b.room >= 1 ? `${xx(b.room)} as much` : `less (${xx(b.room)})`} here, and it\u2019s ${possS} ${b.me >= 0 ? "strength" : "weakness"} (${sg2(b.edge)}).`, short: `${PLAIN[b.c].toLowerCase()} ${b.edge >= 0 ? "helps" : "hurts"} (${sg2(b.edge)})` });
+    out.push({ v: b.edge, full: Math.abs(b.edge) < 0.03 ? `${self ? "Your" : possS} game is worth about the same here as anywhere.` : `${PLAIN[b.c]} counts ${b.room >= 1 ? `${xx(b.room)} as much` : `less (${xx(b.room)})`} here, and it\u2019s ${possS} ${b.me >= 0 ? "strength" : "weakness"} (${sg2(b.me)} per round normally).` /* (update 1195: their normal number, not the edge) */, short: `${PLAIN[b.c].toLowerCase()} ${b.edge >= 0 ? "helps" : "hurts"} (${sg2(b.edge)})` });
     if (r.sh && Math.abs(r.sh.mf.total) >= 0.03) { const w = r.sh.mf.holes.find((x) => x.cost > 0.03); out.push({ v: r.sh.mf.total, full: `${self ? "Your" : possS} usual misses ${r.sh.mf.total >= 0 ? "suit" : "don\u2019t suit"} this course (${sg2(r.sh.mf.total)})${w ? `; watch No. ${w.h}` : ""}.`, short: `${self ? "your" : "usual"} misses ${r.sh.mf.total >= 0 ? "suit it" : "hurt"} (${sg2(r.sh.mf.total)})` }); }
     if (r.hist) out.push({ v: r.adj - r.eff, hist: true, full: `${r.hist.n} rounds here: ${sg2(r.hist.resid)} a round vs ${possS} usual.`, short: `${r.hist.resid >= 0 ? "plays well" : "struggles"} here (${sg2(r.hist.resid)}, ${r.hist.n} rds)` });
     return out.sort((a, b) => Math.abs(b.v) - Math.abs(a.v)); };
@@ -142,7 +142,7 @@ export async function fitTab(box, key, name) {
       r.sh ? row("Usual misses", r.sh.mf.total, `where ${who === "You" ? "you" : who} usually miss${who === "You" ? "" : "es"}, on this course${wHole ? `; watch No. ${wHole.h}` : ""}`) : null,
       row("= Game edge", r.eff, "", "cf-rec-sub"),
       r.hist ? row("History here", r.hist.resid, `${r.hist.n} rounds here, vs ${whoP} usual`) : el("tr", {}, [el("td", {}, "History here"), el("td", { class: "num muted" }, "\u2014"), el("td", { class: "cf-r-note" }, "no rounds here yet")]),
-      row("= Overall edge", r.adj, r.hist ? `${sg2(r.eff)} + ${Math.round(w * 100)}% of the way to ${sg2(r.hist.resid)} (more rounds here, more weight)` : "the game edge, as there\u2019s no history", "cf-rec-sub"),
+      row("= Overall edge", r.adj, r.hist ? `${sg2(r.eff)} + ${Math.round(w * 100)}% of the way to ${sg2(r.hist.resid)}: ${r.hist.n} ${r.hist.n === 1 ? "round" : "rounds"} here \u00f7 (${r.hist.n} + ${KH}). History counts half at ${KH} rounds here` : "the game edge, as there\u2019s no history", "cf-rec-sub"),
       r.fe ? row("\u2212 The field\u2019s edge", -r.fe.avg, `the average overall edge here of ${r.fe.src} (${r.fe.n} players with enough rounds)`) : el("tr", {}, [el("td", {}, "\u2212 The field\u2019s edge"), el("td", { class: "num muted" }, "\u2014"), el("td", { class: "cf-r-note" }, "not enough of the field on record")]),
       row("= Edge vs the field", r.vs, "", "cf-rec-tot"), /* (update 1133) */
     ]));
@@ -154,7 +154,7 @@ export async function fitTab(box, key, name) {
       rec,
       r.small ? el("p", { class: "muted small" }, `Small field here (about ${Math.round(r.perYr)} players a year): a rough guide.`) : null,
       yrs ? el("p", { class: "cf-sub" }, `${who} here, year by year`) : null, yrs,
-      yrs ? el("p", { class: "muted small" }, `vs usual: strokes a round better or worse than ${whoP} other rounds that season. \u2248: place by strokes gained, until the official result is in.`) : null])]); };
+      /* (update 1195: no note under the year-by-year table) */])]); };
 
   const lead = (r) => { const big = [...r.parts].sort((a, b) => Math.abs(b.edge) - Math.abs(a.edge))[0];
     // (update 862) the shot data's part, when it's the bigger: their misses (or blow-ups) there

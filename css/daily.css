@@ -4317,8 +4317,8 @@ html[data-theme] main:has(> .td.cx) { padding-top: 0 !important; }
 html[data-theme] .td.cx > .cx-card:first-child { margin-top: 0 !important; }
 @media (max-width: 640px) {
   /* (update 1193) Course Edge: the bar column (hidden on phones) and its header out; Edge vs field keeps 18 px from the edge */
-  html[data-theme] .cf-t th:last-child, html[data-theme] .cf-t td.cf-bart { display: none !important; }
-  html[data-theme] main .ip-tw .cf-t td.cf-vs, html[data-theme] main .ip-tw .cf-t th:nth-child(5) { padding-right: 18px !important; }
+  html[data-theme] .cf-t > thead > tr > th:last-child, html[data-theme] .cf-t td.cf-bart { display: none !important; } /* (update 1195: the outer table only, not the year-by-year table inside a row) */
+  html[data-theme] main .ip-tw .cf-t td.cf-vs, html[data-theme] main .ip-tw .cf-t > thead > tr > th:nth-child(5) { padding-right: 18px !important; }
   /* (update 1193) Home: the three stories beside the lead run to the screen's edges, no gold line down the left */
   html[data-theme] main .td.bc .td-side > .td-brief { border-left: 0 !important; margin-left: calc(50% - 50vw) !important; margin-right: 0 !important; width: 100vw !important; max-width: none !important; box-sizing: border-box !important; border-radius: 0 !important;
     padding-left: max(18px, clamp(1rem, 4vw, 3rem)) !important; padding-right: max(18px, clamp(1rem, 4vw, 3rem)) !important; }
@@ -4349,5 +4349,13 @@ table.rankings tbody tr[style*="--tc"] td:first-child { box-shadow: inset 3px 0 
 html[data-theme] .cf-t th.cf-sort { padding: 0 !important; }
 html[data-theme] .cf-t .cf-sort-b { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 9px 10px; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: inherit; }
 html[data-theme] .cf-t th.cf-sort.on { color: var(--ip-gold, var(--bx-band)); }
-html[data-theme] .cf-t .cf-sort-a { font-size: 0.85em; }
+html[data-theme] .cf-t .cf-sort-a { display: none; } /* (update 1195: the site already adds ▲ / ▼ to a sorted column) */
 @media (max-width: 640px) { html[data-theme] main .ip-tw .cf-t th.cf-sort:nth-child(5) { padding-right: 0 !important; } html[data-theme] main .ip-tw .cf-t th.cf-sort:nth-child(5) .cf-sort-b { padding-right: 18px; } }
+html[data-theme] .td-wait.td-wait-cover { min-height: 60vh; padding: 0; }
+/* (update 1195) Top skills and Needs work: no coloured line down the left of each row */
+html[data-theme] .td.bc .td-rng { border-left: 0 !important; box-shadow: none; }
+/* (update 1195) Compare on the Stats page: the card right under the top bar (no page padding, no tab margin, no second gold line) */
+html[data-theme] main:has(.st-cmp) { padding-top: 0 !important; }
+html[data-theme] .st-tab:has(> .st-cmp) { margin-top: 0 !important; }
+html[data-theme] .st-cmp .td.cx { padding-top: 0 !important; margin-top: 0 !important; }
+html[data-theme] .st-cmp .td.cx > .cx-card:first-child { margin-top: 0 !important; border-top: 0 !important; }

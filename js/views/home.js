@@ -195,7 +195,14 @@ export async function render(main, { previewClient } = {}) {
     return el("div", { class: "ah-ask td-ask" }, [inp, mic]);
   })() : null;
   const tourRow = el("div", { class: "td-grp seg small eq-seg eq-tours td-tourseg", hidden: true, role: "group", "aria-label": "Tour" }) /* (update 1103) the segmented style used elsewhere */, whoRow = el("div", { class: "td-grp", hidden: true, role: "group", "aria-label": "Players" });
-  const feed = el("div", { class: "td-feed" }, el("p", { class: "td-wait" }, "Putting today’s edition together…"));
+  /* (update 1195) while the stories are put together: the app's Loading screen over the page (as when the app opens), not
+     a line of text; it goes the moment the stories replace the placeholder (25 s at most) */
+  const waitEl = el("div", { class: "td-wait td-wait-cover", "aria-busy": "true" });
+  const feed = el("div", { class: "td-feed" }, waitEl);
+  { const cv = el("div", { class: "boot-cover td-cover", "aria-busy": "true" }, [el("div", { class: "boot-cover-bg" }), el("p", { class: "boot-msg ta-loading boot-data" }, [el("span", { class: "boot-line" }, "Loading Data\u2026"), el("span", { class: "boot-sub" }, "This may take a few seconds")])]);
+    let gone = false; const off = () => { if (gone) return; gone = true; mo.disconnect(); clearTimeout(t0); cv.classList.add("out"); setTimeout(() => cv.remove(), 300); };
+    const mo = new MutationObserver(() => { if (!waitEl.isConnected) off(); }), t0 = setTimeout(off, 25000);
+    requestAnimationFrame(() => { if (!waitEl.isConnected) return; document.body.appendChild(cv); mo.observe(document.body, { childList: true, subtree: true }); if (!waitEl.isConnected) off(); }); }
   const secNav = el("nav", { class: "td-secs", "aria-label": "Sections" });
   const tabBar = el("div", { class: "ah-tabs", role: "tablist" }), list = el("div", { class: "ah-list" });
   let tab = 0;
