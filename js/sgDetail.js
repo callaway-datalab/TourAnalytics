@@ -285,10 +285,10 @@ export function centerRankings(S) {
   });
 }
 // (update 712) who may change a player's products: the admin, and their team (coaches, analysts)
-const canEditProducts = (S) => { const st = getState(); return !!S.me?.key && (!!st.isAdmin || !!st.isTeam); };
+export const canEditProducts = (S) => { const st = getState(); return !!S.me?.key && (!!st.isAdmin || !!st.isTeam); };
 // (update 713) Edit: the chart's bars can be tapped; a tapped tournament opens a small panel under the chart with every
 // product in the key (and a box for a new name). EDIT is kept across redraws.
-const EDIT = { on: false, ev: null };
+export const EDIT = { on: false, ev: null }; /* (update 1181: Stats' product block shares it) */
 async function saveProductChange(S, { kind, g, from, to, edits, status }) {
   const kinds = S.PROD_KINDS?.[kind] || [];
   const prior = edits.find((e) => e.event === g.event && String(e.year) === String(g.year) && e.to === from); // (changing a change: keep what the data had)
@@ -449,7 +449,7 @@ export function productTrend(S, mine, cat, toggles) {
  * Strokes gained: per round with it (its shots). The rest: the shot file's own columns on its shots (fairway, drive
  * distance, on green, proximity, up & down), and for putters, its putts (3-putts: holes with 3 or more of them).
  */
-function prodTable(mine, kind, order, colorOf, nameOf) {
+export function prodTable(mine, kind, order, colorOf, nameOf) {
   if (!order.length) return null;
   const ball = kind === "Balls";
   const own = (x, p) => (ball ? (x.ball ? `Ball|${x.ball}` : null) : x.gear || null) === p;

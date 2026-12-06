@@ -4190,3 +4190,15 @@ html[data-theme] .pm-bw-hr .gain { color: var(--pm-gain); } html[data-theme] .pm
 .ip-popwrap .cx-wt-b { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 4px; border: 0; border-radius: 9px; background: none; color: inherit; opacity: .75; font: inherit; font-weight: 700; font-size: clamp(10.5px, 3.1vw, 13.5px); white-space: nowrap; cursor: pointer; }
 .ip-popwrap .cx-wt-b.on { background: #e3b866; color: #0b0b0c; opacity: 1; }
 .ip-popwrap .cx-oth { font-weight: 700; }
+
+/* (update 1181) Season Form: red below 0; product bars a colour per model (key with Edit); Ability vs consistency: the tapped dot */
+html[data-theme] .pm-band.low { fill: var(--pm-loss); opacity: 0.13; }
+html[data-theme] .pm-rk-sw.low { height: 10px; border: 0; border-radius: 2px; background: rgba(255, 69, 58, 0.35); }
+html[data-theme] .pm-pt-b[style] { opacity: 1; }
+html[data-theme] .pm-pt-key { gap: 6px 12px; }
+html[data-theme] .pm-pt-k { display: inline-flex; align-items: center; gap: 5px; }
+html[data-theme] .pm-pt-key .pm-pt-k .k { opacity: 1; margin: 0; }
+html[data-theme] .pm-pt-edit { margin-left: auto; border: 1px solid var(--bx-rule2); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700; padding: 5px 12px; min-height: 30px; cursor: pointer; }
+html[data-theme] .pm-pt-edit.on { background: var(--bx-gold); border-color: var(--bx-gold); color: #0b0b0c; }
+html[data-theme] .pm-prod .prod-table-wrap, html[data-theme] .pm-prod .pe-panel, html[data-theme] .pm-prod .pe-hint { margin-top: 12px; }
+html[data-theme] .pm-sc-pick { fill: #fff; stroke: #000; stroke-width: 2; }

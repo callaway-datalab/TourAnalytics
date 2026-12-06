@@ -1,7 +1,7 @@
 // (update 1160) The new Player Stats blocks: strokes gained by category, Key Stats, Getting better or worse,
 // and Gap to a rank. Each function takes S first: the Stats page's state and helpers (see sgDashboard.js).
 import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor, gearInfo } from "./sgShared.js";
-import { officialBest } from "./sgDetail.js"; // (update 1167)
+import { officialBest, EDIT, canEditProducts, prodTable, productEditPanel } from "./sgDetail.js"; // (update 1167; 1181: the product table and Edit)
 import { statDef, fmtStat } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
 import { formN } from "./defs.js";
@@ -62,7 +62,6 @@ export function catBlock(S, f) {
       : `Gains ${list(gains.map((x) => `${LOW[x.k]} (${sgTxt(x.v)})`))}, then gives back ${list(losses.map((x) => `${LOW[x.k]} (${sgTxt(x.v)})`))}.`;
   return el("section", { class: "pm-block pm-cats" }, [
     head("STROKES GAINED BY CATEGORY", "Where the strokes come from", el("span", { class: "pm-unit" }, "strokes per round")),
-    el("p", { class: "pm-line" }, line),
     el("div", { class: "pm-key" }, [el("span", { class: "pm-sw gain" }), "Gain", el("span", { class: "pm-sw loss" }), "Loss", el("span", { class: "muted" }, "Tap a row to open it")]),
     el("div", { class: "pm-cat-list" }, items),
     el("div", { class: "pm-cat-total" }, [el("span", {}, "= SG: Total"), el("span", { class: "num" }, [el("b", { class: total >= 0 ? "gain" : "loss" }, sgTxt(total)), S.showRanks && tr.rank ? el("span", { class: "muted" }, ` · ${S.ordinal(tr.rank)} of ${tr.of}`) : null])]),
@@ -510,6 +509,7 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
     const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "pm-roll-svg" });
     const b10 = bands.find(([, t]) => t === "Top 10 pace")?.[0], b50 = bands.find(([, t]) => t === "Top 50")?.[0];
     if (b10 != null) s.append(sv("rect", { x: L, y: T, width: W - L - Rt, height: Math.max(0, y(b10) - T), class: "pm-band top" }));
+    if (lo < 0) { const y0 = Math.max(T, Math.min(B, y(0))); s.append(sv("rect", { x: L, y: y0, width: W - L - Rt, height: Math.max(0, B - y0), class: "pm-band low" })); } /* (update 1181) red below 0 */
     const step = hi - lo > 3 ? 1 : 0.5; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) s.append(sv("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "pm-roll-t" }, `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`));
     bands.forEach(([v]) => s.append(sv("line", { x1: L, x2: W - Rt, y1: y(v), y2: y(v), class: "pm-band-l" })));
     if (hasSeason) s.append(sv("line", { x1: L, x2: W - Rt, y1: y(season), y2: y(season), class: "pm-season-l" }));
@@ -526,6 +526,7 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
     el("p", {}, [el("i", { class: "pm-rk-sw line" }), el("b", {}, `Gold line: ${sgTxt(pts.at(-1).v)} now. `), `The average of the last ${n} ${unit}, worked out again after each ${one}.`]),
     hasSeason ? el("p", {}, [el("i", { class: "pm-rk-sw season" }), el("b", {}, `Dashed line: ${sgTxt(season)}. `), "The season average (the big number above)."]) : null,
     b10v != null ? el("p", {}, [el("i", { class: "pm-rk-sw top" }), el("b", {}, `Green zone: ${sgTxt(b10v)} or better. `), "Top 10 pace: the season average of the #10 player in this selection."]) : null,
+    el("p", {}, [el("i", { class: "pm-rk-sw low" }), el("b", {}, "Red zone: below 0. "), "Losing strokes to the tour average."]),
     el("p", { class: "pm-rk-tap" }, `Tap the chart for every ${S.eventMode ? "event" : "tournament"}.`)]);
   const ib = el("button", { type: "button", class: "pm-roll-i", "aria-label": "What the chart shows", "aria-expanded": "false", "aria-controls": key.id }, "i");
   ib.addEventListener("click", () => { const on = key.hidden; key.hidden = !on; ib.setAttribute("aria-expanded", String(on)); ib.classList.toggle("on", on); });
@@ -630,6 +631,12 @@ export function productBlock(S, mine) {
   const list = [...G.values()].map((g) => ({ ...g, v: noProd ? S.metric(g.rs) : g.rs.reduce((t, rd) => t + rd.shots.reduce((u, s) => u + (s.sg || 0), 0), 0) / g.rs.length, top: [...g.prods].sort((a, b) => b[1] - a[1])[0]?.[0] || null })).filter((g) => g.v != null && Number.isFinite(g.v));
   if (list.length < 2) return null;
   const nameOf = (p) => { if (!p) return "No product recorded"; if (p.startsWith("Ball|")) return p.slice(5); const gi = gearInfo(p); return `${gi.brand} ${gi.model}`.trim() || p; };
+  /* (update 1181) each model its own colour (the most used first), the key with an Edit button, the table under the chart */
+  const used = new Map(); for (const g of list) for (const [p, n] of g.prods) used.set(p, (used.get(p) || 0) + n);
+  const order = [...used].sort((a, b) => b[1] - a[1]).map(([p]) => p), PC = S.PROD_COLORS || ["#d4b483"];
+  const colorOf = (p) => (p && order.includes(p) ? PC[order.indexOf(p) % PC.length] : "#8e8e93");
+  const canEd = !noProd && canEditProducts(S), editOn = canEd && EDIT.on;
+  const edKey = (g) => `${g.ev}|${String(g.rs[0]?.year || String(g.d).slice(0, 4))}`;
   const cur = noProd ? null : list.at(-1).top; let from = list.length; if (cur) { from = list.length - 1; while (from > 0 && (list[from - 1].top === cur || !list[from - 1].top)) from--; }
   const changed = cur && from > 0, word = { Driver: "driver", "Non-Driver": "woods", Irons: "irons", Wedges: "wedges", Putters: "putter", Balls: "ball" }[kind] || "product";
   const lab = (g) => (by === "round" ? `${shortD(g.d)}${g.rs[0]?.roundNo ? ` R${g.rs[0].roundNo}` : ""}` : by === "event" ? (g.ev || shortD(g.d)) : by === "month" ? mon(g.d) : g.d.slice(0, 4));
@@ -639,19 +646,24 @@ export function productBlock(S, mine) {
     const H = 150, T = 8, B = H - 22, mx = Math.max(0.5, ...list.map((g) => g.v)), mn = Math.min(0, ...list.map((g) => g.v)), y = (v) => T + ((mx - v) / (mx - mn || 1)) * (B - T);
     const bw = W / list.length, s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
     s.append(sv("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "pm-pt-0" }));
-    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("rect", { x: (i * bw + Math.min(2, bw * 0.15)).toFixed(1), y: Math.min(y(g.v), y(0)).toFixed(1), width: Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), height: Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), rx: Math.min(3, bw / 4), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}` });
+    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("rect", { x: (i * bw + Math.min(2, bw * 0.15)).toFixed(1), y: Math.min(y(g.v), y(0)).toFixed(1), width: Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), height: Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), rx: Math.min(3, bw / 4), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
       const h = sv("rect", { x: (i * bw).toFixed(1), y: 0, width: bw.toFixed(1), height: H, fill: "transparent", class: "pm-hit" });
-      h.addEventListener("click", () => { sel = i; chart.redraw(); mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`]); });
+      h.addEventListener("click", () => { if (editOn && g.ev) { EDIT.ev = edKey(g); S.draw(); return; } sel = i; chart.redraw(); mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`]); });
       s.append(r, h); });
-    if (changed) { const xx = from * bw; s.append(sv("line", { x1: xx, x2: xx, y1: T, y2: H - 4, class: "pm-pt-cut" }), sv("text", { x: xx + 5, y: H - 6, class: "pm-roll-t" }, `New ${word}`)); }
     return s; });
   /* (update 1179) the product picker as the Equipment page's toggle, on one line; no Round / Event / Month / Year row */
   const kindChips = kinds.length > 1 ? el("div", { class: "seg pm-seg pm-kinds", role: "group", "aria-label": "Product" }, kinds.map((k) => { const on = k === kind, b = el("button", { type: "button", class: `seg-btn${on ? " on" : ""}`, "aria-pressed": String(on) }, k); b.addEventListener("click", () => { if (!on) { st.productKind = k; S.draw(); } }); return b; })) : null;
+  const edBtn = canEd ? (() => { const b = el("button", { type: "button", class: `pm-pt-edit${editOn ? " on" : ""}`, "aria-pressed": String(editOn) }, editOn ? "Done" : "\u270E Edit"); b.addEventListener("click", () => { EDIT.on = !EDIT.on; EDIT.ev = null; S.draw(); }); return b; })() : null;
   const note = noProd ? el("p", { class: "pm-foot" }, "No product recorded on these rounds, so every bar is grey. Products come from Enter New Round (with WITB) or a club column in an uploaded file.")
-    : el("p", { class: "pm-pt-key" }, changed ? [el("i", { class: "k old" }), "Before ", el("i", { class: "k now" }), `${nameOf(cur)} (since ${shortD(list[from].d)})`] : [el("i", { class: "k now" }), `${nameOf(cur)} all along`]);
-  const more = noProd ? null : el("details", { class: "pm-more-d", open: !!st.ptMore }, [el("summary", {}, "Products table, Compare and editing"), S.productTrend(mine, cat, null)]);
-  more?.addEventListener("toggle", () => { st.ptMore = more.open; });
-  return el("section", { class: "pm-block pm-prod" }, [head(`SG TRENDS · BY PRODUCT${kind ? ` · ${kind.toUpperCase()}` : ""}`, null), kindChips, chart, note, info, more]);
+    : el("div", { class: "pm-pt-key" }, [...order.map((p) => el("span", { class: "pm-pt-k" }, [el("i", { class: "k", style: `background:${colorOf(p)}` }), nameOf(p)])), edBtn]);
+  let editBox = null;
+  if (editOn) { const pick = EDIT.ev ? list.filter((g) => g.ev && edKey(g) === EDIT.ev) : [];
+    if (pick.length) { const prods = new Map(); for (const g of pick) for (const [p, n] of g.prods) prods.set(p, (prods.get(p) || 0) + n);
+      const yr = EDIT.ev.split("|").at(-1), edits = (S.productEditsOf?.(S.me.key) || []).filter((e) => e.pk === kind);
+      editBox = productEditPanel(S, { kind, g: { event: pick[0].ev, year: yr, prods, label: `${pick[0].ev} ${yr}` }, order, nameOf, colorOf, edits }); }
+    else editBox = el("p", { class: "pe-hint" }, "Editing: tap a bar to change that tournament\u2019s product."); }
+  const table = noProd ? null : prodTable(mine, kind, order, colorOf, nameOf);
+  return el("section", { class: "pm-block pm-prod" }, [head(`SG TRENDS · BY PRODUCT${kind ? ` · ${kind.toUpperCase()}` : ""}`, null), kindChips, chart, note, editOn ? null : info, editBox, table]);
 }
 const mon = (d) => { const t = Date.parse(String(d).length === 7 ? `${d}-15` : d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : String(d); };
 
@@ -669,6 +681,7 @@ export function steadyBlock(S, slicedField) {
   const stw = steadier > others.length / 2 ? "steadier than most of the top 100" : steadier === Math.floor(others.length / 2) ? "as steady as the middle of the top 100" : "less steady than most of the top 100";
   const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, `Swing of ±${me.y.toFixed(2)} per round against the top 100's typical ±${my.toFixed(2)}. Tap a dot.`);
   const nm = (o) => (o.p.label || o.p.name || "").split(/\s+/).at(-1);
+  let pick = null; /* (update 1181) the tapped dot: white with a black ring, drawn on top */
   const chart = sized("pm-sc", (W) => {
     const H = Math.round(Math.min(230, Math.max(170, W * 0.55))), L = 8, Rt = 8, T = 18, B = H - 18;
     const xs = shown.map((o) => o.x), ys = shown.map((o) => o.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -676,10 +689,12 @@ export function steadyBlock(S, slicedField) {
     const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
     s.append(sv("line", { x1: X(mx), x2: X(mx), y1: T - 6, y2: B, class: "pm-sc-q" }), sv("line", { x1: L, x2: W - Rt, y1: Y(my), y2: Y(my), class: "pm-sc-q" }),
       sv("text", { x: L, y: 10, class: "pm-roll-t" }, "↑ Steadier"), sv("text", { x: W - Rt, y: H - 2, "text-anchor": "end", class: "pm-roll-t" }, "Better average →"));
+    const hits = [];
     shown.filter((o) => o !== me).forEach((o) => { const c = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 4, class: "pm-sc-d" }), h = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 12, fill: "transparent", class: "pm-hit" });
-      h.addEventListener("click", () => mount(info, [el("b", {}, o.p.label || ""), `: ${sgTxt(o.x)} per round, swing ±${o.y.toFixed(2)}`])); s.append(c, h); });
+      h.addEventListener("click", () => { pick = o; mount(info, [el("b", {}, o.p.label || ""), `: ${sgTxt(o.x)} per round, swing ±${o.y.toFixed(2)}`]); chart.redraw(); }); s.append(c); hits.push(h); });
+    if (pick && pick !== me) s.append(sv("circle", { cx: X(pick.x), cy: Y(pick.y), r: 6, class: "pm-sc-pick" }));
     const cx = X(me.x), cy = Y(me.y), right = cx > W * 0.65;
-    s.append(sv("circle", { cx, cy, r: 6.5, class: "pm-sc-me" }), sv("text", { x: right ? cx - 10 : cx + 10, y: cy + 4, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, nm(me)));
+    s.append(sv("circle", { cx, cy, r: 6.5, class: "pm-sc-me" }), sv("text", { x: right ? cx - 10 : cx + 10, y: cy + 4, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, nm(me)), ...hits);
     return s; });
   return el("section", { class: "pm-block pm-steady" }, [head("ABILITY vs CONSISTENCY", null), el("p", { class: "pm-sc-line" }, `${lvl}, and ${stw}.`), chart, info,
     howBox([`Each dot is one of the 100 best players by average in this selection${inTop ? "" : `, plus ${S.me.label || "this player"}`}, with 8 or more rounds.`, "Across: strokes gained per round. Up: steadier (a smaller round-to-round swing, the standard deviation of their rounds). The lines are the top 100's middle values."])]);
