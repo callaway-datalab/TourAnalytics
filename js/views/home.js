@@ -200,8 +200,15 @@ export async function render(main, { previewClient } = {}) {
   const waitEl = el("div", { class: "td-wait td-wait-cover", "aria-busy": "true" });
   const feed = el("div", { class: "td-feed" }, waitEl);
   { const cv = el("div", { class: "boot-cover td-cover", "aria-busy": "true" }, [el("div", { class: "boot-cover-bg" }), el("p", { class: "boot-msg ta-loading boot-data" }, [el("span", { class: "boot-line" }, "Loading Data\u2026"), el("span", { class: "boot-sub" }, "This may take a few seconds")])]);
-    let gone = false; const off = () => { if (gone) return; gone = true; mo.disconnect(); clearTimeout(t0); cv.classList.add("out"); setTimeout(() => cv.remove(), 300); };
-    const mo = new MutationObserver(() => { if (!waitEl.isConnected) off(); }), t0 = setTimeout(off, 25000);
+    /* (update 1197) any error the page doesn't catch while it shows, or 25 s with nothing: a message in place of the placeholder,
+       and the Loading screen goes */
+    let cur = waitEl; /* (the placeholder on show: the cover's, or the small loader after an error elsewhere) */
+    const fail = () => { if (cur.isConnected) mount(feed, el("p", { class: "muted small" }, "Couldn\u2019t put the highlights together just now. Pull down to try again.")); off(); };
+    /* (an error elsewhere: the cover goes and a small loader stays in its place; the stories still replace it when they're ready) */
+    const onErr = () => setTimeout(() => { if (!waitEl.isConnected || gone) return; off(true); cur = el("p", { class: "muted ta-loading td-wait-ld" }, "Loading\u2026"); waitEl.replaceWith(cur); /* (the start-up cover, which waits for the placeholder to go, goes too) */ }, 0);
+    let gone = false; const off = (keepTimer = false) => { if (gone) return; gone = true; mo.disconnect(); if (!keepTimer) clearTimeout(t0); removeEventListener("error", onErr); removeEventListener("unhandledrejection", onErr); cv.classList.add("out"); setTimeout(() => cv.remove(), 300); };
+    const mo = new MutationObserver(() => { if (!waitEl.isConnected) off(); }), t0 = setTimeout(fail, 25000);
+    addEventListener("error", onErr); addEventListener("unhandledrejection", onErr);
     requestAnimationFrame(() => { if (!waitEl.isConnected) return; document.body.appendChild(cv); mo.observe(document.body, { childList: true, subtree: true }); if (!waitEl.isConnected) off(); }); }
   const secNav = el("nav", { class: "td-secs", "aria-label": "Sections" });
   const tabBar = el("div", { class: "ah-tabs", role: "tablist" }), list = el("div", { class: "ah-list" });
@@ -2361,7 +2368,9 @@ export async function render(main, { previewClient } = {}) {
   }
   const collect = () => { const shown = shownKeys().slice(0, selfKey ? 1 : GEARN);
     return [...highlightsAll(), ...shownKeys().flatMap(glanceFacts) /* (update 841) */, ...(solo() || shownKeys().length ? [] /* (update 1119: with favorites, only their stories: the tour's leaders only when there are none) */ : tourLeaders()) /* (update 849) (update 866: with favorites, the tour's leaders only fill in after your players' facts) */, ...shown.flatMap((k) => (gearData.has(k) ? [...gearHighlights(k), ...detailSpots(k)] : [])), /* (update 845: Best Week has its own section) */ ...practice]; };
-  async function refresh() {
+  /* (update 1197) a failure while the stories are drawn: a message in place of the placeholder, so the Loading screen goes at once */
+  async function refresh() { try { await refresh0(); } catch (err) { console.error(err); if (feed.querySelector(".td-wait-cover, .td-wait-ld")) mount(feed, el("p", { class: "muted small" }, "Couldn\u2019t put the highlights together just now.")); } }
+  async function refresh0() {
     const my = ++gen; drawPills(); { const t0 = performance.now(), it = collect(), t1 = performance.now(); drawFeed(it); if (!refresh.hL) { refresh.hL = true; bootLog(`home: highlights worked out in ${Math.round(t1 - t0)} ms (${it.length}), drawn in ${Math.round(performance.now() - t1)} ms`); } }
     for (const k of shownKeys().slice(0, selfKey ? 1 : GEARN)) { if (gearData.has(k)) continue; if (homeGone()) return; await loadGear(k); if (my !== gen || homeGone()) return; drawFeed(collect()); }
   }
