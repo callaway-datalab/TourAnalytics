@@ -316,7 +316,7 @@ export function dropBlock(S, f, mode = "stats") {
   if (!targets.length) return el("section", { class: "pm-block pm-drop" }, [head("DROP THE WORST ROUNDS", null), el("p", { class: "pm-line" }, `Already #1 of ${tr.of} with every round counted.`)]);
   const cap = Math.floor(n / 2);
   const rows = targets.map((t) => { const T = tr.vals[t - 1].v; let s = sum, k = 0; while (k <= cap && s / (n - k) < T) { s -= tots[k]; k++; } return { t, T, k: k <= cap ? k : null, avg: k <= cap ? s / (n - k) : null }; });
-  const st = S.st; let sel = rows.find((x) => x.t === st.dropT && x.k != null) || [...rows].reverse().find((x) => x.k != null) || null;
+  const st = S.st; let sel = rows.find((x) => x.t === st.dropT && x.k != null) || [...rows].reverse().find((x) => x.k != null) || null; /* (update 1177: the highest rank number to start, as before) */
   // the chart: every round, worst to best; the rounds to drop for the target picked in orange; a line where each target cuts
   const W = 360, H = 150, P = 4, lo = Math.min(0, tots[0]), hi = Math.max(0, tots[n - 1]), y = (v) => P + (1 - (v - lo) / (hi - lo || 1)) * (H - 2 * P), bw = (W - 2 * P) / n;
   const NS = "http://www.w3.org/2000/svg", mk = (tag, at, kids = []) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); kids.forEach((c) => e.append(c)); return e; };
@@ -330,9 +330,15 @@ export function dropBlock(S, f, mode = "stats") {
     r.append(mk("title", {}, [document.createTextNode(`${sgN(v)} strokes gained`)])); svg.append(r);
     const h = mk("rect", { x: (P + i * bw).toFixed(1), y: 0, width: Math.max(1, bw).toFixed(1), height: H, class: "pm-hit" }); h.addEventListener("click", () => pick(i)); hits.push(r); svg.append(h); });
   svg.append(mk("line", { x1: P, x2: W - P, y1: y(0), y2: y(0), class: "pm-r0" }));
-  rows.filter((x) => x.k).forEach((x, j) => { const xx = P + x.k * bw; svg.append(mk("line", { x1: xx, x2: xx, y1: 0, y2: H, class: `pm-cut${sel && x.t === sel.t ? " on" : ""}` }), mk("text", { x: xx + 2, y: H + 12 - (j % 2) * 0, class: `pm-cut-t${sel && x.t === sel.t ? " on" : ""}`, "text-anchor": "start" }, [document.createTextNode(`#${x.t}`)])); });
+  /* (update 1177) each line's label centred under it; smaller when lines are close, and on a second row if they still would touch */
+  const cuts = rows.filter((x) => x.k).map((x) => ({ x, xx: P + x.k * bw, s: `#${x.t}` })).sort((a, b) => a.xx - b.xx), CW = 0.62;
+  let fs = 10; for (let i = 1; i < cuts.length; i++) { const g = cuts[i].xx - cuts[i - 1].xx; fs = Math.min(fs, ((g - 3) * 2) / (CW * (cuts[i].s.length + cuts[i - 1].s.length))); }
+  fs = Math.max(7, fs); const wOf = (c) => fs * CW * c.s.length, lastR = [-1e9, -1e9]; let rowsN = 1;
+  for (const c of cuts) { const w = wOf(c); c.cx = Math.min(W - w / 2, Math.max(w / 2, c.xx)); const row = c.cx - w / 2 >= lastR[0] + 3 ? 0 : 1; c.row = row; lastR[row] = c.cx + w / 2; if (row) rowsN = 2; }
+  if (rowsN === 2) svg.setAttribute("viewBox", `0 0 ${W} ${H + 16 + fs + 2}`);
+  for (const c of cuts) { const on = sel && c.x.t === sel.t; svg.append(mk("line", { x1: c.xx, x2: c.xx, y1: 0, y2: H, class: `pm-cut${on ? " on" : ""}` }), mk("text", { x: c.cx.toFixed(1), y: (H + 3 + fs + c.row * (fs + 2)).toFixed(1), class: `pm-cut-t${on ? " on" : ""}`, "text-anchor": "middle", style: `font-size:${fs.toFixed(1)}px` }, [document.createTextNode(c.s)])); }
   const table = el("div", { class: "pm-dt" }, [el("div", { class: "pm-dt-r hd" }, [el("span", {}, "RANK"), el("span", {}, "THEIR AVERAGE"), el("span", {}, "ROUNDS TO DROP"), el("span", {}, "NEW AVERAGE")]),
-    ...rows.map((x) => { const on = sel && x.t === sel.t, r = el("button", { type: "button", class: `pm-dt-r${on ? " on" : ""}`, "aria-pressed": String(!!on), disabled: x.k == null }, [el("span", { class: "num" }, `#${x.t}`), el("span", { class: "num" }, sgN(x.T)), el("span", { class: "num" }, x.k == null ? "Over half" : x.k === 0 ? "None" : `${x.k} (${Math.round((x.k / n) * 100)}%)`), el("span", { class: "num" }, x.avg == null ? "—" : sgN(x.avg))]);
+    ...[...rows].reverse().map((x) => { /* (update 1177: the highest rank number first) */ const on = sel && x.t === sel.t, r = el("button", { type: "button", class: `pm-dt-r${on ? " on" : ""}`, "aria-pressed": String(!!on), disabled: x.k == null }, [el("span", { class: "num" }, `#${x.t}`), el("span", { class: "num" }, sgN(x.T)), el("span", { class: "num" }, x.k == null ? "Over half" : x.k === 0 ? "None" : `${x.k} (${Math.round((x.k / n) * 100)}%)`), el("span", { class: "num" }, x.avg == null ? "—" : sgN(x.avg))]);
       r.addEventListener("click", () => { st.dropT = x.t; S.draw(); }); return r; })]);
   const take = sel ? (sel.k === 0 ? `Already averaging what #${sel.t} does.` : `Drop the worst ${sel.k} of ${n} rounds (${Math.round((sel.k / n) * 100)}%) and they’d average ${sgN(sel.avg)}, enough for about #${sel.t}.`) : `Even dropping half the rounds wouldn’t reach #${targets.at(-1)}.`;
   if (mode === "practice") { const opts = rows.filter((x) => x.k != null && x.k > 0);
