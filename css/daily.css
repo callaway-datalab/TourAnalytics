@@ -4581,3 +4581,21 @@ html[data-theme] .rk-rows.rk-scroll:focus-visible { outline: 2px solid var(--bx-
 /* Times at the Top: 5 showing, the rest a scroll away */
 html[data-theme] .rk-colscroll { max-height: 208px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px; border-bottom: 1px solid var(--bx-rule); }
 html[data-theme] .rk-colscroll:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 2px; }
+/* (update 1204) Course Insights: the player against the Top 10, as Getting better or worse */
+html[data-theme] .ci-dkey { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 2px; font-size: 12px; color: var(--pm-mute); }
+html[data-theme] .ci-dkey > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+html[data-theme] .ci-dbl .pm-dbl:first-of-type { border-top: 0; }
+html[data-theme] .ci-dbl .pm-dbl + .pm-dbl { border-top: 1px solid var(--bx-rule); }
+html[data-theme] .ci-dbl .pm-chg.gain, html[data-theme] .ci-dbl .pm-span.gain { color: var(--pm-gain); }
+html[data-theme] .ci-dbl .pm-chg.loss, html[data-theme] .ci-dbl .pm-span.loss { color: var(--pm-loss); }
+html[data-theme] .ci-dbl .pm-chg.flat, html[data-theme] .ci-dbl .pm-span.flat { color: var(--pm-mute); }
+html[data-theme] .ci-dbl .pm-cat-name { font-size: 14px; }
+html[data-theme] button.ci-dbr { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 10px 0; color: inherit; font: inherit; cursor: pointer; }
+html[data-theme] .ci-dbl .pm-dbl + button.ci-dbr, html[data-theme] .ci-dbl button.ci-dbr + .pm-dbl { border-top: 1px solid var(--bx-rule); }
+@media (hover: hover) { html[data-theme] button.ci-dbr:hover .pm-cat-name { color: var(--bx-gold); } }
+html[data-theme] .ci-dpair .ci2-vcol { min-width: 0; }
+/* (update 1204) Course Insights: the top section edge to edge, like the cards under it */
+html[data-theme] .ci2-head { margin: 0 !important; border-radius: 0 !important; border: 0 !important; border-top: 4px solid var(--bx-band) !important; background: var(--bx-card) !important; box-shadow: none !important; padding: 16px 18px 18px !important; }
+@media (max-width: 640px) {
+  html[data-theme] main .ci2-head { margin-left: calc(50% - 50vw) !important; margin-right: 0 !important; width: 100vw !important; max-width: none !important; box-sizing: border-box !important; }
+}

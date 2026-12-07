@@ -393,6 +393,6 @@ export function hereSummary(course, who, { rounds, field }) {
   for (const [k, m] of mine) if (!byEv.has(k)) evs.push({ ...m, pos: null, of: 0, fin: "—" });
   evs.sort((a, b) => String(b.year).localeCompare(String(a.year)) || String(b.end).localeCompare(String(a.end)));
   const best = evs.filter((e) => e.pos).sort((a, b) => a.pos - b.pos)[0] || null;
-  const cats = CATEGORIES.map(([c, l]) => { const a = perRound(here, c), b = top10.length ? perRound(top10, c) : null; return { k: l, v: a != null && b != null ? a - b : null }; }).filter((x) => x.v != null);
+  const cats = CATEGORIES.map(([c, l]) => { const a = perRound(here, c), b = top10.length ? perRound(top10, c) : null; return { k: l, v: a != null && b != null ? a - b : null, me: a, top: b }; }).filter((x) => x.v != null); /* (update 1204: both numbers, for the dumbbells) */
   return { here: here.length, events: evs, best, edge: elsewhere.length ? perRound(here) - perRound(elsewhere) : null, cats, nTop: top10.length };
 }

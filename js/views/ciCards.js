@@ -125,20 +125,41 @@ function shotTable(I, o, me, mine) {
     note(`% of ${who === "field" ? "the field’s" : `${who}’s`} ${n.toLocaleString()} rounds on this hole, each shot`)]);
 }
 
+/* (update 1204) the player against the Top 10 as the Stats page's "Getting better or worse" rows: a track, the Top 10 a hollow dot,
+   the player a filled dot (green ahead, red behind), the gap between them shaded; the difference on the right, both numbers under.
+   rows: [{ k, me, top, onTap? }]; low: lower is better (scores), so better is always to the right. */
+export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v), zero = !low } = {}) {
+  const ok = rows.filter((r) => r.me != null && r.top != null && Number.isFinite(r.me) && Number.isFinite(r.top));
+  if (!ok.length) return null;
+  const vals = ok.flatMap((r) => [r.me, r.top]), lo0 = Math.min(...vals, ...(zero ? [0] : [])), hi0 = Math.max(...vals, ...(zero ? [0] : [])), pad = (hi0 - lo0) * 0.04 || 0.05, lo = lo0 - pad, hi = hi0 + pad, span = hi - lo || 1;
+  const pos = (v) => `${((low ? (hi - v) / span : (v - lo) / span) * 100).toFixed(1)}%`;
+  const key = el("div", { class: "ci-dkey" }, [el("span", {}, [el("span", { class: "pm-dot" }), ` ${who}`]), el("span", {}, [el("span", { class: "pm-dot hollow" }), " Top 10"])]);
+  return el("div", { class: "ci-dbl" }, [key, ...ok.map((r) => {
+    const d = low ? r.top - r.me : r.me - r.top, t = Math.abs(d) < 0.005 ? "flat" : d > 0 ? "gain" : "loss";
+    const a = Math.min(r.me, r.top), b = Math.max(r.me, r.top), L = low ? pos(b) : pos(a), R = low ? pos(a) : pos(b);
+    const row = el(r.onTap ? "button" : "div", { class: `pm-dbl ci-dbr${r.onTap ? " tap" : ""}`, ...(r.onTap ? { type: "button" } : {}) }, [
+      el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, r.k), el("span", { class: `num pm-chg ${t}` }, t === "flat" ? "● level" : `${t === "gain" ? "▲" : "▼"} ${p2(d)}`)]),
+      el("div", { class: "pm-track", "aria-hidden": "true" }, [zero && lo < 0 && hi > 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null,
+        el("span", { class: `pm-span ${t}`, style: `left:${L};width:calc(${R} - ${L})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(r.top)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(r.me)}` })]),
+      el("div", { class: "pm-cat-sub num" }, `${who} ${fmt(r.me)} · Top 10 ${fmt(r.top)}`),
+    ]);
+    if (r.onTap) row.addEventListener("click", r.onTap);
+    return row; })]);
+}
+
 /* ---------------- 5. the player here (update 1200: as the mock-up) ---------------- */
 /** sm: hereSummary(); more: the full history (shown by the button) */
 export function playerCard(course, me, sm, more) {
   if (!sm) return null;
   const last = lastOf(me.label), evs = sm.events.slice(0, 3), tiles = evs.map((e) => el("div", { class: "ci7-tile", style: `--c:${e.pos ? pctColor(pctOfRank(e.pos, e.of || e.pos)) : "var(--bx-rule2)"}` }, [el("span", {}, e.year), el("b", { class: "num" }, e.fin)]));
   if (sm.edge != null) tiles.push(el("div", { class: "ci7-tile", style: `--c:${sm.edge >= 0 ? "var(--pm-gain)" : "var(--pm-loss)"}` }, [el("span", {}, "Edge here"), el("b", { class: `num ${sm.edge >= 0.005 ? "pos" : sm.edge <= -0.005 ? "neg" : ""}` }, p2(sm.edge))]));
-  const mx = Math.max(0.2, ...sm.cats.map((c) => Math.abs(c.v)));
-  const rows = sm.cats.map((c) => el("div", { class: "ci7-cr" }, [el("span", {}, c.k), el("span", { class: "ci7-crb" }, el("i", { class: c.v >= 0 ? "up" : "dn", style: `${c.v >= 0 ? "left" : "right"}:50%;width:${((Math.abs(c.v) / mx) * 50).toFixed(1)}%` })), el("b", { class: `num ${c.v >= 0.005 ? "pos" : c.v <= -0.005 ? "neg" : ""}` }, p2(c.v))]));
+  const dbl = dblRows(sm.cats.map((c) => ({ k: c.k, me: c.me, top: c.top })), { who: last }); /* (update 1204: as Getting better or worse) */
   const box = el("div", { class: "ci7-more", hidden: "" }), btn = more ? el("button", { type: "button", class: "ci7-btn" }, `Show ${last}’s rounds here`) : null;
   btn?.addEventListener("click", () => { const on = box.hidden; box.hidden = !on; btn.textContent = on ? "Hide the rounds" : `Show ${last}’s rounds here`; if (on && !box.firstChild) mount(box, more()); });
   return card("ci7-me", `${last} at ${course.name}`, sm.best ? `Best finish ${sm.best.fin} (${sm.best.year})` : `${sm.here} ${sm.here === 1 ? "round" : "rounds"} here`, [
     tiles.length ? el("div", { class: "ci7-tiles", style: `--n:${tiles.length}` }, tiles) : null,
     note(`Finish by year · Edge here: strokes gained a round here against ${last}’s other courses`),
-    rows.length ? el("p", { class: "ci7-sub" }, "Strokes gained a round vs the Top 10 here") : null, ...rows, btn, box]);
+    dbl ? el("p", { class: "ci7-sub" }, "Strokes gained a round vs the Top 10 here") : null, dbl, btn, box]);
 }
 
 /* ---------------- 4. the strategy score ---------------- */

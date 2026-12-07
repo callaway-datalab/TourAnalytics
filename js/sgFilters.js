@@ -178,7 +178,7 @@ export function filtersPanel(S, opt) {
   scrim?.addEventListener("click", shut);
   return el("section", { class: `filters-panel${open ? " open" : ""}` }, [el("div", { class: "fp-head" }, [btn]), scrim, open ? el("div", { class: "fp-body", role: "dialog", "aria-label": "Filters" }, [
     el("div", { class: "fp-sheet-head" }, [el("span", { class: "fp-grab", "aria-hidden": "true" }), el("h2", {}, "Filters"), done]),
-    S.me ? S.yearsRow(opt, { leadOnly: true }) : S.yearsRow(opt, { cats: true }), S.filterBar(opt, { bare: true }),
+    S.me || S.opts.rankPage ? S.yearsRow(opt, { leadOnly: true }) : S.yearsRow(opt, { cats: true }), S.filterBar(opt, { bare: true }), /* (update 1204) Rankings: no years in the sheet; the season pill has them */
   ]) : null]);
 }
 // Tour: one at a time (never mixed). Pills here and the tour buttons on the hero card.

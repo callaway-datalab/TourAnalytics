@@ -12,7 +12,7 @@ import { playerTrails, trailSG, bucketOf, ATT_B, skillsOf } from "../courseShots
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
 import { stratHtml } from "../courseReportPages.js";
 import { aggPlanHTML } from "../aggPlan.js"; // (update 1134)
-import { scoresCard, parCard, holesCard, stratCard, openHoleCard, playerCard } from "./ciCards.js"; // (update 1200: the new page)
+import { scoresCard, parCard, holesCard, stratCard, openHoleCard, playerCard, dblRows } from "./ciCards.js"; // (update 1200: the new page)
 // (update 951) a phone: the field's lie / distance detail (about 30 MB unpacked) isn't loaded here on top of the course maps; it ran
 // the phone out of memory and iPhone reloaded the page. Only the winners' distances column, which needs it, is left out.
 const PHONE_951 = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
@@ -426,8 +426,8 @@ function appDist(I, meta, data, all = [], S = null, who = null, pKey = null, pLa
 
 /* ---------------- against the Top 10: where they gain, where the subject holds up ---------------- */
 function vsTop(H, S, name, first, openHole) {
-  const holes = H.map((x) => { const a = x.me?.n ? x.me.sum / x.me.n : null, t = x.top?.n ? x.top.sum / x.top.n : null; return { ...x, v: a != null && t != null ? t - a : null }; }).filter((x) => x.v != null);
-  const dists = skillsOf(S.sg, S.topSg).map((b) => { const me = S.rounds ? (S.sg[b] || 0) / S.rounds : null, tp = S.topRounds ? (S.topSg[b] || 0) / S.topRounds : null; return { b, v: me != null && tp != null ? me - tp : null }; }).filter((x) => x.v != null && (S.sg[x.b] != null || S.topSg[x.b] != null));
+  const holes = H.map((x) => { const a = x.me?.n ? x.me.sum / x.me.n : null, t = x.top?.n ? x.top.sum / x.top.n : null; return { ...x, a, t, v: a != null && t != null ? t - a : null }; }).filter((x) => x.v != null);
+  const dists = skillsOf(S.sg, S.topSg).map((b) => { const me = S.rounds ? (S.sg[b] || 0) / S.rounds : null, tp = S.topRounds ? (S.topSg[b] || 0) / S.topRounds : null; return { b, me, tp, v: me != null && tp != null ? me - tp : null }; }).filter((x) => x.v != null && (S.sg[x.b] != null || S.topSg[x.b] != null));
   if (!holes.length && !dists.length) return [];
   const max = Math.max(...holes.map((x) => Math.abs(x.v)), ...dists.map((x) => Math.abs(x.v)), 0.01);
   const row = (k, v, onTap = null, max = 1) => { const r = el(onTap ? "button" : "div", { class: "ci2-vr", ...(onTap ? { type: "button" } : {}) }, [el("span", { class: "ci2-vr-k" }, k), el("span", { class: "ci2-vr-bar" }, el("i", { class: v < 0 ? "neg" : "pos", style: `width:${(Math.abs(v) / max) * 100}%` })), el("strong", { class: v < 0 ? "neg" : "pos" }, sgn(v))]); if (onTap) r.addEventListener("click", onTap); return r; };
@@ -441,7 +441,13 @@ function vsTop(H, S, name, first, openHole) {
   // (update 1020) the labels' column as wide as the longest label in it, so none wraps
   const part = (title, rows) => { if (!rows.length) return null; const n = Math.max(4, ...rows.map((r) => (r.querySelector(".ci2-vr-k")?.textContent || "").length));
     return el("div", { class: "ci2-vcol", style: `--vk:${n + 1}ch` }, [el("h3", { class: "ci2-sub" }, title), ...rows]); };
-  return [sec("AGAINST THE TOP 10 HERE", [el("div", { class: "ci2-pair2" }, [part("Holes", all(holes, (x) => `Hole ${x.h}`, (x) => openHole(x.h))), part("Skills", all(dists, (x) => x.b))])],
-    "Strokes a round against the Top 10 here \u00b7 red: losing, green: gaining")];
+  /* (update 1204) as the Stats page's Getting better or worse: the Top 10 a hollow dot, the player a filled one; most lost first */
+  void part; void all;
+  const nm = S.field ? "Field" : first;
+  const tp = (v, par) => (par ? v - par : v); /* score to par, so every hole shares one scale (even par marked) */
+  const hD = dblRows([...holes].sort((p, q) => p.v - q.v).map((x) => ({ k: `Hole ${x.h}${x.par ? ` · par ${x.par}` : ""}`, me: tp(x.a, x.par), top: tp(x.t, x.par), onTap: () => openHole(x.h) })), { who: nm, low: true, zero: holes.every((x) => x.par), fmt: (v) => (Math.abs(v) < 0.005 ? "E" : sgn(v)) });
+  const sD = dblRows([...dists].sort((p, q) => p.v - q.v).map((x) => ({ k: x.b, me: x.me, top: x.tp })), { who: nm });
+  return [sec("AGAINST THE TOP 10 HERE", [el("div", { class: "ci2-pair2 ci-dpair" }, [hD ? el("div", { class: "ci2-vcol" }, [el("h3", { class: "ci2-sub" }, "Holes \u00b7 average score to par"), hD]) : null, sD ? el("div", { class: "ci2-vcol" }, [el("h3", { class: "ci2-sub" }, "Skills \u00b7 strokes gained a round"), sD]) : null])],
+    "The Top 10 here (hollow) against " + (S.field ? "the field" : first) + " (filled) \u00b7 green: ahead, red: behind \u00b7 tap a hole to open it")];
 }
-export { holeShots as __holeShots, appDist as __appDist, scores as __scores, targetMix }; // (test pages only; targetMix: the course report, update 1063)
+export { holeShots as __holeShots, appDist as __appDist, scores as __scores, targetMix, vsTop as __vsTop }; // (test pages only; targetMix: the course report, update 1063)
