@@ -385,7 +385,7 @@ export function sgDashboard(container, opts) {
     if (tourList.length > 1 || (tourList.length === 1 && tourList[0] !== "")) {
       const who = me?.key ?? "__field";
       /* (update 1124) the top bar's tour; one this data hasn't got (a player with no rounds on it): the one they've played most, and the top bar follows */
-      const want = opts.entered ? null : getTour();
+      const want = opts.practice ? null : getTour(); // (update 1229: entered rounds follow the top bar too: Practice is one of its tours)
       if (want && (tourList.includes(want) || (want === ALL_TOURS && tourList.length > 1))) { st.tourFor = who; st.tour = [want]; }
       else if (st.tourFor !== who || (!tourList.includes(st.tour?.[0]) && !(st.tour?.[0] === ALL_TOURS && tourList.length > 1))) {
         st.tourFor = who;
@@ -393,7 +393,9 @@ export function sgDashboard(container, opts) {
         const pga = !me && tourList.find((t) => /^pga(\s*tour)?$/i.test(String(t).trim()));
         st.tour = [pga || byRounds[0]];
       } else st.tour = [st.tour[0]];
-      if (!opts.entered && !opts.practice) { setTourOptions(tourList); if (st.tour[0]) tourShowing(st.tour[0]); }
+      /* (update 1229) the top bar offers the tours of the player on screen (their entered rounds too, as Practice); not from a
+         copy of the page kept hidden */
+      if (!opts.practice && !container.closest?.("[hidden]")) { setTourOptions(tourList); if (st.tour[0]) tourShowing(st.tour[0]); }
     } else st.tour = [];
     // (update 1000) the year to start on: the latest year of the tour on screen (not of every tour: the DP World Tour's
     // 2027 events had the PGA TOUR open on 2027, where it has no rounds yet). While the year is still the one picked for

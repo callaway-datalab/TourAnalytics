@@ -27,7 +27,7 @@ export function subNav(items, currentHref) {
 }
 
 /* (update 1103) every tour filter in one fixed order: PGA, DPWT, Korn Ferry, any others, then All */
-export const tourRank = (name) => { const n = String(name || "").toLowerCase().trim(); return /^all\b|__all/.test(n) ? 9 : /^pga|^r$/.test(n) ? 0 : /dpwt|dp world|european|^e$/.test(n) ? 1 : /korn|ferry|^h$/.test(n) ? 2 : 5; };
+export const tourRank = (name) => { const n = String(name || "").toLowerCase().trim(); return /^all\b|__all/.test(n) ? 9 : /^pga|^r$/.test(n) ? 0 : /dpwt|dp world|european|^e$/.test(n) ? 1 : /korn|ferry|^h$/.test(n) ? 2 : /^(practice|entered)$/.test(n) ? 8 : 5; }; // (update 1229: Practice after the tours)
 export const byTour = (nameOf = (x) => x) => (a, b) => tourRank(nameOf(a)) - tourRank(nameOf(b));
 export function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);

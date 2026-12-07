@@ -26,8 +26,10 @@ export function showing(t) {
   for (const f of subs) { if (f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
 }
 /** a page that knows which tours there are (from its data) */
+// (update 1229) the selected player's tours: Practice too (rounds entered in Data Entry), so someone with only entered
+// rounds is offered Practice, not tours they have no data on
 export function setTourOptions(list) {
-  const xs = [...new Set((list || []).map(String).filter((t) => t && t !== ALL_TOURS && !/^practice$/i.test(t)))];
+  const xs = [...new Set((list || []).map(String).filter((t) => t && t !== ALL_TOURS))];
   if (!xs.length || xs.join("|") === opts.join("|")) return;
   opts = xs; try { localStorage.setItem(LSO, JSON.stringify(xs)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
