@@ -343,7 +343,7 @@ export function dropBlock(S, f, mode = "stats") {
   const hits = [];
   const pick = (i) => { const { rd, v } = byV[i]; hits.forEach((h, j) => h.classList.toggle("on", j === i));
     mount(info, [el("b", {}, rd.event || "Round"), `${rd.roundNo ? ` \u00b7 Round ${rd.roundNo}` : ""} \u00b7 ${shortD(rd.date)}, ${String(rd.date || "").slice(0, 4)}: `, el("b", { class: v >= 0 ? "gain" : "loss" }, `${sgN(v)} strokes gained`), sel && i < sel.k ? ` \u00b7 one of the ${sel.k} dropped for #${sel.t}` : ""]); };
-  tots.forEach((v, i) => { const r = mk("rect", { x: (P + i * bw + Math.min(1, bw * 0.15)).toFixed(1), y: Math.min(y(v), y(0)).toFixed(1), width: Math.max(1, bw - Math.min(2, bw * 0.3)).toFixed(1), height: Math.max(1, Math.abs(y(v) - y(0))).toFixed(1), rx: "1", class: sel && i < sel.k ? "pm-r drop" : "pm-r" });
+  tots.forEach((v, i) => { const r = mk("path", { d: zbarD((P + i * bw + Math.min(1, bw * 0.15)).toFixed(1), Math.min(y(v), y(0)).toFixed(1), Math.max(1, bw - Math.min(2, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(v) - y(0))).toFixed(1), 1, v >= 0), class: sel && i < sel.k ? "pm-r drop" : "pm-r" });
     r.append(mk("title", {}, [document.createTextNode(`${sgN(v)} strokes gained`)])); svg.append(r);
     hits.push(r); });
   /* (update 1178) tap anywhere on the chart, or hold and drag left and right: the bar under the finger is picked as it moves */
@@ -579,6 +579,10 @@ function openPlan(S, x) {
 // ======================== (update 1167) The main card's chart: the rolling 12-round average, with what each level is worth ========================
 // The line: strokes gained per round over the last 12 rounds (3 events on the DP World Tour), after each round. The bands: this
 // selection's field: the #10 player's average (Top 10 pace), the #50 player's (Top 50) and the tour average (0 strokes gained).
+/* (update 1241) a bar square at 0, rounded only at its far end */
+const zbarD = (x, y, w, h, r, up) => { x = +x; y = +y; w = +w; h = +h; r = Math.max(0, Math.min(+r || 0, w / 2, h)); if (!r) return `M${x},${y}h${w}v${h}h${-w}Z`;
+  return up ? `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`
+    : `M${x},${y}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w - r}Q${x + w},${y + h} ${x + w},${y + h - r}V${y}Z`; };
 const SVGN = "http://www.w3.org/2000/svg";
 const sv = (tag, at = {}, txt = null) => { const n = document.createElementNS(SVGN, tag); for (const [k, v] of Object.entries(at)) if (v != null) n.setAttribute(k, String(v)); if (txt != null) n.textContent = txt; return n; };
 function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
@@ -838,7 +842,7 @@ export function productBlock(S, mine) {
     const bw = W / list.length, s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
     s.append(sv("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "pm-pt-0" }));
     const bars = [];
-    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("rect", { x: (i * bw + Math.min(2, bw * 0.15)).toFixed(1), y: Math.min(y(g.v), y(0)).toFixed(1), width: Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), height: Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), rx: Math.min(3, bw / 4), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
+    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("path", { d: zbarD((i * bw + Math.min(2, bw * 0.15)).toFixed(1), Math.min(y(g.v), y(0)).toFixed(1), Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), Math.min(3, bw / 4), g.v >= 0), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
       bars.push(r); s.append(r);
       if (editOn) { const h = sv("rect", { x: (i * bw).toFixed(1), y: 0, width: bw.toFixed(1), height: H, fill: "transparent", class: "pm-hit" });
         h.addEventListener("click", () => { if (g.ev) { EDIT.ev = edKey(g); S.draw(); } }); s.append(h); } });
@@ -987,3 +991,17 @@ function evPopup(S, keys, name) {
 }
 
 export function legacy(list, from) { list.forEach((n, i) => { if (i >= from && n?.classList && !n.classList.contains("pm-block")) n.classList.add("pm-legacy"); }); return list; }
+
+/* (update 1241) desktop: blocks two across get a light grey line between them. The grid places them itself, so the ones that
+   land in the right-hand column are marked here (after each draw and on resize), and the line is drawn on their left */
+{
+  let q = 0;
+  const run = () => { q = 0;
+    for (const panel of document.querySelectorAll(".sg-panel")) {
+      const b = panel.getBoundingClientRect(), mid = b.left + b.width / 2;
+      for (const k of panel.children) { const r = k.getBoundingClientRect(); k.classList.toggle("pm-rcol", r.width > 0 && r.width < b.width * 0.75 && r.left > mid - 4); }
+    } };
+  const soon = () => { if (!q) q = requestAnimationFrame(run); };
+  try { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); } catch { /* */ }
+  addEventListener("resize", soon, { passive: true });
+}

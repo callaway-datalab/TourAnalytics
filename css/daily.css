@@ -1529,11 +1529,11 @@ html[data-theme="light"] .sc .st-peak, html[data-theme="light"] .sc .sc-tile.st-
 .sc .sc-rankgap { margin: 10px 0; padding: 10px 12px; border-left: 3px solid #64d2ff; background: rgba(100,210,255,0.06); border-radius: 0 10px 10px 0; line-height: 1.5; }
 /* (update 944) the Rounds and Events pop-ups' bar strip: its colours (they had none, so the bars and labels drew black) */
 .hp-stripw { margin: 6px 0 12px; } .hp-strip { display: block; width: 100%; height: auto; overflow: visible; }
-.hp-strip rect.hp-up { fill: #30d158; } .hp-strip rect.hp-down { fill: #ff453a; } .hp-strip rect.hp-gold { fill: #d4b483; }
+.hp-strip :is(rect,path).hp-up { fill: #30d158; } .hp-strip :is(rect,path).hp-down { fill: #ff453a; } .hp-strip :is(rect,path).hp-gold { fill: #d4b483; }
 .hp-strip rect { opacity: 0.9; } .hp-strip rect:hover { opacity: 1; }
 .hp-strip .hp-grid { stroke: rgba(255,255,255,0.10); stroke-width: 1; } .hp-strip .hp-zero { stroke: rgba(255,255,255,0.35); stroke-width: 1; stroke-dasharray: 3 3; }
 .hp-strip .hp-tx { fill: var(--muted, #8e8e93); font-size: 11px; font-family: inherit; }
-html[data-theme="light"] .hp-strip rect.hp-up { fill: #17a043; } html[data-theme="light"] .hp-strip rect.hp-down { fill: #e03125; } html[data-theme="light"] .hp-strip rect.hp-gold { fill: #a67c34; }
+html[data-theme="light"] .hp-strip :is(rect,path).hp-up { fill: #17a043; } html[data-theme="light"] .hp-strip :is(rect,path).hp-down { fill: #e03125; } html[data-theme="light"] .hp-strip :is(rect,path).hp-gold { fill: #a67c34; }
 html[data-theme="light"] .hp-strip .hp-grid { stroke: rgba(0, 0, 0, 0.1); } html[data-theme="light"] .hp-strip .hp-zero { stroke: rgba(0, 0, 0, 0.35); }
 
 /* (update 949) phones: every stat card and tile smaller (less padding, smaller numbers and labels), the stat card grids three
@@ -2480,7 +2480,7 @@ html[data-theme="light"] .td.bc .td-sk-bar.me i { background: var(--lt-me); } ht
 html[data-theme="light"] .td.bc .mc .mc-ring { stroke: rgba(16, 24, 40, 0.18); } html[data-theme="light"] .td.bc .mc .mc-zero, html[data-theme="light"] .td.bc .mc .mc-mid { stroke: rgba(16, 24, 40, 0.42); }
 html[data-theme="light"] .td.bc .mc .mc-ax, html[data-theme="light"] .td.bc .mc .mc-tick { fill: #262a33; } html[data-theme="light"] .td.bc .mc .mc-val, html[data-theme="light"] .td.bc .mc .mc-ax-v { fill: #0b0b0c; }
 html[data-theme="light"] .td.bc .mc .mc-frame { fill: rgba(16, 24, 40, 0.025); stroke: rgba(16, 24, 40, 0.14); }
-html[data-theme="light"] .td.bc .hp-strip rect.hp-up { fill: var(--lt-up); } html[data-theme="light"] .td.bc .hp-strip rect.hp-down { fill: var(--lt-dn); } html[data-theme="light"] .td.bc .hp-strip rect.hp-gold { fill: var(--lt-top); }
+html[data-theme="light"] .td.bc .hp-strip :is(rect,path).hp-up { fill: var(--lt-up); } html[data-theme="light"] .td.bc .hp-strip :is(rect,path).hp-down { fill: var(--lt-dn); } html[data-theme="light"] .td.bc .hp-strip :is(rect,path).hp-gold { fill: var(--lt-top); }
 html[data-theme="light"] .td.bc .td-fav-spark .up { fill: var(--lt-up); } html[data-theme="light"] .td.bc .td-fav-spark .down { fill: var(--lt-dn); }
 /* finishing places */
 html[data-theme="light"] .td.bc .fin-win { color: #087a2b !important; } html[data-theme="light"] .td.bc .fin-t10 { color: #157a34 !important; } html[data-theme="light"] .td.bc .fin-t25 { color: #4d7a0a !important; }
@@ -5014,3 +5014,25 @@ html[data-theme] .ra .hole-strip { margin-bottom: 6px !important; }
 html[data-theme] .ra .shot-card.ra-card { gap: 8px; }
 html[data-theme] .ra .ra-end { gap: 6px; }
 html[data-theme] .ra .ra-left { margin-bottom: 2px; }
+
+/* (update 1241) bars square at 0 (only the far end rounded) */
+html[data-theme] .pm-fill.gain { border-radius: 0 3px 3px 0; }
+html[data-theme] .pm-fill.loss { border-radius: 3px 0 0 3px; }
+/* (update 1241) desktop: a light grey line between blocks side by side (the right-hand one marked by the page) */
+@media (min-width: 1100px) {
+  html[data-theme] .sg-panel > .pm-rcol { position: relative; align-self: stretch; }
+  html[data-theme] .sg-panel > .pm-rcol::before { content: ""; position: absolute; left: -9px; top: 8px; bottom: 8px; width: 1px; background: rgba(255, 255, 255, 0.16); pointer-events: none; }
+  html[data-theme="light"] .sg-panel > .pm-rcol::before { background: rgba(0, 0, 0, 0.14); }
+}
+/* (update 1241) scroll bars inside the page hidden until you scroll (the page marks the box while it moves); thin, and no colour
+   until then. Boxes that hide their scroll bar already keep it hidden. */
+:where(body *) { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+:where(body *).ta-scrolling { scrollbar-color: rgba(150, 150, 160, 0.6) transparent; }
+@supports not (scrollbar-color: red red) {
+  :where(body *)::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  :where(body *)::-webkit-scrollbar-thumb { background: transparent; border-radius: 8px; }
+  :where(body *).ta-scrolling::-webkit-scrollbar-thumb { background: rgba(150, 150, 160, 0.6); }
+}
+/* (the boxes with their own gold scroll bar: Times at the top, the hero's board) */
+html[data-theme] :is(.ti-scroll, .hero-board):not(.ta-scrolling) { scrollbar-color: transparent transparent !important; }
+html[data-theme] :is(.ti-scroll, .hero-board):not(.ta-scrolling)::-webkit-scrollbar-thumb { background: transparent !important; }

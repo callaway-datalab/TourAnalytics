@@ -397,6 +397,10 @@ export function rankPopup(S) {
 }
 // The hero chart's table (update 158) and the rounds pill's (update 159): every round, newest at the top, the
 // player's number in it and where it ranked among everyone in the field who played that round.
+/* (update 1241) a bar square at 0, rounded only at its far end */
+const zbarD = (x, y, w, h, r, up) => { x = +x; y = +y; w = +w; h = +h; r = Math.max(0, Math.min(+r || 0, w / 2, h)); if (!r) return `M${x},${y}h${w}v${h}h${-w}Z`;
+  return up ? `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`
+    : `M${x},${y}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w - r}Q${x + w},${y + h} ${x + w},${y + h - r}V${y}Z`; };
 // (update 849) a bar for each round (or event), oldest on the left: strokes gained green above zero and red below (any other stat gold)
 function barStrip(S, items, what) {
   if (items.length < 2) return null;
@@ -407,7 +411,7 @@ function barStrip(S, items, what) {
   for (const v of sg ? [hi, 0, lo] : [hi, lo]) { svg.append(mk("line", { x1: L, x2: W - 4, y1: y(v).toFixed(1), y2: y(v).toFixed(1), class: v === 0 ? "hp-zero" : "hp-grid" })); svg.append(mk("text", { x: L - 5, y: (y(v) + 3).toFixed(1), "text-anchor": "end", class: "hp-tx" }, S.fmtV(v))); }
   const base = sg ? y(0) : y(lo);
   items.forEach((x, i) => { if (x.v == null || !Number.isFinite(x.v)) return; const top = Math.min(base, y(x.v)), h = Math.max(1, Math.abs(y(x.v) - base));
-    const r = mk("rect", { x: (L + i * bw + bw * 0.15).toFixed(1), y: top.toFixed(1), width: Math.max(1, bw * 0.7).toFixed(1), height: h.toFixed(1), rx: Math.min(2, bw * 0.2).toFixed(1), class: sg ? (x.v >= 0 ? "hp-up" : "hp-down") : "hp-gold" }); r.append(mk("title", {}, `${x.label}: ${S.fmtV(x.v)}`)); svg.append(r); });
+    const r = mk("path", { d: zbarD((L + i * bw + bw * 0.15).toFixed(1), top.toFixed(1), Math.max(1, bw * 0.7).toFixed(1), h.toFixed(1), Math.min(2, bw * 0.2), !sg || x.v >= 0), class: sg ? (x.v >= 0 ? "hp-up" : "hp-down") : "hp-gold" }); r.append(mk("title", {}, `${x.label}: ${S.fmtV(x.v)}`)); svg.append(r); });
   svg.append(mk("text", { x: L, y: H - 6, class: "hp-tx" }, items[0].short || "")); svg.append(mk("text", { x: W - 4, y: H - 6, "text-anchor": "end", class: "hp-tx" }, items.at(-1).short || ""));
   return el("div", { class: "hp-stripw" }, svg);
 }

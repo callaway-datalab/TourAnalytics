@@ -822,3 +822,12 @@ document.addEventListener("click", (e) => {
   if (vw(a.getAttribute("href")) !== vw(location.hash)) return;
   setTimeout(() => { try { scrollTo({ top: 0, behavior: "smooth" }); } catch { scrollTo(0, 0); } }, 0);
 }, true);
+
+/* (update 1241) scroll bars inside the page (tables, Times at the top, …) hidden until you scroll them, then shown for a moment */
+{
+  const T = new WeakMap();
+  addEventListener("scroll", (e) => {
+    const t = e.target; if (!t || t === document || t === document.documentElement || t === document.body || !t.classList) return;
+    t.classList.add("ta-scrolling"); clearTimeout(T.get(t)); T.set(t, setTimeout(() => t.classList.remove("ta-scrolling"), 900));
+  }, { capture: true, passive: true });
+}
