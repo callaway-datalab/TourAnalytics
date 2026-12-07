@@ -2339,7 +2339,7 @@ export async function render(main, { previewClient } = {}) {
     { const want = TP.getTour(), ok = (t) => tours.includes(t) || (t === ALL && tours.length > 1);
       const t0 = ok(want) ? want : (() => { const k1 = selfKey || (picked.size === 1 ? [...picked][0] : null); if (k1 && field.length) { const c1 = new Map(); for (const rd of (ownP?.key === k1 ? ownP.rounds : playerOf(k1)?.rounds) || []) c1.set(tourOf(rd), (c1.get(tourOf(rd)) || 0) + 1); const t1 = [...c1].sort((a, b) => b[1] - a[1])[0]?.[0]; if (t1 != null && tours.includes(t1)) return t1; } return tours[0] ?? null; })();
       if (t0 !== tourPick) { tourPick = t0; tmemo.clear(); rankMemo = null; setTimeout(() => { refresh(); loadDetail().catch(() => {}); }, 0); }
-      if (field.length) { TP.setTourOptions(tours); if (tourPick) TP.showing(tourPick); } }
+      if (field.length) { if (selK.length === 1 && tours.length) TP.setPlayerTours(selK[0], tours); /* (update 1231: that player's own tours, for the top bar) */ TP.setTourOptions(tours); if (tourPick) TP.showing(tourPick); } }
     /* (update 1124: the one-player tour pick is above, after the top bar's) */
     const showTours = tours.length > 1;
     mount(tourRow, showTours ? [...[...tours].sort(byTour(tourName)).map((t) => pill(tourPick === t, tourName(t), () => setTour(t), " seg-btn")), pill(tourPick === ALL, "All", () => setTour(ALL), " seg-btn")] : []);

@@ -39,7 +39,7 @@ export async function warmUp(state, onStep = () => {}, { lite = false } = {}) { 
     if (ds) {
       const up = ds.uploadedAt?.toMillis?.() ?? 0;
       bootLog(`file: ${ds.name || ds.id} · ${Number(ds.rowCount || 0).toLocaleString()} rows`);
-      jobs.push(track("summary", store.getFieldStats(ds.id)).catch(() => null));
+      jobs.push(track("summary", store.getFieldStats(ds.id)).then((s) => { import("./tourPick.js").then((T) => T.setTourLookup(s)).catch(() => {}); return s; }).catch(() => null)); // (update 1231: each player's tours, for the top bar)
       // (update 403) the admin with a big file: the detail loads when a page needs it, so the app always opens (and Upload
       // Data, where the rankings are rebuilt, is always reachable)
       // (update 537) whether the file is big, noted for everyone (a phone then skips the lie / distance detail); the admin's

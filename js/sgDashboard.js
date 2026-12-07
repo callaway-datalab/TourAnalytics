@@ -9,7 +9,7 @@ import * as sgFilters from "./sgFilters.js";
 import * as sgHero from "./sgHero.js";
 import * as sgRankings from "./sgRankings.js"; /* (update 1199) */
 import { currentPlayer, onCurrent } from "./current.js"; // (update 931)
-import { getTour, onTour, showing as tourShowing, setTourOptions } from "./tourPick.js"; // (update 1124: the top bar's tour)
+import { getTour, onTour, showing as tourShowing, setTourOptions, setPlayerTours } from "./tourPick.js"; // (update 1124: the top bar's tour)
 import * as sgSummary from "./sgSummary.js";
 import * as sgFullTable from "./sgFullTable.js";
 import * as sgDetail from "./sgDetail.js";
@@ -395,7 +395,11 @@ export function sgDashboard(container, opts) {
       } else st.tour = [st.tour[0]];
       /* (update 1229) the top bar offers the tours of the player on screen (their entered rounds too, as Practice); not from a
          copy of the page kept hidden */
-      if (!opts.practice && !container.closest?.("[hidden]")) { setTourOptions(tourList); if (st.tour[0]) tourShowing(st.tour[0]); }
+      if (!opts.practice && !container.closest?.("[hidden]")) {
+        // (update 1231) the player's own tours, for the top bar while they're picked (with nobody on screen: the header's player, from the field)
+        if (me) setPlayerTours(me.key, tourList);
+        else { const ck = currentPlayer()?.key, cp = ck && field.find((p) => p.key === ck && p.rounds?.length); if (cp) setPlayerTours(ck, [...new Set(cp.rounds.map((rd) => rd.tour || ""))]); }
+        setTourOptions(tourList); if (st.tour[0]) tourShowing(st.tour[0]); }
     } else st.tour = [];
     // (update 1000) the year to start on: the latest year of the tour on screen (not of every tour: the DP World Tour's
     // 2027 events had the PGA TOUR open on 2027, where it has no rounds yet). While the year is still the one picked for

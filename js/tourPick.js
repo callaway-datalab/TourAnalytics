@@ -1,6 +1,7 @@
 // (update 1124) The tour, picked once in the top bar and followed by every page (Home, Player Stats, Rankings, Equipment).
 // Kept on the device. A page that can't show the tour picked (a player with no rounds on it) shows the one it can and
 // reports it here with showing(), so the top bar always names the tour on screen.
+import { currentPlayer } from "./current.js"; // (update 1231)
 export const ALL_TOURS = "__all";
 const LS = "ta.tour", LSO = "ta.tourOpts";
 let tour = "PGA", opts = ["PGA", "DPWT"]; const subs = new Set();
@@ -9,8 +10,27 @@ try { const o = JSON.parse(localStorage.getItem(LSO) || "null"); if (Array.isArr
 
 /** the tour picked ("PGA", "DPWT" … or ALL_TOURS) */
 export const getTour = () => tour;
-/** the tours the top bar offers (All is added when there are two or more) */
-export const tourOptions = () => opts;
+/* (update 1231) each player's own tours (their rounds, entered ones as Practice), kept on the device: with a player picked in
+   the top bar the menu offers only theirs, on every page (the pages comparing everyone had it offering every tour in the
+   data, Korn Ferry for a player who has never played it) */
+const LSP = "ta.playerTours";
+let pTours = {}; try { pTours = JSON.parse(localStorage.getItem(LSP) || "{}") || {}; } catch { pTours = {}; }
+/** a page that has a player's rounds: the tours they're on */
+export function setPlayerTours(key, list) {
+  const xs = [...new Set((list || []).map(String).filter((t) => t && t !== ALL_TOURS))];
+  if (!key || !xs.length || xs.join("|") === (pTours[key] || []).join("|")) return;
+  pTours[key] = xs; const ks = Object.keys(pTours); if (ks.length > 200) delete pTours[ks[0]];
+  try { localStorage.setItem(LSP, JSON.stringify(pTours)); } catch { /* */ }
+}
+/** the tours the top bar offers (All is added when there are two or more): the picked player's, once known; else every tour */
+export const tourOptions = () => { const k = currentPlayer()?.key; if (!k) return opts;
+  const xs = pTours[k]?.length ? pTours[k] : lookup?.(k); return xs?.length ? xs : opts; };
+/** (update 1231) the field summary loaded with the app: any player's tours, before a page has their rounds */
+let lookup = null;
+export function setTourLookup(summary) {
+  const byKey = new Map(); for (const p of summary?.players || []) { if (!p?.key) continue; const ts = new Set(); for (const rd of p.rounds || []) if (rd?.t) ts.add(String(rd.t)); if (ts.size) byKey.set(p.key, [...ts]); }
+  if (byKey.size) lookup = (k) => byKey.get(k) || null;
+}
 export const tourLabel = (t) => (t === ALL_TOURS ? "All" : String(t || ""));
 const tell = () => { for (const f of subs) { try { f(tour); } catch (e) { console.warn(e); } } };
 /** picked in the top bar: every page follows */
