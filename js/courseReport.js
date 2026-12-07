@@ -95,7 +95,7 @@ const NAME = { tee: { good: "Aim", bad: "Avoid" }, miss: { good: "Best miss", ok
 const tipsFor = (items, k, par) => { const teeTip = (it) => it.k === "tee" || (it.k === "surprise" && /^Surprise: drives/.test(it.t)); return (items || []).filter((it) => (!k ? true : k === 1 && par >= 4 ? teeTip(it) : it.k === "layup" ? par >= 5 && k === 2 : !teeTip(it))); };
 
 /** A hole's heatmap as a picture: cropped to where it's played, the scoring zones over it (shot k's results), the pin, Cal's targets. */
-async function holeMap(img, hm, H, P, par, k, learnKey, crop, tips, rot = false) { /* (rot: a wide hole turned upright, as the phone shows it) */
+async function holeMap(img, hm, H, P, par, k, learnKey, crop, tips, rot = false) { /* (rot: a tall hole turned on its side, for the stacked maps) */
   const pin = pinForShot(P, k);
   if (!pin?.rows?.length) return null;
   const Z = zonesOf(pin, par, null, { toGo: true, yards: H.yards || null, dense: true, played: k || null });
@@ -127,7 +127,7 @@ async function holeMap(img, hm, H, P, par, k, learnKey, crop, tips, rot = false)
   }
   if (P.x != null) { const [px, py] = T(P.x, P.y), r = Math.max(6, cw / 70); g.fillStyle = "#ffd60a"; g.strokeStyle = "#111"; g.lineWidth = 1.8; g.beginPath(); g.moveTo(px, py - r); g.lineTo(px + r, py); g.lineTo(px, py + r); g.lineTo(px - r, py); g.closePath(); g.fill(); g.stroke(); }
   let out = c;
-  if (rot) { out = document.createElement("canvas"); out.width = ch; out.height = cw; const g2 = out.getContext("2d"); g2.translate(0, cw); g2.rotate(-Math.PI / 2); g2.drawImage(c, 0, 0); c.width = 0; c.height = 0; } // ((x, y) to (y, W - x), as Strategy Maps turns it)
+  if (rot) { out = document.createElement("canvas"); out.width = ch; out.height = cw; const g2 = out.getContext("2d"); g2.translate(ch, 0); g2.rotate(Math.PI / 2); g2.drawImage(c, 0, 0); c.width = 0; c.height = 0; } /* (update 1203) a quarter turn clockwise: (x, y) to (H - y, x), so the top of the hole (the green) is at the right */
   const url = out.toDataURL("image/jpeg", 0.82), tall = out.height > out.width * 1.08; out.width = 0; out.height = 0; if (out !== c) { c.width = 0; c.height = 0; }
   return { url, tall, key: [...key] };
 }
@@ -260,7 +260,7 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
     const pins = pinsOn(meta, data, x.h).sort((a, b) => (pinAvg(b)?.avg ?? -9) - (pinAvg(a)?.avg ?? -9)); // (hardest first)
     let img = null; if (hm) { try { img = await loadImg(await heatImage(meta, x.h)); } catch (err) { console.warn("hole image", x.h, err); } }
     const crop = hm ? cropOf(H, hm.w, hm.h) : null, cw0 = crop ? crop.w : hm?.w || 0, ch0 = crop ? crop.h : hm?.h || 0;
-    const rot = cw0 > ch0 * 1.25; // (update 1063) a wide hole turned upright: the page is portrait, the maps side by side
+    const rot = ch0 > cw0 * 1.1; /* (update 1203) a tall hole turned on its side (tee at the left, green at the right), the maps stacked; a wide one as it is */
     for (const pid of pins) {
       onStatus(`Drawing hole ${x.h}, ${pinLabel(meta, x.h, pid)} (${++done} of ${total})…`);
       await new Promise((r) => setTimeout(r, 0));

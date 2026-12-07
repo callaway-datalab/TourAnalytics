@@ -7,9 +7,11 @@ import { CATEGORIES, el, fmtSG, favoriteKeys } from "./sgShared.js";
 import { statDef } from "./sg.js";
 import { formUnits } from "./sgHero.js";
 import { formN, pctColor, pctOfRank } from "./defs.js";
-import { formBoard } from "./sgSummary.js";
+import { formBoard, stretchBoard } from "./sgSummary.js";
+import { pmSel, pmPageHead } from "./sgPremium.js";
 
 const T2G = ["OTT", "APP", "ARG"];
+const ELITE = new Set(["form1", "stretch"]); /* (update 1203) Elite Round Share / Elite Stretches: on this page too */
 const CAT_SHORT = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };
 // The groups (pills) and their stats (tabs). "sg:" ids are strokes gained with the categories picked.
 const GROUPS = [
@@ -24,6 +26,7 @@ const KNOWN = new Set(GROUPS.flatMap(([, , xs]) => xs.map(([id]) => id)));
 
 /** The stat on screen, as an id from GROUPS ("sg:" + categories for strokes gained). */
 function curId(S) {
+  if (ELITE.has(S.st.statWanted)) return S.st.statWanted; /* (update 1203) */
   if (!S.isSG()) return S.statKey;
   const c = S.st.cats || [];
   if (!c.length) return "sg:";
@@ -33,6 +36,7 @@ function curId(S) {
 }
 /** What a stat id is called in the title. */
 function titleOf(S, id) {
+  if (ELITE.has(id)) { const c = (S.st.cats || []).length === 1 ? S.st.cats[0] : ""; return `${id === "form1" ? "Elite Round Share" : "Elite Stretches"} · SG: ${c ? CAT_SHORT[c] || c : "Total"}`; }
   if (id === "sg:") return "SG: Total per round";
   if (id === "sg:T2G") return "SG: Tee to green per round";
   if (id === "sg:multi") return `SG: ${(S.st.cats || []).map((k) => CAT_SHORT[k] || k).join(" + ")} per round`;
@@ -62,11 +66,14 @@ function unitWords(S) {
   return "";
 }
 
-export function rankingsPage(S, slicedField) {
-  const st = S.st, sg = S.isSG(), def = S.def, id = curId(S);
+export function rankingsPage(S, slicedField, opt = null) {
+  const st = S.st, sg = S.isSG(), def = S.def, id = curId(S), elite = ELITE.has(id);
   const dirKnown = def.higher != null || sg;
   const P = S.rankedField(slicedField).filter((p) => p.rounds.length);
-  const R = P.map((p) => ({ p, v: S.metric(p.rounds) })).filter((x) => x.v != null && Number.isFinite(x.v)).sort(S.byBest).map((x, i) => ({ ...x, rank: i + 1 }));
+  /* (update 1203) the Elite boards' rows: their own rank, value text and line under the name */
+  let eRows = []; if (elite) { try { eRows = (id === "form1" ? formBoard(S, slicedField, true) : stretchBoard(S, slicedField, true)) || []; } catch { eRows = []; } }
+  const R = elite ? eRows.filter((x) => x.rank).map((x) => ({ p: x.p, v: x.bar, rank: x.rank, txt: x.txt, sub: x.sub }))
+    : P.map((p) => ({ p, v: S.metric(p.rounds) })).filter((x) => x.v != null && Number.isFinite(x.v)).sort(S.byBest).map((x, i) => ({ ...x, rank: i + 1 }));
   const n = R.length, pctOf = (rank) => pctOfRank(rank, n);
   const colOf = (rank) => (dirKnown ? pctColor(pctOf(rank)) : "var(--bx-band)");
   const pk = S.picked?.key || null, mine = R.find((x) => x.p.key === pk) || null;
@@ -94,12 +101,17 @@ export function rankingsPage(S, slicedField) {
     return b;
   }));
   const statNm = (() => { for (const [g, , xs] of groups) { const f = xs.find(([i]) => i === id); if (f) return g === "sg" ? `SG: ${f[1]}` : f[1]; } return titleOf(S, id).replace(/ per round$/, ""); })();
-  const allBtn = el("button", { type: "button", class: "rk-allstats", "aria-label": `Stat: ${statNm}. Pick a stat` }, `${statNm} ▾`); /* (update 1202: the stat picked; no rows of stat pills) */ void grpRow; void tabRow;
-  allBtn.addEventListener("click", () => statSheet(S, groups, id));
+  /* (update 1203) the pills as on a player's stats: season, the stat (opens Pick a stat), Filters */
+  const statNm2 = id === "form1" ? "Elite Round Share" : id === "stretch" ? "Elite Stretches" : statNm;
+  const allBtn = el("button", { type: "button", class: "pm-pill pm-sel rk-statpill", "aria-haspopup": "dialog", "aria-label": `Stat: ${statNm2}. Pick a stat` }, [el("span", { class: "pm-sel-t" }, statNm2), el("span", { class: "pm-caret", "aria-hidden": "true" }, "\u25be")]);
+  allBtn.addEventListener("click", () => statSheet(S, groups, id)); void grpRow; void tabRow; void pmSel;
+  const pills = pmPageHead(S, opt, allBtn); pills.classList.add("rk-pills");
   const minBox = S.minRoundsBox(slicedField.filter((p) => p.rounds.length)); minBox.classList.add("rk-min");
   const head = el("section", { class: "pm-block rk-head rk-full" }, [
-    el("div", { class: "rk-top" }, [el("div", {}, [kick(`Rankings · ${yrTxt}`), el("h2", { class: "rk-title" }, titleOf(S, id))]), allBtn]),
-    n >= 3 ? histogram() : el("p", { class: "rk-note" }, "Not enough players ranked in this selection."),
+    el("div", { class: "rk-top" }, [el("div", {}, [kick(`Rankings · ${yrTxt}`), el("h2", { class: "rk-title" }, titleOf(S, id))])]),
+    elite ? el("p", { class: "rk-line" }, id === "form1" ? "How much of each player’s golf was at a #1 level: the most of their rounds (their best ones, in any order) whose average would still rank #1 in this selection, as a share of all their rounds. 100%: their whole selection already ranks #1."
+      : "Each player’s longest run of rounds in a row that, as their average, would rank #1 in this selection. “all”: their whole selection already ranks #1.")
+      : n >= 3 ? histogram() : el("p", { class: "rk-note" }, "Not enough players ranked in this selection."),
     el("div", { class: "rk-minrow" }, [minBox]),
   ]);
   function histogram() {
@@ -118,7 +130,7 @@ export function rankingsPage(S, slicedField) {
       const t = sv("title", {}); t.textContent = `${b.c} ${b.c === 1 ? "player" : "players"}`; r.append(t); svg.append(r); });
     svg.append(sv("line", { x1: 0, x2: W, y1: base + 0.5, y2: base + 0.5, stroke: "var(--bx-rule2)", "stroke-width": 1 }));
     if (lo < 0 && hi > 0) { /* (update 1202) where 0 is */ const z = (-lo / span) * W;
-      svg.append(sv("line", { x1: z.toFixed(1), x2: z.toFixed(1), y1: 16, y2: base + 5, stroke: "var(--pm-mute)", "stroke-width": 1 }));
+      svg.append(sv("line", { x1: z.toFixed(1), x2: z.toFixed(1), y1: base - 1, y2: base + 5, stroke: "var(--pm-mute)", "stroke-width": 1.5 })); /* (update 1203: a tick, not a full line) */
       const zt = sv("text", { x: z.toFixed(1), y: base + 14, "text-anchor": "middle", class: "rk-hist-z" }); zt.textContent = "0"; svg.append(zt); }
     if (mine) {
       const x = Math.max(2, Math.min(W - 2, ((sc(mine.v) - lo) / span) * W));
@@ -137,8 +149,8 @@ export function rankingsPage(S, slicedField) {
   /* ---------- the rankings: the top 5, the player picked and their neighbours, the bottom 2 ---------- */
   const rowEl = (x, sub = null) => el("div", { class: `rk-row${x.p.key === pk ? " me" : ""}` }, [
     el("span", { class: "rk-rk num", style: `color:${colOf(x.rank)}` }, String(x.rank)),
-    el("span", { class: "rk-nm" }, [nameOf(x.p), sub ? el("small", {}, sub) : null]),
-    el("span", { class: `rk-v num ${vCls(x.v)}` }, fv(x.v)),
+    el("span", { class: "rk-nm" }, [nameOf(x.p), (sub || x.sub) ? el("small", {}, sub || x.sub) : null]),
+    el("span", { class: `rk-v num ${elite ? "" : vCls(x.v)}` }, elite ? x.txt : fv(x.v)),
   ]);
   const want = new Set();
   const topN = mine && mine.rank > 8 ? 5 : mine ? Math.max(5, mine.rank + 1) : 10;
@@ -148,13 +160,16 @@ export function rankingsPage(S, slicedField) {
   if (st.rkAll) for (let i = 0; i < n; i++) want.add(i); /* (update 1202) Show all: the same list, filled in */
   const idxs = [...want].sort((a, b) => a - b), rows = [];
   idxs.forEach((i, j) => { if (j && i !== idxs[j - 1] + 1) rows.push(el("div", { class: "rk-sep", "aria-hidden": "true" }, "• • •")); rows.push(rowEl(R[i])); });
+  /* (update 1203) Show all: the same-sized table, every player in it, scrolling inside */
+  const box = el("div", { class: `rk-rows${st.rkAll ? " rk-scroll" : ""}`, tabindex: st.rkAll ? "0" : null, "aria-label": st.rkAll ? `All ${n} players (scroll for more)` : null }, rows);
+  if (st.rkAll && st.rkH) box.style.maxHeight = `${st.rkH}px`;
   const showAll = el("button", { type: "button", class: "rk-more", "aria-expanded": st.rkAll ? "true" : "false" }, st.rkAll ? "Show fewer" : `Show all ${n} players`);
-  showAll.addEventListener("click", () => { const was = st.rkAll; st.rkAll = !st.rkAll; S.draw(); if (was) requestAnimationFrame(() => document.querySelector(".rk-list")?.scrollIntoView({ block: "start" })); });
-  const list = el("section", { class: "pm-block rk-list rk-full" }, [kick("The rankings"), note(`${n} players with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}${uw ? ` \u00b7 ${uw}` : ""}`), ...rows, n > idxs.length || st.rkAll ? showAll : null]);
+  showAll.addEventListener("click", () => { if (!st.rkAll) st.rkH = Math.max(240, box.offsetHeight); st.rkAll = !st.rkAll; S.draw(); });
+  const list = el("section", { class: "pm-block rk-list rk-full" }, [kick("The rankings"), note(`${n} players${elite ? "" : ` with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}`}${uw && !elite ? ` \u00b7 ${uw}` : ""}`), box, n > idxs.length || st.rkAll ? showAll : null]);
   const full = null; /* (update 1202: no second table) */
 
-  const blocks = [head, list, full];
-  try { blocks.push(...stories()); } catch (err) { console.warn("rankings stories", err); }
+  const blocks = [pills, head, list, full];
+  if (!elite) try { blocks.push(...stories()); } catch (err) { console.warn("rankings stories", err); }
   return blocks.filter(Boolean);
 
   /* ---------- the stories ---------- */
@@ -206,9 +221,9 @@ export function rankingsPage(S, slicedField) {
     {
       const all = S.eventsOf(slicedField.filter((p) => p.rounds.length)), wins = new Map(), tops = new Map();
       for (const e of all) { if (e.best) wins.set(e.best.p, { p: e.best.p, n: (wins.get(e.best.p)?.n || 0) + 1 }); for (const x of e.top10) tops.set(x.p, { p: x.p, n: (tops.get(x.p)?.n || 0) + 1 }); }
-      const byN = (m) => [...m.values()].sort((a, b) => b.n - a.n || String(a.p.label).localeCompare(String(b.p.label))).slice(0, 5);
+      const byN = (m) => [...m.values()].sort((a, b) => b.n - a.n || String(a.p.label).localeCompare(String(b.p.label))); /* (update 1203: everyone; the list scrolls, 5 showing) */
       if (all.length >= 2 && wins.size) {
-        const col = (t, xs) => el("div", { class: "rk-col" }, [sub2(t), ...xs.map((x) => lr(null, x.p, null, String(x.n)))]); /* (update 1202: no rank numbers) */
+        const col = (t, xs) => el("div", { class: "rk-col" }, [sub2(t), el("div", { class: "rk-colscroll", tabindex: "0", "aria-label": `${t}: ${xs.length} players (scroll for more)` }, xs.map((x) => lr(null, x.p, null, String(x.n))))]); /* (update 1202: no rank numbers) */
         out.push(el("section", { class: "pm-block rk-field" }, [kick("Times at the Top"), /* (update 1202: was In the field; no note) */
           el("div", { class: "rk-two" }, [col("Best in field", byN(wins)), col("Top 10 in field", byN(tops))])]));
       }
@@ -253,10 +268,8 @@ export function rankingsPage(S, slicedField) {
       let er = []; try { er = formBoard(S, slicedField, true) || []; } catch { er = []; }
       const top = er.filter((x) => x.rank).slice(0, 5);
       if (top.length) {
-        const b1 = el("button", { type: "button", class: "rk-more" }, "Show Elite Round Share"), b2 = el("button", { type: "button", class: "rk-more" }, "Show Elite Stretches");
-        b1.addEventListener("click", () => { st.statWanted = "form1"; S.draw(); window.scrollTo(0, 0); }); b2.addEventListener("click", () => { st.statWanted = "stretch"; S.draw(); window.scrollTo(0, 0); });
         out.push(el("section", { class: "pm-block rk-elite" }, [kick("Elite rounds"), note("The most of each player’s rounds (their best ones) whose average would still rank #1 here, as a share of all their rounds"),
-          ...top.map((x) => lr(x.rank, x.p, x.sub, x.txt, "pos")), el("div", { class: "rk-btns" }, [b1, b2])]));
+          ...top.map((x) => lr(x.rank, x.p, x.sub, x.txt, "pos"))])); /* (update 1203: no Show buttons; both are in Pick a stat) */
       }
     }
     return out;

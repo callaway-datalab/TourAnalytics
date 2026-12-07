@@ -153,7 +153,7 @@ function rankBars(S, slicedField, label, help, rows, empty) {
     ]))),
   ]);
 }
-export function stretchBoard(S, slicedField) {
+export function stretchBoard(S, slicedField, rowsOnly = false) { /* (update 1203) rowsOnly: for the Rankings page */
   const cat = S.st.cats.length === 1 ? S.st.cats[0] : "";
   const what = cat ? `SG: ${CATEGORIES.find(([k]) => k === cat)?.[1] || cat}` : "SG: Total";
   const rows = S.longestStretches(slicedField, cat), max = Math.max(1, ...rows.map((r) => r.n || 0));
@@ -161,6 +161,7 @@ export function stretchBoard(S, slicedField) {
   const out = rows.map((r, i) => { if (r.n !== prevN) { place = i + 1; prevN = r.n; }
     return { p: r.p, rank: r.n ? place : null, bar: (r.n || 0) / max, txt: r.n ? (r.whole ? `${r.n} (all)` : String(r.n)) : "—",
       sub: r.n ? `${r.from === r.to ? S.shortDay(r.from) : `${S.shortDay(r.from)} – ${S.shortDay(r.to)}`} · of ${r.of} rounds` : `No round at a #1 level · of ${r.of}` }; });
+  if (rowsOnly) return out;
   return rankBars(S, slicedField, `Elite Stretches · ${what}`, "Each player’s longest run of rounds in a row that, as their average, would rank #1 in this selection. “all”: their whole selection already ranks #1.", out, "No one in this selection.");
 }
 // (update 333; 334: named Elite Round Share) on the Leaderboards: like Best Stretches, but the rounds don't have to be in a row. The most of a

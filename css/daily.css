@@ -4560,3 +4560,24 @@ html[data-theme] .fp-body .sg-years a, html[data-theme] .fp-body .sg-years a:hov
 html[data-theme] .rk-hist-z { font: 700 10px var(--font-body); fill: var(--pm-mute); }
 html[data-theme] .rk-field .rk-lr-k { display: none; }
 html[data-theme] .rk-field .rk-lr { grid-template-columns: minmax(0, 1fr) auto; }
+/* (update 1203) Rankings: the pill row as on a player's stats (season, stat, Filters); the old Filters bar hidden, the pills open the sheet */
+html[data-theme] .rk-on .filters-panel .fp-head, html[data-theme] .rk-on .filters-panel:not(.open) { display: none; }
+html[data-theme] .rk-on .filters-panel.open { margin: 0; padding: 0; border: 0; background: none; }
+html[data-theme] .rk-on .filters-panel.open .fp-scrim { display: block; position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.55); }
+html[data-theme] .rk-on .filters-panel.open .fp-sheet-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2; background: var(--bx-card); padding: 14px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--bx-rule); }
+html[data-theme] .rk-on .fp-sheet-head h2 { margin: 0; font-size: 20px; font-weight: 900; }
+html[data-theme] .rk-on .fp-done { min-height: 44px; padding: 0 20px; font: 800 15px var(--font-body); border: 0; border-radius: 8px; background: var(--bx-band); color: #0b0b0c; cursor: pointer; }
+@media (min-width: 641px) {
+  html[data-theme] .rk-on .filters-panel.open .fp-body { position: fixed; z-index: 1001; left: 50%; top: 8vh; transform: translateX(-50%); width: min(680px, calc(100vw - 32px)); max-height: 84vh; overflow-y: auto;
+    background: var(--bx-card); border-top: 4px solid var(--bx-band); border-radius: 12px; padding: 0 20px 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+}
+html[data-theme] .rk-pills .rk-statpill { flex: 0 1 auto; min-width: 0; }
+/* the player picked: a rounded band inside the table, not to the screen's edge */
+html[data-theme] .rk-row.me, html[data-theme] .rk-row.me:is(*) { margin: 0 -8px !important; padding-left: 8px !important; padding-right: 8px !important; border-radius: 8px; box-shadow: none; border-top-color: transparent; }
+html[data-theme] .rk-row.me + .rk-row { border-top-color: transparent; }
+/* Show all: the same-sized table, scrolling inside */
+html[data-theme] .rk-rows.rk-scroll { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 -8px; padding: 0 8px; border-bottom: 1px solid var(--bx-rule); }
+html[data-theme] .rk-rows.rk-scroll:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 2px; }
+/* Times at the Top: 5 showing, the rest a scroll away */
+html[data-theme] .rk-colscroll { max-height: 208px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px; border-bottom: 1px solid var(--bx-rule); }
+html[data-theme] .rk-colscroll:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 2px; }

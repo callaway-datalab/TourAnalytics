@@ -583,6 +583,28 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
   return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, [el("p", { class: "pm-kick pm-kick-m pm-roll-k" }, `${what} Season Form \u2022 Rolling ${n}-${one} avg`), ib]), key, box]);
 }
 
+/* (update 1203) the pill menus and the season / Filters pill row, shared by a player's stats and the Rankings page */
+export function pmSel(label, cls, options, cur, onPick) {
+ const curL = (options.find(([v]) => v === cur) || options[0] || ["", ""])[1];
+  const b = el("button", { type: "button", class: `pm-pill pm-sel ${cls}`, "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": `${label}: ${curL}` }, [el("span", { class: "pm-sel-t" }, curL), el("span", { class: "pm-caret", "aria-hidden": "true" }, "\u25be")]);
+  let menu = null; const away = (e) => { if (menu && !menu.contains(e.target) && !b.contains(e.target)) shut(); }, esc = (e) => { if (e.key === "Escape") shut(); }, onScroll = (e) => { if (menu && !menu.contains(e.target)) shut(); };
+  const shut = () => { menu?.remove(); menu = null; b.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); removeEventListener("keydown", esc, true); removeEventListener("scroll", onScroll, true); };
+  b.addEventListener("click", () => { if (menu) { shut(); return; }
+    menu = el("div", { class: "pm-menu", role: "listbox", "aria-label": label }, options.map(([v, l]) => { const o = el("button", { type: "button", role: "option", class: `pm-opt${v === cur ? " on" : ""}`, "aria-selected": String(v === cur) }, l);
+      o.addEventListener("click", () => { shut(); if (v !== cur) onPick(v); }); return o; }));
+    const r = b.getBoundingClientRect(); menu.style.top = `${Math.round(r.bottom + 6)}px`; menu.style.left = `${Math.max(8, Math.min(Math.round(r.left), innerWidth - 228))}px`; menu.style.maxHeight = `${Math.max(160, Math.round(innerHeight - r.bottom - 24))}px`;
+    document.body.append(menu); b.setAttribute("aria-expanded", "true"); menu.querySelector(".pm-opt.on")?.scrollIntoView({ block: "nearest" });
+    addEventListener("pointerdown", away, true); addEventListener("keydown", esc, true); addEventListener("scroll", onScroll, true); });
+  return b;
+}
+export function pmPageHead(S, opt = null, middle = null) {
+  const st = S.st, open = () => { st.panelOpen = true; S.draw(); }, sel = pmSel;
+  const yrsAll = [...new Set([...(opt?.year || []), ...st.year].map(String))].sort().reverse(), yCur = [...st.year].map(String).sort().join("+");
+  const yOpts = [...yrsAll.map((y) => [y, y]), ...(st.year.length > 1 ? [[yCur, [...st.year].sort().join(" + ")]] : []), ["", "All years"]];
+  const yearSel = sel("Season", "on", yOpts, yCur, (v) => { st.year = v ? v.split("+") : []; st.yearKept = []; S.draw(); });
+  const fb = el("button", { type: "button", class: "pm-pill ghost" }, "Filters"); fb.addEventListener("click", open);
+  return el("section", { class: "pm-page-head" }, [el("div", { class: "pm-pills" }, [yearSel, middle, fb].filter(Boolean))]);
+}
 // ======================== (update 1163) The main card, as in the mock-up ========================
 // Built around the old card's own parts (its chart, and its rank, form, rounds and finishes pop-ups), moved in.
 export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
@@ -592,24 +614,10 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
   const st = S.st, open = () => { st.panelOpen = true; S.draw(); };
   /* (update 1165) no name block (the top bar names the player); the season and the category are drop-downs; Filters opens the rest */
   /* (update 1166) the drop-downs are our own pill menus, not the phone's picker */
-  const sel = (label, cls, options, cur, onPick) => { const curL = (options.find(([v]) => v === cur) || options[0] || ["", ""])[1];
-    const b = el("button", { type: "button", class: `pm-pill pm-sel ${cls}`, "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": `${label}: ${curL}` }, [el("span", { class: "pm-sel-t" }, curL), el("span", { class: "pm-caret", "aria-hidden": "true" }, "\u25be")]);
-    let menu = null; const away = (e) => { if (menu && !menu.contains(e.target) && !b.contains(e.target)) shut(); }, esc = (e) => { if (e.key === "Escape") shut(); }, onScroll = (e) => { if (menu && !menu.contains(e.target)) shut(); };
-    const shut = () => { menu?.remove(); menu = null; b.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); removeEventListener("keydown", esc, true); removeEventListener("scroll", onScroll, true); };
-    b.addEventListener("click", () => { if (menu) { shut(); return; }
-      menu = el("div", { class: "pm-menu", role: "listbox", "aria-label": label }, options.map(([v, l]) => { const o = el("button", { type: "button", role: "option", class: `pm-opt${v === cur ? " on" : ""}`, "aria-selected": String(v === cur) }, l);
-        o.addEventListener("click", () => { shut(); if (v !== cur) onPick(v); }); return o; }));
-      const r = b.getBoundingClientRect(); menu.style.top = `${Math.round(r.bottom + 6)}px`; menu.style.left = `${Math.max(8, Math.min(Math.round(r.left), innerWidth - 228))}px`; menu.style.maxHeight = `${Math.max(160, Math.round(innerHeight - r.bottom - 24))}px`;
-      document.body.append(menu); b.setAttribute("aria-expanded", "true"); menu.querySelector(".pm-opt.on")?.scrollIntoView({ block: "nearest" });
-      addEventListener("pointerdown", away, true); addEventListener("keydown", esc, true); addEventListener("scroll", onScroll, true); });
-    return b; };
-  const yrsAll = [...new Set([...(opt?.year || []), ...st.year].map(String))].sort().reverse(), yCur = [...st.year].map(String).sort().join("+");
-  const yOpts = [...yrsAll.map((y) => [y, y]), ...(st.year.length > 1 ? [[yCur, [...st.year].sort().join(" + ")]] : []), ["", "All years"]];
-  const yearSel = sel("Season", "on", yOpts, yCur, (v) => { st.year = v ? v.split("+") : []; st.yearKept = []; S.draw(); });
+  const sel = pmSel;
   const cCur = [...st.cats].join("+");
   const catSel = S.catsAvail.length < 2 ? null : sel("Category", "", [["", "All categories"], ...S.catsAvail.map(([k]) => [k, NAME[k] || k]), ...(st.cats.length > 1 ? [[cCur, st.cats.map((k) => NAME[k] || k).join(" + ")]] : [])], cCur, (v) => { st.cats = v ? v.split("+") : []; S.draw(); });
-  const fb = el("button", { type: "button", class: "pm-pill ghost" }, "Filters"); fb.addEventListener("click", open);
-  const pageHead = el("section", { class: "pm-page-head" }, [el("div", { class: "pm-pills" }, [yearSel, /* (update 1174: no category pill; Filters has the categories) */ fb])]);
+  const pageHead = pmPageHead(S, opt); /* (update 1203: shared with the Rankings page) */
   const v = S.metric(mine), r = S.rankAmong(slicedField, S.me.key);
   const kick = `${st.cats.length === 1 ? (NAME[st.cats[0]] || st.cats[0]).toUpperCase() : "SG: TOTAL"} · PER ROUND`;
   const rk = S.showRanks && r.rank && r.of > 1 ? el("button", { type: "button", class: "pm-hero-rank", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${r.of}. Show the rankings` }, [el("span", { class: "num" }, `#${r.rank}`), el("small", {}, `of ${r.of} players`)]) : null;

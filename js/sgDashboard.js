@@ -508,9 +508,9 @@ export function sgDashboard(container, opts) {
         // nothing to show (no player picked, or no rounds yet): the same Filters panel, and why it's empty
         if (opts.emptyNote) return [el("section", { class: "panel sg-empty-note" }, el("p", { class: "empty center" }, opts.emptyNote))];
         /* (update 1199) the Rankings page (no player): the new look; Elite Round Share / Stretches still open their full boards */
-        const rkOn = !me && !!opts.rankPage && !histOn && !tabOn && !["stretch", "form1"].includes(st.statWanted);
+        const rkOn = !me && !!opts.rankPage && !histOn && !tabOn; /* (update 1203: Elite Round Share / Stretches too) */
         container.classList.toggle("rk-on", rkOn);
-        if (rkOn) { sgResults.freeWeek?.(); return sgRankings.rankingsPage(S, slicedField); }
+        if (rkOn) { sgResults.freeWeek?.(); return sgRankings.rankingsPage(S, slicedField, opt); }
         if (!me && opts.rankPage && ["stretch", "form1"].includes(st.statWanted)) { const back = el("button", { type: "button", class: "rk-back" }, "\u2190 Back to the rankings"); back.addEventListener("click", () => { st.statWanted = "sg"; draw(); });
           return [back, st.statWanted === "stretch" ? stretchBoard(slicedField) : formBoard(slicedField)]; }
         if (!isSG()) return statBlocks(mine, slicedField, f);

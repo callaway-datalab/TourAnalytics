@@ -64,12 +64,12 @@ export function expHtml(E) {
 
 /** a pin's page: the maps (cropped, Cal's targets circled), the numbers beside and under them */
 export function holeHtml(o) {
-  const tall = o.maps.length > 1 && o.maps.every((m) => m.tall);
   const KEY = { good: "#65a30d", ok: "#d4a106", bad: "#dc2626", layup: "#9333ea" };
-  const maps = o.maps.length ? o.maps.map((m) => `<figure><figcaption>${m.cap}</figcaption><div class="im"><img src="${m.url}" alt=""></div>${m.key?.length ? `<div class="ck2">${m.key.map(([n, t]) => `<span><i style="border-color:${KEY[t] || KEY.ok}"></i>${esc(n)}</span>`).join("")}</div>` : ""}</figure>`).join("") : `<p class="muted">No hole image for this hole yet.</p>`;
+  /* (update 1203) the maps on their sides and stacked, each one's key beside its caption */
+  const maps = o.maps.length ? o.maps.map((m) => `<figure><div class="fch"><figcaption>${m.cap}</figcaption>${m.key?.length ? `<div class="ck2">${m.key.map(([n, t]) => `<span><i style="border-color:${KEY[t] || KEY.ok}"></i>${esc(n)}</span>`).join("")}</div>` : ""}</div><div class="im"><img src="${m.url}" alt=""></div></figure>`).join("") : `<p class="muted">No hole image for this hole yet.</p>`;
   return `<div class="hh"><h2 class="h">HOLE ${o.h} · ${esc(o.pin.toUpperCase())} <small>${esc(o.sub)}</small>${o.blow ? `<span class="hblow">⚠ Blow-up hole: ${esc(o.blow)}</span>` : ""}</h2></div>
     ${o.maps.length ? `<div class="lg"><span>Birdie</span><i></i><span>Bogey</span><small>The hole score from each spot · dashed outlines: Cal’s targets</small></div>` : ""}
-    <div class="maps ${tall ? "two" : `one n${o.maps.length || 1}`}">${maps}</div>
+    <div class="maps one n${o.maps.length || 1}">${maps}</div>
     <div class="low">
       <div class="lcol">${o.scoring}${o.tee}${o.ud}</div>
       <div class="rcol">${o.facts}${o.exp}</div>
@@ -142,7 +142,8 @@ h3{font-size:11px;margin:0 0 5px;letter-spacing:.06em;color:#4a535e}h4{font-size
 .hh h2{margin:0 0 6px}.maps{display:grid;gap:10px;flex:0 0 auto;margin-bottom:8px}.maps.two{grid-template-columns:1fr 1fr}
 .maps figure{margin:0;display:flex;flex-direction:column;min-width:0}.maps figcaption{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#4a535e;margin:0 0 3px}
 .maps .im{display:flex;justify-content:center;align-items:flex-start}.maps img{display:block;max-width:100%;width:auto;height:auto;border-radius:6px}
-.maps.two img{max-height:4.4in}.maps.one.n1 img{max-height:4.4in}.maps.one.n2 img{max-height:1.9in}
+.maps.two img{max-height:4.4in}.maps.one.n1 img{max-height:4.4in}.maps.one.n2 img{max-height:2.55in}.maps.one.n2{gap:8px}
+.fch{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 3px}.fch figcaption{margin:0!important}.fch .ck2{margin:0;justify-content:flex-end}
 .ck2{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:8.5px;color:#4a535e;margin-top:3px;justify-content:center}.ck2 i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px dashed;margin-right:4px;vertical-align:-2px}
 .lg{display:flex;align-items:center;gap:6px;font-size:9px;margin:0 0 6px}.lg i{width:110px;height:7px;border-radius:4px;background:linear-gradient(90deg,#2166ac,#92c5de,#f7f7f7,#f4a582,#b2182b);display:inline-block}.lg small{margin-left:8px}
 .low{display:grid;grid-template-columns:2.85in 1fr;gap:14px;flex:1;min-height:0}.lcol{display:flex;flex-direction:column;gap:9px;min-height:0}.lcol .sec h3,.rcol .sec h3{margin:0 0 4px}.rcol{display:flex;flex-direction:column;gap:10px;min-height:0}
