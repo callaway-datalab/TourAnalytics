@@ -1,0 +1,171 @@
+/*
+ * (update 1200) Course Insights, redesigned: five cards edge to edge (no gaps), each with only what matters.
+ *   scoresCard   the scores to beat (for the week, and a round)
+ *   parCard      where the scoring is: par 3s, 4s and 5s
+ *   holesCard    every hole in one list (Attack / Play it straight / Hold back), its call; tap for its scoring, facts and
+ *                where the shots were really played from
+ *   stratCard    the strategy score: how close approach distances here are to the optimal for the pins played
+ * The player at this course (their history and edge) follows, as before.
+ */
+import { el, mount } from "../ui.js";
+import { parScoring, holeCalls, strategyScores, biggestGaps, holeGaps } from "../courseCalls.js";
+import { FROM_ROWS, fromB } from "../courseShots.js";
+import { pctColor, pctOfRank } from "../defs.js";
+import { targetMix } from "./coursePrepInsights.js";
+
+const st = { hole: null };
+let lastDraw = null;
+/** open a hole in the list and scroll to it (from the Against the Top 10 rows) */
+export function openHoleCard(h) { st.hole = Number(h); lastDraw?.(); document.querySelector(".ci7-holes .ci7-row.open")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
+const p2 = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) < 0.005 ? "0.00" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
+const toPar = (v) => (v == null ? "—" : v > 0 ? `+${v}` : v === 0 ? "E" : `−${Math.abs(v)}`);
+const pct = (v) => `${Math.round(v * 100)}%`;
+const lastOf = (label) => String(label || "").split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) || label;
+const GC = { att: "var(--pm-gain)", mid: "var(--bx-band)", hold: "var(--pm-loss)" };
+const card = (cls, kick, title, kids) => el("section", { class: `ci7 ${cls}` }, [el("p", { class: "ci7-kick" }, kick), title ? el("h2", { class: "ci7-h" }, title) : null, ...[].concat(kids).filter(Boolean)]);
+const note = (t) => el("p", { class: "ci7-note" }, t);
+const how = (t) => el("details", { class: "ci7-how" }, [el("summary", {}, "How it’s worked out"), el("p", {}, t)]);
+/** a scoring-mix bar: eagle+, birdie, par, bogey, double+ (shares 0-1) */
+const mixBar = (e, b, g, d2 = 0) => { const par = Math.max(0, 1 - e - b - g), w = (v) => `${(Math.max(0, v) * 100).toFixed(1)}%`;
+  return el("span", { class: "ci7-mb", "aria-hidden": "true" }, [el("i", { class: "e", style: `width:${w(e)}` }), el("i", { class: "b", style: `width:${w(b - e)}` }), el("i", { class: "p", style: `width:${w(par)}` }), el("i", { class: "g", style: `width:${w(g - d2)}` }), el("i", { class: "d", style: `width:${w(d2)}` })]); };
+
+/* ---------------- 1. the scores to beat ---------------- */
+export function scoresCard(I) {
+  const ev = I.events || [], av = (k) => { const v = ev.map((e) => e[k]).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+  const cards = [["Cut", av("cut"), 15], ["Top 25", av("top25"), 50], ["Top 10", av("top10"), 80], ["Win", av("win"), 100]].filter(([, v]) => v != null);
+  if (!cards.length) return null;
+  const rd = (v) => { const x = v / 4; return Math.abs(x) < 0.05 ? "E" : `${x > 0 ? "+" : "−"}${Math.abs(x).toFixed(1)}`; };
+  return card("ci7-scores", "Scores to beat", null, [
+    el("div", { class: "ci7-tiles", style: `--n:${cards.length}` }, cards.map(([l, v, p]) => el("div", { class: "ci7-tile", style: `--c:${pctColor(p)}` }, [el("span", {}, l), el("b", { class: "num" }, toPar(v)), el("small", {}, `${rd(v)} / rd`)]))),
+    note(`To par for the week · average of ${ev.length} ${ev.length === 1 ? "event" : "events"} (${ev.map((e) => e.y).join(", ")})`)]);
+}
+
+/* ---------------- 2. where the scoring is ---------------- */
+export function parCard(I) {
+  const P = parScoring(I); if (!P) return null;
+  return card("ci7-par", "Where the scoring is", P.title, [
+    el("div", { class: "ci7-par3", style: `--n:${P.rows.length}` }, P.rows.map((r) => el("div", { class: "ci7-pt" }, [
+      el("span", {}, `Par ${r.pp}s · ${r.n}`), el("b", { class: `num ${r.toPar > 0.005 ? "neg" : r.toPar < -0.005 ? "pos" : ""}` }, p2(r.toPar)),
+      mixBar(r.e, r.b, r.g, r.d2), el("small", {}, `${pct(r.b)} birdie+ · ${pct(r.g)} bogey+`)]))),
+    note(`The field’s strokes to par a round, across each type of hole · the course: ${p2(P.total)} a round`)]);
+}
+
+/* ---------------- 3. hole by hole ---------------- */
+export function holesCard(I, H, { me = null, mine = null, toMap = null, pinName = null } = {}) {
+  const C = holeCalls(I, H, pinName); if (!C) return null;
+  const box = el("section", { class: "ci7 ci7-holes" });
+  const legend = el("div", { class: "ci7-lg" }, [["e", "Eagle+"], ["b", "Birdie"], ["p", "Par"], ["g", "Bogey"], ["d", "Double+"]].map(([k, l]) => el("span", {}, [el("i", { class: k }), l])));
+  const draw = () => {
+    const groups = [["att", "Attack", "birdie+ beats bogey+ by 10+"], ["mid", "Play it straight", "within 10 either way"], ["hold", "Hold back", "bogey+ beats birdie+ by 10+"]];
+    const kids = [el("p", { class: "ci7-kick" }, "Hole by hole"), el("h2", { class: "ci7-h" }, C.title), legend, note("Number: birdie+ % minus bogey+ %, the field’s · tap a hole")];
+    for (const [g, name, what] of groups) {
+      const xs = C.holes.filter((o) => o.grp === g).sort((a, b) => b.f - a.f); if (!xs.length) continue;
+      kids.push(el("p", { class: "ci7-gh", style: `color:${GC[g]}` }, [name, el("span", {}, `${xs.length} ${xs.length === 1 ? "hole" : "holes"} · ${what}`)]));
+      for (const o of xs) {
+        const open = st.hole === o.h;
+        const row = el("button", { type: "button", class: `ci7-row${open ? " open" : ""}${o.blow ? " blow" : ""}`, style: `--c:${GC[g]}`, "aria-expanded": String(open) }, [
+          el("span", { class: "ci7-hn" }, [`No. ${o.h}`, el("small", {}, `P${o.par}`)]),
+          el("span", { class: "ci7-mid" }, [mixBar(o.e, o.b, o.g, o.d2), el("span", { class: "ci7-call" }, [o.call.t, o.call.vt ? ` · ${o.call.vt}` : ""])]),
+          el("strong", { class: "ci7-ix num", style: `color:${GC[g]}` }, `${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)}`),
+          el("span", { class: "ci7-car", "aria-hidden": "true" }, open ? "▾" : "▸")]);
+        row.addEventListener("click", () => { st.hole = open ? null : o.h; draw(); });
+        kids.push(row);
+        if (open) kids.push(holeDetail(I, o, g, { me, mine, toMap }));
+      }
+    }
+    mount(box, kids);
+  };
+  draw(); lastDraw = draw;
+  return box;
+}
+function holeDetail(I, o, g, { me, mine, toMap }) {
+  const mixRow = (label, s, n) => { if (!s?.n) return null; const nn = s.n, e = (s.e || 0) / nn, b = ((s.e || 0) + (s.b || 0)) / nn, gg = (s.g || 0) / nn, v = s.sum / nn;
+    return el("div", { class: "ci7-mix" }, [el("span", {}, [label, el("small", {}, `${n ?? nn} ${(n ?? nn) === 1 ? "rd" : "rds"}`)]), mixBar(e, b, gg), el("b", { class: `num ${v > 0.005 ? "neg" : v < -0.005 ? "pos" : ""}` }, (o.par + v).toFixed(2))]); };
+  const facts = o.facts.filter((f) => f.chip || f.k === "go").map((f) => el("span", { class: "ci7-chip" }, f.k === "go" ? [f.t, " ", el("b", { class: "pos" }, f.vt)] : [f.chip[0], " ", el("b", {}, f.chip[1])]));
+  if (o.blow) facts.unshift(el("span", { class: "ci7-chip warn" }, ["⚠ Doubles ", el("b", {}, pct(o.d2))]));
+  const map = toMap ? el("button", { type: "button", class: "ci7-btn" }, "Open in Strategy Maps →") : null;
+  if (map) map.addEventListener("click", () => toMap(o.h));
+  return el("div", { class: "ci7-det", style: `--c:${GC[g]}` }, [
+    me && o.me?.n ? mixRow(lastOf(me.label), o.me) : null, mixRow("Field", o.field), mixRow("Top 10", o.top),
+    facts.length ? el("div", { class: "ci7-chips" }, facts) : null,
+    shotTable(I, o, me, mine), map]);
+}
+/** where shots 2, 3 and 4 were played from on a hole: the player's own with 8+ rounds here, else the field's */
+function shotTable(I, o, me, mine) {
+  const cols = []; for (let k = 2; k <= Math.min(4, o.par); k++) cols.push(k);
+  let src = null, who = "field", n = 0;
+  const own = (mine || []).filter((t) => Number(t.h) === o.h && t.s != null);
+  if (me && own.length >= 8) {
+    const fr = { n: own.length };
+    for (const t of own) { const qs = [...t.shots].sort((a, b) => a[0] - b[0]); for (const k of cols) { const q = qs.find((x) => x[0] === k), b = q ? fromB(q) : "Holed"; if (!b) continue; const c = fr[k] || (fr[k] = {}); c[b] = (c[b] || 0) + 1; } }
+    src = fr; who = lastOf(me.label);
+  } else src = I.holes?.[o.h]?.from || null;
+  if (!src?.n) return el("p", { class: "ci7-note" }, "Where the shots were played from shows once this course’s maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps).");
+  n = src.n;
+  const v = (k, b) => (src[k]?.[b] || 0) / n;
+  const rows = FROM_ROWS.filter((b) => cols.some((k) => v(k, b) >= 0.005));
+  const ORD = { 2: "2nd", 3: "3rd", 4: "4th" };
+  return el("div", { class: "ci7-sd" }, [
+    el("p", { class: "ci7-sub" }, `Where the shots were played from · ${who}`),
+    el("table", { class: "ci7-sdt" }, [el("thead", {}, el("tr", {}, [el("th", {}, "From"), ...cols.map((k) => el("th", {}, `${ORD[k]} shot`))])),
+      el("tbody", {}, rows.map((b) => el("tr", {}, [el("td", {}, b === "Holed" ? "Holed already" : b.replace("-", "–")), ...cols.map((k) => { const x = v(k, b);
+        return x < 0.005 ? el("td", { class: "z" }, "·") : el("td", { class: "c num" }, [el("i", { style: `width:${Math.max(6, Math.min(100, x * 100)).toFixed(0)}%` }), x < 0.01 ? "<1%" : pct(x)]); })])))]),
+    note(`% of ${who === "field" ? "the field’s" : `${who}’s`} ${n.toLocaleString()} rounds on this hole, each shot`)]);
+}
+
+/* ---------------- 4. the strategy score ---------------- */
+export function stratCard(I, meta, data, { me = null, admin = false } = {}) {
+  const S = strategyScores(I, meta, data);
+  const R = ["30–50", "50–100", "100–120", "120–140", "140–160", "160–180", "180–200", "200–220", ">220"];
+  if (!S || !S.list.length) {
+    const sim = meta?.fit?.sim || I?.fit?.sim, M = sim?.holes && data ? targetMix(I, sim, meta, data) : null, APP = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"];
+    const e = M?.app ? APP.map((k) => (M.app[k] || 0) / 100) : null;
+    return card("ci7-strat", "Approach strategy", "Strategy score", [
+      note(admin ? "Needs this course’s maps rebuilt once (Upload Data › Strategy Maps › Rebuild maps)." : "Not ready for this course yet."),
+      e ? chart(R, e, null, "Optimal (Cal’s Aim, every pin)", null) : null]);
+  }
+  const N = S.list.length, mineX = me ? S.list.find((x) => x.key === me.key) : null;
+  const colR = (r) => pctColor(pctOfRank(r, N));
+  const row = (x) => el("div", { class: `ci7-lr${mineX && x.key === mineX.key ? " me" : ""}` }, [el("span", { class: "k num" }, String(x.rank)), el("span", { class: "nm" }, x.nm), el("b", { class: "num", style: `color:${colR(x.rank)}` }, String(x.score))]);
+  const top = S.list.slice(0, 5), list = [...top.map(row)];
+  if (mineX && mineX.rank > 5) list.push(el("div", { class: "ci7-dots" }, "• • •"), row(mineX));
+  const kids = [];
+  if (mineX) {
+    const c = colR(mineX.rank), C2 = 2 * Math.PI * 40, ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", "0 0 96 96"); svg.setAttribute("class", "ci7-ring-s");
+    svg.innerHTML = `<circle cx="48" cy="48" r="40" fill="none" stroke="var(--ci7-track)" stroke-width="9"/><circle cx="48" cy="48" r="40" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${((C2 * mineX.score) / 100).toFixed(1)} ${C2.toFixed(1)}" transform="rotate(-90 48 48)"/>`;
+    kids.push(el("div", { class: "ci7-score" }, [el("div", { class: "ci7-ring" }, [svg, el("b", { class: "num", style: `color:${c}` }, String(mineX.score)), el("small", {}, "of 100")]),
+      el("div", { class: "ci7-rk" }, [el("b", {}, `#${mineX.rank} of ${N} players`), el("span", {}, `How close ${lastOf(me.label)}’s approach distances here are to the optimal for the pins they played (100: the same) · ${mineX.n} shots`)])]));
+    const gaps = biggestGaps(mineX);
+    if (gaps.length) kids.push(el("p", { class: "ci7-sub" }, "Biggest gaps"), ...gaps.map((gp) => el("div", { class: "ci7-gap" }, [el("span", {}, [gp.d > 0 ? "Too many from " : "Too few from ", el("b", {}, gp.b.replace("-", "–"))]), el("b", { class: "num" }, [pct(gp.a), el("span", {}, ` vs ${pct(gp.e)}`)])])));
+    kids.push(chart(R, mineX.e, mineX.a, "Optimal for their pins", `${lastOf(me.label)} here`));
+    kids.push(...holeRows(holeGaps(mineX, meta?.fit?.sim || I?.fit?.sim, 5, 3), `${lastOf(me.label)}’s`));
+  } else {
+    kids.push(note(`How close each player’s approach distances here are to the optimal for the pins they played (100: the same) · the field averages ${S.field?.avg ?? "—"}`));
+    if (S.field) kids.push(chart(R, S.field.e, S.field.a, "Optimal for the pins played", "Field here"), ...holeRows(holeGaps(S.field, meta?.fit?.sim || I?.fit?.sim, 5, 20), "The field’s"));
+    if (me) kids.push(note(`${me.label} has fewer than 20 approach shots here, so no score.`));
+  }
+  kids.push(el("p", { class: "ci7-sub" }, "Best strategy scores here"), ...list,
+    how("Each pin’s optimal: the approach distance from the middle of Cal’s Aim circle to that pin (a par 3 from the tee; a par 5 goes for the green from the Aim when the field went for it from that far, else lays up where the field laid up). A player’s optimal adds up the pins they actually played. The score is the share of their approach shots (30+ yds) that match it, range by range: 100 is the same mix. Players with 20+ approach shots here."));
+  return card("ci7-strat", "Approach strategy", "Strategy score", kids);
+}
+/** (update 1200) the holes that differed most: where they came in from against the optimal (a tap opens the hole above) */
+function holeRows(list, who) {
+  if (!list.length) return [];
+  const yd = (k) => k.replace(" yds", "").replace("-", "–");
+  return [el("p", { class: "ci7-sub" }, "Holes that differed most"), ...list.map((g) => {
+    const b = el("button", { type: "button", class: "ci7-hg" }, [el("span", { class: "ci7-hn" }, [`No. ${g.h}`, g.par ? el("small", {}, `P${g.par}`) : null]),
+      el("span", { class: "ci7-hgm" }, [el("b", {}, `In from ${Math.round(g.dA)} yds, optimal ${Math.round(g.dE)}`), el("small", {}, `Most often ${yd(g.top)} yds, optimal ${yd(g.topE)} · ${pct(g.match)} match · ${g.n} ${g.n === 1 ? "round" : "rounds"}`)]),
+      el("strong", { class: "num" }, [`${Math.abs(Math.round(g.d))} yds`, el("small", {}, Math.abs(g.d) < 5 ? "same length" : g.d > 0 ? "longer in" : "shorter in")])]);
+    b.addEventListener("click", () => openHoleCard(g.h)); return b; }),
+    note(`${who} average distance into each hole (approach shots, 30+ yds) against the optimal for the pins played · tap a hole to open it`)];
+}
+/** optimal (bars) against as played (a line on each), shares by range */
+function chart(R, e, a, le, la) {
+  const W = 360, Hh = 150, bw = W / R.length, mx = Math.max(0.1, ...e, ...(a || [])) * 1.15, y = (v) => Hh - 22 - (v / mx) * (Hh - 34);
+  const step = mx > 0.4 ? 0.2 : mx > 0.2 ? 0.1 : 0.05, ticks = []; for (let t = 0; t <= mx; t += step) ticks.push(t);
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`); svg.setAttribute("class", "ci7-chart"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Share of approach shots from each distance");
+  svg.innerHTML = ticks.map((t) => `<line x1="0" x2="${W}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" class="gl"/><text x="0" y="${(y(t) - 3).toFixed(1)}" class="tx">${Math.round(t * 100)}%</text>`).join("")
+    + R.map((l, i) => { const x = i * bw + 8, w = bw - 16; return `<rect x="${x.toFixed(1)}" y="${y(e[i]).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, y(0) - y(e[i])).toFixed(1)}" rx="3" class="op"><title>${l} yds: optimal ${Math.round(e[i] * 100)}%${a ? `, as played ${Math.round(a[i] * 100)}%` : ""}</title></rect>${a ? `<line x1="${(x - 3).toFixed(1)}" x2="${(x + w + 3).toFixed(1)}" y1="${y(a[i]).toFixed(1)}" y2="${y(a[i]).toFixed(1)}" class="ap"/>` : ""}<text x="${(x + w / 2).toFixed(1)}" y="${Hh - 6}" class="tx" text-anchor="middle">${l}</text>`; }).join("");
+  return el("div", { class: "ci7-chartbox" }, [svg, el("div", { class: "ci7-lg" }, [el("span", {}, [el("i", { class: "op" }), le]), la ? el("span", {}, [el("i", { class: "ap" }), la]) : null]), note("Share of approach shots from each distance (yds)")]);
+}

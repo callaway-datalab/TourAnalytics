@@ -14,7 +14,7 @@ import { readFor, playerAim, playerProfileFrom } from "./calRead.js"; // (update
 import { el, mount } from "./ui.js";
 import { heatData, heatImage, withMerges, zonesOf, keyZones, buildOverlay, learnOf, pinForShot, listHeatCourses, pinLabel, pinsOn } from "./courseHeat.js";
 import { playerTrails, skillsOf } from "./courseShots.js";
-import { esc, toPar, sgn, ord, pageHtml, coverHtml, courseHtml, expHtml, holeHtml, shell, stratPageHtml } from "./courseReportPages.js"; // (update 1063: letter portrait)
+import { esc, toPar, sgn, ord, pageHtml, holeHtml, shell, cover2, holes2, strat2, shotsHtml } from "./courseReportPages.js"; // (update 1063: letter portrait; 1200: redesigned like Course Insights)
 
 
 /** The button's dialog: "Filter by player?", an optional player search; then the report. */
@@ -72,7 +72,7 @@ function openHtml(html, win, inApp) {
 
 const dataUrlOf = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(String(r.status)); const b = await r.blob(); return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }); };
 const loadImg = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
-const SCC = { e: "#1f4fd1", b: "#8fd3ff", p: "#e9ecef", g: "#ff9f43" };
+const SCC = { e: "#1f8a4c", b: "#4cd473", p: "#cfd4da", g: "#f0956a" }; /* (update 1200: the Course Insights colours) */
 const udCls = (p) => (p == null ? "" : p >= 75 ? "good" : p >= 50 ? "mid" : "bad");
 const race = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
 
@@ -132,19 +132,7 @@ async function holeMap(img, hm, H, P, par, k, learnKey, crop, tips, rot = false)
   return { url, tall, key: [...key] };
 }
 
-/** (update 1063) the expected shots on one hole, as Course Insights' Hole by Hole works them out (the hole played 2,000 times) */
-function expectedOn(Hm, sim, h, I, S, pinfo, who) {
-  const Hs = sim?.holes?.[h];
-  if (!Hs?.par || !Hs?.y) return { rows: [], why: "Not ready for this hole yet: the course maps need rebuilding once (Upload Data › Strategy Maps › Rebuild maps)." };
-  const ROWS = [">220 yds", "200-220 yds", "180-200 yds", "160-180 yds", "140-160 yds", "120-140 yds", "100-120 yds", "50-100 yds", "30-50 yds", "<30 yds", ">25 ft", "20-25 ft", "15-20 ft", "10-15 ft", "5-10 ft", "3-5 ft", "<3 ft", "Holed"];
-  const cols = Hs.par >= 5 ? [2, 3, 4] : Hs.par === 4 ? [2, 3] : [2];
-  const fR0 = Hm.simulateRound(sim, Hm.skillOf(sim), 2000, 7, h), mR0 = pinfo ? Hm.simulateRound(sim, Hm.skillOf(sim, pinfo), 2000, 7, h) : null;
-  const P = (mR0 || fR0).byShot || {}, act = I.holes?.[h]?.toOut || null, simTo = fR0.toOut || {};
-  const fieldTo = (b) => (act ? act[b] ?? null : simTo[b] ?? null);
-  const adjOf = (b) => { if (!pinfo || !S || S.field) return null; const n = S.attempts?.[b] || 0, gg = S.sg?.[b]; return n && gg != null ? gg / (n + 20) : null; };
-  const rows = ROWS.map((b) => { const f = fieldTo(b), aj = adjOf(b); return { b, p: cols.map((k) => P[k]?.[b] || 0), to: f == null ? null : aj != null ? f - aj : f }; }).filter((x) => x.p.some((v) => v >= 0.005));
-  return { cols, rows, who: pinfo ? who : "the field" };
-}
+/* (update 1200: the expected shots on a hole are gone; each pin page shows where the shots were actually played from) */
 
 /** The whole report (an HTML document). */
 export async function buildCourseReport(course, who, onStatus = () => {}) {
@@ -165,7 +153,7 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
       if (fresh?.holes) I = { ...I, holes: Object.fromEntries(Object.entries(I.holes).map(([h, x]) => [h, x.pinStats || !fresh.holes[h]?.pinStats ? x : { ...x, pinStats: fresh.holes[h].pinStats }])) };
     } catch (err) { console.warn("pin numbers", err); }
   }
-  const [{ subject, holeFacts, targetMix }, all] = await Promise.all([import("./views/coursePrepInsights.js"), listHeatCourses().catch(() => [])]);
+  const { subject, holeFacts, targetMix } = await import("./views/coursePrepInsights.js");
   let mine = null;
   if (who) { const tr = await playerTrails(meta, who.key).catch(() => null); mine = tr?.trails?.length ? tr.trails : null; }
   const S = subject(I, mine, mine ? who.key : null), first = mine ? who.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) : "the field";
@@ -184,47 +172,31 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
     catch (err) { console.warn("player data", err); }
   }
 
-  // 1. the cover: the scores to beat, every hole, the game plan
-  const tone = (v) => { if (v == null) return "#f1f3f5"; const t = Math.max(-1, Math.min(1, v / 0.35)); return t < 0 ? `rgba(61,156,255,${0.18 + 0.55 * -t})` : `rgba(255,${Math.round(159 - 90 * t)},${Math.round(67 - 9 * t)},${0.18 + 0.6 * t})`; };
-  const top3 = (list, key, min = -Infinity) => list.filter((x) => x[key] != null && x[key] > min).sort((a, b) => b[key] - a[key]).slice(0, 3);
-  const agg = HF.map((x) => ({ ...x, ix: x.birdie - x.bogey }));
-  const card = (x, big, unit, note) => ({ h: x.h, par: x.par, big, unit, note });
-  const blocks = [
-    ["ATTACK", "pos", top3(agg, "ix", 0).map((x) => card(x, `${Math.round(x.birdie)}%`, "birdies", `${Math.round(x.bogey)}% bogeys`))],
-    ["PLAY SAFE", "neg", agg.filter((x) => x.ix < 0).sort((a, b) => a.ix - b.ix).slice(0, 3).map((x) => card(x, `${Math.round(x.bogey)}%`, "bogeys", `${Math.round(x.birdie)}% birdies`))],
-    ["FAIRWAYS MATTER", "", top3(HF, "fwy", 0.05).map((x) => card(x, x.fwy.toFixed(2), "strokes", "missing the fairway"))],
-    ["GREENS MATTER", "", top3(HF, "gir", 0.05).map((x) => card(x, x.gir.toFixed(2), "strokes", "missing the green"))],
-    ["GO FOR IT", "pos", top3(HF, "go", 0.05).map((x) => card(x, x.go.toFixed(2), "strokes", "saved going for it"))],
-    ["TEE MISS TO AVOID", "neg", HF.filter((x) => x.miss && x.miss.by >= 0.1).sort((a, b) => b.miss.by - a.miss.by).slice(0, 3).map((x) => card(x, x.miss.worse === "left" ? "Left" : "Right", "miss", `+${x.miss.by.toFixed(2)} vs the other side`))],
-  ].filter(([, , l]) => l.length);
-  page("Course strategy report", coverHtml({
-    course: course.name,
-    sub: `${esc(events)} · ${mine ? `Prepared for <b>${esc(who.label)}</b>` : who ? `${esc(who.label)} has never played here: <b>field averages</b>` : "<b>Field averages</b>"}`,
-    scores: [["Make the cut", av("cut"), "#c8372d"], ["Top 25", av("top25"), "#e07a1f"], ["Top 10", av("top10"), "#c99a00"], ["Win", av("win"), "#1e8a4c"]].filter(([, v]) => v != null),
-    stripNote: `${mine ? `${first}’s` : "the field’s"} scoring to par a hole (blue under par, orange over) and how hard it plays`,
-    strip: HF.map((x) => { const v = x.me?.n ? x.me.sum / x.me.n : null; return { h: x.h, par: x.par, v, hcp: x.hcp, bg: tone(v) }; }),
-    blocks, foot: `Scores to beat: the week, to par, the average of ${ev.length} ${ev.length === 1 ? "event" : "events"} here.` }), "cov");
-
-  // 2. (update 1063) the course page: Historical SG/Round vs Top 10 (the player's shots here, else the field's) and the optimal approach distribution
+  // 1. (update 1200) the cover: the scores to beat, where the scoring is, against the Top 10 here (as Course Insights)
+  const { parScoring, holeCalls, strategyScores, biggestGaps, holeGaps } = await import("./courseCalls.js");
   const holesV = HF.map((x) => { const a = x.me?.n ? x.me.sum / x.me.n : null, t = x.top?.n ? x.top.sum / x.top.n : null; return { k: `Hole ${x.h}`, v: a != null && t != null ? t - a : null }; }).filter((x) => x.v != null);
   const skills = skillsOf(S.sg, S.topSg).map((b) => { const me = S.rounds ? (S.sg[b] || 0) / S.rounds : null, tp = S.topRounds ? (S.topSg[b] || 0) / S.topRounds : null; return { k: b, v: me != null && tp != null ? me - tp : null }; }).filter((x) => x.v != null && (S.sg[x.k] != null || S.topSg[x.k] != null));
+  page("Course strategy report", cover2({
+    course: course.name, nEv: ev.length,
+    sub: `${esc(events)} · ${mine ? `Prepared for <b>${esc(who.label)}</b>` : who ? `${esc(who.label)} has never played here: <b>field averages</b>` : "<b>Field averages</b>"}`,
+    scores: [["Make the cut", av("cut"), "#c8372d"], ["Top 25", av("top25"), "#e07a1f"], ["Top 10", av("top10"), "#c99a00"], ["Win", av("win"), "#1e8a4c"]].filter(([, v]) => v != null),
+    par: parScoring(I),
+    vs: holesV.length || skills.length ? { holes: holesV, skills, sub: mine ? `${who.label}, from their shots here` : who ? `${who.label} has never played here: the field` : "the field" } : null }), "cov");
+
+  // 2. (update 1200) hole by hole: each hole's group, scoring, call and what matters (replaces the game plan blocks and the strategy pages)
+  const pinName = (h, p) => pinLabel(meta, h, p);
+  const C = holeCalls(I, HF, pinName);
+  if (C) page("Hole by hole", holes2({ course: course.name, C, who: mine ? first : null }), "hp2");
+
+  // 2b. (update 1200) approach strategy: the strategy score (replaces the optimal approach distribution)
   const sim = meta?.fit?.sim || I?.fit?.sim;
-  let dist = null;
-  try { if (sim?.holes) { const M = targetMix(I, sim, meta, raw); if (M?.app) {
-    const R = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"], v = R.map((k) => M.app[k] || 0);
-    const tc = all.map((c) => { const n = R.map((k) => c.attempts?.[k] || 0), t = n.reduce((a, b) => a + b, 0); return t >= 200 ? n.map((x) => (100 * x) / t) : null; }).filter(Boolean);
-    const pN = mine ? R.map((k) => S.attempts?.[k] || 0) : null, pT = pN ? pN.reduce((a, b) => a + b, 0) : 0;
-    dist = { R, v, avg: tc.length >= 2 ? R.map((_, i) => tc.reduce((a, c) => a + c[i], 0) / tc.length) : null, nAvg: tc.length, mine: pT >= 20 ? pN.map((x) => (100 * x) / pT) : null, nMine: pT, last: first,
-      sub: `following optimal tee shots (Cal’s Aim), over ${M.nH} hole${M.nH === 1 ? "" : "s"}; share of approach shots from each distance (adds to 100%)` }; } } }
-  catch (err) { console.warn("approach distribution", err); }
-  page("The course", courseHtml({ course: course.name, holes: holesV, skills, dist,
-    vsSub: mine ? `${who.label}, from their shots here` : who ? `${who.label} has never played here: the field average` : "the field average" }), "cp");
-  // 2b. (update 1066) Home's Course Strategy, from this course's shots: talking points, player outlook, skill importance, hole strategy
-  try { const { courseStrategy } = await import("./courseStrategy.js");
-    const G = courseStrategy({ I, H: HF, S, who: mine ? who : null, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) }), sub0 = mine ? `${who.label} against the field` : "the field";
-    /* (update 1067) three pages: Talking Points (the aggressiveness table in full, ⚠ blow-up holes); Player Outlook and Skill Importance; Hole Strategy */
-    for (const ids of [["talk"], ["hole"]]) /* (update 1068: no Player Outlook or Skill Importance) */ if (ids.some((k) => G[k].length)) page("Course strategy", stratPageHtml(course.name, G, ids, sub0), "sp"); }
-  catch (err) { console.warn("course strategy", err); }
+  try {
+    const SS = strategyScores(I, meta, raw), mineX = SS && who ? SS.list.find((x) => x.key === who.key) || null : null;
+    let e = null;
+    if (!SS && sim?.holes) { const M = targetMix(I, sim, meta, raw); if (M?.app) e = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"].map((k) => (M.app[k] || 0) / 100); }
+    if (SS?.list.length || e) page("Approach strategy", strat2({ course: course.name, S: SS?.list.length ? SS : null, mineX, gaps: mineX ? biggestGaps(mineX) : [], hg: SS ? (mineX ? holeGaps(mineX, sim, 5, 3) : SS.field ? holeGaps(SS.field, sim, 5, 20) : []) : [], last: who ? first : "", who: who?.label || null, e,
+      why: "The strategy score needs this course’s maps rebuilt once (Upload Data › Strategy Maps › Rebuild maps). The optimal approach mix, off Cal’s Aim:" }), "sp2");
+  } catch (err) { console.warn("strategy score", err); }
 
   // 3. (update 507) the player's history at this course, from their stats: only when they have rounds here
   if (who && pd) {
@@ -272,15 +244,12 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
   }
 
   // 4. a page for every pin on every hole: its maps (Cal's targets on them), scoring, tee misses, up & down, expected shots
-  let Hm = null, pinfo = null;
-  if (sim?.holes) { try { Hm = await import("./holeSim.js"); } catch (err) { console.warn("hole simulation", err); } }
-  if (Hm && mine) { // the player's game from every course with shot data (their length, how close they finish, putts holed), as Course Insights
-    try { onStatus(`Working out ${who.label}’s game…`);
-      const cs = all.filter((c) => c.fit?.sim && c.players?.[who.key]);
-      const lists = await race(Promise.all(cs.map((c) => race(playerTrails(c, who.key), 15000).then((tr) => ({ sim: c.fit.sim, trails: tr?.trails || [] })).catch(() => null))), 45000);
-      if (lists) pinfo = Hm.playerSim(lists.filter(Boolean)); } catch (err) { console.warn("player's game", err); }
-  }
-  const expMemo = new Map(), expFor = (h) => { if (!Hm) return null; if (!expMemo.has(h)) { try { expMemo.set(h, expectedOn(Hm, sim, h, I, S, pinfo, who?.label)); } catch (err) { console.warn("expected shots", h, err); expMemo.set(h, { rows: [], why: "The simulation couldn’t run for this hole." }); } } return expMemo.get(h); };
+  const { FROM_ROWS, fromB } = await import("./courseShots.js");
+  const shotSrc = (h, par) => { /* (update 1200) where the shots were played from: the player's own with 8+ rounds on the hole, else the field's */
+    const own = (mine || []).filter((t) => Number(t.h) === h && t.s != null);
+    if (own.length >= 8) { const fr = { n: own.length }; for (const t of own) { const qs = [...t.shots].sort((p, q) => p[0] - q[0]); for (let k = 2; k <= Math.min(4, par); k++) { const q = qs.find((y) => y[0] === k), b0 = q ? fromB(q) : "Holed"; if (!b0) continue; const c = fr[k] || (fr[k] = {}); c[b0] = (c[b0] || 0) + 1; } } return [fr, first]; }
+    return [I.holes?.[h]?.from || null, "the field"]; };
+  const callOf = new Map((C?.holes || []).map((o) => [o.h, o]));
   const mixRow = (label, o, par) => { if (!o?.n) return ""; const ks = ["e", "b", "p", "g"].filter((k) => o[k] > 0); return `<div class="mix"><span>${esc(label)}<small>${o.n} rds</small></span><i>${ks.map((k) => { const p = (100 * o[k]) / o.n; return `<b style="width:${p}%;background:${SCC[k]}">${p >= 14 ? `${Math.round(p)}%` : ""}</b>`; }).join("")}</i><em>${(par + o.sum / o.n).toFixed(2)}</em></div>`; };
   const fromHist = (h) => { const o = { n: 0, sum: 0, e: 0, b: 0, p: 0, g: 0 }; for (const [k, v] of Object.entries(h || {})) { const s2 = Number(k); o.n += v; o.sum += s2 * v; o[s2 <= -2 ? "e" : s2 === -1 ? "b" : s2 === 0 ? "p" : "g"] += v; } return o; };
   const fromTrails = (ts) => { const o = { n: 0, sum: 0, e: 0, b: 0, p: 0, g: 0 }; for (const t of ts) { if (t.s == null) continue; o.n++; o.sum += t.s; o[t.s <= -2 ? "e" : t.s === -1 ? "b" : t.s === 0 ? "p" : "g"]++; } return o; };
@@ -317,11 +286,12 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
       const pv = PSs.length ? { fwy: par >= 4 ? valOf(sum2("fwy"), "fwy") : null, gir: valOf(sum2("gir"), "gir"), go: par >= 4 ? valOf(sum2("go"), "go") : null, widths: Object.entries(PSs[0].widths || {}).map(([c, w]) => [Number(c), w]).sort((a, b) => a[0] - b[0]) } : { fwy: x.fwy, gir: x.gir, go: x.go, widths: x.widths };
       const sumSc = (k) => { const o = { n: 0, sum: 0, e: 0, b: 0, p: 0, g: 0 }; for (const P0 of PSs) for (const kk of Object.keys(o)) o[kk] += P0[k]?.[kk] || 0; return o; };
       if (par >= 4 && okD(D.C) && (okD(D.L) || okD(D.R))) { const L0 = D.L || [0, 0], R0 = D.R || [0, 0]; pv.fwy = (L0[1] + R0[1]) / (L0[0] + R0[0]) - D.C[1] / D.C[0]; }
-      const facts = [];
-      if (pv.fwy != null) facts.push(`<b>Fairway</b> missing it costs ${pv.fwy.toFixed(2)}`);
-      if (pv.gir != null) facts.push(`<b>Green in regulation</b> missing it costs ${pv.gir.toFixed(2)}`);
-      if (pv.go != null) facts.push(`<b>Going for it</b> ${pv.go >= 0 ? `saves ${pv.go.toFixed(2)}` : `costs ${Math.abs(pv.go).toFixed(2)}`} on laying up`);
-      if (pv.widths.length) facts.push(`<b>Fairway width</b> about ${Math.min(...pv.widths.map((w) => w[1]))}–${Math.max(...pv.widths.map((w) => w[1]))} yds where drives land`);
+      const facts = []; /* (update 1200) chips, as Course Insights */
+      if (pv.fwy != null) facts.push(`Fairway miss <b>+${pv.fwy.toFixed(2)}</b>`);
+      if (pv.gir != null) facts.push(`Green miss <b>+${pv.gir.toFixed(2)}</b>`);
+      if (pv.go != null) facts.push(`${pv.go >= 0 ? "Go for it" : "Lay up"} <b class="pos">−${Math.abs(pv.go).toFixed(2)}</b>`);
+      if (pv.widths.length) facts.push(`Fairway <b>${Math.min(...pv.widths.map((w) => w[1]))}–${Math.max(...pv.widths.map((w) => w[1]))} yds</b>`);
+      const cl = callOf.get(x.h), [src, srcWho] = shotSrc(x.h, par);
       const myPin = mine ? fromTrails(mine.filter((t) => Number(t.h) === x.h && ids.includes(String(t.p)))) : null, pl = pinLabel(meta, x.h, pid);
       page(`Hole ${x.h} · ${pl}`, holeHtml({ h: x.h, pin: pl, maps,
         blow: X?.field?.n >= 20 && (X.dbl?.[0] || 0) / X.field.n >= 0.06 ? `${Math.round((100 * X.dbl[0]) / X.field.n)}% double bogey or worse` : null, /* (update 1067) */
@@ -329,8 +299,8 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
         scoring: `<div class="sec"><h3>SCORING <small>this pin</small></h3>${mine && myPin?.n ? mixRow(first, myPin, par) : ""}${mixRow("Field", PSs.length ? sumSc("field") : fromHist(P?.hist), par)}${PSs.length ? mixRow("Top 10", sumSc("top"), par) : ""}</div>`,
         tee: par >= 4 && (okD(D.L) || okD(D.R)) ? `<div class="sec"><h3>OFF THE TEE <small>average score after</small></h3><div class="tee">${[["L", "Left miss", dAvg(D.L)], ["C", "Fairway", dAvg(D.C)], ["R", "Right miss", dAvg(D.R)]].map(([k, l, v]) => `<div class="${worse === k ? "worse" : ""}"><span>${l}</span><b>${v == null ? "—" : v.toFixed(2)}</b></div>`).join("")}</div></div>` : "",
         ud: Object.keys(U).length ? `<div class="sec"><h3>UP &amp; DOWN BY MISS <small>within 30 yds</small></h3><div class="ud">${cell("Long-Left")}${cell("Long")}${cell("Long-Right")}${cell("Left")}<div class="u gr"><i></i></div>${cell("Right")}${cell("Short-Left")}${cell("Short")}${cell("Short-Right")}</div></div>` : "",
-        facts: facts.length ? `<div class="sec"><h3>WHAT MATTERS <small>${PSs.length ? "this pin" : "the hole"}</small></h3><ul class="facts">${facts.map((f) => `<li>${f}</li>`).join("")}</ul></div>` : "",
-        exp: expHtml(expFor(x.h)) }), "holep");
+        facts: cl || facts.length ? `<div class="sec"><h3>THE CALL <small>${PSs.length ? "chips: this pin" : "the hole"} · strokes</small></h3>${cl ? `<p class="call2"><b>${esc(cl.call.t)}</b>${cl.call.vt ? `<span> · ${esc(cl.call.vt)}</span>` : ""}</p>` : ""}<div class="chips">${facts.map((f) => `<span class="chip">${f}</span>`).join("")}</div></div>` : "",
+        exp: shotsHtml(src, par, srcWho, FROM_ROWS) }), "holep");
     }
   }
 

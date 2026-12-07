@@ -72,7 +72,7 @@ export function holeHtml(o) {
     <div class="maps ${tall ? "two" : `one n${o.maps.length || 1}`}">${maps}</div>
     <div class="low">
       <div class="lcol">${o.scoring}${o.tee}${o.ud}</div>
-      <div class="rcol">${o.exp}${o.facts}</div>
+      <div class="rcol">${o.facts}${o.exp}</div>
     </div>`;
 }
 
@@ -165,6 +165,113 @@ i.here{background:#a07c3b}i.else{background:#b9bec5}
 ${CS_CSS}`;
 
 /** the whole document */
-export const shell = (title, pages) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style></head><body>
+export const shell = (title, pages) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}${CSS2}</style></head><body>
 <div class="bar"><span>${esc(title)} · ${pages.length} pages</span><button id="pdfBtn" type="button">Save PDF</button><button id="closeBtn" type="button">Close</button></div>
 ${pages.join("\n")}</body></html>`;
+
+/* ---------------- (update 1200) the report redesigned like Course Insights ---------------- */
+const MIXC = { e: "#1f8a4c", b: "#4cd473", p: "#cfd4da", g: "#f0956a", d: "#e5483b" };
+const GCOL = { att: "#1e8a4c", mid: "#8a6a2f", hold: "#c8372d" };
+const pct = (v) => `${Math.round(v * 100)}%`;
+/** a scoring-mix bar: eagle+, birdie, par, bogey, double+ (shares 0-1) */
+export const mixBar = (e, b, g, d2 = 0) => { const par = Math.max(0, 1 - e - b - g), w = (v) => `${(Math.max(0, v) * 100).toFixed(1)}%`;
+  return `<span class="mb"><i style="width:${w(e)};background:${MIXC.e}"></i><i style="width:${w(b - e)};background:${MIXC.b}"></i><i style="width:${w(par)};background:${MIXC.p}"></i><i style="width:${w(g - d2)};background:${MIXC.g}"></i><i style="width:${w(d2)};background:${MIXC.d}"></i></span>`; };
+const mixKey = `<div class="mkey">${[["e", "Eagle+"], ["b", "Birdie"], ["p", "Par"], ["g", "Bogey"], ["d", "Double+"]].map(([k, l]) => `<span><i style="background:${MIXC[k]}"></i>${l}</span>`).join("")}</div>`;
+const vsCol = (title, list) => { const mx = Math.max(0.01, ...list.map((x) => Math.abs(x.v)));
+  return `<div class="vcol"><h4>${title}</h4>${list.length ? [...list].sort((a, b) => a.v - b.v).map((x) => `<div class="vr"><span>${esc(x.k)}</span><i><b class="${x.v < 0 ? "neg" : "pos"}" style="width:${((Math.abs(x.v) / mx) * 100).toFixed(1)}%"></b></i><em class="${cls(x.v)}">${sgn(x.v)}</em></div>`).join("") : `<p class="muted small">None</p>`}</div>`; };
+
+/** the cover: scores to beat, where the scoring is (par 3s, 4s, 5s), against the Top 10 here */
+export function cover2(o) {
+  const P = o.par, rd = (v) => { const x = v / 4; return Math.abs(x) < 0.05 ? "E" : `${x > 0 ? "+" : "−"}${Math.abs(x).toFixed(1)}`; };
+  return `<div class="cover cv2">
+    <div class="chead"><div class="ck">COURSE STRATEGY REPORT</div><h1>${esc(o.course)}</h1><div class="cev">${o.sub}</div></div>
+    <div class="blk2"><div class="k2">SCORES TO BEAT</div><div class="scores">${o.scores.map(([l, v, c]) => `<div class="sc"><span>${l}</span><b style="color:${c}">${toPar(v)}</b><small>${rd(v)} a round</small></div>`).join("")}</div>
+      <p class="n2">To par for the week · the average of ${o.nEv} ${o.nEv === 1 ? "event" : "events"} here</p></div>
+    ${P ? `<div class="blk2"><div class="k2">WHERE THE SCORING IS</div><h2 class="t2">${esc(P.title)}</h2>
+      <div class="par3" style="grid-template-columns:repeat(${P.rows.length},1fr)">${P.rows.map((r) => `<div class="pt"><span>Par ${r.pp}s · ${r.n}</span><b class="${cls(-r.toPar)}">${sgn(r.toPar)}</b>${mixBar(r.e, r.b, r.g, r.d2)}<small>${pct(r.b)} birdie+ · ${pct(r.g)} bogey+</small></div>`).join("")}</div>
+      ${mixKey}<p class="n2">The field’s strokes to par a round across each type of hole · the course: ${sgn(P.total)} a round</p></div>` : ""}
+    ${o.vs ? `<div class="blk2 grow"><div class="k2">AGAINST THE TOP 10 HERE <small>${esc(o.vs.sub)}</small></div><div class="vpair">${vsCol("Holes", o.vs.holes)}${vsCol("Skills", o.vs.skills)}</div>
+      <p class="n2">Strokes a round against the Top 10 here · red: losing, green: gaining</p></div>` : ""}
+  </div>`;
+}
+
+/** hole by hole: each hole's group, scoring, call and chips */
+export function holes2(o) {
+  const C = o.C, groups = [["att", "Attack", "birdie+ beats bogey+ by 10+"], ["mid", "Play it straight", "within 10 either way"], ["hold", "Hold back", "bogey+ beats birdie+ by 10+"]];
+  const av = (s) => (s?.n ? s.sum / s.n : null);
+  const rows = groups.map(([g, name, what]) => { const xs = C.holes.filter((x) => x.grp === g).sort((a, b) => b.f - a.f); if (!xs.length) return "";
+    return `<div class="gh" style="color:${GCOL[g]}">${name} <span>${xs.length} ${xs.length === 1 ? "hole" : "holes"} · ${what}</span></div>${xs.map((x) => {
+      const chips = x.facts.filter((f) => (f.chip || f.k === "go") && f.t !== x.call.t && !(x.blow && f === x.facts[0])).map((f) => `<span class="chip">${f.k === "go" ? `${esc(f.t)} <b class="pos">${esc(f.vt)}</b>` : `${esc(f.chip[0])} <b>${esc(f.chip[1])}</b>`}</span>`);
+      const me = o.who ? av(x.me) : null;
+      return `<div class="hr${x.blow ? " blow" : ""}" style="border-left-color:${GCOL[g]}"><div class="hn"><b>${x.h}</b><small>Par ${x.par}${x.yds ? ` · ${x.yds}` : ""}</small></div>
+        <div class="hm">${mixBar(x.e, x.b, x.g, x.d2)}<small>Field ${sgn(x.avg)}${o.who ? ` · ${esc(o.who)} ${me == null ? "—" : sgn(me)}` : ""}</small></div>
+        <div class="hc2"><b>${esc(x.call.t)}</b>${x.call.vt ? `<span> · ${esc(x.call.vt)}</span>` : ""}<div class="chips">${chips.join("")}</div></div>
+        <strong style="color:${GCOL[g]}">${x.f >= 0 ? "+" : "−"}${Math.round(Math.abs(x.f) * 100)}</strong></div>`; }).join("")}`; }).join("");
+  return `<div class="holes2"><h2 class="h">HOLE BY HOLE <small>${esc(o.course)}</small></h2><h2 class="t2">${esc(C.title)}</h2>
+    <div class="hkey">${mixKey}<span class="n2">Number: birdie+ % minus bogey+ %, the field’s · to par a play: the field${o.who ? ` and ${esc(o.who)}` : ""}</span></div>${rows}</div>`;
+}
+
+/** the approach chart: optimal (bars) against as played (a line on each), shares by range */
+export function stratChartSvg(e, a) {
+  const R = ["30–50", "50–100", "100–120", "120–140", "140–160", "160–180", "180–200", "200–220", ">220"];
+  const W = 640, Hh = 280, bw = W / R.length, mx = Math.max(0.1, ...e, ...(a || [])) * 1.15, y = (v) => Hh - 24 - (v / mx) * (Hh - 40);
+  const step = mx > 0.4 ? 0.2 : mx > 0.2 ? 0.1 : 0.05, ticks = []; for (let t = 0; t <= mx; t += step) ticks.push(t);
+  return `<svg viewBox="0 0 ${W} ${Hh}" class="sch">${ticks.map((t) => `<line x1="0" x2="${W}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="#e3e6ea" stroke-dasharray="3 3"/><text x="0" y="${(y(t) - 3).toFixed(1)}" font-size="10" fill="#6b7480">${Math.round(t * 100)}%</text>`).join("")}
+    ${R.map((l, i) => { const x = i * bw + 12, w = bw - 24; return `<rect x="${x.toFixed(1)}" y="${y(e[i]).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, y(0) - y(e[i])).toFixed(1)}" rx="3" fill="#d4b483"/>${a ? `<line x1="${(x - 4).toFixed(1)}" x2="${(x + w + 4).toFixed(1)}" y1="${y(a[i]).toFixed(1)}" y2="${y(a[i]).toFixed(1)}" stroke="#1f6feb" stroke-width="3" stroke-linecap="round"/>` : ""}<text x="${(x + w / 2).toFixed(1)}" y="${Hh - 6}" font-size="10.5" fill="#4a535e" text-anchor="middle">${l}</text>`; }).join("")}</svg>`;
+}
+/** (update 1200) the holes that differed most from the optimal: where they came in from */
+const hgHtml = (list, who) => (list?.length ? `<div class="hg"><div class="k2">HOLES THAT DIFFERED MOST <small>${esc(who)} average distance in (approach shots, 30+ yds) against the optimal for the pins played</small></div>
+  ${list.map((g) => `<div class="hgr"><b>${g.h}<small>${g.par ? `Par ${g.par}` : ""}</small></b><span>In from <b>${Math.round(g.dA)} yds</b>, optimal <b>${Math.round(g.dE)}</b><small>Most often ${esc(g.top.replace(" yds", "").replace("-", "–"))} yds, optimal ${esc(g.topE.replace(" yds", "").replace("-", "–"))} · ${pct(g.match)} match · ${g.n} rounds</small></span><strong>${Math.abs(Math.round(g.d))} yds<small>${Math.abs(g.d) < 5 ? "same length" : g.d > 0 ? "longer in" : "shorter in"}</small></strong></div>`).join("")}</div>` : "");
+/** the approach strategy page: the strategy score (a player's ring, rank and gaps), the chart, the best scores here */
+export function strat2(o) {
+  const S = o.S, X = o.mineX, colR = (r, N) => { const p = N > 1 ? 1 - (r - 1) / (N - 1) : 1; return p >= 0.75 ? "#1e8a4c" : p >= 0.5 ? "#7a9a1f" : p >= 0.25 ? "#c27c00" : "#c8372d"; };
+  const key = (le, la) => `<div class="skey"><span><i class="op"></i>${esc(le)}</span>${la ? `<span><i class="ap"></i>${esc(la)}</span>` : ""}<span class="n2">Share of approach shots from each distance (yds)</span></div>`;
+  let top = "";
+  if (!S) top = `<p class="n2">${esc(o.why)}</p>${o.e ? stratChartSvg(o.e, null) + key("Optimal (Cal’s Aim, every pin)", null) : ""}`;
+  else if (X) { const N = S.list.length, c = colR(X.rank, N), C2 = 2 * Math.PI * 40;
+    top = `<div class="sscore"><div class="ring"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="40" fill="none" stroke="#eceef1" stroke-width="9"/><circle cx="48" cy="48" r="40" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${((C2 * X.score) / 100).toFixed(1)} ${C2.toFixed(1)}" transform="rotate(-90 48 48)"/></svg><b style="color:${c}">${X.score}</b><small>of 100</small></div>
+      <div class="srk"><b>#${X.rank} of ${N} players</b><span>How close ${esc(o.last)}’s approach distances here are to the optimal for the pins they played (100: the same) · ${X.n} shots</span>
+      ${o.gaps.length ? `<div class="gaps"><div class="k2">BIGGEST GAPS</div>${o.gaps.map((g) => `<div class="gap"><span>${g.d > 0 ? "Too many" : "Too few"} from <b>${esc(g.b.replace("-", "–"))}</b></span><b>${pct(g.a)} <small>vs ${pct(g.e)}</small></b></div>`).join("")}</div>` : ""}</div></div>
+      ${stratChartSvg(X.e, X.a)}${key("Optimal for their pins", `${o.last} here`)}${hgHtml(o.hg, `${o.last}’s`)}`; }
+  else top = `<p class="n2">How close each player’s approach distances here are to the optimal for the pins they played (100: the same) · the field averages ${S.field?.avg ?? "—"}${o.who ? ` · ${esc(o.who)} has fewer than 20 approach shots here` : ""}</p>${S.field ? stratChartSvg(S.field.e, S.field.a) + key("Optimal for the pins played", "Field here") + hgHtml(o.hg, "The field’s") : ""}`;
+  let list = "";
+  if (S?.list.length) { const N = S.list.length, row = (x) => `<div class="lr${X && x.key === X.key ? " me" : ""}"><span>${x.rank}</span><span>${esc(x.nm)}</span><small>${x.n} shots</small><b style="color:${colR(x.rank, N)}">${x.score}</b></div>`;
+    const t = S.list.slice(0, 10).map(row), h = Math.ceil(t.length / 2);
+    list = `<div class="blk2"><div class="k2">BEST STRATEGY SCORES HERE <small>${N} players with 20+ approach shots</small></div><div class="lst"><div>${t.slice(0, h).join("")}</div><div>${t.slice(h).join("")}</div></div>${X && X.rank > 10 ? `<div class="dots">• • •</div><div class="lst"><div>${row(X)}</div></div>` : ""}</div>`; }
+  return `<div class="strat2"><h2 class="h">APPROACH STRATEGY <small>${esc(o.course)}</small></h2><div class="blk2"><div class="k2">STRATEGY SCORE</div>${top}</div>${list}
+    <p class="n2 foot2">Each pin’s optimal: the approach distance from the middle of Cal’s Aim circle to that pin (a par 3 from the tee; a par 5 goes for the green from the Aim when the field went for it from that far, else lays up where the field laid up). The score is the share of approach shots (30+ yds) that match it, range by range.</p></div>`;
+}
+
+/** where shots 2, 3 and 4 were played from on a hole (the field's, or a player's own): { n, 2: { bucket: count }, ... } */
+export function shotsHtml(src, par, who, rowsOrder) {
+  if (!src?.n) return `<div class="sec exp"><h3>WHERE THE SHOTS WERE PLAYED FROM</h3><p class="muted small">Shows once this course’s maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps).</p></div>`;
+  const cols = []; for (let k = 2; k <= Math.min(4, par); k++) cols.push(k);
+  const ORD = { 2: "2nd", 3: "3rd", 4: "4th" }, v = (k, b) => (src[k]?.[b] || 0) / src.n;
+  const rows = rowsOrder.filter((b) => cols.some((k) => v(k, b) >= 0.005));
+  return `<div class="sec exp"><h3>WHERE THE SHOTS WERE PLAYED FROM <small>${esc(who)} · ${src.n.toLocaleString()} rounds, the hole</small></h3>
+    <table class="ex"><thead><tr><th>From</th>${cols.map((k) => `<th class="c">${ORD[k]} shot</th>`).join("")}</tr></thead><tbody>
+    ${rows.map((b) => `<tr${b === "Holed" ? ' class="hl"' : ""}><td>${b === "Holed" ? "Holed already" : esc(b.replace("-", "–"))}</td>${cols.map((k) => { const x = v(k, b); return x < 0.005 ? `<td class="c z">·</td>` : `<td class="c"><div class="pb"><i style="width:${Math.min(100, x * 100).toFixed(1)}%;background:#d4b483"></i><b>${x < 0.01 ? "<1%" : pct(x)}</b></div></td>`; }).join("")}</tr>`).join("")}
+    </tbody></table></div>`;
+}
+export const CSS2 = `
+.k2{font-size:10px;letter-spacing:.14em;color:#a07c3b;font-weight:800;margin:0 0 6px}.k2 small{letter-spacing:0;font-weight:400;margin-left:6px}
+.t2{font-size:17px;margin:0 0 8px;letter-spacing:0;text-transform:none}.n2{font-size:9.5px;color:#6b7480;margin:5px 0 0}
+.blk2{border-top:3px solid #c9a25c;background:#fafafa;padding:10px 12px 11px}.blk2.grow{flex:1;min-height:0}
+.cv2{gap:12px}.cv2 .scores .sc{background:#fff}
+.mb{display:flex;height:10px;border-radius:2px;overflow:hidden;background:#eceef1}.mb i{display:block;height:100%}
+.mkey{display:flex;gap:12px;font-size:9px;color:#4a535e;margin-top:6px}.mkey i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.par3{display:grid;gap:10px}.pt{background:#fff;border:1px solid #e3e6ea;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}.pt span{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#6b7480}.pt b{font-size:24px;line-height:1.05}.pt small{font-size:9px}
+.holes2{display:flex;flex-direction:column;flex:1;min-height:0}.holes2 h2.h{margin:0 0 2px}.hkey{display:flex;align-items:center;gap:14px;margin:0 0 4px}.hkey .mkey{margin:0}.hkey .n2{margin:0}
+.gh{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin:7px 0 3px;border-bottom:1.5px solid currentColor;padding-bottom:2px}.gh span{font-weight:400;letter-spacing:0;text-transform:none;color:#6b7480;font-size:9.5px;margin-left:6px}
+.hr{display:grid;grid-template-columns:62px 150px 1fr 38px;gap:10px;align-items:center;padding:4px 6px;border-left:3px solid;border-bottom:1px solid #eef0f2;break-inside:avoid}.hr.blow{background:#fff4f3}
+.hn b{font-size:17px;display:block;line-height:1}.hn small{font-size:8.5px}.hm small{display:block;font-size:8.5px;margin-top:2px;color:#4a535e}
+.hc2{font-size:10.5px;line-height:1.25}.hc2 span{color:#4a535e}.chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}.chip{font-size:8.5px;border:1px solid #e3e6ea;border-radius:9px;padding:0 6px;background:#fff;color:#4a535e}.chip.warn{border-color:#e8685a;color:#c8372d;background:#fff1ef}
+.hr strong{font-size:15px;text-align:right}
+.strat2{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}.strat2 h2.h{margin:0}.foot2{margin-top:auto}
+.sscore{display:grid;grid-template-columns:1.3in 1fr;gap:18px;align-items:center;margin-bottom:8px}.ring{position:relative;width:1.3in;height:1.3in}.ring svg{width:100%;height:100%}.ring b{position:absolute;left:0;right:0;top:32%;text-align:center;font-size:30px;line-height:1}.ring small{position:absolute;left:0;right:0;top:60%;text-align:center}
+.srk>b{font-size:16px;display:block}.srk>span{font-size:10px;color:#4a535e}.gaps{margin-top:8px}.gap{display:flex;justify-content:space-between;font-size:10.5px;padding:2px 0;border-bottom:1px solid #eef0f2}
+.sch{width:100%;height:auto;display:block}.skey{display:flex;gap:14px;align-items:center;font-size:9.5px;color:#4a535e}.skey i{display:inline-block;width:16px;margin-right:5px;vertical-align:2px}.skey i.op{height:9px;background:#d4b483;border-radius:2px;vertical-align:-1px}.skey i.ap{border-top:3px solid #1f6feb}.skey .n2{margin:0 0 0 auto}
+.lst{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}.lr{display:grid;grid-template-columns:22px 1fr auto 30px;gap:6px;font-size:10.5px;padding:2px 0;border-bottom:1px solid #eef0f2;align-items:center}.lr b{text-align:right}.lr.me{background:#fff8e6;font-weight:700}.dots{grid-column:1/-1;text-align:center;color:#9aa1a9;font-size:9px}
+table.ex td.z{color:#c0c5cb}
+.hg{margin-top:10px}.hgr{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid #eef0f2;font-size:10.5px}.hgr>b{font-size:17px;line-height:1}.hgr>b small,.hgr span small,.hgr strong small{display:block;font-size:8.5px;font-weight:400;color:#6b7480}.hgr strong{text-align:right;font-size:13px;color:#8a6a2f}
+.call2{font-size:11.5px;margin:0 0 4px}.call2 span{color:#4a535e;font-weight:400}`;

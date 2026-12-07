@@ -142,6 +142,11 @@ export const skillsOf = (...objs) => { const ks = new Set(); for (const o of obj
 const ydB = (d) => (d < 30 ? "<30 yds" : d < 50 ? "30-50 yds" : d < 100 ? "50-100 yds" : d < 120 ? "100-120 yds" : d < 140 ? "120-140 yds" : d < 160 ? "140-160 yds" : d < 180 ? "160-180 yds" : d < 200 ? "180-200 yds" : d < 220 ? "200-220 yds" : ">220 yds");
 const ftB = (d) => (d < 5 ? "<5 ft" : d < 10 ? "5-10 ft" : d < 15 ? "10-15 ft" : d < 20 ? "15-20 ft" : d < 25 ? "20-25 ft" : ">25 ft");
 /** a shot's distance bucket ([stroke, x, y, lie, dist, toHoleOut]): for strokes gained (sg) or the attempt distribution */
+/** (update 1200) the approach ranges of the strategy score (30+ yds), in order */
+export const APP_R = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"];
+/** (update 1200) where a shot was played from, for the hole's shot table: yards off the green, feet on it ("<3 ft" too) */
+export const FROM_ROWS = [">220 yds", "200-220 yds", "180-200 yds", "160-180 yds", "140-160 yds", "120-140 yds", "100-120 yds", "50-100 yds", "30-50 yds", "<30 yds", ">25 ft", "20-25 ft", "15-20 ft", "10-15 ft", "5-10 ft", "3-5 ft", "<3 ft", "Holed"];
+export function fromB(q) { const d = dOf(q); if (d == null) return null; if (q[3] === 4) return d < 3 ? "<3 ft" : d < 5 ? "3-5 ft" : ftB(d); return ydB(d); }
 export function bucketOf(q, par, sg) {
   const L = q[3], d = dOf(q); // (update 537: true_distance when the file has it)
   if (sg && q[6]) return String(q[6]); // (update 512) strokes gained by the file's skill column, when it has one
@@ -374,6 +379,7 @@ export function courseInsights(C) {
     const hb = holeBoards(shots, pins, H?.par || 4); hbMemo.set(h, hb); return hb;
   };
   const holes = {}, attempts = {}, sgF = {}, sgT = {}, rF = new Set(), rT = new Set();
+  const appR = {}, pinOf = {}; /* (update 1200) */
   const catF = {}, catT = {}, catP = new Map(); // (update 1078) strokes gained by part of the game: the field, the top 10, each player
   // (update 862) Course Fit from the shots: attempts in the strokes-gained ranges (the field's, the Top 10's) so the Top 10's
   // edge can be split into more of a shot against better at it; each player's misses (off the tee: left / fairway / right;
@@ -407,6 +413,14 @@ export function courseInsights(C) {
       a2[0]++; if (made) a2[1]++;
     }
     if (t.s == null) continue;
+    /* (update 1200) where shots 2, 3 and 4 were played from on this hole (every finished round; "Holed" when it was already in) */
+    { const fr = X.from || (X.from = { n: 0 }); fr.n++;
+      for (let k = 2; k <= Math.min(4, par); k++) { const q = at(k), b = q ? fromB(q) : "Holed"; if (!b) continue; const o = fr[k] || (fr[k] = {}); o[b] = (o[b] || 0) + 1; }
+      /* (update 1200) each player's approach shots (30+ yds), each round's hole a pair of characters (the range, "." none), for the strategy score */
+      const ap = qs.map((q) => APP_R.indexOf(bucketOf(q, par, false))).filter((i) => i >= 0), hn = Number(t.h);
+      if (hn >= 1 && hn <= 30) { const P = appR[key] || (appR[key] = { nm: C.players.get(key)?.name || "", r: {} }), rk2 = `${t.y}|${t.r}`; let str = P.r[rk2] || ".".repeat(60);
+        const c2 = (ap.length ? String(ap[0]) : ".") + (ap.length > 1 ? String(ap[1]) : "."); str = str.slice(0, (hn - 1) * 2) + c2 + str.slice(hn * 2); P.r[rk2] = str;
+        pinOf[`${t.y}|${t.r}|${hn}`] = t.p; } }
     // (update 588) every finished round to its pin, for the strategy insights: its shots, its approach (the last shot from
     // more than 30 yds before the green or within 30 yds) and that approach's miss, if any
     { let apIdx = null; for (let i = 0; i + 1 < qs.length; i++) if (qs[i][4] != null && qs[i][4] > 30 && qs[i][3] !== 4 && (qs[i + 1][3] === 4 || (qs[i + 1][4] != null && qs[i + 1][4] <= 30))) { apIdx = i; break; }
@@ -468,7 +482,7 @@ export function courseInsights(C) {
     // (update 1034) strokes to hole out from each range on this hole, as played (that shot included); a range with few shots
     // here pulled toward the whole course's (10 shots' worth). Flat { range: mean } and { range: shots } (no nested arrays)
     const toH = {}, toHN = {}; for (const [b, [sm, n]] of Object.entries(X.to || {})) { const c = toAll[b]; toH[b] = Math.round(((sm + (c ? (10 * c[0]) / c[1] : 0)) / (n + (c ? 10 : 0))) * 1000) / 1000; toHN[b] = n; }
-    out[h] = { toOut: toH, toOutN: toHN, strategy, _strat: stratLater, pinAuto, par: X.par, field: fx(X.field), top: fx(X.top), dbl: X.dbl, app: f2(X.app), fwy: f2(X.fwy), gir: f2(X.gir), go: f2(X.go), drive: f2(X.drive), drivePins: Object.fromEntries(Object.entries(X.drivep).map(([pp, o]) => [pp, f2(o)])), ud: X.ud, udPins: X.udp, pinStats, udBoards: (() => { const HB = hbOf(Number(h)) || hbOf(h), o = {}; if (HB) for (const pp of Object.keys(X.udp)) { const B = HB.boardOf(pp); if (B) o[pp] = { gx: r1(B.gx), gy: r1(B.gy), ux: r4(B.ux), uy: r4(B.uy), a0: r1(B.a0), a1: r1(B.a1), l0: r1(B.l0), l1: r1(B.l1), rx: r1(B.ref[0]), ry: r1(B.ref[1]), ...(HB.marks ? { mk: HB.marks.map((m) => [r1(m[0]), r1(m[1])]) } : {}) }; } return o; })(), widths };
+    out[h] = { from: X.from || null /* (update 1200) */, toOut: toH, toOutN: toHN, strategy, _strat: stratLater, pinAuto, par: X.par, field: fx(X.field), top: fx(X.top), dbl: X.dbl, app: f2(X.app), fwy: f2(X.fwy), gir: f2(X.gir), go: f2(X.go), drive: f2(X.drive), drivePins: Object.fromEntries(Object.entries(X.drivep).map(([pp, o]) => [pp, f2(o)])), ud: X.ud, udPins: X.udp, pinStats, udBoards: (() => { const HB = hbOf(Number(h)) || hbOf(h), o = {}; if (HB) for (const pp of Object.keys(X.udp)) { const B = HB.boardOf(pp); if (B) o[pp] = { gx: r1(B.gx), gy: r1(B.gy), ux: r4(B.ux), uy: r4(B.uy), a0: r1(B.a0), a1: r1(B.a1), l0: r1(B.l0), l1: r1(B.l1), rx: r1(B.ref[0]), ry: r1(B.ref[1]), ...(HB.marks ? { mk: HB.marks.map((m) => [r1(m[0]), r1(m[1])]) } : {}) }; } return o; })(), widths };
   }
   const r4o = (o) => Object.fromEntries(Object.entries(o).map(([kk, v]) => [kk, r4(v)]));
   // (update 862) Course Fit's summary (kept on the course's own record too: small, read for every course at once)
@@ -476,7 +490,8 @@ export function courseInsights(C) {
   // read at once (a player's driving and approach numbers come from all of them)
   let sim = null; try { sim = simTables(all.map(([k, t, qs]) => [k, t, qs]), parOf, (h) => ppy.get(h) ?? ppy.get(Number(h)) ?? null, goOf); } catch (err) { console.warn("Hole simulation tables", err); }
   const fit = { v: 1, ...(sim ? { sim } : {}), rF: rF.size, rT: rT.size, sgF: r4o(sgF), sgT: r4o(sgT), cF, cT, holes: Object.fromEntries(Object.entries(out).map(([h, X]) => [h, { par: X.par, f: [X.field.n, X.field.sum], t: [X.top.n, X.top.sum], dbl: X.dbl, drive: X.drive, app: X.app }])), miss: missP };
-  return { events, holes: out, attempts, sg: { field: r4o(sgF), top: r4o(sgT), fieldRounds: rF.size, topRounds: rT.size, E, cat: { v: 1, field: r4o(catF), top: r4o(catT), p: Object.fromEntries([...catP].map(([k, P]) => [k, [P.r.size, r4(P.OTT), r4(P.APP), r4(P.ARG), r4(P.PUTT)]])) } }, top: [...top], fit };
+  for (const P of Object.values(appR)) for (const k of Object.keys(P.r)) P.r[k] = P.r[k].replace(/\.+$/, ""); /* (update 1200: trailing empties cut) */
+  return { appR, pinOf, events, holes: out, attempts, sg: { field: r4o(sgF), top: r4o(sgT), fieldRounds: rF.size, topRounds: rT.size, E, cat: { v: 1, field: r4o(catF), top: r4o(catT), p: Object.fromEntries([...catP].map(([k, P]) => [k, [P.r.size, r4(P.OTT), r4(P.APP), r4(P.ARG), r4(P.PUTT)]])) } }, top: [...top], fit };
 }
 
 /** Reads shot rows (a slice at a time) and keeps only what the maps need. */

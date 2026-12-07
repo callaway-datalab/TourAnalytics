@@ -12,6 +12,7 @@ import { playerTrails, trailSG, bucketOf, ATT_B, skillsOf } from "../courseShots
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
 import { stratHtml } from "../courseReportPages.js";
 import { aggPlanHTML } from "../aggPlan.js"; // (update 1134)
+import { scoresCard, parCard, holesCard, stratCard, openHoleCard } from "./ciCards.js"; // (update 1200: the new page)
 // (update 951) a phone: the field's lie / distance detail (about 30 MB unpacked) isn't loaded here on top of the course maps; it ran
 // the phone out of memory and iPhone reloaded the page. Only the winners' distances column, which needs it, is left out.
 const PHONE_951 = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
@@ -66,10 +67,7 @@ export async function drawInsights(ctx, course) {
     mount(sub, me && !mine ? `No shots for ${me.label} at this course: showing the field.` : `${me && mine ? me.label : "The field"} against the Top 10 finishers${I.events.length ? ` \u00b7 ${I.events.map((e) => e.y).join(", ")}` : ""}`);
     const S = subject(I, mine, me && mine ? me.key : null);
     const H = holeFacts(I, holeNums, yardsOf, S);
-    const holesSec = el("section", { class: "panel ci2-sec" });
-    const openHole = (h) => { st.hole = h; drawHoles(); holesSec.scrollIntoView({ behavior: "smooth", block: "start" }); };
-    const drawHoles = () => mount(holesSec, safe("The holes", () => holesBlock(H, S, name, (h) => { st.hole = st.hole === h ? null : h; drawHoles(); }, (h) => ctx.go({ name: "prepHeat", course: { ...course, startHole: h } }), (h) => holeShots(I, all, meta, S, me && mine ? { key: me.key, label: me.label } : null, h))));
-    drawHoles();
+    const openHole = (h) => openHoleCard(h); /* (update 1200) the hole list on the new page */
     const toMap = (h, pin = null) => ctx.go({ name: "prepHeat", course: { ...course, startHole: h, ...(pin ? { startPin: pin, calCircles: true } : {}) } }); // (update 592: a pin's read: that pin, Cal's circles on)
     // (update 862) how the course is won (better shots or more of them; a few holes or everywhere) and, with a player picked,
     // how their misses from every course on record suit it
@@ -85,7 +83,13 @@ export async function drawInsights(ctx, course) {
       // (update 849) Course History is on this page now: the player's own rounds here (their finishes, each part of the game, against the field here)
       let vt = []; try { vt = vsTop(H, S, name, first, openHole); } catch (err) { vt = [safe("Against the Top 10", () => { throw err; })]; }
       const histSec = me && pd ? el("section", { class: "panel ci2-hist ci2-one" }, /* (update 1025: one section: their edge, past results, then the strokes gained) */ [el("h2", { class: "ci2-h" }, `${me.label.toUpperCase()} AT ${course.name.toUpperCase()}`), safe("Course history", () => historyBody(course, me, pd, undefined, null, undefined, fitSec)), ...vt]) : null; /* (update 1028: their SG vs the Top 10 at the end of this section) */ /* (update 1024: their Edge Here inside this section) */
-      mount(body, [note, safe("Scores", () => scores(I)), safe("Approach distribution", () => appDist(I, meta, data, all, S, me && mine ? me.label : null, me?.key || null, me?.label || null)), holesSec, /* (update 1025: the expected shots are inside Hole by Hole now, one hole at a time) */ histSec ? null : fitSec, safe("The plan", () => plan(H, openHole)), safe("Course strategy", () => stratSec(I, H, S, me && mine ? me : null, me && !mine ? me : null, course, meta)), histSec, /* (update 1020: Cal's Way removed from this page) */ ...(histSec ? [] : vt)].filter(Boolean));
+      /* (update 1200) the new page: scores to beat, where the scoring is, hole by hole, the strategy score, then the player here
+         (or, with no player, how it's won and the field against the Top 10); cards edge to edge, no gaps */
+      const pinName = (h, p) => pinLabel(meta, h, p);
+      mount(body, [note, safe("Scores", () => scoresCard(I)), safe("Where the scoring is", () => parCard(I)),
+        safe("Hole by hole", () => holesCard(I, H, { me: me && mine ? me : null, mine, toMap, pinName })),
+        safe("Strategy score", () => stratCard(I, meta, data, { me: me || null, admin: !!ctx.state?.isAdmin })),
+        histSec, histSec ? null : fitSec, ...(histSec ? [] : vt)].filter(Boolean));
       /* (update 1030) the categories open and close in place (the field file the Avg Winner columns needed isn't loaded any more:
          those columns are gone). Before, the open/close only worked once that file had loaded, so never on a phone. */
       if (histSec) { const ui = { open: new Set() }; const redo = () => mount(histSec, [histSec.firstChild, safe("Course history", () => historyBody(course, me, pd, ui, null, redo, fitSec)), ...vt]); redo(); }
@@ -432,7 +436,7 @@ function vsTop(H, S, name, first, openHole) {
   // (update 1020) the labels' column as wide as the longest label in it, so none wraps
   const part = (title, rows) => { if (!rows.length) return null; const n = Math.max(4, ...rows.map((r) => (r.querySelector(".ci2-vr-k")?.textContent || "").length));
     return el("div", { class: "ci2-vcol", style: `--vk:${n + 1}ch` }, [el("h3", { class: "ci2-sub" }, title), ...rows]); };
-  return [sec("HISTORICAL SG/ROUND VS TOP 10", [el("div", { class: "ci2-pair2" }, [part("Holes", all(holes, (x) => `Hole ${x.h}`, (x) => openHole(x.h))), part("Skills", all(dists, (x) => x.b))])],
-    "Negative values (Red) indicate losing strokes vs average Top 10 finishers; Positive values (Green) indicate gaining strokes vs average Top 10 finishers")];
+  return [sec("AGAINST THE TOP 10 HERE", [el("div", { class: "ci2-pair2" }, [part("Holes", all(holes, (x) => `Hole ${x.h}`, (x) => openHole(x.h))), part("Skills", all(dists, (x) => x.b))])],
+    "Strokes a round against the Top 10 here \u00b7 red: losing, green: gaining")];
 }
 export { holeShots as __holeShots, appDist as __appDist, scores as __scores, targetMix }; // (test pages only; targetMix: the course report, update 1063)
