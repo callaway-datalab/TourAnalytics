@@ -4994,11 +4994,13 @@ html[data-theme] .ra .entry-bar.entry-nav { margin: 10px 0 0 !important; }
 html[data-theme] .ra .ra-pad { height: 0; }
 html[data-theme] .ra .hole-box { padding-bottom: 0 !important; } /* (the room for the old pinned hole bar) */
 
-/* (update 1237) the holes in one row: sideways on a phone (no scroll bar), all of them at once on a computer (the row wider than the column) */
-html[data-theme] .ra .hole-strip { display: flex !important; flex-wrap: nowrap; gap: 6px; overflow-x: auto !important; scrollbar-width: none; }
+/* (update 1240) the holes in two rows again, all on screen with no sideways scroll: the front nine on top, the back nine under it, the card at the right */
+html[data-theme] .ra .hole-strip { display: grid !important; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px 5px; overflow: visible !important; padding: 2px 0 4px; scrollbar-width: none; }
 html[data-theme] .ra .hole-strip::-webkit-scrollbar { display: none; }
-html[data-theme] .ra .hole-strip .hole-chip { flex: none; }
-@media (min-width: 820px) { html[data-theme] .ra .hole-strip { width: 780px; margin-left: calc(50% - 390px) !important; margin-right: 0; justify-content: center; overflow: visible !important; } }
+html[data-theme] .ra .hole-strip .hole-chip { width: 100% !important; max-width: 36px; height: auto; aspect-ratio: 1; min-height: 0 !important; justify-self: center; flex: none; }
+html[data-theme] .ra .hole-strip .hole-chip:nth-child(-n+9) { grid-row: 1; }
+html[data-theme] .ra .hole-strip .hole-chip:nth-child(n+10):not(.sum) { grid-row: 2; }
+html[data-theme] .ra .hole-strip .hole-chip.sum { grid-column: 10; grid-row: 1 / span 2; align-self: center; }
 
 /* (update 1238) tighter: under the hole buttons, under "Shot 2", under the From line, under the distance left */
 html[data-theme] .ra .hole-strip { padding-bottom: 4px !important; margin-bottom: 0 !important; }
