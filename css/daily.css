@@ -4551,3 +4551,12 @@ html[data-theme] .pm-menu.bc-yrmenu { min-width: 0; width: max-content; padding:
 html[data-theme] .pm-menu.bc-yrmenu .pm-opt { min-height: 38px; padding: 0 14px; font-size: 14px; }
 html[data-theme] .ci7-parh .ci7-ix { white-space: nowrap; font-size: 15px; }
 html[data-theme] .ci7-parh .ci7-row { grid-template-columns: 54px minmax(0, 1fr) auto 12px; }
+/* (update 1202) Rankings: category leaders fit the screen (two a row); the Filters pill names nothing else; the year row fills the sheet; 0 on the histogram */
+html[data-theme] .rk-lc-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; scroll-snap-type: none; }
+html[data-theme] .rk-lc { min-width: 0; text-align: left; }
+html[data-theme] .rk-on .filters-panel-btn .fp-sum { display: none; }
+html[data-theme] .fp-body .sg-years { display: flex !important; flex-wrap: nowrap !important; width: 100% !important; max-width: none !important; margin-left: 0 !important; margin-right: 0 !important; }
+html[data-theme] .fp-body .sg-years a, html[data-theme] .fp-body .sg-years a:hover { flex: 1 1 0 !important; min-width: 0; text-align: center; padding-left: 0.2rem !important; padding-right: 0.2rem !important; }
+html[data-theme] .rk-hist-z { font: 700 10px var(--font-body); fill: var(--pm-mute); }
+html[data-theme] .rk-field .rk-lr-k { display: none; }
+html[data-theme] .rk-field .rk-lr { grid-template-columns: minmax(0, 1fr) auto; }

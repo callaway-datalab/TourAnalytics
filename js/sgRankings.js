@@ -13,7 +13,7 @@ const T2G = ["OTT", "APP", "ARG"];
 const CAT_SHORT = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };
 // The groups (pills) and their stats (tabs). "sg:" ids are strokes gained with the categories picked.
 const GROUPS = [
-  ["sg", "Strokes gained", [["sg:", "SG: Total"], ["sg:OTT", "Off the tee"], ["sg:APP", "Approach"], ["sg:ARG", "Around the green"], ["sg:PUTT", "Putting"], ["sg:T2G", "Tee to green"]]],
+  ["sg", "Strokes gained", [["sg:", "Total"], ["sg:OTT", "Off the tee"], ["sg:APP", "Approach"], ["sg:ARG", "Around the green"], ["sg:PUTT", "Putting"], ["sg:T2G", "Tee to green"]]],
   ["scoring", "Scoring", [["scoring", "Scoring avg"], ["birdiesRd", "Birdies / round"], ["bogey", "Bogey avoidance"], ["par3", "Par 3s"], ["par4", "Par 4s"], ["par5", "Par 5s"], ["eagles", "Eagles / round"], ["bogeysRd", "Bogeys / round"], ["dblBogeysRd", "Doubles / round"], ["birdie", "Birdie %"], ["parOrBetter", "Par or better %"], ["parsRd", "Pars / round"]]],
   ["driving", "Driving", [["drive", "Distance"], ["fwy", "Fairways %"], ["ballSpeed", "Ball speed"], ["clubSpeed", "Club speed"]]],
   ["approach", "Approach", [["gir", "GIR %"], ["prox", "Proximity"], ["hitGreen", "Hit green %"], ["pinHigh", "Pin-high %"], ["onLine", "On-line %"]]],
@@ -93,12 +93,12 @@ export function rankingsPage(S, slicedField) {
     b.addEventListener("click", () => { if (i !== id) pick(S, i); });
     return b;
   }));
-  const allBtn = el("button", { type: "button", class: "rk-allstats" }, "Pick a stat ▾");
+  const statNm = (() => { for (const [g, , xs] of groups) { const f = xs.find(([i]) => i === id); if (f) return g === "sg" ? `SG: ${f[1]}` : f[1]; } return titleOf(S, id).replace(/ per round$/, ""); })();
+  const allBtn = el("button", { type: "button", class: "rk-allstats", "aria-label": `Stat: ${statNm}. Pick a stat` }, `${statNm} ▾`); /* (update 1202: the stat picked; no rows of stat pills) */ void grpRow; void tabRow;
   allBtn.addEventListener("click", () => statSheet(S, groups, id));
   const minBox = S.minRoundsBox(slicedField.filter((p) => p.rounds.length)); minBox.classList.add("rk-min");
   const head = el("section", { class: "pm-block rk-head rk-full" }, [
     el("div", { class: "rk-top" }, [el("div", {}, [kick(`Rankings · ${yrTxt}`), el("h2", { class: "rk-title" }, titleOf(S, id))]), allBtn]),
-    grpRow, tabs.length > 1 ? tabRow : null,
     n >= 3 ? histogram() : el("p", { class: "rk-note" }, "Not enough players ranked in this selection."),
     el("div", { class: "rk-minrow" }, [minBox]),
   ]);
@@ -117,6 +117,9 @@ export function rankingsPage(S, slicedField) {
       const r = sv("rect", { x: (i * bw + 1).toFixed(1), y: (base - h).toFixed(1), width: (bw - 2).toFixed(1), height: h.toFixed(1), rx: 2, fill: dirKnown ? pctColor(b.ps / b.c) : "var(--bx-band)", opacity: mine && i !== meB ? 0.55 : 1 });
       const t = sv("title", {}); t.textContent = `${b.c} ${b.c === 1 ? "player" : "players"}`; r.append(t); svg.append(r); });
     svg.append(sv("line", { x1: 0, x2: W, y1: base + 0.5, y2: base + 0.5, stroke: "var(--bx-rule2)", "stroke-width": 1 }));
+    if (lo < 0 && hi > 0) { /* (update 1202) where 0 is */ const z = (-lo / span) * W;
+      svg.append(sv("line", { x1: z.toFixed(1), x2: z.toFixed(1), y1: 16, y2: base + 5, stroke: "var(--pm-mute)", "stroke-width": 1 }));
+      const zt = sv("text", { x: z.toFixed(1), y: base + 14, "text-anchor": "middle", class: "rk-hist-z" }); zt.textContent = "0"; svg.append(zt); }
     if (mine) {
       const x = Math.max(2, Math.min(W - 2, ((sc(mine.v) - lo) / span) * W));
       svg.append(sv("line", { x1: x, x2: x, y1: 14, y2: base, stroke: "var(--ink)", "stroke-width": 1.5, "stroke-dasharray": "3 3" }));
@@ -142,13 +145,13 @@ export function rankingsPage(S, slicedField) {
   for (let i = 0; i < Math.min(n, topN); i++) want.add(i);
   if (mine) for (let i = mine.rank - 2; i <= mine.rank; i++) if (i >= 0 && i < n) want.add(i);
   for (let i = Math.max(0, n - 2); i < n; i++) want.add(i);
+  if (st.rkAll) for (let i = 0; i < n; i++) want.add(i); /* (update 1202) Show all: the same list, filled in */
   const idxs = [...want].sort((a, b) => a - b), rows = [];
   idxs.forEach((i, j) => { if (j && i !== idxs[j - 1] + 1) rows.push(el("div", { class: "rk-sep", "aria-hidden": "true" }, "• • •")); rows.push(rowEl(R[i])); });
-  const showAll = el("button", { type: "button", class: "rk-more", "aria-expanded": st.rkAll ? "true" : "false" }, st.rkAll ? "Hide the full list" : `Show all ${n} players`);
-  showAll.addEventListener("click", () => { st.rkAll = !st.rkAll; S.draw(); });
-  const list = el("section", { class: "pm-block rk-list rk-full" }, [kick("The rankings"), note(`${n} players with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}${uw ? ` \u00b7 ${uw}` : ""}`), ...rows, n > idxs.length ? showAll : null]);
-  const full = st.rkAll ? S.rankingsBlock(slicedField) : null;
-  if (full) full.classList.add("rk-fulltable", "rk-full");
+  const showAll = el("button", { type: "button", class: "rk-more", "aria-expanded": st.rkAll ? "true" : "false" }, st.rkAll ? "Show fewer" : `Show all ${n} players`);
+  showAll.addEventListener("click", () => { const was = st.rkAll; st.rkAll = !st.rkAll; S.draw(); if (was) requestAnimationFrame(() => document.querySelector(".rk-list")?.scrollIntoView({ block: "start" })); });
+  const list = el("section", { class: "pm-block rk-list rk-full" }, [kick("The rankings"), note(`${n} players with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}${uw ? ` \u00b7 ${uw}` : ""}`), ...rows, n > idxs.length || st.rkAll ? showAll : null]);
+  const full = null; /* (update 1202: no second table) */
 
   const blocks = [head, list, full];
   try { blocks.push(...stories()); } catch (err) { console.warn("rankings stories", err); }
@@ -178,7 +181,7 @@ export function rankingsPage(S, slicedField) {
         const last = S.metric(fu.slice(-hn).flat()), before = S.metric(fu.slice(-2 * hn, -hn).flat()); return last == null || before == null ? null : { p, last, before, ch: last - before }; }).filter(Boolean);
       if (form.length >= 4) {
         const up = (x) => (def.higher === false && !sg ? -x.ch : x.ch);
-        const hot = form.filter((x) => up(x) > 0).sort((a, b) => up(b) - up(a)).slice(0, 3), cold = form.filter((x) => up(x) < 0).sort((a, b) => up(a) - up(b)).slice(0, 3);
+        const hot = form.filter((x) => up(x) > 0).sort((a, b) => up(b) - up(a)).slice(0, 5), cold = form.filter((x) => up(x) < 0).sort((a, b) => up(a) - up(b)).slice(0, 5);
         const chTxt = (ch) => (sg ? fmtSG(ch) : `${ch >= 0 ? "+" : "−"}${S.fmtV(Math.abs(ch))}`);
         const rowsOf = (xs) => xs.map((x, i) => lr(i + 1, x.p, `${fv(x.last)} last ${hn} · ${fv(x.before)} before`, chTxt(x.ch), tone(x.ch)));
         out.push(el("section", { class: "pm-block rk-hc" }, [kick("Hot & cold"), note(`Last ${hn} ${unitW} against the ${hn} before${uw ? ` · ${uw}` : ""}`),
@@ -191,7 +194,7 @@ export function rankingsPage(S, slicedField) {
     {
       const steady = P.map((p) => { const t = S.roundVals(series(p)); return t.length >= 8 ? { p, s: S.sdOf(t), avg: S.metric(series(p)) } : null; }).filter((x) => x && x.s != null);
       if (steady.length >= 4) {
-        const most = [...steady].sort((a, b) => a.s - b.s).slice(0, 3), least = [...steady].sort((a, b) => b.s - a.s).slice(0, 3);
+        const most = [...steady].sort((a, b) => a.s - b.s).slice(0, 5), least = [...steady].sort((a, b) => b.s - a.s).slice(0, 5);
         const sw = (s) => `±${sg ? s.toFixed(2) : S.fmtV(s)}`;
         const rowsOf = (xs, cls) => xs.map((x, i) => lr(i + 1, x.p, `${fv(x.avg)}${sg ? " per round" : " average"}`, sw(x.s), cls));
         out.push(el("section", { class: "pm-block rk-steady" }, [kick("Steadiest & streakiest"), note(`Typical swing from ${S.eventMode ? "event to event" : "round to round"} (8+ ${S.eventMode ? "events" : "rounds"})${uw ? ` · ± ${uw}` : ""}`),
@@ -203,10 +206,10 @@ export function rankingsPage(S, slicedField) {
     {
       const all = S.eventsOf(slicedField.filter((p) => p.rounds.length)), wins = new Map(), tops = new Map();
       for (const e of all) { if (e.best) wins.set(e.best.p, { p: e.best.p, n: (wins.get(e.best.p)?.n || 0) + 1 }); for (const x of e.top10) tops.set(x.p, { p: x.p, n: (tops.get(x.p)?.n || 0) + 1 }); }
-      const byN = (m) => [...m.values()].sort((a, b) => b.n - a.n || String(a.p.label).localeCompare(String(b.p.label))).slice(0, 3);
+      const byN = (m) => [...m.values()].sort((a, b) => b.n - a.n || String(a.p.label).localeCompare(String(b.p.label))).slice(0, 5);
       if (all.length >= 2 && wins.size) {
-        const col = (t, xs) => el("div", { class: "rk-col" }, [sub2(t), ...xs.map((x, i) => lr(i + 1, x.p, null, String(x.n)))]);
-        out.push(el("section", { class: "pm-block rk-field" }, [kick("In the field"), note(`Tournaments where they led (or were top 10 in) the field by ${titleOf(S, id).replace(/ per round$/, "")}, among those who played every round · number of tournaments`),
+        const col = (t, xs) => el("div", { class: "rk-col" }, [sub2(t), ...xs.map((x) => lr(null, x.p, null, String(x.n)))]); /* (update 1202: no rank numbers) */
+        out.push(el("section", { class: "pm-block rk-field" }, [kick("Times at the Top"), /* (update 1202: was In the field; no note) */
           el("div", { class: "rk-two" }, [col("Best in field", byN(wins)), col("Top 10 in field", byN(tops))])]));
       }
     }
@@ -220,7 +223,7 @@ export function rankingsPage(S, slicedField) {
         const thenRank = new Map(then.map((x, i) => [x.p.key, { r: i + 1, moved: x.moved }]));
         const mv = R.map((x) => { const t = thenRank.get(x.p.key); return t && t.moved ? { ...x, was: t.r, d: t.r - x.rank } : null; }).filter((x) => x && x.d);
         if (then.length >= 5 && mv.length >= 2) {
-          const ups = [...mv].filter((x) => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 3), downs = [...mv].filter((x) => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 3);
+          const ups = [...mv].filter((x) => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 5), downs = [...mv].filter((x) => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 5);
           const rowsOf = (xs) => xs.map((x) => lr(x.rank, x.p, `was #${x.was}`, `${x.d > 0 ? "▲" : "▼"} ${Math.abs(x.d)}`, x.d > 0 ? "pos" : "neg"));
           out.push(el("section", { class: "pm-block rk-movers" }, [kick("Biggest movers", true), note(`Rank now against 30 days before ${S.dateTxt ? S.dateTxt(last) : last} (the latest round here) · places`),
             ups.length ? sub2("Moving up", "pos") : null, ...rowsOf(ups), downs.length ? sub2("Moving down", "neg") : null, ...rowsOf(downs)]));
@@ -248,7 +251,7 @@ export function rankingsPage(S, slicedField) {
     // Elite rounds: the share of each player's rounds at a #1 level (the full boards behind buttons)
     if (sg && !S.eventMode) {
       let er = []; try { er = formBoard(S, slicedField, true) || []; } catch { er = []; }
-      const top = er.filter((x) => x.rank).slice(0, 3);
+      const top = er.filter((x) => x.rank).slice(0, 5);
       if (top.length) {
         const b1 = el("button", { type: "button", class: "rk-more" }, "Show Elite Round Share"), b2 = el("button", { type: "button", class: "rk-more" }, "Show Elite Stretches");
         b1.addEventListener("click", () => { st.statWanted = "form1"; S.draw(); window.scrollTo(0, 0); }); b2.addEventListener("click", () => { st.statWanted = "stretch"; S.draw(); window.scrollTo(0, 0); });
