@@ -5200,3 +5200,12 @@ html[data-theme] .td.cx .cx-hc.few { color: var(--td-mute); }
   html[data-theme] .td.cx .cx-gax { font-size: 10px; }
   html[data-theme] .td.cx .cx-hcs { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); }
 }
+
+/* (update 1243) the player spotlight's SG card: green when gaining strokes, red when losing */
+html[data-theme] .td.bc .bc-stat.gold.sgpos { background: rgb(48, 209, 88); }
+html[data-theme] .td.bc .bc-stat.gold.sgpos :is(strong, span) { color: #08140c; }
+html[data-theme] .td.bc .bc-stat.gold.sgneg { background: rgb(235, 55, 50); }
+html[data-theme] .td.bc .bc-stat.gold.sgneg :is(strong, span) { color: #fff; }
+html[data-theme="light"] .td.bc .bc-stat.gold.sgpos { background: rgb(20, 150, 60); }
+html[data-theme="light"] .td.bc .bc-stat.gold.sgpos :is(strong, span) { color: #fff; }
+html[data-theme="light"] .td.bc .bc-stat.gold.sgneg { background: rgb(200, 30, 30); }
