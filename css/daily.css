@@ -4880,3 +4880,11 @@ html[data-theme] .sc3 .done-shot { min-height: 40px; padding: 0 22px; font-size:
 .lite-note .lite-x { border: 0; font-size: 18px; padding: 0 6px; }
 .offline-page { margin: 16px 0; line-height: 1.5; }
 .offline-page .btn { display: inline-block; margin-top: 10px; }
+
+/* (update 1228) a round's hole bar (◀ Hole · 1 / 18 · Hole 2 ▶) sits just below the last shot and scrolls with the page,
+   no longer pinned to the bottom of the screen (Start round, on a new round, still is) */
+.entry-bar.entry-nav, html[data-theme] .entry-bar.entry-nav { position: static !important; left: auto; right: auto; bottom: auto !important; z-index: auto !important; margin: 14px 0 8px; padding: 0 !important; background: transparent !important; border-top: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; }
+html[data-theme] main:has(.entry-nav) { padding-bottom: calc(var(--botbar-h, 0px) + 24px) !important; }
+@media (max-width: 640px) {
+  html[data-theme] main:has(.entry-nav) { padding-bottom: calc(var(--botbar-h, 0px) + 24px) !important; }
+}
