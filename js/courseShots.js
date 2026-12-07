@@ -415,7 +415,9 @@ export function courseInsights(C) {
     if (t.s == null) continue;
     /* (update 1200) where shots 2, 3 and 4 were played from on this hole (every finished round; "Holed" when it was already in) */
     { const fr = X.from || (X.from = { n: 0 }); fr.n++;
-      for (let k = 2; k <= Math.min(4, par); k++) { const q = at(k), b = q ? fromB(q) : "Holed"; if (!b) continue; const o = fr[k] || (fr[k] = {}); o[b] = (o[b] || 0) + 1; }
+      /* (update 1221) and for the pin it was played to, as the rest of the report's hole page */
+      const FP = X.fromP || (X.fromP = {}), fp = t.p != null ? FP[t.p] || (FP[t.p] = { n: 0 }) : null; if (fp) fp.n++;
+      for (let k = 2; k <= Math.min(4, par); k++) { const q = at(k), b = q ? fromB(q) : "Holed"; if (!b) continue; const o = fr[k] || (fr[k] = {}); o[b] = (o[b] || 0) + 1; if (fp) { const o2 = fp[k] || (fp[k] = {}); o2[b] = (o2[b] || 0) + 1; } }
       /* (update 1200) each player's approach shots (30+ yds), each round's hole a pair of characters (the range, "." none), for the strategy score */
       const ap = qs.map((q) => APP_R.indexOf(bucketOf(q, par, false))).filter((i) => i >= 0), hn = Number(t.h);
       if (hn >= 1 && hn <= 30) { const P = appR[key] || (appR[key] = { nm: C.players.get(key)?.name || "", r: {} }), rk2 = `${t.y}|${t.r}`; let str = P.r[rk2] || ".".repeat(60);
@@ -473,7 +475,7 @@ export function courseInsights(C) {
     const widths = widthsOf(X.land);
     const fx = (o) => ({ ...o, sum: r4(o.sum) }), f2 = (o) => Object.fromEntries(Object.entries(o).map(([kk, a]) => [kk, [a[0], r4(a[1])]]));
     // (update 508) each pin's own: scoring (field, Top 10), fairway / green / going for it, fairway widths
-    const pinStats = Object.fromEntries(Object.entries(X.ps).map(([pp, P]) => [pp, { field: fx(P.field), top: fx(P.top), fwy: f2(P.fwy), gir: f2(P.gir), go: f2(P.go), widths: widthsOf(P.land) }]));
+    const pinStats = Object.fromEntries(Object.entries(X.ps).map(([pp, P]) => [pp, { field: fx(P.field), top: fx(P.top), fwy: f2(P.fwy), gir: f2(P.gir), go: f2(P.go), widths: widthsOf(P.land), from: X.fromP?.[pp] || null /* (update 1221) */ }]));
     const pinAuto = (() => { try { return (hbOf(Number(h)) || hbOf(h))?.pinNamesAll?.() || {}; } catch { return {}; } })(); // (update 561)
     // (update 588) the strategy insights: each pin, and every pin together ("*")
     // (update 716) worked out later, a hole at a time with the page let breathe in between (uploadShotCourses), not here in one go

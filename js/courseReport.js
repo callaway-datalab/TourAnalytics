@@ -245,10 +245,12 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
 
   // 4. a page for every pin on every hole: its maps (Cal's targets on them), scoring, tee misses, up & down, expected shots
   const { FROM_ROWS, fromB } = await import("./courseShots.js");
-  const shotSrc = (h, par) => { /* (update 1200) where the shots were played from: the player's own with 8+ rounds on the hole, else the field's */
-    const own = (mine || []).filter((t) => Number(t.h) === h && t.s != null);
+  const shotSrc = (h, par, ids = null, PSs = []) => { /* (update 1200) where the shots were played from: the player's own with 8+ rounds on the hole, else the field's; (update 1221) at this pin */
+    const own = (mine || []).filter((t) => Number(t.h) === h && t.s != null && (!ids || ids.includes(String(t.p))));
     if (own.length >= 8) { const fr = { n: own.length }; for (const t of own) { const qs = [...t.shots].sort((p, q) => p[0] - q[0]); for (let k = 2; k <= Math.min(4, par); k++) { const q = qs.find((y) => y[0] === k), b0 = q ? fromB(q) : "Holed"; if (!b0) continue; const c = fr[k] || (fr[k] = {}); c[b0] = (c[b0] || 0) + 1; } } return [fr, first]; }
-    return [I.holes?.[h]?.from || null, "the field"]; };
+    const PF = (PSs || []).map((P0) => P0.from).filter((f) => f?.n);
+    if (PF.length) { const fr = { n: 0 }; for (const f of PF) { fr.n += f.n; for (const [k, o] of Object.entries(f)) { if (k === "n") continue; const c = fr[k] || (fr[k] = {}); for (const [b, v] of Object.entries(o)) c[b] = (c[b] || 0) + v; } } return [fr, "the field", "this pin"]; }
+    return [PSs?.length ? null : I.holes?.[h]?.from || null, "the field", "the hole"]; }; /* (a pin with no shot data yet: none, rather than the whole hole's) */
   const callOf = new Map((C?.holes || []).map((o) => [o.h, o]));
   const mixRow = (label, o, par) => { if (!o?.n) return ""; const ks = ["e", "b", "p", "g"].filter((k) => o[k] > 0); return `<div class="mix"><span>${esc(label)}<small>${o.n} rds</small></span><i>${ks.map((k) => { const p = (100 * o[k]) / o.n; return `<b style="width:${p}%;background:${SCC[k]}">${p >= 14 ? `${Math.round(p)}%` : ""}</b>`; }).join("")}</i><em>${(par + o.sum / o.n).toFixed(2)}</em></div>`; };
   const fromHist = (h) => { const o = { n: 0, sum: 0, e: 0, b: 0, p: 0, g: 0 }; for (const [k, v] of Object.entries(h || {})) { const s2 = Number(k); o.n += v; o.sum += s2 * v; o[s2 <= -2 ? "e" : s2 === -1 ? "b" : s2 === 0 ? "p" : "g"] += v; } return o; };
@@ -290,7 +292,7 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
       if (pv.fwy != null) facts.push(`Fairway miss <b>+${Math.max(0, pv.fwy).toFixed(2)}</b>`);
       if (pv.gir != null) facts.push(`Green miss <b>+${Math.max(0, pv.gir).toFixed(2)}</b>`);
       if (pv.go != null && par >= 5) facts.push(`Go for it vs lay up <b class="${pv.go > 0.005 ? "pos" : pv.go < -0.005 ? "neg" : ""}">${sgn(-pv.go)}</b>`); /* (going less laying up: minus is better) */
-      const cl = callOf.get(x.h), [src, srcWho] = shotSrc(x.h, par);
+      const cl = callOf.get(x.h), [src, srcWho, srcWhere] = shotSrc(x.h, par, ids, PSs);
       const myPin = mine ? fromTrails(mine.filter((t) => Number(t.h) === x.h && ids.includes(String(t.p)))) : null, pl = pinLabel(meta, x.h, pid);
       page(`Hole ${x.h} · ${pl}`, holeHtml({ h: x.h, pin: pl, maps,
         blow: X?.field?.n >= 20 && (X.dbl?.[0] || 0) / X.field.n >= 0.06 ? `${Math.round((100 * X.dbl[0]) / X.field.n)}% double bogey or worse` : null, /* (update 1067) */
@@ -299,7 +301,7 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
         tee: par >= 4 && (okD(D.L) || okD(D.R)) ? `<div class="sec"><h3>OFF THE TEE <small>average score after</small></h3><div class="tee">${[["L", "Left miss", dAvg(D.L)], ["C", "Fairway", dAvg(D.C)], ["R", "Right miss", dAvg(D.R)]].map(([k, l, v]) => `<div class="${worse === k ? "worse" : ""}"><span>${l}</span><b>${v == null ? "—" : v.toFixed(2)}</b></div>`).join("")}</div></div>` : "",
         ud: Object.keys(U).length ? `<div class="sec"><h3>UP &amp; DOWN BY MISS <small>within 30 yds</small></h3><div class="ud">${cell("Long-Left")}${cell("Long")}${cell("Long-Right")}${cell("Left")}<div class="u gr"><i></i></div>${cell("Right")}${cell("Short-Left")}${cell("Short")}${cell("Short-Right")}</div></div>` : "",
         facts: facts.length ? `<div class="sec"><h3>MISS COSTS <small>${PSs.length ? "this pin" : "the hole"} · strokes</small></h3><div class="chips">${facts.map((f) => `<span class="chip">${f}</span>`).join("")}</div></div>` : "", /* (update 1220: no call line; the chips under up & down) */
-        exp: shotsHtml(src, par, srcWho, FROM_ROWS) }), "holep");
+        exp: shotsHtml(src, par, srcWho, FROM_ROWS, srcWhere) }), "holep");
     }
   }
 

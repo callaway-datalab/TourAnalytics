@@ -258,12 +258,12 @@ export function strat2(o) {
 }
 
 /** where shots 2, 3 and 4 were played from on a hole (the field's, or a player's own): { n, 2: { bucket: count }, ... } */
-export function shotsHtml(src, par, who, rowsOrder) {
+export function shotsHtml(src, par, who, rowsOrder, where = "the hole") {
   if (!src?.n) return `<div class="sec exp"><h3>WHERE THE SHOTS WERE PLAYED FROM</h3><p class="muted small">Shows once this course’s maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps).</p></div>`;
   const cols = []; for (let k = 2; k <= Math.min(4, par); k++) cols.push(k);
   const ORD = { 2: "2nd", 3: "3rd", 4: "4th" }, v = (k, b) => (src[k]?.[b] || 0) / src.n;
   const rows = rowsOrder.filter((b) => cols.some((k) => v(k, b) >= 0.005));
-  return `<div class="sec exp"><h3>WHERE THE SHOTS WERE PLAYED FROM <small>${esc(who)} · ${src.n.toLocaleString()} rounds, the hole</small></h3>
+  return `<div class="sec exp"><h3>WHERE THE SHOTS WERE PLAYED FROM <small>${esc(who)} · ${src.n.toLocaleString()} rounds, ${esc(where)}</small></h3>
     <table class="ex"><thead><tr><th>From</th>${cols.map((k) => `<th class="c">${ORD[k]} shot</th>`).join("")}</tr></thead><tbody>
     ${rows.map((b) => `<tr${b === "Holed" ? ' class="hl"' : ""}><td>${b === "Holed" ? "Holed already" : esc(b.replace("-", "–"))}</td>${cols.map((k) => { const x = v(k, b); return x < 0.005 ? `<td class="c z">·</td>` : `<td class="c"><div class="pb"><i style="width:${Math.min(100, x * 100).toFixed(1)}%;background:#d4b483"></i><b>${x < 0.01 ? "<1%" : pct(x)}</b></div></td>`; }).join("")}</tr>`).join("")}
     </tbody></table></div>`;
