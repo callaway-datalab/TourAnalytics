@@ -18,7 +18,7 @@ import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
 import { clientKey } from "../data.js"; // (update 500)
 import { goOf } from "../strategy.js"; // (update 747: going for it or laying up, from a tapped spot)
 
-const st = { hole: 1, pin: {}, view: "field", mode: "score", shot: "1" }; // (kept while the app is open)
+const st = { hole: 1, pin: {}, view: "field", mode: "score", shot: "1", calOn: true /* (update 1199) Cal's targets on by default */ }; // (kept while the app is open)
 
 export async function drawHeat(ctx, course) {
   const meta = course.heat;

@@ -166,7 +166,7 @@ export function stretchBoard(S, slicedField) {
 // (update 333; 334: named Elite Round Share) on the Leaderboards: like Best Stretches, but the rounds don't have to be in a row. The most of a
 // player's rounds that, taken together (their best ones), average at a #1 level for this selection, and that as a share
 // of all their rounds; ranked by the share
-export function formBoard(S, slicedField) {
+export function formBoard(S, slicedField, rowsOnly = false) { /* (update 1199) rowsOnly: just the rows, for the Rankings page */
   const cat = S.st.cats.length === 1 ? S.st.cats[0] : "";
   const what = cat ? `SG: ${CATEGORIES.find(([k]) => k === cat)?.[1] || cat}` : "SG: Total";
   const ranked = S.rankedField(slicedField);
@@ -188,6 +188,7 @@ export function formBoard(S, slicedField) {
   let place = 0, prev = null;
   const out = rows.map((r, i) => { const pc = Math.round(r.pct * 1000) / 10; if (pc !== prev) { place = i + 1; prev = pc; }
     return { p: r.p, rank: r.k ? place : null, bar: r.pct, txt: r.k ? `${pc.toFixed(1)}%` : "—", sub: `${r.k} of ${r.of} rounds at a #1 level` }; });
+  if (rowsOnly) return out;
   return rankBars(S, slicedField, `Elite Round Share · ${what}`, "How much of each player’s golf was at a #1 level: the most of their rounds (their best ones, in any order) whose average would still rank #1 in this selection, as a share of all their rounds. 100%: their whole selection already ranks #1.", out, "No one in this selection.");
 }
 export function tourBlocks(S, slicedField) {

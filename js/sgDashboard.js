@@ -7,6 +7,7 @@ import { productEditsOf } from "./sg.js";
 import { careerBlocks, statBlocksCmp, getState, drillFor, drillLine, practiceOpen, goalStatsFor, isMine, favoriteKeys, el, mount, loadScript, infoTip, CATEGORIES, applyFilters, roundFilter, filterOptions, sliceTotals, sgPerRound, sgBy, trend, statTable, statTableFull, shortDate, missSplit, leavePoints, leaveHistogram, rank, gradeColor, sgColor, fmtSG, defaultMinRounds, statRounds, statAgg, statDef, fmtStat, statsIn, groupObs, gearInfo, gearLabel, gearList, distLead, localDay, LEVELS, PLAN_ADDED, PLAN_SEEN, bucketsOf, groupSplit, kv, sgn2, splitOf, sumSplit, mixWords, mixLead, MIX_CAUSE, CHART_JS, SPANS, SUMMARY, BREAKDOWNS, LEAVE_SCALE, nf1, catName, peakNote, planEditor } from "./sgShared.js";
 import * as sgFilters from "./sgFilters.js";
 import * as sgHero from "./sgHero.js";
+import * as sgRankings from "./sgRankings.js"; /* (update 1199) */
 import { currentPlayer, onCurrent } from "./current.js"; // (update 931)
 import { getTour, onTour, showing as tourShowing, setTourOptions } from "./tourPick.js"; // (update 1124: the top bar's tour)
 import * as sgSummary from "./sgSummary.js";
@@ -506,6 +507,12 @@ export function sgDashboard(container, opts) {
         container.classList.remove("pm-on"); /* (update 1163) on again below for a player's full stats */
         // nothing to show (no player picked, or no rounds yet): the same Filters panel, and why it's empty
         if (opts.emptyNote) return [el("section", { class: "panel sg-empty-note" }, el("p", { class: "empty center" }, opts.emptyNote))];
+        /* (update 1199) the Rankings page (no player): the new look; Elite Round Share / Stretches still open their full boards */
+        const rkOn = !me && !!opts.rankPage && !histOn && !tabOn && !["stretch", "form1"].includes(st.statWanted);
+        container.classList.toggle("rk-on", rkOn);
+        if (rkOn) { sgResults.freeWeek?.(); return sgRankings.rankingsPage(S, slicedField); }
+        if (!me && opts.rankPage && ["stretch", "form1"].includes(st.statWanted)) { const back = el("button", { type: "button", class: "rk-back" }, "\u2190 Back to the rankings"); back.addEventListener("click", () => { st.statWanted = "sg"; draw(); });
+          return [back, st.statWanted === "stretch" ? stretchBoard(slicedField) : formBoard(slicedField)]; }
         if (!isSG()) return statBlocks(mine, slicedField, f);
         if (!me && st.statWanted === "stretch") return [stretchBoard(slicedField)]; // (update 332: the Leaderboards' Best Stretches)
         if (!me && st.statWanted === "form1") return [formBoard(slicedField)]; // (update 333: #1 Form)

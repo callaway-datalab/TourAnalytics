@@ -95,7 +95,7 @@ export async function render(main, { flash, routeId }) {
   const viewHost = el("div", { class: "view-host" }); // (kept empty: Basic / Advanced was here)
   // what every dashboard on this page gets: Player Stats has the player search and the data pills
   // (blank: with no player on screen, show just the search; a "nothing here yet" note for a player picked is shown)
-  const dashOpts = (blank = true) => (board ? {} /* (update 1112: Rankings: a name no longer picks the player or opens their stats) */
+  const dashOpts = (blank = true) => (board ? { rankPage: true /* (update 1199) the new Rankings page */ } /* (update 1112: Rankings: a name no longer picks the player or opens their stats) */
     : { slot: pickerSlot, slotHome: pickerHome, lead: sourcePills, leadHome: sourceHome, onPick, blankWithoutMe: blank });
   // (update 169) no Practice pill: just Tour Events | Entered Rounds
   // (update 223) no Tour Events / Entered Rounds pills: the player's entered rounds join their tour data (each on its own tour)

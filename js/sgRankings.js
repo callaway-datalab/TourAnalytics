@@ -1,0 +1,275 @@
+// (update 1199) The Rankings page: one stat at a time (picked by group and tab, or from the full list), where everyone
+// sits (a histogram in the rank colours), the rankings (top, the player picked in the header and their neighbours, the
+// bottom; the full table behind a button), then the tour's stories for that stat: category leaders, hot & cold, steadiest
+// & streakiest, in the field, biggest movers, your players, best single rounds and elite rounds.
+// Takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
+import { CATEGORIES, el, fmtSG, favoriteKeys } from "./sgShared.js";
+import { statDef } from "./sg.js";
+import { formUnits } from "./sgHero.js";
+import { formN, pctColor, pctOfRank } from "./defs.js";
+import { formBoard } from "./sgSummary.js";
+
+const T2G = ["OTT", "APP", "ARG"];
+const CAT_SHORT = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };
+// The groups (pills) and their stats (tabs). "sg:" ids are strokes gained with the categories picked.
+const GROUPS = [
+  ["sg", "Strokes gained", [["sg:", "SG: Total"], ["sg:OTT", "Off the tee"], ["sg:APP", "Approach"], ["sg:ARG", "Around the green"], ["sg:PUTT", "Putting"], ["sg:T2G", "Tee to green"]]],
+  ["scoring", "Scoring", [["scoring", "Scoring avg"], ["birdiesRd", "Birdies / round"], ["bogey", "Bogey avoidance"], ["par3", "Par 3s"], ["par4", "Par 4s"], ["par5", "Par 5s"], ["eagles", "Eagles / round"], ["bogeysRd", "Bogeys / round"], ["dblBogeysRd", "Doubles / round"], ["birdie", "Birdie %"], ["parOrBetter", "Par or better %"], ["parsRd", "Pars / round"]]],
+  ["driving", "Driving", [["drive", "Distance"], ["fwy", "Fairways %"], ["ballSpeed", "Ball speed"], ["clubSpeed", "Club speed"]]],
+  ["approach", "Approach", [["gir", "GIR %"], ["prox", "Proximity"], ["hitGreen", "Hit green %"], ["pinHigh", "Pin-high %"], ["onLine", "On-line %"]]],
+  ["short", "Short game", [["scramble", "Scrambling %"], ["ud", "Up & down %"]]],
+  ["putting", "Putting", [["putts", "Putts / round"], ["threePutt", "3-putt avoidance"], ["make", "Made putt %"], ["goodLag", "Good lag %"]]],
+];
+const KNOWN = new Set(GROUPS.flatMap(([, , xs]) => xs.map(([id]) => id)));
+
+/** The stat on screen, as an id from GROUPS ("sg:" + categories for strokes gained). */
+function curId(S) {
+  if (!S.isSG()) return S.statKey;
+  const c = S.st.cats || [];
+  if (!c.length) return "sg:";
+  if (c.length === 1) return `sg:${c[0]}`;
+  if (c.length === 3 && T2G.every((k) => c.includes(k))) return "sg:T2G";
+  return "sg:multi";
+}
+/** What a stat id is called in the title. */
+function titleOf(S, id) {
+  if (id === "sg:") return "SG: Total per round";
+  if (id === "sg:T2G") return "SG: Tee to green per round";
+  if (id === "sg:multi") return `SG: ${(S.st.cats || []).map((k) => CAT_SHORT[k] || k).join(" + ")} per round`;
+  if (id.startsWith("sg:")) return `SG: ${CAT_SHORT[id.slice(3)] || id.slice(3)} per round`;
+  return statDef(id).label;
+}
+/** Can this id be shown with the data loaded? */
+function has(S, id) {
+  if (id.startsWith("sg:")) { if (!S.statList.includes("sg")) return false; if (id === "sg:") return true; const ks = id === "sg:T2G" ? T2G : [id.slice(3)]; return !S.isSG() || ks.every((k) => S.catsAvail.some(([c]) => c === k)); }
+  return S.statList.includes(id);
+}
+function pick(S, id) {
+  const st = S.st;
+  if (id === "stretch" || id === "form1") { st.statWanted = id; st.cats = []; }
+  else if (id.startsWith("sg:")) { st.statWanted = "sg"; st.cats = id === "sg:" ? [] : id === "sg:T2G" ? [...T2G] : [id.slice(3)]; }
+  else { st.statWanted = id; st.cats = []; }
+  st.rkAll = false; st.openFilter = null;
+  S.draw();
+}
+/** The words for a stat's units, after its values (the values themselves carry %, yds, ft, mph). */
+function unitWords(S) {
+  if (S.isSG()) return "strokes per round";
+  const k = S.statKey;
+  if (["scoring", "par3", "par4", "par5"].includes(k)) return "strokes";
+  if (k === "putts") return "putts per round";
+  if (/Rd$/.test(k) || k === "eagles") return "per round";
+  return "";
+}
+
+export function rankingsPage(S, slicedField) {
+  const st = S.st, sg = S.isSG(), def = S.def, id = curId(S);
+  const dirKnown = def.higher != null || sg;
+  const P = S.rankedField(slicedField).filter((p) => p.rounds.length);
+  const R = P.map((p) => ({ p, v: S.metric(p.rounds) })).filter((x) => x.v != null && Number.isFinite(x.v)).sort(S.byBest).map((x, i) => ({ ...x, rank: i + 1 }));
+  const n = R.length, pctOf = (rank) => pctOfRank(rank, n);
+  const colOf = (rank) => (dirKnown ? pctColor(pctOf(rank)) : "var(--bx-band)");
+  const pk = S.picked?.key || null, mine = R.find((x) => x.p.key === pk) || null;
+  const uw = unitWords(S), fv = (v) => (sg ? fmtSG(v) : S.fmtV(v));
+  const vCls = (v) => (sg ? S.signCls(v) : "");
+  const nameOf = (p) => S.starred(p.key, p.label);
+  const kick = (t, isNew = false) => el("p", { class: "pm-kick rk-kick" }, t); /* (isNew: kept for the call sites; no badge) */
+  const note = (t) => el("p", { class: "rk-note" }, t);
+  const yrs = (st.year || []).map(String), yrTxt = !yrs.length ? "All seasons" : yrs.length <= 2 ? yrs.join(", ") : `${yrs.length} seasons`;
+
+  /* ---------- the header: groups, the group's stats, Pick a stat, Min. rounds, the histogram ---------- */
+  const grpOf = (x) => GROUPS.find(([, , xs]) => xs.some(([i]) => i === x))?.[0] || (x.startsWith("sg:") ? "sg" : "more");
+  const extra = S.statList.filter((k) => k !== "sg" && !KNOWN.has(k)); /* stats this page has no group for (OWGR, the file's own) */
+  const groups = [...GROUPS.map(([g, l, xs]) => [g, l, xs.filter(([i]) => has(S, i))]), ["more", "More", extra.map((k) => [k, statDef(k).label])]].filter(([, , xs]) => xs.length);
+  const gOn = grpOf(id) === "more" && !extra.includes(id) ? "sg" : grpOf(id);
+  const grpRow = el("div", { class: "rk-grp", role: "tablist", "aria-label": "Group of stats" }, groups.map(([g, l, xs]) => {
+    const b = el("button", { type: "button", role: "tab", class: `rk-grp-b${g === gOn ? " on" : ""}`, "aria-selected": g === gOn ? "true" : "false" }, l);
+    b.addEventListener("click", () => { if (g !== gOn) pick(S, xs[0][0]); });
+    return b;
+  }));
+  const tabs = groups.find(([g]) => g === gOn)?.[2] || [];
+  const tabRow = el("div", { class: "rk-tabs", role: "tablist", "aria-label": "Stat" }, tabs.map(([i, l]) => {
+    const b = el("button", { type: "button", role: "tab", class: `rk-tab${i === id ? " on" : ""}`, "aria-selected": i === id ? "true" : "false" }, l);
+    b.addEventListener("click", () => { if (i !== id) pick(S, i); });
+    return b;
+  }));
+  const allBtn = el("button", { type: "button", class: "rk-allstats" }, "Pick a stat ▾");
+  allBtn.addEventListener("click", () => statSheet(S, groups, id));
+  const minBox = S.minRoundsBox(slicedField.filter((p) => p.rounds.length)); minBox.classList.add("rk-min");
+  const head = el("section", { class: "pm-block rk-head rk-full" }, [
+    el("div", { class: "rk-top" }, [el("div", {}, [kick(`Rankings · ${yrTxt}`), el("h2", { class: "rk-title" }, titleOf(S, id))]), allBtn]),
+    grpRow, tabs.length > 1 ? tabRow : null,
+    n >= 3 ? histogram() : el("p", { class: "rk-note" }, "Not enough players ranked in this selection."),
+    el("div", { class: "rk-minrow" }, [minBox]),
+  ]);
+  function histogram() {
+    /* better-is-right: each value as a score that grows as it gets better */
+    const up = def.higher === false ? -1 : 1, sc = (v) => v * up;
+    const lo = Math.min(...R.map((x) => sc(x.v))), hi = Math.max(...R.map((x) => sc(x.v))), span = hi - lo || 1;
+    const B = Math.max(8, Math.min(24, Math.round(n / 5))), W = 360, H = 118, base = H - 16;
+    const bins = Array.from({ length: B }, () => ({ c: 0, ps: 0 }));
+    const binOf = (v) => Math.min(B - 1, Math.max(0, Math.floor(((sc(v) - lo) / span) * B)));
+    for (const x of R) { const b = bins[binOf(x.v)]; b.c++; b.ps += pctOf(x.rank); }
+    const mx = Math.max(...bins.map((b) => b.c)), bw = W / B, meB = mine ? binOf(mine.v) : -1;
+    const ns = "http://www.w3.org/2000/svg", sv = (t, a) => { const e = document.createElementNS(ns, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
+    const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "rk-hist", role: "img", "aria-label": `How the ${n} players spread out` });
+    bins.forEach((b, i) => { if (!b.c) return; const h = Math.max(2, (b.c / mx) * (base - 22));
+      const r = sv("rect", { x: (i * bw + 1).toFixed(1), y: (base - h).toFixed(1), width: (bw - 2).toFixed(1), height: h.toFixed(1), rx: 2, fill: dirKnown ? pctColor(b.ps / b.c) : "var(--bx-band)", opacity: mine && i !== meB ? 0.55 : 1 });
+      const t = sv("title", {}); t.textContent = `${b.c} ${b.c === 1 ? "player" : "players"}`; r.append(t); svg.append(r); });
+    svg.append(sv("line", { x1: 0, x2: W, y1: base + 0.5, y2: base + 0.5, stroke: "var(--bx-rule2)", "stroke-width": 1 }));
+    if (mine) {
+      const x = Math.max(2, Math.min(W - 2, ((sc(mine.v) - lo) / span) * W));
+      svg.append(sv("line", { x1: x, x2: x, y1: 14, y2: base, stroke: "var(--ink)", "stroke-width": 1.5, "stroke-dasharray": "3 3" }));
+      const anchor = x > W * 0.7 ? "end" : x < W * 0.3 ? "start" : "middle";
+      const tx = sv("text", { x: anchor === "end" ? x - 4 : anchor === "start" ? x + 4 : x, y: 10, "text-anchor": anchor, class: "rk-hist-me" }); tx.textContent = `${mine.p.label} #${mine.rank}`; svg.append(tx);
+    }
+    const worst = R[n - 1].v, best = R[0].v;
+    const ax = el("div", { class: "rk-ax" }, [el("span", { class: "num" }, fv(worst)), el("span", {}, `players by ${titleOf(S, id).replace(/ per round$/, "")}${uw ? ` · ${uw}` : ""}`), el("span", { class: "num" }, fv(best))]);
+    const hiQ = R[Math.floor((n - 1) * 0.2)].v, loQ = R[Math.ceil((n - 1) * 0.8)].v;
+    const lineTxt = [`Most of the tour (the middle 60% of ${n} players) sits between `, el("b", { class: "num" }, fv(loQ)), " and ", el("b", { class: "num" }, fv(hiQ)), uw ? ` ${uw}.` : "."];
+    if (mine) { const p0 = Math.round(pctOf(mine.rank)); lineTxt.push(" ", el("b", {}, mine.p.label), dirKnown ? ` is better than ${p0}% of them.` : ` is higher than ${p0}% of them.`); }
+    return el("div", { class: "rk-histbox" }, [svg, ax, el("p", { class: "rk-line" }, lineTxt)]);
+  }
+
+  /* ---------- the rankings: the top 5, the player picked and their neighbours, the bottom 2 ---------- */
+  const rowEl = (x, sub = null) => el("div", { class: `rk-row${x.p.key === pk ? " me" : ""}` }, [
+    el("span", { class: "rk-rk num", style: `color:${colOf(x.rank)}` }, String(x.rank)),
+    el("span", { class: "rk-nm" }, [nameOf(x.p), sub ? el("small", {}, sub) : null]),
+    el("span", { class: `rk-v num ${vCls(x.v)}` }, fv(x.v)),
+  ]);
+  const want = new Set();
+  const topN = mine && mine.rank > 8 ? 5 : mine ? Math.max(5, mine.rank + 1) : 10;
+  for (let i = 0; i < Math.min(n, topN); i++) want.add(i);
+  if (mine) for (let i = mine.rank - 2; i <= mine.rank; i++) if (i >= 0 && i < n) want.add(i);
+  for (let i = Math.max(0, n - 2); i < n; i++) want.add(i);
+  const idxs = [...want].sort((a, b) => a - b), rows = [];
+  idxs.forEach((i, j) => { if (j && i !== idxs[j - 1] + 1) rows.push(el("div", { class: "rk-sep", "aria-hidden": "true" }, "• • •")); rows.push(rowEl(R[i])); });
+  const showAll = el("button", { type: "button", class: "rk-more", "aria-expanded": st.rkAll ? "true" : "false" }, st.rkAll ? "Hide the full list" : `Show all ${n} players`);
+  showAll.addEventListener("click", () => { st.rkAll = !st.rkAll; S.draw(); });
+  const list = el("section", { class: "pm-block rk-list rk-full" }, [kick("The rankings"), note(`${n} players with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}${uw ? ` \u00b7 ${uw}` : ""}`), ...rows, n > idxs.length ? showAll : null]);
+  const full = st.rkAll ? S.rankingsBlock(slicedField) : null;
+  if (full) full.classList.add("rk-fulltable", "rk-full");
+
+  const blocks = [head, list, full];
+  try { blocks.push(...stories()); } catch (err) { console.warn("rankings stories", err); }
+  return blocks.filter(Boolean);
+
+  /* ---------- the stories ---------- */
+  function stories() {
+    const out = [];
+    const good = (ch) => (def.higher == null && !sg ? null : (def.higher === false ? ch < 0 : ch > 0));
+    const tone = (ch) => { const g = good(ch); return g == null ? "" : g ? "pos" : "neg"; };
+    const lr = (rk, p, sub, v, cls = "", vStyle = null) => el("div", { class: "rk-lr" }, [el("span", { class: "rk-lr-k num" }, rk == null ? "" : String(rk)), el("span", { class: "rk-nm" }, [nameOf(p), sub ? el("small", {}, sub) : null]), el("span", { class: `rk-v num ${cls}`, style: vStyle }, v)]);
+    const sub2 = (t, cls) => el("p", { class: `rk-sub2 ${cls || ""}` }, t);
+    const series = (p) => [...p.rounds].filter((rd) => !sg || !rd.eventLevel || S.eventMode).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+    // Category leaders: the #1 in each part of the game (strokes gained, every category on screen)
+    if (sg && !(st.cats || []).length) {
+      const cats = CATEGORIES.filter(([k]) => S.catsAvail.some(([c]) => c === k));
+      const cards = cats.map(([k]) => { const top = P.map((p) => ({ p, v: S.perRoundOf(p.rounds, k) })).filter((x) => x.v != null).sort((a, b) => b.v - a.v)[0]; return top ? { k, ...top } : null; }).filter(Boolean);
+      if (cards.length > 1) out.push(el("section", { class: "pm-block rk-leaders" }, [kick("Category leaders"), note("The #1 in each part of the game · strokes per round · tap one to rank it"),
+        el("div", { class: "rk-lc-row" }, cards.map((c) => { const b = el("button", { type: "button", class: "rk-lc" }, [el("span", { class: "rk-lc-k" }, CAT_SHORT[c.k]), el("b", {}, nameOf(c.p)), el("i", { class: `num ${S.signCls(c.v)}` }, fmtSG(c.v))]); b.addEventListener("click", () => pick(S, `sg:${c.k}`)); return b; }))]));
+    }
+
+    // Hot & cold: the last 12 rounds against the 12 before (the DP World Tour: 3 events against 3)
+    {
+      const hn = formN(S.eventMode), unitW = S.eventMode ? "events" : "rounds";
+      const form = P.map((p) => { const rs = series(p).filter((rd) => S.metric([rd]) != null), fu = formUnits(S, rs); if (fu.length < 2 * hn) return null;
+        const last = S.metric(fu.slice(-hn).flat()), before = S.metric(fu.slice(-2 * hn, -hn).flat()); return last == null || before == null ? null : { p, last, before, ch: last - before }; }).filter(Boolean);
+      if (form.length >= 4) {
+        const up = (x) => (def.higher === false && !sg ? -x.ch : x.ch);
+        const hot = form.filter((x) => up(x) > 0).sort((a, b) => up(b) - up(a)).slice(0, 3), cold = form.filter((x) => up(x) < 0).sort((a, b) => up(a) - up(b)).slice(0, 3);
+        const chTxt = (ch) => (sg ? fmtSG(ch) : `${ch >= 0 ? "+" : "−"}${S.fmtV(Math.abs(ch))}`);
+        const rowsOf = (xs) => xs.map((x, i) => lr(i + 1, x.p, `${fv(x.last)} last ${hn} · ${fv(x.before)} before`, chTxt(x.ch), tone(x.ch)));
+        out.push(el("section", { class: "pm-block rk-hc" }, [kick("Hot & cold"), note(`Last ${hn} ${unitW} against the ${hn} before${uw ? ` · ${uw}` : ""}`),
+          hot.length ? sub2(def.higher == null && !sg ? "▲ Going up" : "▲ Heating up", "pos") : null, ...rowsOf(hot),
+          cold.length ? sub2(def.higher == null && !sg ? "▼ Going down" : "▼ Cooling off", "neg") : null, ...rowsOf(cold)]));
+      }
+    }
+
+    // Steadiest & streakiest: the typical swing from round to round (standard deviation)
+    {
+      const steady = P.map((p) => { const t = S.roundVals(series(p)); return t.length >= 8 ? { p, s: S.sdOf(t), avg: S.metric(series(p)) } : null; }).filter((x) => x && x.s != null);
+      if (steady.length >= 4) {
+        const most = [...steady].sort((a, b) => a.s - b.s).slice(0, 3), least = [...steady].sort((a, b) => b.s - a.s).slice(0, 3);
+        const sw = (s) => `±${sg ? s.toFixed(2) : S.fmtV(s)}`;
+        const rowsOf = (xs, cls) => xs.map((x, i) => lr(i + 1, x.p, `${fv(x.avg)}${sg ? " per round" : " average"}`, sw(x.s), cls));
+        out.push(el("section", { class: "pm-block rk-steady" }, [kick("Steadiest & streakiest"), note(`Typical swing from ${S.eventMode ? "event to event" : "round to round"} (8+ ${S.eventMode ? "events" : "rounds"})${uw ? ` · ± ${uw}` : ""}`),
+          sub2("Steadiest", "pos"), ...rowsOf(most, "pos"), sub2("Streakiest", "neg"), ...rowsOf(least, "neg")]));
+      }
+    }
+
+    // In the field: tournaments where they led (or were top 10 in) the field in this stat
+    {
+      const all = S.eventsOf(slicedField.filter((p) => p.rounds.length)), wins = new Map(), tops = new Map();
+      for (const e of all) { if (e.best) wins.set(e.best.p, { p: e.best.p, n: (wins.get(e.best.p)?.n || 0) + 1 }); for (const x of e.top10) tops.set(x.p, { p: x.p, n: (tops.get(x.p)?.n || 0) + 1 }); }
+      const byN = (m) => [...m.values()].sort((a, b) => b.n - a.n || String(a.p.label).localeCompare(String(b.p.label))).slice(0, 3);
+      if (all.length >= 2 && wins.size) {
+        const col = (t, xs) => el("div", { class: "rk-col" }, [sub2(t), ...xs.map((x, i) => lr(i + 1, x.p, null, String(x.n)))]);
+        out.push(el("section", { class: "pm-block rk-field" }, [kick("In the field"), note(`Tournaments where they led (or were top 10 in) the field by ${titleOf(S, id).replace(/ per round$/, "")}, among those who played every round · number of tournaments`),
+          el("div", { class: "rk-two" }, [col("Best in field", byN(wins)), col("Top 10 in field", byN(tops))])]));
+      }
+    }
+
+    // Biggest movers: rank now against 30 days ago (from the latest round in this selection)
+    {
+      const day = (d) => String(d || "").slice(0, 10), last = P.reduce((m, p) => { for (const rd of p.rounds) if (day(rd.date) > m) m = day(rd.date); return m; }, "");
+      if (last) {
+        const cut = new Date(`${last}T00:00:00Z`); cut.setUTCDate(cut.getUTCDate() - 30); const cutS = cut.toISOString().slice(0, 10);
+        const then = P.map((p) => { const rs = p.rounds.filter((rd) => day(rd.date) <= cutS); return rs.length ? { p, v: S.metric(rs), moved: rs.length < p.rounds.length } : null; }).filter((x) => x && x.v != null && Number.isFinite(x.v)).sort(S.byBest);
+        const thenRank = new Map(then.map((x, i) => [x.p.key, { r: i + 1, moved: x.moved }]));
+        const mv = R.map((x) => { const t = thenRank.get(x.p.key); return t && t.moved ? { ...x, was: t.r, d: t.r - x.rank } : null; }).filter((x) => x && x.d);
+        if (then.length >= 5 && mv.length >= 2) {
+          const ups = [...mv].filter((x) => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 3), downs = [...mv].filter((x) => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 3);
+          const rowsOf = (xs) => xs.map((x) => lr(x.rank, x.p, `was #${x.was}`, `${x.d > 0 ? "▲" : "▼"} ${Math.abs(x.d)}`, x.d > 0 ? "pos" : "neg"));
+          out.push(el("section", { class: "pm-block rk-movers" }, [kick("Biggest movers", true), note(`Rank now against 30 days before ${S.dateTxt ? S.dateTxt(last) : last} (the latest round here) · places`),
+            ups.length ? sub2("Moving up", "pos") : null, ...rowsOf(ups), downs.length ? sub2("Moving down", "neg") : null, ...rowsOf(downs)]));
+        }
+      }
+    }
+
+    // Your players: the players on your Watchlist, in this ranking
+    {
+      let fav = new Set(); try { fav = new Set(favoriteKeys()); } catch { /* */ }
+      const mineF = R.filter((x) => fav.has(x.p.key)).slice(0, 12);
+      out.push(el("section", { class: "pm-block rk-yours" }, [kick("Your players", true), note("Your Watchlist players in this ranking"),
+        ...(mineF.length ? mineF.map((x) => lr(null, x.p, `${fv(x.v)}${dirKnown ? ` · better than ${Math.round(pctOf(x.rank))}%` : ""}`, `#${x.rank}`, "", `color:${colOf(x.rank)}`))
+          : [el("p", { class: "rk-note" }, fav.size ? "None of your Watchlist players are ranked in this selection." : "Star players (★) to add them to your Watchlist; they’ll show here.")])]));
+    }
+
+    // Best single rounds: strokes gained, or a stat that means something for one round
+    if (!S.eventMode && (sg || ["scoring", "birdiesRd", "eagles", "putts"].includes(S.statKey))) {
+      const rs = []; for (const x of R) for (const rd of x.p.rounds) { if (rd.eventLevel) continue; const v = S.metric([rd]); if (v != null && Number.isFinite(v)) rs.push({ p: x.p, rd, v }); }
+      const top = rs.sort(S.byBest).slice(0, 5);
+      if (top.length >= 3) out.push(el("section", { class: "pm-block rk-best" }, [kick("Best single rounds", true), note(`The best rounds in this selection by ${titleOf(S, id).replace(/ per round$/, "")}${uw ? ` · ${uw.replace(/ per round$/, "")}` : ""}`),
+        ...top.map((x, i) => lr(i + 1, x.p, [x.rd.event || "", x.rd.roundNo ? ` · Round ${x.rd.roundNo}` : "", x.rd.date && S.dateTxt ? ` · ${S.dateTxt(x.rd.date)}` : ""].join("").replace(/^ · /, ""), fv(x.v), vCls(x.v)))]));
+    }
+
+    // Elite rounds: the share of each player's rounds at a #1 level (the full boards behind buttons)
+    if (sg && !S.eventMode) {
+      let er = []; try { er = formBoard(S, slicedField, true) || []; } catch { er = []; }
+      const top = er.filter((x) => x.rank).slice(0, 3);
+      if (top.length) {
+        const b1 = el("button", { type: "button", class: "rk-more" }, "Show Elite Round Share"), b2 = el("button", { type: "button", class: "rk-more" }, "Show Elite Stretches");
+        b1.addEventListener("click", () => { st.statWanted = "form1"; S.draw(); window.scrollTo(0, 0); }); b2.addEventListener("click", () => { st.statWanted = "stretch"; S.draw(); window.scrollTo(0, 0); });
+        out.push(el("section", { class: "pm-block rk-elite" }, [kick("Elite rounds"), note("The most of each player’s rounds (their best ones) whose average would still rank #1 here, as a share of all their rounds"),
+          ...top.map((x) => lr(x.rank, x.p, x.sub, x.txt, "pos")), el("div", { class: "rk-btns" }, [b1, b2])]));
+      }
+    }
+    return out;
+  }
+}
+
+/** Every stat, by group, in a sheet. */
+function statSheet(S, groups, id) {
+  const dlg = el("dialog", { class: "dp-dialog pm-pp rk-sheet", "aria-label": "Pick a stat" }); document.body.appendChild(dlg);
+  const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
+  const x0 = el("button", { type: "button", class: "pm-pp-x", "aria-label": "Close" }, "×"); x0.addEventListener("click", close);
+  const chip = (i, l) => { const b = el("button", { type: "button", class: `rk-sh-c${i === id || i === S.st.statWanted ? " on" : ""}` }, l); b.addEventListener("click", () => { close(); pick(S, i); window.scrollTo(0, 0); }); return b; };
+  const all = [...groups.map(([, l, xs]) => [l, xs]), ...(S.statList.includes("sg") ? [["Elite", [["form1", "Elite Round Share"], ["stretch", "Elite Stretches"]]]] : [])];
+  const h = el("h3", { tabindex: "-1" }, "Pick a stat");
+  dlg.append(el("div", { class: "rk-sh-head" }, [h, x0]), ...all.flatMap(([l, xs]) => [el("p", { class: "pm-kick rk-sh-g" }, l), el("div", { class: "rk-sh-grid" }, xs.map(([i, t]) => chip(i, t)))]));
+  dlg.showModal(); h.focus();
+}

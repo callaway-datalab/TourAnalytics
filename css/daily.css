@@ -4363,3 +4363,72 @@ html[data-theme] .st-cmp .td.cx > .cx-card:first-child { margin-top: 0 !importan
    the fixed layer was sometimes measured short at start-up, leaving a black bar at the bottom and the photo shifted up */
 .boot-cover, body::before, body::after { bottom: auto !important; height: 100vh !important; height: 100lvh !important; min-height: 100% !important; }
 .boot-cover-bg { bottom: auto !important; height: 100% !important; }
+/* (update 1199) the new Rankings page: the stat picked by group and tab, a histogram of everyone in the rank colours, the
+   rankings (top, the player picked and their neighbours, the bottom), then the tour's stories, as the Player Stats cards */
+html[data-theme] .rk-on .stats-row2 { display: none !important; } /* (the stat and categories are picked on the card) */
+html[data-theme] .rk-on .sg-panel { display: block; }
+@media (min-width: 900px) {
+  html[data-theme] .rk-on .sg-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
+  html[data-theme] .rk-on .sg-panel > .rk-full, html[data-theme] .rk-on .sg-panel > :not(.pm-block) { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  html[data-theme] main .rk-on .sg-panel > .pm-block { margin-left: calc(50% - 50vw) !important; margin-right: 0 !important; width: 100vw; box-sizing: border-box; padding-left: 18px; padding-right: 18px; }
+}
+html[data-theme] .rk-kick { margin-bottom: 4px; text-transform: uppercase; }
+html[data-theme] .rk-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+html[data-theme] .rk-title { margin: 0 0 4px; font: 800 22px/1.15 var(--font-body); color: var(--ink); }
+html[data-theme] .rk-allstats { flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--bx-rule2); border-radius: 999px; background: transparent; color: var(--ink); font: 800 12.5px var(--font-body); white-space: nowrap; cursor: pointer; }
+html[data-theme] .rk-grp, html[data-theme] .rk-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 10px 0 0; padding-bottom: 2px; }
+html[data-theme] .rk-grp::-webkit-scrollbar, html[data-theme] .rk-tabs::-webkit-scrollbar { display: none; }
+html[data-theme] .rk-grp-b { flex: 0 0 auto; min-height: 36px; padding: 0 13px; border-radius: 999px; border: 1.5px solid var(--bx-rule2); background: transparent; color: var(--pm-soft); font: 800 12.5px var(--font-body); white-space: nowrap; cursor: pointer; }
+html[data-theme] .rk-grp-b.on { border-color: var(--bx-band); color: var(--bx-band); }
+html[data-theme] .rk-tab { flex: 0 0 auto; min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--pm-soft); font: 700 12.5px var(--font-body); white-space: nowrap; cursor: pointer; }
+html[data-theme] .rk-tab.on { background: var(--bx-band); color: #0b0b0c; }
+html[data-theme] .rk-histbox { margin-top: 12px; }
+html[data-theme] .rk-hist { display: block; width: 100%; height: auto; overflow: visible; }
+html[data-theme] .rk-hist-me { font: 800 11px var(--font-body); fill: var(--ink); }
+html[data-theme] .rk-ax { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 12px; color: var(--pm-mute); }
+html[data-theme] .rk-ax span:nth-child(2) { text-align: center; }
+html[data-theme] .rk-line { margin: 10px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--pm-soft); }
+html[data-theme] .rk-line b { color: var(--ink); }
+html[data-theme] .rk-minrow { display: flex; justify-content: flex-end; margin-top: 10px; }
+html[data-theme] .rk-minrow .rk-min { margin: 0 !important; position: static !important; }
+html[data-theme] .rk-note { margin: 0 0 6px; font-size: 12px; line-height: 1.4; color: var(--pm-mute); }
+html[data-theme] .rk-row, html[data-theme] .rk-lr { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--bx-rule); }
+html[data-theme] .rk-lr { grid-template-columns: 22px minmax(0, 1fr) auto; padding: 9px 0; }
+html[data-theme] .rk-rk { font: 800 15px var(--font-body); }
+html[data-theme] .rk-lr-k { font: 800 13px var(--font-body); color: var(--pm-mute); }
+html[data-theme] .rk-nm { min-width: 0; font: 700 15px var(--font-body); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme] .rk-nm small { display: block; margin-top: 1px; font: 500 12px var(--font-body); color: var(--pm-mute); overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .rk-v { font: 800 15.5px var(--font-body); text-align: right; white-space: nowrap; }
+html[data-theme] .rk-v.pos { color: var(--pm-gain); } html[data-theme] .rk-v.neg { color: var(--pm-loss); }
+html[data-theme] .rk-row.me { margin: 0 -18px; padding-left: 18px; padding-right: 18px; background: color-mix(in srgb, var(--bx-band) 14%, transparent); box-shadow: inset 4px 0 0 var(--bx-band); }
+@media (min-width: 641px) { html[data-theme] .rk-row.me { margin: 0 -16px; padding-left: 16px; padding-right: 16px; } }
+html[data-theme] .rk-sep { padding: 6px 0; border-top: 1px solid var(--bx-rule); text-align: center; letter-spacing: 0.3em; color: var(--pm-mute); }
+html[data-theme] .rk-more, html[data-theme] .rk-back { display: block; width: 100%; min-height: 46px; margin-top: 12px; border: 1.5px solid var(--bx-rule2); border-radius: 10px; background: transparent; color: var(--ink); font: 800 14px var(--font-body); cursor: pointer; }
+html[data-theme] .rk-back { width: auto; padding: 0 16px; margin: 0 0 12px; }
+html[data-theme] .rk-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+html[data-theme] .rk-sub2 { margin: 10px 0 2px; font: 800 12px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-soft); }
+html[data-theme] .rk-sub2.pos { color: var(--pm-gain); } html[data-theme] .rk-sub2.neg { color: var(--pm-loss); }
+html[data-theme] .rk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+html[data-theme] .rk-two .rk-nm { font-size: 14px; }
+html[data-theme] .rk-lc-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-top: 8px; scroll-snap-type: x mandatory; }
+html[data-theme] .rk-lc-row::-webkit-scrollbar { display: none; }
+html[data-theme] .rk-lc { flex: 0 0 148px; scroll-snap-align: start; display: block; padding: 11px 12px; border: 0; border-top: 3px solid var(--pm-gain); border-radius: 0; background: color-mix(in srgb, #000 35%, transparent); color: var(--ink); text-align: left; cursor: pointer; }
+html[data-theme] .rk-lc-k { display: block; font: 800 10.5px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-mute); }
+html[data-theme] .rk-lc b { display: block; margin-top: 6px; font: 800 15px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .rk-lc i { display: block; margin-top: 2px; font: 900 18px var(--font-body); font-style: normal; }
+html[data-theme] .rk-lc i.pos { color: var(--pm-gain); } html[data-theme] .rk-lc i.neg { color: var(--pm-loss); }
+html[data-theme="light"] .rk-lc { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+html[data-theme] .rk-fulltable { margin-top: 0; }
+html[data-theme] .rk-sheet { max-width: 520px; width: calc(100vw - 24px); max-height: 85vh; overflow-y: auto; }
+html[data-theme] .rk-sh-head { display: flex; align-items: center; justify-content: space-between; }
+html[data-theme] .rk-sh-head h3 { margin: 0; outline: none; }
+html[data-theme] .rk-sh-g { margin: 14px 0 6px; text-transform: uppercase; }
+html[data-theme] .rk-sh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+html[data-theme] .rk-sh-c { min-height: 42px; padding: 8px 10px; border: 1.5px solid transparent; border-radius: 8px; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); font: 700 13.5px var(--font-body); text-align: left; cursor: pointer; }
+html[data-theme] .rk-sh-c.on { border-color: var(--bx-band); color: var(--bx-band); }
+html[data-theme] .rk-head h2.rk-title { text-transform: none !important; letter-spacing: 0 !important; }
+@media (min-width: 641px) { html[data-theme] .rk-hist { max-width: 640px; margin: 0 auto; } html[data-theme] .rk-ax { max-width: 640px; margin-left: auto; margin-right: auto; } }
+html[data-theme] .rk-fulltable > h3, html[data-theme] .rk-fulltable > .rank-min { display: none !important; } /* (the header card has the stat and Min. rounds) */
+html[data-theme] .rk-fulltable { padding-top: 12px; }
