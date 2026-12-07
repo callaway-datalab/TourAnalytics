@@ -134,14 +134,17 @@ export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v),
   const vals = ok.flatMap((r) => [r.me, r.top]), lo0 = Math.min(...vals, ...(zero ? [0] : [])), hi0 = Math.max(...vals, ...(zero ? [0] : [])), pad = (hi0 - lo0) * 0.04 || 0.05, lo = lo0 - pad, hi = hi0 + pad, span = hi - lo || 1;
   const pos = (v) => `${((low ? (hi - v) / span : (v - lo) / span) * 100).toFixed(1)}%`;
   const key = el("div", { class: "ci-dkey" }, [el("span", {}, [el("span", { class: "pm-dot" }), ` ${who}`]), el("span", {}, [el("span", { class: "pm-dot hollow" }), " Top 10"])]);
-  return el("div", { class: "ci-dbl" }, [key, ...ok.map((r) => {
+  const dk = Math.min(17, Math.max(6, ...ok.map((r) => String(r.k).length)) + 1); /* the label column as wide as the longest label */
+  return el("div", { class: "ci-dbl", style: `--dk:${dk}ch` }, [key, ...ok.map((r) => {
     const d = low ? r.top - r.me : r.me - r.top, t = Math.abs(d) < 0.005 ? "flat" : d > 0 ? "gain" : "loss";
     const a = Math.min(r.me, r.top), b = Math.max(r.me, r.top), L = low ? pos(b) : pos(a), R = low ? pos(a) : pos(b);
-    const row = el(r.onTap ? "button" : "div", { class: `pm-dbl ci-dbr${r.onTap ? " tap" : ""}`, ...(r.onTap ? { type: "button" } : {}) }, [
-      el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, r.k), el("span", { class: `num pm-chg ${t}` }, t === "flat" ? "● level" : `${t === "gain" ? "▲" : "▼"} ${p2(d)}`)]),
+    /* (update 1205) one line: the label, the track between, the difference; both numbers in the row's label for touch and screen readers */
+    const both = `${who} ${fmt(r.me)} · Top 10 ${fmt(r.top)}`;
+    const row = el(r.onTap ? "button" : "div", { class: `pm-dbl ci-dbr${r.onTap ? " tap" : ""}`, title: both, "aria-label": `${r.k}: ${both}`, ...(r.onTap ? { type: "button" } : {}) }, [
+      el("span", { class: "pm-cat-name" }, r.k),
       el("div", { class: "pm-track", "aria-hidden": "true" }, [zero && lo < 0 && hi > 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null,
         el("span", { class: `pm-span ${t}`, style: `left:${L};width:calc(${R} - ${L})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(r.top)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(r.me)}` })]),
-      el("div", { class: "pm-cat-sub num" }, `${who} ${fmt(r.me)} · Top 10 ${fmt(r.top)}`),
+      el("span", { class: `num pm-chg ${t}` }, t === "flat" ? "● 0.00" : `${t === "gain" ? "▲" : "▼"} ${p2(d)}`),
     ]);
     if (r.onTap) row.addEventListener("click", r.onTap);
     return row; })]);

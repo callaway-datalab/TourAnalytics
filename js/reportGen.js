@@ -469,8 +469,8 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
 // (strengths in green, things to watch in red), gauge bars, and plain-English sentences under every number.
 const P = {
   night: "#0a0a0b", night2: "#16201a", ink: "#1d1d1f", grey: "#5f6368", soft: "#86868b", faint: "#a1a1a6", hair: "#e3e3e8", mist: "#f5f5f7",
-  gold: "#b08d57", goldLight: "#d4b483", up: "#1e8e4a", upDeep: "#14703a", upTint: "#e7f5ec", down: "#d0342c", downDeep: "#a8241e", downTint: "#fdecea",
-  track: "#eceef1", note: "#faf6ee",
+  gold: "#8a5a00", goldLight: "#e8a317", band: "#e8a317", up: "#15803d", upDeep: "#14703a", upTint: "#e7f5ec", down: "#c0262d", downDeep: "#a8241e", downTint: "#fdecea",
+  track: "#eceef1", note: "#f2f4f7", /* (update 1205) the site's light mode: gold labels and rules, green and red numbers, white cards */
 };
 // Rank colours (the front page's rank badge, the categories' ranks and the Basic Stats page):
 // top 10 bright green, 11-50 green, 51-100 yellow, 101-150 orange, past 150 red. [fill, text on it]
@@ -511,15 +511,15 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
   const newPage = () => { footer(); d.addPage(); page++; y = 46; };
   const need = (h) => { if (y + h > H - 50) newPage(); };
   const section = (kicker, title, room = 80) => {
-    y += 12; // breathing room between sections
-    need(40 + room);
-    d.rect(M, y - 7, 3, 9, { fill: P.gold });
-    cap(kicker, M + 9, y, P.gold); y += 23;
+    y += 14; // breathing room between sections
+    need(48 + room);
+    d.rect(M, y - 10, W, 2.6, { fill: P.band }); /* (update 1205) as the site's cards: a gold rule, then the gold label */
+    cap(kicker, M, y + 6, P.gold); y += 31;
     d.text(title, M, y, { size: 17, bold: true, color: P.ink }); y += 14;
   };
-  const badge = (text, x, yy, fill, color = "#ffffff") => {
+  const badge = (text, x, yy, fill, color = "#ffffff", stroke = null) => {
     const T = text.toUpperCase(), w = textWidth(T, 7, true) + 1.1 * (T.length - 1) + 16;
-    d.roundRect(x, yy - 10, w, 15, 7.5, { fill });
+    d.roundRect(x, yy - 10, w, 15, 7.5, { fill, stroke, lineWidth: 0.8 });
     d.text(text.toUpperCase(), x + 8, yy, { size: 7, bold: true, spacing: 1.1, color });
     return w;
   };
@@ -527,37 +527,36 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
 
   /* ---------- hero ---------- */
   const heroH = 236;
-  d.gradient(0, 0, d.W, heroH, P.night, P.night2, { dir: "v", steps: 60 });
-  d.gradient(0, heroH - 3, d.W, 3, P.gold, P.goldLight, { dir: "h", steps: 40 });
+  d.rect(0, 0, d.W, 5, { fill: P.band }); /* (update 1205) white, as the site in light mode: the gold band across the top */
   /* (update 1186) the logo at the top left, the title under it */
   if (logo) { const lh = Math.min(20, (logo.h / logo.w) * 120), lw = (logo.w / logo.h) * lh; d.image(logo.dataUrl, M, 16, lw, lh, logo.pw, logo.ph); }
-  cap(CMP ? (SEAS ? "Season Comparison Report" : "Comparison Report") : "Performance Report", M, logo ? 52 : 40, P.goldLight, "left", 7.5);
-  d.text(wrap(a.me.label, W * 0.44, 30, true)[0], M, logo ? 86 : 78, { size: 30, bold: true, color: "#ffffff" });
+  cap(CMP ? (SEAS ? "Season Comparison Report" : "Comparison Report") : "Performance Report", M, logo ? 52 : 40, P.gold, "left", 7.5);
+  d.text(wrap(a.me.label, W * 0.44, 30, true)[0], M, logo ? 86 : 78, { size: 30, bold: true, color: P.ink });
   // the period: the preset you picked ("Last 30 days", "All time" …) or your dates (2/14/26 – 4/20/26)
   const short = (t) => shortDate(new Date(t));
   const period = rangeLabel || (a.from != null || a.to != null ? `${a.from != null ? short(a.from) : "start"} \u2013 ${a.to != null ? short(a.to) : "today"}` : "All time");
-  d.text(period, M, logo ? 103 : 96, { size: 8.5, color: "#8e8e93" });
-  cap("Strokes gained per round", M, 122, "#8e8e93");
+  d.text(period, M, logo ? 103 : 96, { size: 8.5, color: P.soft });
+  cap("Strokes gained per round", M, 122, P.soft);
   if (CMP) {
     // (update 694) one big number a season, side by side, each in its season's colour; the change on the right
     const colW0 = Math.min(175, W / (nY + 1)), big = nY === 2 ? 44 : nY === 3 ? 34 : 26; // (update 695: the change is a column of its own, the same size)
     CMP.forEach((s0, i) => { const x = M + i * colW0, o = s0.a.overall;
-      d.rect(x, 131, 8, 8, { fill: ycolD(i) }); d.text(String(s0.label), x + 12, 138.5, { size: 9, bold: true, color: ycolD(i) });
-      d.text(o.rounds ? fmtSG(o.value) : "\u2014", x - 2, 176, { size: big, bold: true, color: o.value == null ? "#8e8e93" : o.value >= 0 ? "#7ee2a2" : "#ff8a80", spacing: -1 });
+      d.rect(x, 131, 8, 8, { fill: ycol(i) }); d.text(String(s0.label), x + 12, 138.5, { size: 9, bold: true, color: ycol(i) });
+      d.text(o.rounds ? fmtSG(o.value) : "\u2014", x - 2, 176, { size: big, bold: true, color: o.value == null ? P.soft : o.value >= 0 ? P.up : P.down, spacing: -1 });
       const nEv = new Set((s0.a.series || []).map((q) => `${q.event || q.date}|${q.year || ""}`)).size; // (update 696: and how many events)
-      d.text(o.rounds ? `${plural(o.rounds, "round")} \u00b7 ${plural(nEv, "event")}` : "No rounds", x, 191, { size: 8, color: "#a1a1a6" });
+      d.text(o.rounds ? `${plural(o.rounds, "round")} \u00b7 ${plural(nEv, "event")}` : "No rounds", x, 191, { size: 8, color: P.soft });
       if (i) { const ax = x - 18, ay = 158; d.line(ax - 6, ay, ax + 5, ay, { color: "#5f6368", width: 1.6 }); d.polyline([[ax + 1, ay - 4], [ax + 6, ay], [ax + 1, ay + 4]], { color: "#5f6368", width: 1.6 }); } });
   } else
-  d.text(a.overall.rounds ? fmtSG(a.overall.value) : "\u2014", M - 3, 172, { size: 62, bold: true, color: a.overall.value >= 0 ? "#7ee2a2" : "#ff8a80", spacing: -1.5 });
+  d.text(a.overall.rounds ? fmtSG(a.overall.value) : "\u2014", M - 3, 172, { size: 62, bold: true, color: a.overall.value >= 0 ? P.up : P.down, spacing: -1.5 });
   const versus = a.overall.fieldAvg != null && a.overall.value != null ? a.overall.value - a.overall.fieldAvg : null;
   void versus; // (update 678: no Tour Avg anywhere in the report: the player's own numbers only)
   if (!CMP) wrap(a.overall.rounds ? `Strokes gained per round over ${plural(a.overall.rounds, "round")}.` : "No rounds in this period.", W * 0.56, 9.5)
-    .slice(0, 2).forEach((l, i) => d.text(l, M, 190 + i * 12, { size: 9.5, color: "#c7c7cc" }));
+    .slice(0, 2).forEach((l, i) => d.text(l, M, 190 + i * 12, { size: 9.5, color: P.grey }));
   // badges
   let bx = M;
   if (CMP) { for (const [i, s0] of CMP.entries()) if (s0.a.overall.rank) { const [f, t] = rankColors(s0.a.overall.rank); bx += badge(`${s0.label} Rank ${s0.a.overall.rank} of ${s0.a.overall.of}`, bx, 220, f, t) + 6; } void ycol; }
   else if (a.overall.rank) { const [f, t] = rankColors(a.overall.rank); bx += badge(`Rank ${a.overall.rank} of ${a.overall.of}`, bx, 220, f, t) + 6; }
-  if (!CMP) bx += badge(plural(a.overall.rounds, "round"), bx, 220, "#3a3a3c") + 6;
+  if (!CMP) bx += badge(plural(a.overall.rounds, "round"), bx, 220, "#ffffff", P.ink, P.hair) + 6;
   if (!CMP && a.form) { const w = formWord(a.form.last - a.form.first, a.form.long); // (update 695: not on the comparison report) void STEADY; // (update 670: the form word)
     if (w) bx += badge(`Form: ${w[0]}`, bx, 220, w[2], "#0b0b0d") + 6; } // (update 671: the word's own colour, yellow to green or red)
   // form sparkline (right side)
@@ -565,13 +564,13 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     // (update 694) Compare: no rank trend; (update 695) the change from the first season to the last as a third column, level
     // with the seasons' numbers and as big: green better, red worse; then the rank's change
     const colW0 = Math.min(175, W / (nY + 1)), big = nY === 2 ? 44 : nY === 3 ? 34 : 26, x0 = M + nY * colW0 + 14;
-    const v0 = A0.a.overall.value, v1 = A1.a.overall.value, r2 = dShown(v1, v0), col = r2 == null || r2 === 0 ? "#c7c7cc" : r2 > 0 ? "#7ee2a2" : "#ff8a80";
-    d.line(x0 - 16, 130, x0 - 16, 200, { color: "#3a3a3c", width: 0.8 });
-    { const t = `Change \u00b7 ${A0.label} to ${A1.label}`; cap(textWidth(t.toUpperCase(), 7, true) + 1.4 * t.length < M + W - x0 ? t : "Change", x0, 138.5, "#c7c7cc", "left", 7); }
+    const v0 = A0.a.overall.value, v1 = A1.a.overall.value, r2 = dShown(v1, v0), col = r2 == null || r2 === 0 ? P.grey : r2 > 0 ? P.up : P.down;
+    d.line(x0 - 16, 130, x0 - 16, 200, { color: P.hair, width: 0.8 });
+    { const t = `Change \u00b7 ${A0.label} to ${A1.label}`; cap(textWidth(t.toUpperCase(), 7, true) + 1.4 * t.length < M + W - x0 ? t : "Change", x0, 138.5, P.grey, "left", 7); }
     d.text(r2 == null ? "\u2014" : `${r2 > 0 ? "+" : r2 < 0 ? "\u2212" : ""}${Math.abs(r2).toFixed(2)}`, x0 - 2, 176, { size: big, bold: true, color: col, spacing: -1 });
-    d.text(r2 == null ? "Not enough rounds to compare." : r2 === 0 ? "The same per round." : `A round ${r2 > 0 ? "better" : "worse"} than ${A0.label}.`, x0, 191, { size: 8, color: "#a1a1a6" });
+    d.text(r2 == null ? "Not enough rounds to compare." : r2 === 0 ? "The same per round." : `A round ${r2 > 0 ? "better" : "worse"} than ${A0.label}.`, x0, 191, { size: 8, color: P.soft });
     const k0 = A0.a.overall.rank, k1 = A1.a.overall.rank;
-    if (k0 && k1) d.text(`Rank ${k0} \u2192 ${k1}${k1 < k0 ? ` (up ${k0 - k1})` : k1 > k0 ? ` (down ${k1 - k0})` : " (the same)"}`, x0, 203, { size: 7.5, bold: true, color: k1 < k0 ? "#7ee2a2" : k1 > k0 ? "#ff8a80" : "#c7c7cc" });
+    if (k0 && k1) d.text(`Rank ${k0} \u2192 ${k1}${k1 < k0 ? ` (up ${k0 - k1})` : k1 > k0 ? ` (down ${k1 - k0})` : " (the same)"}`, x0, 203, { size: 7.5, bold: true, color: k1 < k0 ? P.up : k1 > k0 ? P.down : P.grey });
   } else if (a.series.length >= 4) {
     // (update 1185) the Stats page's hero chart: the rolling 12-round average (3 events on the DP World Tour), the green
     // zone at the top 10 pace (the #10 player's average), red below 0, the season average dashed
@@ -582,26 +581,26 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const b10 = a.overall.top10, season = a.overall.value, x0 = M + W * 0.47, w = W * 0.53 + 12, top = logo ? 62 : 50, ht = logo ? 112 : 124; /* (update 1187: its title level with Performance Report) */ /* (update 1186) bigger, the right half of the hero, no box behind it */
     const all = [...vals, ...(b10 != null ? [b10] : []), ...(season != null ? [season] : [])];
     const lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2, Y = (v) => top + ((hi - v) / (hi - lo || 1)) * ht, L = 16, pw = w - 12 - L;
-    cap(`SG: Total \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0 + 16, top - 10, "#8e8e93", "left", 6.5);
-    if (b10 != null && b10 < hi) d.rect(x0 + L, top, pw, Math.max(0, Y(b10) - top), { fill: "#1c3322" });
-    if (lo < 0) { const y0 = Math.max(top, Math.min(top + ht, Y(0))); d.rect(x0 + L, y0, pw, top + ht - y0, { fill: "#34191b" }); }
-    const step = hi - lo > 3 ? 1 : 0.5; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) d.text(`${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`, x0 + L - 4, Y(v) + 2.2, { size: 6, color: "#8e8e93", align: "right" });
-    if (b10 != null) d.line(x0 + L, Y(b10), x0 + L + pw, Y(b10), { color: "#30d158", width: 0.6 });
-    if (season != null) d.line(x0 + L, Y(season), x0 + L + pw, Y(season), { color: "#e5e5ea", width: 0.8, dash: [3, 2] });
+    cap(`SG: Total \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0 + 16, top - 10, P.soft, "left", 6.5);
+    if (b10 != null && b10 < hi) d.rect(x0 + L, top, pw, Math.max(0, Y(b10) - top), { fill: "#e3f2e7" });
+    if (lo < 0) { const y0 = Math.max(top, Math.min(top + ht, Y(0))); d.rect(x0 + L, y0, pw, top + ht - y0, { fill: "#fbe8e8" }); }
+    const step = hi - lo > 3 ? 1 : 0.5; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) d.text(`${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`, x0 + L - 4, Y(v) + 2.2, { size: 6, color: P.soft, align: "right" });
+    if (b10 != null) d.line(x0 + L, Y(b10), x0 + L + pw, Y(b10), { color: P.up, width: 0.6 });
+    if (season != null) d.line(x0 + L, Y(season), x0 + L + pw, Y(season), { color: "#5f6368", width: 0.8, dash: [3, 2] });
     const pts = vals.map((v, i) => [x0 + L + (i / Math.max(1, vals.length - 1)) * pw, Y(v)]);
     d.polyline(pts, { color: P.goldLight, width: 1.8 });
     d.dot(...pts[pts.length - 1], 3, P.goldLight);
-    d.text(`Green: top 10 pace${b10 != null ? ` (${b10 >= 0 ? "+" : "\u2212"}${Math.abs(b10).toFixed(2)})` : ""} \u00b7 red: below 0 \u00b7 dashed: season avg`, x0 + 16, top + ht + 16, { size: 7, color: "#8e8e93" });
+    d.text(`Green: top 10 pace${b10 != null ? ` (${b10 >= 0 ? "+" : "\u2212"}${Math.abs(b10).toFixed(2)})` : ""} \u00b7 red: below 0 \u00b7 dashed: season avg`, x0 + 16, top + ht + 16, { size: 7, color: P.soft });
   } else if (a.series.length >= 3) {
     const vals = ma(a.series.map((q) => q.value)), x0 = M + W * 0.62, w = W * 0.38, top = 104, ht = 74;
     const lo = Math.min(...vals, 0), hi = Math.max(...vals, 0), Y = (v) => top + ht - ((v - lo) / (hi - lo || 1)) * ht;
-    d.roundRect(x0 - 12, top - 22, w + 12, ht + 52, 12, { fill: "#141815" });
-    cap("SG Trend - Rolling 10-round average", x0, top - 6, "#8e8e93", "left", 6.5);
-    d.line(x0, Y(0), x0 + w - 12, Y(0), { color: "#3a3a3c", width: 0.5, dash: [2, 2] });
+    d.roundRect(x0 - 12, top - 22, w + 12, ht + 52, 12, { fill: P.mist });
+    cap("SG Trend - Rolling 10-round average", x0, top - 6, P.soft, "left", 6.5);
+    d.line(x0, Y(0), x0 + w - 12, Y(0), { color: P.hair, width: 0.5, dash: [2, 2] });
     const pts = vals.map((v, i) => [x0 + (i / (vals.length - 1)) * (w - 12), Y(v)]);
     d.polyline(pts, { color: P.goldLight, width: 1.8 });
     d.dot(...pts[pts.length - 1], 3, P.goldLight);
-    d.text("Above the dotted line = gaining strokes", x0, top + ht + 18, { size: 6.5, color: "#8e8e93" });
+    d.text("Above the dotted line = gaining strokes", x0, top + ht + 18, { size: 6.5, color: P.soft });
   }
   y = heroH + 22;
   if (!a.overall.rounds) { footer(); return d.output(); }
@@ -668,27 +667,25 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const t = (a.catTrend || []).find((q) => q.cat === c.cat); // (update 580: the last 12 rounds against the 12 before)
     d.text(c.name, M, y + 15, { size: 11.5, bold: true, color: P.ink });
     d.text(c.rank ? `Rank ${c.rank} of ${c.of}` : "", M, y + 27, { size: 8, bold: !!c.rank, color: c.rank ? rankInk(c.rank) : P.grey });
-    d.roundRect(gx, y + 8, gw, 15, 7.5, { fill: P.track }); // (update 574: as tall as the Better / Worse pills)
+    d.roundRect(gx, y + 11.5, gw, 8, 2, { fill: P.track }); /* (update 1205) the site's thin bar: a grey track, the bar from the middle line */
     // (update 575) one scale for every row, so the bars compare: the biggest value or Tour Avg among the categories (a little
     // short of the end); it was each category's own field, and a smaller bar could look bigger
     const off = (v) => Math.max(-1, Math.min(1, v / gaugeMax)) * half;
     if (c.value != null) {
       const w = Math.max(10, Math.abs(off(c.value))), x0 = c.value >= 0 ? zx : zx - w, fill = c.value >= 0 ? P.up : P.down, light = c.value >= 0 ? "#4fb97a" : "#e8665e";
       // rounded at the far end, square where it meets the middle line
-      d.roundRect(x0, y + 8, w, 15, 7.5, { fill });
-      d.rect(c.value >= 0 ? zx : zx - Math.min(7.5, w), y + 8, Math.min(7.5, w), 15, { fill });
-      d.roundRect(c.value >= 0 ? zx : x0 + 3.5, y + 10, Math.max(3, w - 3.5), 4.2, 2.1, { fill: light });
-      d.rect(c.value >= 0 ? zx : zx - 2, y + 10, 2, 4.2, { fill: light });
+      void light; d.rect(x0, y + 11.5, w, 8, { fill });
     }
-    d.line(zx, y + 4, zx, y + 27, { color: "#000000", width: 1.1 }); // zero
+    d.line(zx, y + 8.5, zx, y + 22.5, { color: "#5f6368", width: 1 }); // zero
     // (update 576: no Tour Avg line)
     // (update 182: "Better by" / "Worse by", right-aligned in the card, the value just left of it)
     // (update 580) "Trend: +0.10" (green), "Trend: -0.09" (red), "Trend: 0.00" (grey)
     const r2 = t && t.change != null ? Math.round(t.change * 100) / 100 : null;
     const chLabel = r2 != null && r2 !== 0 ? `Trend: ${r2 > 0 ? "+" : "-"}${Math.abs(r2).toFixed(2)}` : null;
     d.text(fmtSG(c.value), vx, y + 19, { size: 18, bold: true, color: tone(c.value) });
-    if (chLabel) badge(chLabel, bx0, y + 18, t.change > 0 ? P.up : P.down);
-    else if (r2 != null) badge("Trend: 0.00", bx0, y + 18, "#8e8e93");
+    /* (update 1205) the trend as the site shows it: an arrow and the change, in green or red */
+    if (r2 != null) { const tc = r2 > 0 ? P.up : r2 < 0 ? P.down : P.soft; d.text(`${r2 > 0 ? "+" : r2 < 0 ? "-" : ""}${Math.abs(r2).toFixed(2)}`, M + W, y + 18, { size: 10, bold: true, color: tc, align: "right" }); cap("Trend", M + W, y + 28, P.soft, "right", 5.8); }
+    void chLabel;
     y += 32; // (update 573: a little closer, so What stands out fits under it on page 1)
   }
   y += 6; // (update 574: a little room under Putting's rank)
@@ -912,11 +909,9 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
   /* (update 564) This season vs Last season: a bar for each season in each category (strokes gained per round), and the
      differences in a few plain lines on the right */
   function drawYoY(yo, x, ty, w, h, bigH = false) {
-    d.roundRect(x, ty, 24, h, 10, { fill: P.night });
-    d.roundRect(x + w - 24, ty, 24, h, 10, { fill: P.night2 });
-    d.gradient(x + 12, ty, w - 24, h, P.night, P.night2, { dir: "h", steps: 40 });
-    cap("This season vs Last season", x + 16, ty + 16 + (bigH ? 2 : 0), P.goldLight, "left", bigH ? 8.6 : 6.6);
-    const cNow = P.goldLight, cPrev = "#8e8e93";
+    d.roundRect(x, ty, w, h, 10, { fill: "#ffffff", stroke: P.hair, lineWidth: 0.9 }); /* (update 1205) a white card */
+    cap("This season vs Last season", x + 16, ty + 16 + (bigH ? 2 : 0), P.gold, "left", bigH ? 8.6 : 6.6);
+    const cNow = P.band, cPrev = "#9aa2ae";
     // the key
     // (update 565) the key just after the title (never over it)
     const T0 = "THIS SEASON VS LAST SEASON", tz0 = bigH ? 8.6 : 6.6;
@@ -925,7 +920,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const keyW = [`${yo.lastY} (${yo.nPrev} rds)`, `${yo.thisY} (${yo.nNow} rds)`].reduce((t, l) => t + textWidth(l, 7, true) + 22, 0);
     const keyDown = kx + keyW > x + w * 0.57 - 4, kyo = keyDown ? 16 : 0;
     if (keyDown) kx = x + 16;
-    for (const [lab, col] of [[`${yo.lastY} (${yo.nPrev} rds)`, cPrev], [`${yo.thisY} (${yo.nNow} rds)`, cNow]]) { d.rect(kx, ty + 9 + kyo, 8, 8, { fill: col }); d.text(lab, kx + 11, ty + 16 + kyo, { size: 7, bold: true, color: "#d1d1d6" }); kx += textWidth(lab, 7, true) + 22; }
+    for (const [lab, col] of [[`${yo.lastY} (${yo.nPrev} rds)`, cPrev], [`${yo.thisY} (${yo.nNow} rds)`, cNow]]) { d.rect(kx, ty + 9 + kyo, 8, 8, { fill: col }); d.text(lab, kx + 11, ty + 16 + kyo, { size: 7, bold: true, color: P.ink }); kx += textWidth(lab, 7, true) + 22; }
     // the chart
     // (update 567) no y-axis numbers; "SG / rd" up the side; under the lowest bar, room for its number before the category names
     const vals = yo.rows.flatMap((r) => [r.now, r.prev]).filter((v) => v != null), hasNeg = vals.some((v) => v < -0.005);
@@ -940,13 +935,13 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
         if (v == null) continue;
         const yv = Y(v), hh = Math.max(0.6, Math.abs(yv - zy));
         d.rect(mid + off, Math.min(yv, zy), bw, hh, { fill: col });
-        d.text(fmtSG(v), mid + off + bw / 2, v >= 0 ? yv - 3 : yv + 8, { size: 6, bold: true, color: col === cNow ? cNow : "#c7c7cc", align: "center" });
+        d.text(fmtSG(v), mid + off + bw / 2, v >= 0 ? yv - 3 : yv + 8, { size: 6, bold: true, color: col === cNow ? cNow : P.grey, align: "center" });
       }
-      d.text(r.name === "Total" ? "Total" : r.name.replace("Around-the-Green", "Around Green"), mid, catY, { size: 7, bold: r.name === "Total", color: "#d1d1d6", align: "center" });
+      d.text(r.name === "Total" ? "Total" : r.name.replace("Around-the-Green", "Around Green"), mid, catY, { size: 7, bold: r.name === "Total", color: P.ink, align: "center" });
     });
     // the differences
     const ix = x + w * 0.57 + 6, iw = w * 0.43 - 22;
-    cap("The differences", ix, ty + 16 + (bigH ? 2 : 0), P.goldLight, "left", bigH ? 8.6 : 6.3);
+    cap("The differences", ix, ty + 16 + (bigH ? 2 : 0), P.gold, "left", bigH ? 8.6 : 6.3);
     const tot = yo.rows[0], parts = yo.rows.slice(1).filter((r) => r.ch != null).sort((p, q) => q.ch - p.ch);
     const lines = [];
     if (tot.ch != null) lines.push([tot.ch, Math.abs(tot.ch) < 0.005 ? `Overall: the same as ${yo.lastY}, ${fmtSG(tot.now)} per round.` : `Overall: ${Math.abs(tot.ch).toFixed(2)} per round ${tot.ch > 0 ? "better" : "worse"} than ${yo.lastY} (${fmtSG(tot.prev)} \u2192 ${fmtSG(tot.now)}).`]);
@@ -961,10 +956,10 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     for (const [v, t] of lines.slice(0, 4)) {
       const ls = wrap(t, iw - 12, fs).slice(0, 2), bh = ls.length * lh + 3;
       if (top0 + bh > ty + h - 8) break;
-      const col = Math.abs(v) < 0.005 ? "#8e8e93" : v > 0 ? "#30d158" : "#ff453a";
+      const col = Math.abs(v) < 0.005 ? "#8e8e93" : v > 0 ? P.up : P.down;
       d.roundRect(ix, top0, 3.5, bh, 1.75, { fill: col });
       const mid = top0 + bh / 2, first = mid - ((ls.length - 1) * lh) / 2 + fs * 0.35;
-      ls.forEach((l, j) => d.text(l, ix + 10, first + j * lh, { size: fs, color: "#e5e5ea" }));
+      ls.forEach((l, j) => d.text(l, ix + 10, first + j * lh, { size: fs, color: P.ink }));
       top0 += bh + 5;
     }
   }
@@ -1004,17 +999,14 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       section("By the numbers", "At a glance", rows * (th + gap) + (yo ? yoH + gap : 0));
       tiles.slice(0, 4).forEach((t, i) => {
         const x = M + (i % cols) * (tw + gap), ty0 = y + Math.floor(i / cols) * (th + gap), ty = ty0 + cOff;
-        // a dark tile with rounded corners and a soft left-to-right blend
-        d.roundRect(x, ty0, 24, th, 10, { fill: P.night });
-        d.roundRect(x + tw - 24, ty0, 24, th, 10, { fill: P.night2 });
-        d.gradient(x + 12, ty0, tw - 24, th, P.night, P.night2, { dir: "h", steps: 30 });
+        d.roundRect(x, ty0, tw, th, 10, { fill: "#ffffff", stroke: P.hair, lineWidth: 0.9 }); /* (update 1205) a white card, as the site */
         const sq = yo ? 1 : 0; // (update 564: the shorter cards)
         const bigH = isDP && th > th0 * 1.2; // (update 583: the DP World Tour's stretched cards: bigger headings)
-        cap(t.label, x + 16, ty + (sq ? 13 : 20) - (bigH ? 4 : 0), P.goldLight, "left", bigH ? 8.6 : 6.4);
+        cap(t.label, x + 16, ty + (sq ? 13 : 20) - (bigH ? 4 : 0), P.gold, "left", bigH ? 8.6 : 6.4);
         // the big number, as large as fits
         let size = sq ? 16 : 24; while (size > 12 && textWidth(t.big, size, true) > tw * 0.5) size -= 1;
-        d.text(t.big, x + 16, ty + (sq ? 31 : 50), { size, bold: true, color: "#ffffff" });
-        String(sq && t.textShort ? t.textShort : t.text).split("\n").flatMap((p0) => wrap(p0, tw * 0.54, sq ? 6.8 : 7.8)).slice(0, sq ? 2 : 3) /* (update 584: a line break where it says so) */.forEach((l, j) => d.text(l, x + 16, ty + (sq ? 41 : 64) + j * (sq ? 8 : 9.5), { size: sq ? 6.8 : 7.8, color: "#a1a1a6" }));
+        d.text(t.big, x + 16, ty + (sq ? 31 : 50), { size, bold: true, color: P.ink });
+        String(sq && t.textShort ? t.textShort : t.text).split("\n").flatMap((p0) => wrap(p0, tw * 0.54, sq ? 6.8 : 7.8)).slice(0, sq ? 2 : 3) /* (update 584: a line break where it says so) */.forEach((l, j) => d.text(l, x + 16, ty + (sq ? 41 : 64) + j * (sq ? 8 : 9.5), { size: sq ? 6.8 : 7.8, color: P.grey }));
         // a small picture on the right
         const vx = x + tw * 0.6, vw = tw * 0.4 - 18, vy = ty + (sq ? 11 : 30) + (bigH ? 9 : 0); // (update 584: under the bigger heading)
         if (t.viz === "yBars") {
@@ -1022,23 +1014,23 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           const rh = Math.min(16, 44 / t.v.length), lw0 = Math.min(vw * 0.5, Math.max(...t.v.map((q) => textWidth(q.label, 7, true))) + 6);
           t.v.forEach((q, j) => { const yy = vy + 4 + j * rh, bx = vx + lw0, bw2 = vw - lw0 - 26;
             let lt = String(q.label); while (lt.length > 3 && textWidth(lt, 7, true) > lw0 - 5) lt = lt.slice(0, -1); if (lt !== String(q.label)) lt = `${lt.trimEnd()}\u2026`;
-            d.text(lt, vx, yy + 6, { size: 7, bold: true, color: ycolD(q.i) });
-            d.roundRect(bx, yy, bw2, 7, 3.5, { fill: "#2c2c2e" });
-            if (q.t > 0) d.roundRect(bx, yy, Math.max(7, bw2 * Math.min(1, q.t)), 7, 3.5, { fill: ycolD(q.i) });
-            d.text(q.txt, vx + vw, yy + 6.5, { size: 7.5, bold: true, color: ycolD(q.i), align: "right" }); });
+            d.text(lt, vx, yy + 6, { size: 7, bold: true, color: ycol(q.i) });
+            d.roundRect(bx, yy, bw2, 7, 3.5, { fill: P.track });
+            if (q.t > 0) d.roundRect(bx, yy, Math.max(7, bw2 * Math.min(1, q.t)), 7, 3.5, { fill: ycol(q.i) });
+            d.text(q.txt, vx + vw, yy + 6.5, { size: 7.5, bold: true, color: ycol(q.i), align: "right" }); });
         } else if (t.viz === "bar") {
-          d.roundRect(vx, vy + 12, vw, 7, 3.5, { fill: "#2c2c2e" });
+          d.roundRect(vx, vy + 12, vw, 7, 3.5, { fill: P.track });
           d.roundRect(vx, vy + 12, Math.max(7, vw * t.v), 7, 3.5, { fill: P.goldLight });
           d.text(`${Math.round(t.v * 100)}%`, vx + vw, vy + 36, { size: 15, bold: true, color: P.goldLight, align: "right" });
         } else if (t.viz === "dots") {
           const n = Math.min(nb.n, 12), r = Math.min(4.5, vw / (n * 2.6)), stepX = vw / n;
-          for (let k = 0; k < n; k++) d.dot(vx + stepX * (k + 0.5), vy + 16, r, k < Math.min(t.v, n) ? P.goldLight : "#3a3a3c");
+          for (let k = 0; k < n; k++) d.dot(vx + stepX * (k + 0.5), vy + 16, r, k < Math.min(t.v, n) ? P.goldLight : P.track);
         } else if (t.viz === "pair") {
           // (update 552) from a zero line in the middle: a gain to the right, a loss to the left
           const mine = t.v.now ?? 0, best = t.v.bestV, mx = Math.max(Math.abs(mine), Math.abs(best), 0.01);
           const tx = vx + 24, tw = vw - 58, mid = tx + tw / 2;
           d.line(mid, vy + 2, mid, vy + 31, { color: "#5f6368", width: 0.6, dash: [2, 1.5] });
-          for (const [j, v, lab, col] of [[0, mine, "Now", "#8e8e93"], [1, best, "Peak", P.goldLight]]) {
+          for (const [j, v, lab, col] of [[0, mine, "Now", P.soft], [1, best, "Peak", P.goldLight]]) {
             const yy = vy + 6 + j * 16, len = Math.max(3, (tw / 2) * Math.abs(v) / mx);
             d.text(lab, vx, yy + 6, { size: 7, bold: true, color: col });
             d.roundRect(v >= 0 ? mid : mid - len, yy, len, 7, 3.5, { fill: col });
@@ -1047,7 +1039,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           }
         } else if (t.viz === "steadyVsTour") {
           const { mine: m1, tour: m2 } = t.v, mx = Math.max(m1, m2 ?? 0, 0.01), mid = vx + vw / 2;
-          for (const [j, v, col, lab] of [[0, m1, P.goldLight, "Player"], [1, m2, "#8e8e93", "Tour Avg"]]) {
+          for (const [j, v, col, lab] of [[0, m1, P.goldLight, "Player"], [1, m2, P.soft, "Tour Avg"]]) {
             if (v == null) continue;
             const yy = vy + 6 + j * 16, half = (vw / 2 - 4) * (v / mx);
             d.roundRect(mid - half, yy, half * 2, 7, 3.5, { fill: col });
@@ -1055,7 +1047,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           }
         } else if (t.viz === "swing") {
           const s1 = t.v.steady.sd, s2 = t.v.swingy ? t.v.swingy.sd : s1, mx = Math.max(s1, s2, 0.01), mid = vx + vw / 2;
-          for (const [j, v, col, lab] of [[0, s1, P.goldLight, "Steadiest"], [1, s2, "#8e8e93", "Swingiest"]]) {
+          for (const [j, v, col, lab] of [[0, s1, P.goldLight, "Steadiest"], [1, s2, P.soft, "Swingiest"]]) {
             const yy = vy + 6 + j * 16, half = (vw / 2 - 4) * (v / mx);
             d.roundRect(mid - half, yy, half * 2, 7, 3.5, { fill: col });
             d.text(lab, vx, yy - 2, { size: 6, bold: true, color: col });
@@ -1108,15 +1100,15 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const tw = (W - 2 * 8) / 3, th = CMP ? -6 : 74, ty = y; // (update 651: three tiles, no Quickest win) (update 697: none on the comparison report)
     const tile = (i, kicker, value, vcol, line, dark = false) => {
       const x = M + i * (tw + 8);
-      d.roundRect(x, ty, tw, th, 9, { fill: dark ? "#141414" : P.mist });
-      cap(kicker, x + 10, ty + 15, dark ? P.goldLight : P.soft, "left", 6.4);
+      d.roundRect(x, ty, tw, th, 9, { fill: dark ? "#ffffff" : P.mist, stroke: dark ? P.hair : null, lineWidth: 0.9 }); /* (update 1205: no dark tile) */
+      cap(kicker, x + 10, ty + 15, dark ? P.gold : P.soft, "left", 6.4);
       d.text(value, x + 10, ty + 40, { size: 21, bold: true, color: vcol });
       const ls = wrap(line, tw - 20, 7.6, false).slice(0, 2);
-      ls.forEach((t, k) => d.text(t, x + 10, ty + 54 + k * 9.2, { size: 7.6, color: dark ? "#c7c7cc" : P.grey }));
+      ls.forEach((t, k) => d.text(t, x + 10, ty + 54 + k * 9.2, { size: 7.6, color: P.grey }));
     };
     const net = a.overall?.value;
     if (!CMP) {
-    tile(0, "Net per round", net != null ? sg(net) : "—", net == null ? "#ffffff" : net >= 0 ? "#30d158" : "#ff453a",
+    tile(0, "Net per round", net != null ? sg(net) : "—", net == null ? P.ink : net >= 0 ? P.up : P.down,
       [a.overall?.rank ? `Rank ${a.overall.rank} of ${a.overall.of}` : "", a.netTrend != null && Math.abs(a.netTrend) >= 0.01 ? `${a.netTrend >= 0 ? "up" : "down"} ${Math.abs(a.netTrend).toFixed(2)} on the ${a.halves?.n || ""} ${a.halves?.unit || "rounds"} before`.replace(/\s+/g, " ") : ""].filter(Boolean).join(" · "), true);
     if (best && best.perRound > 0) tile(1, "Biggest weapon", sg(best.perRound), P.up, `${full(best)}${best.rank ? ` · rank ${best.rank}` : ""}`);
     else tile(1, "Biggest weapon", "—", P.soft, "No skill gaining yet");
@@ -1283,8 +1275,8 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     if (order.length) {
       newPage();
       y -= 12;
-      d.rect(M, y - 7, 3, 9, { fill: P.gold });
-      cap("Detail", M + 9, y, P.gold); y += 23;
+      d.rect(M, y - 10, W, 2.6, { fill: P.band }); /* (update 1205: the gold rule) */
+      cap("Detail", M, y + 6, P.gold); y += 31;
       d.text("Additional Stats", M, y, { size: 17, bold: true, color: P.ink }); y += 14;
       for (const l of wrap(`Each ${FR} side by side: the value and its rank in it (out of the players compared then). The better ${FR} for each stat is highlighted in green. Diff: ${A1.label} against ${A0.label} (green = better).`, W, 7.5)) { d.text(l, M, y + 4, { size: 7.5, color: P.grey }); y += 10; }
       y += 4;
@@ -1293,10 +1285,10 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       const RH = Math.max(11, Math.min(22, (H - 54 - y - 26 - nSec * 20) / order.length)), K = Math.min(1.15, Math.max(0.82, RH / 17)); // (update 695: bigger type when there's room) // (taller rows when the page has room)
       const colX = (i) => M + LW + i * CW;
       const headRow = () => {
-        d.roundRect(M, y, W, 20, 5, { fill: P.night });
-        cap("Stat", M + 8, y + 13.5, "#a1a1a6", "left", 7 * K);
-        CMP.forEach((s0, i) => cap(`${s0.label} \u00b7 ${plural(s0.a.overall.rounds, "rd")}`, colX(i) + CW - 8, y + 13.5, ycolD(i), "right", 7 * K));
-        cap("Diff", M + W - 8, y + 13.5, "#a1a1a6", "right", 7 * K);
+        d.roundRect(M, y, W, 20, 5, { fill: P.mist }); /* (update 1205: light) */
+        cap("Stat", M + 8, y + 13.5, P.soft, "left", 7 * K);
+        CMP.forEach((s0, i) => cap(`${s0.label} \u00b7 ${plural(s0.a.overall.rounds, "rd")}`, colX(i) + CW - 8, y + 13.5, ycol(i), "right", 7 * K));
+        cap("Diff", M + W - 8, y + 13.5, P.soft, "right", 7 * K);
         y += 24;
       };
       headRow();
@@ -1335,8 +1327,8 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     newPage();
     // (the same heading as the other pages' sections)
     y -= 12;
-    d.rect(M, y - 7, 3, 9, { fill: P.gold });
-    cap("Detail", M + 9, y, P.gold); y += 23;
+    d.rect(M, y - 10, W, 2.6, { fill: P.band }); /* (update 1205: the gold rule) */
+    cap("Detail", M, y + 6, P.gold); y += 31;
     d.text("Additional Stats", M, y, { size: 17, bold: true, color: P.ink }); y += 14; // (update 651: was Basic Stats)
     d.text(`Ranks are out of the ${a.players ?? 1} ${a.players === 1 ? "player" : "players"} compared (at least ${a.minRounds ?? 1} ${a.minRounds === 1 ? "round" : "rounds"} of strokes gained${a.tour ? `, ${a.tour}` : ""}); someone with no value for a stat counts below everyone who has one.`, M, y + 4, { size: 7.5, color: P.grey });
     y += 6;
@@ -1505,8 +1497,8 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
   if (a.productTable) {
     newPage();
     y -= 12;
-    d.rect(M, y - 7, 3, 9, { fill: P.gold });
-    cap("Equipment", M + 9, y, P.gold); y += 23;
+    d.rect(M, y - 10, W, 2.6, { fill: P.band }); /* (update 1205: the gold rule) */
+    cap("Equipment", M, y + 6, P.gold); y += 31;
     d.text("By Product", M, y, { size: 17, bold: true, color: P.ink }); y += 14;
     // (update 517: wrapped, so it never runs off the page)
     for (const l of wrap(`Each kind of club (and ball) you've used, with every model of it: strokes gained per round in the rounds each was used, and the stats recorded with it. Each model is shown by its color in the key. * Fewer than 10 rounds: read with care.${CMP ? ` The vertical dashed line separates the ${FR}s.` : ""}`, W, 7.5)) { d.text(l, M, y + 4, { size: 7.5, color: P.grey }); y += 10; }
@@ -1592,8 +1584,11 @@ async function loadLogo() {
       const k = Math.min(1, 600 / img.naturalWidth);
       const c = Object.assign(document.createElement("canvas"), { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
       const x = c.getContext("2d");
-      x.fillStyle = "#0b0c0c"; x.fillRect(0, 0, c.width, c.height);
-      x.drawImage(img, 0, 0, c.width, c.height);
+      /* (update 1205) the report is white now: the (white) logo drawn dark on white */
+      const t = Object.assign(document.createElement("canvas"), { width: c.width, height: c.height }), tx = t.getContext("2d");
+      tx.drawImage(img, 0, 0, c.width, c.height); tx.globalCompositeOperation = "source-in"; tx.fillStyle = "#0b0d12"; tx.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(t, 0, 0);
       return { dataUrl: c.toDataURL("image/jpeg", 0.92), w: img.naturalWidth, h: img.naturalHeight, pw: c.width, ph: c.height };
     } catch { /* not there: try the next */ }
   }

@@ -4599,3 +4599,8 @@ html[data-theme] .ci2-head { margin: 0 !important; border-radius: 0 !important; 
 @media (max-width: 640px) {
   html[data-theme] main .ci2-head { margin-left: calc(50% - 50vw) !important; margin-right: 0 !important; width: 100vw !important; max-width: none !important; box-sizing: border-box !important; }
 }
+/* (update 1205) Course Insights dumbbells on one line: label | track | difference */
+html[data-theme] .ci-dbl .ci-dbr { display: grid !important; grid-template-columns: var(--dk, 9.5em) minmax(0, 1fr) 4.6em; align-items: center; gap: 8px; padding: 9px 0 !important; }
+html[data-theme] .ci-dbl .ci-dbr .pm-cat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+html[data-theme] .ci-dbl .ci-dbr .pm-track { margin: 0 5px; }
+html[data-theme] .ci-dbl .ci-dbr .pm-chg { text-align: right; white-space: nowrap; font-size: 12.5px; }
