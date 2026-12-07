@@ -395,7 +395,7 @@ export function sgDashboard(container, opts) {
       } else st.tour = [st.tour[0]];
       /* (update 1229) the top bar offers the tours of the player on screen (their entered rounds too, as Practice); not from a
          copy of the page kept hidden */
-      if (!opts.practice && !container.closest?.("[hidden]")) {
+      if (!opts.practice && !container.closest?.("[hidden]") && st.view2 !== "equip") { // (update 1232: not under Equipment, which is the whole field: it keeps the tour picked)
         // (update 1231) the player's own tours, for the top bar while they're picked (with nobody on screen: the header's player, from the field)
         if (me) setPlayerTours(me.key, tourList);
         else { const ck = currentPlayer()?.key, cp = ck && field.find((p) => p.key === ck && p.rounds?.length); if (cp) setPlayerTours(ck, [...new Set(cp.rounds.map((rd) => rd.tour || ""))]); }

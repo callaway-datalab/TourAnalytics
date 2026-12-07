@@ -4894,3 +4894,11 @@ html[data-theme] main:has(.entry-nav) { padding-bottom: calc(var(--botbar-h, 0px
 @media (max-width: 640px) {
   html.kb-typing .botbar { transform: none !important; visibility: hidden; }
 }
+
+/* (update 1232) Equipment: the season and tournament as pills (as on Stats): the season gold, the tournament outlined and as
+   wide as its name (long names cut short); its menu scrolls */
+html[data-theme] .eq-pills { margin: 0; flex-wrap: nowrap; min-width: 0; max-width: 100%; }
+html[data-theme] .eq-pills .eq-yrpill { flex: none; }
+html[data-theme] .eq-pills .eq-evpill { flex: 0 1 auto; min-width: 0; max-width: 520px; }
+html[data-theme] .pm-menu.bc-yrmenu { max-width: min(560px, calc(100vw - 16px)); overflow-y: auto; }
+html[data-theme] .pm-menu.bc-yrmenu .pm-opt { overflow: hidden; text-overflow: ellipsis; }

@@ -10,6 +10,7 @@ import { el, mount, byTour } from "../ui.js";
 import { gearInfo, statDef, fmtStat } from "../sg.js";
 import { currentPlayer, onCurrent } from "../current.js";
 import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
+import { pmSel } from "../sgPremium.js"; // (update 1232: the season and tournament pills, as on Stats)
 import { bootLog } from "../perf.js"; /* (update 1114) the steps after the shot detail is read, for the Performance readout (a phone reloaded there) */
 
 const KINDS = [["Driver", "Driver"], ["Fairway Wood", "Fairway"], ["Hybrid", "Hybrid"], ["Non-Driver", "Non-Driver"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putter"], ["Ball", "Ball"]];
@@ -112,7 +113,7 @@ export function equipTab(box, me = null) {
   const fbox = el("div", { class: "eq-filters eq-topf" });
   /* (update 1124) the top bar's tour (All is "all" here; a phone reads one tour at a time, so the first); the tour read goes back to the top bar */
   const load = async () => { mount(body, el("p", { class: "muted ta-loading" }, "Reading every player’s equipment…")); const g = TP.getTour(); ST.tour = g === TP.ALL_TOURS ? "all" : g; D = await loadData(ST.tour); if (!root.isConnected) return;
-    if (D?.tours?.length) TP.setTourOptions(D.tours); if (D?.tour) TP.showing(D.tour === "all" ? TP.ALL_TOURS : D.tour); drawHead(); draw(); };
+    if (D?.tours?.length) TP.setTourOptions(D.tours, { field: true }); if (D?.tour) TP.showing(D.tour === "all" ? TP.ALL_TOURS : D.tour); drawHead(); draw(); }; // (update 1232: every tour in the data, whoever's picked: this page is the whole field)
   { const offT = TP.onTour(() => { if (!root.isConnected) { offT(); return; } load(); }); }
   const draw = () => { fm = null; if (!D) return; if (!D.why) drawFilters(); if (D.why) { mount(body, el("div", { class: "panel eq-panel" }, el("p", { class: "muted" }, D.why))); return; }
     try { bootLog(`equipment: drawing ${ST.page}`); mount(body, ST.page === "changes" ? changesPage() : ST.page === "entry" ? entryPage() : [playerPanel(), countPage()]); bootLog(`equipment: drawn (${body.getElementsByTagName("*").length} elements)`); /* (1054) the player's products on Product Count only */ } catch (e) { console.error(e); mount(body, el("p", { class: "muted" }, `This couldn’t be drawn (${e?.message || e}).`)); } };
@@ -130,14 +131,14 @@ export function equipTab(box, me = null) {
   const drawFilters = () => {
     if (ST.page === "entry") { mount(fbox, entrySel || []); return; }
     const evs = kindEvs(), cur = evNow();
-    const es = el("select", { class: "ip-sel eq-sel eq-evsel", "aria-label": "Tournament" }, [...(ST.page === "changes" ? [] : [el("option", { value: "", ...(!cur ? { selected: true } : {}) }, "All tournaments")]), ...evs.map((e) => el("option", { value: e.key, ...(e.key === cur ? { selected: true } : {}) }, `${e.name} · ${dTxt(e.end)}`))]);
-    es.addEventListener("change", () => { ST.ev = es.value || null; ST.model = null; draw(); });
-    mount(fbox, [yearSel(), evs.length ? es : null]);
+    /* (update 1232) the tournament: a pill menu in the same style as Stats' (outlined, like its Filters pill) */
+    const es = pmSel("Tournament", "ghost eq-evpill", [...(ST.page === "changes" ? [] : [["", "All tournaments"]]), ...evs.map((e) => [e.key, `${e.name} · ${dTxt(e.end)}`])], cur || "", (v) => { ST.ev = v || null; ST.model = null; draw(); });
+    mount(fbox, el("div", { class: "pm-pills eq-pills" }, [yearSel(), evs.length ? es : null].filter(Boolean)));
   };
   // the season picker (shared by Count and Changes)
   const yearSel = () => { if (!ST.year || !(ST.year === "all" || D.years.includes(ST.year))) ST.year = D.years[0] || "all";
-    const s = el("select", { class: "ip-sel eq-sel", "aria-label": "Season" }, [...D.years.map((y) => el("option", { value: y, ...(y === ST.year ? { selected: true } : {}) }, y)), el("option", { value: "all", ...(ST.year === "all" ? { selected: true } : {}) }, "All seasons")]);
-    s.addEventListener("change", () => { ST.year = s.value; ST.ev = null; ST.model = null; draw(); }); return s; };
+    /* (update 1232) the season: the gold year pill, as on Stats and Rankings */
+    return pmSel("Season", "on eq-yrpill", [...D.years.map((y) => [y, y]), ["all", "All seasons"]], ST.year, (v) => { ST.year = v; ST.ev = null; ST.model = null; draw(); }); };
   const inYear = (ek) => { if (!ST.year || !(ST.year === "all" || D.years.includes(ST.year))) ST.year = D.years[0] || "all"; return ST.year === "all" || D.events.get(ek)?.year === ST.year; };
   const tile = (label, big, sub, cls = "") => el("div", { class: `tr-sc-card eq-kpi ${cls}` }, [el("span", { class: "tr-sc-l" }, label), el("b", {}, big), sub ? el("small", {}, sub) : null]);
   const table = (heads, rows, numFrom = 99, cls = "") => el("div", { class: "tr-lb-wrap eq-tw" }, el("table", { class: `tr-lb-t eq-t ${cls}` }, [el("thead", {}, el("tr", {}, heads.map((h, i) => el("th", { class: i >= numFrom ? "num" : null }, h)))),
@@ -294,8 +295,7 @@ export function equipTab(box, me = null) {
     const TN = { R: "PGA TOUR", H: "Korn Ferry" }, evs = Object.entries(F.tours || {}).flatMap(([t, o]) => Object.entries(o || {}).map(([tid, e]) => ({ ...e, tid, t }))).filter((e) => e.players?.length).sort((a, b) => String(a.start).localeCompare(String(b.start)) || (a.t === "R" ? -1 : 1));
     if (!evs.length) return el("section", { class: "panel eq-panel" }, el("p", { class: "muted" }, "No entry lists saved yet: the live feed saves them for tournaments starting within three weeks."));
     if (!ST.fev || !evs.some((e) => e.tid === ST.fev)) ST.fev = evs[0].tid;
-    const E = evs.find((e) => e.tid === ST.fev), sel = el("select", { class: "ip-sel eq-sel eq-evsel", "aria-label": "Tournament" }, evs.map((e) => el("option", { value: e.tid, ...(e.tid === ST.fev ? { selected: true } : {}) }, `${e.name} · ${TN[e.t] || e.t} · ${dTxt(e.start)}`)));
-    sel.addEventListener("change", () => { ST.fev = sel.value; ST.fbrand = null; draw(); });
+    const E = evs.find((e) => e.tid === ST.fev), sel = el("div", { class: "pm-pills eq-pills" }, pmSel("Tournament", "ghost eq-evpill", evs.map((e) => [e.tid, `${e.name} · ${TN[e.t] || e.t} · ${dTxt(e.start)}`]), ST.fev, (v) => { ST.fev = v; ST.fbrand = null; draw(); })); // (update 1232: a pill, as above)
     if (entrySel !== sel) { entrySel = sel; mount(fbox, sel); }
     const rows0 = E.players.map((p, i) => { const P = D.byName.get(nk(p.name)), L = P?.uses.get(K) || [], cur = L.at(-1) || null;
       let since = null; if (cur) { let j = L.length - 1; while (j > 0 && L[j - 1].val === cur.val) j--; since = D.events.get(L[j].ek); }

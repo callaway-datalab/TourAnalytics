@@ -647,6 +647,7 @@ export function pmSel(label, cls, options, cur, onPick) {
       o.addEventListener("click", () => { shut(); if (v !== cur) onPick(v); }); return o; }));
     const r = b.getBoundingClientRect(); menu.style.top = `${Math.round(r.bottom + 6)}px`; menu.style.left = `${Math.max(8, Math.min(Math.round(r.left), innerWidth - 228))}px`; menu.style.maxHeight = `${Math.max(160, Math.round(innerHeight - r.bottom - 24))}px`;
     document.body.append(menu); b.setAttribute("aria-expanded", "true"); menu.querySelector(".pm-opt.on")?.scrollIntoView({ block: "nearest" });
+    { const mw = menu.offsetWidth; if (r.left + mw > innerWidth - 8) menu.style.left = `${Math.max(8, Math.round(innerWidth - 8 - mw))}px`; } // (update 1232: a wide menu, e.g. tournament names, kept on screen)
     addEventListener("pointerdown", away, true); addEventListener("keydown", esc, true); addEventListener("scroll", onScroll, true); });
   return b;
 }

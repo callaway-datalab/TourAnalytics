@@ -509,13 +509,15 @@ function paintChip(n, c) {
 function tourChip() {
   const btn = el("button", { type: "button", class: "tour-go", "aria-haspopup": "listbox", "aria-expanded": "false", title: "Tour" });
   const n = el("span", { class: "tour-chip" }, btn);
-  const paint = () => { btn.textContent = tourLabel(getTour()); btn.setAttribute("aria-label", `Tour: ${tourLabel(getTour())}. Tap to change`); };
+  const shown = () => (tourOptions().length ? tourLabel(getTour()) : tourLabel(ALL_TOURS)); // (update 1232: a player with no data: All)
+  const paint = () => { btn.textContent = shown(); btn.setAttribute("aria-label", `Tour: ${shown()}. Tap to change`); };
   let off = null; const f = () => { if (!n.isConnected && n.dataset.on) { off?.(); return; } paint(); };
   paint(); off = onTour(f, true); setTimeout(() => { if (n.isConnected) n.dataset.on = "1"; else off?.(); }, 3000); /* (a header that wasn't kept: let go) */
+  { const offC = onCurrent(() => { if (!n.isConnected && n.dataset.on) { offC(); return; } paint(); }); } /* (update 1232) a new player: their tours */
   let menu = null; const shut = () => { menu?.remove(); menu = null; btn.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); };
   const away = (e) => { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) shut(); };
   btn.addEventListener("click", () => { if (menu) { shut(); return; }
-    const xs = [...tourOptions()].sort((a, b) => tourRank(a) - tourRank(b)), list = xs.length > 1 ? [...xs, ALL_TOURS] : xs, now = getTour();
+    const xs = [...tourOptions()].sort((a, b) => tourRank(a) - tourRank(b)), list = xs.length > 1 ? [...xs, ALL_TOURS] : xs.length ? xs : [ALL_TOURS], now = xs.length ? getTour() : ALL_TOURS; // (update 1232: no tours for this player: just All)
     menu = el("div", { class: "tour-menu", role: "listbox", "aria-label": "Tour" }, list.map((t) => { const o = el("button", { type: "button", role: "option", class: `tour-opt${t === now ? " on" : ""}`, "aria-selected": String(t === now) }, tourLabel(t));
       o.addEventListener("click", () => { shut(); setTour(t); }); return o; }));
     const r = btn.getBoundingClientRect(); menu.style.top = `${Math.round(r.bottom + 6)}px`; menu.style.left = `${Math.max(8, Math.round(r.left))}px`;

@@ -23,8 +23,9 @@ export function setPlayerTours(key, list) {
   try { localStorage.setItem(LSP, JSON.stringify(pTours)); } catch { /* */ }
 }
 /** the tours the top bar offers (All is added when there are two or more): the picked player's, once known; else every tour */
-export const tourOptions = () => { const k = currentPlayer()?.key; if (!k) return opts;
-  const xs = pTours[k]?.length ? pTours[k] : lookup?.(k); return xs?.length ? xs : opts; };
+// (update 1232) a player picked who isn't in the data at all (and has no entered rounds): none, so the menu offers just All
+export const tourOptions = () => { const k = currentPlayer()?.key; if (!k || fieldPage) return opts;
+  if (pTours[k]?.length) return pTours[k]; if (!lookup) return opts; return lookup(k) || []; };
 /** (update 1231) the field summary loaded with the app: any player's tours, before a page has their rounds */
 let lookup = null;
 export function setTourLookup(summary) {
@@ -48,8 +49,13 @@ export function showing(t) {
 /** a page that knows which tours there are (from its data) */
 // (update 1229) the selected player's tours: Practice too (rounds entered in Data Entry), so someone with only entered
 // rounds is offered Practice, not tours they have no data on
-export function setTourOptions(list) {
+// (update 1232) field: the page on screen is about the whole field (Equipment): the menu offers every tour it has, whoever's
+// picked; any other page's options, or a new page, end that
+let fieldPage = false;
+try { addEventListener("hashchange", () => { fieldPage = false; }); } catch { /* */ }
+export function setTourOptions(list, { field = false } = {}) {
   const xs = [...new Set((list || []).map(String).filter((t) => t && t !== ALL_TOURS))];
+  if (xs.length) fieldPage = field;
   if (!xs.length || xs.join("|") === opts.join("|")) return;
   opts = xs; try { localStorage.setItem(LSO, JSON.stringify(xs)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
