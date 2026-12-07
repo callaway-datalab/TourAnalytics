@@ -942,15 +942,13 @@ function renderRound(main, params, flash, previewClient) {
   }
   function draw() {
     updateScore();
-    const head = el("header", { class: "round-head" }, [
-      el("p", { class: "crumb" }, el("a", { href: "#/entry" }, "\u2190 Enter New Round")),
-      el("h1", {}, round.course || "Round"),
+    const head = el("header", { class: "round-head ra-top" }, [
+      el("div", { class: "ra-topline" }, [el("a", { href: "#/entry", class: "ra-back", "aria-label": "Back to Enter New Round" }, "\u2190"), el("h1", {}, round.course || "Round"), el("p", { class: "round-score" }, [scoreLine, " ", status])]),
       el("p", { class: "muted" }, [round.tour || (round.type === "practice" ? "Practice" : ""), round.tournament ? ` \u00b7 ${round.tournament}` : "", ` \u00b7 ${round.date}`, round.location ? ` \u00b7 ${round.location}` : "", round.tees ? ` \u00b7 ${round.tees} tees` : ""].join("")),
-      el("p", { class: "round-score" }, [scoreLine, " ", status]),
       canEdit() ? null : el("p", { class: "muted small" }, `Entered by ${round.ownerName || "someone else"} \u2014 view only.`),
     ]);
     if (holeIdx < 0) { mount(main, [head, summary()]); return; }
-    mount(main, [head, canEdit() && round.status !== "complete" ? calTipCard(roundId) : null, strip, holeBox, bar]); // (update 957: the caddie tip)
+    mount(main, el("div", { class: "ra" }, [head, canEdit() && round.status !== "complete" ? calTipCard(roundId) : null, strip, holeBox, bar])); // (update 957: the caddie tip) (update 1233: one narrow column)
     drawStrip(); drawHole(); drawBar();
   }
 
@@ -1052,12 +1050,12 @@ function renderRound(main, params, flash, previewClient) {
     const actCard = act?.closest?.("[data-i]")?.dataset.i, actRole = act?.dataset?.role;
     holeBox.style.minHeight = `${holeBox.offsetHeight}px`;
     mount(holeBox, [
-      el("div", { class: "hole-title" }, [
-        el("h2", {}, `Hole ${h.n}`),
-        el("p", {}, [`Par ${h.par}`, h.yards ? ` \u00b7 ${h.yards} yds` : "", h.hcp ? ` \u00b7 Hcp ${h.hcp}` : ""].join("")),
+      el("div", { class: "hole-title ra-title" }, [
+        el("div", { class: "ra-tt" }, [el("h2", {}, `Hole ${h.n}`), el("p", {}, [`Par ${h.par}`, h.yards ? ` \u00b7 ${h.yards} yds` : "", h.hcp ? ` \u00b7 Hcp ${h.hcp}` : ""].join(""))]),
         hs.done ? el("p", { class: "hole-result" }, `${hs.strokes} \u00b7 ${scoreName(hs.strokes - h.par)}`) : null,
+        ro ? null : voiceToggle(),
       ]),
-      ro ? null : voiceBox(),
+      ro || !voiceOpen ? null : voiceBox(),
       // one shot at a time: finished shots fold into bands, the shot you're on is open, and untouched
       // shots after it stay out of the way until you get there
       ...(() => {
@@ -1072,6 +1070,7 @@ function renderRound(main, params, flash, previewClient) {
       ro ? null : el("div", { class: "shot-tools" }, [
         (() => { const b = el("button", { type: "button", class: "btn ghost add-shot" }, "\uFF0B Add a shot"); b.addEventListener("click", () => { strokes.push({ ...blankStroke(), open: true }); changed(true, strokes.length - 1); }); return b; })(),
         strokes.length > 1 ? (() => { const b = el("button", { type: "button", class: "link danger" }, "Remove last shot"); b.addEventListener("click", () => { strokes.pop(); changed(); }); return b; })() : null,
+        resetHoleBtn(), // (update 1233: here, with the other hole tools)
       ]),
     ]);
     const after = anchor !== null ? holeBox.querySelector(`[data-i="${anchor}"]`) : null;
@@ -1107,14 +1106,14 @@ function renderRound(main, params, flash, previewClient) {
       if (!s) return;
       const start = card.querySelector('input[data-role="start"]');
       if (start && document.activeElement !== start && String(start.value) !== String(s.startDist ?? "")) start.value = s.startDist ?? "";
-      card.querySelectorAll(".chips")[0]?.querySelectorAll(".chip").forEach((c) => {
+      card.querySelector(".from-chips")?.querySelectorAll(".chip").forEach((c) => { // (update 1233: the From chips, when open)
         const on = c.textContent === s.startLie;
         c.classList.toggle("on", on); c.setAttribute("aria-checked", on ? "true" : "false");
       });
-      const units = card.querySelectorAll(".unit");
-      if (units[0]) units[0].textContent = unitFor(s.startLie);
+      const u0 = card.querySelector(".ra-from .unit"); if (u0) u0.textContent = unitFor(s.startLie);
+      const ft = card.querySelector(".ra-from-txt"); if (ft && s.startLie && s.startDist !== "" && s.startDist != null) ft.textContent = `${s.startLie} \u00b7 ${s.startDist} ${unitFor(s.startLie)}`;
       const sg = strokesGained(s);
-      const tag = card.querySelector(".shot-sg");
+      const tag = card.querySelector(".shot-sg"); if (!tag) return;
       tag.textContent = sg === null ? "" : `${fmtSG(sg)} SG`;
       tag.style.color = sg === null ? "" : sgColor(sg);
     });
@@ -1137,10 +1136,14 @@ function renderRound(main, params, flash, previewClient) {
   const sentence = (t) => { const x = golfFix(String(t).trim()); return x ? `${x[0].toUpperCase()}${x.slice(1)}${/[.!?]$/.test(x) ? "" : "."}` : ""; };
   // Voice input fills from the first shot that isn't done (folded) yet.
   const voiceStart = () => { const i = strokes.findIndex((s) => s.open !== false || !isComplete(s)); return i < 0 ? strokes.length : i; };
-  function voiceBox() {
-    const btn = el("button", { type: "button", class: "btn ghost voice-btn", "aria-expanded": voiceOpen ? "true" : "false" }, [micIcon(), el("span", {}, "Voice input")]);
+  /* (update 1233) Voice input: a round mic button beside the hole's name */
+  function voiceToggle() {
+    const btn = el("button", { type: "button", class: "ra-mic" + (voiceOpen ? " on" : ""), "aria-expanded": voiceOpen ? "true" : "false", "aria-label": "Voice input", title: "Voice input: say how the hole went" }, micIcon());
     btn.addEventListener("click", () => { voiceOpen = !voiceOpen; if (!voiceOpen) stopListening(); drawHole(); if (voiceOpen && canSpeak() && !voiceText) startListening(); });
-    // Reset hole: start this hole over (asks first)
+    return btn;
+  }
+  // Reset hole: start this hole over (asks first)
+  function resetHoleBtn() {
     const reset = el("button", { type: "button", class: "link danger reset-hole" }, "Reset hole");
     reset.addEventListener("click", () => {
       if (!confirmAction(`Clear every shot on hole ${hole().n} and start it again?`)) return;
@@ -1151,7 +1154,9 @@ function renderRound(main, params, flash, previewClient) {
       changed(true);
       flash(`Hole ${h.n} cleared.`, "ok");
     });
-    if (!voiceOpen) return el("div", { class: "voice" }, [btn, reset]);
+    return reset;
+  }
+  function voiceBox() {
     const text = el("textarea", { class: "voice-text", rows: 4, placeholder: "e.g. Driver to the fairway, 180 left. 6 iron on the green, 15 feet. Missed the putt, 3 feet left, then made it.", "aria-label": "What happened on this hole" }, voiceText);
     text.value = voiceText;
     const preview = el("ol", { class: "voice-preview" });
@@ -1377,40 +1382,44 @@ function renderRound(main, params, flash, previewClient) {
       ]);
     };
     const after = strokes.slice(0, i).some((x) => x.endLie === "Holed");
-    /* (update 1219) a compact card in the site's look: the shot, the club and SG on one line; From and To side by side (stacked on phones),
-       each with its distance on the label's line; Done at the bottom right */
-    const endDist = s.endLie === "Holed" ? el("p", { class: "holed-note" }, "\u26F3 In the hole") : distInput(s.endDist, unitFor(s.endLie === "Penalty" ? s.startLie : s.endLie), (v) => { s.endDist = v; changed(false); }, `Shot ${i + 1} distance left`, "end");
-    /* (update 1228) vertical, as drawn: Shot · Club on top; From and To side by side, each with its distance on top and its
-       lies stacked as big buttons below, an arrow between (side by side on phones too) */
-    const card = el("section", { class: "shot-card sc2 sc3" + (after ? " after-holed" : ""), "data-i": String(i) }, [
-      el("div", { class: "shot-head sc2-head" }, [
+    /* (update 1233) option A: one compact card. Where it was played from is one line (it follows the last shot; tap to change
+       it); then the club, where it finished (two rows of three), the distance left and Next shot */
+    const startOk = !!(s.startLie && s.startDist !== "" && s.startDist != null);
+    const fromOpen = !ro && (!!s.editFrom || !startOk);
+    const fromTxt = startOk ? `${s.startLie} \u00b7 ${s.startDist} ${unitFor(s.startLie)}` : "Where was it played from?";
+    const fromBtn = el("button", { type: "button", class: "ra-from-btn", "aria-expanded": String(fromOpen), disabled: ro, title: "Change where this shot was played from" }, [
+      el("span", { class: "ra-from-l" }, "From"), el("b", { class: "ra-from-txt" }, fromTxt), ro ? null : el("span", { class: "ra-edit", "aria-hidden": "true" }, fromOpen ? "\u25B4" : "\u270E")]);
+    fromBtn.addEventListener("click", () => { s.editFrom = !fromOpen; drawHole(i); });
+    const fromEd = fromOpen ? el("div", { class: "ra-from" }, [
+      el("div", { class: "ra-row" }, [el("span", { class: "ra-l" }, "Distance"), distInput(s.startDist, unitFor(s.startLie), (v) => { s.startDist = v; s.manualStart = i > 0; changed(false); }, `Shot ${i + 1} starting distance`, "start")]),
+      chips(LIES, s.startLie, (l) => { s.startLie = l; s.manualStart = i > 0; changed(true, i); }, `Shot ${i + 1} starting lie`)]) : null;
+    if (fromEd) fromEd.querySelector(".chips")?.classList.add("from-chips");
+    const uE = unitFor(s.endLie === "Penalty" ? s.startLie : s.endLie);
+    const left = s.endLie === "Holed" ? el("p", { class: "holed-note" }, "\u26F3 In the hole")
+      : el("div", { class: "ra-row ra-left" }, [el("span", { class: "ra-l" }, s.endLie === "Penalty" ? "Dropped, to the pin" : "Left to the pin"), distInput(s.endDist, uE, (v) => { s.endDist = v; changed(false); }, `Shot ${i + 1} distance left`, "end")]);
+    const card = el("section", { class: "shot-card ra-card" + (after ? " after-holed" : ""), "data-i": String(i) }, [
+      el("div", { class: "ra-head" }, [
         el("h3", {}, `Shot ${i + 1}`),
-        el("div", { class: "sc2-club" }, [el("span", { class: "sc2-l" }, "Club"), clubPicker(s, ro)]),
         el("span", { class: "shot-sg", style: sg === null ? "" : `color:${sgColor(sg)}`, title: "Strokes gained against the scoring-average baseline" }, sg === null ? "" : `${fmtSG(sg)} SG`),
       ]),
       after ? el("p", { class: "muted small" }, "This comes after the ball was holed \u2014 remove it if it's extra.") : null,
-      el("div", { class: "sc2-cols" }, [
-        el("div", { class: "sc2-grp" }, [el("div", { class: "sc2-gh" }, [el("span", { class: "sc2-l" }, "From"), distInput(s.startDist, unitFor(s.startLie), (v) => { s.startDist = v; s.manualStart = i > 0; changed(false); }, `Shot ${i + 1} starting distance`, "start")]),
-          chips(LIES, s.startLie, (l) => { s.startLie = l; s.manualStart = i > 0; changed(true, i); }, `Shot ${i + 1} starting lie`)]),
-        el("div", { class: "sc3-arrow", "aria-hidden": "true" }, "\u2192"),
-        el("div", { class: "sc2-grp" }, [el("div", { class: "sc2-gh" }, [el("span", { class: "sc2-l" }, "To"), endDist]),
-          chips(END_LIES, s.endLie, (l) => {
-            s.endLie = l;
-            if (l === "Holed") { s.endDist = 0; strokes = strokes.slice(0, i + 1); } // holed: any later shots are removed
-            else if (s.endDist === 0) s.endDist = "";
-            changed(true, i);
-          }, `Shot ${i + 1} result`)]),
-      ]),
-      // (update 295: no Long / Short or Offline here)
-      // Done is always there; it switches on as soon as the shot has a start, a finish and the distance left.
+      fromBtn, fromEd,
+      el("label", { class: "ra-club" }, [el("span", { class: "ra-l" }, "Club"), clubPicker(s, ro)]),
+      el("div", { class: "ra-end" }, [el("p", { class: "ra-l" }, "Finished"),
+        chips(END_LIES, s.endLie, (l) => {
+          s.endLie = l;
+          if (l === "Holed") { s.endDist = 0; strokes = strokes.slice(0, i + 1); } // holed: any later shots are removed
+          else if (s.endDist === 0) s.endDist = "";
+          changed(true, i);
+        }, `Shot ${i + 1} result`)]),
+      left,
+      // Next shot (Done) switches on as soon as the shot has a start, a finish and the distance left
       ro ? null : (() => {
-        const d = el("button", { type: "button", class: "btn ghost done-shot", disabled: !isComplete(s), title: "Fill in where it finished to fold this shot" }, "Done \u2713");
+        const d = el("button", { type: "button", class: "btn done-shot ra-next", disabled: !isComplete(s), title: "Fill in where it finished first" }, s.endLie === "Holed" ? "Done \u2713" : "Next shot \u2192");
         d.addEventListener("click", () => {
           if (!isComplete(s)) return;
-          s.open = false; drawHole(i);
-          // Bring the next shot to the top of the screen, ready to fill in.
+          s.open = false; s.editFrom = false; drawHole(i);
           const next = holeBox.querySelector(`[data-i="${i + 1}"]`);
-          // (on a computer the header stays pinned at the top, so land just below it)
           const rail = document.querySelector(".rail");
           const pinned = rail && ["sticky", "fixed"].includes(getComputedStyle(rail).position) ? Math.max(0, rail.getBoundingClientRect().bottom) : 0;
           if (next) window.scrollTo({ top: window.scrollY + next.getBoundingClientRect().top - pinned - 8, behavior: "smooth" });
@@ -1418,7 +1427,6 @@ function renderRound(main, params, flash, previewClient) {
         return d;
       })(),
     ]);
-    // Starting on another shot folds the finished ones away (without moving this one).
     return card; // a shot folds into a band only when you tap Done
   }
 
@@ -1428,7 +1436,7 @@ function renderRound(main, params, flash, previewClient) {
     const prev = holeIdx === 0 ? el("span", { class: "bar-spacer", "aria-hidden": "true" })
       : el("button", { type: "button", class: "btn ghost" }, `\u25C0 Hole ${round.holes[holeIdx - 1].n}`);
     if (holeIdx > 0) prev.addEventListener("click", () => go(holeIdx - 1));
-    const next = el("button", { type: "button", class: "btn" }, last ? (canEdit() ? "Finish round \u2713" : "Scorecard") : `Hole ${round.holes[holeIdx + 1].n} \u25B6`);
+    const next = el("button", { type: "button", class: "btn" + (last && canEdit() ? " ra-fin" : " ra-nx") }, last ? (canEdit() ? "Finish round \u2713" : "Scorecard") : `Hole ${round.holes[holeIdx + 1].n} \u25B6`); // (update 1233: Finish round stays gold; the hole arrows are plain)
     next.addEventListener("click", async () => {
       if (last && canEdit()) {
         await flushSave();

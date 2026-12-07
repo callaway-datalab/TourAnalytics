@@ -898,9 +898,24 @@ export function bestWorstBlock(S, mine) {
     el("p", {}, `For each part of the game: the average of its strokes gained per round in each of the best ${k3} tournaments (by SG a round, below), against the same for the worst ${k3}. The part with the biggest difference drives the good weeks.`),
     el("p", {}, `Each tournament counts the same (an average of its rounds), so a 4-round week doesn't outweigh a missed cut. Weeks with one round on record aren't in the best or worst.`)]) : null;
   const btn = el("button", { type: "button", class: "pm-link pm-ks-all" }, all ? `Show only the best and worst ${k3}` : `Show all ${rows.length} tournaments`); btn.addEventListener("click", () => { S.st.bwAll = !all; S.draw(); });
-  return el("section", { class: "pm-block pm-bw" }, [head("BEST & WORST TOURNAMENTS", null), lead, why,
+  /* (update 1233) the tournaments first; under them the one line on what drives the good weeks, and the part-by-part
+     chart (and how it's worked out) in a pop-up behind Details */
+  const det = why ? el("button", { type: "button", class: "pm-pill ghost pm-bw-det" }, "Details") : null;
+  det?.addEventListener("click", () => bwPopup(`Best ${k3} against worst ${k3}`, [lead?.cloneNode(true), why, how].filter(Boolean)));
+  const leadRow = lead ? el("div", { class: "pm-bw-lead" }, [lead, det]) : null;
+  return el("section", { class: "pm-block pm-bw" }, [head("BEST & WORST TOURNAMENTS", null),
     el("div", { class: "pm-bw-scroll" }, el("table", { class: "pm-bw-t" }, [el("thead", {}, el("tr", {}, [["SG a round", "num"], ["Tournament", ""], ["Course", "pm-bw-c"], ["Years", "pm-bw-c num"], ["Rounds", "num"], ["Finish", "num"]].map(([t, c]) => el("th", { class: c }, t)))), el("tbody", {}, body)])),
-    btn, how, el("p", { class: "pm-foot" }, "Tap a tournament for its scores, how it played out and the leaderboard. Weeks with one round on record are listed but not counted in the best or worst.")]);
+    btn, leadRow, el("p", { class: "pm-foot" }, "Tap a tournament for its scores, how it played out and the leaderboard. Weeks with one round on record are listed but not counted in the best or worst.")]);
+}
+// (update 1233) Best & worst tournaments' Details: each part of the game, worst weeks to best, over the page (the tournament pop-up's frame)
+function bwPopup(title, content) {
+  const wrap = el("div", { class: "pm-evpop pm-bwpop", role: "dialog", "aria-modal": "true", "aria-label": title });
+  const close = () => { wrap.remove(); document.documentElement.classList.remove("pm-evpop-on"); removeEventListener("keydown", esc); };
+  const esc = (e) => { if (e.key === "Escape") close(); };
+  const x = el("button", { type: "button", class: "pm-plan-x", "aria-label": "Close" }, "\u2715"); x.addEventListener("click", close);
+  wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
+  mount(wrap, el("div", { class: "pm-evpop-in" }, [el("header", { class: "pm-plan-top" }, [el("span", { class: "pm-evpop-t" }, title), x]), el("div", { class: "pm-evpop-scroll pm-bwpop-body" }, content)]));
+  document.body.append(wrap); document.documentElement.classList.add("pm-evpop-on"); addEventListener("keydown", esc); x.focus();
 }
 
 // (update 1169) one tournament, as on Tournament Results (the scores, how it played out, the leaderboard and scorecards), over the page
