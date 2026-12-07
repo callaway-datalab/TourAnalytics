@@ -4815,7 +4815,7 @@ html[data-theme] .sh-ctl > .sh-from-btn { min-height: 34px; padding: 0 14px; fon
 /* (update 1225) the Filters sheet: a filter's list opens over the whole sheet (no clipped drop-down, no extra scroll bars), Back returns */
 html[data-theme] .ms-back { display: none; }
 html[data-theme] .fp-body .ms, html[data-theme] .fp-body .sg-filters { position: static; }
-html[data-theme] .filters-panel.open .fp-body:has(.ms-panel:not([hidden])) { overflow: hidden !important; min-height: min(560px, 78vh); }
+html[data-theme] .filters-panel.open .fp-body:has(.ms-panel:not([hidden])) { overflow: hidden !important; min-height: min(560px, var(--fp-max, 78vh)); }
 html[data-theme] .fp-body .ms-panel:not([hidden]) { position: absolute !important; inset: 0 !important; top: 0 !important; bottom: 0 !important; left: 0 !important; right: 0 !important; width: auto !important; max-width: none !important; z-index: 6 !important;
   display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 14px 16px 16px !important; border: 0 !important; border-radius: inherit; background: var(--bx-card) !important; box-shadow: none !important; overflow: hidden; }
 html[data-theme="light"] .fp-body .ms-panel:not([hidden]) { background: #ffffff !important; }

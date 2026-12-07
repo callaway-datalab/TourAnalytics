@@ -180,10 +180,33 @@ export function filtersPanel(S, opt) {
   done.addEventListener("click", shut);
   const scrim = open ? el("div", { class: "fp-scrim", "aria-hidden": "true" }) : null;
   scrim?.addEventListener("click", shut);
-  return el("section", { class: `filters-panel${open ? " open" : ""}` }, [el("div", { class: "fp-head" }, [btn]), scrim, open ? el("div", { class: "fp-body", role: "dialog", "aria-label": "Filters" }, [
+  const body = open ? el("div", { class: "fp-body", role: "dialog", "aria-label": "Filters" }, [
     el("div", { class: "fp-sheet-head" }, [el("span", { class: "fp-grab", "aria-hidden": "true" }), el("h2", {}, "Filters"), done]),
     S.me || S.opts.rankPage ? S.yearsRow(opt, { leadOnly: true }) : S.yearsRow(opt, { cats: true }), S.filterBar(opt, { bare: true }), /* (update 1204) Rankings: no years in the sheet; the season pill has them */
-  ]) : null]);
+  ]) : null;
+  if (body) { if (fitLast) Object.assign(body.style, fitLast); requestAnimationFrame(() => fitSheet(body)); }
+  return el("section", { class: `filters-panel${open ? " open" : ""}` }, [el("div", { class: "fp-head" }, [btn]), scrim, body]);
+}
+/* (update 1225) the open sheet stays below the site's top bars (they sit over it otherwise) and inside the window */
+let fitLast = null;
+function fitSheet(body) {
+  try {
+    if (!body.isConnected) return;
+    const cs = getComputedStyle(body); if (cs.position !== "fixed") return;
+    let bar = 0;
+    for (const fx of [0.2, 0.5, 0.8]) for (const hit of document.elementsFromPoint(innerWidth * fx, 3)) {
+      if (hit.closest(".filters-panel")) continue;
+      for (let n = hit; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+        const p = getComputedStyle(n).position;
+        if (p === "fixed" || p === "sticky") { const b = n.getBoundingClientRect(); if (b.top <= 4 && b.bottom < innerHeight / 3) bar = Math.max(bar, b.bottom); break; }
+      }
+    }
+    const r = body.getBoundingClientRect(), fromTop = r.bottom < innerHeight - 2; /* a box from the top (computer), not a sheet from the bottom (phone) */
+    const top = fromTop ? Math.max(bar + 12, Math.min(r.top, innerHeight * 0.08)) : Math.max(bar + 12, innerHeight * 0.14); /* (a sheet: as tall as 86% of the window, below the bars) */
+    const max = Math.max(240, Math.floor(innerHeight - top - 12));
+    fitLast = fromTop ? { top: `${Math.round(top)}px`, maxHeight: `${max}px` } : { maxHeight: `${max}px` };
+    Object.assign(body.style, fitLast); body.style.setProperty("--fp-max", `${max}px`);
+  } catch { /* the default placement stays */ }
 }
 // Tour: one at a time (never mixed). Pills here and the tour buttons on the hero card.
 export function tourPills(S) {

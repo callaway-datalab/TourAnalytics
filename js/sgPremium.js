@@ -33,7 +33,10 @@ function cats(S, f) {
 /* (update 1225) the parts of the game picked in Filters (all of them when none are), and the name of their total */
 const narrowCats = (S) => !!(S.st.cats?.length && S.st.cats.length < S.catsAvail.length);
 const pickedCats = (S) => S.catsAvail.map(([k]) => k).filter((k) => !narrowCats(S) || S.st.cats.includes(k));
-const totName = (S) => (narrowCats(S) ? `SG: ${S.st.cats.map((k) => NAME[k] || k).join(" + ")}` : "SG: Total");
+/* the distances picked for a part of the game ("" when none), and its name with them: "Putting >25 ft" */
+const distsOf = (S, k) => (S.st.dist || []).filter((d) => String(d).startsWith(`${k}|`)).map((d) => String(d).slice(k.length + 1));
+const catLabel = (S, k) => { const ds = distsOf(S, k); return `${NAME[k] || k}${ds.length ? ` ${ds.join(", ")}` : ""}`; };
+const totName = (S) => (narrowCats(S) ? `SG: ${S.st.cats.map((k) => catLabel(S, k)).join(" + ")}` : "SG: Total");
 const head = (kick, title, extra = null) => el("div", { class: "pm-head" }, [el("div", {}, [el("p", { class: "pm-kick" }, kick), title ? el("h3", { class: "pm-title" }, title) : null]), extra]);
 
 // ---- Strokes gained by category: bars left (loss) or right (gain) of zero, tap to open that category ----
@@ -106,6 +109,10 @@ export function keyStats(S, f) {
         el("div", { class: "pm-pbar", role: "img", "aria-label": `${rank ? `${S.ordinal(rank)} of ${of}, ` : ""}better than ${pb}% of players` }, el("span", { style: `width:${Math.max(2, pb)}%;background:${pbCol(pb)}` }))]
         : [el("span", { class: "pm-ks-r num muted pm-ks-r0" }, rank && S.showRanks ? S.ordinal(rank) : "")])]); };
   const secs = blocks.map((b) => { const out = [];
+    /* (update 1225) distances picked for this part of the game: only their rows, each on its own (not the overall or the others) */
+    const want = nc ? new Set(distsOf(S, b.cat)) : null;
+    if (want?.size) { const hit = b.rows.filter((x) => x.dist && want.has(String(x.dist))).map((x) => { const r = rowOf(b, x); const nm = r?.querySelector(".pm-ks-name"); if (nm) nm.textContent = x.def?.label || x.key; return r; }).filter(Boolean);
+      if (hit.length) { hit.forEach((r) => r.classList.remove("sub")); return el("div", { class: "pm-ks-sec", dataset: { sec: b.cat } }, [el("p", { class: "pm-ks-h" }, catLabel(S, b.cat)), ...hit]); } }
     for (let i = 0; i < b.rows.length; i++) { const x = b.rows[i]; if (x.dist) continue;
       const subs = []; for (let k = i + 1; k < b.rows.length && b.rows[k].dist && b.rows[k].key === x.key; k++) subs.push(b.rows[k]);
       const r = rowOf(b, x); if (!r) continue; out.push(r);
@@ -166,10 +173,10 @@ export function trendsBlock(S, f) {
       el("b", {}, word), el("div", { class: "num" }, `${totName(S)} ${sgTxt(ta)} → ${sgTxt(tb)} (${sgTxt(td)})`)])]),
     /* (update 1173) no bullet lines: the rows below say the same */
     el("div", { class: "pm-key pm-dates" }, [/* (update 1175) the latest first */ el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot" }), ` Last ${n}: ${rng(lastU)}`]), el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot hollow" }), ` ${n} ${unit} before: ${rng(prevU)}`])]),
-    rows.length < 2 ? null : el("div", { class: "pm-dbl-list" }, rows.map((x) => { /* (update 1225) one part of the game: the line above says it all */
+    el("div", { class: "pm-dbl-list" }, rows.map((x) => {
       const t = Math.abs(x.d) < flat ? "flat" : x.d > 0 ? "gain" : "loss", l = Math.min(x.a, x.b), r = Math.max(x.a, x.b);
       return el("div", { class: "pm-dbl" }, [
-        el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[x.k]), el("span", { class: `num pm-chg ${t}` }, t === "flat" ? "● no change" : `${t === "gain" ? "▲" : "▼"} ${sgTxt(x.d)}`)]),
+        el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, catLabel(S, x.k)), el("span", { class: `num pm-chg ${t}` }, t === "flat" ? "● no change" : `${t === "gain" ? "▲" : "▼"} ${sgTxt(x.d)}`)]),
         el("div", { class: "pm-track", "aria-hidden": "true" }, [lo < 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null, el("span", { class: `pm-span ${t}`, style: `left:${pos(l)};width:calc(${pos(r)} - ${pos(l)})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(x.a)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(x.b)}` }), /* (update 1209) a little arrowhead on the latest dot, pointing the way it moved */ t !== "flat" ? el("span", { class: "pm-arwbox", style: `left:${pos(l)};width:calc(${pos(r)} - ${pos(l)})` }, el("span", { class: `pm-arw ${x.b > x.a ? "r" : "l"} ${t}` })) : null]),
         el("div", { class: "pm-cat-sub num" }, `${sgTxt(x.a)} → ${sgTxt(x.b)}`),
       ]);
@@ -665,7 +672,7 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
   const catSel = S.catsAvail.length < 2 ? null : sel("Category", "", [["", "All categories"], ...S.catsAvail.map(([k]) => [k, NAME[k] || k]), ...(st.cats.length > 1 ? [[cCur, st.cats.map((k) => NAME[k] || k).join(" + ")]] : [])], cCur, (v) => { st.cats = v ? v.split("+") : []; S.draw(); });
   const pageHead = pmPageHead(S, opt); /* (update 1203: shared with the Rankings page) */
   const v = S.metric(mine), r = S.rankAmong(slicedField, S.me.key);
-  const kick = `${st.cats.length === 1 ? (NAME[st.cats[0]] || st.cats[0]).toUpperCase() : "SG: TOTAL"} · PER ROUND`;
+  const kick = `${st.cats.length ? st.cats.map((k) => [NAME[k] || k, ...distsOf(S, k)].join(" \u00b7 ")).join(" + ").toUpperCase() : "SG: TOTAL"} · PER ROUND`; /* (update 1225: the distances picked too) */
   const rk = S.showRanks && r.rank && r.of > 1 ? el("button", { type: "button", class: "pm-hero-rank", "aria-label": `Ranked ${S.ordinal(r.rank)} of ${r.of}. Show the rankings` }, [el("span", { class: "num" }, `#${r.rank}`), el("small", {}, `of ${r.of} players`)]) : null;
   rk?.addEventListener("click", () => rankChip ? rankChip.click() : S.rankPopup());
   /* (update 1182) the rank as a track under the number: the field from last (left) to #1 (right), the player's dot on it, the top 10 marked */
@@ -710,7 +717,7 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
     track, fp,
     /* the old card's own pills, moved in: rounds, events, wins and top 10s, each still opening its pop-up */
     (() => { const keep = chips.filter((b) => b !== rankChip && b !== formChip); return keep.length ? el("div", { class: "pm-hero-chips" }, keep) : null; })(),
-    rollChart(S, mine, slicedField, chart ? () => chart.click() : null, st.cats.length === 1 ? `SG: ${NAME[st.cats[0]] || st.cats[0]}` : "SG: Total") || chart, el("div", { class: "pm-hero-foot" }, [ins, foot]),
+    rollChart(S, mine, slicedField, chart ? () => chart.click() : null, st.cats.length ? `SG: ${st.cats.map((k) => catLabel(S, k)).join(" + ")}` : "SG: Total") || chart, el("div", { class: "pm-hero-foot" }, [ins, foot]),
   ]);
   return el("div", { class: "pm-hero-wrap" }, [pageHead, card, el("div", { class: "pm-hidden", hidden: true }, heroEl)]);
 }
@@ -743,7 +750,7 @@ export function eliteBlock(S, mine, slicedField) {
   const rows = pickedCats(S).map((k) => ({ k, a: elite.length ? S.perRoundOf(elite, k) : null, b: rest.length ? S.perRoundOf(rest, k) : null })).filter((x) => x.a != null || x.b != null);
   const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, `${elite.length} of ${per.length} rounds at a #1 level`)]);
   const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"),
-    ...rows.flatMap((x) => [el("span", {}, NAME[x.k]), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b))])]) : null;
+    ...rows.flatMap((x) => [el("span", {}, catLabel(S, x.k)), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b))])]) : null;
   return el("section", { class: "pm-block pm-elite" }, [head("ELITE ROUNDS", null), big, tbl,
     howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: the ${elite.length} rounds at that level or better. Rest: the other ${rest.length}. Each column is strokes gained per round in those rounds.`])]);
 }
