@@ -4999,3 +4999,16 @@ html[data-theme] .ra .hole-strip { display: flex !important; flex-wrap: nowrap; 
 html[data-theme] .ra .hole-strip::-webkit-scrollbar { display: none; }
 html[data-theme] .ra .hole-strip .hole-chip { flex: none; }
 @media (min-width: 820px) { html[data-theme] .ra .hole-strip { width: 780px; margin-left: calc(50% - 390px) !important; margin-right: 0; justify-content: center; overflow: visible !important; } }
+
+/* (update 1238) tighter: under the hole buttons, under "Shot 2", under the From line, under the distance left */
+html[data-theme] .ra .hole-strip { padding-bottom: 4px !important; margin-bottom: 0 !important; }
+html[data-theme] .ra .hole-box .hole-title.ra-title { padding-top: 0 !important; padding-bottom: 10px !important; margin-bottom: 8px !important; }
+html[data-theme] .ra .ra-title h2 { line-height: 1.05; }
+html[data-theme] .ra .shot-card.ra-card { gap: 10px; padding: 12px 14px 14px !important; }
+html[data-theme] .ra .ra-from-btn { min-height: 28px; margin: -6px 0 -2px; }
+html[data-theme] .ra .ra-from { margin-top: -2px; }
+html[data-theme] .ra .ra-next { margin-top: 0; }
+html[data-theme] .ra .hole-strip { margin-bottom: 6px !important; }
+html[data-theme] .ra .shot-card.ra-card { gap: 8px; }
+html[data-theme] .ra .ra-end { gap: 6px; }
+html[data-theme] .ra .ra-left { margin-bottom: 2px; }
