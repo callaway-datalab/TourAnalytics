@@ -72,8 +72,8 @@ export function holeHtml(o) {
     ${o.maps.length ? `<div class="lg"><span>Birdie</span><i></i><span>Bogey</span><small>The hole score from each spot · dashed outlines: Cal’s targets</small></div>` : ""}
     <div class="maps one n${o.maps.length || 1}">${maps}</div>
     <div class="low">
-      <div class="lcol">${o.scoring}${o.tee}${o.ud}</div>
-      <div class="rcol">${o.facts}${o.exp}</div>
+      <div class="lcol">${o.scoring}${o.tee}${o.ud}${o.facts}</div>
+      <div class="rcol">${o.exp}</div>
     </div>`;
 }
 
@@ -289,4 +289,6 @@ export const CSS2 = `
 .lst{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}.lr{display:grid;grid-template-columns:22px 1fr auto 30px;gap:6px;font-size:10.5px;padding:2px 0;border-bottom:1px solid #eef0f2;align-items:center}.lr b{text-align:right}.lr.me{background:#fff8e6;font-weight:700}.dots{grid-column:1/-1;text-align:center;color:#9aa1a9;font-size:9px}
 table.ex td.z{color:#c0c5cb}
 .hg{margin-top:10px}.hgr .strip{position:relative;display:block;height:12px;margin:3px 0}.hgr .strip:before{content:"";position:absolute;left:0;right:0;top:5px;height:2px;background:#e3e6ea}.hgr .strip .z{position:absolute;top:1px;bottom:1px;border-radius:3px;background:#dcefe2}.hgr .strip .c{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#15803d}.hgr .strip .d{position:absolute;top:2px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#8a5a00;border:1px solid #fff;box-sizing:border-box}.hgr .strip .d.on{background:#15803d}.gap small{font-weight:400;color:#6b7480}.hgr{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid #eef0f2;font-size:10.5px}.hgr>b{font-size:17px;line-height:1}.hgr>b small,.hgr span small,.hgr strong small{display:block;font-size:8.5px;font-weight:400;color:#6b7480}.hgr strong{text-align:right;font-size:13px;color:#8a6a2f}
-.call2{font-size:11.5px;margin:0 0 4px}.call2 span{color:#4a535e;font-weight:400}`;
+.call2{font-size:11.5px;margin:0 0 4px}.call2 span{color:#4a535e;font-weight:400}
+.mixlg{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px;margin:0 0 4px;font-size:8.5px;color:#4a535e}.mixlg span{display:inline-flex;align-items:center;gap:3px}.mixlg i{width:9px;height:9px;border-radius:2px;display:inline-block}.mixlg small{margin-left:auto;font-size:8px;color:#7a828c}
+.rcol>.sec:only-child{flex:1;display:flex;flex-direction:column;min-height:0}.rcol>.sec:only-child>table{flex:1;height:100%}`;
