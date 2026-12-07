@@ -84,7 +84,13 @@ export async function render(main, { flash, coursePrep = false, previewClient = 
   const tools = el("nav", { class: "pr-tabs", "aria-label": "Practice" });
   const pills = el("div", { class: "seg pr-catseg", role: "group", "aria-label": "Category" });
   const body = el("div", { class: "pr-body" });
-  mount(main, [el("div", { class: "pr-wrap" }, [whoBox, coursePrep ? null : tools, body])]);
+  /* (update 1214) Course Prep: Course Reports | Course Edges at the top (Course Edge moved here from Stats) */
+  let prepTab = coursePrep && q.get("tab") === "edge" ? "edge" : "reports";
+  const prepSeg = coursePrep ? el("div", { class: "pp-tabs prc-seg", role: "group", "aria-label": "Course Prep" }) : null;
+  const drawPrepSeg = () => { if (!prepSeg) return; prepSeg.hidden = view.name !== "home";
+    mount(prepSeg, [["reports", "Course Reports"], ["edge", "Course Edges"]].map(([v, l]) => { const b = el("button", { type: "button", class: `pp-tab${v === prepTab ? " on" : ""}`, "aria-pressed": String(v === prepTab) }, l);
+      b.addEventListener("click", () => { if (v === prepTab) return; prepTab = v; lastKey = ""; draw(); }); return b; })); };
+  mount(main, [el("div", { class: "pr-wrap" }, [whoBox, coursePrep ? prepSeg : tools, body])]);
   const pickTool = (t) => { tool = t; try { localStorage.setItem(LS_TOOL, t); } catch { /* */ } view = { name: "home" }; drawPills(); draw(); window.scrollTo(0, 0); };
   const pick = (c) => { cat = c; try { localStorage.setItem(LS_CAT, c); } catch { /* */ } view = { name: "home" }; drawPills(); draw(); };
   const drawPills = () => {
@@ -216,6 +222,8 @@ export async function render(main, { flash, coursePrep = false, previewClient = 
     if (view.name === "play") return drawPlay();
     if (view.name === "monitorUpload") return drawMonitorUpload(view.session);
     if (view.name === "summary") return drawSummary(view.session);
+    drawPrepSeg();
+    if (coursePrep && prepTab === "edge" && view.name === "home") return drawEdges();
     if (["round", "roundEnd", "prepCourse", "prepNew", "prepRandom", "prepMenu", "prepMaps", "prepHistory", "prepHeat", "prepInsights"].includes(view.name) || (tool === "PREP" && view.name === "home")) {
       const m = await import("./practiceRound.js");
       return m.render(ctx);
@@ -225,6 +233,18 @@ export async function render(main, { flash, coursePrep = false, previewClient = 
     if (view.name.startsWith("drill") || (tool === "PLAN" && view.name === "home")) { const m = await import("./practicePlan.js"); return m.render(ctx); }
     if (view.name === "plan") return drawPlan();
     return drawHome();
+  }
+
+  /* (update 1214) Course Edges: the header's player (else your own) */
+  let edgeSub = null;
+  async function drawEdges() {
+    const { currentPlayer, onCurrent } = await import("../current.js");
+    if (!edgeSub) edgeSub = onCurrent(() => { if (!body.isConnected) { edgeSub?.(); edgeSub = null; return; } if (prepTab === "edge" && view.name === "home") draw(); });
+    const p = currentPlayer() || (playerKey ? { key: playerKey, label } : null);
+    if (!p) { mount(body, el("section", { class: "panel prc-panel prc-v2" }, el("p", { class: "muted" }, "Pick a player at the top of the page to see where they gain the most on the field."))); return; }
+    const box = el("section", { class: "panel prc-panel prc-v2 prc-edge" }); mount(body, box);
+    try { await (await import("./courseFit.js")).fitTab(box, p.key, p.label || p.key.replace(/^c_/, "")); }
+    catch (e) { console.error(e); mount(box, el("p", { class: "muted" }, "Couldn\u2019t load the course edges just now.")); }
   }
 
   /* =============================================== home: your practice in this category =============================================== */

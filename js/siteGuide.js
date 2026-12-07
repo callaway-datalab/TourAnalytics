@@ -35,7 +35,7 @@ export const FEATURES = [
   { name: "Historical", where: "Leaderboards › Historical", view: "results", head: "Tournament results",
     what: "any event's leaderboard and each player's scorecard and strokes gained that week",
     keys: "leaderboard finish finished result results scorecard won win winner who won last week who won last week's event past event final leaderboard how did they finish" },
-  { name: "Course Edge", where: "Stats › Course Edge", view: "fit", what: "every course ranked by how much the player gains on the field there (their game, and their history there), with why (the parts of the game, misses and blow-up holes)",
+  { name: "Course Edge", where: "Course Prep › Course Edges", view: "fit", what: "every course ranked by how much the player gains on the field there (their game, and their history there), with why (the parts of the game, misses and blow-up holes)",
     keys: "course edge advantage gain on the field course fit suit suits best courses which courses where should they play schedule fit misses" },
   { name: "Comparisons", where: "Stats › Comparisons", view: "compare", what: "two or more players side by side in any part of the game",
     keys: "compare comparison versus vs head to head side by side against" },

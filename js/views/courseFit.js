@@ -15,7 +15,7 @@ import { openStatsTab, lastName } from "../current.js";
 import { fitShotsBlock } from "./fitShotsView.js"; // (update 862)
 import { courseKey } from "../sg.js"; // (update 1139)
 
-export function render() { openStatsTab("fit"); }
+export function render() { location.hash = "#/course-prep?tab=edge"; } /* (update 1214: Course Edge is in Course Prep now) */
 
 const tot = (r) => (r.shots || []).reduce((t, s) => t + (s.sg || 0), 0);
 const { evName, eventRoom } = PI; // (update 820: shared with Recommended Practice)
@@ -281,9 +281,9 @@ export async function fitTab(box, key, name) {
   const draw = () => { const xs = [...new Set(ordered().map((o) => o.r))], byV = [...xs].sort((a, b) => b.vs - a.vs), best = byV.slice(0, 3), worst = byV.slice(-3).reverse();
     mount(wrap, [el("header", { class: "ip-head ip-head-slim" }, el("div", {}, [/* (update 1087: no kicker above the title) */ el("h2", { class: "ip-h" }, `Where ${self ? "you gain" : `${last} gains`} the most on the field`)])),
       controls(),
-      el("div", { class: "ip-grid2" }, [fold(card("Biggest edges", "#30d158", el("ul", { class: "ip-bul" }, best.map((r) => el("li", {}, [el("b", {}, r.name), ` ${sg2(r.vs)} · ${reason(r)}`]))))),
-        fold(card("Toughest courses", "#ff453a", el("ul", { class: "ip-bul" }, worst.map((r) => el("li", {}, [el("b", {}, r.name), ` ${sg2(r.vs)} · ${reason(r)}`])))))]),
-      weekChart(), tableEl(), /* (update 1139: no game fit vs history scatter) (update 1140: no schedule builder) */
+      el("div", { class: "cf-top2" }, [el("div", { class: "cf-bw" }, [card("Biggest edges", "#30d158", el("ul", { class: "ip-bul" }, best.map((r) => el("li", {}, [el("b", {}, r.name), ` ${sg2(r.vs)} · ${reason(r)}`])))),
+        card("Toughest courses", "#ff453a", el("ul", { class: "ip-bul" }, worst.map((r) => el("li", {}, [el("b", {}, r.name), ` ${sg2(r.vs)} · ${reason(r)}`]))))]), weekChart()]), /* (update 1214: best and worst stacked on the left, the chart on the right; stacked on phones) */
+      tableEl(), /* (update 1139: no game fit vs history scatter) (update 1140: no schedule builder) */
       el("details", { class: "cf-more cf-how" }, [el("summary", {}, "How this works"), samp(`Edge: how much better (or worse) than the field ${self ? "you" : last} should do at each course, in strokes per round. Game edge: a course rewards the parts of the game where its field spreads out the most. Where everyone putts about the same (easy greens), a great putter gains little; where approach play separates players, a great iron player gains a lot. It’s ${Poss.toLowerCase() === "your" ? "your" : Poss} ${year} season in each part (${P.n} rounds) times how much more (or less) that part separates the field there than in a normal ${tour || "tour"} week. History: how ${self ? "you’ve" : `${last} has`} actually played there, against ${their} usual that same season (8 or more other rounds that year to compare with). Overall edge: the two together, history counting more the more rounds there are (half at ${KH}). Edge vs the field: the overall edge minus the average overall edge of the players expected there (the entry list once it’s posted, else whoever played there the last year it was held), worked out the same way for each of them; so a course that suits everyone gives no one an edge. A guide, not a forecast.`)])]); };
   draw();
 }

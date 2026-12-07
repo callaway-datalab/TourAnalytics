@@ -252,7 +252,7 @@ export function rankingsPage(S, slicedField, opt = null) {
       let er = []; try { er = formBoard(S, slicedField, true) || []; } catch { er = []; }
       const top = er.filter((x) => x.rank).slice(0, 5);
       if (top.length) {
-        out.push(el("section", { class: "pm-block rk-elite" }, [kick("Elite rounds"), note("The most of each player’s rounds (their best ones) whose average would still rank #1 here, as a share of all their rounds"),
+        out.push(el("section", { class: "pm-block rk-elite" }, [kick("Elite rounds"), note("The % of each player’s rounds whose average would rank #1"),
           ...top.map((x) => lr(x.rank, x.p, x.sub, x.txt, "pos"))])); /* (update 1203: no Show buttons; both are in Pick a stat) */
       }
     }

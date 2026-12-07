@@ -4695,3 +4695,15 @@ html[data-theme] :is(.pp-tabs > .pp-tab.on, .pp-tabs > .pp-tab.on + .pp-tab, .td
 .pr-wrap:not(:has(> .pr-who)) > .pr-body:first-child > .prc-v2:first-child,
 .pr-wrap:not(:has(> .pr-who)) > .pr-body:first-child:has(> .prc-v2) { margin-top: calc(-0.5 * clamp(1.5rem, 4vw, 3rem)) !important; }
 .pr-wrap:not(:has(> .pr-who)) > .pr-body:first-child > .prc-v2:first-child { margin-top: 0 !important; }
+
+/* (update 1214) Course Prep: Course Reports | Course Edges at the top, in the space the page's top padding left */
+html[data-theme] .pr-wrap > .prc-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 420px; margin: calc(-0.5 * clamp(1.5rem, 4vw, 3rem)) 0 12px; }
+html[data-theme] .pr-wrap > .prc-seg[hidden] { display: none; }
+html[data-theme] .pr-wrap > .prc-seg + .pr-body > .prc-v2:first-child { margin-top: 0; }
+html[data-theme] .prc-edge > .ip.ip-embed { padding-bottom: 4px; }
+/* Course Edges: the three best and worst stacked on the left, the week chart on the right (half each); all stacked on phones */
+html[data-theme] .cf-top2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 12px 0; align-items: stretch; }
+html[data-theme] .cf-top2 > .cf-bw { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+html[data-theme] .cf-top2 > .cf-bw > .ip-card { margin: 0; flex: 1 1 auto; }
+html[data-theme] .cf-top2 > .cf-chart { margin: 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+@media (max-width: 760px) { html[data-theme] .cf-top2 { grid-template-columns: minmax(0, 1fr); } }
