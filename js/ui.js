@@ -600,7 +600,15 @@ export function renderShell(root, { previewClient, currentRoute }) {
   // Motion on, a bar fixed to the bottom can be drawn partway up the screen. When scrolling stops: line the bar up with the
   // bottom of what's on screen again (the visible area's own numbers), and have it redrawn. Elsewhere this changes nothing.
   if (!window.__botFix) { window.__botFix = true; let tm = 0;
+    /* (update 1229) the keyboard up (typing a distance, a score…): the bar stays at the bottom of the screen, behind the
+       keyboard. Lining it up with what's on screen lifted it on top of the keyboard. */
+    const typing = (t = document.activeElement) => !!t && (t.isContentEditable || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/i.test(t.type || "")));
+    const kbSet = () => { const vv = window.visualViewport, on = typing() && matchMedia("(max-width: 640px)").matches && (!vv || window.innerHeight - vv.height > 120 || matchMedia("(hover: none)").matches);
+      document.documentElement.classList.toggle("kb-typing", on); return on; };
+    addEventListener("focusin", () => { kbSet(); const b = document.querySelector("body > .botbar"); if (b && document.documentElement.classList.contains("kb-typing")) b.style.transform = ""; });
+    addEventListener("focusout", () => setTimeout(kbSet, 60));
     const fix = () => { const b = document.querySelector("body > .botbar"); if (!b || !b.offsetHeight) return; const vv = window.visualViewport;
+      if (kbSet()) { b.style.transform = ""; return; }
       const off = vv && vv.scale < 1.01 ? Math.round(vv.offsetTop + vv.height - window.innerHeight) : 0, dy = Math.abs(off) > 1 && Math.abs(off) < window.innerHeight * 0.8 ? off : 0;
       b.style.transform = dy ? `translate3d(0, ${dy}px, 0)` : "translateZ(0)"; requestAnimationFrame(() => { if (!dy) b.style.transform = ""; }); };
     const soon = () => { clearTimeout(tm); tm = setTimeout(fix, 120); };

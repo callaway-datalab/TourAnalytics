@@ -4888,3 +4888,9 @@ html[data-theme] main:has(.entry-nav) { padding-bottom: calc(var(--botbar-h, 0px
 @media (max-width: 640px) {
   html[data-theme] main:has(.entry-nav) { padding-bottom: calc(var(--botbar-h, 0px) + 24px) !important; }
 }
+
+/* (update 1229) typing on a phone (the keyboard up): the bottom menu stays at the bottom of the screen, behind the keyboard,
+   never lifted on top of it */
+@media (max-width: 640px) {
+  html.kb-typing .botbar { transform: none !important; visibility: hidden; }
+}
