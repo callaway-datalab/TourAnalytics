@@ -587,13 +587,15 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
   const n = fu.length >= N + 3 ? N : Math.max(2, Math.min(N, Math.floor(fu.length / 2)));
   const pts = []; for (let i = n - 1; i < fu.length; i++) { const w = fu.slice(i - n + 1, i + 1).flat(), v = S.metric(w); if (v != null && Number.isFinite(v)) pts.push({ v, d: String(w.at(-1)?.date || "").slice(0, 10), ev: w.at(-1)?.event || "" }); }
   if (pts.length < 2) return null;
+  /* (update 1234) a tap opens the average after each round (each event on the DP World Tour), the chart's own numbers */
+  const tapOld = onTap; onTap = () => rollPopup(S, fu, n, what, tapOld);
   const vals = S.rankAmong(slicedField, S.me.key).vals || [], at = (k) => (vals.length >= k ? vals[k - 1].v : null);
   /* (update 1172) only the top 10 zone and the season line; their values and what they mean behind the header's info button */
   const bands = [[at(10), "Top 10 pace"]].filter(([v]) => v != null && Number.isFinite(v));
   const unit = S.eventMode ? "events" : "rounds";
   const season = S.metric(mine), hasSeason = season != null && Number.isFinite(season); /* (update 1171) the big number, as a line on the chart */
   /* (update 1169) no line under the chart; a tap anywhere on it opens every tournament (the old chart's pop-up) */
-  const box = el("div", { class: `pm-roll${onTap ? " tap" : ""}`, role: onTap ? "button" : "img", tabindex: onTap ? "0" : null, title: onTap ? `Every ${S.eventMode ? "event" : "tournament"}` : null, "aria-label": `Rolling ${n}-${S.eventMode ? "event" : "round"} average, now ${sgTxt(pts.at(-1).v)} strokes gained per round${onTap ? `. Opens every ${S.eventMode ? "event" : "tournament"}` : ""}` });
+  const box = el("div", { class: `pm-roll${onTap ? " tap" : ""}`, role: onTap ? "button" : "img", tabindex: onTap ? "0" : null, title: onTap ? `The ${n}-${S.eventMode ? "event" : "round"} average after each ${S.eventMode ? "event" : "round"}` : null, "aria-label": `Rolling ${n}-${S.eventMode ? "event" : "round"} average, now ${sgTxt(pts.at(-1).v)} strokes gained per round${onTap ? `. Opens the average after each ${S.eventMode ? "event" : "round"}` : ""}` });
   if (onTap) { box.addEventListener("click", onTap); box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); } }); }
   const mon = (d) => { const t = Date.parse(d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : ""; };
   const sel = pts.length - 1;
@@ -630,10 +632,32 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
     hasSeason ? el("p", {}, [el("i", { class: "pm-rk-sw season" }), el("b", {}, `Dashed line: ${sgTxt(season)}. `), "The season average (the big number above)."]) : null,
     b10v != null ? el("p", {}, [el("i", { class: "pm-rk-sw top" }), el("b", {}, `Green zone: ${sgTxt(b10v)} or better. `), "Top 10 pace: the season average of the #10 player in this selection."]) : null,
     el("p", {}, [el("i", { class: "pm-rk-sw low" }), el("b", {}, "Red zone: below 0. "), "Losing strokes to the tour average."]),
-    el("p", { class: "pm-rk-tap" }, `Tap the chart for every ${S.eventMode ? "event" : "tournament"}.`)]);
+    el("p", { class: "pm-rk-tap" }, `Tap the chart for the ${n}-${one} average after each ${one}.`)]);
   const ib = el("button", { type: "button", class: "pm-roll-i", "aria-label": "What the chart shows", "aria-expanded": "false", "aria-controls": key.id }, "i");
   ib.addEventListener("click", () => { const on = key.hidden; key.hidden = !on; ib.setAttribute("aria-expanded", String(on)); ib.classList.toggle("on", on); });
-  return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, [el("p", { class: "pm-kick pm-kick-m pm-roll-k" }, `${what} Season Form \u2022 Rolling ${n}-${one} avg`), ib]), key, box]);
+  return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, [el("p", { class: "pm-kick pm-kick-m pm-roll-k" }, `Season Form \u2022 ${what} Rolling ${n}-${one[0].toUpperCase() + one.slice(1)} Avg`), ib]), key, box]);
+}
+
+/* (update 1234) the chart's pop-up: every round (event), newest first, with what it was worth and the rolling average after it */
+function rollPopup(S, fu, n, what, allT) {
+  const ev = S.eventMode, one = ev ? "event" : "round", One = ev ? "Event" : "Rd";
+  const rows = fu.map((u, i) => ({ u, v: S.metric(u), avg: i >= n - 1 ? S.metric(fu.slice(i - n + 1, i + 1).flat()) : null, last: u.at(-1) })).reverse();
+  const val = (v) => el("td", { class: `num ${S.isSG() ? S.signCls(v) : ""}` }, v == null || !Number.isFinite(v) ? "—" : S.fmtV(v));
+  const ncol = ev ? 4 : 5;
+  const table = el("table", { class: "plain rankings hero-tourn pm-rollpop-t" }, [
+    el("thead", {}, el("tr", {}, [el("th", {}, "Date"), el("th", {}, "Tournament"), ev ? null : el("th", { class: "num" }, "Rd"),
+      el("th", { class: "num" }, ev ? "Event Avg" : "Round"), el("th", { class: "num" }, `${n}-${One} Avg`)])),
+    el("tbody", {}, rows.flatMap((x) => {
+      const tr = el("tr", {}, [el("td", { class: "ht-date" }, S.dateTxt(x.last?.date)), el("td", { class: "ht-name" }, x.last?.event || "—"),
+        ev ? null : el("td", { class: "num" }, x.last?.roundNo || "—"), val(x.v), val(x.avg)]);
+      return S.isSG() && x.u.some((rd) => (rd.shots || []).some((y) => y.cat)) ? S.openRow(tr, ncol, () => S.sgBreakdown(x.u)) : [tr]; })),
+  ]);
+  const more = allT ? el("button", { type: "button", class: "pm-pill ghost pm-rollpop-all" }, "Every tournament") : null;
+  more?.addEventListener("click", () => { table.closest(".gx-pop-overlay")?.querySelector(".gx-pop-x")?.click(); allT(); });
+  S.popup(`${what} · Rolling ${n}-${one} avg`, S.me.label, `${fu.length} ${ev ? (fu.length === 1 ? "event" : "events") : S.rw(fu.length)} · newest first`, [
+    el("div", { class: "table-scroll hero-tourn-scroll" }, table),
+    el("p", { class: "muted small" }, `${n}-${One} Avg: the average of that ${one} and the ${n - 1} before it (— until there are ${n}).`),
+    more], "Rolling average");
 }
 
 /* (update 1203) the pill menus and the season / Filters pill row, shared by a player's stats and the Rankings page */
