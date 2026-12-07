@@ -4983,3 +4983,20 @@ html[data-theme] .pm-roll.pm-roll-none { display: flex; flex-direction: column; 
 html[data-theme] .pm-roll.pm-roll-none p { margin: 0; max-width: 34rem; }
 html[data-theme] .pm-roll-none-b { margin-top: 6px; min-height: 34px; }
 html[data-theme] .pm-hero-chips .hero-chip:disabled { opacity: 1; cursor: default; }
+
+/* ======================== (update 1236) Less spacing on the new-round form and a round's holes ======================== */
+html[data-theme] main:has(.rd-v2), html[data-theme] main:has(.ra) { padding-top: 0.75rem !important; padding-bottom: calc(var(--botbar-h, 0px) + 16px + env(safe-area-inset-bottom, 0px)) !important; }
+html[data-theme] main:has(.rd-v2) > .crumb { margin: 0 0 0.5rem !important; }
+/* Start round: right under the scorecard, not pinned to the bottom of the screen */
+html[data-theme] .rd-v2 > .entry-bar { position: static !important; bottom: auto !important; z-index: auto !important; margin: 4px 0 0; padding: 0 !important; background: transparent !important; border-top: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; }
+html[data-theme] .rd-v2 > .cal-tip-line { margin: 4px 0 0 !important; }
+html[data-theme] .ra .entry-bar.entry-nav { margin: 10px 0 0 !important; }
+html[data-theme] .ra .ra-pad { height: 0; }
+/* (update 1236) the holes all on screen, no sideways scroll: the front nine on top, the back nine under it, the card at the end */
+html[data-theme] .ra .hole-strip { display: grid !important; grid-template-columns: repeat(9, minmax(0, 1fr)) minmax(0, 1fr); grid-auto-flow: row; gap: 6px 5px; overflow: visible !important; padding: 2px 0 8px; scrollbar-width: none; }
+html[data-theme] .ra .hole-strip::-webkit-scrollbar { display: none; }
+html[data-theme] .ra .hole-strip .hole-chip { width: 100% !important; max-width: 36px; height: auto; aspect-ratio: 1; min-height: 0 !important; justify-self: center; flex: none; }
+html[data-theme] .ra .hole-strip .hole-chip.sum { grid-column: 10; grid-row: 1 / span 2; align-self: center; }
+html[data-theme] .ra .hole-strip .hole-chip:nth-child(-n+9) { grid-row: 1; }
+html[data-theme] .ra .hole-strip .hole-chip:nth-child(n+10):not(.sum) { grid-row: 2; }
+html[data-theme] .ra .hole-box { padding-bottom: 0 !important; } /* (the room for the old pinned hole bar) */

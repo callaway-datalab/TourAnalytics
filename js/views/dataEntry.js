@@ -948,7 +948,7 @@ function renderRound(main, params, flash, previewClient) {
       canEdit() ? null : el("p", { class: "muted small" }, `Entered by ${round.ownerName || "someone else"} \u2014 view only.`),
     ]);
     if (holeIdx < 0) { mount(main, [head, summary()]); return; }
-    mount(main, el("div", { class: "ra" }, [head, canEdit() && round.status !== "complete" ? calTipCard(roundId) : null, strip, holeBox, bar])); // (update 957: the caddie tip) (update 1233: one narrow column)
+    mount(main, el("div", { class: "ra" }, [head, canEdit() && round.status !== "complete" ? calTipCard(roundId) : null, strip, holeBox, bar, el("div", { class: "ra-pad", "aria-hidden": "true" })])); // (update 1236: ra-pad, room to scroll) (update 957: the caddie tip) (update 1233: one narrow column)
     drawStrip(); drawHole(); drawBar();
   }
 
@@ -1059,7 +1059,7 @@ function renderRound(main, params, flash, previewClient) {
       // one shot at a time: finished shots fold into bands, the shot you're on is open, and untouched
       // shots after it stay out of the way until you get there
       ...(() => {
-        const focus = strokes.findIndex((x) => !isComplete(x)); // the first shot still to finish (the next one shows once it's complete)
+        const focus = strokes.findIndex((x) => x.open || !isComplete(x)); // (update 1236) the shot you're on: still open, or not finished; the next one shows once you tap Next shot
         const untouched = (x) => !x.endLie && (x.endDist === "" || x.endDist == null) && !x.club && !x.manualStart;
         return strokes.map((x, i) => {
           const c = strokeCard(x, i, ro);
@@ -1078,7 +1078,14 @@ function renderRound(main, params, flash, previewClient) {
     else window.scrollTo(0, y);
     if (actRole && actCard !== undefined) holeBox.querySelector(`[data-i="${actCard}"] input[data-role="${actRole}"]`)?.focus({ preventScroll: true });
     // If the hole got shorter (shots folded), keep just enough room below that the page can't snap upward.
-    requestAnimationFrame(() => { holeBox.style.minHeight = `${Math.max(0, window.innerHeight - holeBox.getBoundingClientRect().top)}px`; });
+    /* (update 1236) the room goes under the hole arrows, and only as much as the page needs to stay where it is (it was a gap above them) */
+    requestAnimationFrame(() => {
+      const pad = holeBox.parentElement?.querySelector(":scope > .ra-pad"); const sy = window.scrollY;
+      if (pad) pad.style.height = `${holeBox.offsetHeight}px`;
+      holeBox.style.minHeight = "";
+      if (pad) { pad.style.height = "0px"; const need = sy + window.innerHeight - document.documentElement.scrollHeight; pad.style.height = `${Math.max(0, Math.ceil(need))}px`; }
+      if (window.scrollY !== sy) window.scrollTo(0, sy);
+    });
     drawStrip();
   }
 
