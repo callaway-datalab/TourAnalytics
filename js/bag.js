@@ -48,7 +48,14 @@ export function watchBagDoc(uid, cb) {
 }
 export function watchBag(uid, cb) { return watchBagDoc(uid, (d) => cb(d.clubs || [])); }
 export async function getBag(uid) {
-  try { const s = await getDoc(doc(db, "bags", uid)); return s.exists() ? (s.data().clubs || []) : []; } catch { return []; }
+  // (update 1228) a copy kept on this device, for club suggestions in Data Entry with weak or no signal (at most 6 s on the server)
+  const LK = `ta:bag:${uid}`, local = () => { try { return JSON.parse(localStorage.getItem(LK) || "[]"); } catch { return []; } };
+  try {
+    const s = await Promise.race([getDoc(doc(db, "bags", uid)), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 6000))]);
+    const clubs = s.exists() ? (s.data().clubs || []) : [];
+    try { localStorage.setItem(LK, JSON.stringify(clubs, (k, x) => (x && typeof x === "object" && typeof x.toMillis === "function" ? null : x))); } catch { /* full */ }
+    return clubs;
+  } catch { return local(); }
 }
 /** Save the current bag. Pass oldBag ({ clubs, from }) to file the make-up it replaced under Old bags. */
 export function saveBag(uid, clubs, { history, since, oldBag } = {}) {

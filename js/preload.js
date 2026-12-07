@@ -16,7 +16,7 @@ const newestShot = (list) => (list || []).filter((d) => isShotData(detectColumns
   .sort((a, b) => (b.uploadedAt?.toMillis?.() ?? 0) - (a.uploadedAt?.toMillis?.() ?? 0))[0] || null;
 
 /** Load it all. onStep(text): what's loading, for the loading screen. Never throws. */
-export async function warmUp(state, onStep = () => {}) {
+export async function warmUp(state, onStep = () => {}, { lite = false } = {}) { // (update 1228) lite: the summary only, for a weak signal
   const { bootLog } = await import("./perf.js"); // (update 535: each step kept, to see where a phone stops)
   const track = (label, p) => { bootLog(`${label}…`); return Promise.resolve(p).then((v) => { bootLog(`${label} done${v?.players?.length != null ? ` (${v.players.length} players)` : ""}`); return v; }, (e) => { bootLog(`${label} failed: ${e?.message || e}`); throw e; }); };
   try {
@@ -33,7 +33,7 @@ export async function warmUp(state, onStep = () => {}) {
       if (keys[0]) ds = newestShot(await once((cb) => store.watchClientDatasets(keys[0], cb)));
       if (ds) {
         // a player's own rows (their Stats); everyone else's come from the field detail
-        for (const k of state.isTeam ? [] : keys) jobs.push(store.getDatasetMeta(k, ds.id).then((m) => store.getDatasetRows(k, ds.id, m.chunkCount)).catch(() => null));
+        for (const k of state.isTeam || lite ? [] : keys) jobs.push(store.getDatasetMeta(k, ds.id).then((m) => store.getDatasetRows(k, ds.id, m.chunkCount)).catch(() => null));
       }
     }
     if (ds) {
@@ -45,7 +45,7 @@ export async function warmUp(state, onStep = () => {}) {
       // (update 537) whether the file is big, noted for everyone (a phone then skips the lie / distance detail); the admin's
       // app still skips loading it up front, as before
       const isBig = (await import("./fieldCache.js")).setBigData(ds.rowCount), big = state.isAdmin && isBig;
-      if (!big) jobs.push(track("detail", getFieldDetail(ds.id, up, { onProgress: (i, n) => { bootLog(`detail season ${i} of ${n}`); onStep(n > 1 ? `Loading Data… (${i} of ${n} seasons)` : ""); } })));
+      if (!big && !lite) jobs.push(track("detail", getFieldDetail(ds.id, up, { onProgress: (i, n) => { bootLog(`detail season ${i} of ${n}`); onStep(n > 1 ? `Loading Data… (${i} of ${n} seasons)` : ""); } })));
       // (update 403) no longer every player's full rows while the app opens: on a big file that crashed the tab (and
       // again on every reload). Pages load what they need when they're opened; a big file works as on a phone.
 

@@ -51,9 +51,19 @@ export function pendingCount() {
   try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith("ta:round:") && JSON.parse(localStorage.getItem(k))?.dirty) n++; } } catch { /* none */ }
   return n;
 }
+/** (update 1228) a write, waited for at most ms: true when the server has it, false when it's still on its way (weak or
+ *  no signal: it's kept on this device and sent later). A real refusal (not allowed) still throws. */
+export function soon(write, ms = 4000) {
+  return Promise.race([Promise.resolve(write).then(() => true), new Promise((r) => setTimeout(() => r(false), ms))]);
+}
 /** Send up any round changes left on this device (the app opening online, or the signal coming back). */
-export async function flushPending() {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return 0;
+let flushing = null;
+export function flushPending() {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(0);
+  if (!flushing) flushing = flushNow().finally(() => { flushing = null; });
+  return flushing;
+}
+async function flushNow() {
   let sent = 0;
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
@@ -62,15 +72,23 @@ export async function flushPending() {
     if (!rec?.dirty || !rec.doc?.playerKey || !rec.doc?.id) continue;
     const { id, ...fields } = rec.doc;
     try {
-      if (rec.deleted) await deleteDoc(doc(db, "entries", fields.playerKey, "rounds", id));
-      else await setDoc(doc(db, "entries", fields.playerKey, "rounds", id), { ...fields, updatedAt: serverTimestamp() }, { merge: true });
+      // (update 1228) at most 15 s each on a weak signal; one that doesn't get through stays marked and is tried again
+      const w = rec.deleted ? deleteDoc(doc(db, "entries", fields.playerKey, "rounds", id))
+        : setDoc(doc(db, "entries", fields.playerKey, "rounds", id), { ...fields, updatedAt: serverTimestamp() }, { merge: true });
+      if (!(await soon(w, 15000))) { w.then(() => { if (rec.deleted) localStorage.removeItem(k); else markSent(fields.playerKey, id, rec.v); }).catch(() => {}); continue; }
       if (rec.deleted) localStorage.removeItem(k); else markSent(fields.playerKey, id, rec.v);
       sent++;
     } catch { /* still offline / not allowed: try again later */ }
   }
   return sent;
 }
-if (typeof window !== "undefined") window.addEventListener("online", () => { flushPending(); });
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => { flushPending(); });
+  // (update 1228) a weak signal often never fires "online": try again every 30 s while anything is waiting, and when the
+  // app comes back to the front
+  setInterval(() => { if (pendingCount()) flushPending(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && pendingCount()) flushPending(); });
+}
 
 export async function createRound({ playerKey, playerLabel, ownerUid, ownerName, date, course, location, tees, type, tournament, tour = "", holes, mode = "full" }) {
   const ref = doc(roundsOf(playerKey));
@@ -78,7 +96,8 @@ export async function createRound({ playerKey, playerLabel, ownerUid, ownerName,
     holes, shots: {}, quick: {}, mode, status: "in-progress" };
   const v = localChange(playerKey, ref.id, (d) => Object.assign(d, data));
   const write = setDoc(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }).then(() => markSent(playerKey, ref.id, v));
-  if (typeof navigator === "undefined" || navigator.onLine !== false) await write; // online: wait for it; offline: it's queued
+  // online: wait for it (at most 4 s: a weak signal goes on with the copy on this phone); offline: it's queued
+  if (typeof navigator === "undefined" || navigator.onLine !== false) { if (!(await soon(write))) write.catch(() => {}); }
   else write.catch(() => {});
   return ref.id;
 }
@@ -109,17 +128,20 @@ export function deleteRound(playerKey, roundId) {
 export function watchRound(playerKey, roundId, cb) {
   // the device copy if the server hasn't answered in a moment (no signal) or can't
   let heard = false;
-  const fallback = () => { const rec = localGet(playerKey, roundId); if (rec?.doc && !rec.deleted) cb({ ...rec.doc, id: roundId, offline: true }); else cb(null); };
+  let fell = false;
+  const fallback = () => { fell = true; const rec = localGet(playerKey, roundId); if (rec?.doc && !rec.deleted) cb({ ...rec.doc, id: roundId, offline: true }); else cb(null); };
+  // (update 1228) a weak signal too: the copy on this device after 5 s (the server's replaces it when it arrives)
   const t = setTimeout(() => { if (!heard && (typeof navigator !== "undefined" && navigator.onLine === false)) fallback(); }, 1500);
+  const t2 = setTimeout(() => { if (!heard && !fell && localGet(playerKey, roundId)?.doc) fallback(); }, 5000);
   const un = onSnapshot(doc(db, "entries", playerKey, "rounds", roundId), (s) => {
-    heard = true; clearTimeout(t);
+    heard = true; clearTimeout(t); clearTimeout(t2);
     if (!s.exists()) { const rec = localGet(playerKey, roundId); if (rec?.dirty && !rec.deleted) { cb({ ...rec.doc, id: roundId }); return; } cb(null); return; }
     const r = { id: s.id, ...s.data() };
     const rec = localGet(playerKey, roundId);
     if (rec?.dirty) { cb({ ...r, ...rec.doc, id: s.id }); flushPending(); return; } // changes made on this device win until they're sent
     localSync(r); cb(r);
-  }, () => { heard = true; clearTimeout(t); fallback(); });
-  return () => { clearTimeout(t); un(); };
+  }, () => { heard = true; clearTimeout(t); clearTimeout(t2); fallback(); });
+  return () => { clearTimeout(t); clearTimeout(t2); un(); };
 }
 
 const listOf = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -127,15 +149,17 @@ const listOf = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
 /** One player's entered rounds (the player, their team, or the admin), newest first. */
 export function watchPlayerRounds(playerKey, cb) {
   let heard = false;
-  const t = setTimeout(() => { if (!heard && typeof navigator !== "undefined" && navigator.onLine === false) cb(localRounds(playerKey)); }, 1500);
+  let fell = false;
+  const t = setTimeout(() => { if (!heard && typeof navigator !== "undefined" && navigator.onLine === false) { fell = true; cb(localRounds(playerKey)); } }, 1500);
+  const t2 = setTimeout(() => { if (!heard && !fell) cb(localRounds(playerKey)); }, 5000); // (update 1228: a weak signal too)
   const un = onSnapshot(query(roundsOf(playerKey), orderBy("date", "desc")), (s) => {
-    heard = true; clearTimeout(t);
+    heard = true; clearTimeout(t); clearTimeout(t2);
     const list = listOf(s); list.forEach(localSync);
     // rounds started on this device that the server hasn't got yet
     const ids = new Set(list.map((r) => r.id));
     cb([...list, ...localRounds(playerKey).filter((r) => !ids.has(r.id) && localGet(playerKey, r.id)?.dirty)].sort((a, b) => String(b.date).localeCompare(String(a.date))));
-  }, () => { heard = true; clearTimeout(t); cb(localRounds(playerKey)); });
-  return () => { clearTimeout(t); un(); };
+  }, () => { heard = true; clearTimeout(t); clearTimeout(t2); cb(localRounds(playerKey)); });
+  return () => { clearTimeout(t); clearTimeout(t2); un(); };
 }
 
 /** Several players' rounds at once (a coach's players). */

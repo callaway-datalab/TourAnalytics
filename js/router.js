@@ -124,6 +124,38 @@ function coverAfter(main) {
   mo.observe(main, { childList: true, subtree: true });
   setTimeout(() => mo.disconnect(), 25000);
 }
+/* (update 1228) Loading Data can't stick on weak signal: each try has 20 s. Still not in: one more try (the screen says
+ * so). Still not in: a lighter version (the summary only, no lie / distance detail; pages work as on a phone), and a
+ * note at the top says so. Data Entry, and no signal at all, skip the loading entirely: rounds are entered on this
+ * phone and sent once the signal is back. */
+const within = (p, ms, fb) => Promise.race([Promise.resolve(p).catch(() => fb), new Promise((r) => setTimeout(() => r(fb), ms))]);
+async function bootLoad(state, raw, step, sub) {
+  const log = (t) => import("./perf.js").then((p) => p.bootLog(t)).catch(() => {});
+  if (/^\/entry(\/|$|\?)/.test(raw) || navigator.onLine === false) { log("loading skipped (Data Entry or no signal)"); return; }
+  let m; try { m = await within(import("./preload.js"), 20000, null); } catch { m = null; }
+  if (!m) { liteOn("The app couldn\u2019t finish loading on this signal."); return; }
+  const full = (lite) => m.warmUp(state, step, { lite }).then(() => true);
+  if (await within(full(false), 20000, false)) return;
+  log("loading: 20 s, trying again");
+  step("Still loading\u2026 trying again"); sub.textContent = "The signal looks weak";
+  if (await within(full(false), 20000, false)) return;
+  log("loading: 40 s, the lighter version");
+  step("Loading a lighter version\u2026"); sub.textContent = "Weak signal: loading less data so the app opens";
+  liteOn("Weak signal: you\u2019re on a lighter version of the app (less detail on the stats pages).");
+  await within(full(true), 20000, false);
+}
+/** the lighter version: pages load as on a phone (fieldCache.isLiteDevice), for this visit, with a note at the top */
+function liteOn(why) {
+  try { sessionStorage.setItem("ta.lite", "1"); } catch { /* */ }
+  if (document.querySelector(".lite-note")) return;
+  const n = document.createElement("div"); n.className = "lite-note"; n.setAttribute("role", "status");
+  const t = document.createElement("span"); t.textContent = why;
+  const b = document.createElement("button"); b.type = "button"; b.textContent = "Load the full version";
+  b.addEventListener("click", () => { try { sessionStorage.removeItem("ta.lite"); } catch { /* */ } location.reload(); });
+  const x = document.createElement("button"); x.type = "button"; x.className = "lite-x"; x.setAttribute("aria-label", "Hide"); x.textContent = "\u00d7";
+  x.addEventListener("click", () => n.remove());
+  n.append(t, b, x); document.body.append(n);
+}
 let lastRaw = null;
 // (update 816) Back (or Forward) returns to where you were on that page: each history entry gets an id the first time
 // it's drawn and its scroll is kept against it; arriving at an entry that already has one is a Back/Forward
@@ -163,7 +195,7 @@ async function render() {
       root.replaceChildren(); bootMsg = msg; coverOn(false); /* (update 1146: the full-screen cover from the start) */
       const step = (t) => { if (t) line.textContent = t; };
       const tb = performance.now();
-      warmP = import("./preload.js").then((m) => Promise.race([m.warmUp(state, step), new Promise((r) => setTimeout(r, 90000))])).catch(() => {})
+      warmP = bootLoad(state, raw, step, sub)
         .then(() => import("./perf.js").then((p) => p.markBoot(performance.now() - tb)).catch(() => {}));
     }
     await warmP;
@@ -283,20 +315,20 @@ async function render() {
   }
   // (update 895) an analyst: an Employee with Analyst ticked on User Access (or the old Analyst type); checked once per sign-in
   if (window.__taStaffFor !== state.user?.uid) { window.__taStaffFor = state.user?.uid;
-    window.__taStaff = state.profile?.kind === "analyst" || ((state.profile?.kind === "employee" && state.profile?.inviteCode) ? await import("./store.js").then((m) => m.myStaffAccess(state.profile.inviteCode)).catch(() => false) : false); }
+    window.__taStaff = state.profile?.kind === "analyst" || ((state.profile?.kind === "employee" && state.profile?.inviteCode) ? await within(import("./store.js").then((m) => m.myStaffAccess(state.profile.inviteCode)), 5000, false) : false); }
   // (update 891) Scouting: the admin (not while looking at someone's portal: it shows what they'd see), and anyone whose
   // access code has Scouting ticked on User Access; checked once per sign-in
   { const pv = !!(previewClient || getPreviewTeam());
     if (state.isAdmin && !pv) window.__taScout = true;
     else if (pv) window.__taScout = false;
     else if (window.__taScoutFor !== state.user?.uid) { window.__taScoutFor = state.user?.uid;
-      window.__taScout = state.profile?.inviteCode ? await import("./store.js").then((m) => m.myScoutAccess(state.profile.inviteCode)).catch(() => false) : false; } }
+      window.__taScout = state.profile?.inviteCode ? await within(import("./store.js").then((m) => m.myScoutAccess(state.profile.inviteCode)), 5000, false) : false; } }
   // (update 1049) Equipment: the same, with its own tick on User Access
   { const pv = !!(previewClient || getPreviewTeam());
     if (state.isAdmin && !pv) window.__taEquip = true;
     else if (pv) window.__taEquip = false;
     else if (window.__taEquipFor !== state.user?.uid) { window.__taEquipFor = state.user?.uid;
-      window.__taEquip = state.profile?.inviteCode ? await import("./store.js").then((m) => m.myEquipAccess(state.profile.inviteCode)).catch(() => false) : false; } }
+      window.__taEquip = state.profile?.inviteCode ? await within(import("./store.js").then((m) => m.myEquipAccess(state.profile.inviteCode)), 5000, false) : false; } }
   // (update 522) Course Prep is open to everyone too
   if (routeId === "team") {
     const keys = teamKeys();
@@ -376,6 +408,13 @@ async function render() {
     console.error(err);
     coverOff(); /* (update 1143) */
     main.textContent = "Something went wrong loading this page. Reloading the page usually fixes it.";
+    /* (update 1228) no signal (or a weak one): this page isn't saved on the phone; Data Entry is */
+    if (guard !== "public" && !routeId.startsWith("entry")) {
+      const p = document.createElement("p"); p.className = "offline-page";
+      const a = document.createElement("a"); a.href = "#/entry/new"; a.className = "btn"; a.textContent = "Enter a new round";
+      p.append("No signal? This page needs a connection, but you can still enter a round: it\u2019s saved on this phone and sent when you\u2019re back in service. ", a);
+      main.append(p);
+    }
   }
 }
 

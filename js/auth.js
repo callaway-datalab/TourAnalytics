@@ -96,7 +96,13 @@ onAuthStateChanged(auth, (user) => {
   const PKEY = `ta:profile:${user.uid}`;
   const cached = () => { try { return JSON.parse(localStorage.getItem(PKEY) || "null"); } catch { return null; } };
   let heard = false;
-  const offlineTimer = setTimeout(() => { if (!heard && navigator.onLine === false && cached()) setProfile(cached()); }, 1200);
+  /* (update 1228) weak signal too (the phone says it's online but nothing comes back): the copy on this device after 5 s,
+     so the app (and Data Entry) still opens; the server's copy replaces it when it arrives */
+  let offlineTimer = setTimeout(() => {
+    if (heard || !cached()) return;
+    if (navigator.onLine === false) { setProfile(cached()); return; }
+    offlineTimer = setTimeout(() => { if (!heard && cached()) setProfile(cached()); }, 3800);
+  }, 1200);
   profileUnsub = onSnapshot(
     doc(db, "users", user.uid),
     (snap) => {
@@ -105,7 +111,7 @@ onAuthStateChanged(auth, (user) => {
       try { localStorage.setItem(PKEY, JSON.stringify(p, (k, x) => (x && typeof x === "object" && typeof x.toMillis === "function" ? null : x))); } catch { /* fine */ }
       setProfile(p);
     },
-    () => { heard = true; clearTimeout(offlineTimer); setProfile(navigator.onLine === false ? cached() : null); },
+    (e) => { heard = true; clearTimeout(offlineTimer); setProfile(navigator.onLine === false || /unavailable|offline|network|deadline/i.test(String(e?.code || e?.message || "")) ? cached() : null); },
   );
   // anything entered offline last time goes up now
   import("./rounds.js").then((m) => m.flushPending()).catch(() => {});

@@ -4849,3 +4849,34 @@ html[data-theme] .pm-dd-r { display: flex; justify-content: space-between; align
 html[data-theme] .pm-dd-r small { display: block; color: var(--pm-mute); font-size: 12px; }
 html[data-theme] .pm-dd .pm-foot { margin-top: 12px; }
 html[data-theme] .pm-dd .pm-mt { margin-top: 16px; }
+
+/* (update 1228) Shot input, vertical (as drawn): From and To side by side on every screen, an arrow between; each side's
+   distance on top and its lies stacked as big buttons, easy to hit on the course */
+html[data-theme] .sc3 .sc2-head { flex-wrap: wrap; row-gap: 6px; }
+html[data-theme] .sc3 .sc2-club { order: 3; flex: 1 1 100%; }
+html[data-theme] .sc3 .sc3-arrow { padding-top: 24px !important; }
+html[data-theme] .sc3 .sc2-gh .holed-note { min-height: 40px; display: flex; align-items: center; }
+html[data-theme] .sc3 .sc2-club .club-select { flex: 1 1 12rem; height: 36px; min-height: 36px !important; font-size: 15px !important; }
+html[data-theme] .sc3 .sc2-cols, html[data-theme] .sc3.shot-card .sc2-cols { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 10px; margin-top: 10px; }
+html[data-theme] .sc3 .sc3-arrow { align-self: start; padding-top: 6px; font: 700 22px var(--font-body); line-height: 34px; color: var(--pm-mute); }
+html[data-theme] .sc3 .sc2-gh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-height: 0; margin-bottom: 8px; }
+html[data-theme] .sc3 .sc2-l { font-size: 12px; }
+html[data-theme] .sc3 .sc2-gh .dist { display: flex; align-items: center; gap: 6px; min-width: 0; }
+html[data-theme] .sc3 .sc2-gh .dist input { height: 40px; min-height: 40px !important; min-width: 0; width: 100%; font-size: 18px !important; text-align: center; }
+html[data-theme] .sc3 .chips { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+html[data-theme] .sc3 .chip { min-height: 44px !important; font: 600 15px var(--font-body) !important; text-align: center; }
+html[data-theme] .sc3 .done-shot { min-height: 40px; padding: 0 22px; font-size: 14px; margin-top: 10px; }
+@media (max-width: 640px) {
+  html[data-theme] .sc3 .sc2-cols, html[data-theme] .sc3.shot-card .sc2-cols { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 6px; }
+  html[data-theme] .sc3 .sc2-gh .dist .unit { min-width: 0; }
+  html[data-theme] .sc3 .sc3-arrow { font-size: 18px; }
+  html[data-theme] .sc3 .chip { min-height: 46px !important; }
+}
+
+/* (update 1228) weak signal: the note that the lighter version is on, and the offline hint on a page that needs a connection */
+.lite-note { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 9999; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: #1d1d1f; color: #f5f5f7; font: 500 13px var(--font-body, system-ui); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+.lite-note span { flex: 1 1 14rem; }
+.lite-note button { min-height: 32px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.lite-note .lite-x { border: 0; font-size: 18px; padding: 0 6px; }
+.offline-page { margin: 16px 0; line-height: 1.5; }
+.offline-page .btn { display: inline-block; margin-top: 10px; }

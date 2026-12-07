@@ -125,6 +125,7 @@ export function setBigData(rowCount) {
 export const isBigData = () => bigData;
 export function isLiteDevice() {
   if (bigData) return true;
+  try { if (sessionStorage.getItem("ta.lite") === "1") return true; } catch { /* */ } // (update 1228: the lighter version, weak signal)
   try {
     const touchOnly = matchMedia("(hover: none) and (pointer: coarse)").matches;
     const lowMem = typeof navigator !== "undefined" && navigator.deviceMemory && navigator.deviceMemory < 4;

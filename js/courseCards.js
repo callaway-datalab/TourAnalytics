@@ -10,11 +10,15 @@ export const cardIdOf = (name, location = "") => [slug(name), slug(location)].fi
 /** Your saved cards, newest first: [{ id, name, location, holes, par[], hcp[], tees: { name: yards[] }, lastTees }] */
 export async function myCourseCards(uid) {
   if (!uid) return [];
+  // (update 1228) a copy kept on this device, for entering a round with weak or no signal (at most 6 s on the server)
+  const LK = `ta:cards:${uid}`, local = () => { try { return JSON.parse(localStorage.getItem(LK) || "[]"); } catch { return []; } };
   try {
-    const snap = await getDocs(collection(db, "courseCards", uid, "cards"));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    const snap = await Promise.race([getDocs(collection(db, "courseCards", uid, "cards")), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 6000))]);
+    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
-  } catch { return []; }
+    try { localStorage.setItem(LK, JSON.stringify(list, (k, x) => (x && typeof x === "object" && typeof x.toMillis === "function" ? null : x))); } catch { /* full */ }
+    return list;
+  } catch { return local(); }
 }
 
 /** Save (or update) one course's card. */

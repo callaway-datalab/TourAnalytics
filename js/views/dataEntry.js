@@ -7,7 +7,7 @@
 import { el, mount, formatWhen, confirmAction } from "../ui.js";
 import { getState } from "../auth.js";
 import { UserError } from "../store.js";
-import { createRound, saveHole, saveQuickHole, updateRound, deleteRound, watchRound, watchPlayerRounds, watchMyRounds } from "../rounds.js";
+import { createRound, saveHole, saveQuickHole, updateRound, deleteRound, watchRound, watchPlayerRounds, watchMyRounds, soon } from "../rounds.js";
 import { LIES, END_LIES, unitFor, strokesGained, holeScore, roundHoleScore, roundToPrepared, categoryOf } from "../roundCalc.js";
 import { readScorecard, readScorecardFromTaps, rotateImage, analyzeCard } from "../scorecardReader.js";
 import { detectCardGrid, gridValues, splitRow } from "../cardGrid.js";
@@ -135,7 +135,7 @@ function renderList(main, viewing = null) {
         e.preventDefault(); e.stopPropagation();
         if (!confirmAction(`Delete your round at ${r.course || "this course"} on ${r.date}, and every shot in it? This can't be undone.`)) return;
         del.disabled = true;
-        try { await deleteRound(r.playerKey, r.id); } catch { del.disabled = false; alert("Couldn't delete that round. Try again."); }
+        try { await soon(deleteRound(r.playerKey, r.id)); } catch { del.disabled = false; alert("Couldn't delete that round. Try again."); }
       });
       // (update 615) a card: a bar in the score's colour, the course, chips (date, type, place), a progress bar while it's
       // being played, and the score to par in a big badge
@@ -415,7 +415,7 @@ async function renderNew(main, flash, viewing = null) {
   const [pastRounds, savedCards, tourMetas] = await Promise.all([
     new Promise((res) => { const un = watchPlayerRounds(player.key, (r) => { res(r); setTimeout(() => un(), 0); }); }),
     myCourseCards(state.user?.uid),
-    import("../courseHeat.js").then((m) => m.listHeatCourses()).catch(() => []), // (update 863: the tour's courses)
+    Promise.race([import("../courseHeat.js").then((m) => m.listHeatCourses()), new Promise((r) => setTimeout(() => r([]), 6000))]).catch(() => []), // (update 863: the tour's courses) (update 1228: at most 6 s, weak signal)
   ]);
   // (update 863) every tour course with a full scorecard (par for each hole, yards from the shot data), its tees "Tour"
   const tourCourses = await import("../sampleRounds.js").then((S) => S.tourCards(tourMetas).map((c) => ({ name: c.name, location: "", tees: "Tour", tourCard: true, note: c.events.slice(0, 2).join(", "),
@@ -1380,7 +1380,9 @@ function renderRound(main, params, flash, previewClient) {
     /* (update 1219) a compact card in the site's look: the shot, the club and SG on one line; From and To side by side (stacked on phones),
        each with its distance on the label's line; Done at the bottom right */
     const endDist = s.endLie === "Holed" ? el("p", { class: "holed-note" }, "\u26F3 In the hole") : distInput(s.endDist, unitFor(s.endLie === "Penalty" ? s.startLie : s.endLie), (v) => { s.endDist = v; changed(false); }, `Shot ${i + 1} distance left`, "end");
-    const card = el("section", { class: "shot-card sc2" + (after ? " after-holed" : ""), "data-i": String(i) }, [
+    /* (update 1228) vertical, as drawn: Shot · Club on top; From and To side by side, each with its distance on top and its
+       lies stacked as big buttons below, an arrow between (side by side on phones too) */
+    const card = el("section", { class: "shot-card sc2 sc3" + (after ? " after-holed" : ""), "data-i": String(i) }, [
       el("div", { class: "shot-head sc2-head" }, [
         el("h3", {}, `Shot ${i + 1}`),
         el("div", { class: "sc2-club" }, [el("span", { class: "sc2-l" }, "Club"), clubPicker(s, ro)]),
@@ -1390,6 +1392,7 @@ function renderRound(main, params, flash, previewClient) {
       el("div", { class: "sc2-cols" }, [
         el("div", { class: "sc2-grp" }, [el("div", { class: "sc2-gh" }, [el("span", { class: "sc2-l" }, "From"), distInput(s.startDist, unitFor(s.startLie), (v) => { s.startDist = v; s.manualStart = i > 0; changed(false); }, `Shot ${i + 1} starting distance`, "start")]),
           chips(LIES, s.startLie, (l) => { s.startLie = l; s.manualStart = i > 0; changed(true, i); }, `Shot ${i + 1} starting lie`)]),
+        el("div", { class: "sc3-arrow", "aria-hidden": "true" }, "\u2192"),
         el("div", { class: "sc2-grp" }, [el("div", { class: "sc2-gh" }, [el("span", { class: "sc2-l" }, "To"), endDist]),
           chips(END_LIES, s.endLie, (l) => {
             s.endLie = l;
@@ -1431,7 +1434,7 @@ function renderRound(main, params, flash, previewClient) {
         await flushSave();
         const open = round.holes.filter((h, i) => !(i === holeIdx && !quickNow() ? holeScore(strokes) : roundHoleScore(round, h)).done).map((h) => h.n);
         if (open.length && !confirmAction(`Hole${open.length > 1 ? "s" : ""} ${open.join(", ")} ${open.length > 1 ? "aren't" : "isn't"} finished. Finish the round anyway?`)) return;
-        try { await updateRound(playerKey, roundId, { status: "complete" }); } catch { flash("Couldn't finish the round. Try again.", "error"); return; }
+        try { await soon(updateRound(playerKey, roundId, { status: "complete" })); } catch { /* (update 1228: a weak signal goes on: it's kept on this phone) */ flash("Couldn't finish the round. Try again.", "error"); return; }
         go(-1);
       } else go(last ? -1 : holeIdx + 1);
     });
@@ -1451,10 +1454,10 @@ function renderRound(main, params, flash, previewClient) {
     const del = canEdit() ? el("button", { type: "button", class: "link danger" }, "Delete this round") : null;
     del?.addEventListener("click", async () => {
       if (!confirmAction("Delete this round and every shot in it? This can't be undone.")) return;
-      try { await deleteRound(playerKey, roundId); location.hash = "#/entry"; } catch { flash("Couldn't delete the round.", "error"); }
+      try { await soon(deleteRound(playerKey, roundId)); location.hash = "#/entry"; } catch { flash("Couldn't delete the round.", "error"); }
     });
     const reopen = canEdit() && round.status === "complete" ? el("button", { type: "button", class: "btn ghost" }, "Edit shots") : null;
-    reopen?.addEventListener("click", async () => { await updateRound(playerKey, roundId, { status: "in-progress" }); go(0); });
+    reopen?.addEventListener("click", async () => { await soon(updateRound(playerKey, roundId, { status: "in-progress" })).catch(() => {}); go(0); });
     return el("div", { class: "round-summary" }, [
       el("div", { class: "sg-cards" }, [["", "SG: Total"], ...CATEGORIES.map(([k, l]) => [k, `SG: ${l}`])].map(([k, l]) => {
         const v = per(k);
