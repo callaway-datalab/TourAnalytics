@@ -4811,3 +4811,38 @@ html[data-theme] .hole-box .hole-title { min-height: 0 !important; padding: 8px 
 /* (update 1222) Strategy Maps: the "Where the shots were played from" button beside the pins */
 html[data-theme] .sh-ctl > .sh-from-btn { min-height: 34px; padding: 0 14px; font-size: 12px; border-radius: 999px; white-space: nowrap; }
 @media (max-width: 640px) { html[data-theme] .sh-ctl > .sh-from-btn { width: 100%; } }
+
+/* (update 1225) the Filters sheet: a filter's list opens over the whole sheet (no clipped drop-down, no extra scroll bars), Back returns */
+html[data-theme] .ms-back { display: none; }
+html[data-theme] .fp-body .ms, html[data-theme] .fp-body .sg-filters { position: static; }
+html[data-theme] .filters-panel.open .fp-body:has(.ms-panel:not([hidden])) { overflow: hidden !important; min-height: min(560px, 78vh); }
+html[data-theme] .fp-body .ms-panel:not([hidden]) { position: absolute !important; inset: 0 !important; top: 0 !important; bottom: 0 !important; left: 0 !important; right: 0 !important; width: auto !important; max-width: none !important; z-index: 6 !important;
+  display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 14px 16px 16px !important; border: 0 !important; border-radius: inherit; background: var(--bx-card) !important; box-shadow: none !important; overflow: hidden; }
+html[data-theme="light"] .fp-body .ms-panel:not([hidden]) { background: #ffffff !important; }
+html[data-theme] .fp-body .ms-panel .ms-top { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--bx-rule2); }
+html[data-theme] .fp-body .ms-panel .ms-top strong { flex: 1 1 auto; font: 800 16px var(--font-body); }
+html[data-theme] .fp-body .ms-back { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--bx-rule2); border-radius: 999px; background: transparent; color: var(--ink); font: 700 13px var(--font-body); cursor: pointer; }
+html[data-theme] .fp-body .ms-panel .ms-allnone .link { min-height: 34px; padding: 0 6px; font-weight: 700; }
+html[data-theme] .fp-body .ms-panel .ms-search { flex: none; margin: 0 !important; }
+html[data-theme] .fp-body .ms-panel .ms-options { flex: 1 1 auto; min-height: 0; max-height: none !important; overflow-y: auto; overscroll-behavior: contain; }
+html[data-theme] .fp-body .ms-panel .ms-row { min-height: 40px; }
+
+/* (update 1225) Practice pop-up: a Details button on the right of each item; its pop-up compares the worst rounds with the others */
+html[data-theme] .pm-pp-r { grid-template-columns: 24px minmax(0, 1fr) auto; }
+html[data-theme] .pm-pp-det { min-height: 32px; padding: 0 12px; border: 1px solid var(--bx-rule2, rgba(128,128,128,.35)); border-radius: 999px; background: none; color: var(--bx-band); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+html[data-theme] .pm-pp-det:hover { background: color-mix(in srgb, var(--bx-band) 12%, transparent); }
+html[data-theme] .pm-dd { width: min(480px, calc(100vw - 24px)); }
+html[data-theme] .pm-dd .pm-line { margin: 8px 0 12px; font-size: 14px; line-height: 1.45; }
+html[data-theme] .pm-dd-t { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; font-size: 14px; }
+html[data-theme] .pm-dd-t > .num { padding-left: 18px; }
+html[data-theme] .pm-dd-t > span { padding: 9px 0; border-bottom: 1px solid var(--bx-rule, rgba(128,128,128,.25)); }
+html[data-theme] .pm-dd-t > .h { padding: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--pm-mute); }
+html[data-theme] .pm-dd-t > .num { text-align: right; }
+html[data-theme] .pm-dd-t .b { font-weight: 700; }
+html[data-theme] .pm-dd-t .gain, html[data-theme] .pm-dd-r .gain { color: var(--pm-gain); }
+html[data-theme] .pm-dd-t .loss, html[data-theme] .pm-dd-r .loss { color: var(--pm-loss); }
+html[data-theme] .pm-dd-l { display: grid; }
+html[data-theme] .pm-dd-r { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bx-rule, rgba(128,128,128,.25)); font-size: 14px; }
+html[data-theme] .pm-dd-r small { display: block; color: var(--pm-mute); font-size: 12px; }
+html[data-theme] .pm-dd .pm-foot { margin-top: 12px; }
+html[data-theme] .pm-dd .pm-mt { margin-top: 16px; }

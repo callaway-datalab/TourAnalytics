@@ -61,8 +61,11 @@ export function multi(S, label, key, options, allLabel, { plural, fmt = (v) => v
   const search = options.length > 10 || key === "gear" ? el("input", { type: "search", class: "ms-search", placeholder: `Search ${plural || label.toLowerCase()}\u2026`, value: S.st.msQ[key] || "", "aria-label": `Search ${label}` }) : null;
   search?.addEventListener("input", () => { S.st.msQ[key] = search.value; filterRows(search.value); });
   if (search && S.st.msQ[key]) filterRows(S.st.msQ[key]);
+  /* (update 1225) in the Filters sheet the list fills the sheet: Back returns to the filters */
+  const back = el("button", { type: "button", class: "ms-back", "aria-label": "Back to the filters" }, "\u2039 Back");
+  back.addEventListener("click", () => { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); S.st.openFilter = null; btn.focus({ preventScroll: true }); });
   const panel = el("div", { class: "ms-panel", hidden: !open, role: "group", "aria-label": label }, [
-    el("div", { class: "ms-top" }, [el("strong", {}, label), el("span", { class: "ms-allnone" }, [all, none])]),
+    el("div", { class: "ms-top" }, [back, el("strong", {}, label), el("span", { class: "ms-allnone" }, [all, none])]),
     search,
     optBox,
   ]);
@@ -71,6 +74,7 @@ export function multi(S, label, key, options, allLabel, { plural, fmt = (v) => v
     S.container.querySelectorAll(".ms-panel").forEach((p) => { p.hidden = true; });
     S.container.querySelectorAll(".ms-btn").forEach((b) => b.setAttribute("aria-expanded", "false"));
     panel.hidden = !nowOpen; btn.setAttribute("aria-expanded", nowOpen ? "true" : "false");
+    if (nowOpen) { const fb = panel.closest(".fp-body"); if (fb) fb.scrollTop = 0; }
     S.st.openFilter = nowOpen ? key : null;
   });
   return el("div", { class: "ms" }, [el("span", { class: "ms-label" }, label), btn, panel]);

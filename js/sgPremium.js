@@ -24,10 +24,16 @@ const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} a
 
 // every category's rounds (the part-of-the-game filter off), for the player and the field
 function cats(S, f) {
+  /* (update 1225) a part of the game picked in Filters: every block works on just that part (its rounds, its ranks) */
+  if (narrowCats(S)) return { mine: S.nz(applyFilters(S.me.rounds, f)), field: S.sliceOnce("selcats", S.lastRankF) };
   const mine = S.nz(applyFilters(S.me.rounds, { ...f, cats: [] }));
   const field = S.sliceOnce("allcats", { ...S.lastRankF, cats: [] });
   return { mine, field };
 }
+/* (update 1225) the parts of the game picked in Filters (all of them when none are), and the name of their total */
+const narrowCats = (S) => !!(S.st.cats?.length && S.st.cats.length < S.catsAvail.length);
+const pickedCats = (S) => S.catsAvail.map(([k]) => k).filter((k) => !narrowCats(S) || S.st.cats.includes(k));
+const totName = (S) => (narrowCats(S) ? `SG: ${S.st.cats.map((k) => NAME[k] || k).join(" + ")}` : "SG: Total");
 const head = (kick, title, extra = null) => el("div", { class: "pm-head" }, [el("div", {}, [el("p", { class: "pm-kick" }, kick), title ? el("h3", { class: "pm-title" }, title) : null]), extra]);
 
 // ---- Strokes gained by category: bars left (loss) or right (gain) of zero, tap to open that category ----
@@ -35,7 +41,7 @@ export function catBlock(S, f) {
   if (!S.me || S.catsAvail.length < 2) return null;
   const { mine, field } = cats(S, f);
   if (!mine.length) return null;
-  const rows = S.catsAvail.map(([k]) => {
+  const rows = pickedCats(S).map((k) => {
     const v = S.perRoundOf(mine, k), r = S.rankAmong(field, S.me.key, k);
     return { k, v, rank: r.rank, of: r.of };
   }).filter((x) => x.v != null && Number.isFinite(x.v));
@@ -64,7 +70,7 @@ export function catBlock(S, f) {
     head("STROKES GAINED BY CATEGORY", "Where the strokes come from", el("span", { class: "pm-unit" }, "strokes per round")),
     el("div", { class: "pm-key" }, [el("span", { class: "pm-sw gain" }), "Gain", el("span", { class: "pm-sw loss" }), "Loss"]),
     el("div", { class: "pm-cat-list" }, items),
-    el("div", { class: "pm-cat-total" }, [el("span", {}, "= SG: Total"), el("span", { class: "num" }, [el("b", { class: total >= 0 ? "gain" : "loss" }, sgTxt(total)), S.showRanks && tr.rank ? el("span", { class: "muted" }, ` · ${S.ordinal(tr.rank)} of ${tr.of}`) : null])]),
+    el("div", { class: "pm-cat-total" }, [el("span", {}, `= ${totName(S)}`), el("span", { class: "num" }, [el("b", { class: total >= 0 ? "gain" : "loss" }, sgTxt(total)), S.showRanks && tr.rank ? el("span", { class: "muted" }, ` · ${S.ordinal(tr.rank)} of ${tr.of}`) : null])]),
   ]);
 }
 
@@ -87,7 +93,8 @@ export function keyStats(S, f) {
   const ranked = S.rankedField(field).filter((p) => p.key !== S.me.key);
   let m = ksMemo.get(mine); if (!m || m.field !== field) { m = { field, blocks: statBlocksCmp([mine, ...ranked.map((p) => p.rounds)]) }; ksMemo.set(mine, m); }
   const order = ["ROUND", "OTT", "APP", "ARG", "PUTT"], SEC = { ROUND: "Scoring", ...NAME };
-  const blocks = [...m.blocks].filter((b) => order.includes(b.cat)).sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat));
+  const nc = narrowCats(S), pk = pickedCats(S); /* (update 1225) a part of the game picked: only its stats, no scoring */
+  const blocks = [...m.blocks].filter((b) => order.includes(b.cat) && (!nc || pk.includes(b.cat))).sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat));
   const st = S.st; if (!st.ksOpen || typeof st.ksOpen !== "object") st.ksOpen = {};
   const rowOf = (b, x) => { const v = x.values[0]; if (v == null || !Number.isFinite(v)) return null;
     const others = x.values.slice(1).filter((y) => y != null && Number.isFinite(y)); let rank = null, of = others.length + 1;
@@ -109,7 +116,7 @@ export function keyStats(S, f) {
         out.push(t, box); } }
     return out.length ? el("div", { class: "pm-ks-sec", dataset: { sec: b.cat } }, [el("p", { class: "pm-ks-h" }, SEC[b.cat]), ...out]) : null; }).filter(Boolean);
   /* (update 1165) scoring shows; every other stat is behind "Show additional stats" */
-  const first = secs.filter((x) => x.dataset.sec === "ROUND"), more = secs.filter((x) => x.dataset.sec !== "ROUND");
+  const first = nc ? secs : secs.filter((x) => x.dataset.sec === "ROUND"), more = nc ? [] : secs.filter((x) => x.dataset.sec !== "ROUND");
   const shown = first.length ? first : more.splice(0, 1);
   const box = more.length ? el("div", { class: "pm-ks-more-box", hidden: !st.ksMore }, more) : null;
   const tgl = more.length ? el("button", { type: "button", class: "pm-link pm-ks-all", "aria-expanded": String(!!st.ksMore) }, st.ksMore ? "Hide additional stats" : "Show additional stats") : null;
@@ -134,7 +141,7 @@ export function trendsBlock(S, f) {
   const longOK = fuAll.length >= 2 * nL, useLong = !!S.st.trendLong && longOK, fuW = useLong ? fuAll : fu;
   const n = Math.min(useLong ? nL : nS, Math.floor(fuW.length / 2));
   const lastU = fuW.slice(-n), prevU = fuW.slice(-2 * n, -n), last = lastU.flat(), prev = prevU.flat();
-  const ks = S.catsAvail.map(([k]) => k);
+  const ks = pickedCats(S);
   const rows = ks.map((k) => ({ k, a: S.perRoundOf(prev, k), b: S.perRoundOf(last, k) })).filter((x) => x.a != null && x.b != null).map((x) => ({ ...x, d: x.b - x.a }));
   const ta = S.perRoundOf(prev), tb = S.perRoundOf(last), td = tb - ta, flat = 0.05;
   const word = Math.abs(td) < flat ? "Holding steady" : td > 0 ? "Getting better" : "Getting worse", tone = Math.abs(td) < flat ? "flat" : td > 0 ? "gain" : "loss";
@@ -156,10 +163,10 @@ export function trendsBlock(S, f) {
   return el("section", { class: "pm-block pm-trend" }, [
     head("GETTING BETTER OR WORSE", null, seg),
     el("div", { class: `pm-verdict ${tone}` }, [el("span", { class: "pm-ico", "aria-hidden": "true" }, tone === "gain" ? "▲" : tone === "loss" ? "▼" : "●"), el("div", {}, [
-      el("b", {}, word), el("div", { class: "num" }, `SG: Total ${sgTxt(ta)} → ${sgTxt(tb)} (${sgTxt(td)})`)])]),
+      el("b", {}, word), el("div", { class: "num" }, `${totName(S)} ${sgTxt(ta)} → ${sgTxt(tb)} (${sgTxt(td)})`)])]),
     /* (update 1173) no bullet lines: the rows below say the same */
     el("div", { class: "pm-key pm-dates" }, [/* (update 1175) the latest first */ el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot" }), ` Last ${n}: ${rng(lastU)}`]), el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot hollow" }), ` ${n} ${unit} before: ${rng(prevU)}`])]),
-    el("div", { class: "pm-dbl-list" }, rows.map((x) => {
+    rows.length < 2 ? null : el("div", { class: "pm-dbl-list" }, rows.map((x) => { /* (update 1225) one part of the game: the line above says it all */
       const t = Math.abs(x.d) < flat ? "flat" : x.d > 0 ? "gain" : "loss", l = Math.min(x.a, x.b), r = Math.max(x.a, x.b);
       return el("div", { class: "pm-dbl" }, [
         el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[x.k]), el("span", { class: `num pm-chg ${t}` }, t === "flat" ? "● no change" : `${t === "gain" ? "▲" : "▼"} ${sgTxt(x.d)}`)]),
@@ -183,7 +190,7 @@ export function whatIfBlock(S, f) {
   const tr = S.rankAmong(field, S.me.key);
   if (!tr.rank || tr.of < 3) return null;
   const st = S.st; if (!st.wi || st.wi.key !== S.me.key) st.wi = { key: S.me.key };
-  const ks = S.catsAvail.map(([k]) => k), now = S.perRoundOf(mine);
+  const ks = pickedCats(S), now = S.perRoundOf(mine);
   const cur = Object.fromEntries(ks.map((k) => [k, S.perRoundOf(mine, k) ?? 0]));
   const others = tr.vals.filter((x) => x.key !== S.me.key);
   const ranked = S.rankedField(field), labelOf = new Map(field.map((p) => [p.key, p.label || "Player"]));
@@ -225,7 +232,7 @@ export function whatIfBlock(S, f) {
     const planBtn = ups.length ? el("button", { type: "button", class: "pm-cta" }, "Practice recommendations to get there") : null;
     planBtn?.addEventListener("click", () => openPlan(S, { ups, cur, wi: { ...st.wi }, now, nt, nr, tr, tgD, mine, field }));
     mount(res, [
-      el("p", { class: "pm-line" }, Math.abs(add) < 0.005 ? "Move a slider to see where it would put them." : [el("b", {}, `SG: Total ${sgTxt(now)} → ${sgTxt(nt)}`), ` · about #${nr} of ${tr.of} (now #${tr.rank}).`]),
+      el("p", { class: "pm-line" }, Math.abs(add) < 0.005 ? "Move a slider to see where it would put them." : [el("b", {}, `${totName(S)} ${sgTxt(now)} → ${sgTxt(nt)}`), ` · about #${nr} of ${tr.of} (now #${tr.rank}).`]),
       el("div", { class: "pm-lb-list" }, [...rows, nr !== tr.rank ? nowRow : null]),
       ups.length ? el("div", { class: "pm-get" }, [el("p", { class: "pm-kick" }, "TO GET THERE"), tg.length ? el("div", { class: "pm-tg-list" }, [el("div", { class: "pm-tg hd" }, [el("span", {}, ""), el("span", {}, "NOW"), el("span", {}, "TARGET")]), ...tg])
         : el("p", { class: "pm-line" }, `${list2(ups.map((k) => `${LOW[k]} ${sgTxt(cur[k])} → ${sgTxt(cur[k] + st.wi[k])}`))} strokes per round.`),
@@ -367,7 +374,7 @@ export function dropBlock(S, f, mode = "stats") {
     sel && sel.k > 0 && practiceOpen(S.me.key) ? (() => { const pb = el("button", { type: "button", class: "pm-addp" }, "+ Practice"); /* (update 1193) the 5 biggest gaps as drills, in a pop-up */
       pb.addEventListener("click", () => dropPracticePop(S, byV.slice(0, sel.k).map((x) => x.rd), byV.slice(sel.k).map((x) => x.rd), sel)); return pb; })() : null,
     el("div", { class: "pm-key" }, [el("span", { class: "pm-sw loss" }), "Rounds to drop", el("span", { class: "pm-sw mid" }), "Rounds kept", el("span", { class: "muted" }, "worst → best")]),
-    el("div", { class: "pm-drop-body" }, [el("div", {}, [chart, info]), table]), el("p", { class: "pm-foot" }, "Strokes gained per round. Tap a rank to show its cut. Other players\u2019 averages stay as they are.")]);
+    el("div", { class: "pm-drop-body" }, [el("div", {}, [chart, info]), table]), el("p", { class: "pm-foot" }, `${narrowCats(S) ? `${totName(S)}, s` : "S"}trokes gained per round. Tap a rank to show its cut. Other players\u2019 averages stay as they are.`)]);
 }
 
 // (update 1165) Drop the worst rounds: what goes wrong in the rounds that would be dropped, against the rounds kept,
@@ -402,7 +409,10 @@ function dropPracticePop(S, worst, kept, sel) {
   const rows = items.map((x, i) => { const cb = el("input", { type: "checkbox", checked: true, "aria-label": `Include ${where(x)}` });
     cb.addEventListener("change", () => { on[i] = cb.checked; label(); });
     /* (update 1194) the part and distance on the first line; the target and the strokes on the second */
-    return el("label", { class: "pm-pp-r" }, [cb, el("span", {}, [el("span", { class: "pm-pp-w" }, where(x)), el("span", { class: "pm-pp-t" }, [tgt(x.drill), el("span", { class: "pm-pp-dot" }, " \u2022 "), el("b", { class: "gain" }, `+${x.g.toFixed(2)}`)])])]); });
+    /* (update 1225) Details: how the worst rounds and the others compare on this one skill */
+    const det = el("button", { type: "button", class: "pm-pp-det", "aria-label": `Details: ${where(x)}` }, "Details");
+    det.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); dropDetailPop(S, x, where(x), worst, kept); });
+    return el("label", { class: "pm-pp-r" }, [cb, el("span", {}, [el("span", { class: "pm-pp-w" }, where(x)), el("span", { class: "pm-pp-t" }, [tgt(x.drill), el("span", { class: "pm-pp-dot" }, " \u2022 "), el("b", { class: "gain" }, `+${x.g.toFixed(2)}`)])]), det]); });
   go.addEventListener("click", async () => { const list = items.filter((_, i) => on[i]).map((x) => ({ drill: { ...x.drill }, goal: null })); if (!list.length) return; go.disabled = true;
     try { const { addToPlan } = await import("./practice/plan.js"); const n = await addToPlan(getState(), { items: list, playerKey: S.me.key, playerLabel: S.me.label });
       list.forEach((y) => PLAN_ADDED.add(`${S.me.key}|${y.drill.kind}|${y.drill.dist || ""}|${y.drill.lie || ""}`));
@@ -414,6 +424,42 @@ function dropPracticePop(S, worst, kept, sel) {
     el("p", { class: "muted small" }, `Where the worst ${worst.length} rounds lose the most against the other ${kept.length}, strokes gained per round. Targets are ${whose === "your" ? "your" : "their"} level in the other rounds.`),
     items.length ? el("div", { class: "pm-pp-list" }, rows) : el("p", {}, "No drills to suggest from these rounds."),
     items.length ? go : null, status]);
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+// (update 1225) one skill (a part of the game, at a distance): the worst rounds against the others, side by side:
+// strokes gained, shots, how often it cost strokes, its own stats (make %, proximity, ...) and the rounds it cost the most
+function dropDetailPop(S, x, name, worst, kept) {
+  const mine = (sh) => sh.cat === x.c && (sh.dist || null) === (x.d || null);
+  const sgOf = (rd) => { let t = 0; for (const sh of rd.shots) if (mine(sh)) t += sh.sg; return t; };
+  const nOf = (rd) => { let t = 0; for (const sh of rd.shots) if (mine(sh)) t += sh.w || 1; return t; };
+  const grp = (rs) => { const sg = rs.map(sgOf), shots = rs.reduce((t, rd) => t + nOf(rd), 0), tot = sg.reduce((a, b) => a + b, 0);
+    return { n: rs.length, sgRd: rs.length ? tot / rs.length : null, shRd: rs.length ? shots / rs.length : null, sgSh: shots ? tot / shots : null, lost: rs.length ? Math.round((sg.filter((v) => v < -0.005).length / rs.length) * 100) : null }; };
+  const W = grp(worst), K = grp(kept), wN = worst.length, kN = kept.length;
+  /* the skill's own stats in each set of rounds: attempt-weighted, as everywhere else */
+  const obsOf = (rs) => { const m = new Map(); for (const rd of rs) for (const o of rd.obs || []) if (o.cat === x.c && (o.dist || null) === (x.d || null) && Number.isFinite(o.v)) { const a = m.get(o.k) || { t: 0, w: 0 }; a.t += o.v * (o.w || 1); a.w += o.w || 1; m.set(o.k, a); } return m; };
+  const oW = obsOf(worst), oK = obsOf(kept);
+  const stats = [...new Set([...oW.keys(), ...oK.keys()])].filter((k) => oW.has(k) && oK.has(k) && statDef(k)).slice(0, 6).map((k) => { const def = statDef(k);
+    return [def?.label || k, fmtStat(def, oW.get(k).t / oW.get(k).w), fmtStat(def, oK.get(k).t / oK.get(k).w)]; });
+  const sg2 = (v) => (v == null || !Number.isFinite(v) ? "\u2014" : `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(3)}`);
+  const num1 = (v) => (v == null ? "\u2014" : v.toFixed(1));
+  const rows = [["Strokes gained / round", sgTxt(W.sgRd), sgTxt(K.sgRd), true], ["Shots / round", num1(W.shRd), num1(K.shRd)], ["Strokes gained / shot", sg2(W.sgSh), sg2(K.sgSh)],
+    ["Rounds it lost strokes", W.lost == null ? "\u2014" : `${W.lost}%`, K.lost == null ? "\u2014" : `${K.lost}%`], ...stats];
+  const tbl = el("div", { class: "pm-dd-t" }, [el("span", { class: "h" }, ""), el("span", { class: "h num" }, `WORST ${wN}`), el("span", { class: "h num" }, `OTHER ${kN}`),
+    ...rows.flatMap(([l, a, b, hi]) => [el("span", {}, l), el("span", { class: `num${hi ? " loss b" : ""}` }, a), el("span", { class: `num${hi ? " gain b" : ""}` }, b)])]);
+  const yr = (d) => String(d || "").slice(0, 4);
+  const hurt = worst.map((rd) => ({ rd, v: sgOf(rd) })).filter((y) => y.v < -0.005).sort((a, b) => a.v - b.v).slice(0, 3);
+  const hurtList = hurt.length ? [el("p", { class: "pm-kick pm-mt" }, "WHERE IT COST THE MOST"), el("div", { class: "pm-dd-l" }, hurt.map(({ rd, v }) =>
+    el("div", { class: "pm-dd-r" }, [el("span", {}, [el("b", {}, rd.event || "Round"), el("small", {}, `${rd.roundNo ? `Round ${rd.roundNo} \u00b7 ` : ""}${shortD(rd.date)}, ${yr(rd.date)}`)]), el("span", { class: "num loss b" }, sgTxt(v))])))] : [];
+  const dlg = el("dialog", { class: "dp-dialog pm-pp pm-dd" }); document.body.appendChild(dlg);
+  const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
+  const x0 = el("button", { type: "button", class: "pm-pp-x", "aria-label": "Close" }, "\u00d7"); x0.addEventListener("click", close);
+  const back = el("button", { type: "button", class: "pm-link pm-small" }, "\u2039 Back to Practice"); back.addEventListener("click", close);
+  mount(dlg, [el("div", { class: "pm-pp-h" }, [el("h3", { tabindex: "-1", autofocus: "" }, name), x0]),
+    el("p", { class: "pm-line" }, [`${sgTxt(x.r)} strokes per round in the worst ${wN} rounds against ${sgTxt(x.b)} in the other ${kN}: `, el("b", {}, `${x.g.toFixed(2)} strokes a round`), " apart."]),
+    tbl, ...hurtList,
+    el("p", { class: "pm-foot" }, `Worst ${wN}: the rounds dropped in Drop the worst rounds. Other ${kN}: every other round in this selection. Stats are averaged over attempts.`), back]);
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 function dropPractice(S, worst, kept, sel) {
@@ -694,7 +740,7 @@ export function eliteBlock(S, mine, slicedField) {
   const per = rs.map((rd) => ({ rd, v: S.metric([rd]) })).filter((x) => x.v != null && Number.isFinite(x.v));
   const elite = per.filter((x) => x.v >= best).map((x) => x.rd), rest = per.filter((x) => x.v < best).map((x) => x.rd);
   const pct = Math.round((elite.length / per.length) * 100);
-  const rows = S.catsAvail.map(([k]) => ({ k, a: elite.length ? S.perRoundOf(elite, k) : null, b: rest.length ? S.perRoundOf(rest, k) : null })).filter((x) => x.a != null || x.b != null);
+  const rows = pickedCats(S).map((k) => ({ k, a: elite.length ? S.perRoundOf(elite, k) : null, b: rest.length ? S.perRoundOf(rest, k) : null })).filter((x) => x.a != null || x.b != null);
   const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, `${elite.length} of ${per.length} rounds at a #1 level`)]);
   const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"),
     ...rows.flatMap((x) => [el("span", {}, NAME[x.k]), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b))])]) : null;
@@ -827,7 +873,7 @@ export function bestWorstBlock(S, mine) {
     el("td", { class: "pm-bw-c" }, r.course || "—"), el("td", { class: "pm-bw-c num" }, yrsT(r)), el("td", { class: "num" }, String(r.rs.length)), el("td", { class: `num pm-bw-f${f === "Won" ? " win" : f === "MC" ? " mc" : ""}` }, finT(f))]);
     row.addEventListener("click", () => open(r)); row.addEventListener("keydown", (e) => { if (e.key === "Enter") open(r); }); return row; };
   const body = all ? list.map(tr) : [...top.map(tr), el("tr", { class: "pm-bw-gap" }, el("td", { colspan: "6" }, "⋯")), ...bot.map(tr)];
-  const cmp = S.catsAvail.map(([k]) => { const a = avg(top.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0, b = avg(bot.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0; return { k, a, b, d: a - b }; }).sort((x, y) => y.d - x.d);
+  const cmp = pickedCats(S).length < 2 ? [] : pickedCats(S).map((k) => { const a = avg(top.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0, b = avg(bot.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0; return { k, a, b, d: a - b }; }).sort((x, y) => y.d - x.d);
   const lead = (() => { const c = cmp[0];
     return c ? el("p", { class: "pm-sc-line" }, [el("b", {}, `${NAME[c.k]} drives the good weeks`), `: ${sgTxt(c.d)} per round better in the best ${k3} than the worst ${k3}.`]) : null; })();
   /* (update 1209) why: each part of the game, the worst weeks (hollow) to the best (filled), biggest difference first */
