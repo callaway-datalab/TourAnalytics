@@ -4605,7 +4605,8 @@ html[data-theme] .ci-dbl .ci-dbr .pm-cat-name { min-width: 0; overflow: hidden; 
 html[data-theme] .ci-dbl .ci-dbr .pm-track { margin: 0 5px; }
 html[data-theme] .ci-dbl .ci-dbr .pm-chg { text-align: right; white-space: nowrap; font-size: 12.5px; }
 /* (update 1208) the dumbbells' scale, above and below the rows, lined up with the tracks */
-html[data-theme] .ci-dax { display: grid; grid-template-columns: var(--dk, 9.5em) minmax(0, 1fr) 4.6em; gap: 8px; align-items: center; height: 18px; font-size: 10.5px; color: var(--pm-mute); }
+html[data-theme] .ci-dax { display: grid; grid-template-columns: var(--dk, 9.5em) minmax(0, 1fr) 4.6em; gap: 8px; align-items: center; height: 18px; color: var(--pm-mute); } /* (update 1211: the rows' font size, so its ch and em columns match the rows'; the labels smaller) */
+html[data-theme] .ci-dax-t span { font-size: 10.5px; }
 html[data-theme] .ci-dax-t { position: relative; height: 100%; margin: 0 5px; }
 html[data-theme] .ci-dax-t span { position: absolute; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
 html[data-theme] .ci-dax-t span.z { color: var(--ink); font-weight: 700; }
@@ -4631,3 +4632,8 @@ html[data-theme] .pm-track .pm-arw.gain { color: var(--pm-gain); } html[data-the
 /* (update 1209) Best & worst tournaments: why, each part of the game */
 html[data-theme] .pm-bw-why { margin: 6px 0 14px; }
 html[data-theme] .pm-bw-why .pm-dbl.lead .pm-cat-name { color: var(--bx-gold); }
+
+/* (update 1211) the arrowhead sits in a box spanning the two dots; hidden when the dots are too close for it (under 26px apart) */
+html[data-theme] .pm-track .pm-arwbox { position: absolute; top: 0; height: 14px; container-type: inline-size; pointer-events: none; }
+html[data-theme] .pm-track .pm-arwbox .pm-arw.r { left: 100%; } html[data-theme] .pm-track .pm-arwbox .pm-arw.l { left: 0; }
+@container (max-width: 25.9px) { html[data-theme] .pm-track .pm-arwbox .pm-arw { display: none; } }

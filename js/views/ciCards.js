@@ -152,7 +152,7 @@ export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v),
     const row = el(r.onTap ? "button" : "div", { class: `pm-dbl ci-dbr${r.onTap ? " tap" : ""}`, title: both, "aria-label": `${r.k}: ${both}`, ...(r.onTap ? { type: "button" } : {}) }, [
       el("span", { class: "pm-cat-name" }, r.k),
       el("div", { class: "pm-track", "aria-hidden": "true" }, [lo < 0 && hi > 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null,
-        el("span", { class: `pm-span ${t}`, style: `left:${L};width:calc(${R} - ${L})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(r.top)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(r.me)}` }), /* (update 1209) an arrowhead from the Top 10 to the player */ t !== "flat" && Math.abs(parseFloat(pos(r.me)) - parseFloat(pos(r.top))) >= 4 ? el("span", { class: `pm-arw ${r.me > r.top ? "r" : "l"} ${t}`, style: `left:${pos(r.me)}` }) : null]),
+        el("span", { class: `pm-span ${t}`, style: `left:${L};width:calc(${R} - ${L})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(r.top)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(r.me)}` }), /* (update 1209) an arrowhead from the Top 10 to the player */ t !== "flat" ? el("span", { class: "pm-arwbox", style: `left:${L};width:calc(${R} - ${L})` }, el("span", { class: `pm-arw ${r.me > r.top ? "r" : "l"} ${t}` })) : null]),
       el("span", { class: `num pm-chg ${t}` }, low ? (t === "flat" ? "0.00" : p2(r.me - r.top)) : t === "flat" ? "● 0.00" : `${t === "gain" ? "▲" : "▼"} ${p2(d)}`), /* (update 1206) scores: the player's score less the Top 10's (+ more strokes, red) */
     ]);
     if (r.onTap) row.addEventListener("click", r.onTap);

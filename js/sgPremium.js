@@ -163,7 +163,7 @@ export function trendsBlock(S, f) {
       const t = Math.abs(x.d) < flat ? "flat" : x.d > 0 ? "gain" : "loss", l = Math.min(x.a, x.b), r = Math.max(x.a, x.b);
       return el("div", { class: "pm-dbl" }, [
         el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[x.k]), el("span", { class: `num pm-chg ${t}` }, t === "flat" ? "● no change" : `${t === "gain" ? "▲" : "▼"} ${sgTxt(x.d)}`)]),
-        el("div", { class: "pm-track", "aria-hidden": "true" }, [lo < 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null, el("span", { class: `pm-span ${t}`, style: `left:${pos(l)};width:calc(${pos(r)} - ${pos(l)})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(x.a)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(x.b)}` }), /* (update 1209) a little arrowhead on the latest dot, pointing the way it moved */ t !== "flat" && Math.abs(parseFloat(pos(x.b)) - parseFloat(pos(x.a))) >= 4 ? el("span", { class: `pm-arw ${x.b > x.a ? "r" : "l"} ${t}`, style: `left:${pos(x.b)}` }) : null]),
+        el("div", { class: "pm-track", "aria-hidden": "true" }, [lo < 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null, el("span", { class: `pm-span ${t}`, style: `left:${pos(l)};width:calc(${pos(r)} - ${pos(l)})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(x.a)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(x.b)}` }), /* (update 1209) a little arrowhead on the latest dot, pointing the way it moved */ t !== "flat" ? el("span", { class: "pm-arwbox", style: `left:${pos(l)};width:calc(${pos(r)} - ${pos(l)})` }, el("span", { class: `pm-arw ${x.b > x.a ? "r" : "l"} ${t}` })) : null]),
         el("div", { class: "pm-cat-sub num" }, `${sgTxt(x.a)} → ${sgTxt(x.b)}`),
       ]);
     })),
@@ -837,7 +837,7 @@ export function bestWorstBlock(S, mine) {
         return el("div", { class: `pm-dbl${i === 0 ? " lead" : ""}`, "aria-label": `${NAME[c.k]}: best ${k3} ${sgTxt(c.a)}, worst ${k3} ${sgTxt(c.b)}, difference ${sgTxt(c.d)}` }, [
           el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[c.k]), el("span", { class: `num pm-chg ${t}` }, t === "flat" ? `● ${sgTxt(c.d)}` : `${t === "gain" ? "▲" : "▼"} ${sgTxt(c.d)}`)]),
           el("div", { class: "pm-track", "aria-hidden": "true" }, [lo < 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null, el("span", { class: `pm-span ${t}`, style: `left:${pos(l)};width:calc(${pos(r)} - ${pos(l)})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(c.b)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(c.a)}` }),
-            t !== "flat" && Math.abs(parseFloat(pos(c.a)) - parseFloat(pos(c.b))) >= 4 ? el("span", { class: `pm-arw ${c.a > c.b ? "r" : "l"} ${t}`, style: `left:${pos(c.a)}` }) : null]),
+            t !== "flat" ? el("span", { class: "pm-arwbox", style: `left:${pos(l)};width:calc(${pos(r)} - ${pos(l)})` }, el("span", { class: `pm-arw ${c.a > c.b ? "r" : "l"} ${t}` })) : null]),
           el("div", { class: "pm-cat-sub num" }, `Worst ${k3} ${sgTxt(c.b)} → best ${k3} ${sgTxt(c.a)}`)]); }))]); })() : null;
   /* (update 1179) how that line is worked out: each part of the game in the best weeks against the worst */
   const how = cmp.length ? el("details", { class: "pm-how" }, [el("summary", {}, "How this was worked out"),
