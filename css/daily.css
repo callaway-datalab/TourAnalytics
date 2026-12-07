@@ -4604,3 +4604,10 @@ html[data-theme] .ci-dbl .ci-dbr { display: grid !important; grid-template-colum
 html[data-theme] .ci-dbl .ci-dbr .pm-cat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
 html[data-theme] .ci-dbl .ci-dbr .pm-track { margin: 0 5px; }
 html[data-theme] .ci-dbl .ci-dbr .pm-chg { text-align: right; white-space: nowrap; font-size: 12.5px; }
+/* (update 1208) the dumbbells' scale, above and below the rows, lined up with the tracks */
+html[data-theme] .ci-dax { display: grid; grid-template-columns: var(--dk, 9.5em) minmax(0, 1fr) 4.6em; gap: 8px; align-items: center; height: 18px; font-size: 10.5px; color: var(--pm-mute); }
+html[data-theme] .ci-dax-t { position: relative; height: 100%; margin: 0 5px; }
+html[data-theme] .ci-dax-t span { position: absolute; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
+html[data-theme] .ci-dax-t span.z { color: var(--ink); font-weight: 700; }
+html[data-theme] .ci-dax-u { text-align: right; font-size: 10px; }
+html[data-theme] .ci-dbl .ci-dax + .pm-dbl, html[data-theme] .ci-dbl .ci-dax + .ci-dbr { border-top: 1px solid var(--bx-rule) !important; }

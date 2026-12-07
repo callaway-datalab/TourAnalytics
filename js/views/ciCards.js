@@ -137,9 +137,14 @@ export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v),
   let lo, hi; if (low) { const m = Math.max(0.05, ...vals.map(Math.abs)) * 1.08; lo = -m; hi = m; } else { const a0 = Math.min(...vals), b0 = Math.max(...vals), pd = (b0 - a0) * 0.06 || 0.05; lo = a0 - pd; hi = b0 + pd; }
   const span = hi - lo || 1, pos = (v) => `${(((v - lo) / span) * 100).toFixed(1)}%`;
   void zero;
+  /* (update 1208) the scale: tidy ticks across the track, lined up with the rows (scores: E for even par) */
+  const step = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2].find((q) => span / q <= 5) || 2, ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+  const tl = (v) => (Math.abs(v) < 1e-9 ? (low ? "E" : "0") : `${v > 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0)}`);
+  const axis = el("div", { class: "ci-dax", "aria-hidden": "true" }, [el("span"), el("div", { class: "ci-dax-t" }, ticks.map((v) => el("span", { class: Math.abs(v) < 1e-9 ? "z" : "", style: `left:${pos(v)}` }, tl(v)))), el("span", { class: "ci-dax-u" }, low ? "to par" : "per rd")]);
   const key = el("div", { class: "ci-dkey" }, [el("span", {}, [el("span", { class: "pm-dot" }), ` ${who}`]), el("span", {}, [el("span", { class: "pm-dot hollow" }), " Top 10"])]);
   const dk = Math.min(17, Math.max(6, ...ok.map((r) => String(r.k).length)) + 1); /* the label column as wide as the longest label */
-  return el("div", { class: "ci-dbl", style: `--dk:${dk}ch` }, [key, ...ok.map((r) => {
+  const rowsEl = ok.map((r) => {
     const d = low ? r.top - r.me : r.me - r.top, t = Math.abs(d) < 0.005 ? "flat" : d > 0 ? "gain" : "loss";
     const L = pos(Math.min(r.me, r.top)), R = pos(Math.max(r.me, r.top));
     /* (update 1205) one line: the label, the track between, the difference; both numbers in the row's label for touch and screen readers */
@@ -151,7 +156,8 @@ export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v),
       el("span", { class: `num pm-chg ${t}` }, low ? (t === "flat" ? "0.00" : p2(r.me - r.top)) : t === "flat" ? "● 0.00" : `${t === "gain" ? "▲" : "▼"} ${p2(d)}`), /* (update 1206) scores: the player's score less the Top 10's (+ more strokes, red) */
     ]);
     if (r.onTap) row.addEventListener("click", r.onTap);
-    return row; })]);
+    return row; });
+  return el("div", { class: "ci-dbl", style: `--dk:${dk}ch` }, [key, axis, ...rowsEl, axis.cloneNode(true)]);
 }
 
 /* ---------------- 5. the player here (update 1200: as the mock-up) ---------------- */
