@@ -127,24 +127,27 @@ function shotTable(I, o, me, mine) {
 
 /* (update 1204) the player against the Top 10 as the Stats page's "Getting better or worse" rows: a track, the Top 10 a hollow dot,
    the player a filled dot (green ahead, red behind), the gap between them shaded; the difference on the right, both numbers under.
-   rows: [{ k, me, top, onTap? }]; low: lower is better (scores), so better is always to the right. */
+   rows: [{ k, me, top, onTap? }]; low: lower is better (scores: a lower score green). */
 export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v), zero = !low } = {}) {
   const ok = rows.filter((r) => r.me != null && r.top != null && Number.isFinite(r.me) && Number.isFinite(r.top));
   if (!ok.length) return null;
-  const vals = ok.flatMap((r) => [r.me, r.top]), lo0 = Math.min(...vals, ...(zero ? [0] : [])), hi0 = Math.max(...vals, ...(zero ? [0] : [])), pad = (hi0 - lo0) * 0.04 || 0.05, lo = lo0 - pad, hi = hi0 + pad, span = hi - lo || 1;
-  const pos = (v) => `${((low ? (hi - v) / span : (v - lo) / span) * 100).toFixed(1)}%`;
+  /* (update 1206) the Top 10 in the middle of every track, the player off it by the difference: one scale for the list, the biggest
+     difference reaching most of the way to the end; a plain number line (lower to the left, higher to the right) */
+  const mx = Math.max(0.05, ...ok.map((r) => Math.abs(r.me - r.top))) * 1.08;
+  const pos = (v, t) => `${(50 + ((v - t) / mx) * 50).toFixed(1)}%`;
+  void zero;
   const key = el("div", { class: "ci-dkey" }, [el("span", {}, [el("span", { class: "pm-dot" }), ` ${who}`]), el("span", {}, [el("span", { class: "pm-dot hollow" }), " Top 10"])]);
   const dk = Math.min(17, Math.max(6, ...ok.map((r) => String(r.k).length)) + 1); /* the label column as wide as the longest label */
   return el("div", { class: "ci-dbl", style: `--dk:${dk}ch` }, [key, ...ok.map((r) => {
     const d = low ? r.top - r.me : r.me - r.top, t = Math.abs(d) < 0.005 ? "flat" : d > 0 ? "gain" : "loss";
-    const a = Math.min(r.me, r.top), b = Math.max(r.me, r.top), L = low ? pos(b) : pos(a), R = low ? pos(a) : pos(b);
+    const L = pos(Math.min(r.me, r.top), r.top), R = pos(Math.max(r.me, r.top), r.top);
     /* (update 1205) one line: the label, the track between, the difference; both numbers in the row's label for touch and screen readers */
     const both = `${who} ${fmt(r.me)} · Top 10 ${fmt(r.top)}`;
     const row = el(r.onTap ? "button" : "div", { class: `pm-dbl ci-dbr${r.onTap ? " tap" : ""}`, title: both, "aria-label": `${r.k}: ${both}`, ...(r.onTap ? { type: "button" } : {}) }, [
       el("span", { class: "pm-cat-name" }, r.k),
-      el("div", { class: "pm-track", "aria-hidden": "true" }, [zero && lo < 0 && hi > 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null,
-        el("span", { class: `pm-span ${t}`, style: `left:${L};width:calc(${R} - ${L})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(r.top)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(r.me)}` })]),
-      el("span", { class: `num pm-chg ${t}` }, t === "flat" ? "● 0.00" : `${t === "gain" ? "▲" : "▼"} ${p2(d)}`),
+      el("div", { class: "pm-track", "aria-hidden": "true" }, [el("span", { class: "pm-zero", style: "left:50%" }),
+        el("span", { class: `pm-span ${t}`, style: `left:${L};width:calc(${R} - ${L})` }), el("span", { class: "pm-dot hollow", style: "left:50%" }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(r.me, r.top)}` })]),
+      el("span", { class: `num pm-chg ${t}` }, low ? (t === "flat" ? "0.00" : p2(r.me - r.top)) : t === "flat" ? "● 0.00" : `${t === "gain" ? "▲" : "▼"} ${p2(d)}`), /* (update 1206) scores: the player's score less the Top 10's (+ more strokes, red) */
     ]);
     if (r.onTap) row.addEventListener("click", r.onTap);
     return row; })]);
