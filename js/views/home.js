@@ -49,7 +49,7 @@ export async function render(main, { previewClient } = {}) {
   const nameOf = (k) => plainName(labels.get(k) || (typeof field !== "undefined" && field.find?.((p) => p.key === k)?.name) || String(k || "").replace(/^c_/, "")); /* (update 734: the field's full name when there's no label) */
   // (update 796) a player named by one name is always the last name ("Burns", not "Sam"): kept as firstOf for the callers
   const firstOf = (k) => { const w = String(nameOf(k)).split(/\s+/).filter((x) => x && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(x)); if (!w.length) return nameOf(k) || "them";
-    let i = w.length - 1; while (i > 1 && /^(van|von|der|den|de|da|di|du|la|le|del|dos|ter|mac)$/i.test(w[i - 1])) i--; return w.slice(i).join(" "); }; // (update 817: "van Rooyen", not "Rooyen")
+    let i = w.length - 1; { const pp = w.findIndex((x, j) => j >= 1 && j < w.length - 1 && /^(van|von|der|den|de|da|di|du|la|le|del|dos|ter|mac)$/i.test(x)); if (pp >= 1) i = w.length >= 4 ? Math.max(1, pp - 1) : pp; /* (4+ words: the word before the particle too) */ } return w.slice(i).join(" "); }; /* (update 1213: a particle inside the name starts the surname at the word before it: "Dumont de Chassart") */ // (update 817: "van Rooyen", not "Rooyen")
   let focus = selfKey || (teamKeys.length === 1 ? teamKeys[0] : null);
   // (update 742) staff's own game: the rounds they enter for themselves (Enter New Round, with their WITB) under their own key
   // (the admin: "a_<uid>", as Enter New Round saves them); "Me" at the top, written as "you"
@@ -269,7 +269,9 @@ export async function render(main, { previewClient } = {}) {
   const ovTop = el("section", { class: "td-ov" }), frontBox = el("div", { class: "td-frontbox" }), frontTop = el("div", { class: "td-frontbox td-fronttop" }); /* (update 1150) the player types (or the player's box) on top, then Your favorites, then the lead story */ // (update 837: the front page above it)
   async function drawOvTop() {
     if (isFresh()) { mount(ovTop, []); ovTop.dataset.sig = ""; return; } // (update 863: a new account's page has no favorites row)
-    const ks = ovKeys();
+    let ks = ovKeys();
+    /* (update 1213) best SG: Total rank first (this season's ranks; the unranked last) */
+    try { const RK = ranksFor(seasonYr()).by.TOTAL; if (RK) ks = [...ks].sort((a, b) => (RK.get(a) ?? 1e9) - (RK.get(b) ?? 1e9)); } catch { /* (ranks not ready: as listed) */ }
     const sig = `${ks.join(",")}|${tourPick}`; if (ovTop.dataset.sig === sig) return; ovTop.dataset.sig = sig; secBoxes.clear(); headBoxes.clear();
     if (!ks.length) { mount(ovTop, []); return; }
     if (selfKey || picked.size) { mount(ovTop, []); return; } // (update 847: one player picked (or your own); a filtered list of one still shows) // (update 841: no overview on Home; one player's sections are the page's)
@@ -1289,7 +1291,7 @@ export async function render(main, { previewClient } = {}) {
     const me = isMe(k), nm = me ? myName || "You" : nameOf(k) || sur(k);
     /* (update 1091) the gold band is the surname: "Si Woo | Kim", "Erik | van Rooyen", "Davis | Love III" (the same rule as the site's surnames) */
     const nw = String(nm).trim().split(/\s+/).filter(Boolean); let ne = nw.length; while (ne > 1 && /^(jr\.?|sr\.?|ii|iii|iv)$/i.test(nw[ne - 1])) ne--;
-    let ni = ne - 1; while (ni > 1 && /^(van|von|der|den|de|da|di|du|la|le|del|dos|ter|mac)$/i.test(nw[ni - 1])) ni--;
+    let ni = ne - 1; { const pp = nw.findIndex((x, j) => j >= 1 && j < ne - 1 && /^(van|von|der|den|de|da|di|du|la|le|del|dos|ter|mac)$/i.test(x)); if (pp >= 1) ni = ne >= 4 ? Math.max(1, pp - 1) : pp; /* (4+ words: the word before the particle too) */ } /* (update 1213: "Adrien | Dumont de Chassart") */
     const nmEl = me && !myName ? [el("i", {}, nm)] : ni > 0 ? [`${nw.slice(0, ni).join(" ")} `, el("i", {}, nw.slice(ni).join(" "))] : [el("i", {}, nm)];
     const blk = (big, lab, cls = "") => el("div", { class: `bc-stat${cls ? ` ${cls}` : ""}` }, [el("strong", {}, big), el("span", {}, lab)]);
     const stats = el("div", { class: "bc-stats bc-stack" }, [blk(sg2(av), `SG per ${unit}`, "gold"), blk(rk ? ord1(rk) : "—", rk ? `SG rank of ${n}` : "Not ranked yet"), blk(String(rs.length), `${byEv ? "Events" : "Rounds"} in ${SY}`)]);
@@ -1325,7 +1327,7 @@ export async function render(main, { previewClient } = {}) {
         el("div", { class: "pt-list" }, rows),
         el("p", { class: "pt-note" }, `${SY}, players with ${minR}+ rounds (as in Rankings), best strokes gained per round first. Tee, App, Arg, Putt: each part of the game's tour percentile (100: the best). Tap a player for their Home.`)])], "Player types"); };
     const CSH = { OTT: "Tee", APP: "App", ARG: "Arg", PUTT: "Putt" };
-    const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${share(n)}${n ? `, the top ${Math.min(5, n)} averaging ${sg2(top10(by.get(t.id)))} strokes gained per round` : ""}. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n)), n ? el("small", { class: "pt-top" }, `Top 5: ${sg2(top10(by.get(t.id)))}`) : null]);
+    const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${share(n)}${n ? `, the top ${Math.min(5, n)} averaging ${sg2(top10(by.get(t.id)))} strokes gained per round` : ""}. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n)) /* (update 1213: no Top 5 line) */]);
       b.addEventListener("click", () => open(t)); return b; };
     return el("section", { class: "pt-card", "aria-label": "Player types" }, [
       el("p", { class: "pt-kick" }, `Player types · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "the tour"} · ${SY} · ${tot} players`), /* (update 1136: no split bar) */

@@ -28,7 +28,7 @@ export function autoPlayer() {
 }
 /** last name for short labels (never a first name alone) */
 export const lastName = (label) => { const w = String(label || "").replace(/\s*\(.*\)\s*$/, "").split(/\s+/).filter((x) => x && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(x)); if (!w.length) return label;
-  let i = w.length - 1; while (i > 1 && /^(van|von|der|den|de|da|di|du|la|le|del|dos|ter|mac)$/i.test(w[i - 1])) i--; return w.slice(i).join(" "); }; // ("van Rooyen")
+  let i = w.length - 1; { const pp = w.findIndex((x, j) => j >= 1 && j < w.length - 1 && /^(van|von|der|den|de|da|di|du|la|le|del|dos|ter|mac)$/i.test(x)); if (pp >= 1) i = w.length >= 4 ? Math.max(1, pp - 1) : pp; /* (4+ words: the word before the particle too) */ } return w.slice(i).join(" "); }; /* (update 1213: "Dumont de Chassart") */ // ("van Rooyen")
 /** (update 817) open Stats on one of its tabs (overview, full, focus, results, fit, practice) for the header's player;
  *  sub: the Practice & Goals tab's part (practice, week, goals) */
 export function statsHref() {
