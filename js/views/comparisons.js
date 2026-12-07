@@ -578,9 +578,265 @@ export async function render(main) {
     if (Math.abs(gap) < (S.per === "shot" ? 0.0005 : 0.005)) return `Level ${what}: both ${fmtV(va)} strokes gained ${unitWord()}.${bigTxt}`;
     return `${who} gains ${(S.per === "shot" ? Math.abs(gap).toFixed(3) : Math.abs(gap).toFixed(2))} more strokes ${unitWord()} ${what}.${sure}${bigTxt}`;
   }
+  /* (update 1242) the results, redesigned: each side's filters as chips that come off in place, a hero with both numbers,
+     the verdict and how sure it is, the Season Race (only when there's one timeline to draw: player vs player by date,
+     player vs self by round number, a club or ball switch as one rolling timeline), where the gap comes from (bars that
+     grow from a zero line, so a side losing strokes grows left), who wins at each distance, and the scoring stats */
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const MON = (d) => { const x = new Date(d); return Number.isFinite(x.getTime()) ? `${MONTHS[x.getUTCMonth()]} ${String(x.getUTCFullYear())}` : ""; };
+  const specsLabel = (sp) => (sp.length <= 2 ? sp.map(specLabel).join(" + ") : `${specLabel(sp[0])} + ${sp.length - 1} more`);
+  function chipBar(s, tag) {
+    const w = s.who, items = [];
+    if (w?.members?.length > 1) for (const m of w.members) items.push({ label: lastName(m.label), off: () => { s.who = groupWho(w.members.filter((x) => x !== m)); } });
+    else if (w?.kind === "prod" && w.specs?.length > 1) for (const sp of w.specs) items.push({ label: specLabel(sp), off: () => { const rest = w.specs.filter((x) => x !== sp); s.who = { kind: "prod", specs: rest, key: `prod:${rest.map(specKey).sort().join(",")}`, label: specsLabel(rest) }; } });
+    const whoTxt = w?.members?.length > 1 ? "Players" : w?.kind === "prod" && w.specs?.length > 1 ? "Products" : whoName(w);
+    const chip = (label, off, cal) => el("span", { class: `cx-chip${cal ? " bycal" : ""}` }, [cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, label,
+      el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${label}`, onclick: () => { off(); draw(); } }, "×")]);
+    return el("div", { class: `cx-cb ${tag.toLowerCase()}` }, [
+      el("span", { class: "cx-tag" }, tag),
+      el("button", { type: "button", class: "cx-ow", "aria-label": `Change who ${tag} is`, onclick: () => pickWho(s, tag) }, [whoTxt, el("span", { class: "cx-caret" }, " ▾")]),
+      ...items.map((it) => chip(it.label, it.off)),
+      ...s.chips.map((c) => chip(chipText(c), () => { s.chips = s.chips.filter((x) => x !== c); }, c.cal)),
+      el("button", { type: "button", class: "cx-add", onclick: () => addFilter(s, tag) }, "+ Add"),
+    ]);
+  }
+  function confMeter(A, B) {
+    const c = confidence(A.per, B.per);
+    const lv = { clear: 4, likely: 3, possible: 2, "too close to call": 1 }[c.word] || 0;
+    const word = { clear: "Clear gap", likely: "Likely real", possible: "Might be real", "too close to call": "Too close to call" }[c.word] || "Too few rounds";
+    return el("div", { class: `cx-conf l${lv}`, title: "How likely the gap is real, from the spread of the rounds on each side" }, [
+      el("span", { class: "cx-conf-k" }, "Confidence"),
+      el("span", { class: "cx-conf-s", "aria-hidden": "true" }, [1, 2, 3, 4].map((i) => el("span", { class: i <= lv ? "on" : "" }))),
+      el("span", { class: "cx-conf-w" }, word),
+    ]);
+  }
+  /* which Season Race, if any: only plain players (not groups, the top N, everyone else or products across the tour) have one timeline */
+  function raceKind() {
+    const a = S.A.who, b = S.B.who;
+    if (!a || !b || a.kind || b.kind || a.members || b.members) return null;
+    if (a.key !== b.key) return "players";
+    return [S.A, S.B].some((s) => s.chips.some((c) => c.t === "gear")) ? "switch" : "self";
+  }
+  function niceTicks(lo, hi, n = 4) {
+    const raw0 = (hi - lo) / n || 1, mag = 10 ** Math.floor(Math.log10(raw0)), st = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw0) || raw0;
+    const out = [], top = Math.ceil(hi / st - 1e-9) * st; for (let v = Math.floor(lo / st + 1e-9) * st; v <= top + st * 1e-6; v += st) out.push(Number(v.toFixed(6)));
+    return { ticks: out, lo: out[0], hi: out[out.length - 1], st };
+  }
+  function race(A, B, nameA, nameB) {
+    const kind = raceKind();
+    if (!kind) return null;
+    const pts = (X) => X.rs.map((rd, i) => ({ t: Date.parse(dk(rd.date)), v: X.per[i] })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
+    let pa = pts(A), pb = pts(B);
+    if (pa.length < 2 || pb.length < 2) return null;
+    let la, lb, kick, title, unit, foot, mark = null, xIsDate = true;
+    const cum = (p, byIdx) => { let s = 0; return p.map((q, i) => ({ x: byIdx ? i + 1 : q.t, y: (s += q.v) })); };
+    if (kind === "players") {
+      la = cum(pa); lb = cum(pb);
+      kick = "The season race"; title = "Strokes gained, added up round by round"; unit = "Same calendar";
+      const ea = la[la.length - 1].y, eb = lb[lb.length - 1].y;
+      foot = `Both on the same dates, so the gap between the lines is the lead. At the end: ${nameA} ${sg2(ea).replace("—", "0")}, ${nameB} ${sg2(eb).replace("—", "0")}.`;
+    } else if (kind === "self") {
+      la = cum(pa, true); lb = cum(pb, true); xIsDate = false;
+      kick = "Pace against pace"; title = "Strokes gained, added up, round by round"; unit = "By round number";
+      const k = Math.min(la.length, lb.length), g = la[k - 1].y - lb[k - 1].y;
+      foot = `Lined up by round number, not date: round ${k} of A against round ${k} of B. Dashed: B. After ${k} rounds ${g >= 0 ? nameA : nameB} is ${Math.abs(g).toFixed(1)} strokes ahead.`;
+    } else {
+      const k = Math.max(3, Math.min(12, Math.round(Math.min(pa.length, pb.length) / 2)));
+      if (pa.length < k || pb.length < k) return null;
+      const roll = (p) => p.map((q, i) => { const lo = Math.max(0, i - k + 1); let s = 0; for (let j = lo; j <= i; j++) s += p[j].v; return { x: q.t, y: s / (i - lo + 1) }; }).slice(2); /* (from the 3rd round: the first few average what there is) */
+      la = roll(pa); lb = roll(pb);
+      kick = "Before and after"; title = `Rolling ${k}-round average, by which side the round is on`; unit = "One timeline";
+      const aS = pa[0].t, aE = pa[pa.length - 1].t, bS = pb[0].t, bE = pb[pb.length - 1].t;
+      if (aE <= bS) mark = { x: bS, t: `Switched · ${MON(bS)}` }; else if (bE <= aS) mark = { x: aS, t: `Switched · ${MON(aS)}` };
+      foot = `Each line is the average of that side’s last ${k} rounds, on the dates they were played.`;
+    }
+    const W = 1000, H = 300, X0 = 54, X1 = W - 70, Y0 = 18, Y1 = H - 40;
+    const all = [...la, ...lb];
+    const xlo = Math.min(...all.map((p) => p.x)), xhi = Math.max(...all.map((p) => p.x));
+    const yr = niceTicks(Math.min(0, ...all.map((p) => p.y)), Math.max(0, ...all.map((p) => p.y)));
+    const X = (x) => X0 + (xhi > xlo ? ((x - xlo) / (xhi - xlo)) * (X1 - X0) : (X1 - X0) / 2);
+    const Y = (y) => Y1 - ((y - yr.lo) / (yr.hi - yr.lo || 1)) * (Y1 - Y0);
+    const dp = yr.st < 0.1 ? 2 : yr.st < 1 ? 1 : 0;
+    const yl = (v) => (Math.abs(v) < 1e-9 ? "0" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(dp)}`);
+    const el2 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(yr.st < 1 ? 2 : 1)}`;
+    const line = (L) => L.map((p) => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
+    const xt = [0, 0.25, 0.5, 0.75, 1].map((f) => xlo + f * (xhi - xlo));
+    const xtl = (v) => (xIsDate ? MON(v) : `Round ${Math.round(v)}`);
+    const endA = la[la.length - 1], endB = lb[lb.length - 1];
+    let ya = Y(endA.y), yb = Y(endB.y); if (Math.abs(ya - yb) < 16 && Math.abs(X(endA.x) - X(endB.x)) < 60) { const m = (ya + yb) / 2; if (ya <= yb) { ya = m - 8; yb = m + 8; } else { ya = m + 8; yb = m - 8; } }
+    const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
+<g class="cx-rg">${yr.ticks.map((v) => `<line x1="${X0}" x2="${X1}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"${Math.abs(v) < 1e-9 ? ' class="z"' : ""}/>`).join("")}</g>
+<g class="cx-rt" text-anchor="end">${yr.ticks.map((v) => `<text x="${X0 - 8}" y="${(Y(v) + 4).toFixed(1)}">${yl(v)}</text>`).join("")}</g>
+<g class="cx-rt">${xt.map((v, i) => `<text x="${X(v).toFixed(1)}" y="${H - 14}" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${esc(xtl(v))}</text>`).join("")}</g>
+${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFixed(1)}" y1="${Y0}" y2="${Y1}"/><text class="cx-rmt" x="${(X(mark.x) + 6).toFixed(1)}" y="${Y0 + 12}">${esc(mark.t)}</text>` : ""}
+<polyline class="cx-rb${kind === "self" ? " dash" : ""}" points="${line(lb)}"/>
+<polyline class="cx-ra" points="${line(la)}"/>
+<circle class="cx-rbd" cx="${X(endB.x).toFixed(1)}" cy="${Y(endB.y).toFixed(1)}" r="4.5"/><circle class="cx-rad" cx="${X(endA.x).toFixed(1)}" cy="${Y(endA.y).toFixed(1)}" r="4.5"/>
+<text class="cx-rbt" x="${(X(endB.x) + 9).toFixed(1)}" y="${(yb + 4).toFixed(1)}">${esc(el2(endB.y))}</text><text class="cx-rat" x="${(X(endA.x) + 9).toFixed(1)}" y="${(ya + 4).toFixed(1)}">${esc(el2(endA.y))}</text>
+</svg>`;
+    const box = el("div", { class: "cx-race-svg" }); box.innerHTML = svg;
+    return el("section", { class: "cx-panel cx-race" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, kick), el("h2", { class: "cx-h" }, title)]), el("p", { class: "cx-muted" }, `${unit} · SG per round${narrowed() ? ", shots compared" : ""}`)]),
+      el("div", { class: "cx-keyrow" }, [el("span", { class: "cx-key a" }, nameA), el("span", { class: `cx-key b${kind === "self" ? " dash" : ""}` }, nameB)]),
+      box,
+      el("p", { class: "cx-note" }, foot),
+    ]);
+  }
+  /* bars from a zero line in the middle: gains grow right, losses grow left; square at 0, round at the far end */
+  function zbar(v, mx, cls, op) {
+    if (v == null) return null;
+    const w = Math.min(50, (Math.abs(v) / mx) * 50);
+    return el("span", { class: `cx-zb ${cls}${v < 0 ? " neg" : ""}`, style: `left:${v >= 0 ? 50 : 50 - w}%;width:${w}%;opacity:${op}` });
+  }
+  function gapPanel(A, B, statBy) {
+    const parts = onParts().filter((c) => A.parts[c].w || B.parts[c].w);
+    let rows = null, kick = "By part of the game";
+    if (parts.length === 1) {
+      const c = parts[0], pa = A.parts[c], pb = B.parts[c];
+      const ds = [...new Set([...pa.d.keys(), ...pb.d.keys()])].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y)).filter((d) => (pa.d.get(d)?.w || 0) >= MIN_W && (pb.d.get(d)?.w || 0) >= MIN_W);
+      if (ds.length >= 2) { rows = ds.map((d) => ({ label: d, a: val(pa.d.get(d), A.n), b: val(pb.d.get(d), B.n), sub: `${n0(pa.d.get(d).w)} / ${n0(pb.d.get(d).w)} ${c === "PUTT" ? "putts" : "shots"}` })); kick = `${PART[c]} by distance`; }
+    }
+    if (!rows) rows = parts.map((c) => ({ c, label: PART[c], a: val(A.parts[c], A.n), b: val(B.parts[c], B.n), sub: `${n0(A.parts[c].w)} / ${n0(B.parts[c].w)} ${c === "PUTT" ? "putts" : "shots"}` }));
+    const mx = Math.max(1e-6, ...rows.flatMap((r) => [Math.abs(r.a || 0), Math.abs(r.b || 0)])) * 1.12;
+    let wa = 0, wb = 0;
+    const open = S.open || (S.open = new Set());
+    const list = rows.map((r) => {
+      const ok = r.a != null && r.b != null && fmtV(r.a) !== fmtV(r.b), aw = ok && r.a > r.b, bw = ok && r.b > r.a;
+      if (aw) wa++; if (bw) wb++;
+      const gapTxt = !ok ? (r.a != null && r.b != null ? "Level" : "—") : `${aw ? "A" : "B"} by ${S.per === "shot" ? Math.abs(r.a - r.b).toFixed(3) : Math.abs(r.a - r.b).toFixed(2)}`;
+      const isOpen = r.c && open.has(r.c);
+      const head = el(r.c ? "button" : "div", { class: `cx-gr${r.c ? " tap" : ""}`, ...(r.c ? { type: "button", "aria-expanded": String(!!isOpen), onclick: () => { if (open.has(r.c)) open.delete(r.c); else open.add(r.c); draw(); } } : {}) }, [
+        el("span", { class: "cx-gl" }, [el("span", { class: "cx-gn" }, [r.label, r.c ? el("span", { class: "cx-chev", "aria-hidden": "true" }, isOpen ? " ▴" : " ▾") : null]), el("span", { class: `cx-gg${aw ? " a" : bw ? " b" : ""}` }, gapTxt), el("span", { class: "cx-gs" }, r.sub)]),
+        el("span", { class: "cx-trk", "aria-hidden": "true" }, [el("span", { class: "cx-z" }), zbar(r.a, mx, "a", bw ? 0.4 : 1), zbar(r.b, mx, "b", aw ? 0.4 : 1)]),
+        el("span", { class: "cx-gv" }, [el("span", { class: `a${r.a != null && r.a < 0 ? " neg" : ""}${bw ? " dim" : ""}` }, `A ${fmtV(r.a)}`), el("span", { class: `b${r.b != null && r.b < 0 ? " neg" : ""}${aw ? " dim" : ""}` }, `B ${fmtV(r.b)}`)]),
+      ]);
+      return el("div", { class: "cx-gwrap" }, [head, isOpen ? el("div", { class: "cx-gdet" }, partBlock(r.c, A, B, statBy)) : null]);
+    });
+    return el("section", { class: "cx-panel cx-gap" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, kick), el("h2", { class: "cx-h" }, "Where the gap comes from")]),
+        el("p", { class: "cx-muted" }, ["Won ", el("b", { class: "cx-ca" }, String(wa)), " – ", el("b", { class: "cx-cb2" }, String(wb))])]),
+      el("div", { class: "cx-glist" }, list),
+      el("div", { class: "cx-gax", "aria-hidden": "true" }, [el("span", {}, "◀ loses strokes"), el("span", {}, "0"), el("span", {}, "gains strokes ▶")]),
+      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}. ${rows.some((r) => r.c) ? "Tap a part for its distances, lies and stats." : ""}`),
+    ]);
+  }
+  function heatPanel(A, B) {
+    let cells = 0, mx = S.per === "shot" ? 0.01 : 0.05;
+    const rows = onParts().filter((c) => A.parts[c].w && B.parts[c].w).map((c) => {
+      const pa = A.parts[c], pb = B.parts[c];
+      const ds = [...new Set([...pa.d.keys(), ...pb.d.keys()])].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
+      const cs = ds.map((d) => { const oa = pa.d.get(d), ob = pb.d.get(d); const ok = (oa?.w || 0) >= MIN_W && (ob?.w || 0) >= MIN_W; const g = ok ? val(oa, A.n) - val(ob, B.n) : null; if (g != null) { cells++; mx = Math.max(mx, Math.abs(g)); } return { d, g }; });
+      return { c, cs };
+    }).filter((r) => r.cs.length);
+    if (cells < 2) return null;
+    const cell = ({ d, g }) => {
+      if (g == null) return el("div", { class: "cx-hc few" }, [el("span", { class: "cx-hd" }, d), el("span", { class: "cx-hv" }, "—"), el("span", { class: "cx-hw" }, "too few")]);
+      const k = Math.min(1, Math.abs(g) / mx), lvl = Math.abs(g) < (S.per === "shot" ? 0.0005 : 0.005) ? "" : g > 0 ? "a" : "b";
+      return el("div", { class: `cx-hc ${lvl}${k > 0.6 ? " hot" : ""}`, style: lvl ? `--k:${Math.round(16 + k * 66)}%` : "" , title: `${d}: ${lvl ? `${lvl.toUpperCase()} by ${fmtV(Math.abs(g)).replace("+", "")}` : "level"} ${unitWord()}` }, [
+        el("span", { class: "cx-hd" }, d), el("span", { class: "cx-hv" }, fmtV(Math.abs(g)).replace("+", "")), el("span", { class: "cx-hw" }, lvl ? `${lvl.toUpperCase()} wins` : "level")]);
+    };
+    return el("section", { class: "cx-panel cx-heat" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Distance heatmap"), el("h2", { class: "cx-h" }, "Who wins at each distance")]),
+        el("p", { class: "cx-muted" }, [el("span", { class: "cx-key a" }, "A"), " ", el("span", { class: "cx-key b" }, "B"), ` · gap ${unitWord()}`])]),
+      el("div", { class: "cx-hrows" }, rows.map((r) => el("div", { class: "cx-hr" }, [el("p", { class: "cx-hl" }, PART[r.c]), el("div", { class: "cx-hcs" }, r.cs.map(cell))]))),
+      el("p", { class: "cx-note" }, `The deeper the colour, the bigger the gap. A distance needs ${MIN_W}+ shots on both sides.`),
+    ]);
+  }
+  /* (update 1242) the shape of the game: a radar of tour percentiles (0 = worst in the field, 100 = best), so every axis has
+     the same scale. The field is every player in the newest stats file with 10+ rounds on the same tours and in the same
+     seasons as the rounds compared; strokes gained by part, then birdies and scrambling */
+  let RF = null, rfWhy = "", rfP = null;
+  function loadRadarField() {
+    if (RF || rfWhy || rfP) return;
+    rfP = (async () => {
+      try { const FS = await import("../fieldSummary.js"); const r = await FS.currentField(); if (r?.field?.length) RF = r.field; else rfWhy = "No stats file yet."; }
+      catch (e) { console.warn(e); rfWhy = "Couldn’t read the field just now."; }
+      if (root.isConnected && S.view === "out") draw();
+    })();
+  }
+  const rfMemo = new Map();
+  const statVal = (rs, k) => { let t = 0, w = 0, t0 = 0, w0 = 0; for (const rd of rs) for (const o of rd.obs || []) { if (o.k !== k || o.dist || o.lie || !Number.isFinite(o.v)) continue; const ww = o.w || 1; t += o.v * ww; w += ww; if (!o.cat) { t0 += o.v * ww; w0 += ww; } } return w0 ? t0 / w0 : w ? t / w : null; };
+  function radarPanel(A, B, obsA, obsB) {
+    loadRadarField();
+    const head = el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Profile"), el("h2", { class: "cx-h" }, "Shape of the game")])]);
+    if (!RF) return rfWhy ? null : el("section", { class: "cx-panel cx-radar" }, [head, el("p", { class: "cx-muted ta-loading" }, "Ranking both against the field…")]);
+    const tours = new Set([...A.rs, ...B.rs].map((rd) => rd.tour).filter(Boolean)), yrs = new Set([...A.rs, ...B.rs].map(yearOf));
+    const fk = `${[...tours].sort()}|${[...yrs].sort()}`;
+    let F = rfMemo.get(fk);
+    if (!F) {
+      F = RF.map((p0) => ({ key: p0.key, rounds: sgRounds(p0.rounds).filter((rd) => (!tours.size || tours.has(rd.tour)) && yrs.has(yearOf(rd))), all: p0.rounds.filter((rd) => (!tours.size || tours.has(rd.tour)) && yrs.has(yearOf(rd))) }))
+        .filter((p0) => p0.rounds.length >= 10);
+      rfMemo.set(fk, F);
+    }
+    if (F.length < 10) return null;
+    const sgOf = (rs, c) => { let sg = 0, w = 0; for (const rd of rs) for (const x of rd.shots) if (x.cat === c) { sg += x.sg || 0; w += x.w || 0; } return !w ? null : S.per === "shot" ? sg / w : sg / rs.length; };
+    const axes = [];
+    for (const c of onParts()) { if (S.parts[c].d.size || S.parts[c].l.size) continue; /* (the field has no distances or lies) */
+      axes.push({ label: { OTT: "Off the tee", APP: "Approach", ARG: "Around green", PUTT: "Putting" }[c], a: val(A.parts[c], A.n), b: val(B.parts[c], B.n), field: F.map((p0) => sgOf(p0.rounds, c)), higher: true }); }
+    if (!narrowed()) for (const [k, label] of [["birdiesRd", "Birdies"], ["scramble", "Scrambling"]]) {
+      const higher = statDef(k)?.higher ?? true;
+      axes.push({ label, a: statVal(obsA, k), b: statVal(obsB, k), field: F.map((p0) => statVal(p0.all, k)), higher });
+    }
+    const pct = (v, list, higher) => { const xs = list.filter((x) => x != null && Number.isFinite(x)); if (v == null || xs.length < 10) return null; let worse = 0, eq = 0; for (const x of xs) { if (Math.abs(x - v) < 1e-12) eq++; else if (higher ? x < v : x > v) worse++; } return Math.round(((worse + eq / 2) / xs.length) * 100); };
+    const ax = axes.map((x) => ({ ...x, pa: pct(x.a, x.field, x.higher), pb: pct(x.b, x.field, x.higher) })).filter((x) => x.pa != null && x.pb != null);
+    if (ax.length < 3) return null;
+    const W = 360, H = 320, cx = W / 2, cy = H / 2, R = 112, n = ax.length;
+    const ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    const at = (i, f) => [cx + Math.cos(ang(i)) * R * f, cy + Math.sin(ang(i)) * R * f];
+    const fr = (p0) => Math.max(0.03, p0 / 100);
+    const poly = (fs) => fs.map((f, i) => at(i, f).map((z) => z.toFixed(1)).join(",")).join(" ");
+    const rings = [0.25, 0.5, 0.75, 1].map((f) => `<polygon class="cx-xr${f === 0.5 ? " avg" : ""}" points="${poly(ax.map(() => f))}"/>`).join("");
+    const spokes = ax.map((_, i) => { const [x, y] = at(i, 1); return `<line class="cx-xs" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }).join("");
+    const labels = ax.map((x, i) => { const [lx, ly] = at(i, 1.14), c = Math.cos(ang(i)); return `<text class="cx-xl" x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${Math.abs(c) < 0.3 ? "middle" : c > 0 ? "start" : "end"}">${esc(x.label)}</text>`; }).join("");
+    const ord = (k) => { const t = ["th", "st", "nd", "rd"], v = k % 100; return `${k}${t[(v - 20) % 10] || t[v] || t[0]}`; };
+    const dots = (k, cls) => ax.map((x, i) => { const [px, py] = at(i, fr(x[k])); return `<circle class="${cls}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5"><title>${esc(`${x.label}: ${ord(x[k])} percentile`)}</title></circle>`; }).join("");
+    const box = el("div", { class: "cx-radar-svg" });
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar of tour percentiles, A against B">${rings}${spokes}
+<polygon class="cx-xb" points="${poly(ax.map((x) => fr(x.pb)))}"/><polygon class="cx-xa" points="${poly(ax.map((x) => fr(x.pa)))}"/>${dots("pb", "cx-xbd")}${dots("pa", "cx-xad")}${labels}</svg>`;
+    head.appendChild(el("p", { class: "cx-muted" }, `Percentile against ${n0(F.length)} players`));
+    return el("section", { class: "cx-panel cx-radar" }, [
+      head,
+      el("div", { class: "cx-keyrow" }, [el("span", { class: "cx-key a" }, "A"), el("span", { class: "cx-key b" }, "B")]),
+      box,
+      el("div", { class: "cx-xt" }, ax.map((x) => el("div", { class: "cx-xtr" }, [el("span", {}, x.label), el("span", { class: `a${x.pa > x.pb ? " win" : ""}` }, ord(x.pa)), el("span", { class: `b${x.pb > x.pa ? " win" : ""}` }, ord(x.pb))]))),
+      el("p", { class: "cx-note" }, `Each axis is a tour percentile: 100th is the best in the field, the dashed ring the middle (50th). The field: every player with 10+ rounds on the same tours and in the same seasons as the rounds compared.${S.per === "shot" ? " Strokes gained per shot." : ""}`),
+    ]);
+  }
+  function scorePanel(statBy) {
+    const sc = statBy.get("ROUND");
+    if (!S.stats || !sc || narrowed()) return null;
+    const rs = sc.rows.filter((r) => !r.dist && r.values[0] != null && r.values[1] != null);
+    if (!rs.length) return null;
+    return el("section", { class: "cx-panel cx-score2" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Scoring"), el("h2", { class: "cx-h" }, "The card")])]),
+      el("div", { class: "cx-dbs" }, rs.map((r) => {
+        const a = r.values[0], b = r.values[1], hi0 = r.def.higher;
+        const fa = fmtStat(r.def, a), fb = fmtStat(r.def, b);
+        const win = fa === fb || hi0 == null ? 0 : (hi0 ? a > b : a < b) ? 1 : -1;
+        const pad = Math.max(Math.abs(a - b) * 0.75, Math.abs((a + b) / 2) * 0.02, 0.01), lo = Math.min(a, b) - pad, hi = Math.max(a, b) + pad;
+        const p = (v) => `${(((v - lo) / (hi - lo)) * 100).toFixed(1)}%`;
+        return el("div", { class: "cx-db" }, [
+          el("p", { class: "cx-dbn" }, r.label),
+          el("div", { class: "cx-dbt", "aria-hidden": "true" }, [el("span", { class: "cx-dbl", style: `left:${p(Math.min(a, b))};width:${(((Math.abs(a - b)) / (hi - lo)) * 100).toFixed(1)}%` }), el("span", { class: `cx-dbd b${win === 1 ? " dim" : ""}`, style: `left:${p(b)}` }), el("span", { class: `cx-dbd a${win === -1 ? " dim" : ""}`, style: `left:${p(a)}` })]),
+          el("div", { class: "cx-dbv" }, [el("span", { class: `a${win === 1 ? " win" : ""}` }, fa), el("span", { class: "cx-dbh" }, hi0 === false ? "lower is better" : hi0 ? "higher is better" : ""), el("span", { class: `b${win === -1 ? " win" : ""}` }, fb)]),
+        ]);
+      })),
+    ]);
+  }
   function outputView() {
     const A = side(S.A), B = side(S.B);
     const nameA = sideName(S.A), nameB = sideName(S.B);
+    const head = el("div", { class: "cx-head" }, [
+      el("div", { class: "cx-head-t" }, [
+        el("p", { class: "cx-eb" }, "Comparisons"),
+        el("p", { class: "cx-names" }, [el("span", { class: "a" }, nameA), el("span", { class: "cx-vs2" }, " vs "), el("span", { class: "b" }, nameB)]),
+      ]),
+      el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit"),
+    ]);
+    const chipsRow = el("section", { class: "cx-panel cx-chipbar" }, [chipBar(S.A, "A"), el("span", { class: "cx-cvs" }, "vs"), chipBar(S.B, "B")]);
+    if (!A.n || !B.n || (!A.all.w && !B.all.w)) {
+      return el("div", { class: "cx-out" }, [head, chipsRow, el("section", { class: "cx-panel" }, [el("p", {}, `${!A.n ? "A" : !B.n ? "B" : "Neither side"} has no rounds with those filters. Take a filter off above, or tap Edit.`)])]);
+    }
     const obsA = statRoundsOf(S.A, A.rs), obsB = statRoundsOf(S.B, B.rs);
     let blocks = [];
     if (S.stats) {
@@ -588,26 +844,24 @@ export async function render(main) {
       try { blocks = statBlocks([obsA, obsB], inc); } catch (e) { console.warn(e); }
     }
     const statBy = new Map(blocks.map((b) => [b.cat, b]));
-    const head = el("div", { class: "cx-head" }, [
-      el("div", { class: "cx-head-t" }, [
-        el("p", { class: "cx-names" }, [el("span", { class: "a" }, nameA), el("span", { class: "cx-vs2" }, " vs "), el("span", { class: "b" }, nameB)]),
-        el("p", { class: "cx-muted" }, `${n0(A.n)} rounds · ${n0(A.all.w)} shots vs ${n0(B.n)} · ${n0(B.all.w)} · ${scopeText()}`),
+    const totLabel = onParts().length === 4 && !narrowed() && ![S.A, S.B].some((x) => x.who?.kind === "prod") ? "SG: Total" : "SG: shots compared";
+    const va = val(A.all, A.n), vb = val(B.all, B.n);
+    const hero = el("section", { class: "cx-panel cx-hero" }, [
+      el("div", { class: "cx-hgrid" }, [
+        el("div", { class: "cx-hs a" }, [el("p", { class: "cx-hn" }, nameA), el("p", { class: `cx-big${va != null && vb != null && va < vb ? " dim" : ""}` }, fmtV(va)), el("p", { class: "cx-muted" }, `${totLabel} ${unitWord()} · ${n0(A.n)} rounds · ${n0(A.all.w)} shots`)]),
+        el("p", { class: "cx-vsc", "aria-hidden": "true" }, "VS"),
+        el("div", { class: "cx-hs b" }, [el("p", { class: "cx-hn" }, nameB), el("p", { class: `cx-big${va != null && vb != null && vb < va ? " dim" : ""}` }, fmtV(vb)), el("p", { class: "cx-muted" }, `${totLabel} ${unitWord()} · ${n0(B.n)} rounds · ${n0(B.all.w)} shots`)]),
       ]),
-      el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit"),
+      el("div", { class: "cx-vrow" }, [el("p", { class: "cx-verdict" }, verdict(A, B, nameA, nameB)), confMeter(A, B)]),
+      el("div", { class: "cx-hfoot" }, [el("span", { class: "cx-muted" }, `Comparing ${scopeText()}`), perToggle()]),
     ]);
-    const all = onParts().length === 4;
-    const totRow = row({ label: all && !narrowed() && ![S.A, S.B].some((x) => x.who?.kind === "prod") ? "SG: Total" : "SG: shots compared", sub: unitWord(), a: val(A.all, A.n), b: val(B.all, B.n), fa: fmtV, fb: fmtV, better: true, strong: true });
-    const scoring = statBy.get("ROUND");
-    const trad = S.stats && scoring && !narrowed() ? el("section", { class: "cx-part-out" }, [el("div", { class: "cx-ph" }, [el("span", {}, "Scoring")]),
-      ...scoring.rows.filter((r) => !r.dist).map((r) => row({ label: r.label, a: r.values[0], b: r.values[1], fa: (v) => fmtStat(r.def, v), fb: (v) => fmtStat(r.def, v), better: r.def.higher ?? null }))]) : null;
-    return el("div", { class: "cx-card out" }, [
-      head,
-      el("div", { class: "cx-keyrow" }, [el("span", { class: "cx-key a" }, nameA), el("span", { class: "cx-key b" }, nameB), el("span", { class: "cx-grow" }), perToggle()]),
-      el("p", { class: "cx-verdict" }, verdict(A, B, nameA, nameB)),
-      el("div", { class: "cx-total" }, totRow),
-      ...onParts().filter((c) => A.parts[c].w || B.parts[c].w).map((c) => partBlock(c, A, B, statBy)), /* (update 1180: none on either side, e.g. a putter: left out) */
-      trad,
-      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each row: A’s / B’s shot count. Distances need 3+ shots on both sides. The score is the rows each side wins in that part. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}${[S.A, S.B].map((x) => x.who?.kind === "top" ? ` ${x.who.label}: ${topPick(x).list.map((p) => lastName(p.name)).join(", ")} (each player\u2019s own average, then the average of those; their stats pooled).` : x.who?.kind === "rest" ? " Everyone else: every round of every other player in the stats file." : x.who?.kind === "prod" ? ` ${x.who.label}: every player\u2019s shots with ${x.who.others ? "those" : "that gear"}, pooled; a round counts when it has one of those shots.` : "").join("")}`),
+    return el("div", { class: "cx-out" }, [
+      head, chipsRow, hero,
+      race(A, B, nameA, nameB),
+      el("div", { class: "cx-duo" }, [gapPanel(A, B, statBy), radarPanel(A, B, obsA, obsB)]),
+      scorePanel(statBy),
+      heatPanel(A, B),
+      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each part: A’s / B’s shot count. Distances need ${MIN_W}+ shots on both sides. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}${[S.A, S.B].map((x) => x.who?.kind === "top" ? ` ${x.who.label}: ${topPick(x).list.map((p) => lastName(p.name)).join(", ")} (each player\u2019s own average, then the average of those; their stats pooled).` : x.who?.kind === "rest" ? " Everyone else: every round of every other player in the stats file." : x.who?.kind === "prod" ? ` ${x.who.label}: every player\u2019s shots with ${x.who.others ? "those" : "that gear"}, pooled; a round counts when it has one of those shots.` : "").join("")}`),
     ]);
   }
 
@@ -718,7 +972,9 @@ export async function render(main) {
     memo.clear();
     if (!players.length && !start) { mount(root, el("div", { class: "cx-card" }, [el("p", { class: "cx-kick" }, "Compare"), el("p", {}, "There are no players you can compare yet.")])); return; }
     { const r = document.querySelector(".rail"); root.style.setProperty("--cx-top", r && getComputedStyle(r).position === "sticky" ? `${r.offsetHeight}px` : "0px"); }
-    mount(root, S.view === "out" && S.A.who && S.B.who && !loading() ? outputView() : inputView());
+    const out = S.view === "out" && S.A.who && S.B.who && !loading();
+    root.classList.toggle("wide", out); /* (update 1242: the results use the width on a computer) */
+    mount(root, out ? outputView() : inputView());
   }
 
   /* ---------------- starting points ---------------- */
