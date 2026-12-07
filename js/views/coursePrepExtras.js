@@ -101,7 +101,7 @@ export function drawPrepMenu(ctx, course) {
   };
   const pills = [course.par.length ? `${course.par.length} holes` : null, par ? `Par ${par}` : null, yds ? `${yds.toLocaleString()} yds` : null].filter(Boolean);
   mount(ctx.body, [el("p", { class: "crumb" }, back), el("section", { class: "cpm" }, [
-    el("p", { class: "cpm-kick" }, "Course Prep"), el("h1", { class: "cpm-h" }, course.name),
+    el("p", { class: "cpm-kick" }, "Course Report"), el("h1", { class: "cpm-h" }, course.name),
     course.location || course.mapEvents ? el("p", { class: "cpm-sub" }, [course.location, course.mapEvents].filter(Boolean).join(" · ")) : null, /* (update 486: which event's map) */
     pills.length ? el("div", { class: "cpm-pills" }, pills.map((t) => el("span", { class: "cpm-pill" }, t))) : null,
     el("div", { class: "cpm-list" }, [

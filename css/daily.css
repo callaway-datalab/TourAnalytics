@@ -4726,3 +4726,13 @@ html[data-theme] .ci7-parl-r:hover { background: color-mix(in srgb, var(--ink) 5
 html[data-theme] .ci7-parl-t { border-top: 1px solid var(--bx-rule2); font: 800 14px var(--font-body); color: var(--ink); }
 html[data-theme] :is(.ci7-parl-r, .ci7-parl-t) b.pos { color: var(--pm-gain); }
 html[data-theme] :is(.ci7-parl-r, .ci7-parl-t) b.neg { color: var(--pm-loss); }
+
+/* (update 1218) Practice & Goals and Course Prep toggles in capitals; Course Prep's toggle the same 12 px from the header as from the card under it */
+html[data-theme] .pp-tabs > .pp-tab { text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; }
+html[data-theme] .pr-wrap > .prc-seg { margin-top: calc(12px - clamp(1.5rem, 4vw, 3rem)); }
+/* Course Insights' pop-ups (a par type's holes, one hole): narrow, the card look inside */
+.ip-popwrap.ci7-popw > .ip-pop { width: min(560px, 100%); background: var(--bx-card, var(--ip-card)); }
+html[data-theme] .ci7.ci7-inpop { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+html[data-theme] .ci7.ci7-inpop::before { display: none; }
+html[data-theme] .ci7-inpop .ci7-det { margin: 8px 0 0; }
+html[data-theme] .ci7-inpop .ci7-gh { margin-top: 0; }

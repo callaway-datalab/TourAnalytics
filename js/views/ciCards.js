@@ -9,6 +9,7 @@
  */
 import { el, mount, infoTip } from "../ui.js";
 import { courseKey } from "../sg.js"; /* (update 1216) */
+import { popup } from "./insightPages.js"; /* (update 1218: holes open in a small pop-up) */
 import { parScoring, holeCalls, strategyScores, missSplit, gapBins, GAP_BINS, ON_YDS, holeGaps, fieldHoles } from "../courseCalls.js";
 import { FROM_ROWS, fromB } from "../courseShots.js";
 import { pctColor, pctOfRank } from "../defs.js";
@@ -17,7 +18,10 @@ import { targetMix } from "./coursePrepInsights.js";
 const st = { hole: null, par: null };
 let lastDraw = null;
 /** open a hole in the list and scroll to it (from the Against the Top 10 rows) */
-export function openHoleCard(h) { st.hole = Number(h); lastDraw?.(); document.querySelector(".ci7-holes .ci7-row.open")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
+export function openHoleCard(h) { holePop?.(Number(h)); } /* (update 1218: a pop-up, not the row opened in the table) */
+let holePop = null;
+/** (update 1218) a small pop-up with the Course Insights look */
+const ciPopup = (title, kick, kids) => { const close = popup(title, el("div", { class: "ci7 ci7-inpop" }, kids), kick); document.querySelector(".ip-popwrap")?.classList.add("ci7-popw"); return close; };
 const p2 = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) < 0.005 ? "0.00" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
 const toPar = (v) => (v == null ? "—" : v > 0 ? `+${v}` : v === 0 ? "E" : `−${Math.abs(v)}`);
 const pct = (v) => `${Math.round(v * 100)}%`;
@@ -47,18 +51,19 @@ export function parCard(I) {
   const box = el("section", { class: "ci7 ci7-par" }), FH = fieldHoles(I);
   /* (update 1200) a tap on a par type: its holes, each with its scoring (a tap on one opens it in Hole by hole) */
   const draw = () => {
-    const open = st.par, xs = open ? FH.filter((o) => o.par === open).sort((a, b) => a.avg - b.avg) : [];
+    const open = null; /* (update 1218: a par type's holes open in a pop-up) */
+    const parPop = (pp) => { const xs = FH.filter((o) => o.par === pp), r = P.rows.find((x) => x.pp === pp); let close = null;
+      const cls0 = (v) => `num ${v > 0.005 ? "neg" : v < -0.005 ? "pos" : ""}`;
+      const list = el("div", { class: "ci7-parl" }, [el("div", { class: "ci7-parl-h" }, [el("span", {}, "Hole"), el("span", {}, "Field avg"), el("span", {}, "To par")]),
+        ...[...xs].sort((a0, b0) => a0.h - b0.h).map((o) => { const b0 = el("button", { type: "button", class: "ci7-parl-r", title: `Open No. ${o.h}` }, [el("span", {}, `No. ${o.h}`), el("span", { class: "num" }, (o.par + o.avg).toFixed(2)), el("b", { class: cls0(o.avg) }, p2(o.avg))]);
+          b0.addEventListener("click", () => { close?.(); openHoleCard(o.h); }); return b0; }),
+        el("div", { class: "ci7-parl-t" }, [el("span", {}, "Total"), el("span", { class: "num" }, (pp + r.perHole).toFixed(2)), el("b", { class: cls0(r.toPar) }, p2(r.toPar))])]);
+      close = ciPopup(`Par ${pp}s · ${p2(r.toPar)} a round`, "Where the scoring is", [list, note("Field avg: the field’s strokes on the hole. To par: that less par. The holes’ to par add up to the card. Tap a hole for more.")]); };
     mount(box, [el("p", { class: "ci7-kick" }, "Where the scoring is"), el("h2", { class: "ci7-h" }, P.title),
       el("div", { class: "ci7-par3", style: `--n:${P.rows.length}` }, P.rows.map((r) => { const b = el("button", { type: "button", class: `ci7-pt${open === r.pp ? " on" : ""}`, "aria-expanded": String(open === r.pp) }, [
         el("span", {}, `Par ${r.pp}s · ${r.n}`), el("b", { class: `num ${r.toPar > 0.005 ? "neg" : r.toPar < -0.005 ? "pos" : ""}` }, p2(r.toPar)),
-        mixBar(r.e, r.b, r.g, r.d2), el("small", {}, `${pct(r.b)} birdie+ · ${pct(r.g)} bogey+`), el("em", { class: "ci7-ptc" }, open === r.pp ? "Hide holes ▴" : "Holes ▾")]);
-        b.addEventListener("click", () => { st.par = open === r.pp ? null : r.pp; draw(); }); return b; })),
-      /* (update 1217) the holes behind the card's number: each hole's field scoring average and its strokes to par, which add up to the card */
-      xs.length ? el("div", { class: "ci7-parl" }, [el("div", { class: "ci7-parl-h" }, [el("span", {}, "Hole"), el("span", {}, "Field avg"), el("span", {}, "To par")]),
-        ...[...xs].sort((a0, b0) => a0.h - b0.h).map((o) => { const b0 = el("button", { type: "button", class: "ci7-parl-r", title: `Open No. ${o.h} in Hole by hole` }, [
-          el("span", {}, `No. ${o.h}`), el("span", { class: "num" }, (o.par + o.avg).toFixed(2)), el("b", { class: `num ${o.avg > 0.005 ? "neg" : o.avg < -0.005 ? "pos" : ""}` }, p2(o.avg))]);
-          b0.addEventListener("click", () => openHoleCard(o.h)); return b0; }),
-        (() => { const r = P.rows.find((x) => x.pp === open); return el("div", { class: "ci7-parl-t" }, [el("span", {}, `Par ${open}s`), el("span", { class: "num" }, (open + r.perHole).toFixed(2)), el("b", { class: `num ${r.toPar > 0.005 ? "neg" : r.toPar < -0.005 ? "pos" : ""}` }, p2(r.toPar))]); })()]) : null,
+        mixBar(r.e, r.b, r.g, r.d2), el("small", {}, `${pct(r.b)} birdie+ · ${pct(r.g)} bogey+`), el("em", { class: "ci7-ptc" }, "Holes ›")]);
+        b.addEventListener("click", () => parPop(r.pp)); return b; })),
       note(`The field’s strokes to par a round across each type of hole (each hole’s to par, added up) · the course: ${p2(P.total)} a round${open ? "" : " · tap one for its holes"}`)]);
   };
   draw(); return box;
@@ -76,20 +81,22 @@ export function holesCard(I, H, { me = null, mine = null, toMap = null, pinName 
       const xs = C.holes.filter((o) => o.grp === g).sort((a, b) => b.f - a.f); if (!xs.length) continue;
       kids.push(el("p", { class: "ci7-gh", style: `color:${GC[g]}` }, [name, el("span", {}, `${xs.length} ${xs.length === 1 ? "hole" : "holes"} · ${what}`)]));
       for (const o of xs) {
-        const open = st.hole === o.h;
+        const open = false; /* (update 1218: the hole opens in a pop-up) */
         const row = el("button", { type: "button", class: `ci7-row${open ? " open" : ""}${o.blow ? " blow" : ""}`, style: `--c:${GC[g]}`, "aria-expanded": String(open) }, [
           el("span", { class: "ci7-hn" }, [`No. ${o.h}`, el("small", {}, `P${o.par}`)]),
           el("span", { class: "ci7-mid" }, [mixBar(o.e, o.b, o.g, o.d2), el("span", { class: "ci7-call" }, [o.call.t, o.call.vt ? ` · ${o.call.vt}` : ""])]),
           el("strong", { class: "ci7-ix num", style: `color:${GC[g]}` }, `${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)}`),
           el("span", { class: "ci7-car", "aria-hidden": "true" }, open ? "▾" : "▸")]);
-        row.addEventListener("click", () => { st.hole = open ? null : o.h; draw(); });
+        row.addEventListener("click", () => showHole(o.h));
         kids.push(row);
-        if (open) kids.push(holeDetail(I, o, g, { me, mine, toMap }));
       }
     }
     mount(box, kids);
   };
-  draw(); lastDraw = draw;
+  const GN = { att: "Attack", mid: "Play it straight", hold: "Hold back" };
+  const showHole = (h) => { const o = C.holes.find((x) => x.h === h); if (!o) return; const g = o.grp;
+    ciPopup(`No. ${o.h} · Par ${o.par}`, "Hole by hole", [el("p", { class: "ci7-gh", style: `color:${GC[g]}` }, [GN[g] || "", el("span", {}, `${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)} · ${o.call.t}${o.call.vt ? ` · ${o.call.vt}` : ""}`)]), legend.cloneNode(true), holeDetail(I, o, g, { me, mine, toMap })]); };
+  draw(); lastDraw = draw; holePop = showHole;
   return box;
 }
 function holeDetail(I, o, g, { me, mine, toMap }) {
@@ -98,7 +105,7 @@ function holeDetail(I, o, g, { me, mine, toMap }) {
   const facts = (o.chips || []).map(([l, v, c]) => el("span", { class: "ci7-chip" }, [l, " ", el("b", { class: c || null }, v)])); /* (update 1200: the fairway, the green, going for it) */
   if (o.blow) facts.unshift(el("span", { class: "ci7-chip warn" }, ["⚠ Doubles ", el("b", {}, pct(o.d2))]));
   const map = toMap ? el("button", { type: "button", class: "ci7-btn" }, "Open in Strategy Maps →") : null;
-  if (map) map.addEventListener("click", () => toMap(o.h));
+  if (map) map.addEventListener("click", () => { document.querySelector(".ip-popwrap")?.remove(); toMap(o.h); });
   return el("div", { class: "ci7-det", style: `--c:${GC[g]}` }, [
     me && o.me?.n ? mixRow(lastOf(me.label), o.me) : null, mixRow("Field", o.field), mixRow("Top 10", o.top),
     facts.length ? el("div", { class: "ci7-chips" }, facts) : null,

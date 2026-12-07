@@ -356,7 +356,7 @@ async function drawHome(ctx) {
   // (update 160) a real course, then a random one (update 162: a course's reports are inside it, under Course Maps)
   mount(ctx.body, [
     ...resumeRows(ctx), // (update 601) no intro panel; the list is just "Courses"
-    el("section", { class: "panel prc-panel prc-v2" /* (update 1212: one card, as the other pages' blocks) */ }, [el("div", { class: "pr-sub prc-head" }, [el("div", {}, [el("p", { class: "prc-k" }, "COURSE PREP"), el("h2", {}, ["Courses", el("span", { class: "prc-n" }, String(courses.length))]), el("p", { class: "muted small" }, "Maps, Cal\u2019s strategy and your history for every course")]), el("div", { class: "pr-year-row" }, [yearSel, add])]), cards, noHit]),
+    el("section", { class: "panel prc-panel prc-v2" /* (update 1212: one card, as the other pages' blocks) */ }, [el("div", { class: "pr-sub prc-head" }, [el("div", {}, [el("p", { class: "prc-k" }, "COURSE REPORTS"), el("h2", {}, ["Courses", el("span", { class: "prc-n" }, String(courses.length))]), el("p", { class: "muted small" }, "Maps, Cal\u2019s strategy and your history for every course")]), el("div", { class: "pr-year-row" }, [yearSel, add])]), cards, noHit]),
     historyPanel(ctx), // (update 525: no "Simulate a random course" here)
   ]);
 }
