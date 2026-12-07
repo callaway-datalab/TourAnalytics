@@ -228,16 +228,24 @@ export function stratCard(I, meta, data, { me = null, admin = false } = {}) {
     svg.innerHTML = `<circle cx="48" cy="48" r="40" fill="none" stroke="var(--ci7-track)" stroke-width="9"/><circle cx="48" cy="48" r="40" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${((C2 * mineX.score) / 100).toFixed(1)} ${C2.toFixed(1)}" transform="rotate(-90 48 48)"/>`;
     kids.push(el("div", { class: "ci7-score" }, [el("div", { class: "ci7-ring" }, [svg, el("b", { class: "num", style: `color:${c}` }, String(mineX.score)), el("small", {}, "of 100")]),
       el("div", { class: "ci7-rk" }, [el("b", {}, `#${mineX.rank} of ${N} players`), el("span", {}, `Share of ${last}’s planned shots here within ${ON_YDS} yds of the target for the pin played · ${mineX.n} shots`)])]));
-    kids.push(...split(mineX.g), gapChart(mineX.g, S.field?.g || null, `${last} here`, "Field here"));
+    { const D = distOf(mineX.holes); kids.push(...split(mineX.g), D ? chart(R, D.e, D.a, "Optimal (the target for each pin played)", `${last} as played`) : gapChart(mineX.g, S.field?.g || null, `${last} here`, "Field here")); } /* (update 1223: the distances again: optimal against as played) */
     kids.push(...holeRows(holeGaps(mineX, sim, 5, 3), `${last}’s`));
   } else {
     kids.push(note(`Share of each player’s planned shots here within ${ON_YDS} yds of the target for the pin played · the field averages ${S.field?.avg ?? "—"}`));
-    if (S.field) kids.push(...split(S.field.g), gapChart(S.field.g, null, "Field here", null), ...holeRows(holeGaps(S.field, sim, 5, 20), "The field’s"));
+    if (S.field) { const D = distOf(S.field.holes); kids.push(...split(S.field.g), D ? chart(R, D.e, D.a, "Optimal (the target for each pin played)", "Field as played") : gapChart(S.field.g, null, "Field here", null)); }
+    if (S.field) kids.push(...holeRows(holeGaps(S.field, sim, 5, 20), "The field’s"));
     if (me) kids.push(note(`${me.label} has fewer than 20 planned shots here, so no score.`));
   }
   kids.push(el("p", { class: "ci7-sub" }, "Best strategy scores here"), ...list,
     how(`Every planned shot is scored on its own against the pin that round. Par 4: shot 2, against the distance from the middle of Cal’s Aim circle to that pin. Par 5: shot 2 the same way; then, from where shot 2 was really played (its lie and distance), if the field mostly laid up from there, shot 3 against where the field laid up to. Par 3s left out (the tee is fixed). On target: within ${ON_YDS} yds. The score is the share on target. Players with 20+ planned shots here.`));
   return card("ci7-strat", "Approach strategy", "Strategy score", kids);
+}
+/** (update 1223) planned shots by distance in (yds): the targets (optimal) and where they were really played from, each a share of its shots 30+ yds */
+function distOf(holes) {
+  const E = [30, 50, 100, 120, 140, 160, 180, 200, 220], bin = (v) => { if (v == null || v < 30) return -1; let i = 0; while (i < E.length - 1 && v >= E[i + 1]) i++; return i; };
+  const e = Array(E.length).fill(0), a = Array(E.length).fill(0); let ne = 0, na = 0;
+  for (const o of Object.values(holes || {})) for (const x of o.g || []) { const i = bin(x.t), j = bin(x.a); if (i >= 0) { e[i]++; ne++; } if (j >= 0) { a[j]++; na++; } }
+  return ne >= 10 && na >= 10 ? { e: e.map((v) => v / ne), a: a.map((v) => v / na) } : null;
 }
 /** (update 1209) the holes whose planned shots missed most: each shot a dot, yds off its pin's target (a tap opens the hole above) */
 function holeRows(list, who) {
