@@ -53,12 +53,13 @@ export function parCard(I) {
         el("span", {}, `Par ${r.pp}s · ${r.n}`), el("b", { class: `num ${r.toPar > 0.005 ? "neg" : r.toPar < -0.005 ? "pos" : ""}` }, p2(r.toPar)),
         mixBar(r.e, r.b, r.g, r.d2), el("small", {}, `${pct(r.b)} birdie+ · ${pct(r.g)} bogey+`), el("em", { class: "ci7-ptc" }, open === r.pp ? "Hide holes ▴" : "Holes ▾")]);
         b.addEventListener("click", () => { st.par = open === r.pp ? null : r.pp; draw(); }); return b; })),
-      xs.length ? el("div", { class: "ci7-parh" }, xs.map((o) => { const b = el("button", { type: "button", class: "ci7-row", style: `--c:${GC[o.f >= 0.1 ? "att" : o.f <= -0.1 ? "hold" : "mid"]}` }, [
-        el("span", { class: "ci7-hn" }, [`No. ${o.h}`, el("small", {}, `P${o.par}`)]),
-        el("span", { class: "ci7-mid" }, [mixBar(o.e, o.b, o.g, o.d2), el("span", { class: "ci7-call" }, `${pct(o.b)} birdie+ · ${pct(o.g)} bogey+`)]),
-        el("strong", { class: `ci7-ix num ${o.avg > 0.005 ? "neg" : o.avg < -0.005 ? "pos" : ""}` }, p2(o.avg)), el("span", { class: "ci7-car", "aria-hidden": "true" }, "›")]);
-        b.addEventListener("click", () => openHoleCard(o.h)); return b; })) : null,
-      note(`The field’s strokes to par a round across each type of hole · the course: ${p2(P.total)} a round${open ? " · holes: to par a play" : " · tap one for its holes"}`)]);
+      /* (update 1217) the holes behind the card's number: each hole's field scoring average and its strokes to par, which add up to the card */
+      xs.length ? el("div", { class: "ci7-parl" }, [el("div", { class: "ci7-parl-h" }, [el("span", {}, "Hole"), el("span", {}, "Field avg"), el("span", {}, "To par")]),
+        ...[...xs].sort((a0, b0) => a0.h - b0.h).map((o) => { const b0 = el("button", { type: "button", class: "ci7-parl-r", title: `Open No. ${o.h} in Hole by hole` }, [
+          el("span", {}, `No. ${o.h}`), el("span", { class: "num" }, (o.par + o.avg).toFixed(2)), el("b", { class: `num ${o.avg > 0.005 ? "neg" : o.avg < -0.005 ? "pos" : ""}` }, p2(o.avg))]);
+          b0.addEventListener("click", () => openHoleCard(o.h)); return b0; }),
+        (() => { const r = P.rows.find((x) => x.pp === open); return el("div", { class: "ci7-parl-t" }, [el("span", {}, `Par ${open}s`), el("span", { class: "num" }, (open + r.perHole).toFixed(2)), el("b", { class: `num ${r.toPar > 0.005 ? "neg" : r.toPar < -0.005 ? "pos" : ""}` }, p2(r.toPar))]); })()]) : null,
+      note(`The field’s strokes to par a round across each type of hole (each hole’s to par, added up) · the course: ${p2(P.total)} a round${open ? "" : " · tap one for its holes"}`)]);
   };
   draw(); return box;
 }
