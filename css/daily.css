@@ -4977,3 +4977,9 @@ html[data-theme] .ra .entry-nav .bar-spacer { flex: 0 1 auto; max-width: none; m
 
 /* (update 1234) the Season Form chart's pop-up: every round with the rolling average after it; Every tournament under it */
 html[data-theme] .pm-rollpop-all { display: block; margin: 10px auto 4px; min-height: 36px; }
+
+/* (update 1235) the Season Form chart with too few rounds (events): a note in the chart's place */
+html[data-theme] .pm-roll.pm-roll-none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 160px; padding: 16px; border: 1px dashed var(--bx-rule2); border-radius: 10px; text-align: center; color: var(--pm-soft); font-size: 13px; }
+html[data-theme] .pm-roll.pm-roll-none p { margin: 0; max-width: 34rem; }
+html[data-theme] .pm-roll-none-b { margin-top: 6px; min-height: 34px; }
+html[data-theme] .pm-hero-chips .hero-chip:disabled { opacity: 1; cursor: default; }

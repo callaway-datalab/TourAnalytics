@@ -638,6 +638,20 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
   return el("div", { class: "pm-rollwrap" }, [el("div", { class: "pm-roll-head" }, [el("p", { class: "pm-kick pm-kick-m pm-roll-k" }, `Season Form \u2022 ${what} Rolling ${n}-${one[0].toUpperCase() + one.slice(1)} Avg`), ib]), key, box]);
 }
 
+/* (update 1235) too few rounds (events) for the rolling average: the chart's header and a line saying so, not a blank chart */
+function rollEmpty(S, mine, onTap, what) {
+  const ev = S.eventMode, one = ev ? "event" : "round", N = formN(ev), need = 4;
+  const have = formUnits(S, [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)))).length;
+  const more = onTap ? el("button", { type: "button", class: "pm-pill ghost pm-roll-none-b" }, ev ? "Every event" : "Every tournament") : null;
+  more?.addEventListener("click", onTap);
+  return el("div", { class: "pm-rollwrap" }, [
+    el("div", { class: "pm-roll-head" }, el("p", { class: "pm-kick pm-kick-m pm-roll-k" }, `Season Form • ${what} Rolling ${N}-${one[0].toUpperCase() + one.slice(1)} Avg`)),
+    el("div", { class: "pm-roll pm-roll-none" }, [
+      el("p", {}, have < need ? `Not enough ${one}s yet for the chart: it needs at least ${need} ${one}s, and this selection has ${have}.` : `No rolling average for this selection.`),
+      ev && have < need ? el("p", { class: "muted small" }, "The DP World Tour gives one number per event, so the chart averages events, not rounds.") : null,
+      more])]);
+}
+
 /* (update 1234) the chart's pop-up: every round (event), newest first, with what it was worth and the rolling average after it */
 function rollPopup(S, fu, n, what, allT) {
   const ev = S.eventMode, one = ev ? "event" : "round", One = ev ? "Event" : "Rd";
@@ -741,8 +755,14 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
     el("div", { class: "pm-hero-top" }, [el("div", {}, [el("p", { class: "pm-kick pm-kick-m" }, kick), el("div", { class: `pm-hero-v num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))])]),
     track, fp,
     /* the old card's own pills, moved in: rounds, events, wins and top 10s, each still opening its pop-up */
-    (() => { const keep = chips.filter((b) => b !== rankChip && b !== formChip); return keep.length ? el("div", { class: "pm-hero-chips" }, keep) : null; })(),
-    rollChart(S, mine, slicedField, chart ? () => chart.click() : null, st.cats.length ? `SG: ${st.cats.map((k) => catLabel(S, k)).join(" + ")}` : "SG: Total") || chart, el("div", { class: "pm-hero-foot" }, [ins, foot]),
+    (() => { const keep = chips.filter((b) => b !== rankChip && b !== formChip).map((b) => {
+      /* (update 1235) DP World Tour: the rounds count was a plain label, out of line with the pills; now a pill like them, opening the events */
+      if (b.tagName !== "SPAN") return b;
+      const evB = chips.find((x) => x.tagName === "BUTTON" && /\bEvents?$/.test(x.textContent.trim()));
+      const nb = el("button", { type: "button", class: b.className, title: evB ? "Show every event" : null, disabled: !evB }, b.textContent);
+      if (evB) nb.addEventListener("click", () => evB.click()); return nb; });
+      return keep.length ? el("div", { class: "pm-hero-chips" }, keep) : null; })(),
+    rollChart(S, mine, slicedField, chart ? () => chart.click() : null, st.cats.length ? `SG: ${st.cats.map((k) => catLabel(S, k)).join(" + ")}` : "SG: Total") || rollEmpty(S, mine, chart ? () => chart.click() : null, st.cats.length ? `SG: ${st.cats.map((k) => catLabel(S, k)).join(" + ")}` : "SG: Total"), el("div", { class: "pm-hero-foot" }, [ins, foot]),
   ]);
   return el("div", { class: "pm-hero-wrap" }, [pageHead, card, el("div", { class: "pm-hidden", hidden: true }, heroEl)]);
 }
