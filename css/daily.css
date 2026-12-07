@@ -5212,3 +5212,9 @@ html[data-theme="light"] .td.bc .bc-stat.gold.sgneg { background: rgb(200, 30, 3
 /* (update 1244) the spotlight name: the first name's first letter lined up with the surname's (inside its gold band) */
 html[data-theme] .td.bc .bc-hero .bc-name { padding-left: 0.36em; }
 html[data-theme] .td.bc .bc-hero .bc-name i { margin-left: -0.36em; }
+/* (update 1246) Comparisons pop-up: each player in a group (or product picked) as a chip with × */
+.ip-popwrap .cx-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 2px; }
+.ip-popwrap .cx-picked .cx-muted { margin-right: 2px; }
+.ip-popwrap .cx-pchip { display: inline-flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 2px 0 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, #e3b866 45%, transparent); background: color-mix(in srgb, #e3b866 12%, transparent); font-size: 14px; font-weight: 600; }
+.ip-popwrap .cx-px { border: 0; background: none; color: inherit; opacity: .65; font: inherit; font-size: 18px; line-height: 1; min-width: 32px; min-height: 32px; padding: 0; cursor: pointer; }
+.ip-popwrap .cx-px:hover { opacity: 1; }

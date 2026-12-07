@@ -275,6 +275,8 @@ export async function render(main) {
   async function pop(title, body, kick = "") { const { popup } = await import("./insightPages.js"); return popup(title, body, kick); }
   /* (update 1144) one player (tap the name), or several grouped together (tick + beside each, then "Group these"): their rounds pooled.
      (update 1180) or the top 1/5/10 (the average of their averages), everyone else, or products (every player's shots) */
+  /* (update 1246) a picked player or product in the pop-up's footer, with × to take it out */
+  const pickChip = (label, off) => el("span", { class: "cx-pchip" }, [label, el("button", { type: "button", class: "cx-px", "aria-label": `Take ${label} out`, onclick: off }, "×")]);
   async function pickWho(s, tag) {
     const o = other(s), oTag = tag === "A" ? "B" : "A";
     let mode = s.who?.kind || "people", close = () => {};
@@ -290,7 +292,7 @@ export async function render(main) {
       const list = el("div", { class: "cx-list" }), foot = el("div", { class: "cx-pfoot" });
       const picked = new Map(!s.who?.kind && membersOf(s.who).length > 1 ? membersOf(s.who).map((m) => [m.key, m]) : []);
       const drawFoot = () => mount(foot, picked.size
-        ? [el("p", { class: "cx-muted" }, `Group: ${[...picked.values()].map((m) => lastName(m.label)).join(", ")}`),
+        ? [el("div", { class: "cx-picked" }, [el("span", { class: "cx-muted" }, "Group:"), ...[...picked.values()].map((m) => pickChip(lastName(m.label), () => { picked.delete(m.key); fill(); drawFoot(); }))]) /* (update 1246: × on each, to take one out) */,
           el("button", { type: "button", class: "cx-go", onclick: () => setWho(groupWho([...picked.values()])) }, picked.size === 1 ? `Use ${lastName([...picked.values()][0].label)}` : `Group these ${picked.size} players`)]
         : el("p", { class: "cx-muted" }, "Tap a name to pick one player, or tap + beside several to group them (their rounds pooled together)."));
       const fill = () => {
@@ -327,7 +329,7 @@ export async function render(main) {
       let at = null; /* null: the types; { type }: its brands; { type, brand }: its models */
       const use = () => { const sp = [...picked.values()]; if (!sp.length) return; const lab = sp.length <= 2 ? sp.map(specLabel).join(" + ") : `${specLabel(sp[0])} + ${sp.length - 1} more`;
         setWho({ kind: "prod", specs: sp, key: `prod:${sp.map(specKey).sort().join(",")}`, label: lab }); };
-      const drawFoot = () => mount(foot, picked.size ? [el("p", { class: "cx-muted" }, `Picked: ${[...picked.values()].map(specLabel).join(", ")}`), el("button", { type: "button", class: "cx-go", onclick: use }, `Use ${picked.size === 1 ? "this" : `these ${picked.size}`}`)]
+      const drawFoot = () => mount(foot, picked.size ? [el("div", { class: "cx-picked" }, [el("span", { class: "cx-muted" }, "Picked:"), ...[...picked.entries()].map(([k, sp]) => pickChip(specLabel(sp), () => { picked.delete(k); fill(); drawFoot(); }))]) /* (update 1246) */, el("button", { type: "button", class: "cx-go", onclick: use }, `Use ${picked.size === 1 ? "this" : `these ${picked.size}`}`)]
         : el("p", { class: "cx-muted" }, "Tap a type, then a brand, then models. Tap + to pick a whole type, a whole brand or a model; pick as many as you like (their shots pooled)."));
       const tick = (sp) => { const k = specKey(sp), on = picked.has(k); return el("button", { type: "button", class: `cx-tick${on ? " on" : ""}`, "aria-pressed": String(on), "aria-label": `${on ? "Take out" : "Pick"} ${specLabel(sp)}`, onclick: () => { if (on) picked.delete(k); else picked.set(k, sp); fill(); drawFoot(); } }, on ? "✓" : "+"); };
       const nTxt = (n) => `${n0(n)} shots`;
