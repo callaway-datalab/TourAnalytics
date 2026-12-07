@@ -4707,3 +4707,11 @@ html[data-theme] .cf-top2 > .cf-bw { display: flex; flex-direction: column; gap:
 html[data-theme] .cf-top2 > .cf-bw > .ip-card { margin: 0; flex: 1 1 auto; }
 html[data-theme] .cf-top2 > .cf-chart { margin: 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 @media (max-width: 760px) { html[data-theme] .cf-top2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* (update 1216) Course Insights' player card: Course History and Course Edge tiles, and the ⓘ beside the note */
+html[data-theme] .ci7-noteline { display: flex; align-items: flex-start; gap: 6px; }
+html[data-theme] .ci7-noteline > .ci7-note { flex: 1 1 auto; margin-right: 0; }
+html[data-theme] .ci7-noteline > .info-tip { flex: 0 0 auto; margin-top: 6px; }
+html[data-theme] .ci7-noteline > .info-tip[open] { flex-basis: 100%; }
+html[data-theme] .ci7-noteline:has(> .info-tip[open]) { flex-wrap: wrap; }
+@media (max-width: 560px) { html[data-theme] .ci7-tiles { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); } }

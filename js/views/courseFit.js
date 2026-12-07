@@ -20,7 +20,10 @@ export function render() { location.hash = "#/course-prep?tab=edge"; } /* (updat
 const tot = (r) => (r.shots || []).reduce((t, s) => t + (s.sg || 0), 0);
 const { evName, eventRoom } = PI; // (update 820: shared with Recommended Practice)
 
-export async function fitTab(box, key, name) {
+/* (update 1216) the Course Edges rows for one player, without drawing (Course Insights' player card uses the same History and Edge vs field) */
+const EDGE_CACHE = new Map();
+export function edgeRowsFor(key, name) { if (!EDGE_CACHE.has(key)) EDGE_CACHE.set(key, fitTab(el("div"), key, name, { dataOnly: true }).catch((e) => { console.warn("edge rows", e); EDGE_CACHE.delete(key); return null; })); return EDGE_CACHE.get(key); }
+export async function fitTab(box, key, name, { dataOnly = false } = {}) {
   mount(box, el("div", { class: "ip ip-embed" }, el("p", { class: "muted ip-wait" }, `Ranking every course for ${name}…`)));
   const wrap = box.firstChild, st = window.__authState || {}, last = lastName(name), self = PI.isSelfKey(key); // (update 834: your own: "you", "your")
   const poss = self ? "your" : `${last}\u2019${/s$/i.test(last) ? "" : "s"}`, Poss = self ? "Your" : poss; // (update 838: "Burns’", not "Burns’s")
@@ -77,6 +80,7 @@ export async function fitTab(box, key, name) {
   for (const r of rows) { const F0 = fieldOf(r), es = F0.keys.map((k0) => { const o = others.get(k0), eff1 = PI.CATS.reduce((t, c) => t + o.cat[c] * (r.room[c] - 1), 0), h = histOf(o.by.get(r.key) || [], o.U); return h ? (KH * eff1 + h.n * h.resid) / (KH + h.n) : eff1; });
     r.fe = es.length >= 10 ? { avg: es.reduce((t, v) => t + v, 0) / es.length, n: es.length, src: F0.src } : null; r.vs = r.adj - (r.fe ? r.fe.avg : 0); }
   rows.sort((a, b) => b.vs - a.vs);
+  if (dataOnly) return rows;
   // (update 1133) the schedule (this year and next, from the live feed): each tournament matched to its course's row
   const today = new Date().toISOString().slice(0, 10), SCH = code ? await PI.loadSchedule() : null;
   /* (update 1139) by the course the schedule names for that year (tournaments move: The Genesis at Riviera, The Sentry at

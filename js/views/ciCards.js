@@ -7,7 +7,8 @@
  *   stratCard    the strategy score: how close approach distances here are to the optimal for the pins played
  * The player at this course (their history and edge) follows, as before.
  */
-import { el, mount } from "../ui.js";
+import { el, mount, infoTip } from "../ui.js";
+import { courseKey } from "../sg.js"; /* (update 1216) */
 import { parScoring, holeCalls, strategyScores, missSplit, gapBins, GAP_BINS, ON_YDS, holeGaps, fieldHoles } from "../courseCalls.js";
 import { FROM_ROWS, fromB } from "../courseShots.js";
 import { pctColor, pctOfRank } from "../defs.js";
@@ -168,13 +169,24 @@ export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v),
 export function playerCard(course, me, sm, more) {
   if (!sm) return null;
   const last = lastOf(me.label), evs = sm.events.slice(0, 3), tiles = evs.map((e) => el("div", { class: "ci7-tile", style: `--c:${e.pos ? pctColor(pctOfRank(e.pos, e.of || e.pos)) : "var(--bx-rule2)"}` }, [el("span", {}, e.year), el("b", { class: "num" }, e.fin)]));
-  if (sm.edge != null) tiles.push(el("div", { class: "ci7-tile", style: `--c:${sm.edge >= 0 ? "var(--pm-gain)" : "var(--pm-loss)"}` }, [el("span", {}, "Edge here"), el("b", { class: `num ${sm.edge >= 0.005 ? "pos" : sm.edge <= -0.005 ? "neg" : ""}` }, p2(sm.edge))]));
+  /* (update 1216) Course History and Course Edge: the same numbers as Course Prep › Course Edges (filled in when they've loaded) */
+  const vTile = (lbl) => { const b = el("b", { class: "num" }, "…"), t = el("div", { class: "ci7-tile", style: "--c:var(--bx-rule2)" }, [el("span", {}, lbl), b]);
+    t.set = (v, sub = "") => { if (v == null) { b.textContent = "—"; return; } b.textContent = p2(v); b.className = `num ${v >= 0.005 ? "pos" : v <= -0.005 ? "neg" : ""}`; t.style.setProperty("--c", v >= 0 ? "var(--pm-gain)" : "var(--pm-loss)"); if (sub) t.append(el("small", { class: "ci7-tsub" }, sub)); }; return t; };
+  const tHist = vTile("Course History"), tEdge = vTile("Course Edge"); tiles.push(tHist, tEdge);
+  import("./courseFit.js").then((M) => M.edgeRowsFor(me.key, me.label || me.key)).then((rows) => {
+    const k = courseKey(course.name), named = (rows || []).filter((r) => !r.noCourse);
+    const r = named.find((x) => x.key === k) || named.filter((x) => x.key.length >= 5 && k.length >= 5 && (x.key.includes(k) || k.includes(x.key))).sort((x, y) => Math.abs(x.key.length - k.length) - Math.abs(y.key.length - k.length))[0] || null;
+    tHist.set(r?.hist ? r.hist.resid : null, r?.hist ? `${r.hist.n} rds` : ""); tEdge.set(r ? r.vs : null); }).catch(() => { tHist.set(null); tEdge.set(null); });
   const dbl = dblRows(sm.cats.map((c) => ({ k: c.k, me: c.me, top: c.top })), { who: last, minimal: true }); /* (update 1212: no dividers, one scale: low, 0, high) */ /* (update 1204: as Getting better or worse) */
   const box = el("div", { class: "ci7-more", hidden: "" }), btn = more ? el("button", { type: "button", class: "ci7-btn" }, `Show ${last}’s rounds here`) : null;
   btn?.addEventListener("click", () => { const on = box.hidden; box.hidden = !on; btn.textContent = on ? "Hide the rounds" : `Show ${last}’s rounds here`; if (on && !box.firstChild) mount(box, more()); });
   return card("ci7-me", `${last} at ${course.name}`, sm.best ? `Best finish ${sm.best.fin} (${sm.best.year})` : `${sm.here} ${sm.here === 1 ? "round" : "rounds"} here`, [
     tiles.length ? el("div", { class: "ci7-tiles", style: `--n:${tiles.length}` }, tiles) : null,
-    note(`Finish by year · Edge here: strokes gained a round here against ${last}’s other courses`),
+    el("div", { class: "ci7-noteline" }, [note("Finish by year · strokes gained a round"), infoTip([
+      "Finish: where they finished at this course each year (the latest three).",
+      `Course History: how ${last} has played here, in strokes gained a round, against ${last}’s own usual in those same seasons (the rest of that season’s rounds). Only years with 8 or more other rounds that season count.`,
+      `Course Edge: how much better (+) or worse (−) than the expected field ${last} should do here, in strokes a round. It starts from ${last}’s game (each part of it, times how much more or less that part counts here), moves toward the Course History the more rounds there are here (half way at 8 rounds), then takes away the same number worked out for the expected field.`,
+      "Both are the same numbers as on Course Prep › Course Edges (History and Edge vs field)."], "What these numbers mean")]),
     dbl ? el("p", { class: "ci7-sub" }, "Strokes gained a round vs the Top 10 here") : null, dbl, btn, box]);
 }
 
