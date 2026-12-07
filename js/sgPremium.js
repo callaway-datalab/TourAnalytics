@@ -830,14 +830,21 @@ export function bestWorstBlock(S, mine) {
   const cmp = S.catsAvail.map(([k]) => { const a = avg(top.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0, b = avg(bot.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0; return { k, a, b, d: a - b }; }).sort((x, y) => y.d - x.d);
   const lead = (() => { const c = cmp[0];
     return c ? el("p", { class: "pm-sc-line" }, [el("b", {}, `${NAME[c.k]} drives the good weeks`), `: ${sgTxt(c.d)} per round better in the best ${k3} than the worst ${k3}.`]) : null; })();
+  /* (update 1209) why: each part of the game, the worst weeks (hollow) to the best (filled), biggest difference first */
+  const why = cmp.length ? (() => { const vs = cmp.flatMap((c) => [c.a, c.b]), lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), pd = (hi - lo) * 0.06 || 0.05, L0 = lo - pd, sp = hi + pd - L0 || 1, pos = (v) => `${(((v - L0) / sp) * 100).toFixed(1)}%`;
+    return el("div", { class: "pm-bw-why" }, [el("div", { class: "pm-key" }, [el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot" }), ` Best ${k3}`]), el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot hollow" }), ` Worst ${k3}`]), el("span", { class: "pm-kv muted" }, "Strokes gained per round")]),
+      el("div", { class: "pm-dbl-list" }, cmp.map((c, i) => { const t = Math.abs(c.d) < 0.05 ? "flat" : c.d > 0 ? "gain" : "loss", l = Math.min(c.a, c.b), r = Math.max(c.a, c.b);
+        return el("div", { class: `pm-dbl${i === 0 ? " lead" : ""}`, "aria-label": `${NAME[c.k]}: best ${k3} ${sgTxt(c.a)}, worst ${k3} ${sgTxt(c.b)}, difference ${sgTxt(c.d)}` }, [
+          el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[c.k]), el("span", { class: `num pm-chg ${t}` }, t === "flat" ? `● ${sgTxt(c.d)}` : `${t === "gain" ? "▲" : "▼"} ${sgTxt(c.d)}`)]),
+          el("div", { class: "pm-track", "aria-hidden": "true" }, [lo < 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null, el("span", { class: `pm-span ${t}`, style: `left:${pos(l)};width:calc(${pos(r)} - ${pos(l)})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(c.b)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(c.a)}` }),
+            t !== "flat" && Math.abs(parseFloat(pos(c.a)) - parseFloat(pos(c.b))) >= 4 ? el("span", { class: `pm-arw ${c.a > c.b ? "r" : "l"} ${t}`, style: `left:${pos(c.a)}` }) : null]),
+          el("div", { class: "pm-cat-sub num" }, `Worst ${k3} ${sgTxt(c.b)} → best ${k3} ${sgTxt(c.a)}`)]); }))]); })() : null;
   /* (update 1179) how that line is worked out: each part of the game in the best weeks against the worst */
   const how = cmp.length ? el("details", { class: "pm-how" }, [el("summary", {}, "How this was worked out"),
     el("p", {}, `For each part of the game: the average of its strokes gained per round in each of the best ${k3} tournaments (by SG a round, below), against the same for the worst ${k3}. The part with the biggest difference drives the good weeks.`),
-    el("div", { class: "pm-bw-how" }, [el("div", { class: "pm-bw-hr hd" }, [el("span", {}, "Per round"), el("span", {}, `Best ${k3}`), el("span", {}, `Worst ${k3}`), el("span", {}, "Difference")]),
-      ...cmp.map((c, i) => el("div", { class: `pm-bw-hr${i === 0 ? " lead" : ""}` }, [el("span", {}, NAME[c.k]), el("span", { class: `num ${c.a >= 0 ? "gain" : "loss"}` }, sgTxt(c.a)), el("span", { class: `num ${c.b >= 0 ? "gain" : "loss"}` }, sgTxt(c.b)), el("b", { class: "num" }, sgTxt(c.d))]))]),
     el("p", {}, `Each tournament counts the same (an average of its rounds), so a 4-round week doesn't outweigh a missed cut. Weeks with one round on record aren't in the best or worst.`)]) : null;
   const btn = el("button", { type: "button", class: "pm-link pm-ks-all" }, all ? `Show only the best and worst ${k3}` : `Show all ${rows.length} tournaments`); btn.addEventListener("click", () => { S.st.bwAll = !all; S.draw(); });
-  return el("section", { class: "pm-block pm-bw" }, [head("BEST & WORST TOURNAMENTS", null), lead,
+  return el("section", { class: "pm-block pm-bw" }, [head("BEST & WORST TOURNAMENTS", null), lead, why,
     el("div", { class: "pm-bw-scroll" }, el("table", { class: "pm-bw-t" }, [el("thead", {}, el("tr", {}, [["SG a round", "num"], ["Tournament", ""], ["Course", "pm-bw-c"], ["Years", "pm-bw-c num"], ["Rounds", "num"], ["Finish", "num"]].map(([t, c]) => el("th", { class: c }, t)))), el("tbody", {}, body)])),
     btn, how, el("p", { class: "pm-foot" }, "Tap a tournament for its scores, how it played out and the leaderboard. Weeks with one round on record are listed but not counted in the best or worst.")]);
 }

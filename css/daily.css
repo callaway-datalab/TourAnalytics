@@ -4628,3 +4628,6 @@ html[data-theme] .pm-track .pm-arw { position: absolute; top: 3px; width: 8px; h
 html[data-theme] .pm-track .pm-arw.r { margin-left: -16px; transform: rotate(45deg); }
 html[data-theme] .pm-track .pm-arw.l { margin-left: 8px; transform: rotate(-135deg); }
 html[data-theme] .pm-track .pm-arw.gain { color: var(--pm-gain); } html[data-theme] .pm-track .pm-arw.loss { color: var(--pm-loss); }
+/* (update 1209) Best & worst tournaments: why, each part of the game */
+html[data-theme] .pm-bw-why { margin: 6px 0 14px; }
+html[data-theme] .pm-bw-why .pm-dbl.lead .pm-cat-name { color: var(--bx-gold); }
