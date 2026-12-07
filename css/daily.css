@@ -4736,3 +4736,74 @@ html[data-theme] .ci7.ci7-inpop { margin: 0; padding: 0; border: 0; background: 
 html[data-theme] .ci7.ci7-inpop::before { display: none; }
 html[data-theme] .ci7-inpop .ci7-det { margin: 8px 0 0; }
 html[data-theme] .ci7-inpop .ci7-gh { margin-top: 0; }
+
+/* (update 1219) Enter New Round: Round details (narrow, left) and the Scorecard (right) side by side on a computer; stacked on phones */
+html[data-theme] .entry-form.rd-new.rd-v2 { max-width: none; display: grid; grid-template-columns: minmax(17rem, 21rem) minmax(0, 1fr); gap: 14px; align-items: start; }
+html[data-theme] .rd-v2 > :not(.rd-details):not(.rd-card) { grid-column: 1 / -1; }
+html[data-theme] .rd-v2 > .entry-section { margin: 0 !important; }
+html[data-theme] .rd-v2 .rd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 0.6rem; }
+html[data-theme] .rd-v2 :is(.rd-course, .rd-type, .rd-tour, .rd-tname, .rd-grid > :not(label):not(.field)) { grid-column: 1 / -1; }
+html[data-theme] .rd-v2 .rd-date, html[data-theme] .rd-v2 .rd-loc { grid-column: span 1; }
+html[data-theme] .rd-v2 .rd-date input { padding-inline: 0.55rem; font-size: 15px; }
+html[data-theme] .rd-v2 .rd-type .seg-btn { min-height: 2.3rem; }
+html[data-theme] .rd-v2 .sc { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); }
+html[data-theme] .rd-v2 .rd-card .sc-tools { grid-template-columns: minmax(0, 18rem); }
+@media (max-width: 900px) { html[data-theme] .entry-form.rd-new.rd-v2 { grid-template-columns: minmax(0, 1fr); } }
+html[data-theme] .rd-v2 .sc-head2 { display: grid; grid-template-columns: auto minmax(0, 16rem) auto; justify-content: space-between; align-items: end; gap: 12px; }
+html[data-theme] .rd-v2 .sc-head2 > h2 { align-self: center; }
+html[data-theme] .rd-v2 .sc-head2 .sc-tees { display: flex; align-items: center; gap: 8px; }
+html[data-theme] .rd-v2 .sc-head2 .sc-tees > .rd-label { margin: 0; }
+html[data-theme] .rd-v2 .sc-head2 .tees-box { flex: 1 1 auto; min-width: 0; }
+html[data-theme] .rd-v2 .sc-head2 .tees-box input, html[data-theme] .rd-v2 .sc-head2 .tees-box select { min-height: 2.3rem !important; }
+@media (min-width: 1100px) { html[data-theme] .rd-v2 .sc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } html[data-theme] .rd-v2 .sc > .sc-nine { grid-column: auto; }
+  html[data-theme] .rd-v2 .sc-table th[scope=row] { width: 2.9rem; padding: 0 0.4rem; }
+  html[data-theme] .rd-v2 .sc-table .sc-sum { width: 2.7rem; } html[data-theme] .rd-v2 .sc-c-label { width: 2.9rem; } html[data-theme] .rd-v2 .sc-c-sum { width: 2.7rem; }
+  html[data-theme] .rd-v2 .sc-in, html[data-theme] .rd-v2 .sc-par { font-size: 14px !important; } }
+@media (max-width: 560px) { html[data-theme] .rd-v2 .sc-head2 { grid-template-columns: auto auto; } html[data-theme] .rd-v2 .sc-head2 .sc-tees { grid-column: 1 / -1; grid-row: 2; } }
+
+/* (update 1219) a hole's shot entry: compact, in the site's card look. The hole's title on one line; each shot a card with a gold
+   top edge: the shot, club and SG on one line, then From and To side by side (stacked on phones), each distance on its label's line */
+html[data-theme] .hole-box { max-width: 52rem; }
+html[data-theme] .round-head { margin-bottom: 0.4rem; }
+html[data-theme] .round-head h1 { font-size: clamp(1.25rem, 4.2vw, 1.8rem); }
+html[data-theme] .round-head p { margin: 0.05rem 0; }
+html[data-theme] .hole-box .hole-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; text-align: left; margin: 0 0 8px; padding: 10px 14px; border-radius: 12px; }
+html[data-theme] .hole-box .hole-title h2 { font-size: 1.35rem; line-height: 1.1; }
+html[data-theme] .hole-box .hole-title p { font-size: 13px; margin: 0; }
+html[data-theme] .hole-box .hole-title .hole-result { margin-left: auto; padding: 2px 10px; border-radius: 999px; }
+html[data-theme] .hole-box .voice-btn { min-height: 2rem !important; padding: 0.2rem 0.8rem !important; font-size: 12px !important; }
+html[data-theme] .hole-box .reset-hole { min-height: 2rem; font-size: 13px; }
+html[data-theme] .hole-box .shot-band { min-height: 2.5rem; margin: 0 0 6px; padding: 0.3rem 0.7rem; border-radius: 10px; font-size: 14px; }
+html[data-theme] .shot-card.sc2 { margin: 0 0 8px; padding: 10px 12px 10px !important; border: 0 !important; border-top: 3px solid var(--bx-band) !important; border-radius: 12px !important; background: var(--bx-card) !important; box-shadow: none !important; }
+html[data-theme="light"] .shot-card.sc2 { background: #ffffff !important; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08) !important; }
+html[data-theme] .sc2-head { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+html[data-theme] .sc2-head h3 { margin: 0; flex: none; font: 800 11px var(--font-body) !important; letter-spacing: 0.1em; text-transform: uppercase; color: var(--bx-gold, var(--bx-band)); }
+html[data-theme] .sc2-head .shot-sg { margin-left: auto; flex: none; font: 800 13px var(--font-body); font-variant-numeric: tabular-nums; }
+html[data-theme] .sc2-club { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+html[data-theme] .sc2-club .club-note { margin: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .sc2-club .club-select { flex: 0 1 15rem; min-width: 0; min-height: 30px !important; height: 30px; margin: 0 !important; padding: 0 8px; font-size: 13px !important; border-radius: 8px; }
+html[data-theme] .sc2-l { flex: none; font: 800 10px var(--font-body); letter-spacing: 0.09em; text-transform: uppercase; color: var(--pm-mute); }
+html[data-theme] .sc2-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; margin-top: 6px; }
+html[data-theme] .sc2-grp { min-width: 0; }
+html[data-theme] .sc2-gh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin-bottom: 6px; }
+html[data-theme] .sc2-gh .dist { margin: 0; gap: 6px; flex: 0 1 8.5rem; }
+html[data-theme] .sc2-gh .dist input { min-height: 34px !important; height: 34px; max-width: none; padding: 0 8px !important; font: 800 16px var(--font-body) !important; border-radius: 8px; }
+html[data-theme] .sc2-gh .dist .unit { min-width: 1.6rem; font-size: 12px; }
+html[data-theme] .sc2-gh .holed-note { margin: 0; font-size: 13px; font-weight: 700; color: var(--pm-gain); }
+html[data-theme] .sc2 .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+html[data-theme] .sc2 .chip { min-height: 32px !important; padding: 0 4px !important; border-radius: 8px !important; font: 600 13px var(--font-body) !important; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .sc2 .chip.on { background: var(--bx-band) !important; color: #0b0b0c !important; border-color: transparent !important; }
+html[data-theme] .sc2 .chip.holed.on { background: var(--pm-gain) !important; color: #0b0b0c !important; }
+html[data-theme] .sc2 .chip.pen.on { background: var(--pm-loss) !important; color: #0b0b0c !important; }
+html[data-theme] .sc2 .done-shot { display: block; margin: 8px 0 0 auto; min-height: 32px; padding: 0 16px; font-size: 12px; border-radius: 8px; }
+html[data-theme] .hole-box .shot-tools { margin-top: 4px; }
+html[data-theme] .hole-box .add-shot { min-height: 2.4rem; font-size: 12px; }
+@media (max-width: 640px) {
+  html[data-theme] .sc2-cols { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  html[data-theme] .sc2-gh { min-height: 34px; margin-bottom: 4px; }
+  html[data-theme] .sc2 .chip { min-height: 34px !important; }
+  html[data-theme] .hole-box .hole-title { padding: 8px 12px; }
+}
+html[data-theme] .round-head h1 { font-size: clamp(1.25rem, 4.2vw, 1.8rem) !important; margin: 0.1rem 0 !important; }
+html[data-theme] .hole-box .hole-title h2 { font-size: 1.35rem !important; }
+html[data-theme] .hole-box .hole-title { min-height: 0 !important; padding: 8px 14px !important; margin-bottom: 6px !important; }

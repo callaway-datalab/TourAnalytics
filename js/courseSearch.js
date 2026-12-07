@@ -67,7 +67,7 @@ export async function townAt(at) {
  *   history: [{ name, location, holes, date }] from your earlier rounds (newest first)
  *   onPick({ name, location, holes? })
  */
-export function courseCombobox(input, { history = [], tour = [], onPick }) { // (update 863) tour: the tour's courses (scorecards with Tour tees)
+export function courseCombobox(input, { history = [], tour = [], onPick, noNear = false }) { // (update 863) tour: the tour's courses (scorecards with Tour tees)
   const listId = "course-list-" + Math.random().toString(36).slice(2, 7);
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
@@ -168,7 +168,7 @@ export function courseCombobox(input, { history = [], tour = [], onPick }) { // 
   });
 
   // "Courses near me": bias the search to where the phone is.
-  const nearBtn = navigator.geolocation ? el("button", { type: "button", class: "link near-btn" }, "\uD83D\uDCCD Courses near me") : null;
+  const nearBtn = navigator.geolocation && !noNear /* (update 1219) */ ? el("button", { type: "button", class: "link near-btn" }, "\uD83D\uDCCD Courses near me") : null;
   nearBtn?.addEventListener("click", () => {
     nearBtn.textContent = "Finding you\u2026";
     navigator.geolocation.getCurrentPosition(

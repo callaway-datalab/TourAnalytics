@@ -443,7 +443,7 @@ async function renderNew(main, flash, viewing = null) {
         lastSavedKey = cardKey(); // (nothing new to save yet)
       }
   };
-  const courseBox = courseCombobox(course, {
+  const courseBox = courseCombobox(course, { noNear: true, /* (update 1219: no Courses near me) */
     history: courseHist, // (update 270: the same list, so a deleted card leaves the suggestions at once)
     tour: tourCourses,
     onPick: pickCourse,
@@ -722,13 +722,13 @@ async function renderNew(main, flash, viewing = null) {
         el("label", { class: "rd-loc" }, [el("span", { class: "rd-label" }, ["Location ", el("em", {}, "optional")]), locationIn]),
         el("div", { class: "field rd-type" }, [el("span", { class: "rd-label" }, "Tour"), typePills]),
         tourOther,
-        el("div", { class: "field rd-mode" }, [el("span", { class: "rd-label" }, "Entry"), modePills, modeNote]),
+        /* (update 1219: no Quick / Full shots: always full shots) */
         tournamentField,
       ]),
     ]),
     el("section", { class: "entry-section rd-card" }, [
-      el("div", { class: "sc-head" }, [el("h2", {}, "Scorecard"), el("div", { class: "sc-head-r" }, [el("span", { class: "rd-label" }, "Holes"), countPills])]),
-      el("div", { class: "sc-tools" }, [/* (update 281: no scorecard photo) */ el("label", { class: "tees-label sc-tees" }, [el("span", { class: "rd-label" }, "Tees"), teesBox])]),
+      /* (update 1219) one row: the title, the tees and the holes */
+      el("div", { class: "sc-head sc-head2" }, [el("h2", {}, "Scorecard"), el("label", { class: "tees-label sc-tees" }, [el("span", { class: "rd-label" }, "Tees"), teesBox]), el("div", { class: "sc-head-r" }, [el("span", { class: "rd-label" }, "Holes"), countPills])]),
       tapBtn,
       photoStatus,
       grid,
@@ -737,7 +737,7 @@ async function renderNew(main, flash, viewing = null) {
     calNewHint(), // (update 957)
     el("div", { class: "entry-bar" }, start),
   ]);
-  mount(main, [el("p", { class: "crumb" }, el("a", { href: "#/entry" }, "\u2190 Enter New Round")), form]);
+  mount(main, [el("p", { class: "crumb" }, el("a", { href: "#/entry" }, "\u2190 Enter New Round")), form]); form.classList.add("rd-v2"); /* (update 1219: details and scorecard side by side on desktop) */
   drawCount(); drawGrid();
 }
 const blankHoles = (n) => Array.from({ length: n }, (_, i) => ({ n: i + 1, par: 4, yards: null, hcp: null })); // (par 4 unless changed)
@@ -1291,7 +1291,7 @@ function renderRound(main, params, flash, previewClient) {
   function clubPicker(s, ro) {
     if (!bag.length) {
       return s.club ? el("p", { class: "club-note" }, s.club)
-        : el("p", { class: "muted small club-note" }, ["Fill out ", el("a", { href: "#/witb" }, "WITB"), " in the Account section to track club usage."]);
+        : el("p", { class: "muted small club-note" }, ["Add your clubs in ", el("a", { href: "#/witb" }, "WITB")]); /* (update 1219: shorter) */
     }
     // The shot keeps the club, its brand / model and its group, so stats can sort by any of them.
     const inBag = bagIndex(s);
@@ -1377,25 +1377,27 @@ function renderRound(main, params, flash, previewClient) {
       ]);
     };
     const after = strokes.slice(0, i).some((x) => x.endLie === "Holed");
-    const card = el("section", { class: "shot-card" + (after ? " after-holed" : ""), "data-i": String(i) }, [
-      el("div", { class: "shot-head" }, [
+    /* (update 1219) a compact card in the site's look: the shot, the club and SG on one line; From and To side by side (stacked on phones),
+       each with its distance on the label's line; Done at the bottom right */
+    const endDist = s.endLie === "Holed" ? el("p", { class: "holed-note" }, "\u26F3 In the hole") : distInput(s.endDist, unitFor(s.endLie === "Penalty" ? s.startLie : s.endLie), (v) => { s.endDist = v; changed(false); }, `Shot ${i + 1} distance left`, "end");
+    const card = el("section", { class: "shot-card sc2" + (after ? " after-holed" : ""), "data-i": String(i) }, [
+      el("div", { class: "shot-head sc2-head" }, [
         el("h3", {}, `Shot ${i + 1}`),
+        el("div", { class: "sc2-club" }, [el("span", { class: "sc2-l" }, "Club"), clubPicker(s, ro)]),
         el("span", { class: "shot-sg", style: sg === null ? "" : `color:${sgColor(sg)}`, title: "Strokes gained against the scoring-average baseline" }, sg === null ? "" : `${fmtSG(sg)} SG`),
       ]),
       after ? el("p", { class: "muted small" }, "This comes after the ball was holed \u2014 remove it if it's extra.") : null,
-      el("p", { class: "shot-label" }, "Club (optional)"),
-      clubPicker(s, ro),
-      el("p", { class: "shot-label" }, "From"),
-      chips(LIES, s.startLie, (l) => { s.startLie = l; s.manualStart = i > 0; changed(true, i); }, `Shot ${i + 1} starting lie`),
-      distInput(s.startDist, unitFor(s.startLie), (v) => { s.startDist = v; s.manualStart = i > 0; changed(false); }, `Shot ${i + 1} starting distance`, "start"),
-      el("p", { class: "shot-label" }, "To"),
-      chips(END_LIES, s.endLie, (l) => {
-        s.endLie = l;
-        if (l === "Holed") { s.endDist = 0; strokes = strokes.slice(0, i + 1); } // holed: any later shots are removed
-        else if (s.endDist === 0) s.endDist = "";
-        changed(true, i);
-      }, `Shot ${i + 1} result`),
-      s.endLie === "Holed" ? el("p", { class: "holed-note" }, "\u26F3 In the hole") : distInput(s.endDist, unitFor(s.endLie === "Penalty" ? s.startLie : s.endLie), (v) => { s.endDist = v; changed(false); }, `Shot ${i + 1} distance left`, "end"),
+      el("div", { class: "sc2-cols" }, [
+        el("div", { class: "sc2-grp" }, [el("div", { class: "sc2-gh" }, [el("span", { class: "sc2-l" }, "From"), distInput(s.startDist, unitFor(s.startLie), (v) => { s.startDist = v; s.manualStart = i > 0; changed(false); }, `Shot ${i + 1} starting distance`, "start")]),
+          chips(LIES, s.startLie, (l) => { s.startLie = l; s.manualStart = i > 0; changed(true, i); }, `Shot ${i + 1} starting lie`)]),
+        el("div", { class: "sc2-grp" }, [el("div", { class: "sc2-gh" }, [el("span", { class: "sc2-l" }, "To"), endDist]),
+          chips(END_LIES, s.endLie, (l) => {
+            s.endLie = l;
+            if (l === "Holed") { s.endDist = 0; strokes = strokes.slice(0, i + 1); } // holed: any later shots are removed
+            else if (s.endDist === 0) s.endDist = "";
+            changed(true, i);
+          }, `Shot ${i + 1} result`)]),
+      ]),
       // (update 295: no Long / Short or Offline here)
       // Done is always there; it switches on as soon as the shot has a start, a finish and the distance left.
       ro ? null : (() => {
