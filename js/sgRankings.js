@@ -142,7 +142,7 @@ export function rankingsPage(S, slicedField, opt = null) {
     const ax = el("div", { class: "rk-ax" }, [el("span", { class: "num" }, fv(worst)), el("span", {}, `players by ${titleOf(S, id).replace(/ per round$/, "")}${uw ? ` · ${uw}` : ""}`), el("span", { class: "num" }, fv(best))]);
     const hiQ = R[Math.floor((n - 1) * 0.2)].v, loQ = R[Math.ceil((n - 1) * 0.8)].v;
     const lineTxt = [`Most of the tour (the middle 60% of ${n} players) sits between `, el("b", { class: "num" }, fv(loQ)), " and ", el("b", { class: "num" }, fv(hiQ)), uw ? ` ${uw}.` : "."];
-    if (mine) { const p0 = Math.round(pctOf(mine.rank)); lineTxt.push(" ", el("b", {}, mine.p.label), dirKnown ? ` is better than ${p0}% of them.` : ` is higher than ${p0}% of them.`); }
+    if (mine) { const p0 = Math.round(pctOf(mine.rank)); const poss = /s$/i.test(mine.p.label) ? "’" : "’s"; /* (update 1214) "Name's +0.18 is better than 48% of eligible players." */ lineTxt.push(" ", el("b", {}, mine.p.label), `${poss} `, el("b", { class: "num" }, fv(mine.v)), dirKnown ? ` is better than ${p0}% of eligible players.` : ` is higher than ${p0}% of eligible players.`); }
     return el("div", { class: "rk-histbox" }, [svg, ax, el("p", { class: "rk-line" }, lineTxt)]);
   }
 
