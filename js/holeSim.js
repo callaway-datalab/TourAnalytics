@@ -82,13 +82,15 @@ function hullArea(pts) {
  *  goOf (strategy.js: whether a par 5's second shot went for the green or laid up). Returns { holes: { h: {...} }, app, putt } */
 export function simTables(all, parOf, ppyOf, goOf) {
   const H = new Map(), app = [], putt = [];
-  const hOf = (h) => H.get(h) || H.set(h, { tee: [], rem: [], dl: [], go: [], lay: [], g: [] }).get(h);
+  const hOf = (h) => H.get(h) || H.set(h, { tee: [], rem: [], dl: [], go: [], lay: [], g: [], gl: {} }).get(h);
   for (const [, t, qs] of all) {
     const h = t.h, par = parOf(h), ppy = ppyOf(h), X = hOf(h), at = (k) => qs.find((q) => q[0] === k);
     const q1 = at(1), q2 = at(2), q3 = at(3);
     if (q1 && q1[3] === LIE_TEE && dOf(q1) != null) X.tee.push(dOf(q1));
     if (par >= 4 && q1 && q2 && q2[3] !== LIE_TEE && q2[3] !== LIE_WATER && q2[3] !== LIE_OTHER) { const r = ydOf(q2); if (r != null) X.rem.push(r); if (ppy) X.dl.push(Math.hypot(q2[1] - q1[1], q2[2] - q1[2]) / ppy); }
-    if (par >= 5 && q2 && q3) { const g = goOf(q2, q3, par, ppy); if (g === "go" && ydOf(q2) != null) X.go.push(ydOf(q2)); if (g === "lay" && ydOf(q3) != null) X.lay.push(ydOf(q3)); }
+    if (par >= 5 && q2 && q3) { const g = goOf(q2, q3, par, ppy); if (g === "go" && ydOf(q2) != null) X.go.push(ydOf(q2)); if (g === "lay" && ydOf(q3) != null) X.lay.push(ydOf(q3));
+      /* (update 1209) go or lay up by where shot 2 was played from: its lie (f fairway, r rough or bunker) and 20 yds of distance, [went for it, laid up] */
+      const d2 = ydOf(q2); if (g && d2 != null && q2[3] >= 1 && q2[3] <= 3) { const k = `${q2[3] === 1 ? "f" : "r"}|${Math.floor(d2 / 20) * 20}`, c = X.gl[k] || (X.gl[k] = [0, 0]); c[g === "go" ? 0 : 1]++; } }
     for (const q of qs) if (q[3] === LIE_GREEN && X.g.length < 6000) X.g.push([q[1], q[2]]);
     const r = results(qs, t.s != null, par); app.push(...r.app); putt.push(...r.putt);
   }
@@ -96,7 +98,7 @@ export function simTables(all, parOf, ppyOf, goOf) {
   for (const [h, X] of H) {
     const ppy = ppyOf(h), area = ppy ? hullArea(X.g) : null;
     holes[h] = { par: parOf(h), y: X.tee.length ? Math.round(median(X.tee)) : null, ppy: ppy ? r3(ppy) : null, dl: X.dl.length >= 10 ? r1(X.dl.reduce((a, b) => a + b, 0) / X.dl.length) : null,
-      rem: quants(X.rem), goMax: X.go.length >= 8 ? r1([...X.go].sort((a, b) => a - b)[Math.floor(0.9 * (X.go.length - 1))]) : null, lay: quants(X.lay), green: area ? Math.round(area / (ppy * ppy)) : null };
+      rem: quants(X.rem), goMax: X.go.length >= 8 ? r1([...X.go].sort((a, b) => a - b)[Math.floor(0.9 * (X.go.length - 1))]) : null, lay: quants(X.lay), gl: Object.keys(X.gl).length ? X.gl : null, green: area ? Math.round(area / (ppy * ppy)) : null };
   }
   return { v: 1, holes, ...tables(app, putt) };
 }

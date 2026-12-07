@@ -420,7 +420,10 @@ export function courseInsights(C) {
       const ap = qs.map((q) => APP_R.indexOf(bucketOf(q, par, false))).filter((i) => i >= 0), hn = Number(t.h);
       if (hn >= 1 && hn <= 30) { const P = appR[key] || (appR[key] = { nm: C.players.get(key)?.name || "", r: {} }), rk2 = `${t.y}|${t.r}`; let str = P.r[rk2] || ".".repeat(60);
         const c2 = (ap.length ? String(ap[0]) : ".") + (ap.length > 1 ? String(ap[1]) : "."); str = str.slice(0, (hn - 1) * 2) + c2 + str.slice(hn * 2); P.r[rk2] = str;
-        pinOf[`${t.y}|${t.r}|${hn}`] = t.p; } }
+        pinOf[`${t.y}|${t.r}|${hn}`] = t.p;
+        /* (update 1209) and each planned shot's real distance in (yds; 0 on the green): shot 2, and a par 5's shot 3, "254r/95" (a par 5's shot 2 with its lie: f fairway, r rough or bunker, x other) */
+        if (par >= 4) { const sd = (k) => { const q = at(k); if (!q) return ""; if (q[3] === 4) return "0"; const d = dOf(q); return d == null ? "" : String(Math.round(d)) + (k === 2 && par >= 5 ? (q[3] === 1 ? "f" : q[3] === 2 || q[3] === 3 ? "r" : "x") : ""); };
+          const S2 = P.s || (P.s = {}), arr = S2[rk2] || (S2[rk2] = []), c3 = `${sd(2)}${par >= 5 ? `/${sd(3)}` : ""}`; arr[hn - 1] = c3 === "/" ? "" : c3; } } }
     // (update 588) every finished round to its pin, for the strategy insights: its shots, its approach (the last shot from
     // more than 30 yds before the green or within 30 yds) and that approach's miss, if any
     { let apIdx = null; for (let i = 0; i + 1 < qs.length; i++) if (qs[i][4] != null && qs[i][4] > 30 && qs[i][3] !== 4 && (qs[i + 1][3] === 4 || (qs[i + 1][4] != null && qs[i + 1][4] <= 30))) { apIdx = i; break; }
@@ -491,6 +494,7 @@ export function courseInsights(C) {
   let sim = null; try { sim = simTables(all.map(([k, t, qs]) => [k, t, qs]), parOf, (h) => ppy.get(h) ?? ppy.get(Number(h)) ?? null, goOf); } catch (err) { console.warn("Hole simulation tables", err); }
   const fit = { v: 1, ...(sim ? { sim } : {}), rF: rF.size, rT: rT.size, sgF: r4o(sgF), sgT: r4o(sgT), cF, cT, holes: Object.fromEntries(Object.entries(out).map(([h, X]) => [h, { par: X.par, f: [X.field.n, X.field.sum], t: [X.top.n, X.top.sum], dbl: X.dbl, drive: X.drive, app: X.app }])), miss: missP };
   for (const P of Object.values(appR)) for (const k of Object.keys(P.r)) P.r[k] = P.r[k].replace(/\.+$/, ""); /* (update 1200: trailing empties cut) */
+  for (const P of Object.values(appR)) for (const k of Object.keys(P.s || {})) P.s[k] = Array.from(P.s[k], (c) => c || "").join(","); /* (update 1209) */
   return { appR, pinOf, events, holes: out, attempts, sg: { field: r4o(sgF), top: r4o(sgT), fieldRounds: rF.size, topRounds: rT.size, E, cat: { v: 1, field: r4o(catF), top: r4o(catT), p: Object.fromEntries([...catP].map(([k, P]) => [k, [P.r.size, r4(P.OTT), r4(P.APP), r4(P.ARG), r4(P.PUTT)]])) } }, top: [...top], fit };
 }
 

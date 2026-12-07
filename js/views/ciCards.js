@@ -8,7 +8,7 @@
  * The player at this course (their history and edge) follows, as before.
  */
 import { el, mount } from "../ui.js";
-import { parScoring, holeCalls, strategyScores, biggestGaps, holeGaps, fieldHoles } from "../courseCalls.js";
+import { parScoring, holeCalls, strategyScores, missSplit, gapBins, GAP_BINS, ON_YDS, holeGaps, fieldHoles } from "../courseCalls.js";
 import { FROM_ROWS, fromB } from "../courseShots.js";
 import { pctColor, pctOfRank } from "../defs.js";
 import { targetMix } from "./coursePrepInsights.js";
@@ -152,7 +152,7 @@ export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v),
     const row = el(r.onTap ? "button" : "div", { class: `pm-dbl ci-dbr${r.onTap ? " tap" : ""}`, title: both, "aria-label": `${r.k}: ${both}`, ...(r.onTap ? { type: "button" } : {}) }, [
       el("span", { class: "pm-cat-name" }, r.k),
       el("div", { class: "pm-track", "aria-hidden": "true" }, [lo < 0 && hi > 0 ? el("span", { class: "pm-zero", style: `left:${pos(0)}` }) : null,
-        el("span", { class: `pm-span ${t}`, style: `left:${L};width:calc(${R} - ${L})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(r.top)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(r.me)}` })]),
+        el("span", { class: `pm-span ${t}`, style: `left:${L};width:calc(${R} - ${L})` }), el("span", { class: "pm-dot hollow", style: `left:${pos(r.top)}` }), el("span", { class: `pm-dot ${t}`, style: `left:${pos(r.me)}` }), /* (update 1209) an arrowhead from the Top 10 to the player */ t !== "flat" && Math.abs(parseFloat(pos(r.me)) - parseFloat(pos(r.top))) >= 4 ? el("span", { class: `pm-arw ${r.me > r.top ? "r" : "l"} ${t}`, style: `left:${pos(r.me)}` }) : null]),
       el("span", { class: `num pm-chg ${t}` }, low ? (t === "flat" ? "0.00" : p2(r.me - r.top)) : t === "flat" ? "● 0.00" : `${t === "gain" ? "▲" : "▼"} ${p2(d)}`), /* (update 1206) scores: the player's score less the Top 10's (+ more strokes, red) */
     ]);
     if (r.onTap) row.addEventListener("click", r.onTap);
@@ -186,41 +186,61 @@ export function stratCard(I, meta, data, { me = null, admin = false } = {}) {
       note(admin ? "Needs this course’s maps rebuilt once (Upload Data › Strategy Maps › Rebuild maps)." : "Not ready for this course yet."),
       e ? chart(R, e, null, "Optimal (Cal’s Aim, every pin)", null) : null]);
   }
-  const N = S.list.length, mineX = me ? S.list.find((x) => x.key === me.key) : null;
+  const N = S.list.length, mineX = me ? S.list.find((x) => x.key === me.key) : null, sim = meta?.fit?.sim || I?.fit?.sim;
   const colR = (r) => pctColor(pctOfRank(r, N));
   const row = (x) => el("div", { class: `ci7-lr${mineX && x.key === mineX.key ? " me" : ""}` }, [el("span", { class: "k num" }, String(x.rank)), el("span", { class: "nm" }, x.nm), el("b", { class: "num", style: `color:${colR(x.rank)}` }, String(x.score))]);
   const top = S.list.slice(0, 5), list = [...top.map(row)];
   if (mineX && mineX.rank > 5) list.push(el("div", { class: "ci7-dots" }, "• • •"), row(mineX));
   const kids = [];
+  /* (update 1209) on target, shorter in, longer in: share of shots and the typical miss */
+  const split = (G) => missSplit(G).map((r) => el("div", { class: "ci7-gap" }, [el("span", {}, r.k === "on" ? ["On target ", el("small", {}, `within ${ON_YDS} yds`)] : [r.k === "short" ? "Shorter in " : "Longer in ", el("small", {}, `${ON_YDS}+ yds${r.med != null ? ` · typically ${Math.round(Math.abs(r.med))} yds` : ""}`)]),
+    el("b", { class: `num${r.k === "on" ? " pos" : ""}` }, [pct(r.share), el("span", {}, ` · ${r.n} ${r.n === 1 ? "shot" : "shots"}`)])]));
   if (mineX) {
-    const c = colR(mineX.rank), C2 = 2 * Math.PI * 40, ns = "http://www.w3.org/2000/svg";
+    const c = colR(mineX.rank), C2 = 2 * Math.PI * 40, ns = "http://www.w3.org/2000/svg", last = lastOf(me.label);
     const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", "0 0 96 96"); svg.setAttribute("class", "ci7-ring-s");
     svg.innerHTML = `<circle cx="48" cy="48" r="40" fill="none" stroke="var(--ci7-track)" stroke-width="9"/><circle cx="48" cy="48" r="40" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${((C2 * mineX.score) / 100).toFixed(1)} ${C2.toFixed(1)}" transform="rotate(-90 48 48)"/>`;
     kids.push(el("div", { class: "ci7-score" }, [el("div", { class: "ci7-ring" }, [svg, el("b", { class: "num", style: `color:${c}` }, String(mineX.score)), el("small", {}, "of 100")]),
-      el("div", { class: "ci7-rk" }, [el("b", {}, `#${mineX.rank} of ${N} players`), el("span", {}, `How close ${lastOf(me.label)}’s approach distances here are to the optimal for the pins they played (100: the same) · ${mineX.n} shots`)])]));
-    const gaps = biggestGaps(mineX);
-    if (gaps.length) kids.push(el("p", { class: "ci7-sub" }, "Biggest gaps"), ...gaps.map((gp) => el("div", { class: "ci7-gap" }, [el("span", {}, [gp.d > 0 ? "Too many from " : "Too few from ", el("b", {}, gp.b.replace("-", "–"))]), el("b", { class: "num" }, [pct(gp.a), el("span", {}, ` vs ${pct(gp.e)}`)])])));
-    kids.push(chart(R, mineX.e, mineX.a, "Optimal for their pins", `${lastOf(me.label)} here`));
-    kids.push(...holeRows(holeGaps(mineX, meta?.fit?.sim || I?.fit?.sim, 5, 3), `${lastOf(me.label)}’s`));
+      el("div", { class: "ci7-rk" }, [el("b", {}, `#${mineX.rank} of ${N} players`), el("span", {}, `Share of ${last}’s planned shots here within ${ON_YDS} yds of the target for the pin played · ${mineX.n} shots`)])]));
+    kids.push(...split(mineX.g), gapChart(mineX.g, S.field?.g || null, `${last} here`, "Field here"));
+    kids.push(...holeRows(holeGaps(mineX, sim, 5, 3), `${last}’s`));
   } else {
-    kids.push(note(`How close each player’s approach distances here are to the optimal for the pins they played (100: the same) · the field averages ${S.field?.avg ?? "—"}`));
-    if (S.field) kids.push(chart(R, S.field.e, S.field.a, "Optimal for the pins played", "Field here"), ...holeRows(holeGaps(S.field, meta?.fit?.sim || I?.fit?.sim, 5, 20), "The field’s"));
-    if (me) kids.push(note(`${me.label} has fewer than 20 approach shots here, so no score.`));
+    kids.push(note(`Share of each player’s planned shots here within ${ON_YDS} yds of the target for the pin played · the field averages ${S.field?.avg ?? "—"}`));
+    if (S.field) kids.push(...split(S.field.g), gapChart(S.field.g, null, "Field here", null), ...holeRows(holeGaps(S.field, sim, 5, 20), "The field’s"));
+    if (me) kids.push(note(`${me.label} has fewer than 20 planned shots here, so no score.`));
   }
   kids.push(el("p", { class: "ci7-sub" }, "Best strategy scores here"), ...list,
-    how("Each pin’s optimal: the approach distance from the middle of Cal’s Aim circle to that pin (a par 3 from the tee; a par 5 goes for the green from the Aim when the field went for it from that far, else lays up where the field laid up). A player’s optimal adds up the pins they actually played. The score is the share of their approach shots (30+ yds) that match it, range by range: 100 is the same mix. Players with 20+ approach shots here."));
+    how(`Every planned shot is scored on its own against the pin that round. Par 4: shot 2, against the distance from the middle of Cal’s Aim circle to that pin. Par 5: shot 2 the same way; then, from where shot 2 was really played (its lie and distance), if the field mostly laid up from there, shot 3 against where the field laid up to. Par 3s left out (the tee is fixed). On target: within ${ON_YDS} yds. The score is the share on target. Players with 20+ planned shots here.`));
   return card("ci7-strat", "Approach strategy", "Strategy score", kids);
 }
-/** (update 1200) the holes that differed most: where they came in from against the optimal (a tap opens the hole above) */
+/** (update 1209) the holes whose planned shots missed most: each shot a dot, yds off its pin's target (a tap opens the hole above) */
 function holeRows(list, who) {
   if (!list.length) return [];
-  const yd = (k) => k.replace(" yds", "").replace("-", "–");
-  return [el("p", { class: "ci7-sub" }, "Holes that differed most"), ...list.map((g) => {
-    const b = el("button", { type: "button", class: "ci7-hg" }, [el("span", { class: "ci7-hn" }, [`No. ${g.h}`, g.par ? el("small", {}, `P${g.par}`) : null]),
-      el("span", { class: "ci7-hgm" }, [el("b", {}, `In from ${Math.round(g.dA)} yds, optimal ${Math.round(g.dE)}`), el("small", {}, `Most often ${yd(g.top)} yds, optimal ${yd(g.topE)} · ${pct(g.match)} match · ${g.n} ${g.n === 1 ? "round" : "rounds"}`)]),
-      el("strong", { class: "num" }, [`${Math.abs(Math.round(g.d))} yds`, el("small", {}, Math.abs(g.d) < 5 ? "same length" : g.d > 0 ? "longer in" : "shorter in")])]);
-    b.addEventListener("click", () => openHoleCard(g.h)); return b; }),
-    note(`${who} average distance into each hole (approach shots, 30+ yds) against the optimal for the pins played · tap a hole to open it`)];
+  const R = 60, at = (g) => `${(((Math.max(-R, Math.min(R, g)) + R) / (2 * R)) * 100).toFixed(1)}%`;
+  const rows = list.map((x) => {
+    const op = Math.max(0.18, Math.min(0.9, 6 / x.m));
+    const strip = el("span", { class: "ci7-strip", "aria-hidden": "true" }, [el("i", { class: "z", style: `left:${at(-ON_YDS)};right:calc(100% - ${at(ON_YDS)})` }), el("i", { class: "c" }),
+      ...x.g.map((s) => el("i", { class: `d${Math.abs(s.g) <= ON_YDS ? " on" : ""}`, style: `left:${at(s.g)};opacity:${op}`, title: `Shot ${s.sh}${s.plan ? " (lay-up plan)" : ""}: ${Math.round(s.a)} yds in, target ${Math.round(s.t)} (${s.g >= 0 ? "+" : "−"}${Math.round(Math.abs(s.g))})` }))]);
+    const sub = `${x.sh} shorter, ${x.lg} longer${x.medMiss != null ? ` · typical miss ${Math.round(Math.abs(x.medMiss))} yds ${x.medMiss < 0 ? "short" : "long"}` : ""} · ${x.n} ${x.n === 1 ? "round" : "rounds"}`;
+    const b = el("button", { type: "button", class: "ci7-hg", "aria-label": `Hole ${x.h}: ${x.on} of ${x.m} shots on target. ${sub}` }, [el("span", { class: "ci7-hn" }, [`No. ${x.h}`, x.par ? el("small", {}, `P${x.par}`) : null]),
+      el("span", { class: "ci7-hgm" }, [el("b", {}, `${x.on} of ${x.m} on target`), strip, el("small", {}, sub)]),
+      el("strong", { class: "num" }, [pct(x.share), el("small", {}, "on target")])]);
+    b.addEventListener("click", () => openHoleCard(x.h)); return b; });
+  /* (update 1209) collapsed until asked for */
+  const box = el("div", { class: "ci7-more", hidden: "" }, [...rows, note(`${who} planned shots: each dot one shot, yds off the target for the pin played (shorter in to the left, longer to the right, out to ${R} yds; shaded: on target, within ${ON_YDS}) · tap a hole to open it`)]);
+  const lbl = `Holes that missed most (${list.length})`, btn = el("button", { type: "button", class: "ci7-btn", "aria-expanded": "false" }, `Show ${lbl.charAt(0).toLowerCase()}${lbl.slice(1)}`);
+  btn.addEventListener("click", () => { const on = box.hidden; box.hidden = !on; btn.setAttribute("aria-expanded", String(on)); btn.textContent = on ? "Hide the holes" : `Show ${lbl.charAt(0).toLowerCase()}${lbl.slice(1)}`; });
+  return [btn, box];
+}
+/** (update 1209) shots by yds off target: bars (the player, or the field), a line for the field */
+function gapChart(G, F, la, lf) {
+  const a = gapBins(G), f = F ? gapBins(F) : null, W = 360, Hh = 150, bw = W / a.length, mx = Math.max(0.1, ...a, ...(f || [])) * 1.15, y = (v) => Hh - 22 - (v / mx) * (Hh - 34);
+  const step = mx > 0.4 ? 0.2 : mx > 0.2 ? 0.1 : 0.05, ticks = []; for (let t = 0; t <= mx; t += step) ticks.push(t);
+  const lab = ["50+", "30–50", "10–30", `±${ON_YDS}`, "10–30", "30–50", "50+"];
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${Hh + 14}`); svg.setAttribute("class", "ci7-chart"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Share of planned shots by yds off target");
+  svg.innerHTML = ticks.map((t) => `<line x1="0" x2="${W}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" class="gl"/><text x="0" y="${(y(t) - 3).toFixed(1)}" class="tx">${Math.round(t * 100)}%</text>`).join("")
+    + a.map((v, i) => { const x = i * bw + 8, w = bw - 16; return `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, y(0) - y(v)).toFixed(1)}" rx="3" class="${i === 3 ? "op" : "of"}"><title>${GAP_BINS[i]} yds: ${Math.round(v * 100)}%${f ? `, field ${Math.round(f[i] * 100)}%` : ""}</title></rect>${f ? `<line x1="${(x - 3).toFixed(1)}" x2="${(x + w + 3).toFixed(1)}" y1="${y(f[i]).toFixed(1)}" y2="${y(f[i]).toFixed(1)}" class="ap"/>` : ""}<text x="${(x + w / 2).toFixed(1)}" y="${Hh - 6}" class="tx" text-anchor="middle">${lab[i]}</text>`; }).join("")
+    + `<text x="${(bw * 1.5).toFixed(1)}" y="${Hh + 10}" class="tx" text-anchor="middle">← shorter in</text><text x="${(bw * 5.5).toFixed(1)}" y="${Hh + 10}" class="tx" text-anchor="middle">longer in →</text>`;
+  return el("div", { class: "ci7-chartbox" }, [svg, el("div", { class: "ci7-lg" }, [el("span", {}, [el("i", { class: "op" }), la]), f ? el("span", {}, [el("i", { class: "ap" }), lf]) : null]), note("Share of planned shots by yds off the target for the pin played")]);
 }
 /** optimal (bars) against as played (a line on each), shares by range */
 function chart(R, e, a, le, la) {

@@ -4611,3 +4611,20 @@ html[data-theme] .ci-dax-t span { position: absolute; top: 50%; transform: trans
 html[data-theme] .ci-dax-t span.z { color: var(--ink); font-weight: 700; }
 html[data-theme] .ci-dax-u { text-align: right; font-size: 10px; }
 html[data-theme] .ci-dbl .ci-dax + .pm-dbl, html[data-theme] .ci-dbl .ci-dax + .ci-dbr { border-top: 1px solid var(--bx-rule) !important; }
+
+/* (update 1209) strategy score shot by shot: the dot strip per hole, off-target bars */
+html[data-theme] .ci7-strip { position: relative; display: block; height: 14px; margin: 5px 0 4px; }
+html[data-theme] .ci7-strip::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 1px; background: var(--bx-rule); }
+html[data-theme] .ci7-strip .z { position: absolute; top: 1px; bottom: 1px; border-radius: 3px; background: color-mix(in srgb, var(--pm-gain) 18%, transparent); }
+html[data-theme] .ci7-strip .c { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--pm-gain); }
+html[data-theme] .ci7-strip .d { position: absolute; top: 3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--bx-gold); box-shadow: 0 0 0 1px var(--bx-card); }
+html[data-theme] .ci7-strip .d.on { background: var(--pm-gain); }
+html[data-theme] .ci7-chart .of { fill: var(--bx-rule2); opacity: 0.7; }
+html[data-theme] .ci7-gap > span small { font-size: 11.5px; color: var(--pm-mute); }
+html[data-theme] .ci7-gap > b.pos { color: var(--pm-gain); }
+
+/* (update 1209) dumbbells: a little arrowhead just behind the latest (or the player's) dot, pointing the way it moved */
+html[data-theme] .pm-track .pm-arw { position: absolute; top: 3px; width: 8px; height: 8px; box-sizing: border-box; border: solid currentColor; border-width: 2.5px 2.5px 0 0; border-radius: 1px; pointer-events: none; }
+html[data-theme] .pm-track .pm-arw.r { margin-left: -16px; transform: rotate(45deg); }
+html[data-theme] .pm-track .pm-arw.l { margin-left: 8px; transform: rotate(-135deg); }
+html[data-theme] .pm-track .pm-arw.gain { color: var(--pm-gain); } html[data-theme] .pm-track .pm-arw.loss { color: var(--pm-loss); }

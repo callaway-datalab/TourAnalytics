@@ -173,7 +173,7 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
   }
 
   // 1. (update 1200) the cover: the scores to beat, where the scoring is, against the Top 10 here (as Course Insights)
-  const { parScoring, holeCalls, strategyScores, biggestGaps, holeGaps } = await import("./courseCalls.js");
+  const { parScoring, holeCalls, strategyScores, holeGaps } = await import("./courseCalls.js");
   const holesV = HF.map((x) => { const a = x.me?.n ? x.me.sum / x.me.n : null, t = x.top?.n ? x.top.sum / x.top.n : null; return { k: `Hole ${x.h}`, v: a != null && t != null ? t - a : null }; }).filter((x) => x.v != null);
   const skills = skillsOf(S.sg, S.topSg).map((b) => { const me = S.rounds ? (S.sg[b] || 0) / S.rounds : null, tp = S.topRounds ? (S.topSg[b] || 0) / S.topRounds : null; return { k: b, v: me != null && tp != null ? me - tp : null }; }).filter((x) => x.v != null && (S.sg[x.k] != null || S.topSg[x.k] != null));
   page("Course strategy report", cover2({
@@ -194,7 +194,7 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
     const SS = strategyScores(I, meta, raw), mineX = SS && who ? SS.list.find((x) => x.key === who.key) || null : null;
     let e = null;
     if (!SS && sim?.holes) { const M = targetMix(I, sim, meta, raw); if (M?.app) e = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"].map((k) => (M.app[k] || 0) / 100); }
-    if (SS?.list.length || e) page("Approach strategy", strat2({ course: course.name, S: SS?.list.length ? SS : null, mineX, gaps: mineX ? biggestGaps(mineX) : [], hg: SS ? (mineX ? holeGaps(mineX, sim, 5, 3) : SS.field ? holeGaps(SS.field, sim, 5, 20) : []) : [], last: who ? first : "", who: who?.label || null, e,
+    if (SS?.list.length || e) page("Approach strategy", strat2({ course: course.name, S: SS?.list.length ? SS : null, mineX, hg: SS ? (mineX ? holeGaps(mineX, sim, 5, 3) : SS.field ? holeGaps(SS.field, sim, 5, 20) : []) : [], last: who ? first : "", who: who?.label || null, e,
       why: "The strategy score needs this course’s maps rebuilt once (Upload Data › Strategy Maps › Rebuild maps). The optimal approach mix, off Cal’s Aim:" }), "sp2");
   } catch (err) { console.warn("strategy score", err); }
 

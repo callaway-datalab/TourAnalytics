@@ -2,12 +2,11 @@
  * (update 1200) Course Insights' and the course report's numbers, shared:
  *   parScoring(I)               the field's scoring on each type of hole (par 3s, 4s, 5s)
  *   holeCalls(I, H, pinName)    every hole: its group (Attack / Play it straight / Hold back), the one call that matters most, and its facts
- *   strategyScores(I, meta, data)  each player's strategy score: how close their approach distances here are to the optimal for the pins they played
+ *   strategyScores(I, meta, data)  each player's strategy score: each planned shot against its own pin's target (update 1209)
  * Plain data only (no page parts).
  */
 import { withMerges, pinsOn } from "./courseHeat.js";
 import { readFor } from "./calRead.js";
-import { APP_R } from "./courseShots.js";
 
 const pc = (v) => `${Math.round(v * 100)}%`;
 const p2 = (v) => (Math.abs(v) < 0.005 ? "0.00" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
@@ -67,80 +66,88 @@ export function holeCalls(I, H, pinName = null) {
   return { holes: out, title };
 }
 
-/* ---------------- the strategy score ---------------- */
-const ydB = (d) => (d < 50 ? "30-50 yds" : d < 100 ? "50-100 yds" : d < 120 ? "100-120 yds" : d < 140 ? "120-140 yds" : d < 160 ? "140-160 yds" : d < 180 ? "160-180 yds" : d < 200 ? "180-200 yds" : d < 220 ? "200-220 yds" : ">220 yds");
+/* ---------------- the strategy score (update 1209: shot by shot) ---------------- */
+/** on target: within this many yds of the pin's target */
+export const ON_YDS = 10;
 const mid = (q) => (q && q.length ? q[Math.floor(q.length / 2)] : null);
-/** The optimal approach shots of one play of a hole to a pin (off Cal's Aim): a vector over APP_R (a par 5 can have two). */
-function optOf(I, Hs, D, h, id) {
-  const v = APP_R.map(() => 0), add = (d) => { if (d != null && d >= 30) v[APP_R.indexOf(ydB(d))] += 1; };
-  const P = D.holes?.[h]?.pins?.[id]; if (!P || P.x == null) return null;
-  if (Hs.par === 3) { if (!Hs.y) return null; add(Hs.y); return v; }
+const med = (xs) => { const v = [...xs].sort((p, q) => p - q), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : null; };
+/** One pin's target for shot 2 (yds in, from the middle of Cal's Aim circle; no Aim: the field's middle distance in). Par 4s and 5s. */
+function tgtOf(I, Hs, D, h, id) {
+  const P = D.holes?.[h]?.pins?.[id]; if (!P || P.x == null || Hs.par < 4) return null;
   const rd = readFor(I.holes?.[h]?.strategy || {}, P.merged || [id]), aim = (rd?.r?.items || []).find((it) => /^Aim$/.test(it.h || "") && it.at?.[0])?.at[0];
   const d = aim ? Math.hypot(aim[0] - P.x, aim[1] - P.y) / Hs.ppy : mid(Hs.rem);
-  if (d == null) return null;
-  add(d);
-  if (Hs.par >= 5 && d > (Hs.goMax ?? 260)) add(mid(Hs.lay));
-  return v.some((x) => x > 0) ? v : null;
+  return d == null ? null : d;
+}
+/** A par 5's plan from where shot 2 was really played (its lie and distance): "go" or "lay", as the field mostly did from there
+ *  (this hole, 5+ plays; else every par 5 here; else the hole's farthest go-for-it) */
+function planOf(Hs, all, d, lie) {
+  if (lie !== "f" && lie !== "r") return null;
+  const k = `${lie}|${Math.floor(d / 20) * 20}`, pick = (c) => (c && c[0] + c[1] >= 5 ? (c[0] >= c[1] ? "go" : "lay") : null);
+  return pick(Hs.gl?.[k]) || pick(all[k]) || (d <= (Hs.goMax ?? 260) && lie === "f" ? "go" : "lay");
 }
 const memo = new WeakMap();
-/** Every player's strategy score here (20+ approach shots on holes with an optimal): best first. null when the course isn't rebuilt yet. */
+/** Every player's strategy score here: each planned shot scored against its own pin's target (par 4: shot 2; par 5: shot 2, and
+ *  shot 3 when the plan from where shot 2 was played is to lay up). Score: the share within ON_YDS. 20+ shots. null before the rebuild. */
 export function strategyScores(I, meta, data) {
   const sim = meta?.fit?.sim || I?.fit?.sim;
-  if (!I?.appR || !I?.pinOf || !sim?.holes || !data) return null;
+  if (!I?.appR || !I?.pinOf || !sim?.holes || !data || !Object.values(I.appR).some((P) => P.s)) return null;
   const key = `${JSON.stringify(meta?.pinMerges || [])}|${JSON.stringify(meta?.pinOff || meta?.pinsOff || "")}`, hit = memo.get(I);
   if (hit && hit.key === key) return hit.val;
   const D = withMerges(meta, data);
-  /* each hole: every shown pin's optimal, the raw pins mapped to them, and the hole's average (pins shared equally) */
-  const HO = {};
+  /* each hole: every shown pin's target, the raw pins mapped to them, and the average (pin not known) */
+  const HO = {}, all = {};
   for (const [h, Hs] of Object.entries(sim.holes)) {
-    if (!Hs.par || !Hs.ppy) continue;
-    const pins = pinsOn(meta, D, h), by = {}, raw = {};
-    for (const id of pins) { const o = optOf(I, Hs, D, h, id); if (!o) continue; by[id] = o; for (const r of D.holes[h].pins[id].merged || [id]) raw[String(r)] = id; }
+    if (Hs.par >= 5) for (const [k, c] of Object.entries(Hs.gl || {})) { const t = all[k] || (all[k] = [0, 0]); t[0] += c[0]; t[1] += c[1]; }
+    if (!Hs.par || Hs.par < 4 || !Hs.ppy || !D.holes?.[h]) continue;
+    const by = {}, raw = {};
+    for (const id of pinsOn(meta, D, h)) { const t = tgtOf(I, Hs, D, h, id); if (t == null) continue; by[id] = t; for (const r of D.holes[h].pins[id].merged || [id]) raw[String(r)] = id; }
     const vs = Object.values(by); if (!vs.length) continue;
-    HO[h] = { by, raw, avg: APP_R.map((_, i) => vs.reduce((t, v) => t + v[i], 0) / vs.length) };
+    HO[h] = { by, raw, avg: vs.reduce((t, v) => t + v, 0) / vs.length, Hs };
   }
-  const out = [];
+  const out = [], fH = {}, fG = [];
   for (const [k, P] of Object.entries(I.appR)) {
-    const A = APP_R.map(() => 0), E = APP_R.map(() => 0), HA = {}; /* (update 1200) and hole by hole */
-    for (const [rk, s] of Object.entries(P.r || {})) {
-      for (let i = 0; i * 2 < s.length; i++) {
-        const h = String(i + 1), c = s.slice(i * 2, i * 2 + 2); if (c === ".." || !c) continue;
-        const ho = HO[h]; if (!ho) continue;
-        const rp = I.pinOf[`${rk}|${h}`], o = (rp != null && ho.by[ho.raw[String(rp)]]) || ho.avg;
-        const hh = HA[h] || (HA[h] = { n: 0, a: APP_R.map(() => 0), e: APP_R.map(() => 0) }); hh.n++;
-        for (const ch of c) if (ch !== ".") { A[Number(ch)]++; hh.a[Number(ch)]++; }
-        o.forEach((x, j) => { E[j] += x; hh.e[j] += x; });
-      }
+    const G = [], HA = {};
+    for (const [rk, s] of Object.entries(P.s || {})) {
+      s.split(",").forEach((c, i) => {
+        const h = String(i + 1), ho = HO[h]; if (!c || !ho) return;
+        const rp = I.pinOf[`${rk}|${h}`], t2 = rp != null && ho.by[ho.raw[String(rp)]] != null ? ho.by[ho.raw[String(rp)]] : ho.avg;
+        const [s2 = "", s3 = ""] = c.split("/"), lie = s2.replace(/[0-9]/g, ""), a2 = s2 === "" ? null : parseInt(s2, 10), a3 = s3 === "" ? null : Number(s3);
+        const hh = HA[h] || (HA[h] = { n: 0, g: [] }); hh.n++;
+        const add = (a, t, sh, plan) => { if (a == null || t == null || Number.isNaN(a)) return; const g = { g: a - t, a, t, sh, plan }; hh.g.push(g); G.push(g.g); };
+        add(a2, t2, 2, null);
+        if (ho.Hs.par >= 5 && a2 != null && a2 > 0) { const plan = planOf(ho.Hs, all, a2, lie), lay = mid(ho.Hs.lay); if (plan === "lay" && lay != null) add(a3, lay, 3, "lay"); }
+      });
     }
-    const nA = A.reduce((t, x) => t + x, 0), nE = E.reduce((t, x) => t + x, 0);
-    if (nA < 20 || !nE) continue;
-    const a = A.map((x) => x / nA), e = E.map((x) => x / nE);
-    out.push({ key: k, nm: P.nm || k, n: nA, a, e, score: Math.round(100 * a.reduce((t, x, j) => t + Math.min(x, e[j]), 0)), holes: HA });
+    if (G.length < 20) continue;
+    const on = G.filter((g) => Math.abs(g) <= ON_YDS).length;
+    out.push({ key: k, nm: P.nm || k, n: G.length, g: G, score: Math.round((100 * on) / G.length), holes: HA });
+    fG.push(...G); for (const [h, o] of Object.entries(HA)) { const f = fH[h] || (fH[h] = { n: 0, g: [] }); f.n += o.n; f.g.push(...o.g); }
   }
   out.sort((x, y) => y.score - x.score || y.n - x.n);
   out.forEach((x, i) => { x.rank = i + 1; });
-  /* the field: every approach shot together, against the optimal for the pins played */
-  const fa = APP_R.map((_, j) => out.reduce((t, x) => t + x.a[j] * x.n, 0)), fe = APP_R.map((_, j) => out.reduce((t, x) => t + x.e[j] * x.n, 0)), nf = fa.reduce((t, x) => t + x, 0);
-  const fH = {}; for (const x of out) for (const [h, o] of Object.entries(x.holes)) { const f = fH[h] || (fH[h] = { n: 0, a: APP_R.map(() => 0), e: APP_R.map(() => 0) }); f.n += o.n; o.a.forEach((v, j) => { f.a[j] += v; f.e[j] += o.e[j]; }); }
-  const val = { list: out, field: nf ? { holes: fH, a: fa.map((x) => x / nf), e: fe.map((x) => x / nf), avg: Math.round(out.reduce((t, x) => t + x.score, 0) / Math.max(1, out.length)) } : null, R: APP_R };
+  const val = { list: out, field: fG.length ? { holes: fH, g: fG, n: fG.length, avg: Math.round(out.reduce((t, x) => t + x.score, 0) / Math.max(1, out.length)) } : null };
   memo.set(I, { key, val });
   return val;
 }
-/* the middle of each approach range (yds), for the average distance in */
-const MID = [40, 75, 110, 130, 150, 170, 190, 210, 235];
-/** (update 1200) The holes where a player's approach distances differed most from the optimal for the pins they played:
- *  [{ h, par, n (rounds), match (0-1), dA, dE (average yds in, as played and optimal), d (dA - dE), top, topE (the most common ranges) }] */
+/** The holes where a player's planned shots missed their pins' targets most: [{ h, par, n (rounds), m (shots), on, sh, lg (shots on target,
+ *  shorter in, longer in), share (on / m), medMiss (median yds off of the misses, signed), g (each shot: { g, a, t, sh, plan }) }] */
 export function holeGaps(x, sim, n = 5, minRounds = 3) {
   const out = [];
   for (const [h, o] of Object.entries(x?.holes || {})) {
-    const na = o.a.reduce((t, v) => t + v, 0), ne = o.e.reduce((t, v) => t + v, 0); if (o.n < minRounds || !na || !ne) continue;
-    const a = o.a.map((v) => v / na), e = o.e.map((v) => v / ne), match = a.reduce((t, v, j) => t + Math.min(v, e[j]), 0);
-    const dA = a.reduce((t, v, j) => t + v * MID[j], 0), dE = e.reduce((t, v, j) => t + v * MID[j], 0), ix = (v) => v.indexOf(Math.max(...v));
-    out.push({ h: Number(h), par: sim?.holes?.[h]?.par || null, n: o.n, match, dA, dE, d: dA - dE, top: APP_R[ix(a)], topE: APP_R[ix(e)] });
+    const m = o.g.length; if (o.n < minRounds || !m || o.g.every((s) => Math.abs(s.g) <= ON_YDS)) continue; /* (holes with a miss only) */
+    const on = o.g.filter((s) => Math.abs(s.g) <= ON_YDS).length, sh = o.g.filter((s) => s.g < -ON_YDS).length, miss = o.g.filter((s) => Math.abs(s.g) > ON_YDS).map((s) => s.g);
+    out.push({ h: Number(h), par: sim?.holes?.[h]?.par || null, n: o.n, m, on, sh, lg: m - on - sh, share: on / m, medMiss: med(miss), g: o.g });
   }
-  return out.sort((p, q) => p.match - q.match || Math.abs(q.d) - Math.abs(p.d)).slice(0, n);
+  return out.sort((p, q) => p.share - q.share || q.m - p.m).slice(0, n);
 }
-/** The 3 biggest gaps between a player's shares and the optimal: [{ b, a, e, d }] (shares, 0-1). */
-export function biggestGaps(x, n = 3) {
-  return APP_R.map((b, j) => ({ b, a: x.a[j], e: x.e[j], d: x.a[j] - x.e[j] })).filter((g) => Math.abs(g.d) >= 0.02).sort((p, q) => Math.abs(q.d) - Math.abs(p.d)).slice(0, n);
+/** On target, shorter in and longer in: [{ k, n, share, med (median yds off, the misses) }] */
+export function missSplit(G) {
+  const N = G.length || 1, sh = G.filter((g) => g < -ON_YDS), lg = G.filter((g) => g > ON_YDS);
+  return [{ k: "on", n: N - sh.length - lg.length, share: (N - sh.length - lg.length) / N, med: null }, { k: "short", n: sh.length, share: sh.length / N, med: med(sh) }, { k: "long", n: lg.length, share: lg.length / N, med: med(lg) }];
+}
+/** Shots by yds off target, 20 yds a bin: [<−50, −50 to −30, −30 to −10, on target ±10, 10–30, 30–50, >50] (shares) */
+export const GAP_BINS = ["50+ short", "30–50 short", "10–30 short", `±${ON_YDS}`, "10–30 long", "30–50 long", "50+ long"];
+export function gapBins(G) {
+  const v = GAP_BINS.map(() => 0); for (const g of G) v[g < -50 ? 0 : g < -30 ? 1 : g < -ON_YDS ? 2 : g <= ON_YDS ? 3 : g <= 30 ? 4 : g <= 50 ? 5 : 6]++;
+  const N = G.length || 1; return v.map((x) => x / N);
 }
