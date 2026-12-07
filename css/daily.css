@@ -4807,3 +4807,7 @@ html[data-theme] .hole-box .add-shot { min-height: 2.4rem; font-size: 12px; }
 html[data-theme] .round-head h1 { font-size: clamp(1.25rem, 4.2vw, 1.8rem) !important; margin: 0.1rem 0 !important; }
 html[data-theme] .hole-box .hole-title h2 { font-size: 1.35rem !important; }
 html[data-theme] .hole-box .hole-title { min-height: 0 !important; padding: 8px 14px !important; margin-bottom: 6px !important; }
+
+/* (update 1222) Strategy Maps: the "Where the shots were played from" button beside the pins */
+html[data-theme] .sh-ctl > .sh-from-btn { min-height: 34px; padding: 0 14px; font-size: 12px; border-radius: 999px; white-space: nowrap; }
+@media (max-width: 640px) { html[data-theme] .sh-ctl > .sh-from-btn { width: 100%; } }

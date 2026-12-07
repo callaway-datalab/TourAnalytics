@@ -114,24 +114,28 @@ function holeDetail(I, o, g, { me, mine, toMap }) {
 /** where shots 2, 3 and 4 were played from on a hole: the player's own with 8+ rounds here, else the field's */
 function shotTable(I, o, me, mine) {
   const cols = []; for (let k = 2; k <= Math.min(4, o.par); k++) cols.push(k);
-  let src = null, who = "field", n = 0;
+  let src = null, who = "field";
   const own = (mine || []).filter((t) => Number(t.h) === o.h && t.s != null);
-  if (me && own.length >= 8) {
-    const fr = { n: own.length };
-    for (const t of own) { const qs = [...t.shots].sort((a, b) => a[0] - b[0]); for (const k of cols) { const q = qs.find((x) => x[0] === k), b = q ? fromB(q) : "Holed"; if (!b) continue; const c = fr[k] || (fr[k] = {}); c[b] = (c[b] || 0) + 1; } }
-    src = fr; who = lastOf(me.label);
-  } else src = I.holes?.[o.h]?.from || null;
+  if (me && own.length >= 8) { src = fromOfTrails(own, o.par); who = lastOf(me.label); } else src = I.holes?.[o.h]?.from || null;
+  return fromTable(src, o.par, who, "on this hole");
+}
+/** (update 1222) where shots 2-4 were played from, counted from a player's rounds (trails) */
+export function fromOfTrails(own, par) { const fr = { n: own.length };
+  for (const t of own) { const qs = [...t.shots].sort((a, b) => a[0] - b[0]); for (let k = 2; k <= Math.min(4, par); k++) { const q = qs.find((x) => x[0] === k), b = q ? fromB(q) : "Holed"; if (!b) continue; const c = fr[k] || (fr[k] = {}); c[b] = (c[b] || 0) + 1; } }
+  return fr; }
+/** (update 1222) the "where the shots were played from" table (Course Insights' hole pop-up, Strategy Maps' pop-up); null with no data */
+export function fromTable(src, par, who = "field", where = "on this hole", { title = true } = {}) {
   if (!src?.n) return null; /* (the course's maps not rebuilt yet) */
-  n = src.n;
-  const v = (k, b) => (src[k]?.[b] || 0) / n;
+  const cols = []; for (let k = 2; k <= Math.min(4, par); k++) cols.push(k);
+  const n = src.n, v = (k, b) => (src[k]?.[b] || 0) / n;
   const rows = FROM_ROWS.filter((b) => cols.some((k) => v(k, b) >= 0.005));
   const ORD = { 2: "2nd", 3: "3rd", 4: "4th" };
   return el("div", { class: "ci7-sd" }, [
-    el("p", { class: "ci7-sub" }, `Where the shots were played from · ${who}`),
+    title ? el("p", { class: "ci7-sub" }, `Where the shots were played from · ${who}`) : null,
     el("table", { class: "ci7-sdt" }, [el("thead", {}, el("tr", {}, [el("th", {}, "From"), ...cols.map((k) => el("th", {}, `${ORD[k]} shot`))])),
       el("tbody", {}, rows.map((b) => el("tr", {}, [el("td", {}, b === "Holed" ? "Holed already" : b.replace("-", "–")), ...cols.map((k) => { const x = v(k, b);
         return x < 0.005 ? el("td", { class: "z" }, "·") : el("td", { class: "c num" }, [el("i", { style: `width:${Math.max(6, Math.min(100, x * 100)).toFixed(0)}%` }), x < 0.01 ? "<1%" : pct(x)]); })])))]),
-    note(`% of ${who === "field" ? "the field’s" : `${who}’s`} ${n.toLocaleString()} rounds on this hole, each shot`)]);
+    note(`% of ${who === "field" ? "the field’s" : `${who}’s`} ${n.toLocaleString()} rounds ${where}, each shot`)]);
 }
 
 /* (update 1204) the player against the Top 10 as the Stats page's "Getting better or worse" rows: a track, the Top 10 a hollow dot,

@@ -94,7 +94,21 @@ export async function drawHeat(ctx, course) {
   const udBox = el("div", { class: "sh-tee sh-ud3", hidden: true }); // (update 525: laid out as the Off the tee row, its blocks 3 x 3) // (update 491) up & down by where the approach missed, this pin
   const prev = el("button", { type: "button", class: "btn ghost small" }, "← Prev"), next = el("button", { type: "button", class: "btn ghost small" }, "Next →");
   prev.addEventListener("click", () => go(-1)); next.addEventListener("click", () => go(1));
-  mount(body, el("section", { class: "panel sh-panel" }, [holeBar, el("div", { class: "sh-ctl" }, [pinBar]), head, hist, stratBox, shotRow, teeBox, udBox, calKey, stageWrap, legend, trKey, keys, el("div", { class: "sh-nav" }, [prev, next])]));
+  /* (update 1222) where the shots were played from, at this pin: a button and a pop-up (the course report's table) */
+  const fromBtn = el("button", { type: "button", class: "btn ghost small sh-from-btn" }, "Where the shots were played from");
+  fromBtn.addEventListener("click", async () => {
+    const [{ fromTable, fromOfTrails }, { popup }] = await Promise.all([import("./ciCards.js"), import("./insightPages.js")]);
+    const n = st.hole, ids = (pinNow?.merged || [st.pin[n]]).map(String), X = data.insights?.holes?.[n], pr = X?.par || par;
+    const own = who ? myTrails().filter((t) => t.s != null) : [];
+    let src = null, whoL = "field";
+    if (who && own.length >= 8) { src = fromOfTrails(own, pr); whoL = String(who.label || "").split(" ").filter(Boolean).at(-1) || who.label; }
+    else { const PF = ids.map((id) => X?.pinStats?.[id]?.from).filter((f) => f?.n); if (PF.length) { src = { n: 0 }; for (const f of PF) { src.n += f.n; for (const [k, o] of Object.entries(f)) { if (k === "n") continue; const c = src[k] || (src[k] = {}); for (const [b, v] of Object.entries(o)) c[b] = (c[b] || 0) + v; } } } }
+    const tbl = fromTable(src, pr, whoL, "at this pin", { title: false });
+    const pinTxt = pinLabel(meta, n, st.pin[n]) || "this pin";
+    popup(`Hole ${n} · ${pinTxt}`, el("div", { class: "ci7 ci7-inpop" }, tbl ? [tbl] : [el("p", { class: "ci7-note" }, ctx.state?.isAdmin ? "Shows once this course’s maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps)." : "Not ready for this course yet.")]), "Where the shots were played from");
+    document.querySelector(".ip-popwrap")?.classList.add("ci7-popw");
+  });
+  mount(body, el("section", { class: "panel sh-panel" }, [holeBar, el("div", { class: "sh-ctl" }, [pinBar, fromBtn]), head, hist, stratBox, shotRow, teeBox, udBox, calKey, stageWrap, legend, trKey, keys, el("div", { class: "sh-nav" }, [prev, next])]));
 
   let Z = null, par = 4, size = { w: 0, h: 0 }, pinNow = null, imgFor = null, rot = false;
   // a wide hole on a phone: turned upright, tee at the bottom (as the Course Maps are)
