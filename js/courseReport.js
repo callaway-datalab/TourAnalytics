@@ -287,10 +287,9 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
       const sumSc = (k) => { const o = { n: 0, sum: 0, e: 0, b: 0, p: 0, g: 0 }; for (const P0 of PSs) for (const kk of Object.keys(o)) o[kk] += P0[k]?.[kk] || 0; return o; };
       if (par >= 4 && okD(D.C) && (okD(D.L) || okD(D.R))) { const L0 = D.L || [0, 0], R0 = D.R || [0, 0]; pv.fwy = (L0[1] + R0[1]) / (L0[0] + R0[0]) - D.C[1] / D.C[0]; }
       const facts = []; /* (update 1200) chips, as Course Insights */
-      if (pv.fwy != null) facts.push(`Fairway miss <b>+${pv.fwy.toFixed(2)}</b>`);
-      if (pv.gir != null) facts.push(`Green miss <b>+${pv.gir.toFixed(2)}</b>`);
-      if (pv.go != null) facts.push(`${pv.go >= 0 ? "Go for it" : "Lay up"} <b class="pos">−${Math.abs(pv.go).toFixed(2)}</b>`);
-      if (pv.widths.length) facts.push(`Fairway <b>${Math.min(...pv.widths.map((w) => w[1]))}–${Math.max(...pv.widths.map((w) => w[1]))} yds</b>`);
+      if (pv.fwy != null) facts.push(`Fairway miss <b>+${Math.max(0, pv.fwy).toFixed(2)}</b>`);
+      if (pv.gir != null) facts.push(`Green miss <b>+${Math.max(0, pv.gir).toFixed(2)}</b>`);
+      if (pv.go != null && par >= 5) facts.push(`Go for it vs lay up <b class="${pv.go > 0.005 ? "pos" : pv.go < -0.005 ? "neg" : ""}">${sgn(-pv.go)}</b>`); /* (going less laying up: minus is better) */
       const cl = callOf.get(x.h), [src, srcWho] = shotSrc(x.h, par);
       const myPin = mine ? fromTrails(mine.filter((t) => Number(t.h) === x.h && ids.includes(String(t.p)))) : null, pl = pinLabel(meta, x.h, pid);
       page(`Hole ${x.h} · ${pl}`, holeHtml({ h: x.h, pin: pl, maps,

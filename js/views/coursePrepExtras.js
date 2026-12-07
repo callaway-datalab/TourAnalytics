@@ -374,3 +374,25 @@ export function historyBody(course, who, { rounds, field, ds }, ui = { open: new
       el("div", { class: "ch-two" }, [shotTable("Better here", gains), shotTable("Worse here", losses)])]),
   ]);
 }
+
+/** (update 1200) Course Insights' player card: each tournament here (the year, the finish), the best finish, the edge here
+ *  (strokes gained a round here against elsewhere) and each part of the game a round against the Top 10 finishers here.
+ *  null when they have no rounds here. */
+export function hereSummary(course, who, { rounds, field }) {
+  const here = (rounds || []).filter((rd) => sameCourse(rd.course, course.name)); if (!here.length) return null;
+  const elsewhere = rounds.filter((rd) => !sameCourse(rd.course, course.name));
+  const cntR = (rs) => (rs.some((r) => r.eventLevel) ? Infinity : new Set(rs.map((r) => r.roundNo || r.date)).size);
+  const mostOf = (cs) => { const f = cs.filter(Number.isFinite).sort((a, b) => b - a); return f.length ? f[Math.min(f.length - 1, Math.max(3, Math.ceil(f.length * 0.1)) - 1)] : 0; };
+  const byEv = new Map(); for (const p of field || []) for (const rd of p.rounds) if (rd.event && sameCourse(rd.course, course.name)) { const k = `${rd.event}|${rd.year}`, e = byEv.get(k) || byEv.set(k, new Map()).get(k); (e.get(p.key) || e.set(p.key, []).get(p.key)).push(rd); }
+  const mine = new Map(); for (const rd of here) { const k = `${rd.event}|${rd.year}`; (mine.get(k) || mine.set(k, { event: rd.event, year: String(rd.year || ""), end: rd.date, rs: [] }).get(k)).rs.push(rd); }
+  const top10 = [], evs = [];
+  for (const [k, byP] of byEv) { const most = mostOf([...byP.values()].map(cntR)), list = [...byP].filter(([, rs]) => cntR(rs) >= most).map(([key, rs]) => ({ key, rs, v: perRound(rs) })).sort((a, b) => b.v - a.v);
+    top10.push(...list.slice(0, 10).flatMap((x) => x.rs));
+    const m = mine.get(k); if (!m) continue; const i = list.findIndex((x) => x.key === who.key);
+    evs.push({ ...m, pos: i >= 0 ? i + 1 : null, of: list.length, fin: i >= 0 ? `${i + 1}${["th", "st", "nd", "rd"][(i + 1) % 100 >= 11 && (i + 1) % 100 <= 13 ? 0 : (i + 1) % 10] || "th"}` : m.rs.length < most ? "MC" : "—" }); }
+  for (const [k, m] of mine) if (!byEv.has(k)) evs.push({ ...m, pos: null, of: 0, fin: "—" });
+  evs.sort((a, b) => String(b.year).localeCompare(String(a.year)) || String(b.end).localeCompare(String(a.end)));
+  const best = evs.filter((e) => e.pos).sort((a, b) => a.pos - b.pos)[0] || null;
+  const cats = CATEGORIES.map(([c, l]) => { const a = perRound(here, c), b = top10.length ? perRound(top10, c) : null; return { k: l, v: a != null && b != null ? a - b : null }; }).filter((x) => x.v != null);
+  return { here: here.length, events: evs, best, edge: elsewhere.length ? perRound(here) - perRound(elsewhere) : null, cats, nTop: top10.length };
+}

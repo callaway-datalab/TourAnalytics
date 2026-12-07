@@ -8,12 +8,12 @@
  * The player at this course (their history and edge) follows, as before.
  */
 import { el, mount } from "../ui.js";
-import { parScoring, holeCalls, strategyScores, biggestGaps, holeGaps } from "../courseCalls.js";
+import { parScoring, holeCalls, strategyScores, biggestGaps, holeGaps, fieldHoles } from "../courseCalls.js";
 import { FROM_ROWS, fromB } from "../courseShots.js";
 import { pctColor, pctOfRank } from "../defs.js";
 import { targetMix } from "./coursePrepInsights.js";
 
-const st = { hole: null };
+const st = { hole: null, par: null };
 let lastDraw = null;
 /** open a hole in the list and scroll to it (from the Against the Top 10 rows) */
 export function openHoleCard(h) { st.hole = Number(h); lastDraw?.(); document.querySelector(".ci7-holes .ci7-row.open")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
@@ -43,11 +43,23 @@ export function scoresCard(I) {
 /* ---------------- 2. where the scoring is ---------------- */
 export function parCard(I) {
   const P = parScoring(I); if (!P) return null;
-  return card("ci7-par", "Where the scoring is", P.title, [
-    el("div", { class: "ci7-par3", style: `--n:${P.rows.length}` }, P.rows.map((r) => el("div", { class: "ci7-pt" }, [
-      el("span", {}, `Par ${r.pp}s · ${r.n}`), el("b", { class: `num ${r.toPar > 0.005 ? "neg" : r.toPar < -0.005 ? "pos" : ""}` }, p2(r.toPar)),
-      mixBar(r.e, r.b, r.g, r.d2), el("small", {}, `${pct(r.b)} birdie+ · ${pct(r.g)} bogey+`)]))),
-    note(`The field’s strokes to par a round, across each type of hole · the course: ${p2(P.total)} a round`)]);
+  const box = el("section", { class: "ci7 ci7-par" }), FH = fieldHoles(I);
+  /* (update 1200) a tap on a par type: its holes, each with its scoring (a tap on one opens it in Hole by hole) */
+  const draw = () => {
+    const open = st.par, xs = open ? FH.filter((o) => o.par === open).sort((a, b) => a.avg - b.avg) : [];
+    mount(box, [el("p", { class: "ci7-kick" }, "Where the scoring is"), el("h2", { class: "ci7-h" }, P.title),
+      el("div", { class: "ci7-par3", style: `--n:${P.rows.length}` }, P.rows.map((r) => { const b = el("button", { type: "button", class: `ci7-pt${open === r.pp ? " on" : ""}`, "aria-expanded": String(open === r.pp) }, [
+        el("span", {}, `Par ${r.pp}s · ${r.n}`), el("b", { class: `num ${r.toPar > 0.005 ? "neg" : r.toPar < -0.005 ? "pos" : ""}` }, p2(r.toPar)),
+        mixBar(r.e, r.b, r.g, r.d2), el("small", {}, `${pct(r.b)} birdie+ · ${pct(r.g)} bogey+`), el("em", { class: "ci7-ptc" }, open === r.pp ? "Hide holes ▴" : "Holes ▾")]);
+        b.addEventListener("click", () => { st.par = open === r.pp ? null : r.pp; draw(); }); return b; })),
+      xs.length ? el("div", { class: "ci7-parh" }, xs.map((o) => { const b = el("button", { type: "button", class: "ci7-row", style: `--c:${GC[o.f >= 0.1 ? "att" : o.f <= -0.1 ? "hold" : "mid"]}` }, [
+        el("span", { class: "ci7-hn" }, [`No. ${o.h}`, el("small", {}, `P${o.par}`)]),
+        el("span", { class: "ci7-mid" }, [mixBar(o.e, o.b, o.g, o.d2), el("span", { class: "ci7-call" }, `${pct(o.b)} birdie+ · ${pct(o.g)} bogey+`)]),
+        el("strong", { class: `ci7-ix num ${o.avg > 0.005 ? "neg" : o.avg < -0.005 ? "pos" : ""}` }, p2(o.avg)), el("span", { class: "ci7-car", "aria-hidden": "true" }, "›")]);
+        b.addEventListener("click", () => openHoleCard(o.h)); return b; })) : null,
+      note(`The field’s strokes to par a round across each type of hole · the course: ${p2(P.total)} a round${open ? " · holes: to par a play" : " · tap one for its holes"}`)]);
+  };
+  draw(); return box;
 }
 
 /* ---------------- 3. hole by hole ---------------- */
@@ -81,7 +93,7 @@ export function holesCard(I, H, { me = null, mine = null, toMap = null, pinName 
 function holeDetail(I, o, g, { me, mine, toMap }) {
   const mixRow = (label, s, n) => { if (!s?.n) return null; const nn = s.n, e = (s.e || 0) / nn, b = ((s.e || 0) + (s.b || 0)) / nn, gg = (s.g || 0) / nn, v = s.sum / nn;
     return el("div", { class: "ci7-mix" }, [el("span", {}, [label, el("small", {}, `${n ?? nn} ${(n ?? nn) === 1 ? "rd" : "rds"}`)]), mixBar(e, b, gg), el("b", { class: `num ${v > 0.005 ? "neg" : v < -0.005 ? "pos" : ""}` }, (o.par + v).toFixed(2))]); };
-  const facts = o.facts.filter((f) => f.chip || f.k === "go").map((f) => el("span", { class: "ci7-chip" }, f.k === "go" ? [f.t, " ", el("b", { class: "pos" }, f.vt)] : [f.chip[0], " ", el("b", {}, f.chip[1])]));
+  const facts = (o.chips || []).map(([l, v, c]) => el("span", { class: "ci7-chip" }, [l, " ", el("b", { class: c || null }, v)])); /* (update 1200: the fairway, the green, going for it) */
   if (o.blow) facts.unshift(el("span", { class: "ci7-chip warn" }, ["⚠ Doubles ", el("b", {}, pct(o.d2))]));
   const map = toMap ? el("button", { type: "button", class: "ci7-btn" }, "Open in Strategy Maps →") : null;
   if (map) map.addEventListener("click", () => toMap(o.h));
@@ -100,7 +112,7 @@ function shotTable(I, o, me, mine) {
     for (const t of own) { const qs = [...t.shots].sort((a, b) => a[0] - b[0]); for (const k of cols) { const q = qs.find((x) => x[0] === k), b = q ? fromB(q) : "Holed"; if (!b) continue; const c = fr[k] || (fr[k] = {}); c[b] = (c[b] || 0) + 1; } }
     src = fr; who = lastOf(me.label);
   } else src = I.holes?.[o.h]?.from || null;
-  if (!src?.n) return el("p", { class: "ci7-note" }, "Where the shots were played from shows once this course’s maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps).");
+  if (!src?.n) return null; /* (the course's maps not rebuilt yet) */
   n = src.n;
   const v = (k, b) => (src[k]?.[b] || 0) / n;
   const rows = FROM_ROWS.filter((b) => cols.some((k) => v(k, b) >= 0.005));
@@ -111,6 +123,22 @@ function shotTable(I, o, me, mine) {
       el("tbody", {}, rows.map((b) => el("tr", {}, [el("td", {}, b === "Holed" ? "Holed already" : b.replace("-", "–")), ...cols.map((k) => { const x = v(k, b);
         return x < 0.005 ? el("td", { class: "z" }, "·") : el("td", { class: "c num" }, [el("i", { style: `width:${Math.max(6, Math.min(100, x * 100)).toFixed(0)}%` }), x < 0.01 ? "<1%" : pct(x)]); })])))]),
     note(`% of ${who === "field" ? "the field’s" : `${who}’s`} ${n.toLocaleString()} rounds on this hole, each shot`)]);
+}
+
+/* ---------------- 5. the player here (update 1200: as the mock-up) ---------------- */
+/** sm: hereSummary(); more: the full history (shown by the button) */
+export function playerCard(course, me, sm, more) {
+  if (!sm) return null;
+  const last = lastOf(me.label), evs = sm.events.slice(0, 3), tiles = evs.map((e) => el("div", { class: "ci7-tile", style: `--c:${e.pos ? pctColor(pctOfRank(e.pos, e.of || e.pos)) : "var(--bx-rule2)"}` }, [el("span", {}, e.year), el("b", { class: "num" }, e.fin)]));
+  if (sm.edge != null) tiles.push(el("div", { class: "ci7-tile", style: `--c:${sm.edge >= 0 ? "var(--pm-gain)" : "var(--pm-loss)"}` }, [el("span", {}, "Edge here"), el("b", { class: `num ${sm.edge >= 0.005 ? "pos" : sm.edge <= -0.005 ? "neg" : ""}` }, p2(sm.edge))]));
+  const mx = Math.max(0.2, ...sm.cats.map((c) => Math.abs(c.v)));
+  const rows = sm.cats.map((c) => el("div", { class: "ci7-cr" }, [el("span", {}, c.k), el("span", { class: "ci7-crb" }, el("i", { class: c.v >= 0 ? "up" : "dn", style: `${c.v >= 0 ? "left" : "right"}:50%;width:${((Math.abs(c.v) / mx) * 50).toFixed(1)}%` })), el("b", { class: `num ${c.v >= 0.005 ? "pos" : c.v <= -0.005 ? "neg" : ""}` }, p2(c.v))]));
+  const box = el("div", { class: "ci7-more", hidden: "" }), btn = more ? el("button", { type: "button", class: "ci7-btn" }, `Show ${last}’s rounds here`) : null;
+  btn?.addEventListener("click", () => { const on = box.hidden; box.hidden = !on; btn.textContent = on ? "Hide the rounds" : `Show ${last}’s rounds here`; if (on && !box.firstChild) mount(box, more()); });
+  return card("ci7-me", `${last} at ${course.name}`, sm.best ? `Best finish ${sm.best.fin} (${sm.best.year})` : `${sm.here} ${sm.here === 1 ? "round" : "rounds"} here`, [
+    tiles.length ? el("div", { class: "ci7-tiles", style: `--n:${tiles.length}` }, tiles) : null,
+    note(`Finish by year · Edge here: strokes gained a round here against ${last}’s other courses`),
+    rows.length ? el("p", { class: "ci7-sub" }, "Strokes gained a round vs the Top 10 here") : null, ...rows, btn, box]);
 }
 
 /* ---------------- 4. the strategy score ---------------- */

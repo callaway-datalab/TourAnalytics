@@ -48,24 +48,18 @@ export function holeCalls(I, H, pinName = null) {
     if (o.par >= 5 && g && l && g[0] >= 10 && l[0] >= 10) { const d = l[1] / l[0] - g[1] / g[0]; facts.push({ k: "go", w: Math.abs(d), t: d > 0 ? "Go for it in two" : "Lay up", v: -Math.abs(d), vt: `−${Math.abs(d).toFixed(2)}`, good: true }); }
     if (x.fwy != null && x.fwy >= 0.08 && x.fwy - fwyMed >= 0.05) facts.push({ k: "fwy", w: x.fwy - fwyMed, t: "Find the fairway", vt: `miss costs ${x.fwy.toFixed(2)}`, chip: ["Fairway miss", `+${x.fwy.toFixed(2)}`] });
     if (x.gir != null && x.gir - girMed >= 0.1) facts.push({ k: "gir", w: x.gir - girMed, t: "Hit the green", vt: `miss costs ${x.gir.toFixed(2)}`, chip: ["Green miss", `+${x.gir.toFixed(2)}`] });
-    if (x.miss && x.miss.by >= 0.08) { const ok = x.miss.worse === "left" ? "right" : "left"; facts.push({ k: "tee", w: x.miss.by, t: `Miss ${ok} off the tee, not ${x.miss.worse}`, vt: `+${x.miss.by.toFixed(2)}`, chip: [`Tee: miss ${ok}`, `+${x.miss.by.toFixed(2)}`] }); }
-    /* the green's worst miss against its best, the pin where it matters most (Cal's read) */
-    let gm = null;
-    for (const [pid, R] of Object.entries(X.strategy || {})) { if (pid === "*" || !R?.items) continue;
-      const bI = R.items.find((it) => it.h === "Best miss"), wI = R.items.find((it) => it.h === "Worst miss"); if (!bI || !wI) continue;
-      const bm = /miss the green, miss (.+?): ([\d.]+) \((?:only )?(\d+) samples?\)/.exec(bI.t || ""), wm = /Worst: (.+?) \(([\d.]+), (?:only )?(\d+) samples?\)/.exec(wI.t || ""); if (!bm || !wm) continue;
-      const sp = Number(wm[2]) - Number(bm[2]); if (Number(wm[3]) >= 8 && sp >= 0.15 && (!gm || sp > gm.sp)) gm = { sp, best: bm[1], worst: wm[1], pid }; }
-    if (gm) { const pn = pinName ? pinName(o.h, gm.pid) : null; facts.push({ k: "green", w: gm.sp * 0.8, t: `Miss the green ${gm.best}, not ${gm.worst}`, vt: `+${gm.sp.toFixed(2)}`, pin: pn, chip: [`Green: miss ${gm.best}`, `+${gm.sp.toFixed(2)}`] }); }
-    /* where the Top 10 gain most */
-    const t = X.top || {}, tn = t.n || 0, rn = (X.field?.n || 0) - tn;
-    if (tn >= 10 && rn >= 30) { const d = t.sum / tn - ((X.field.sum || 0) - t.sum) / rn; if (d <= -0.15) facts.push({ k: "top", w: Math.abs(d) * 0.7, t: "Top 10 gain most here", vt: `${Math.abs(d).toFixed(2)} a play`, chip: ["Top 10 edge", Math.abs(d).toFixed(2)] }); }
+    /* (update 1200: no tee-miss, green-miss-side or Top 10 calls: only the fairway, the green and going for it) */
+    const chips = [];
+    if (o.par >= 4 && x.fwy != null) chips.push(["Fairway miss", `+${Math.max(0, x.fwy).toFixed(2)}`, ""]);
+    if (x.gir != null) chips.push(["Green miss", `+${Math.max(0, x.gir).toFixed(2)}`, ""]);
+    if (o.par >= 5 && g && l && g[0] >= 10 && l[0] >= 10) { const dv = g[1] / g[0] - l[1] / l[0]; chips.push(["Go for it vs lay up", p2(dv), dv < -0.005 ? "pos" : dv > 0.005 ? "neg" : ""]); }
     facts.sort((a, b) => b.w - a.w);
     const blow = o.d2 >= 0.06;
     const call = blow ? { t: `⚠ ${pc(o.d2)} doubles`, vt: facts[0] ? facts[0].t.toLowerCase() : "take the safe line" }
       : o.h === hardest.h && (!facts[0] || facts[0].w < 0.15) ? { t: "Hardest hole", vt: `${p2(o.avg)} to par` }
       : facts[0] ? { t: facts[0].t, vt: facts[0].vt } : { t: o.f >= 0.1 ? "A birdie chance" : o.f <= -0.05 ? "Par is a good score" : "Middle of the green", vt: "" };
     const grp = AGG_GROUPS.find(([, , , test]) => test(o.f))[0];
-    return { ...o, yds: x.yds || null, grp, blow, call, facts: facts.slice(0, 3), me: x.me, top: x.top, field: x.field };
+    return { ...o, yds: x.yds || null, grp, blow, call, facts: facts.slice(0, 3), chips, me: x.me, top: x.top, field: x.field };
   });
   const by = [...out].sort((a, b) => b.f - a.f), hi = by[0], lo = by.at(-1), blows = out.filter((o) => o.blow).sort((a, b) => b.d2 - a.d2);
   const back = [lo, ...blows.filter((o) => o.h !== lo.h)].slice(0, 2).map((o) => o.h);

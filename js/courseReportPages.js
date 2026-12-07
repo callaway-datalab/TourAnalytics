@@ -201,7 +201,7 @@ export function holes2(o) {
   const av = (s) => (s?.n ? s.sum / s.n : null);
   const rows = groups.map(([g, name, what]) => { const xs = C.holes.filter((x) => x.grp === g).sort((a, b) => b.f - a.f); if (!xs.length) return "";
     return `<div class="gh" style="color:${GCOL[g]}">${name} <span>${xs.length} ${xs.length === 1 ? "hole" : "holes"} · ${what}</span></div>${xs.map((x) => {
-      const chips = x.facts.filter((f) => (f.chip || f.k === "go") && f.t !== x.call.t && !(x.blow && f === x.facts[0])).map((f) => `<span class="chip">${f.k === "go" ? `${esc(f.t)} <b class="pos">${esc(f.vt)}</b>` : `${esc(f.chip[0])} <b>${esc(f.chip[1])}</b>`}</span>`);
+      const chips = (x.chips || []).map(([l, v, c]) => `<span class="chip">${esc(l)} <b class="${c}">${esc(v)}</b></span>`); /* (update 1200: the fairway, the green, going for it) */
       const me = o.who ? av(x.me) : null;
       return `<div class="hr${x.blow ? " blow" : ""}" style="border-left-color:${GCOL[g]}"><div class="hn"><b>${x.h}</b><small>Par ${x.par}${x.yds ? ` · ${x.yds}` : ""}</small></div>
         <div class="hm">${mixBar(x.e, x.b, x.g, x.d2)}<small>Field ${sgn(x.avg)}${o.who ? ` · ${esc(o.who)} ${me == null ? "—" : sgn(me)}` : ""}</small></div>
@@ -214,7 +214,7 @@ export function holes2(o) {
 /** the approach chart: optimal (bars) against as played (a line on each), shares by range */
 export function stratChartSvg(e, a) {
   const R = ["30–50", "50–100", "100–120", "120–140", "140–160", "160–180", "180–200", "200–220", ">220"];
-  const W = 640, Hh = 280, bw = W / R.length, mx = Math.max(0.1, ...e, ...(a || [])) * 1.15, y = (v) => Hh - 24 - (v / mx) * (Hh - 40);
+  const W = 640, Hh = 210, bw = W / R.length, mx = Math.max(0.1, ...e, ...(a || [])) * 1.15, y = (v) => Hh - 24 - (v / mx) * (Hh - 40);
   const step = mx > 0.4 ? 0.2 : mx > 0.2 ? 0.1 : 0.05, ticks = []; for (let t = 0; t <= mx; t += step) ticks.push(t);
   return `<svg viewBox="0 0 ${W} ${Hh}" class="sch">${ticks.map((t) => `<line x1="0" x2="${W}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="#e3e6ea" stroke-dasharray="3 3"/><text x="0" y="${(y(t) - 3).toFixed(1)}" font-size="10" fill="#6b7480">${Math.round(t * 100)}%</text>`).join("")}
     ${R.map((l, i) => { const x = i * bw + 12, w = bw - 24; return `<rect x="${x.toFixed(1)}" y="${y(e[i]).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, y(0) - y(e[i])).toFixed(1)}" rx="3" fill="#d4b483"/>${a ? `<line x1="${(x - 4).toFixed(1)}" x2="${(x + w + 4).toFixed(1)}" y1="${y(a[i]).toFixed(1)}" y2="${y(a[i]).toFixed(1)}" stroke="#1f6feb" stroke-width="3" stroke-linecap="round"/>` : ""}<text x="${(x + w / 2).toFixed(1)}" y="${Hh - 6}" font-size="10.5" fill="#4a535e" text-anchor="middle">${l}</text>`; }).join("")}</svg>`;
