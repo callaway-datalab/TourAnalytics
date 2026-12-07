@@ -874,7 +874,7 @@ function renderRound(main, params, flash, previewClient) {
   // keyboard would close after every digit, so it only updates the bits that depend on it.
   // the next shot appears as soon as the one before it is complete (without redrawing, so the keyboard stays up)
   function revealNext() {
-    const focus = strokes.findIndex((x) => !isComplete(x));
+    const focus = strokes.findIndex((x) => x.open || !isComplete(x)); // (update 1239: not while you're still on the shot before it)
     holeBox.querySelectorAll(".shot-card.shot-later").forEach((c) => { if (focus < 0 || Number(c.dataset.i) <= focus) { c.hidden = false; c.classList.remove("shot-later"); } });
   }
   function changed(redraw = true, anchor = null) {
@@ -1060,7 +1060,7 @@ function renderRound(main, params, flash, previewClient) {
       // shots after it stay out of the way until you get there
       ...(() => {
         const focus = strokes.findIndex((x) => x.open || !isComplete(x)); // (update 1236) the shot you're on: still open, or not finished; the next one shows once you tap Next shot
-        const untouched = (x) => !x.endLie && (x.endDist === "" || x.endDist == null) && !x.club && !x.manualStart;
+        const untouched = (x) => !x.endLie && (x.endDist === "" || x.endDist == null) && (!x.club || x.clubAuto) && !x.manualStart; // (update 1239: a suggested club isn't a start)
         return strokes.map((x, i) => {
           const c = strokeCard(x, i, ro);
           if (focus >= 0 && i > focus && untouched(x)) { c.hidden = true; c.classList.add("shot-later"); } // shown when you get there
@@ -1068,7 +1068,7 @@ function renderRound(main, params, flash, previewClient) {
         });
       })(),
       ro ? null : el("div", { class: "shot-tools" }, [
-        (() => { const b = el("button", { type: "button", class: "btn ghost add-shot" }, "\uFF0B Add a shot"); b.addEventListener("click", () => { strokes.push({ ...blankStroke(), open: true }); changed(true, strokes.length - 1); }); return b; })(),
+        /* (update 1239: no Add a shot: Next shot on the last shot makes the next one) */
         strokes.length > 1 ? (() => { const b = el("button", { type: "button", class: "link danger" }, "Remove last shot"); b.addEventListener("click", () => { strokes.pop(); changed(); }); return b; })() : null,
         resetHoleBtn(), // (update 1233: here, with the other hole tools)
       ]),
@@ -1425,11 +1425,20 @@ function renderRound(main, params, flash, previewClient) {
         const d = el("button", { type: "button", class: "btn done-shot ra-next", disabled: !isComplete(s), title: "Fill in where it finished first" }, s.endLie === "Holed" ? "Done \u2713" : "Next shot \u2192");
         d.addEventListener("click", () => {
           if (!isComplete(s)) return;
-          s.open = false; s.editFrom = false; drawHole(i);
-          const next = holeBox.querySelector(`[data-i="${i + 1}"]`);
-          const rail = document.querySelector(".rail");
-          const pinned = rail && ["sticky", "fixed"].includes(getComputedStyle(rail).position) ? Math.max(0, rail.getBoundingClientRect().bottom) : 0;
-          if (next) window.scrollTo({ top: window.scrollY + next.getBoundingClientRect().top - pinned - 8, behavior: "smooth" });
+          /* (update 1239) the last shot and not holed: the next shot is made for you (no Add a shot button) */
+          if (s.endLie !== "Holed" && i === strokes.length - 1) { strokes.push({ ...blankStroke(), open: true }); chain(); }
+          s.open = false; s.editFrom = false; document.activeElement?.blur?.();
+          if (i < strokes.length - 1) changed(true, i); else drawHole(i);
+          /* (update 1239) then the next shot is scrolled to the top of the screen, under the top bar (after the hole's own scroll fix) */
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            const next = holeBox.querySelector(`[data-i="${i + 1}"]`); if (!next) return;
+            const rail = document.querySelector(".rail");
+            const pinned = rail && ["sticky", "fixed"].includes(getComputedStyle(rail).position) ? Math.max(0, rail.getBoundingClientRect().bottom) : 0;
+            const top = Math.max(0, window.scrollY + next.getBoundingClientRect().top - pinned - 8);
+            const pad = holeBox.parentElement?.querySelector(":scope > .ra-pad");
+            if (pad) { const room = document.documentElement.scrollHeight - window.innerHeight; if (top > room) pad.style.height = `${pad.offsetHeight + Math.ceil(top - room)}px`; }
+            window.scrollTo({ top, behavior: "smooth" });
+          }));
         });
         return d;
       })(),
