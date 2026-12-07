@@ -4637,3 +4637,43 @@ html[data-theme] .pm-bw-why .pm-dbl.lead .pm-cat-name { color: var(--bx-gold); }
 html[data-theme] .pm-track .pm-arwbox { position: absolute; top: 0; height: 14px; container-type: inline-size; pointer-events: none; }
 html[data-theme] .pm-track .pm-arwbox .pm-arw.r { left: 100%; } html[data-theme] .pm-track .pm-arwbox .pm-arw.l { left: 0; }
 @container (max-width: 25.9px) { html[data-theme] .pm-track .pm-arwbox .pm-arw { display: none; } }
+/* (update 1212) Skill importance: the part of the game the title names */
+html[data-theme] .td-sk-l .td-sk-tag { display: block; margin-top: 2px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--bx-gold); }
+/* (update 1212) the player's card: dumbbells with no dividers, one scale underneath */
+html[data-theme] .ci-dbl-min .pm-dbl, html[data-theme] .ci-dbl-min .pm-dbl + .pm-dbl, html[data-theme] .ci-dbl-min .ci-dax + .pm-dbl, html[data-theme] .ci-dbl-min .ci-dbr { border-top: 0 !important; }
+html[data-theme] .ci-dbl-min .ci-dbr { padding: 6px 0 !important; }
+html[data-theme] .ci-dbl-min .ci-dax { margin-top: 2px; }
+/* (update 1212) Rankings: Times at the Top as tall as the block beside it (its lists scroll to fill; 208px at least) */
+@media (min-width: 900px) {
+  html[data-theme] .rk-on .sg-panel > .rk-field { align-self: stretch; display: flex; flex-direction: column; }
+  html[data-theme] .rk-on .rk-field .rk-two { flex: 1 1 auto; min-height: 0; }
+  html[data-theme] .rk-on .rk-field .rk-col { display: flex; flex-direction: column; min-height: 0; }
+  html[data-theme] .rk-on .rk-field .rk-colscroll { flex: 1 1 0; max-height: none; min-height: 208px; }
+}
+/* (update 1212) Home's favorite stars: far left in Pick your players, beside each name in the player types' lists, left of each favorite */
+.td-pl-row { grid-template-columns: 2.2em 2.6em minmax(0, 1fr) 4.2em 4.4em; }
+@media (max-width: 560px) { .td-pl-row { grid-template-columns: 2.2em 2.2em minmax(0, 1fr) 3.8em; } }
+.td-pl-star { min-width: 36px; min-height: 36px; }
+.td.pt-pop .pt-roww { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; border-top: 1px solid var(--td-rule); }
+.td.pt-pop .pt-roww .pt-row { border-top: 0; }
+.td-fav-w { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 4px; }
+.td-ov .td-fav-w > .td-pl-star { align-self: center; }
+/* (update 1212) Course Prep: one card like the other pages' blocks (gold top rule, gold kicker), the narrow year pill beside the
+   search, and the courses as rows inside it, split by thin rules, instead of separate boxes */
+html[data-theme] .prc-panel.prc-v2 { background: var(--bx-card) !important; border-top: 4px solid var(--bx-band) !important; border-radius: 0 !important; padding: 16px 18px 6px !important; }
+html[data-theme] .prc-v2 .prc-k { color: var(--bx-gold); }
+html[data-theme] .prc-v2 .prc-head h2 { font: 900 1.6rem var(--font-body); text-transform: uppercase; letter-spacing: 0; }
+html[data-theme] .prc-v2 .prc-n { background: var(--bx-band); color: #0b0b0c; }
+html[data-theme] .prc-v2 .pr-year-row { flex-wrap: nowrap; gap: 8px; }
+html[data-theme] .prc-v2 .prc-yr { flex: none; display: inline-flex; }
+html[data-theme] .prc-v2 .prc-yr[hidden] { display: none; }
+html[data-theme] .prc-v2 .pr-year-row .pr-course-q { flex: 1 1 auto; min-width: 0; min-height: 40px; margin: 0; background-color: var(--bx-paper, rgba(127,127,127,0.08)) !important; border: 1px solid var(--bx-rule2) !important; }
+html[data-theme] .prc-v2 .pr-course-grid { gap: 0 !important; margin: 4px -18px 0; }
+html[data-theme] .prc-v2 .pr-course.prc { border-radius: 0 !important; border-left: 0 !important; background: transparent !important; box-shadow: none !important; outline: 0 !important; border-top: 1px solid var(--bx-rule) !important; padding: 14px 18px !important; }
+html[data-theme] .prc-v2 .pr-course.prc:hover { background: color-mix(in srgb, var(--bx-band) 7%, transparent) !important; }
+@media (max-width: 640px) {
+  html[data-theme] .prc-panel.prc-v2 { padding: 14px 14px 4px !important; }
+  html[data-theme] .prc-v2 .pr-course-grid { margin: 4px -14px 0; }
+  html[data-theme] .prc-v2 .pr-course.prc { padding: 12px 14px !important; }
+}
+html[data-theme] .prc-v2 .prc-chips { row-gap: 4px; }

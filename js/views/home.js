@@ -282,7 +282,7 @@ export async function render(main, { previewClient } = {}) {
         void ini; const card = el("button", { type: "button", class: "td-fav nav", title: `Open ${nm}'s pages` }, [ /* (update 1144: no initials circle) */
           el("div", { class: "td-fav-id" }, [el("strong", {}, nm), hb.sub]), hb.stats, el("span", { class: "td-ov-chev", "aria-hidden": "true" }, "›")]);
         card.addEventListener("click", () => { setCurrent({ key: k, label: nm }); window.scrollTo({ top: 0 }); }); // (update 848: their Home, as the header's player) void openStatsTab;
-        fillHead(k); return card; }))]));
+        fillHead(k); return el("div", { class: "td-fav-w" }, [starEl(k, nm, (now) => { if (now) return; if (!favs.length) { refresh(); return; } drawOvTop().catch(() => {}); }) /* (update 1212: tap to take them off your favorites) */, card]); }))]));
     favGrad();
   }
   mount(root, [ // (update 839: the Daily Tour Report and its headings first, then the front page, Your favorites, the sections)
@@ -735,7 +735,7 @@ export async function render(main, { previewClient } = {}) {
           ...(() => { const dvOf = (b0) => (sk.a[b0] != null && sk.top[b0] != null ? sk.a[b0] - sk.top[b0] : null) /* (update 898: the player (or the field) against the top 10) */, mxD = Math.max(0.001, ...sk.bands.map((b0) => Math.abs(dvOf(b0) ?? 0)));
             // (update 886) each gap shaded by its size, smallest faint to largest strong: gold where the top 10 are ahead, blue where they're not
             return sk.bands.map((b0) => { const dv = dvOf(b0), t0 = dv == null ? 0 : 0.12 + 0.68 * (Math.abs(dv) / mxD);
-              return el("div", { class: "td-sk-row" }, [el("span", { class: "td-sk-l" }, lbl0(b0)), el("div", {}, [barS(sk.a[b0], "me"), barS(sk.top[b0], "top")]), el("span", { class: "td-sk-d" }, dv == null ? "" : el("b", { class: "td-sk-dv", style: `background:rgba(${dv >= 0 ? "48,209,88" : "255,69,58"},${t0.toFixed(2)}) /* (update 1096: green ahead of the top 10, red behind) */ /* (update 888: the legend's colours: gold where the top 10 are ahead, blue where the other bar is) */` }, f3(dv)))]); }); })()]),
+              return el("div", { class: `td-sk-row${!sk.perDist && b0 === `CAT|${CATN[sk.cat]}` ? " key" : ""}` }, [el("span", { class: "td-sk-l" }, [lbl0(b0), !sk.perDist && b0 === `CAT|${CATN[sk.cat]}` ? el("small", { class: "td-sk-tag" }, "decides it") : null]) /* (update 1212) the part the title names */, el("div", {}, [barS(sk.a[b0], "me"), barS(sk.top[b0], "top")]), el("span", { class: "td-sk-d" }, dv == null ? "" : el("b", { class: "td-sk-dv", style: `background:rgba(${dv >= 0 ? "48,209,88" : "255,69,58"},${t0.toFixed(2)}) /* (update 1096: green ahead of the top 10, red behind) */ /* (update 888: the legend's colours: gold where the top 10 are ahead, blue where the other bar is) */` }, f3(dv)))]); }); })()]),
         el("p", { class: "td-sk-note" }, `Diff.: ${sk.who === "Rest of the field" ? "the rest of the field" : sk.who === "You" ? "you" : sk.who.replace(/, .*$/, "")} against the top 10, strokes gained ${sk.perRound ? "per round" : "a shot"} (minus: behind the top 10, plus: ahead)`),
         el("div", { class: "td-legend" }, [el("span", { class: "gray" }, sk.who), el("span", { class: "gold" }, "Top 10")])]);
       const g = 0 && groupBars(sk.bands.map((b0) => ({ label: String(b0).replace(/^\w+\|/, "").replace(/ tee shots$/, ""), a: sk.a[b0] ?? 0, b: sk.top[b0] ?? 0 })), { la: sk.who, lb: "Top 10", fmt: (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(3) }); /* (update 799: that part of the game by distance; 803: a shot, 3 decimals) */
@@ -1020,33 +1020,41 @@ export async function render(main, { previewClient } = {}) {
   // and Around the Tour. Starring one keeps you here; "See your Tour Report" switches to your favorites.
   const isFresh = () => staff && !selfKey && !keys.filter((k) => k !== ownKey).length && !picked.size && !(team.isTeam && teamKeys.length);
   let freshQ = "", freshAdded = new Set();
+  /* (update 1212) one favorite star everywhere on Home (Pick your players, the player types' lists, Your favorites): it adds or
+     removes the player from your favorites, then the parts of the page that list them are drawn again */
+  let freshRepaint = null;
+  const favOn = (k) => favs.includes(k) || freshAdded.has(k), favCount = () => new Set([...favs, ...freshAdded]).size;
+  async function toggleFav(k, nm) { const wl = await import("../watchlist.js"); await wl.loadWatch().catch(() => {}); await wl.toggleFavorite(k); const now = (wl.watchPrefs().players || []).includes(k); labels.set(k, nm);
+    if (now) { if (isFresh()) freshAdded.add(k); else if (!favs.includes(k)) favs = [...favs, k]; } else { freshAdded.delete(k); favs = favs.filter((x) => x !== k); keys = keys.filter((x) => x !== k); }
+    return now; }
+  const starEl = (k, nm, after = null) => { const on = favOn(k), b = el("button", { type: "button", class: `td-pl-star${on ? " on" : ""}`, "aria-pressed": String(on), "aria-label": `${on ? "Remove" : "Add"} ${nm} ${on ? "from" : "to"} your favorites`, title: on ? "Remove from your favorites" : "Add to your favorites" }, on ? "\u2605" : "\u2606");
+    b.addEventListener("click", async (e) => { e.stopPropagation(); e.preventDefault(); b.disabled = true;
+      try { const now = await toggleFav(k, nm); b.classList.toggle("on", now); b.textContent = now ? "\u2605" : "\u2606"; b.setAttribute("aria-pressed", String(now)); b.setAttribute("aria-label", `${now ? "Remove" : "Add"} ${nm} ${now ? "from" : "to"} your favorites`); b.disabled = false; after?.(now); }
+      catch (err) { console.error(err); alert("Couldn\u2019t update your favorites just now."); b.disabled = false; } });
+    return b; };
   function freshPlayers() {
     const SY = seasonYr(), R = ranksFor(SY).by, rk = R.TOTAL || new Map(), nR = R["TOTAL#"] || rk.size;
     const ps = field.map((p) => { const rs = rawOf(p).filter((r) => inYr(r, SY)); return rs.length ? { k: p.key, name: nameOf(p.key), rs, n: rs.length, ev: rs.every((r) => r.eventLevel), v: avgOf(rs, tot), rk: rk.get(p.key) || null } : null; }).filter(Boolean)
       .sort((a, b) => (a.rk ?? 1e9) - (b.rk ?? 1e9) || b.v - a.v);
-    const favNow = new Set([...favs, ...freshAdded]);
     const list = el("div", { class: "td-pl-list", role: "list" }), cnt = el("span", { class: "td-pl-n" });
-    const go = el("button", { type: "button", class: "td-pl-go", hidden: !favNow.size }, "See your Tour Report \u2192");
+    const go = el("button", { type: "button", class: "td-pl-go", hidden: !favCount() }, "See your Tour Report \u2192");
     const paint = () => { const q = freshQ.trim().toLowerCase(), xs = ps.filter((x) => !q || x.name.toLowerCase().includes(q));
       cnt.textContent = `${xs.length} player${xs.length === 1 ? "" : "s"}${tourPick && tourPick !== ALL ? ` on the ${tourName(tourPick)}` : ""} · ${SY}`;
-      go.hidden = !favNow.size; go.textContent = `See your Tour Report (${favNow.size} favorite${favNow.size === 1 ? "" : "s"}) \u2192`;
-      mount(list, xs.length ? xs.map((x) => { const on = favNow.has(x.k), star = el("button", { type: "button", class: `td-pl-star${on ? " on" : ""}`, "aria-pressed": String(on), "aria-label": `${on ? "Remove" : "Add"} ${x.name} ${on ? "from" : "to"} your favorites` }, on ? "\u2605" : "\u2606");
-        star.addEventListener("click", async () => { star.disabled = true;
-          try { const wl = await import("../watchlist.js"); await wl.loadWatch().catch(() => {}); await wl.toggleFavorite(x.k); const now = (wl.watchPrefs().players || []).includes(x.k);
-            if (now) { favNow.add(x.k); freshAdded.add(x.k); } else { favNow.delete(x.k); freshAdded.delete(x.k); favs = favs.filter((k) => k !== x.k); } labels.set(x.k, x.name); paint(); }
-          catch (e) { console.error(e); alert("Couldn\u2019t update your favorites just now."); star.disabled = false; } });
-        return el("div", { class: `td-pl-row${on ? " on" : ""}`, role: "listitem" }, [el("span", { class: "td-pl-rk" }, x.rk ? String(x.rk) : "\u2014"), el("span", { class: "td-pl-nm" }, x.name),
-          el("span", { class: `td-pl-v ${x.v >= 0 ? "up" : "down"}`, title: "Strokes gained total per round this season" }, sg2(x.v)), el("span", { class: "td-pl-r" }, `${x.n} ${x.ev ? "ev" : "rds"}`), star]); })
+      const fc = favCount(); go.hidden = !fc; go.textContent = `See your Tour Report (${fc} favorite${fc === 1 ? "" : "s"}) \u2192`;
+      mount(list, xs.length ? xs.map((x) => { const on = favOn(x.k), star = starEl(x.k, x.name, () => paint()); /* (update 1212: the shared star) */
+        return el("div", { class: `td-pl-row${on ? " on" : ""}`, role: "listitem" }, [star /* (update 1212: the star on the far left) */, el("span", { class: "td-pl-rk" }, x.rk ? String(x.rk) : "\u2014"), el("span", { class: "td-pl-nm" }, x.name),
+          el("span", { class: `td-pl-v ${x.v >= 0 ? "up" : "down"}`, title: "Strokes gained total per round this season" }, sg2(x.v)), el("span", { class: "td-pl-r" }, `${x.n} ${x.ev ? "ev" : "rds"}`)]); })
         : el("p", { class: "td-wait" }, field.length ? "No players match." : "Loading the players\u2026")); };
     const search = el("input", { type: "search", class: "td-pl-q", placeholder: "Search players", "aria-label": "Search players", value: freshQ });
     search.addEventListener("input", () => { freshQ = search.value; paint(); });
-    go.addEventListener("click", () => { favs = [...new Set([...favs, ...freshAdded])]; keys = [...new Set([...keys, ...favs])].slice(0, 12); freshAdded = new Set(); focus ||= keys[0] || null; window.scrollTo({ top: 0 }); refresh(); drawOvTop().catch(() => {}); });
+    freshRepaint = paint;
+    go.addEventListener("click", () => { freshRepaint = null; favs = [...new Set([...favs, ...freshAdded])]; keys = [...new Set([...keys, ...favs])].slice(0, 12); freshAdded = new Set(); focus ||= keys[0] || null; window.scrollTo({ top: 0 }); refresh(); drawOvTop().catch(() => {}); });
     paint();
     return el("section", { class: "td-sec full td-pl", id: "td-players", "data-sec": "players" }, [el("div", { class: "td-sh" }, [el("h2", {}, "Pick your players"), el("span", {}, "Ranked by strokes gained per round this season · tap \u2606 to add a favorite")]),
       el("div", { class: "td-pl-top" }, [search, cnt]), list, el("p", { class: "td-pl-foot" }, [`Rank: strokes gained total per round among the ${nR} players with enough rounds; \u2014 not enough rounds yet.`]), go]);
   }
   function drawFresh(sorted) {
-    mount(frontTop, []); mount(frontBox, []); mount(ovTop, []); ovTop.dataset.sig = "";
+    mount(frontTop, typesCard()); /* (update 1212: the player types on top here too) */ mount(frontBox, []); mount(ovTop, []); ovTop.dataset.sig = "";
     const crs = sorted.filter((h) => SEC_OF[h.kind] === "course" && !h.k && cgOf(h) !== "player"), trs = sorted.filter((h) => SEC_OF[h.kind] === "tour");
     const sec = (id, title, sub, content, extra = null) => el("section", { class: "td-sec full", id: `td-${id}`, "data-sec": id }, [el("div", { class: "td-sh" }, [el("h2", {}, title), extra, sub ? el("span", {}, sub) : null]), content]);
     const chg = (() => { const b = el("button", { type: "button", class: "td-shuf td-chg" }, "Change event"); b.addEventListener("click", () => changeEvent().catch((e) => console.warn(e))); return b; })();
@@ -1308,7 +1316,9 @@ export async function render(main, { previewClient } = {}) {
     const top10 = (xs) => { if (!xs.length) return null; const t = xs.slice(0, 5); return t.reduce((a, p) => a + p.v, 0) / t.length; };
     const open = async (t) => { const xs = by.get(t.id) || []; if (!xs.length) return; const { popup } = await import("./insightPages.js"); let close = null;
       const rows = xs.map((p, i) => { const r = el("button", { type: "button", class: "pt-row" }, [el("span", { class: "pt-rk" }, String(i + 1)), mini(p.P, 13), el("span", { class: "pt-nm" }, [el("b", {}, nameOf(p.k)), el("small", {}, cats.map((c) => `${CSH[c]} ${p.P[c]}`).join(" · "))]), el("span", { class: `pt-v ${p.v >= 0 ? "up" : "down"}` }, sg2(p.v))]);
-        r.addEventListener("click", () => { close?.(); setCurrent({ key: p.k, label: nameOf(p.k) }); window.scrollTo({ top: 0 }); }); return r; });
+        r.addEventListener("click", () => { close?.(); setCurrent({ key: p.k, label: nameOf(p.k) }); window.scrollTo({ top: 0 }); });
+        /* (update 1212) a star beside each name: add them to (or take them off) your favorites without leaving the list */
+        return el("div", { class: "pt-roww" }, [starEl(p.k, nameOf(p.k), () => { freshRepaint?.(); if (!isFresh()) drawOvTop().catch(() => {}); }), r]); });
       close = popup(`${t.n} · ${xs.length} ${xs.length === 1 ? "player" : "players"}`, [el("div", { class: "td pt-pop", style: `--ptc:${t.c}` }, [
         el("div", { class: "pt-pophead" }, [mini(t.s, 26), el("p", {}, `${t.rule}. ${share(xs.length)}; the top ${Math.min(5, xs.length)} average ${sg2(top10(xs))} strokes gained per round.`)]),
         el("div", { class: "pt-cols" }, [el("span", {}, "#"), el("span", {}, ""), el("span", {}, "Player · tour percentiles"), el("span", {}, "SG per round")]),
@@ -2019,13 +2029,13 @@ export async function render(main, { previewClient } = {}) {
       const P1ok = !!(P1 && P1.rds.size >= 2), hs1 = !P1ok && one && playerOf(one) ? sgRounds(rawOf(playerOf(one))).filter(isU) : [], S1ok = hs1.length >= 2; /* (update 885: else their own stats file's rounds at this event) */
       const whoA = P1ok ? (isMe(one) ? "You" : `${firstOf(one)}, ${P1.rds.size} rounds here`) : S1ok ? (isMe(one) ? "You" : `${firstOf(one)}, ${hs1.length} rounds here`) : "Rest of the field";
       const chartA = P1ok ? Object.fromEntries(cats.map((c0) => [`CAT|${CATN[c0]}`, (P1.cat[c0] || 0) / P1.rds.size])) : S1ok ? Object.fromEntries(cats.map((c0) => [`CAT|${CATN[c0]}`, avgOf(hs1, (r) => inCat(r, c0))])) : Object.fromEntries(cats.map((c0) => [`CAT|${CATN[c0]}`, R0.catRest?.[c0] ?? 0]));
-      if (top) out.push({ id: "up-talk", k: null, kind: "Course", score: 5.4, title: `${U.name} is ${/^[aeiou]/i.test(CW[top[0]].replace(/^the /, "")) ? "an" : "a"} ${CW[top[0]].replace(/^the /, "")} week` /* (update 860: "an approach play week") */,
+      if (top) out.push({ id: "up-talk", k: null, kind: "Course", score: 5.4, title: `${CW[top[0]].replace(/^./, (m) => m.toUpperCase())} decides ${U.name}` /* (update 1212: was "an approach play week"; the part where the top 10 beat the rest of the field most, said plainly so it isn't read as the player's gap) */,
         detail: (() => { /* (update 1077) a player shown: their numbers here against the top 10's, not the top 10 against the rest of the field */
           const tc = (c0) => R0.catTop?.[c0] ?? 0, cn = (c0) => CATN[c0].toLowerCase();
           if (one && (P1ok || S1ok)) { const me1 = isMe(one), W1 = me1 ? "You" : firstOf(one), W1p = me1 ? "your" : `${firstOf(one)}\u2019s`, mv = (c0) => chartA[`CAT|${CATN[c0]}`] ?? 0, nR = P1ok ? P1.rds.size : hs1.length;
             const gaps = cats.map((c0) => [c0, tc(c0) - mv(c0)]).sort((a0, b0) => b0[1] - a0[1]), worst = gaps[0], best = gaps.at(-1), gT = tc(top[0]) - mv(top[0]);
             const kbMe = P1ok && kb ? (courseBands(R0, kb.b.split("|")[0], P1.pk, P1.rds.size) || []).find((b0) => `${kb.b.split("|")[0]}|${b0.l}` === kb.b) : null, kbTop = kb ? (courseBands(R0, kb.b.split("|")[0], null, -1) || []).find((b0) => `${kb.b.split("|")[0]}|${b0.l}` === kb.b)?.top : null;
-            return [`${W1} here (${nR} rounds): ${p2(mv(top[0]))} per round in ${cn(top[0])}, the part of the game that decides this week, against the top 10\u2019s ${p2(tc(top[0]))}${gT > 0.005 ? `: ${gT.toFixed(2)} a round short` : ": at top-10 level"}`,
+            return [`Why ${cn(top[0])}: the top 10 here gain ${p2(top[1])} a round on the rest of the field in it, more than in any other part of the game`, `${W1} here (${nR} rounds): ${p2(mv(top[0]))} per round in ${cn(top[0])}, against the top 10\u2019s ${p2(tc(top[0]))}${gT > 0.005 ? `: ${gT.toFixed(2)} a round short` : ": at top-10 level"}`,
               kb && kbTop != null ? `The skill that decides it, ${bl(kb.b)}: ${kbMe?.me != null ? `${W1.toLowerCase() === "you" ? "you" : W1} ${p2(kbMe.me)} per round against the top 10\u2019s ${p2(kbTop)}` : `the top 10 ${p2(kbTop)} per round`}` : null,
               worst[1] > 0.005 ? `${W1p.replace(/^./, (m) => m.toUpperCase())} biggest gap to the top 10 here: ${cn(worst[0])}, ${worst[1].toFixed(2)} a round (${p2(mv(worst[0]))} against ${p2(tc(worst[0]))})` : `${W1} ${me1 ? "match" : "matches"} the top 10 here in every part of the game`,
               best !== worst ? `${W1p.replace(/^./, (m) => m.toUpperCase())} best here, against the top 10: ${cn(best[0])} (${p2(mv(best[0]))} against ${p2(tc(best[0]))})` : null].filter(Boolean).join(" · "); }

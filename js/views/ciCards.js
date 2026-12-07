@@ -128,7 +128,7 @@ function shotTable(I, o, me, mine) {
 /* (update 1204) the player against the Top 10 as the Stats page's "Getting better or worse" rows: a track, the Top 10 a hollow dot,
    the player a filled dot (green ahead, red behind), the gap between them shaded; the difference on the right, both numbers under.
    rows: [{ k, me, top, onTap? }]; low: lower is better (scores: a lower score green). */
-export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v), zero = !low } = {}) {
+export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v), zero = !low, minimal = false } = {}) {
   const ok = rows.filter((r) => r.me != null && r.top != null && Number.isFinite(r.me) && Number.isFinite(r.top));
   if (!ok.length) return null;
   /* (update 1207) both dots where they are, on one scale for the list. Scores (low): even par in the middle, out to the furthest
@@ -141,7 +141,10 @@ export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v),
   const step = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2].find((q) => span / q <= 5) || 2, ticks = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
   const tl = (v) => (Math.abs(v) < 1e-9 ? (low ? "E" : "0") : `${v > 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0)}`);
-  const axis = el("div", { class: "ci-dax", "aria-hidden": "true" }, [el("span"), el("div", { class: "ci-dax-t" }, ticks.map((v) => el("span", { class: Math.abs(v) < 1e-9 ? "z" : "", style: `left:${pos(v)}` }, tl(v)))), el("span", { class: "ci-dax-u" }, low ? "to par" : "per rd")]);
+  /* (update 1212) minimal: one scale under the rows, just the lowest value, 0 and the highest (0 left off when it would crowd an end) */
+  if (minimal) { const a0 = Math.min(...vals), b0 = Math.max(...vals), near = (v) => Math.abs(v - a0) < span * 0.14 || Math.abs(v - b0) < span * 0.14; ticks.length = 0; ticks.push(a0); if (lo < 0 && hi > 0 && !near(0)) ticks.push(0); if (b0 - a0 > 1e-9) ticks.push(b0); }
+  const tlM = (v) => (Math.abs(v) < 1e-9 ? (low ? "E" : "0") : `${v > 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(2)}`);
+  const axis = el("div", { class: "ci-dax", "aria-hidden": "true" }, [el("span"), el("div", { class: "ci-dax-t" }, ticks.map((v) => el("span", { class: Math.abs(v) < 1e-9 ? "z" : "", style: `left:${pos(v)}` }, minimal ? tlM(v) : tl(v)))), el("span", { class: "ci-dax-u" }, low ? "to par" : "per rd")]);
   const key = el("div", { class: "ci-dkey" }, [el("span", {}, [el("span", { class: "pm-dot" }), ` ${who}`]), el("span", {}, [el("span", { class: "pm-dot hollow" }), " Top 10"])]);
   const dk = Math.min(17, Math.max(6, ...ok.map((r) => String(r.k).length)) + 1); /* the label column as wide as the longest label */
   const rowsEl = ok.map((r) => {
@@ -157,7 +160,7 @@ export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v),
     ]);
     if (r.onTap) row.addEventListener("click", r.onTap);
     return row; });
-  return el("div", { class: "ci-dbl", style: `--dk:${dk}ch` }, [key, axis, ...rowsEl, axis.cloneNode(true)]);
+  return el("div", { class: `ci-dbl${minimal ? " ci-dbl-min" : ""}`, style: `--dk:${dk}ch` }, minimal ? [key, ...rowsEl, axis] : [key, axis, ...rowsEl, axis.cloneNode(true)]);
 }
 
 /* ---------------- 5. the player here (update 1200: as the mock-up) ---------------- */
@@ -166,7 +169,7 @@ export function playerCard(course, me, sm, more) {
   if (!sm) return null;
   const last = lastOf(me.label), evs = sm.events.slice(0, 3), tiles = evs.map((e) => el("div", { class: "ci7-tile", style: `--c:${e.pos ? pctColor(pctOfRank(e.pos, e.of || e.pos)) : "var(--bx-rule2)"}` }, [el("span", {}, e.year), el("b", { class: "num" }, e.fin)]));
   if (sm.edge != null) tiles.push(el("div", { class: "ci7-tile", style: `--c:${sm.edge >= 0 ? "var(--pm-gain)" : "var(--pm-loss)"}` }, [el("span", {}, "Edge here"), el("b", { class: `num ${sm.edge >= 0.005 ? "pos" : sm.edge <= -0.005 ? "neg" : ""}` }, p2(sm.edge))]));
-  const dbl = dblRows(sm.cats.map((c) => ({ k: c.k, me: c.me, top: c.top })), { who: last }); /* (update 1204: as Getting better or worse) */
+  const dbl = dblRows(sm.cats.map((c) => ({ k: c.k, me: c.me, top: c.top })), { who: last, minimal: true }); /* (update 1212: no dividers, one scale: low, 0, high) */ /* (update 1204: as Getting better or worse) */
   const box = el("div", { class: "ci7-more", hidden: "" }), btn = more ? el("button", { type: "button", class: "ci7-btn" }, `Show ${last}’s rounds here`) : null;
   btn?.addEventListener("click", () => { const on = box.hidden; box.hidden = !on; btn.textContent = on ? "Hide the rounds" : `Show ${last}’s rounds here`; if (on && !box.firstChild) mount(box, more()); });
   return card("ci7-me", `${last} at ${course.name}`, sm.best ? `Best finish ${sm.best.fin} (${sm.best.year})` : `${sm.here} ${sm.here === 1 ? "round" : "rounds"} here`, [

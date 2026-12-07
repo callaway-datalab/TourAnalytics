@@ -14,6 +14,7 @@ export function highlightPlayer(root) {
     for (const n of root.querySelectorAll(SEL)) {
       if (n.children.length > 2) continue; // a name sits in a small element, not a whole block
       if (norm(n.textContent) !== want) continue;
+      if (n.closest(".me")) continue; /* (update 1212) already lit by its own page (the Rankings row, Course Insights): not twice */
       const row = n.closest("tr, li, .lv-row, .lb-row, .ti-row");
       (row && root.contains(row) ? row : n).classList.add(row ? "is-cur" : "is-cur-cell");
     }

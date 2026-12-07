@@ -289,7 +289,7 @@ async function drawHome(ctx) {
   // year on the schedule. A search looks in every year. A course is in a year when an event on the schedule that year is
   // played there, or its shots or your rounds there are from that year.
   const cardList = [...(cards?.querySelectorAll?.(".pr-course") || [])];
-  const yearSel = el("select", { class: "pr-year-sel", "aria-label": "Year" });
+  const yearSel = el("span", { class: "prc-yr" }); /* (update 1212) the narrow year pill, as on Home and Stats */
   let year = null, sched = [], yearsOk = false;
   const md = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const evNames = (c, b) => [...(c.heat?.events || []).map((e) => e.name), ...(b.__evs || [])].filter(Boolean);
@@ -314,7 +314,7 @@ async function drawHome(ctx) {
     const ys = new Set(sched.map((e) => e.start.slice(0, 4))); for (const b of cardList) for (const y of b.__yi?.ys || []) ys.add(y);
     const list = [...ys].sort((a, b) => b.localeCompare(a));
     if (year == null || (year !== "all" && !list.includes(year))) year = (sched.length ? [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort().at(-1) : list[0]) || "all";
-    mount(yearSel, [...list.map((y) => el("option", { value: y, selected: y === year }, y)), el("option", { value: "all", selected: year === "all" }, "All years")]);
+    mount(yearSel, yrPill([...list.map((y) => [y, y]), ["all", "All years"]], year, (v) => { year = v; drawYears(); applyView(); }));
     yearSel.hidden = !list.length;
   };
   function applyView() {
@@ -345,7 +345,6 @@ async function drawHome(ctx) {
       for (const e of sched) { if (!e.course) e.__crs = byStart.find((o) => o.course && o.start < e.start && sched.match(e.name, [o.name]))?.course || null;
         const crs = e.course || e.__crs; e.__crsCard = !!crs && !!sched.same && cardList.some((b) => sched.same(crs, b.__course.name));
         e.__best = Math.max(0, ...cardList.map((b) => hostYr(b.__course, e.name))); } } for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); applyView(); }
-  yearSel.addEventListener("change", () => { year = yearSel.value; applyView(); });
   if (cardList.length) {
     for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); // (the data's years first; the schedule when it's in)
     Promise.all([import("../playerInsights.js"), import("../sg.js")]).then(async ([PI, { sameCourse }]) => {
@@ -357,9 +356,23 @@ async function drawHome(ctx) {
   // (update 160) a real course, then a random one (update 162: a course's reports are inside it, under Course Maps)
   mount(ctx.body, [
     ...resumeRows(ctx), // (update 601) no intro panel; the list is just "Courses"
-    el("section", { class: "panel prc-panel" }, [el("div", { class: "pr-sub prc-head" }, [el("div", {}, [el("p", { class: "prc-k" }, "COURSE PREP"), el("h2", {}, ["Courses", el("span", { class: "prc-n" }, String(courses.length))]), el("p", { class: "muted small" }, "Maps, Cal\u2019s strategy and your history for every course")]), el("div", { class: "pr-year-row" }, [yearSel, add])]), cards, noHit]),
+    el("section", { class: "panel prc-panel prc-v2" /* (update 1212: one card, as the other pages' blocks) */ }, [el("div", { class: "pr-sub prc-head" }, [el("div", {}, [el("p", { class: "prc-k" }, "COURSE PREP"), el("h2", {}, ["Courses", el("span", { class: "prc-n" }, String(courses.length))]), el("p", { class: "muted small" }, "Maps, Cal\u2019s strategy and your history for every course")]), el("div", { class: "pr-year-row" }, [yearSel, add])]), cards, noHit]),
     historyPanel(ctx), // (update 525: no "Simulate a random course" here)
   ]);
+}
+/* (update 1212) the year pill: the same narrow pill and menu as Home's and Stats' (sgPremium's pmSel), kept here so this page doesn't load the Stats code */
+function yrPill(options, cur, onPick) {
+  const curL = (options.find(([v]) => v === cur) || options[0] || ["", ""])[1];
+  const b = el("button", { type: "button", class: "pm-pill pm-sel on", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": `Year: ${curL}` }, [el("span", { class: "pm-sel-t" }, curL), el("span", { class: "pm-caret", "aria-hidden": "true" }, "\u25be")]);
+  let menu = null; const away = (e) => { if (menu && !menu.contains(e.target) && !b.contains(e.target)) shut(); }, esc = (e) => { if (e.key === "Escape") shut(); }, onScroll = (e) => { if (menu && !menu.contains(e.target)) shut(); };
+  const shut = () => { menu?.remove(); menu = null; b.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); removeEventListener("keydown", esc, true); removeEventListener("scroll", onScroll, true); };
+  b.addEventListener("click", () => { if (menu) { shut(); return; }
+    menu = el("div", { class: "pm-menu bc-yrmenu", role: "listbox", "aria-label": "Year" }, options.map(([v, l]) => { const o = el("button", { type: "button", role: "option", class: `pm-opt${v === cur ? " on" : ""}`, "aria-selected": String(v === cur) }, l);
+      o.addEventListener("click", () => { shut(); if (v !== cur) onPick(v); }); return o; }));
+    const r = b.getBoundingClientRect(); menu.style.top = `${Math.round(r.bottom + 6)}px`; menu.style.left = `${Math.max(8, Math.min(Math.round(r.left), innerWidth - 228))}px`; menu.style.maxHeight = `${Math.max(160, Math.round(innerHeight - r.bottom - 24))}px`;
+    document.body.append(menu); b.setAttribute("aria-expanded", "true"); menu.querySelector(".pm-opt.on")?.scrollIntoView({ block: "nearest" });
+    addEventListener("pointerdown", away, true); addEventListener("keydown", esc, true); addEventListener("scroll", onScroll, true); });
+  return b;
 }
 const hero = () => el("section", { class: "panel pr-hero" }, [el("div", {}, [el("p", { class: "pr-eyebrow" }, "Play"), el("h1", {}, "Course Prep"),
   el("p", { class: "muted pr-lede" }, "A course's reports and maps, your history there, and a way to play it on the range shot by shot: after each one, how far you hit it and how far offline, scored against the Tour baselines.")])]);

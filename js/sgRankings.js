@@ -181,14 +181,7 @@ export function rankingsPage(S, slicedField, opt = null) {
     const sub2 = (t, cls) => el("p", { class: `rk-sub2 ${cls || ""}` }, t);
     const series = (p) => [...p.rounds].filter((rd) => !sg || !rd.eventLevel || S.eventMode).sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
-    // Category leaders: the #1 in each part of the game (strokes gained, every category on screen)
-    if (sg && !(st.cats || []).length) {
-      const cats = CATEGORIES.filter(([k]) => S.catsAvail.some(([c]) => c === k));
-      const cards = cats.map(([k]) => { const top = P.map((p) => ({ p, v: S.perRoundOf(p.rounds, k) })).filter((x) => x.v != null).sort((a, b) => b.v - a.v)[0]; return top ? { k, ...top } : null; }).filter(Boolean);
-      if (cards.length > 1) out.push(el("section", { class: "pm-block rk-leaders" }, [kick("Category leaders"), note("The #1 in each part of the game · strokes per round · tap one to rank it"),
-        el("div", { class: "rk-lc-row" }, cards.map((c) => { const b = el("button", { type: "button", class: "rk-lc" }, [el("span", { class: "rk-lc-k" }, CAT_SHORT[c.k]), el("b", {}, nameOf(c.p)), el("i", { class: `num ${S.signCls(c.v)}` }, fmtSG(c.v))]); b.addEventListener("click", () => pick(S, `sg:${c.k}`)); return b; }))]));
-    }
-
+    /* (update 1212: no Category leaders) */
     // Hot & cold: the last 12 rounds against the 12 before (the DP World Tour: 3 events against 3)
     {
       const hn = formN(S.eventMode), unitW = S.eventMode ? "events" : "rounds";
@@ -246,15 +239,6 @@ export function rankingsPage(S, slicedField, opt = null) {
       }
     }
 
-    // Your players: the players on your Watchlist, in this ranking
-    {
-      let fav = new Set(); try { fav = new Set(favoriteKeys()); } catch { /* */ }
-      const mineF = R.filter((x) => fav.has(x.p.key)).slice(0, 12);
-      out.push(el("section", { class: "pm-block rk-yours" }, [kick("Your players", true), note("Your Watchlist players in this ranking"),
-        ...(mineF.length ? mineF.map((x) => lr(null, x.p, `${fv(x.v)}${dirKnown ? ` · better than ${Math.round(pctOf(x.rank))}%` : ""}`, `#${x.rank}`, "", `color:${colOf(x.rank)}`))
-          : [el("p", { class: "rk-note" }, fav.size ? "None of your Watchlist players are ranked in this selection." : "Star players (★) to add them to your Watchlist; they’ll show here.")])]));
-    }
-
     // Best single rounds: strokes gained, or a stat that means something for one round
     if (!S.eventMode && (sg || ["scoring", "birdiesRd", "eagles", "putts"].includes(S.statKey))) {
       const rs = []; for (const x of R) for (const rd of x.p.rounds) { if (rd.eventLevel) continue; const v = S.metric([rd]); if (v != null && Number.isFinite(v)) rs.push({ p: x.p, rd, v }); }
@@ -272,6 +256,15 @@ export function rankingsPage(S, slicedField, opt = null) {
           ...top.map((x) => lr(x.rank, x.p, x.sub, x.txt, "pos"))])); /* (update 1203: no Show buttons; both are in Pick a stat) */
       }
     }
+    // Your players: the players on your Watchlist, in this ranking (update 1212: last on the page)
+    {
+      let fav = new Set(); try { fav = new Set(favoriteKeys()); } catch { /* */ }
+      const mineF = R.filter((x) => fav.has(x.p.key)).slice(0, 12);
+      out.push(el("section", { class: "pm-block rk-yours" }, [kick("Your players", true), note("Your Watchlist players in this ranking"),
+        ...(mineF.length ? mineF.map((x) => lr(null, x.p, `${fv(x.v)}${dirKnown ? ` · better than ${Math.round(pctOf(x.rank))}%` : ""}`, `#${x.rank}`, "", `color:${colOf(x.rank)}`))
+          : [el("p", { class: "rk-note" }, fav.size ? "None of your Watchlist players are ranked in this selection." : "Star players (★) to add them to your Watchlist; they’ll show here.")])]));
+    }
+
     return out;
   }
 }
