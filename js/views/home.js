@@ -552,7 +552,7 @@ export async function render(main, { previewClient } = {}) {
     document.querySelector(".td-popwrap")?.remove();
     const d = dress(h), x = h.x || {}, t = h.id.split("-")[0], parts = [];
     if (x.runs?.length && x.runs[0]?.[0]) parts.push(...streakPart(x)); /* (update 1200) a streak: its rounds */
-    else if (h.hole && h.cid) { const meta = heat?.find((m) => m.id === h.cid); if (meta) { const img = el("img", { class: "td-pop-hole", alt: `Hole ${h.hole}` }); import("../courseHeat.js").then((m) => m.heatImage(meta, h.hole)).then((u) => { if (u) img.src = u; else img.remove(); }).catch(() => img.remove()); parts.push(withTrail(img, h, meta)); } }
+    else if (h.hole && h.cid) { const meta = heat?.find((m) => m.id === h.cid); if (meta) { parts.push(trimmedHole(h, meta, "td-pop-hole")); } }
     else { const ch = chartFor(h) || (h.k && (h.id.startsWith("eq-") || catOf(h)) ? (() => { const b = storyBars(h, catOf(h)); return b ? el("div", { class: "td-chart" }, b) : null; })() : null); if (ch) parts.push(ch); }
     if (t === "fm" && x.ra) parts.push(formTable(x));
     const placeEl = t === "fm" && x.fRk ? el("p", { class: "td-place td-pop-place" }, formPlace(x)) : null; // (update 854: its place on tour)
@@ -649,6 +649,17 @@ export async function render(main, { previewClient } = {}) {
   const TOUR_FT = (c, d) => { const m = /(\d+)\s*-\s*(\d+)/.exec(String(d)) || /(\d+)/.exec(String(d)); if (!m) return null; const mid = m[2] ? (Number(m[1]) + Number(m[2])) / 2 : Number(m[1]); return c === "APP" ? mid * 0.17 : c === "ARG" ? mid * 0.55 : null; };
   // (update 885) a player's stroke trail over a hole's picture: each shot a dot, a line from shot to shot and into the hole,
   // coloured by the score (as Strategy Maps' past shots); placed by the image's own size, so it lines up at any width
+  // (update 1279) the hole's picture trimmed to where it is played, as on the strategy maps: the picture (and its trail) sit
+  // in a box bigger than the frame, shifted so only the trimmed part shows; the whole picture when there is no trim
+  function trimmedHole(h, meta, cls) {
+    const img = el("img", { class: cls, alt: `Hole ${h.hole}` }), box = withTrail(img, h, meta), frame = el("div", { class: `td-crop ${cls}-c` }, box);
+    import("../courseHeat.js").then(async (m) => { const hm = meta.holes?.[String(h.hole)] || {};
+      const [u, d] = await Promise.all([m.heatImage(meta, h.hole), m.heatData(meta).catch(() => null)]); if (!u) { frame.remove(); return; }
+      const C = d && hm.w && hm.h ? m.holeCrop(d, String(h.hole), hm.w, hm.h) : null;
+      if (C) { frame.classList.add("on"); frame.style.setProperty("--ar", String(C.w / C.h));
+        Object.assign(box.style, { left: `${(-100 * C.x0) / C.w}%`, top: `${(-100 * C.y0) / C.h}%`, width: `${(100 * hm.w) / C.w}%`, height: `${(100 * hm.h) / C.h}%` }); }
+      img.src = u; }).catch(() => frame.remove());
+    return frame; }
   function withTrail(img, h, meta) {
     const T = h.trail; if (!T?.pts?.length) return img;
     const NS = "http://www.w3.org/2000/svg", sv = (t, a = {}) => { const n = document.createElementNS(NS, t); for (const [k0, v] of Object.entries(a)) n.setAttribute(k0, v); return n; };
@@ -661,8 +672,7 @@ export async function render(main, { previewClient } = {}) {
       if (T.pin) svg.append(sv("circle", { cx: T.pin[0], cy: T.pin[1], r: r0 * 0.8, fill: "#111", stroke: "#fff", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" })); };
     if (img.complete && img.naturalWidth) draw(); else img.addEventListener("load", draw, { once: true });
     return box; }
-  const holeImg = (h) => { const meta = heat?.find((x) => x.id === h.cid); if (!meta || !h.hole) return null; const img = el("img", { class: "td-hole", alt: `Hole ${h.hole}`, loading: "lazy" });
-    import("../courseHeat.js").then((m) => m.heatImage(meta, h.hole)).then((u) => { if (u) img.src = u; else img.remove(); }).catch(() => img.remove()); return el("div", { class: "td-holewrap" }, withTrail(img, h, meta)); };
+  const holeImg = (h) => { const meta = heat?.find((x) => x.id === h.cid); if (!meta || !h.hole) return null; return el("div", { class: "td-holewrap" }, trimmedHole(h, meta, "td-hole")); };
   const catBars = (all, hot) => barSvg(all.map(([c0, v]) => ({ v, label: CATN[c0], short: CSHORT[c0], hot: c0 === hot })), { note: "By part of the game" });
   /* (update 1157) Form (the last stretch against the one before), as a square like the player's box at the top: off the tee top
      left, approach top right, around the green bottom left, putting bottom right; the middle ring is 0 (the tour average),

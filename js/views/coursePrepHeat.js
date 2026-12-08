@@ -11,7 +11,7 @@ const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green",
 import { readFor, readCard, playerProfile, playerAim, driveFor } from "../calRead.js"; // (update 589; 594: a player's own aim)
 // (update 594) the Off the tee misses and Up & down by miss boxes: hidden for now (true brings them back)
 const SHOW_MISS_MAPS = false;
-import { greenRoom, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
+import { greenRoom, holeCrop, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
 import { pickWho, playerData } from "./coursePrepExtras.js";
 import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (update 479; 503: eKey)
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
@@ -121,14 +121,7 @@ export async function drawHeat(ctx, course) {
     Object.assign(cropBox.style, size.w ? { left: `${(-100 * dx0) / dw}%`, top: `${(-100 * dy0) / dh}%`, width: `${(100 * DW) / dw}%`, height: `${(100 * DH) / dh}%` } : { left: "0", top: "0", width: "100%", height: "100%" }); };
   // (update 1017) where the hole is played: every shot on the hole (all its pins; the outermost 0.5% each way left out as
   // strays) and the pins, with a margin of a tenth of the hole's length (25 px at least). Kept whole when that trims little.
-  const cropOf = (n) => { const H = data.holes?.[n], W = size.w, Hh = size.h; if (!H || !W) return null;
-    const xs = [], ys = []; for (const P of Object.values(H.pins || {})) { if (P?.x != null) { xs.push(P.x); ys.push(P.y); } for (const r of P?.rows || []) if (Number.isFinite(r.x) && Number.isFinite(r.y)) { xs.push(r.x); ys.push(r.y); } }
-    if (xs.length < 20) return null; xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
-    const q = (a, f) => a[Math.min(a.length - 1, Math.max(0, Math.round(f * (a.length - 1))))], lo = [q(xs, 0.005), q(ys, 0.005)], hi = [q(xs, 0.995), q(ys, 0.995)];
-    const pad = Math.max(25, 0.1 * Math.hypot(hi[0] - lo[0], hi[1] - lo[1]));
-    const x0 = Math.max(0, lo[0] - pad), y0 = Math.max(0, lo[1] - pad), x1 = Math.min(W, hi[0] + pad), y1 = Math.min(Hh, hi[1] + pad);
-    if (x1 - x0 < 50 || y1 - y0 < 50 || (x1 - x0) * (y1 - y0) > 0.85 * W * Hh) return null;
-    return { x0, y0, w: x1 - x0, h: y1 - y0 }; };
+  const cropOf = (n) => holeCrop(data, n, size.w, size.h); // (update 1279: shared with the home page)
   // (update 457) the zones' picture is worked out once (it reads the image for the edges of each lie), then only drawn
   let ov = null;
   // (update 461) worked out at the image's own size (sharp edges where the lie changes), once for each hole, pin and view
