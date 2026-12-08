@@ -5928,3 +5928,6 @@ html[data-theme] .sp-whobox .sp-whol strong { color: #5fb2f2; }
 /* (update 1288) the circle's pop-up: yards from the tee above the yards to the pin */
 .sh-topin { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .sh-topin .sh-fromtee { font-weight: 600; font-size: 11px; opacity: 0.75; }
+/* (update 1290) Green to work with: the heading centred on its own line, the numbers under it */
+.sh-room { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; }
+.sh-room .sh-room-h { display: block; }

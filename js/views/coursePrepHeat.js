@@ -505,14 +505,24 @@ export async function drawHeat(ctx, course) {
   };
   // (update 1016) the green to work with from here: pin to the green's edge short, long, left and right, along the line from
   // this spot to the pin (left and right as you face the pin). Off the green only; from the map's lies, so roughly.
+  // (update 1290) a Shot tab's map (a par 5's Shot 1: where drives finish) has no green among its lies, so the green is read
+  // from a map of the whole hole, worked out once for the hole and pin
+  const fullMemo = new Map();
+  const greenMap = () => { if (ov?.map?.lies?.includes("green")) return ov;
+    const n = st.hole, pid = st.pin[n], key = `${n}|${pid}|${size.w}`; if (fullMemo.has(key)) return fullMemo.get(key);
+    let o = null; try { const H = data.holes?.[n], pin = H?.pins?.[pid]; if (pin && img.naturalWidth) {
+      const Zf = zonesOf(pin, par, ix, { toGo: !!data.toGo, yards: H.yards || meta.yards?.[n - 1] || course.yards?.[n - 1] || null, dense: !!data.shots || (pin.rows?.length || 0) > 600, played: null });
+      o = buildOverlay(img, Zf, { W: size.w, H: size.h, par, mode: "score", learn: learnOf(H), learnKey: null }); freeCanvases([o?.canvas]); } } catch (err) { console.warn(err); }
+    if (fullMemo.size > 6) fullMemo.clear(); fullMemo.set(key, o); return o; };
   const roomOf = (ppy) => {
-    const P = pinNow; if (!spot || P?.x == null || !ppy || !ov?.map) return null;
-    const i = Math.round(spot.x * ov.s), j = Math.round(spot.y * ov.s), c = i >= 0 && j >= 0 && i < ov.gw && j < ov.gh ? ov.map.cls[j * ov.gw + i] : -1;
-    if (c >= 0 && ov.map.lies[c] === "green") return null;
-    const g = greenRoom(ov.map, ov.gw, ov.gh, ov.s, spot, P, ppy); if (!g) return null;
+    const P = pinNow; if (!spot || P?.x == null || !ppy) return null; const M = greenMap(); if (!M?.map) return null;
+    const i = Math.round(spot.x * M.s), j = Math.round(spot.y * M.s), c = i >= 0 && j >= 0 && i < M.gw && j < M.gh ? M.map.cls[j * M.gw + i] : -1;
+    if (c >= 0 && M.map.lies[c] === "green") return null;
+    const g = greenRoom(M.map, M.gw, M.gh, M.s, spot, P, ppy); if (!g) return null;
     const y = (v) => `${Math.round(v * 3)}`; /* (update 1017: feet) */
-    return el("p", { class: "small sh-room", title: "From the pin to the edge of the green, in feet, on the line from this spot to the pin (left and right as you face the pin). Read from the map's colours, so roughly: within a few feet." },
-      [el("b", {}, "Green to work with "), `(ft): ${y(g.short)} short · ${y(g.long)} long · ${y(g.left)} left · ${y(g.right)} right`]);
+    // (update 1290) the heading on its own line, centred; the numbers under it
+    return el("div", { class: "small sh-room", title: "From the pin to the edge of the green, in feet, on the line from this spot to the pin (left and right as you face the pin). Read from the map's colours, so roughly: within a few feet." },
+      [el("b", { class: "sh-room-h" }, "Green to work with (ft)"), el("span", { class: "sh-room-v" }, `${y(g.short)} short · ${y(g.long)} long · ${y(g.left)} left · ${y(g.right)} right`)]);
   };
   function showSpot({ pool, ppy }) {
     spot.pool = pool; spot.ppy = ppy; // (update 502: for dragging the circle)
@@ -555,12 +565,17 @@ export async function drawHeat(ctx, course) {
       const arr = (q) => [q.st, q.x, q.y, q.L, q.d];
       const go = [], lay = [];
       for (const p0 of inside) { const q = p0.o || p0; if (q.s == null || !q.nx) continue; const g = goOf(arr(q), arr(q.nx), par, ppy); if (!g) continue; (g === "go" ? go : lay).push(par + q.s - q.st + k + 1); }
-      if (go.length < 5 || lay.length < 5) return el("p", { class: "muted small sh-go" }, `Go for it or lay up from here: too few of either on record (${go.length} went for it, ${lay.length} laid up).`);
+      // (update 1290) too few of one: what the other did, and that nearly everyone plays it that way
+      const mean = (a) => a.reduce((t, v) => t + v, 0) / a.length;
+      if (go.length < 5 && lay.length < 5) return el("p", { class: "muted small sh-go" }, `Go for it or lay up from here: too few shots on record to say (${go.length} went for it, ${lay.length} laid up).`);
+      if (go.length < 5 || lay.length < 5) { const most = go.length >= 5 ? "go" : "lay", M = most === "go" ? go : lay, few = most === "go" ? lay : go;
+        return el("div", { class: "sh-go" }, [el("p", { class: "sh-go-h" }, [el("strong", {}, most === "go" ? "Nearly everyone goes for it" : "Nearly everyone lays up"), ` from here (${M.length} of ${M.length + few.length})`]),
+          el("p", { class: "small" }, `${most === "go" ? "Went for it" : "Laid up"}: ${mean(M).toFixed(2)} for the hole. Only ${few.length} ${most === "go" ? (few.length === 1 ? "lay-up" : "lay-ups") : "went for it"}, too few to compare.`)]); }
       const ga = go.reduce((t, v) => t + v, 0) / go.length, la = lay.reduce((t, v) => t + v, 0) / lay.length, best = ga <= la ? "go" : "lay";
       return el("div", { class: "sh-go" }, [
         el("p", { class: "sh-go-h" }, [el("strong", {}, best === "go" ? "Go for it" : "Lay up"), ` from here: saves ${Math.abs(ga - la).toFixed(2)} a hole`]),
         el("p", { class: "small" }, [el("span", { class: best === "go" ? "sh-go-on" : "" }, `Went for it: ${ga.toFixed(2)} (${go.length})`), " · ", el("span", { class: best === "lay" ? "sh-go-on" : "" }, `Laid up: ${la.toFixed(2)} (${lay.length})`)]),
-        el("p", { class: "muted small" }, `As the hole plays if you're here in ${k}; going for it = the next shot finished within 30 yds.`)]);
+        el("p", { class: "muted small" }, `Average score for the hole, from here in ${k} ${k === 1 ? "shot" : "shots"}. Went for it: the next shot reached the green, finished within 30 yds of the pin or covered most of the way. Laid up: it stopped well short, 40\u2013130 yds out in the fairway or rough.`)]);
     })();
     mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), roomOf(ppy), basedOn, goBox,
       mine.length ? el("p", { class: "small" }, [`${who.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1)}: `, el("strong", {}, fmt(avg(mine), mine.length)), ` to hole out (${mine.length} ${mine.length === 1 ? "shot" : "shots"})`]) : null,
