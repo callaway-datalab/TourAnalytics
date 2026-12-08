@@ -5941,3 +5941,7 @@ html[data-theme] .sp-whobox .sp-whol strong { color: #5fb2f2; }
 /* (update 1292) Where the shots were played from: the bars start on the left and grow right, with a gap between columns */
 html[data-theme] .ci7-sdt td.c.bar i { left: 12px; right: auto; }
 html[data-theme] .ci7-sdt thead th:not(:first-child) { text-align: left !important; padding-left: 12px !important; }
+/* (update 1295) Strategy Maps: the admin's archive of deleted pins, greyed out */
+.sh-pin.sh-pin-off { opacity: 0.45; border-style: dashed; filter: grayscale(1); }
+.sh-pin.sh-pin-off.on { opacity: 0.8; }
+.sh-off-tag { margin-left: 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 9px; border: 1px dashed currentColor; opacity: 0.6; vertical-align: middle; }

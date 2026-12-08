@@ -287,13 +287,20 @@ export async function drawHeat(ctx, course) {
       return wrap;
     });
     const off = isAdmin ? Object.keys(data.holes?.[n]?.pins || {}).filter((p) => (meta.pinsOff || []).includes(`${n}|${p}`)) : []; // (deleted ones, not ones in a combined pin)
-    const restore = editPins && off.length ? el("select", { class: "sh-pin-restore", "aria-label": "Bring back a deleted pin" }, [el("option", { value: "" }, `Bring back (${off.length})`), ...off.map((p) => el("option", { value: p }, pinLabel(meta, n, p)))]) : null;
-    restore?.addEventListener("change", async () => { const p = restore.value; if (!p) return; try { await setPinOff(meta, n, p, false); } catch (err) { console.error(err); alert("Couldn\u2019t bring that pin back."); } st.pin[n] ||= p; drawPins(n, pinsByHard(n)); paint(); });
+    // (update 1295) the deleted pins, kept as an archive for the admin: greyed out after the others, tap one to look at it;
+    // Edit pins puts a ↺ on each to bring it back. Everyone else never sees them (nor do Course Insights or Simulate Round)
+    const restore = off.length ? off.map((p) => { const on = st.pin[n] === p;
+      const b = el("button", { type: "button", class: `sh-pin sh-pin-off${on ? " on" : ""}`, "aria-pressed": String(on), title: "Deleted: only admins see it. Left out of Strategy Maps, Course Insights and Simulate Round; its shots still count in player stats." }, pinLabel(meta, n, p));
+      b.addEventListener("click", () => { if (st.pin[n] === p) return; st.pin[n] = p; drawPins(n, pinsByHard(n)); paint(); });
+      if (!editPins) return b;
+      const back = el("button", { type: "button", class: "sh-pin-ed", "aria-label": `Bring back ${pinLabel(meta, n, p)}`, title: "Bring it back" }, "\u21BA");
+      back.addEventListener("click", async () => { try { await setPinOff(meta, n, p, false); } catch (err) { console.error(err); alert("Couldn\u2019t bring that pin back."); return; } drawPins(n, pinsByHard(n)); paint(); });
+      return el("span", { class: "sh-pin-wrap" }, [b, back]); }) : [];
     const edit = isAdmin ? (() => { const b = el("button", { type: "button", class: "link small sh-pin-edit" }, editPins ? "Done" : "Edit pins"); b.addEventListener("click", () => { editPins = !editPins; drawPins(n, pinsByHard(n)); }); return b; })() : null;
     const combine = isAdmin && editPins && pins.length >= 2 ? (() => { const b = el("button", { type: "button", class: "link small sh-pin-edit" }, "Combine pins"); b.addEventListener("click", () => { picking = new Set(); drawPins(n, pins); }); return b; })() : null;
     const yrsBtn = isAdmin && meta.rawChunks ? (() => { const sk = meta.skipYears || {}, k = (sk["*"] || []).length + (sk[String(n)] || []).length;
       const b = el("button", { type: "button", class: "link small sh-pin-edit" }, k ? `Years (${k} left out)` : "Years"); b.addEventListener("click", () => (yrBox.hidden ? openYears(n) : (yrBox.hidden = true))); return b; })() : null;
-    mount(pinBar, [...(items.length ? items : [el("span", { class: "muted small" }, off.length ? "Every pin on this hole is deleted." : "No zones for this hole yet.")]), restore, combine, edit, yrsBtn]);
+    mount(pinBar, [...(items.length ? items : [el("span", { class: "muted small" }, off.length ? "Every pin on this hole is deleted." : "No zones for this hole yet.")]), ...restore, combine, edit, yrsBtn]);
   }
   // (update 1291) the years this hole's shots come from (with the pins used each year), and which to leave out, on this hole or
   // the whole course (a redesigned green: the old years' shots don't fit the picture). Saving rebuilds the course's maps.
@@ -321,7 +328,8 @@ export async function drawHeat(ctx, course) {
       el("div", { class: "cp-btns" }, [save, cancel]), msg]);
   }
   let paintKey = null, headYds = null;
-  function drawHead() { const n = st.hole, pid = st.pin[n], pl = pid != null && data.holes?.[n]?.pins?.[pid] ? pinLabel(meta, n, pid) : null; mount(head, [el("h2", {}, `Hole ${n}${pl ? ` · ${pl}` : ""} · Par ${par}${headYds ? ` · ${headYds} yds` : ""}`)]); }
+  function drawHead() { const n = st.hole, pid = st.pin[n], pl = pid != null && data.holes?.[n]?.pins?.[pid] ? pinLabel(meta, n, pid) : null, gone = pid != null && (meta.pinsOff || []).includes(`${n}|${pid}`);
+    mount(head, [el("h2", {}, [`Hole ${n}${pl ? ` · ${pl}` : ""} · Par ${par}${headYds ? ` · ${headYds} yds` : ""}`, gone ? el("span", { class: "sh-off-tag" }, "Deleted pin \u00b7 admin only") : null])]); }
   function paint() {
     // (update 500) the popup closes when the hole, pin or shot picked changes, not when a player's numbers arrive (an open
     // circle is worked out again with them)
