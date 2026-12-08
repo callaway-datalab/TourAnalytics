@@ -652,10 +652,14 @@ export async function render(main, { previewClient } = {}) {
   // (update 1279) the hole's picture trimmed to where it is played, as on the strategy maps: the picture (and its trail) sit
   // in a box bigger than the frame, shifted so only the trimmed part shows; the whole picture when there is no trim
   function trimmedHole(h, meta, cls) {
-    const img = el("img", { class: cls, alt: `Hole ${h.hole}` }), box = withTrail(img, h, meta), frame = el("div", { class: `td-crop ${cls}-c` }, box);
+    const img = el("img", { class: cls, alt: `Hole ${h.hole}` }), b0 = withTrail(img, h, meta), box = b0 === img ? el("span", { class: "td-trailbox" }, [img]) : b0, frame = el("div", { class: `td-crop ${cls}-c` }, box);
     import("../courseHeat.js").then(async (m) => { const hm = meta.holes?.[String(h.hole)] || {};
       const [u, d] = await Promise.all([m.heatImage(meta, h.hole), m.heatData(meta).catch(() => null)]); if (!u) { frame.remove(); return; }
-      const C = d && hm.w && hm.h ? m.holeCrop(d, String(h.hole), hm.w, hm.h) : null;
+      const C = d && hm.w && hm.h ? m.holeCrop(d, String(h.hole), hm.w, hm.h) : null, tees = d && hm.w && hm.h ? m.holeTees(d, String(h.hole)) : [];
+      if (tees.length) { const NS = "http://www.w3.org/2000/svg", sv = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; }, r = Math.max(6, Math.max(C ? C.w : hm.w, C ? C.h : hm.h) / 60);
+        const tv = sv("svg", { class: "td-trail td-tee", viewBox: `0 0 ${hm.w} ${hm.h}`, preserveAspectRatio: "none", "aria-hidden": "true" }); // (update 1286: a dot on each tee box)
+        for (const [x, y] of tees) tv.append(sv("circle", { cx: x, cy: y, r, fill: "#ffffff", stroke: "#111", "stroke-width": r / 3 }), sv("circle", { cx: x, cy: y, r: r / 2.6, fill: "#111" }));
+        box.append(tv); }
       if (C) { frame.classList.add("on"); frame.style.setProperty("--ar", String(C.w / C.h));
         Object.assign(box.style, { left: `${(-100 * C.x0) / C.w}%`, top: `${(-100 * C.y0) / C.h}%`, width: `${(100 * hm.w) / C.w}%`, height: `${(100 * hm.h) / C.h}%` }); }
       img.src = u; }).catch(() => frame.remove());

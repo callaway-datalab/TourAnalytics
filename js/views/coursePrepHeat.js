@@ -11,7 +11,7 @@ const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green",
 import { readFor, readCard, playerProfile, playerAim, driveFor } from "../calRead.js"; // (update 589; 594: a player's own aim)
 // (update 594) the Off the tee misses and Up & down by miss boxes: hidden for now (true brings them back)
 const SHOW_MISS_MAPS = false;
-import { greenRoom, holeCrop, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
+import { greenRoom, holeCrop, holeTees, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
 import { pickWho, playerData } from "./coursePrepExtras.js";
 import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (update 479; 503: eKey)
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
@@ -69,7 +69,8 @@ export async function drawHeat(ctx, course) {
   const calSvg = sv("svg", { class: "sh-trails sh-spot sh-cal", preserveAspectRatio: "none", "aria-hidden": "true" }); // (update 592: Cal's Read: its spots circled)
   // (update 1017) the picture trimmed to the playable hole: the layers sit in a box bigger than the map, shifted so only the
   // trimmed part shows (every tap and drawing still works in the whole picture's coordinates)
-  const cropBox = el("div", { class: "sh-crop" }, [base, cv, trSvg, bdSvg, spSvg, msSvg, calSvg]);
+  const teeSvg = sv("svg", { class: "sh-trails sh-tee", preserveAspectRatio: "none", "aria-hidden": "true" }); // (update 1286: a dot on each tee box)
+  const cropBox = el("div", { class: "sh-crop" }, [base, cv, teeSvg, trSvg, bdSvg, spSvg, msSvg, calSvg]);
   const zoomBox = el("div", { class: "sh-zoom" }, [cropBox]);
   const pastBtn = el("button", { type: "button", class: "sh-past", hidden: true }, "Show Past Shots");
   // (update 997) the heatmap on or off (on to start; kept while the page is open)
@@ -112,13 +113,20 @@ export async function drawHeat(ctx, course) {
 
   let Z = null, par = 4, size = { w: 0, h: 0 }, pinNow = null, imgFor = null, rot = false;
   // a wide hole on a phone: turned upright, tee at the bottom (as the Course Maps are)
+  let tees = []; // (update 1286) the tee boxes, in the picture's pixels
   let crop = null; // (update 1017) the playable part of the picture, in its own pixels: { x0, y0, w, h } (null: all of it)
   const setGeom = () => { const C = size.w && crop ? crop : { x0: 0, y0: 0, w: size.w, h: size.h };
     rot = !!size.w && matchMedia("(max-width: 600px)").matches && C.w > C.h * 1.25;
     // the trimmed part on screen (turned: x across is the picture's y, y down is the picture's width less x)
     const dx0 = rot ? C.y0 : C.x0, dy0 = rot ? size.w - (C.x0 + C.w) : C.y0, dw = rot ? C.h : C.w, dh = rot ? C.w : C.h, DW = rot ? size.h : size.w, DH = rot ? size.w : size.h;
     stage.style.aspectRatio = size.w ? `${dw} / ${dh}` : "16 / 9"; stage.style.setProperty("--ar", size.w ? String(dw / dh) : "1.78"); /* (update 490: the width that keeps the whole hole on the screen) */ stage.classList.toggle("rot", rot);
-    Object.assign(cropBox.style, size.w ? { left: `${(-100 * dx0) / dw}%`, top: `${(-100 * dy0) / dh}%`, width: `${(100 * DW) / dw}%`, height: `${(100 * DH) / dh}%` } : { left: "0", top: "0", width: "100%", height: "100%" }); };
+    Object.assign(cropBox.style, size.w ? { left: `${(-100 * dx0) / dw}%`, top: `${(-100 * dy0) / dh}%`, width: `${(100 * DW) / dw}%`, height: `${(100 * DH) / dh}%` } : { left: "0", top: "0", width: "100%", height: "100%" }); drawTeeDot(); };
+  function drawTeeDot() { while (teeSvg.firstChild) teeSvg.removeChild(teeSvg.firstChild); const W = size.w, Hh = size.h;
+    if (!W || !tees.length) { teeSvg.style.display = "none"; return; } teeSvg.style.display = "";
+    const C = crop || { w: W, h: Hh }, r = Math.max(6, Math.max(C.w, C.h) / 90);
+    teeSvg.setAttribute("viewBox", rot ? `0 0 ${Hh} ${W}` : `0 0 ${W} ${Hh}`);
+    const g = sv("g", rot ? { transform: `translate(0 ${W}) rotate(-90)` } : {}); teeSvg.appendChild(g);
+    for (const [x, y] of tees) g.append(sv("circle", { cx: x, cy: y, r, fill: "#ffffff", stroke: "#111", "stroke-width": r / 3 }), sv("circle", { cx: x, cy: y, r: r / 2.6, fill: "#111" })); }
   // (update 1017) where the hole is played: every shot on the hole (all its pins; the outermost 0.5% each way left out as
   // strays) and the pins, with a margin of a tenth of the hole's length (25 px at least). Kept whole when that trims little.
   const cropOf = (n) => holeCrop(data, n, size.w, size.h); // (update 1279: shared with the home page)
@@ -215,7 +223,7 @@ export async function drawHeat(ctx, course) {
     drawPins(n, pins);
     // the picture: only when the hole changes
     if (hm) {
-      size = { w: hm.w, h: hm.h }; crop = cropOf(n); setGeom();
+      size = { w: hm.w, h: hm.h }; tees = holeTees(data, n); crop = cropOf(n); setGeom();
       if (imgFor !== `${meta.id}|${n}`) {
         imgFor = `${meta.id}|${n}`; img.removeAttribute("src"); base.getContext("2d").clearRect(0, 0, base.width, base.height); stage.classList.add("loading");
         const url = await heatImage(meta, n).catch(() => null);

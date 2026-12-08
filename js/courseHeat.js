@@ -67,12 +67,31 @@ export async function heatData(meta) {
   return dataMemo.get(k);
 }
 /** (update 1017, shared in 1279) where a hole is played, in the picture's own pixels: { x0, y0, w, h }, or null for all of it.
- * Every shot on the hole (all its pins; the outermost 0.5% each way left out as strays) and the pins, with a margin of a
+ * Every shot on the hole (all its pins; the outermost 0.5% each way left out as strays), the pins and the tee (always; from
+ * the card's yards when the data has none), with a margin of a
  * tenth of the hole's length (25 px at least). Kept whole when that trims little. */
+/** (update 1286) the hole's tee boxes, in the picture's pixels: [[x, y], …]. The data's tee rows (ones within 20 px of each
+ * other as one, by their shots); with none, one from the hole's length: the pin, back along where the longest shots are
+ * played from, by the yards on the card (pixels a yard from the shots' distances to the pin). */
+export function holeTees(data, n) { const H = data?.holes?.[n]; if (!H) return [];
+  const T = []; for (const P of Object.values(H.pins || {})) for (const r of P?.rows || []) if (lieOf(r.lie) === "tee" && Number.isFinite(r.x) && Number.isFinite(r.y)) {
+    const w = r.n || 1, o = T.find((t) => Math.hypot(t.x / t.w - r.x, t.y / t.w - r.y) < 20); if (o) { o.x += r.x * w; o.y += r.y * w; o.w += w; } else T.push({ x: r.x * w, y: r.y * w, w }); }
+  if (T.length) return T.map((t) => [t.x / t.w, t.y / t.w]);
+  const out = []; for (const P of Object.values(H.pins || {})) { if (P?.x == null || !H.yards) continue;
+    const R = (P.rows || []).filter((r) => Number.isFinite(r.x) && r.dist > 30 && lieOf(r.lie) !== "green");
+    const sc = R.map((r) => Math.hypot(r.x - P.x, r.y - P.y) / r.dist).sort((a, b) => a - b), s0 = sc[Math.floor(sc.length / 2)];
+    const far = [...R].sort((a, b) => b.dist - a.dist).slice(0, Math.max(3, Math.ceil(R.length / 10)));
+    if (!s0 || !far.length) continue; const cx = far.reduce((t, r) => t + r.x, 0) / far.length - P.x, cy = far.reduce((t, r) => t + r.y, 0) / far.length - P.y, L = Math.hypot(cx, cy);
+    if (L > 0) out.push([P.x + (cx / L) * H.yards * s0, P.y + (cy / L) * H.yards * s0]); }
+  if (out.length < 2) return out; return [[out.reduce((t, p) => t + p[0], 0) / out.length, out.reduce((t, p) => t + p[1], 0) / out.length]]; }
 export function holeCrop(data, n, W, Hh) { const H = data?.holes?.[n]; if (!H || !W || !Hh) return null;
-    const xs = [], ys = []; for (const P of Object.values(H.pins || {})) { if (P?.x != null) { xs.push(P.x); ys.push(P.y); } for (const r of P?.rows || []) if (Number.isFinite(r.x) && Number.isFinite(r.y)) { xs.push(r.x); ys.push(r.y); } }
-    if (xs.length < 20) return null; xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
+    const xs = [], ys = [], keep = holeTees(data, n).map(([x, y]) => [Math.min(W, Math.max(0, x)), Math.min(Hh, Math.max(0, y))]); // always in: the tee and the pins
+    for (const P of Object.values(H.pins || {})) { if (P?.x != null) keep.push([P.x, P.y]);
+      for (const r of P?.rows || []) if (Number.isFinite(r.x) && Number.isFinite(r.y) && lieOf(r.lie) !== "tee") { xs.push(r.x); ys.push(r.y); } }
+    if (xs.length < 20) return null;
+    xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
     const q = (a, f) => a[Math.min(a.length - 1, Math.max(0, Math.round(f * (a.length - 1))))], lo = [q(xs, 0.005), q(ys, 0.005)], hi = [q(xs, 0.995), q(ys, 0.995)];
+    for (const [x, y] of keep) { lo[0] = Math.min(lo[0], x); lo[1] = Math.min(lo[1], y); hi[0] = Math.max(hi[0], x); hi[1] = Math.max(hi[1], y); }
     const pad = Math.max(25, 0.1 * Math.hypot(hi[0] - lo[0], hi[1] - lo[1]));
     const x0 = Math.max(0, lo[0] - pad), y0 = Math.max(0, lo[1] - pad), x1 = Math.min(W, hi[0] + pad), y1 = Math.min(Hh, hi[1] + pad);
     if (x1 - x0 < 50 || y1 - y0 < 50 || (x1 - x0) * (y1 - y0) > 0.85 * W * Hh) return null;
