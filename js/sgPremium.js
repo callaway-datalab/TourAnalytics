@@ -123,16 +123,13 @@ export function keyStats(S, f) {
         t.addEventListener("click", () => { st.ksOpen[id] = !st.ksOpen[id]; box.hidden = !st.ksOpen[id]; t.setAttribute("aria-expanded", String(!!st.ksOpen[id])); t.textContent = `${st.ksOpen[id] ? "Hide" : "By distance"} (${sr.length})`; });
         out.push(t, box); } }
     return out.length ? el("div", { class: "pm-ks-sec", dataset: { sec: b.cat } }, [el("p", { class: "pm-ks-h" }, SEC[b.cat]), ...out]) : null; }).filter(Boolean);
-  /* (update 1165) scoring shows; every other stat is behind "Show additional stats" */
-  const first = nc ? secs : secs.filter((x) => x.dataset.sec === "ROUND"), more = nc ? [] : secs.filter((x) => x.dataset.sec !== "ROUND");
-  const shown = first.length ? first : more.splice(0, 1);
-  const box = more.length ? el("div", { class: "pm-ks-more-box", hidden: !st.ksMore }, more) : null;
-  const tgl = more.length ? el("button", { type: "button", class: "pm-link pm-ks-all", "aria-expanded": String(!!st.ksMore) }, st.ksMore ? "Hide additional stats" : "Show additional stats") : null;
-  tgl?.addEventListener("click", () => { st.ksMore = !st.ksMore; box.hidden = !st.ksMore; tgl.setAttribute("aria-expanded", String(!!st.ksMore)); tgl.textContent = st.ksMore ? "Hide additional stats" : "Show additional stats"; });
+  /* (update 1263) Scoring Stats: scoring only, no "Scoring" subheader and no "Show additional stats" (a part of the game
+     picked still shows its own stats) */
+  const shown = nc ? secs : secs.filter((x) => x.dataset.sec === "ROUND");
+  if (!nc) shown.forEach((x) => x.querySelector(":scope > .pm-ks-h")?.remove());
   return el("section", { class: "pm-block pm-keys" }, [
-    head("KEY STATS", null, S.showRanks ? el("span", { class: "pm-unit" }, "rank") : null),
-    secs.length ? el("div", { class: "pm-key-list" }, [...shown, box]) : el("p", { class: "pm-line muted" }, "No traditional stats (scoring, driving, greens, putting) in this data."),
-    tgl,
+    head(nc ? "KEY STATS" : "SCORING STATS", null, S.showRanks ? el("span", { class: "pm-unit" }, "rank") : null),
+    shown.length ? el("div", { class: "pm-key-list" }, shown) : el("p", { class: "pm-line muted" }, nc ? "No traditional stats for this part of the game in this data." : "No scoring stats in this data."),
   ]);
 }
 const ksMemo = new WeakMap();
@@ -815,10 +812,13 @@ export function eliteBlock(S, mine, slicedField) {
 }
 
 // ---- (update 1255) Shot map: distance against lie, one stat at a time; a cell opens every stat from there ----
-export function shotMapBlock(S, mine) {
+export function shotMapBlock(S, mine, f) {
   if (!S.me || !mine?.length) return null;
   const pop = (t, b, k) => import("./views/insightPages.js").then((m) => m.popup(t, b, k));
-  return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block" });
+  /* (update 1263) each cell's small number is now their rank among the ranked players (same field as the other ranks) */
+  let rankField = null;
+  if (S.showRanks && f) { try { const { field } = cats(S, f); rankField = S.rankedField(field).filter((p) => p.key !== S.me.key).map((p) => p.rounds).filter((r) => r?.length); } catch { rankField = null; } }
+  return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, rankField, ordinal: S.ordinal, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block" });
 }
 // ---- SG trends by product: a bar a round / event / month / year; bars since the last change of product in gold ----
 export function productBlock(S, mine) {
