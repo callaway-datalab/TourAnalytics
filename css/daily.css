@@ -5938,3 +5938,6 @@ html[data-theme] .sp-whobox .sp-whol strong { color: #5fb2f2; }
 .sh-yrs-t .sh-yr-y { font-weight: 700; } .sh-yrs-t tr.sh-yr-here td { background: rgba(255,214,10,0.10); }
 .sh-yr-cb { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; cursor: pointer; }
 .sh-yrs .cp-btns { display: flex; gap: 8px; margin-top: 6px; }
+/* (update 1292) Where the shots were played from: the bars start on the left and grow right, with a gap between columns */
+html[data-theme] .ci7-sdt td.c.bar i { left: 6px; right: auto; }
+html[data-theme] .ci7-sdt thead th:not(:first-child) { text-align: left !important; padding-left: 6px !important; }
