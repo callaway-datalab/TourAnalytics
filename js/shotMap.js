@@ -19,7 +19,7 @@ const LIE_ORDER = ["tee box", "fairway", "first cut", "rough", "primary rough", 
 const lead = (s) => { const m = /(\d+(?:\.\d+)?)/.exec(String(s)); const v = m ? Number(m[1]) : 9999; const t = String(s).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
 const lieKey = (l) => (l == null || l === "" ? null : String(l).trim());
 const lieRank = (l) => { const i = LIE_ORDER.indexOf(String(l).toLowerCase()); return i < 0 ? 99 : i; };
-const state = { part: null, stat: null };
+const state = { part: null, stat: null, lie: null };
 
 /* (update 1263) a side's shots / observations for one part and stat, kept, so ranking against the field stays quick */
 const LISTS = new WeakMap();
@@ -176,6 +176,35 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         el("span", { class: "smx-corner" }, unit), ...cols.map((l) => el("span", { class: `smx-ch${l === "*" ? " all" : ""}` }, lName(l))),
         ...rows.flatMap((d, ri) => [el("span", { class: `smx-rh${d === "*" ? " all" : ""}` }, dName(d)), ...cols.map((_, ci) => cell(ri, ci))]),
       ]);
+    const segEl = () => el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; }));
+    const chipsEl = () => el("div", { class: "smx-chips", role: "group", "aria-label": "Stat" }, stats.map((k) => { const b = el("button", { type: "button", class: `smx-chip${k === stat ? " on" : ""}`, "aria-pressed": String(k === stat) }, short(k)); b.addEventListener("click", () => { state.stat = k; draw(); }); return b; }));
+    /* (update 1269) Player Stats: one lie at a time. Pick a lie; a row a distance, each with its value, a bar for how far up the
+       field they rank from there (a mark at the middle) and the rank. Tap a row for every stat from there. */
+    if (flip && field && def.higher != null && ds.length) {
+      if (!cols.includes(state.lie)) state.lie = cols[0];
+      const l = state.lie, dRows = ds;
+      const lieTxt = l === "*" ? "every lie" : `the ${l.toLowerCase()}`;
+      const lieChips = cols.length > 1 ? el("div", { class: "smx-lies", role: "group", "aria-label": "Lie" }, cols.map((x) => { const b = el("button", { type: "button", class: `smx-lie${x === l ? " on" : ""}`, "aria-pressed": String(x === l) }, lName(x)); b.addEventListener("click", () => { state.lie = x; draw(); }); return b; })) : null;
+      const rowEl = (d) => {
+        const c = cellOf(sides[0], part, stat, d, l), rk = c ? rankK(stat, c, d, l) : null;
+        const p = rk && rk.of > 1 ? 1 - (rk.r - 1) / (rk.of - 1) : null, h = p == null ? null : hue(p);
+        const b = el("button", { type: "button", class: `smx-br${p == null ? " few" : ""}`, "aria-label": `${dName(d)}${unit ? ` ${unit}` : ""}, ${c ? fmtOf(stat, c.v) : "no shots"}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` }, [
+          el("span", { class: "smx-bd" }, dName(d)),
+          el("span", { class: "smx-bv num", style: h == null ? null : `color:hsl(${h} 80% 68%)` }, c ? fmtOf(stat, c.v) : "—"),
+          el("span", { class: "smx-bt" }, [el("i", { style: p == null ? "width:0" : `width:${Math.max(2, Math.round(p * 100))}%;background:hsl(${h} 62% 46%)` }), el("b")]),
+          el("span", { class: "smx-bk num" }, rk ? `${ordinal(rk.r)} of ${rk.of}` : c ? (c.w < MIN ? `under ${MIN} shots` : "not ranked") : "no shots")]);
+        if (c) b.addEventListener("click", () => detail(d, l)); else b.disabled = true;
+        return b; };
+      mount(box, [
+        el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${kick} · ${PARTS.find(([c]) => c === part)[1]} · ${short(stat)}`), el("h2", { class: "smx-h" }, `From ${lieTxt}, by distance`)]),
+        segEl(), chipsEl(), lieChips,
+        el("div", { class: "smx-bars" }, [
+          el("div", { class: "smx-bh" }, [el("span", {}, unit || "Distance"), el("span", { class: "num" }, short(stat)), el("span", { class: "smx-bhs" }, [el("span", {}, "Bottom of field"), el("span", {}, "Middle"), el("span", {}, "Top")]), el("span", { class: "num" }, "Rank")]),
+          ...dRows.map(rowEl)]),
+        el("p", { class: "smx-note" }, `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : stat === SGR ? "Strokes gained a round from there (0 = tour average)" : def.label}. The bar is how far up the field they rank from that distance and lie, among the players with ${MIN}+ shots there (the grey mark is the middle). Faded: fewer than ${MIN} shots, not ranked. Tap a row for every stat from there.`),
+      ]);
+      return;
+    }
     mount(box, [
       el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, kick), el("h2", { class: "smx-h" }, title)]),
       el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; })),

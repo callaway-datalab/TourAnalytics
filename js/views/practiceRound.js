@@ -295,7 +295,7 @@ async function drawHome(ctx) {
   // played there, or its shots or your rounds there are from that year.
   const cardList = [...(cards?.querySelectorAll?.(".pr-course") || [])];
   const yearSel = el("span", { class: "prc-yr" }); /* (update 1212) the narrow year pill, as on Home and Stats */
-  let year = null, sched = [], yearsOk = false;
+  let year = null, sched = [], yearsOk = false, yearPicked = false; // (update 1269: until you pick one, the year follows the schedule once it's in)
   const md = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const evNames = (c, b) => [...(c.heat?.events || []).map((e) => e.name), ...(b.__evs || [])].filter(Boolean);
   /* (update 1096) the latest year a course hosted an event (its shot file's events), 0 when never */
@@ -318,8 +318,12 @@ async function drawHome(ctx) {
   const drawYears = () => {
     const ys = new Set(sched.map((e) => e.start.slice(0, 4))); for (const b of cardList) for (const y of b.__yi?.ys || []) ys.add(y);
     const list = [...ys].sort((a, b) => b.localeCompare(a));
-    if (year == null || (year !== "all" && !list.includes(year))) year = (sched.length ? [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort().at(-1) : list[0]) || "all";
-    mount(yearSel, yrPill([...list.map((y) => [y, y]), ["all", "All years"]], year, (v) => { year = v; drawYears(); applyView(); }));
+    /* (update 1269) it starts on the current season: the year of the next event on the schedule (in December, next year's
+       first event, as Stats starts on the newest season), else the newest year on the schedule */
+    const today = new Date().toISOString().slice(0, 10), next = sched.filter((e) => e.start >= today).map((e) => e.start).sort()[0];
+    const cur = next ? next.slice(0, 4) : null;
+    if (year == null || !yearPicked || (year !== "all" && !list.includes(year))) year = (cur && list.includes(cur) ? cur : sched.length ? [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort().at(-1) : list[0]) || "all";
+    mount(yearSel, yrPill([...list.map((y) => [y, y]), ["all", "All years"]], year, (v) => { year = v; yearPicked = true; drawYears(); applyView(); }));
     yearSel.hidden = !list.length;
   };
   function applyView() {

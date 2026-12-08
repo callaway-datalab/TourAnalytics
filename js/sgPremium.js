@@ -808,7 +808,7 @@ export function eliteBlock(S, mine, slicedField) {
   const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"),
     ...rows.flatMap((x) => [el("span", {}, catLabel(S, x.k)), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b))])]) : null;
   return el("section", { class: "pm-block pm-elite" }, [head("ELITE ROUNDS", null), big, tbl,
-    howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: the ${elite.length} rounds at that level or better. Rest: the other ${rest.length}. Each column is strokes gained per round in those rounds.`])]);
+    howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: the ${elite.length} rounds where their ${S.st.cats.length ? "strokes gained" : "SG: Total"} for the round was at that level or better. Rest: the other ${rest.length}. Each row is their average in each part of the game across those rounds.`])]);
 }
 
 // ---- (update 1255) Shot map: distance against lie, one stat at a time; a cell opens every stat from there ----
