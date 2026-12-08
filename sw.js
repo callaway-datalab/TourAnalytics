@@ -4,7 +4,7 @@
 // (update 1228) Everything Data Entry needs is saved when the app is installed or updated (not only the files already
 // opened), and a weak signal (the phone says online, nothing comes back) gets the saved copy after 4 s instead of a page
 // that sits there loading.
-const CACHE = "tour-analytics-v1267";
+const CACHE = "tour-analytics-v1268";
 const CORE = [
   "./",
   "./index.html",

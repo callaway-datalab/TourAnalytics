@@ -5815,3 +5815,5 @@ html[data-theme] .smx .smx-grid.flip .smx-rh { text-align: left; }
 /* (update 1266) Attempts/Rnd on Player Stats: shaded fewest (light) to most (deep blue) */
 html[data-theme] .smx .smx-key.one.qty i { background: linear-gradient(90deg, rgba(95, 178, 242, 0.1), rgba(95, 178, 242, 0.6)); }
 html[data-theme] .smx .smx-c.qty small { color: inherit; opacity: 0.75; }
+/* (update 1268) shot map pop-up: the rank under each number */
+html[data-theme] .smx-pop .smx-pt td small.smx-prk { display: block; margin-top: 2px; font-size: 11px; font-weight: 600; color: #8e8e93; }
