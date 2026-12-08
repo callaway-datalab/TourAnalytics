@@ -605,14 +605,15 @@ export async function drawHeat(ctx, course) {
       for (const p0 of inside) { const q = p0.o || p0; if (q.s == null || !q.nx) continue; const g = goOf(arr(q), arr(q.nx), par, ppy); if (!g) continue; (g === "go" ? go : lay).push(par + q.s - q.st + k + 1); }
       // (update 1290) too few of one: what the other did, and that nearly everyone plays it that way
       const mean = (a) => a.reduce((t, v) => t + v, 0) / a.length;
-      if (go.length < 5 && lay.length < 5) return el("p", { class: "muted small sh-go" }, `Go for it or lay up from here: too few shots on record to say (${go.length} went for it, ${lay.length} laid up).`);
-      if (go.length < 5 || lay.length < 5) { const most = go.length >= 5 ? "go" : "lay", M = most === "go" ? go : lay, few = most === "go" ? lay : go;
-        return el("div", { class: "sh-go" }, [el("p", { class: "sh-go-h" }, [el("strong", {}, most === "go" ? "Nearly everyone goes for it" : "Nearly everyone lays up"), ` from here (${M.length} of ${M.length + few.length})`]),
-          el("p", { class: "small" }, `${most === "go" ? "Went for it" : "Laid up"}: ${mean(M).toFixed(2)} for the hole. Only ${few.length} ${most === "go" ? (few.length === 1 ? "lay-up" : "lay-ups") : "went for it"}, too few to compare.`)]); }
+      // (update 1297) too few of either to compare: just each one's count and average for the hole, a line each
+      if (go.length < 5 || lay.length < 5) return el("div", { class: "sh-go" }, [
+        el("p", { class: "small" }, `Went for it (${go.length}): ${go.length ? `${mean(go).toFixed(2)} for the hole` : "\u2014"}`),
+        el("p", { class: "small" }, `Laid up (${lay.length}): ${lay.length ? `${mean(lay).toFixed(2)} for the hole` : "\u2014"}`)]);
       const ga = go.reduce((t, v) => t + v, 0) / go.length, la = lay.reduce((t, v) => t + v, 0) / lay.length, best = ga <= la ? "go" : "lay";
       return el("div", { class: "sh-go" }, [
         el("p", { class: "sh-go-h" }, [el("strong", {}, best === "go" ? "Go for it" : "Lay up"), ` from here: saves ${Math.abs(ga - la).toFixed(2)} a hole`]),
-        el("p", { class: "small" }, [el("span", { class: best === "go" ? "sh-go-on" : "" }, `Went for it: ${ga.toFixed(2)} (${go.length})`), " · ", el("span", { class: best === "lay" ? "sh-go-on" : "" }, `Laid up: ${la.toFixed(2)} (${lay.length})`)]),
+        el("p", { class: `small${best === "go" ? " sh-go-on" : ""}` }, `Went for it (${go.length}): ${ga.toFixed(2)} for the hole`), // (update 1297: a line each)
+        el("p", { class: `small${best === "lay" ? " sh-go-on" : ""}` }, `Laid up (${lay.length}): ${la.toFixed(2)} for the hole`),
         /* (update 1294: no explanation line) */]);
     })();
     mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), roomOf(ppy), basedOn, goBox,
