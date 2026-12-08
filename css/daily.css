@@ -5849,3 +5849,23 @@ html[data-theme] .smx .smx-bt b { position: absolute; left: 50%; top: -4px; bott
 /* (update 1271) Course Reports: the 2027 Courses / All Courses toggle beside the search; on a phone, the toggle on its own line */
 html[data-theme] .prc-v2 .prc-yr .prc-seg2 { margin: 0; }
 @media (max-width: 520px) { html[data-theme] .prc-v2 .pr-year-row { flex-wrap: wrap; } html[data-theme] .prc-v2 .prc-yr { width: 100%; } html[data-theme] .prc-v2 .prc-seg2 { width: 100%; } html[data-theme] .prc-v2 .prc-seg2 .seg-btn { flex: 1 1 0; } }
+/* (update 1273) the shot map: "Middle" right over the middle mark; dividers between the part-of-the-game tabs, as the other toggles */
+html[data-theme] .smx .smx-bhs { position: relative; display: block; height: 1.2em; }
+html[data-theme] .smx .smx-bhs > span { position: absolute; top: 0; white-space: nowrap; }
+html[data-theme] .smx .smx-bhs > span:nth-child(1) { left: 0; }
+html[data-theme] .smx .smx-bhs > span:nth-child(2) { left: 50%; transform: translateX(-50%); }
+html[data-theme] .smx .smx-bhs > span:nth-child(3) { right: 0; }
+html[data-theme] .smx .smx-seg { gap: 0; }
+html[data-theme] .smx .smx-seg > .smx-sb { position: relative; margin: 0 2px; }
+html[data-theme] .smx .smx-seg > .smx-sb + .smx-sb::before { content: ""; position: absolute; left: -3px; top: 26%; bottom: 26%; width: 1px; background: rgba(255, 255, 255, 0.16); pointer-events: none; }
+html[data-theme="light"] .smx .smx-seg > .smx-sb + .smx-sb::before { background: rgba(0, 0, 0, 0.18); }
+html[data-theme] .smx .smx-seg > .smx-sb.on::before, html[data-theme] .smx .smx-seg > .smx-sb.on + .smx-sb::before { opacity: 0; }
+/* (update 1273) Elite rounds: a part of the game opens to its distances */
+html[data-theme] .pm-el-t .pm-el-subs { display: none; }
+html[data-theme] .pm-el-t .pm-el-subs.open { display: contents; }
+html[data-theme] .pm-el-t .pm-el-subs > span { padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--bx-rule) 60%, transparent); font-size: 13px; }
+html[data-theme] .pm-el-t .pm-el-subs > .pm-el-d { padding-left: 22px; color: var(--pm-soft); }
+html[data-theme] .pm-el-tog { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+html[data-theme] .pm-el-tog:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 2px; border-radius: 4px; }
+html[data-theme] .pm-el-car { display: inline-block; font-size: 11px; color: var(--pm-mute); transition: transform 0.15s; }
+html[data-theme] .pm-el-tog[aria-expanded="true"] .pm-el-car { transform: rotate(90deg); }

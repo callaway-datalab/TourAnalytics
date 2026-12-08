@@ -196,7 +196,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         if (c) b.addEventListener("click", () => detail(d, l)); else b.disabled = true;
         return b; };
       mount(box, [
-        el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${kick} · ${PARTS.find(([c]) => c === part)[1]} · ${short(stat)}`), el("h2", { class: "smx-h" }, `From ${lieTxt}, by distance`)]),
+        el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats · ${short(stat)}`) /* (update 1273: no "Shot map") */, el("h2", { class: "smx-h" }, `From ${lieTxt}, by distance`)]),
         segEl(), chipsEl(), lieChips,
         el("div", { class: "smx-bars" }, [
           el("div", { class: "smx-bh" }, [el("span", {}, unit || "Distance"), el("span", { class: "num" }, short(stat)), el("span", { class: "smx-bhs" }, [el("span", {}, "Bottom of field"), el("span", {}, "Middle"), el("span", {}, "Top")]), el("span", { class: "num" }, "Rank")]),

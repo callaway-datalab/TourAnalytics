@@ -809,8 +809,18 @@ export function eliteBlock(S, mine, slicedField) {
   const pct = Math.round((elite.length / per.length) * 100);
   const rows = pickedCats(S).map((k) => ({ k, a: elite.length ? S.perRoundOf(elite, k) : null, b: rest.length ? S.perRoundOf(rest, k) : null })).filter((x) => x.a != null || x.b != null);
   const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, elite.length ? `${elite.length} of ${per.length} rounds: their best ${elite.length} average a #1 level` : `Not even their best round reaches a #1 level`)]);
+  /* (update 1273) each part of the game opens to its distances: strokes gained a round from each, in the elite rounds and the rest */
+  const lead = (d) => { const m = /(\d+(?:\.\d+)?)/.exec(String(d)), v = m ? Number(m[1]) : 9999, t = String(d).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
+  const byDist = (R, k) => { const m = new Map(); for (const rd of R) for (const x of rd.shots || []) if (x.cat === k && x.dist) m.set(x.dist, (m.get(x.dist) || 0) + (x.sg || 0)); return m; };
+  const st = S.st; if (!st.elOpen || typeof st.elOpen !== "object") st.elOpen = {};
   const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"),
-    ...rows.flatMap((x) => [el("span", {}, catLabel(S, x.k)), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b))])]) : null;
+    ...rows.flatMap((x) => {
+      const A = byDist(elite, x.k), B = byDist(rest, x.k), ds = [...new Set([...A.keys(), ...B.keys()])].sort((p, q) => lead(p) - lead(q) || String(p).localeCompare(String(q)));
+      const sub = ds.length ? el("div", { class: `pm-el-subs${st.elOpen[x.k] ? " open" : ""}` }, ds.flatMap((d) => { const a = elite.length ? (A.get(d) || 0) / elite.length : null, b = rest.length ? (B.get(d) || 0) / rest.length : null;
+        return [el("span", { class: "pm-el-d" }, String(d).replace("-", "–")), el("span", { class: `num ${a == null ? "" : a >= 0 ? "gain" : "loss"}` }, sgTxt(a)), el("span", { class: "num muted" }, sgTxt(b))]; })) : null;
+      const name = ds.length ? el("button", { type: "button", class: "pm-el-tog", "aria-expanded": String(!!st.elOpen[x.k]) }, [el("span", { class: "pm-el-car", "aria-hidden": "true" }, "▸"), catLabel(S, x.k)]) : catLabel(S, x.k);
+      if (sub) name.addEventListener("click", () => { st.elOpen[x.k] = !st.elOpen[x.k]; sub.classList.toggle("open", !!st.elOpen[x.k]); name.setAttribute("aria-expanded", String(!!st.elOpen[x.k])); });
+      return [el("span", {}, name), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b)), sub]; })]) : null;
   return el("section", { class: "pm-block pm-elite" }, [head("ELITE ROUNDS", null), big, tbl,
     howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: their best ${elite.length} rounds by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the way Drop the worst rounds counts it. Rest: the other ${rest.length}. Each row is their average in each part of the game across those rounds.`])]);
 }
