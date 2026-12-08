@@ -76,7 +76,7 @@ function statsFor(sides, part) {
     for (const o of rd.obs || []) if (o.cat === part && (o.dist || lieKey(o.lie)) && o.k !== "sg") ks.add(o.k);
   }
   const order = ["hitGreen", "pinHigh", "onLine", "prox", "fwy", "drive", "ballSpeed", "ud", "make", "goodLag", "threePutt"];
-  return [...(any.sg ? [SG, SGR] : []), ...[...ks].sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) || a.localeCompare(b)), ...(any.sg ? [ATT] : [])];
+  return [...(any.sg ? [SG, SGR] : []), ...[...ks].sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) || a.localeCompare(b))];  /* (update 1267) no Attempts/Rnd button */
 }
 const defOf = (k) => (k === SG ? { key: SG, label: "SG a shot", higher: true, dp: 3 } : k === SGR ? { key: SGR, label: "SG a round", higher: true, dp: 2 } : k === ATT ? { key: ATT, label: "Attempts / round", higher: null, dp: 1 } : statDef(k));
 const fmtOf = (k, v) => (v == null ? "—" : k === ATT ? v.toFixed(1) : k === SGR ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : k === SG ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}` : fmtStat(defOf(k), v));
@@ -93,7 +93,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     const part = state.part, stats = statsFor(sides, part);
     if (!stats.includes(state.stat)) state.stat = stats.find((k) => k === "hitGreen" && part !== "PUTT") || stats[0];
     const stat = state.stat, def = defOf(stat), { ds, ls } = axes(sides, part, stat);
-    const cols = ONE_LIE.has(part) && ls.length ? ls : ["*", ...ls], rows = ["*", ...ds];
+    const cols = ONE_LIE.has(part) && ls.length ? ls : ["*", ...ls], rows = stat === "goodLag" && ds.length ? ds : ["*", ...ds]; /* (update 1267) Good lag %: no "All" distance */
     /* (update 1263) one side with a field to rank against: under each value their rank among the players with MIN+ shots
        there (Attempts/Rnd: most attempts first); else the number of shots as before */
     const field = !two && rankField?.length && ordinal ? rankField.map((rounds) => ({ rounds })) : null;
@@ -166,12 +166,12 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     /* (update 1265) flip: the lies down the side and the distances across (Player Stats, full width) */
     const grid = flip
       ? el("div", { class: "smx-grid flip", style: `grid-template-columns: minmax(var(--smx-k, 72px), max-content) repeat(${rows.length}, minmax(52px, 1fr))` }, [
-        el("span", { class: "smx-corner" }, unit), ...rows.map((d) => el("span", { class: "smx-ch" }, dName(d))),
+        el("span", { class: "smx-corner" }, unit), ...rows.map((d) => el("span", { class: `smx-ch${d === "*" ? " all" : ""}` }, dName(d))),
         ...cols.flatMap((l, ci) => [el("span", { class: `smx-rh${l === "*" ? " all" : ""}` }, lName(l)), ...rows.map((_, ri) => cell(ri, ci))]),
       ])
       : el("div", { class: "smx-grid", style: `grid-template-columns: var(--smx-k, 72px) repeat(${cols.length}, minmax(${two && !many ? 70 : 52}px, 1fr))` }, [
-        el("span", { class: "smx-corner" }, unit), ...cols.map((l) => el("span", { class: "smx-ch" }, lName(l))),
-        ...rows.flatMap((d, ri) => [el("span", { class: `smx-rh${ri === 0 ? " all" : ""}` }, dName(d)), ...cols.map((_, ci) => cell(ri, ci))]),
+        el("span", { class: "smx-corner" }, unit), ...cols.map((l) => el("span", { class: `smx-ch${l === "*" ? " all" : ""}` }, lName(l))),
+        ...rows.flatMap((d, ri) => [el("span", { class: `smx-rh${d === "*" ? " all" : ""}` }, dName(d)), ...cols.map((_, ci) => cell(ri, ci))]),
       ]);
     mount(box, [
       el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, kick), el("h2", { class: "smx-h" }, title)]),

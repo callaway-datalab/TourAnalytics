@@ -5669,7 +5669,7 @@ html[data-theme] .smx .smx-scroll { overflow-x: auto; margin: 0 -4px; padding: 0
 html[data-theme] .smx .smx-grid { display: grid; gap: 3px; min-width: min-content; font-variant-numeric: tabular-nums; }
 html[data-theme] .smx .smx-ch { align-self: end; padding: 2px 2px 4px; text-align: center; font: 800 10.5px var(--font-body, inherit); letter-spacing: 0.04em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); line-height: 1.15; }
 html[data-theme] .smx .smx-rh { align-self: center; font: 700 12.5px var(--font-body, inherit); color: var(--ink, #eee); white-space: nowrap; padding-right: 4px; }
-html[data-theme] .smx .smx-rh.all, html[data-theme] .smx .smx-ch:nth-child(2) { color: var(--smx-gold); }
+html[data-theme] .smx .smx-rh.all, html[data-theme] .smx .smx-ch.all { color: var(--smx-gold); } /* (update 1267) only the "All" header, not whatever comes first */
 html[data-theme] .smx .smx-c { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 40px; padding: 4px 2px; border: 0; border-radius: 7px; cursor: pointer; font: inherit;
   background: hsl(var(--h, 0) 60% 42% / 0.26); color: hsl(var(--h, 0) 80% 70%); }
 html[data-theme] .smx .smx-c:not([style]) { background: color-mix(in srgb, #fff 5%, transparent); color: var(--ink, #ddd); }
