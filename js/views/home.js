@@ -656,9 +656,9 @@ export async function render(main, { previewClient } = {}) {
     import("../courseHeat.js").then(async (m) => { const hm = meta.holes?.[String(h.hole)] || {};
       const [u, d] = await Promise.all([m.heatImage(meta, h.hole), m.heatData(meta).catch(() => null)]); if (!u) { frame.remove(); return; }
       const C = d && hm.w && hm.h ? m.holeCrop(d, String(h.hole), hm.w, hm.h) : null, tees = d && hm.w && hm.h ? m.holeTees(d, String(h.hole)) : [];
-      if (tees.length) { const NS = "http://www.w3.org/2000/svg", sv = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; }, r = Math.max(6, Math.max(C ? C.w : hm.w, C ? C.h : hm.h) / 60);
+      if (tees.length) { const NS = "http://www.w3.org/2000/svg", sv = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; }, r = Math.max(hm.w, hm.h) / 120; // (update 1287: a shot dot's size)
         const tv = sv("svg", { class: "td-trail td-tee", viewBox: `0 0 ${hm.w} ${hm.h}`, preserveAspectRatio: "none", "aria-hidden": "true" }); // (update 1286: a dot on each tee box)
-        for (const [x, y] of tees) tv.append(sv("circle", { cx: x, cy: y, r, fill: "#ffffff", stroke: "#111", "stroke-width": r / 3 }), sv("circle", { cx: x, cy: y, r: r / 2.6, fill: "#111" }));
+        for (const [x, y] of tees) tv.append(sv("circle", { cx: x, cy: y, r, fill: "#ffffff", stroke: "#111", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }));
         box.append(tv); }
       if (C) { frame.classList.add("on"); frame.style.setProperty("--ar", String(C.w / C.h));
         Object.assign(box.style, { left: `${(-100 * C.x0) / C.w}%`, top: `${(-100 * C.y0) / C.h}%`, width: `${(100 * hm.w) / C.w}%`, height: `${(100 * hm.h) / C.h}%` }); }

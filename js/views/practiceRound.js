@@ -359,12 +359,15 @@ async function drawHome(ctx) {
         const crs = e.course || e.__crs; e.__crsCard = !!crs && !!sched.same && cardList.some((b) => sched.same(crs, b.__course.name));
         e.__best = Math.max(0, ...cardList.map((b) => hostYr(b.__course, e.name))); } } for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); applyView(); }
   if (cardList.length) {
-    for (const b of cardList) b.__yi = infoOf(b); yearsOk = true; drawYears(); // (the data's years first; the schedule when it's in)
+    /* (update 1287) the Courses toggle waits for the schedule (its season); drawn first from the data's own years it showed last
+       year's season and then switched. The data's years only when the schedule can't be had (or takes over 3 s). */
+    for (const b of cardList) b.__yi = infoOf(b);
+    const fallback = () => { if (yearsOk) return; yearsOk = true; drawYears(); applyView(); }, fb = setTimeout(fallback, 3000);
     Promise.all([import("../playerInsights.js"), import("../sg.js")]).then(async ([PI, { sameCourse }]) => {
       const S = await PI.loadSchedule(); const rows = [];
       for (const list of Object.values(S?.tours || {})) for (const e of list || []) if (e?.start && e.name) rows.push(e);
-      sched = rows; sched.season = PI.currentSeason(rows); /* (update 1272) */ sched.match = PI.matchEventName; sched.same = sameCourse; yearsReady();
-    }).catch(() => {});
+      clearTimeout(fb); sched = rows; sched.season = PI.currentSeason(rows); /* (update 1272) */ sched.match = PI.matchEventName; sched.same = sameCourse; yearsReady();
+    }).catch(() => { clearTimeout(fb); fallback(); });
   }
   // (update 160) a real course, then a random one (update 162: a course's reports are inside it, under Course Maps)
   mount(ctx.body, [

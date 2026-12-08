@@ -123,10 +123,10 @@ export async function drawHeat(ctx, course) {
     Object.assign(cropBox.style, size.w ? { left: `${(-100 * dx0) / dw}%`, top: `${(-100 * dy0) / dh}%`, width: `${(100 * DW) / dw}%`, height: `${(100 * DH) / dh}%` } : { left: "0", top: "0", width: "100%", height: "100%" }); drawTeeDot(); };
   function drawTeeDot() { while (teeSvg.firstChild) teeSvg.removeChild(teeSvg.firstChild); const W = size.w, Hh = size.h;
     if (!W || !tees.length) { teeSvg.style.display = "none"; return; } teeSvg.style.display = "";
-    const C = crop || { w: W, h: Hh }, r = Math.max(6, Math.max(C.w, C.h) / 90);
+    const r = Math.max(W, Hh) / 400; // (update 1287: a shot dot's size)
     teeSvg.setAttribute("viewBox", rot ? `0 0 ${Hh} ${W}` : `0 0 ${W} ${Hh}`);
     const g = sv("g", rot ? { transform: `translate(0 ${W}) rotate(-90)` } : {}); teeSvg.appendChild(g);
-    for (const [x, y] of tees) g.append(sv("circle", { cx: x, cy: y, r, fill: "#ffffff", stroke: "#111", "stroke-width": r / 3 }), sv("circle", { cx: x, cy: y, r: r / 2.6, fill: "#111" })); }
+    for (const [x, y] of tees) g.append(sv("circle", { cx: x, cy: y, r, fill: "#ffffff", stroke: "#111", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" })); }
   // (update 1017) where the hole is played: every shot on the hole (all its pins; the outermost 0.5% each way left out as
   // strays) and the pins, with a margin of a tenth of the hole's length (25 px at least). Kept whole when that trims little.
   const cropOf = (n) => holeCrop(data, n, size.w, size.h); // (update 1279: shared with the home page)
