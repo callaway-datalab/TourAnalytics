@@ -5781,6 +5781,9 @@ html[data-theme] .sp-holeh { margin: 0; font-size: 15px; color: var(--sx-mut); }
 html[data-theme] .sp-holeh strong { color: var(--ink, inherit); font-size: 18px; }
 html[data-theme] .sp-pic { border-radius: 16px; overflow: hidden; background: #0b0d0c; }
 html[data-theme] .sp-svg { display: block; width: 100%; height: auto; max-height: 70vh; }
+/* (update 1264) the hole upright: the picture as tall as the screen allows and only as wide as the hole */
+html[data-theme] .sp-pic { width: fit-content; max-width: 100%; margin: 0 auto; }
+html[data-theme] .sp-svg:not(.wide) { width: auto; height: min(70vh, 780px); max-width: 100%; max-height: none; }
 html[data-theme] .sp-svg.drag { touch-action: none; cursor: crosshair; }
 html[data-theme] .sp-svg .sp-handle { cursor: grab; }
 html[data-theme] .sp-side { flex: 2 1 320px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }

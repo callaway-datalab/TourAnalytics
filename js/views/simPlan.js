@@ -116,10 +116,18 @@ function holePic(heat, H, shots, { cur = null, drag = null } = {}) {
   const { g, hm } = H; if (!hm) return { node: el("div") };
   const pts = [g.tee, g.pin, ...shots.map((s) => s.to)];
   const cal = [H.cal.tee?.z, H.cal.lay?.z].filter(Boolean);
-  const xs = [...pts.map((p) => p.x), ...cal.map((z) => z[0])], ys = [...pts.map((p) => p.y), ...cal.map((z) => z[1])], pad = 30 * g.ppy;
-  const x0 = Math.max(0, Math.min(...xs) - pad), y0 = Math.max(0, Math.min(...ys) - pad), x1 = Math.min(hm.w, Math.max(...xs) + pad), y1 = Math.min(hm.h, Math.max(...ys) + pad);
+  /* (update 1264) the hole turned upright: the tee at the bottom, the green at the top. Everything is drawn in the image's own
+     coordinates inside a rotated group, the view box is the rotated points' box (at least about half as wide as it is tall) */
+  const rot = -90 - (Math.atan2(g.pin.y - g.tee.y, g.pin.x - g.tee.x) * 180) / Math.PI, rr = (rot * Math.PI) / 180, cs = Math.cos(rr), sn = Math.sin(rr);
+  const R = (x, y) => [g.tee.x + (x - g.tee.x) * cs - (y - g.tee.y) * sn, g.tee.y + (x - g.tee.x) * sn + (y - g.tee.y) * cs];
+  const pad = 30 * g.ppy, rp = [...pts.map((p) => R(p.x, p.y)), ...cal.map((z) => R(z[0], z[1]))];
+  const xs = rp.map((p) => p[0]), ys = rp.map((p) => p[1]);
+  let x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad; const y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+  const minW = (y1 - y0) * 0.55; if (x1 - x0 < minW) { const m = (x0 + x1) / 2; x0 = m - minW / 2; x1 = m + minW / 2; }
   const vb = [x0, y0, x1 - x0, y1 - y0], u = Math.max(vb[2], vb[3]) / 300;
-  const svg = svgEl("svg", { viewBox: vb.join(" "), class: `sp-svg${drag ? " drag" : ""}`, role: "img", "aria-label": `Hole ${H.h}${drag ? ": drag the dot to where you'd aim" : ", with the targets"}` });
+  const svg = svgEl("svg", { viewBox: vb.join(" "), class: `sp-svg${drag ? " drag" : ""}${vb[2] / vb[3] > 0.8 ? " wide" : ""}`, style: `aspect-ratio: ${vb[2].toFixed(1)} / ${vb[3].toFixed(1)}`, role: "img", "aria-label": `Hole ${H.h}${drag ? ": drag the dot to where you'd aim" : ", with the targets"}` });
+  const top = svg; const grp = svgEl("g", { transform: `rotate(${rot} ${g.tee.x} ${g.tee.y})` }); top.appendChild(grp);
+  { const svg = grp; // (everything below is drawn into the turned group)
   const image = svgEl("image", { x: 0, y: 0, width: hm.w, height: hm.h, preserveAspectRatio: "none" }); svg.appendChild(image);
   imageOf(heat, H.h).then((im) => { if (im) image.setAttribute("href", im.url); });
   // Cal's zones: the tee target and the lay-up spot (and, for an approach, the best miss)
@@ -132,17 +140,20 @@ function holePic(heat, H, shots, { cur = null, drag = null } = {}) {
     const ln = svgEl("line", { x1: s.from.x, y1: s.from.y, x2: s.to.x, y2: s.to.y, stroke: s.k === "approach" ? "#9fc9ef" : "#fff", "stroke-width": u * (on ? 1.3 : 0.8), "stroke-opacity": on ? 1 : 0.45, "stroke-dasharray": s.k === "approach" ? `${u * 3} ${u * 2}` : null, "stroke-linecap": "round" });
     svg.appendChild(ln); return ln; });
   const s5 = u * 3.2;
-  svg.appendChild(svgEl("path", { d: `M${g.pin.x} ${g.pin.y - s5}L${g.pin.x + s5} ${g.pin.y}L${g.pin.x} ${g.pin.y + s5}L${g.pin.x - s5} ${g.pin.y}Z`, fill: "#ffd60a", stroke: "#111", "stroke-width": u * 0.5 }));
+  svg.appendChild(svgEl("path", { d: `M${g.pin.x} ${g.pin.y - s5}L${g.pin.x + s5} ${g.pin.y}L${g.pin.x} ${g.pin.y + s5}L${g.pin.x - s5} ${g.pin.y}Z`, fill: "#ffd60a", stroke: "#111", "stroke-width": u * 0.5, transform: `rotate(${-rot} ${g.pin.x} ${g.pin.y})` }));
   svg.appendChild(svgEl("circle", { cx: g.tee.x, cy: g.tee.y, r: u * 2.4, fill: "#fff", stroke: "#111", "stroke-width": u * 0.6 }));
   // a yardage tag on each shot
   const tags = shots.map((s) => { const t = svgEl("text", { "text-anchor": "middle", "font-size": u * 6.2, "font-weight": 800, fill: s.k === "approach" ? "#9fc9ef" : "#fff", stroke: "#000", "stroke-width": u * 1.6, "paint-order": "stroke" }, [""]); svg.appendChild(t); return t; });
   const dots = shots.slice(0, -1).map((s) => { const c = svgEl("circle", { r: u * (drag ? 5 : 3), fill: drag ? "rgba(159,201,239,.35)" : "#e3b964", stroke: drag ? "#9fc9ef" : "#111", "stroke-width": u * (drag ? 1.4 : 0.6), class: drag ? "sp-handle" : null }); svg.appendChild(c); return c; });
   const place = (list) => list.forEach((s, i) => {
     lines[i].setAttribute("x1", s.from.x); lines[i].setAttribute("y1", s.from.y); lines[i].setAttribute("x2", s.to.x); lines[i].setAttribute("y2", s.to.y);
-    tags[i].setAttribute("x", (s.from.x + s.to.x) / 2 + u * 10); tags[i].setAttribute("y", (s.from.y + s.to.y) / 2); tags[i].textContent = `${s.d}`;
+    /* the tag upright on the screen, a little to the right of the line's middle */
+    const tx = (s.from.x + s.to.x) / 2 + u * 10 * cs, ty = (s.from.y + s.to.y) / 2 - u * 10 * sn;
+    tags[i].setAttribute("x", tx); tags[i].setAttribute("y", ty); tags[i].setAttribute("transform", `rotate(${-rot} ${tx} ${ty})`); tags[i].textContent = `${s.d}`;
     if (dots[i]) { dots[i].setAttribute("cx", s.to.x); dots[i].setAttribute("cy", s.to.y); } });
   place(shots);
-  return { node: el("div", { class: "sp-pic" }, svg), svg, place };
+  return { node: el("div", { class: "sp-pic" }, top), svg: top, grp, place };
+  }
 }
 
 /* ---------------------------------------- 1. the routes ---------------------------------------- */
@@ -293,7 +304,7 @@ function drawDesign(ctx, course, C, hi) {
   read();
   // drag: the dot nearest where you press, then follow the finger
   let act = -1;
-  const toImg = (e) => { const p = pic.svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = pic.svg.getScreenCTM(); return m ? p.matrixTransform(m.inverse()) : null; };
+  const toImg = (e) => { const p = pic.svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = (pic.grp || pic.svg).getScreenCTM(); /* (update 1264) the turned group's, so the point comes back in image coordinates */ return m ? p.matrixTransform(m.inverse()) : null; };
   const move = (e) => { const q = toImg(e); if (!q || act < 0) return; pts[act] = { x: q.x, y: q.y }; shots = shotsOf(H, pts); pic.place(shots); read(); };
   pic.svg.addEventListener("pointerdown", (e) => { const q = toImg(e); if (!q) return; act = pts.reduce((b, p, k) => (Math.hypot(p.x - q.x, p.y - q.y) < Math.hypot(pts[b].x - q.x, pts[b].y - q.y) ? k : b), 0); try { pic.svg.setPointerCapture(e.pointerId); } catch { /* */ } move(e); e.preventDefault(); });
   pic.svg.addEventListener("pointermove", (e) => { if (act >= 0) move(e); });
