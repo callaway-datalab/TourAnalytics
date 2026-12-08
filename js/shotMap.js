@@ -68,7 +68,7 @@ const short = (k) => ({ [SG]: "SG / shot", hitGreen: "Hit green", pinHigh: "Pin 
 /** the Shot Map. opts: { sides, popup (title, body, kick), kick, title } */
 export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "" }) {
   const box = el("section", { class: `smx ${cls}` });
-  const two = sides.length === 2;
+  const two = sides.length >= 2, many = sides.length > 2; /* (update 1256) three or more (battle royale): each cell shows the leader */
   const parts = PARTS.filter(([c]) => statsFor(sides, c).length);
   if (!parts.length) return null;
   const draw = () => {
@@ -93,6 +93,13 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         if (!c) { body = [el("b", {}, "·")]; cls += " none"; }
         else { const t = ok[0] ? good(c.v) : null; if (t != null) style = `--h:${hue(t)}`; else cls += " few";
           body = [el("b", {}, fmtOf(stat, c.v)), el("small", {}, `${Math.round(c.w)}`)]; }
+      } else if (many) {
+        /* the best side here (each needs MIN+ shots): its letter and number, the cell tinted its colour */
+        const ranked = cs.map((c, i) => ({ c, i })).filter((x) => x.c && x.c.w >= MIN).sort((x, y) => (def.higher === false ? x.c.v - y.c.v : y.c.v - x.c.v));
+        if (!cs.some(Boolean)) { body = [el("b", {}, "·")]; cls += " none"; }
+        else if (ranked.length < 2 || def.higher == null) { body = [el("b", {}, "—"), el("small", {}, ranked.length < 2 ? "too few" : "")]; cls += " few"; }
+        else { const top = ranked[0], s0 = sides[top.i]; style = `--c:${s0.col}`; cls += " lead";
+          body = [el("span", { class: "smx-lt" }, [el("span", { class: "smx-tag" }, s0.tag), el("b", {}, fmtOf(stat, top.c.v))]), el("small", {}, `best of ${ranked.length}`)]; }
       } else {
         const [a, b] = cs;
         if (!a && !b) { body = [el("b", {}, "·")]; cls += " none"; }
@@ -109,20 +116,21 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     const detail = (d, l) => {
       const dl = d === "*" ? "All distances" : d, ll = l === "*" ? "all lies" : l;
       const rowsD = statsFor(sides, part).map((k) => ({ k, cs: sides.map((s) => cellOf(s, part, k, d, l)), base: sides.map((s) => (l === "*" ? null : cellOf(s, part, k, d, "*"))) })).filter((r) => r.cs.some(Boolean));
-      const head = el("tr", {}, [el("th", {}, ""), ...sides.map((s) => el("th", { style: `--c:${s.col}` }, two ? [el("span", { class: "smx-tag" }, s.tag), " ", s.name] : "Here")), ...(l !== "*" && !two ? [el("th", {}, "All lies")] : [])]);
+      const head = el("tr", {}, [el("th", {}, ""), ...sides.map((s) => el("th", { style: `--c:${s.col}`, title: s.name }, two ? [el("span", { class: "smx-tag" }, s.tag), many ? null : ` ${s.name}`] : "Here")), ...(l !== "*" && !two ? [el("th", {}, "All lies")] : [])]);
       const body = rowsD.map((r) => { const dd = defOf(r.k); let win = null;
-        if (two && r.cs[0]?.w >= MIN && r.cs[1]?.w >= MIN && dd.higher != null && Math.abs(r.cs[0].v - r.cs[1].v) > 1e-9) win = (r.cs[0].v > r.cs[1].v) === (dd.higher !== false) ? 0 : 1;
+        if (two && dd.higher != null) { const ok = r.cs.map((c, i) => ({ c, i })).filter((x) => x.c && x.c.w >= MIN); if (ok.length >= 2) { ok.sort((x, y) => (dd.higher === false ? x.c.v - y.c.v : y.c.v - x.c.v)); if (Math.abs(ok[0].c.v - ok[1].c.v) > 1e-9) win = ok[0].i; } }
         return el("tr", { class: r.k === stat ? "on" : "" }, [el("th", {}, dd.label === "SG a shot" ? "Strokes gained a shot" : dd.label),
           ...r.cs.map((c, i) => el("td", { class: win === i ? "w" : "", style: two ? `--c:${sides[i].col}` : "" }, c ? [fmtOf(r.k, c.v), el("small", {}, ` (${Math.round(c.w)})`)] : "—")),
           ...(l !== "*" && !two ? [el("td", { class: "muted" }, r.base[0] ? fmtOf(r.k, r.base[0].v) : "—")] : [])]); });
       const pname = PARTS.find(([c]) => c === part)[1];
       popup(`${pname} · ${dl} · ${ll}`, el("div", { class: "smx-pop" }, [
+        many ? el("p", { class: "smx-pkey" }, sides.map((s) => el("span", { style: `color:${s.col}` }, [el("span", { class: "smx-tag", style: `--c:${s.col}` }, s.tag), ` ${s.name}`]))) : null,
         el("table", { class: "smx-pt" }, [el("thead", {}, head), el("tbody", {}, body)]),
         el("p", { class: "smx-note" }, `Shots or attempts in brackets.${l !== "*" && !two ? " All lies: the same distance from every lie, to see what this lie costs." : ""} Strokes gained a shot is against the tour baseline (0 = tour average).`)]), "Shot map");
     };
     /* (the unit once, in the corner, when every distance has the same one) */
     const unit = ds.length && ds.every((d) => / yds$/i.test(d)) ? "yds" : ds.length && ds.every((d) => / ft$/i.test(d)) ? "ft" : "";
-    const grid = el("div", { class: "smx-grid", style: `grid-template-columns: var(--smx-k, 72px) repeat(${cols.length}, minmax(${two ? 70 : 52}px, 1fr))` }, [
+    const grid = el("div", { class: "smx-grid", style: `grid-template-columns: var(--smx-k, 72px) repeat(${cols.length}, minmax(${two && !many ? 70 : 52}px, 1fr))` }, [
       el("span", { class: "smx-corner" }, unit), ...cols.map((l) => el("span", { class: "smx-ch" }, l === "*" ? "All lies" : l)),
       ...rows.flatMap((d, ri) => [el("span", { class: `smx-rh${ri === 0 ? " all" : ""}` }, d === "*" ? "All" : unit ? d.replace(/\s*(yds|ft)$/i, "").replace("-", "–") : d.replace("-", "–")), ...cols.map((_, ci) => cell(ri, ci))]),
     ]);
@@ -130,10 +138,10 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, kick), el("h2", { class: "smx-h" }, title)]),
       el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; })),
       el("div", { class: "smx-chips", role: "group", "aria-label": "Stat" }, stats.map((k) => { const b = el("button", { type: "button", class: `smx-chip${k === stat ? " on" : ""}`, "aria-pressed": String(k === stat) }, short(k)); b.addEventListener("click", () => { state.stat = k; draw(); }); return b; })),
-      two ? el("div", { class: "smx-key" }, sides.map((s, i) => el("span", { class: i ? "b" : "a" }, [el("span", { class: "smx-tag", style: `--c:${s.col}` }, s.tag), ` ${s.name}`])))
+      two ? el("div", { class: "smx-key" }, sides.map((s, i) => el("span", { class: many ? "" : i ? "b" : "a", style: many ? `color:${s.col}` : null }, [el("span", { class: "smx-tag", style: `--c:${s.col}` }, s.tag), ` ${s.name}`])))
         : def.higher == null ? null : el("div", { class: "smx-key one" }, [el("span", {}, "Worse"), el("i"), el("span", {}, "Better")]),
       ls.length || ds.length ? el("div", { class: "smx-scroll" }, grid) : el("p", { class: "smx-note" }, "This stat isn't split by distance or lie in this data."),
-      el("p", { class: "smx-note" }, two
+      el("p", { class: "smx-note" }, many ? `${def.label === "SG a shot" ? "Strokes gained a shot" : def.label}: each cell shows who's best from there (their letter and number, tinted their colour), among the sides with ${MIN}+ shots. Tap any cell for everyone's numbers.` : two
         ? `${def.label === "SG a shot" ? "Strokes gained a shot" : def.label}: the better side bold, the cell tinted its colour (both need ${MIN}+ shots). Tap any cell for every stat from there.`
         : `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : def.label}, ${stat === SG ? "green gaining, red losing" : "green your best in this grid, red your worst"}; the small number is the shots. Faded: fewer than ${MIN} shots. Tap any cell for every stat from there.`),
     ]);

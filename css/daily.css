@@ -5701,3 +5701,9 @@ html[data-theme] .smx .smx-h { text-transform: none; letter-spacing: 0; }
 html[data-theme] .smx .smx-corner { align-self: end; padding-bottom: 4px; font: 700 10.5px var(--font-body, inherit); color: var(--pm-mute, #8e8e93); text-transform: uppercase; }
 html[data-theme] .smx-pop .smx-pt tbody th { text-align: left !important; }
 @media (max-width: 560px) { html[data-theme] .smx { --smx-k: 54px; } html[data-theme] .smx .smx-c b { font-size: 12px; } html[data-theme] .smx .smx-grid { gap: 2px; } }
+/* (update 1256) shot map, three or more sides: the leader's letter and number */
+html[data-theme] .smx .smx-c.lead { background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+html[data-theme] .smx .smx-lt { display: inline-flex; align-items: center; gap: 4px; }
+html[data-theme] .smx .smx-lt .smx-tag { min-width: 16px; height: 16px; font-size: 10px; }
+html[data-theme] .smx-pop .smx-pt thead th { text-align: right; }
+.smx-pop .smx-pkey { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; font-size: 13px; font-weight: 700; }

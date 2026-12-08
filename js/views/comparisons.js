@@ -1264,6 +1264,9 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       raceN(E) || monthsN(E),
       el("div", { class: "cx-duo" }, [partGrid, radarPanel(E)]),
       ...partStats, usersN(E),
+      /* (update 1256) the shot map: distance × lie, each cell the best side there */
+      shotMap({ sides: E.map((e) => ({ name: e.name, tag: e.tag, col: PDF_COL[e.i] || "#8e8e93", rounds: [...e.X.rs.map((rd) => ({ shots: rd.shots })), ...(e.obs || []).map((rd) => ({ obs: rd.obs }))] })),
+        popup: (t, b, k) => pop(t, b, k), kick: "Shot map", title: "Every stat by distance and lie", cls: "cx-panel" }),
       distGrid, card,
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Each row is coloured by rank: green the best, red the worst. Distances need ${MIN_W}+ shots. "Back" is the gap to the leader, with how sure that gap is.`),
     ]);
