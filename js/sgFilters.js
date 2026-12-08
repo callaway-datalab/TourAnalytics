@@ -116,6 +116,7 @@ export function sessionOptions(S, rounds) {
   return [...kinds, ...games];
 }
 export function filterBar(S, opt, { bare = false } = {}) {
+  const noLD = !S.opts.practice; if (noLD && (S.st.lie?.length || S.st.dist?.length)) { S.st.lie = []; S.st.dist = []; queueMicrotask(() => S.draw()); } /* (update 1276) a lie or distance picked before stays off */
   const span = el("select", { "aria-label": "Span" }, SPANS.map(([v, l]) => el("option", { value: v, selected: String(S.st.span) === v }, l)));
   // (a span reaches back across years, so it shows every year: the year pills would cut it short)
   span.addEventListener("change", () => { S.st.span = Number(span.value); if (S.st.span > 0) { S.st.year = []; S.st.yearKept = []; } S.draw(); });
@@ -148,8 +149,9 @@ export function filterBar(S, opt, { bare = false } = {}) {
     opt.course.length ? S.multi("Course", "course", simple(opt.course), "All courses", { plural: "courses" }) : null,
     S.opts.entered ? null : S.multi("Round", "roundNo", simple(opt.roundNo, (v) => `Round ${v}`), "All rounds", { plural: "rounds", fmt: (v) => `Round ${v}` }),
     // Lie and distance when this stat has them (always for entered rounds and practice); Club for strokes gained.
-    opt.lie.length || (S.opts.entered && S.isSG()) ? S.multi("Lie", "lie", simple(opt.lie), "All lies", { plural: "lies", empty: "No lies in this selection yet." }) : null,
-    distOpts.length || (S.opts.entered && S.isSG()) ? S.multi("Distance", "dist", distOpts, "All distances", { plural: "distances", fmt: (v) => v.split("|").slice(1).join("|"), empty: "No distances in this selection yet." }) : null,
+    /* (update 1276) no Lie or Distance on Player Stats (the shot map and Elite rounds break those down); still on Practice */
+    !noLD && (opt.lie.length || (S.opts.entered && S.isSG())) ? S.multi("Lie", "lie", simple(opt.lie), "All lies", { plural: "lies", empty: "No lies in this selection yet." }) : null,
+    !noLD && (distOpts.length || (S.opts.entered && S.isSG())) ? S.multi("Distance", "dist", distOpts, "All distances", { plural: "distances", fmt: (v) => v.split("|").slice(1).join("|"), empty: "No distances in this selection yet." }) : null,
     // Club: from Data Entry shots (WITB clubs) or a club column in an uploaded file.
     S.isSG() ? S.multi("Club", "club", S.clubOptions(opt), opt.club.length ? "All clubs" : "No club data", { plural: "clubs",
       empty: "No clubs in this data yet. Clubs come from shots entered with a Club (Data Entry) or a \u201cclub\u201d column in an uploaded file." }) : null,
@@ -180,10 +182,14 @@ export function filtersPanel(S, opt) {
   done.addEventListener("click", shut);
   const scrim = open ? el("div", { class: "fp-scrim", "aria-hidden": "true" }) : null;
   scrim?.addEventListener("click", shut);
+  const rkMin = open && S.opts.rankPage && !S.me ? el("div", { class: "span-pick fp-rkmin" }) : null;
   const body = open ? el("div", { class: "fp-body", role: "dialog", "aria-label": "Filters" }, [
     el("div", { class: "fp-sheet-head" }, [el("span", { class: "fp-grab", "aria-hidden": "true" }), el("h2", {}, "Filters"), done]),
     S.me || S.opts.rankPage ? S.yearsRow(opt, { leadOnly: true }) : S.yearsRow(opt, { cats: true }), S.filterBar(opt, { bare: true }), /* (update 1204) Rankings: no years in the sheet; the season pill has them */
+    rkMin, /* (update 1276) Rankings: Min. rounds here, not on the page */
   ]) : null;
+  /* (the rankings are worked out after this panel in the same draw, so the box is filled once they are) */
+  if (rkMin) queueMicrotask(() => { try { if (S.rkMinPlayers) rkMin.replaceChildren(S.minRoundsBox(S.rkMinPlayers)); } catch { /* */ } });
   if (body) { if (fitLast) Object.assign(body.style, fitLast); requestAnimationFrame(() => fitSheet(body)); }
   return el("section", { class: `filters-panel${open ? " open" : ""}` }, [el("div", { class: "fp-head" }, [btn]), scrim, body]);
 }

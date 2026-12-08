@@ -106,19 +106,18 @@ export function rankingsPage(S, slicedField, opt = null) {
   const allBtn = el("button", { type: "button", class: "pm-pill pm-sel rk-statpill", "aria-haspopup": "dialog", "aria-label": `Stat: ${statNm2}. Pick a stat` }, [el("span", { class: "pm-sel-t" }, statNm2), el("span", { class: "pm-caret", "aria-hidden": "true" }, "\u25be")]);
   allBtn.addEventListener("click", () => statSheet(S, groups, id)); void grpRow; void tabRow; void pmSel;
   const pills = pmPageHead(S, opt, allBtn); pills.classList.add("rk-pills");
-  const minBox = S.minRoundsBox(slicedField.filter((p) => p.rounds.length)); minBox.classList.add("rk-min");
+  S.rkMinPlayers = slicedField.filter((p) => p.rounds.length); /* (update 1276) Min. rounds is in the Filters sheet now */
   const head = el("section", { class: "pm-block rk-head rk-full" }, [
     el("div", { class: "rk-top" }, [el("div", {}, [kick(`Rankings · ${yrTxt}`), el("h2", { class: "rk-title" }, titleOf(S, id))])]),
     elite ? el("p", { class: "rk-line" }, id === "form1" ? "How much of each player’s golf was at a #1 level: the most of their rounds (their best ones, in any order) whose average would still rank #1 in this selection, as a share of all their rounds. 100%: their whole selection already ranks #1."
       : "Each player’s longest run of rounds in a row that, as their average, would rank #1 in this selection. “all”: their whole selection already ranks #1.")
       : n >= 3 ? histogram() : el("p", { class: "rk-note" }, "Not enough players ranked in this selection."),
-    el("div", { class: "rk-minrow" }, [minBox]),
   ]);
   function histogram() {
     /* better-is-right: each value as a score that grows as it gets better */
     const up = def.higher === false ? -1 : 1, sc = (v) => v * up;
     const lo = Math.min(...R.map((x) => sc(x.v))), hi = Math.max(...R.map((x) => sc(x.v))), span = hi - lo || 1;
-    const B = Math.max(8, Math.min(24, Math.round(n / 5))), W = 360, H = 118, base = H - 16;
+    const wide = typeof innerWidth === "number" && innerWidth >= 900, B = Math.max(12, Math.min(36, Math.round((n / 5) * 1.5))), W = wide ? 820 : 360, H = wide ? 230 : 168, base = H - 16; /* (update 1276) bigger, and half as many bars again; drawn wider on a computer so its labels stay their size */
     const bins = Array.from({ length: B }, () => ({ c: 0, ps: 0 }));
     const binOf = (v) => Math.min(B - 1, Math.max(0, Math.floor(((sc(v) - lo) / span) * B)));
     for (const x of R) { const b = bins[binOf(x.v)]; b.c++; b.ps += pctOf(x.rank); }
@@ -146,17 +145,16 @@ export function rankingsPage(S, slicedField, opt = null) {
     return el("div", { class: "rk-histbox" }, [svg, ax, el("p", { class: "rk-line" }, lineTxt)]);
   }
 
-  /* ---------- the rankings: the top 5, the player picked and their neighbours, the bottom 2 ---------- */
+  /* ---------- the rankings: the top 5, the player picked and their neighbours ---------- */
   const rowEl = (x, sub = null) => el("div", { class: `rk-row${x.p.key === pk ? " me" : ""}` }, [
     el("span", { class: "rk-rk num", style: `color:${colOf(x.rank)}` }, String(x.rank)),
     el("span", { class: "rk-nm" }, [nameOf(x.p), (sub || x.sub) ? el("small", {}, sub || x.sub) : null]),
     el("span", { class: `rk-v num ${elite ? "" : vCls(x.v)}` }, elite ? x.txt : fv(x.v)),
   ]);
+  /* (update 1276) the top 5, then the player picked with the one just above and below (no bottom 2) */
   const want = new Set();
-  const topN = mine && mine.rank > 8 ? 5 : mine ? Math.max(5, mine.rank + 1) : 10;
-  for (let i = 0; i < Math.min(n, topN); i++) want.add(i);
+  for (let i = 0; i < Math.min(n, 5); i++) want.add(i);
   if (mine) for (let i = mine.rank - 2; i <= mine.rank; i++) if (i >= 0 && i < n) want.add(i);
-  for (let i = Math.max(0, n - 2); i < n; i++) want.add(i);
   if (st.rkAll) for (let i = 0; i < n; i++) want.add(i); /* (update 1202) Show all: the same list, filled in */
   const idxs = [...want].sort((a, b) => a - b), rows = [];
   idxs.forEach((i, j) => { if (j && i !== idxs[j - 1] + 1) rows.push(el("div", { class: "rk-sep", "aria-hidden": "true" }, "• • •")); rows.push(rowEl(R[i])); });
@@ -165,19 +163,29 @@ export function rankingsPage(S, slicedField, opt = null) {
   if (st.rkAll && st.rkH) box.style.maxHeight = `${st.rkH}px`;
   const showAll = el("button", { type: "button", class: "rk-more", "aria-expanded": st.rkAll ? "true" : "false" }, st.rkAll ? "Show fewer" : `Show all ${n} players`);
   showAll.addEventListener("click", () => { if (!st.rkAll) st.rkH = Math.max(240, box.offsetHeight); st.rkAll = !st.rkAll; S.draw(); });
-  const list = el("section", { class: "pm-block rk-list rk-full" }, [kick("The rankings"), note(`${n} players${elite ? "" : ` with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}`}${uw && !elite ? ` \u00b7 ${uw}` : ""}`), box, n > idxs.length || st.rkAll ? showAll : null]);
+  const solo = !!S.opts?.rkSolo;
+  const list = el("section", { class: `pm-block rk-list${solo ? " rk-full" : " rk-half"}` }, [kick("The rankings"), note(`${n} players${elite ? "" : ` with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}`}${uw && !elite ? ` \u00b7 ${uw}` : ""}`), box, n > idxs.length || st.rkAll ? showAll : null]);
   const full = null; /* (update 1202: no second table) */
 
-  const blocks = [pills, head, list, full];
+  const blocks = [pills, head, list, solo ? null : favBlock(), full];
   if (!elite) try { blocks.push(...stories()); } catch (err) { console.warn("rankings stories", err); }
   return blocks.filter(Boolean);
 
+  /* (update 1276) Your Favorites: beside The rankings (none in a player's own view) */
+  function favBlock() {
+    const lr = (rk, p, sub, v, cls = "", vStyle = null) => el("div", { class: "rk-lr" }, [el("span", { class: "rk-lr-k num" }, rk == null ? "" : String(rk)), el("span", { class: "rk-nm" }, [nameOf(p), sub ? el("small", {}, sub) : null]), el("span", { class: `rk-v num ${cls}`, style: vStyle }, v)]);
+      let fav = new Set(); try { fav = new Set(favoriteKeys()); } catch { /* */ }
+      const mineF = R.filter((x) => fav.has(x.p.key)).slice(0, 12);
+      return el("section", { class: "pm-block rk-yours rk-half" }, [kick("Your Favorites", true), note("Your favorite players in this ranking"),
+        ...(mineF.length ? mineF.map((x) => lr(null, x.p, `${fv(x.v)}${dirKnown ? ` · better than ${Math.round(pctOf(x.rank))}%` : ""}`, `#${x.rank}`, "", `color:${colOf(x.rank)}`))
+          : [el("p", { class: "rk-note" }, fav.size ? "None of your Watchlist players are ranked in this selection." : "Star players (★) to add them to your Watchlist; they’ll show here.")])]);
+  }
   /* ---------- the stories ---------- */
   function stories() {
+    const lr = (rk, p, sub, v, cls = "", vStyle = null) => el("div", { class: "rk-lr" }, [el("span", { class: "rk-lr-k num" }, rk == null ? "" : String(rk)), el("span", { class: "rk-nm" }, [nameOf(p), sub ? el("small", {}, sub) : null]), el("span", { class: `rk-v num ${cls}`, style: vStyle }, v)]);
     const out = [];
     const good = (ch) => (def.higher == null && !sg ? null : (def.higher === false ? ch < 0 : ch > 0));
     const tone = (ch) => { const g = good(ch); return g == null ? "" : g ? "pos" : "neg"; };
-    const lr = (rk, p, sub, v, cls = "", vStyle = null) => el("div", { class: "rk-lr" }, [el("span", { class: "rk-lr-k num" }, rk == null ? "" : String(rk)), el("span", { class: "rk-nm" }, [nameOf(p), sub ? el("small", {}, sub) : null]), el("span", { class: `rk-v num ${cls}`, style: vStyle }, v)]);
     const sub2 = (t, cls) => el("p", { class: `rk-sub2 ${cls || ""}` }, t);
     const series = (p) => [...p.rounds].filter((rd) => !sg || !rd.eventLevel || S.eventMode).sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
@@ -255,14 +263,6 @@ export function rankingsPage(S, slicedField, opt = null) {
         out.push(el("section", { class: "pm-block rk-elite" }, [kick("Elite rounds"), note("The % of each player’s rounds whose average would rank #1"),
           ...top.map((x) => lr(x.rank, x.p, x.sub, x.txt, "pos"))])); /* (update 1203: no Show buttons; both are in Pick a stat) */
       }
-    }
-    // Your players: the players on your Watchlist, in this ranking (update 1212: last on the page)
-    {
-      let fav = new Set(); try { fav = new Set(favoriteKeys()); } catch { /* */ }
-      const mineF = R.filter((x) => fav.has(x.p.key)).slice(0, 12);
-      out.push(el("section", { class: "pm-block rk-yours" }, [kick("Your players", true), note("Your Watchlist players in this ranking"),
-        ...(mineF.length ? mineF.map((x) => lr(null, x.p, `${fv(x.v)}${dirKnown ? ` · better than ${Math.round(pctOf(x.rank))}%` : ""}`, `#${x.rank}`, "", `color:${colOf(x.rank)}`))
-          : [el("p", { class: "rk-note" }, fav.size ? "None of your Watchlist players are ranked in this selection." : "Star players (★) to add them to your Watchlist; they’ll show here.")])]));
     }
 
     return out;

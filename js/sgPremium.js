@@ -401,6 +401,7 @@ function dropItems(worst, kept, max) {
 }
 // (update 1193) "+ Practice": the 5 biggest gaps between the worst rounds and the rest, each with its drill target, ticked;
 // one button adds the ticked ones to the practice plan
+const whereOf = (x) => `${NAME[x.c]}${!x.d ? "" : /^par \d$/i.test(x.d) ? ` on ${x.d.toLowerCase()}s` : ` ${String(x.d).replace(/ ft$/, "\u2032")}`}`;
 function dropPracticePop(S, worst, kept, sel) {
   const items = dropItems(worst, kept, 5).filter((x) => x.drill);
   const whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}\u2019s`;
@@ -408,7 +409,7 @@ function dropPracticePop(S, worst, kept, sel) {
   const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
   dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
-  const where = (x) => `${NAME[x.c]}${!x.d ? "" : /^par \d$/i.test(x.d) ? ` on ${x.d.toLowerCase()}s` : ` ${String(x.d).replace(/ ft$/, "\u2032")}`}`;
+  const where = whereOf;
   const tgt = (d) => { if (d.goal == null) return "Beat your best";
     if (d.kind === "prox") return d.higher ? `Avg ${d.goal} ${d.unit || "yds"}+` : `Avg inside ${d.goal}\u2032`;
     const tail = { make: "makes", lag: "inside 3\u2032", bunker: "inside 10\u2032", fairway: "fairways", green: d.cat === "ARG" ? "on the green" : "greens", updown: "up & down" }[d.kind] || "";
@@ -437,7 +438,7 @@ function dropPracticePop(S, worst, kept, sel) {
 }
 // (update 1225) one skill (a part of the game, at a distance): the worst rounds against the others, side by side:
 // strokes gained, shots, how often it cost strokes, its own stats (make %, proximity, ...) and the rounds it cost the most
-function dropDetailPop(S, x, name, worst, kept) {
+function dropDetailPop(S, x, name, worst, kept, o = {}) {
   const mine = (sh) => sh.cat === x.c && (sh.dist || null) === (x.d || null);
   const sgOf = (rd) => { let t = 0; for (const sh of rd.shots) if (mine(sh)) t += sh.sg; return t; };
   const nOf = (rd) => { let t = 0; for (const sh of rd.shots) if (mine(sh)) t += sh.w || 1; return t; };
@@ -453,7 +454,7 @@ function dropDetailPop(S, x, name, worst, kept) {
   const num1 = (v) => (v == null ? "\u2014" : v.toFixed(1));
   const rows = [["Strokes gained / round", sgTxt(W.sgRd), sgTxt(K.sgRd), true], ["Shots / round", num1(W.shRd), num1(K.shRd)], ["Strokes gained / shot", sg2(W.sgSh), sg2(K.sgSh)],
     ["Rounds it lost strokes", W.lost == null ? "\u2014" : `${W.lost}%`, K.lost == null ? "\u2014" : `${K.lost}%`], ...stats];
-  const tbl = el("div", { class: "pm-dd-t" }, [el("span", { class: "h" }, ""), el("span", { class: "h num" }, `WORST ${wN}`), el("span", { class: "h num" }, `OTHER ${kN}`),
+  const tbl = el("div", { class: "pm-dd-t" }, [el("span", { class: "h" }, ""), el("span", { class: "h num" }, (o.wl || `worst ${wN}`).toUpperCase()), el("span", { class: "h num" }, (o.kl || `other ${kN}`).toUpperCase()),
     ...rows.flatMap(([l, a, b, hi]) => [el("span", {}, l), el("span", { class: `num${hi ? " loss b" : ""}` }, a), el("span", { class: `num${hi ? " gain b" : ""}` }, b)])]);
   const yr = (d) => String(d || "").slice(0, 4);
   const hurt = worst.map((rd) => ({ rd, v: sgOf(rd) })).filter((y) => y.v < -0.005).sort((a, b) => a.v - b.v).slice(0, 3);
@@ -464,11 +465,11 @@ function dropDetailPop(S, x, name, worst, kept) {
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
   dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
   const x0 = el("button", { type: "button", class: "pm-pp-x", "aria-label": "Close" }, "\u00d7"); x0.addEventListener("click", close);
-  const back = el("button", { type: "button", class: "pm-link pm-small" }, "\u2039 Back to Practice"); back.addEventListener("click", close);
+  const back = el("button", { type: "button", class: "pm-link pm-small" }, o.back || "\u2039 Back to Practice"); back.addEventListener("click", close);
   mount(dlg, [el("div", { class: "pm-pp-h" }, [el("h3", { tabindex: "-1", autofocus: "" }, name), x0]),
-    el("p", { class: "pm-line" }, [`${sgTxt(x.r)} strokes per round in the worst ${wN} rounds against ${sgTxt(x.b)} in the other ${kN}: `, el("b", {}, `${x.g.toFixed(2)} strokes a round`), " apart."]),
+    el("p", { class: "pm-line" }, [`${sgTxt(x.r)} strokes per round in the ${o.wl || `worst ${wN}`} rounds against ${sgTxt(x.b)} in the ${o.kl || `other ${kN}`}: `, el("b", {}, `${x.g.toFixed(2)} strokes a round`), " apart."]),
     tbl, ...hurtList,
-    el("p", { class: "pm-foot" }, `Worst ${wN}: the rounds dropped in Drop the worst rounds. Other ${kN}: every other round in this selection. Stats are averaged over attempts.`), back]);
+    el("p", { class: "pm-foot" }, o.foot || `Worst ${wN}: the rounds dropped in Drop the worst rounds. Other ${kN}: every other round in this selection. Stats are averaged over attempts.`), back]);
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 function dropPractice(S, worst, kept, sel) {
@@ -824,18 +825,24 @@ export function eliteBlock(S, mine, slicedField, f) {
   const lead = (d) => { const m = /(\d+(?:\.\d+)?)/.exec(String(d)), v = m ? Number(m[1]) : 9999, t = String(d).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
   const byDist = (R, k) => { const m = new Map(); for (const rd of R) for (const x of rd.shots || []) if (x.cat === k && x.dist) m.set(x.dist, (m.get(x.dist) || 0) + (x.sg || 0)); return m; };
   const st = S.st; if (!st.elOpen || typeof st.elOpen !== "object") st.elOpen = {};
-  const tone = (v) => (v == null ? "" : Math.round(v * 100) >= 0 ? "gain" : "loss"); /* (update 1275) by the value shown, so +0.00 isn't red */
-  const diffEl = (a, b, bold = false) => { const d = a != null && b != null ? a - b : null; return el("span", { class: `num pm-el-diff${bold ? " b" : ""} ${tone(d)}` }, sgTxt(d)); };
+  /* (update 1276) each column shaded least (red) to most (green) among the rows beside it */
+  const grad = (vs) => { const f = vs.filter((v) => v != null && Number.isFinite(v)), lo = Math.min(...f), hi = Math.max(...f); return (v) => (v == null || !f.length ? null : `--h:${Math.round(hi - lo < 1e-9 ? 60 : ((v - lo) / (hi - lo)) * 120)}`); };
+  const diffEl = (a, b, bold = false, g = null) => { const d = a != null && b != null ? a - b : null; return el("span", { class: `num pm-el-diff pm-el-g${bold ? " b" : ""}`, style: g ? g(d) : null }, sgTxt(d)); };
+  const cA = grad(rows.map((x) => x.a)), cB = grad(rows.map((x) => x.b)), cD = grad(rows.map((x) => (x.a != null && x.b != null ? x.a - x.b : null)));
   const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"), el("span", { class: "h num" }, "Diff"), /* (update 1274) elite minus rest */
     ...rows.flatMap((x) => {
       const A = byDist(elite, x.k), B = byDist(rest, x.k), ds = [...new Set([...A.keys(), ...B.keys()])].sort((p, q) => lead(p) - lead(q) || String(p).localeCompare(String(q)));
-      const sub = ds.length ? el("div", { class: `pm-el-subs${st.elOpen[x.k] ? " open" : ""}` }, ds.flatMap((d) => { const a = elite.length ? (A.get(d) || 0) / elite.length : null, b = rest.length ? (B.get(d) || 0) / rest.length : null;
-        return [el("span", { class: "pm-el-d" }, String(d).replace("-", "–")), el("span", { class: `num ${tone(a)}` }, sgTxt(a)), el("span", { class: `num ${tone(b)}` }, sgTxt(b)), diffEl(a, b)]; })) : null;
+      const sub = ds.length ? el("div", { class: `pm-el-subs${st.elOpen[x.k] ? " open" : ""}` }, (() => { const V = ds.map((d) => { const a = elite.length ? (A.get(d) || 0) / elite.length : null, b = rest.length ? (B.get(d) || 0) / rest.length : null; return { d, a, b, df: a != null && b != null ? a - b : null }; });
+        const gA = grad(V.map((v) => v.a)), gB = grad(V.map((v) => v.b)), gD = grad(V.map((v) => v.df));
+        return V.flatMap(({ d, a, b }) => { /* (update 1276) a distance opens the same Details pop-up as + Practice */
+          const lb = el("button", { type: "button", class: "pm-el-d pm-el-dl" }, String(d).replace("-", "–"));
+          lb.addEventListener("click", () => dropDetailPop(S, { c: x.k, d, r: b ?? 0, b: a ?? 0, g: (a ?? 0) - (b ?? 0) }, whereOf({ c: x.k, d }), rest, elite, { back: "Close", wl: `rest ${rest.length}`, kl: `elite ${elite.length}`, foot: `Elite ${elite.length}: the rounds in Elite rounds. Rest ${rest.length}: the others. Stats are averaged over attempts.` }));
+          return [lb, el("span", { class: "num pm-el-g", style: gA(a) }, sgTxt(a)), el("span", { class: "num pm-el-g", style: gB(b) }, sgTxt(b)), diffEl(a, b, false, gD)]; }); })()) : null;
       const name = ds.length ? el("button", { type: "button", class: "pm-el-tog", "aria-expanded": String(!!st.elOpen[x.k]) }, [el("span", { class: "pm-el-car", "aria-hidden": "true" }, "▸"), catLabel(S, x.k)]) : catLabel(S, x.k);
       if (sub) name.addEventListener("click", () => { st.elOpen[x.k] = !st.elOpen[x.k]; sub.classList.toggle("open", !!st.elOpen[x.k]); name.setAttribute("aria-expanded", String(!!st.elOpen[x.k])); });
-      return [el("span", {}, name), el("span", { class: `num b ${tone(x.a)}` }, sgTxt(x.a)), el("span", { class: `num ${tone(x.b)}` }, sgTxt(x.b)), diffEl(x.a, x.b, true), sub]; })]) : null;
+      return [el("span", {}, name), el("span", { class: "num b pm-el-g", style: cA(x.a) }, sgTxt(x.a)), el("span", { class: "num pm-el-g", style: cB(x.b) }, sgTxt(x.b)), diffEl(x.a, x.b, true, cD), sub]; })]) : null;
   return el("section", { class: "pm-block pm-elite" }, [head("ELITE ROUNDS", null), big, addP, tbl,
-    howBox([`A #${lvl} level: ${sgTxt(best)} strokes per round or better, the season average of the #${lvl} player in this selection${sel ? " (the rank picked in Drop the worst rounds)" : ""}.`, `Elite: their best ${elite.length} rounds by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the rounds Drop the worst rounds keeps. Rest: the other ${rest.length}. Each row is their average in each part of the game across those rounds; Diff is Elite minus Rest.`])]);
+    howBox([`A #${lvl} level: ${sgTxt(best)} strokes per round or better, the season average of the #${lvl} player in this selection${sel ? " (the rank picked in Drop the worst rounds)" : ""}.`, `Elite: their best ${elite.length} rounds by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the rounds Drop the worst rounds keeps. Rest: the other ${rest.length}. Each row is their average in each part of the game across those rounds; Diff is Elite minus Rest. Each column is shaded from its lowest (red) to its highest (green). Tap a distance for its details.`])]);
 }
 
 // ---- (update 1255) Shot map: distance against lie, one stat at a time; a cell opens every stat from there ----
@@ -872,6 +879,11 @@ export function productBlock(S, mine) {
   const trim = st.prodFrom && st.prodFrom.kind === kind ? st.prodFrom : null;
   const cutAt = trim ? Math.max(0, list.findIndex((g) => g.d >= trim.d)) : 0;
   const setFrom = (g) => { st.prodFrom = g ? { kind, d: g.d } : null; S.draw(); };
+  /* (update 1276) and an end: "Ignore after" a bar leaves out everything later */
+  const trimTo = st.prodTo && st.prodTo.kind === kind ? st.prodTo : null;
+  let endAt = list.length - 1; if (trimTo) { const j = list.findIndex((g) => g.d > trimTo.d); endAt = j < 0 ? list.length - 1 : Math.max(cutAt, j - 1); }
+  const setTo = (g) => { st.prodTo = g ? { kind, d: g.d } : null; S.draw(); };
+  const endD = (g) => g.rs.reduce((m, rd) => { const t = String(rd.date || "").slice(0, 10); return t > m ? t : m; }, g.d);
   const nameOf = (p) => { if (!p) return "No product recorded"; if (p.startsWith("Ball|")) return p.slice(5); const gi = gearInfo(p); return `${gi.brand} ${gi.model}`.trim() || p; };
   /* (update 1181) each model its own colour (the most used first), the key with an Edit button, the table under the chart */
   const used = new Map(); for (const g of list) for (const [p, n] of g.prods) used.set(p, (used.get(p) || 0) + n);
@@ -884,22 +896,24 @@ export function productBlock(S, mine) {
   const lab = (g) => (by === "round" ? `${shortD(g.d)}${g.rs[0]?.roundNo ? ` R${g.rs[0].roundNo}` : ""}` : by === "event" ? (g.ev || shortD(g.d)) : by === "month" ? mon(g.d) : g.d.slice(0, 4));
   const info = el("p", { class: "pm-drop-info pm-pt-info", "aria-live": "polite" }); /* (update 1185: no "Tap a bar" line) */
   let sel = -1;
-  const fromBtn = (g) => { const b = el("button", { type: "button", class: "pm-pt-from" }, "\u2702 Start from here"); b.addEventListener("click", (e) => { e.stopPropagation(); setFrom(g); }); return b; };
-  const say = (i) => { const g = list[i]; if (!g) { mount(info, noProd || cutAt > 0 ? null : el("span", { class: "pm-pt-hint" }, "Tap a bar to start the comparison from there")); return; }
-    mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`, noProd || i === cutAt ? null : fromBtn(g)]); };
+  const fromBtn = (g) => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Ignore before"); b.addEventListener("click", (e) => { e.stopPropagation(); setFrom(g); }); return b; };
+  const toBtn = (g) => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Ignore after"); b.addEventListener("click", (e) => { e.stopPropagation(); setTo(g); }); return b; };
+  const say = (i) => { const g = list[i]; if (!g) { mount(info, noProd || cutAt > 0 || endAt < list.length - 1 ? null : el("span", { class: "pm-pt-hint" }, "Tap a bar to ignore what came before or after it")); return; }
+    mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`, noProd || i === cutAt || i > endAt ? null : fromBtn(g), noProd || i === endAt || i < cutAt ? null : toBtn(g)]); };
   say(-1);
   const chart = sized("pm-pt", (W) => {
     const H = 150, T = 8, B = H - 22, mx = Math.max(0.5, ...list.map((g) => g.v)), mn = Math.min(0, ...list.map((g) => g.v)), y = (v) => T + ((mx - v) / (mx - mn || 1)) * (B - T);
     const bw = W / list.length, s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
     s.append(sv("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "pm-pt-0" }));
     const bars = [];
-    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("path", { d: zbarD((i * bw + Math.min(2, bw * 0.15)).toFixed(1), Math.min(y(g.v), y(0)).toFixed(1), Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), Math.min(3, bw / 4), g.v >= 0), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}${i < cutAt ? " cut" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
+    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("path", { d: zbarD((i * bw + Math.min(2, bw * 0.15)).toFixed(1), Math.min(y(g.v), y(0)).toFixed(1), Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), Math.min(3, bw / 4), g.v >= 0), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}${i < cutAt || i > endAt ? " cut" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
       bars.push(r); s.append(r);
       if (editOn) { const h = sv("rect", { x: (i * bw).toFixed(1), y: 0, width: bw.toFixed(1), height: H, fill: "transparent", class: "pm-hit" });
         h.addEventListener("click", () => { if (g.ev) { EDIT.ev = edKey(g); S.draw(); } }); s.append(h); } });
     /* (update 1185) as Drop the worst rounds: tap anywhere on the chart, or hold and drag left and right, and the bar under the
        finger is picked as it moves; a double tap clears it */
     if (cutAt > 0) { const x = cutAt * bw; s.append(sv("rect", { x: 0, y: 0, width: x.toFixed(1), height: H - 4, class: "pm-pt-cutbg" }), sv("line", { x1: x.toFixed(1), x2: x.toFixed(1), y1: 0, y2: H - 4, class: "pm-pt-cutl" })); }
+    if (endAt < list.length - 1) { const x = (endAt + 1) * bw; s.append(sv("rect", { x: x.toFixed(1), y: 0, width: (W - x).toFixed(1), height: H - 4, class: "pm-pt-cutbg" }), sv("line", { x1: x.toFixed(1), x2: x.toFixed(1), y1: 0, y2: H - 4, class: "pm-pt-cutl" })); }
     if (!editOn) { s.classList.add("pm-pt-svg"); let down = false, lastT = 0, lastI = -9;
       const at = (e) => { const b = s.getBoundingClientRect(); if (!b.width) return -1; return Math.max(0, Math.min(list.length - 1, Math.floor(((e.clientX - b.left) / b.width) * list.length))); };
       const pick = (i) => { if (i < 0 || i === sel) return; sel = i; bars.forEach((b, j) => b.classList.toggle("on", j === i)); say(i); };
@@ -920,10 +934,13 @@ export function productBlock(S, mine) {
       const yr = EDIT.ev.split("|").at(-1), edits = (S.productEditsOf?.(S.me.key) || []).filter((e) => e.pk === kind);
       editBox = productEditPanel(S, { kind, g: { event: pick[0].ev, year: yr, prods, label: `${pick[0].ev} ${yr}` }, order, nameOf, colorOf, edits }); }
     else editBox = el("p", { class: "pe-hint" }, "Editing: tap a bar to change that tournament\u2019s product."); }
-  const kept = cutAt > 0 ? mine.filter((rd) => String(rd.date || "").slice(0, 10) >= list[cutAt].d) : mine;
+  const cutEnd = endAt < list.length - 1, lastD = cutEnd ? endD(list[endAt]) : null;
+  const kept = cutAt > 0 || cutEnd ? mine.filter((rd) => { const t = String(rd.date || "").slice(0, 10); return (cutAt <= 0 || t >= list[cutAt].d) && (!cutEnd || t <= lastD); }) : mine;
   const table = noProd ? null : prodTable(kept, kind, order, colorOf, nameOf);
-  const trimBar = cutAt > 0 ? el("div", { class: "pm-pt-trim" }, [el("span", {}, ["Comparing from ", el("b", {}, lab(list[cutAt])), ` · ${cutAt} earlier ${by === "round" ? (cutAt === 1 ? "round" : "rounds") : (cutAt === 1 ? "event" : "events")} left out`]),
-    (() => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Show all"); b.addEventListener("click", () => setFrom(null)); return b; })()]) : null;
+  const unitN = (k) => `${k} ${by === "round" ? (k === 1 ? "round" : "rounds") : (k === 1 ? "event" : "events")}`, after = list.length - 1 - endAt;
+  const trimBar = cutAt > 0 || cutEnd ? el("div", { class: "pm-pt-trim" }, [el("span", {}, ["Comparing ", el("b", {}, cutAt > 0 && cutEnd ? `${lab(list[cutAt])} to ${lab(list[endAt])}` : cutAt > 0 ? `from ${lab(list[cutAt])}` : `up to ${lab(list[endAt])}`),
+      ` · ${[cutAt > 0 ? `${unitN(cutAt)} before` : "", cutEnd ? `${unitN(after)} after` : ""].filter(Boolean).join(" and ")} left out`]),
+    (() => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Show all"); b.addEventListener("click", () => { st.prodFrom = null; st.prodTo = null; S.draw(); }); return b; })()]) : null;
   return el("section", { class: "pm-block pm-prod" }, [head(`SG TRENDS · BY PRODUCT${kind ? ` · ${kind.toUpperCase()}` : ""}`, null), kindChips, chart, note, editOn ? null : info, trimBar, editBox, table]);
 }
 const mon = (d) => { const t = Date.parse(String(d).length === 7 ? `${d}-15` : d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : String(d); };
@@ -979,11 +996,13 @@ export function bestWorstBlock(S, mine) {
   /* (update 1169) a tap opens the tournament in a pop-up: Tournament Results' own view of it (the latest year; the others a tap away) */
   const open = (r) => { const ks = [...new Set(r.rs.map((rd) => `${rd.event}|${yrOf(rd)}`))].sort((a, b) => b.split("|").at(-1).localeCompare(a.split("|").at(-1))); evPopup(S, ks.length ? ks : [r.last || r.key], r.name); };
   const finT = (f) => (!f ? "—" : f === "Won" ? "WIN" : f);
+  /* (update 1276) on a computer: each part of the game's strokes gained a round, after the total */
+  const CAB = { OTT: "OTT", APP: "APP", ARG: "ARG", PUTT: "PUTT" }, pcs = pickedCats(S).length > 1 ? pickedCats(S) : [];
   const tr = (r) => { const f = officialBest(S, r), row = el("tr", { class: `pm-bw-r${top.includes(r) ? " top" : bot.includes(r) ? " bot" : ""}`, tabindex: "0", title: `Open ${r.name}` }, [
-    el("td", { class: `num b ${r.tot >= 0 ? "gain" : "loss"}` }, sgTxt(r.tot)), el("td", { class: "pm-bw-n" }, [el("b", {}, r.name), el("small", {}, [r.course, yrsT(r)].filter(Boolean).join(" · "))]),
+    el("td", { class: `num b ${r.tot >= 0 ? "gain" : "loss"}` }, sgTxt(r.tot)), ...pcs.map((k) => { const v = S.perRoundOf(r.rs, k); return el("td", { class: `pm-bw-c pm-bw-k num ${v == null ? "" : Math.round(v * 100) >= 0 ? "gain" : "loss"}` }, sgTxt(v)); }), el("td", { class: "pm-bw-n" }, [el("b", {}, r.name), el("small", {}, [r.course, yrsT(r)].filter(Boolean).join(" · "))]),
     el("td", { class: "pm-bw-c" }, r.course || "—"), el("td", { class: "pm-bw-c num" }, yrsT(r)), el("td", { class: "num" }, String(r.rs.length)), el("td", { class: `num pm-bw-f${f === "Won" ? " win" : f === "MC" ? " mc" : ""}` }, finT(f))]);
     row.addEventListener("click", () => open(r)); row.addEventListener("keydown", (e) => { if (e.key === "Enter") open(r); }); return row; };
-  const body = all ? list.map(tr) : [...top.map(tr), el("tr", { class: "pm-bw-gap" }, el("td", { colspan: "6" }, "⋯")), ...bot.map(tr)];
+  const body = all ? list.map(tr) : [...top.map(tr), el("tr", { class: "pm-bw-gap" }, el("td", { colspan: String(6 + pcs.length) }, "⋯")), ...bot.map(tr)];
   const cmp = pickedCats(S).length < 2 ? [] : pickedCats(S).map((k) => { const a = avg(top.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0, b = avg(bot.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0; return { k, a, b, d: a - b }; }).sort((x, y) => y.d - x.d);
   const lead = (() => { const c = cmp[0];
     return c ? el("p", { class: "pm-sc-line" }, [el("b", {}, `${NAME[c.k]} drives the good weeks`), `: ${sgTxt(c.d)} per round better in the best ${k3} than the worst ${k3}.`]) : null; })();
@@ -1007,7 +1026,7 @@ export function bestWorstBlock(S, mine) {
   det?.addEventListener("click", () => bwPopup(`Best ${k3} against worst ${k3}`, [lead?.cloneNode(true), why, how].filter(Boolean)));
   const leadRow = lead ? el("div", { class: "pm-bw-lead" }, [lead, det]) : null;
   return el("section", { class: "pm-block pm-bw" }, [head("BEST & WORST TOURNAMENTS", null),
-    el("div", { class: "pm-bw-scroll" }, el("table", { class: "pm-bw-t" }, [el("thead", {}, el("tr", {}, [["SG a round", "num"], ["Tournament", ""], ["Course", "pm-bw-c"], ["Years", "pm-bw-c num"], ["Rounds", "num"], ["Finish", "num"]].map(([t, c]) => el("th", { class: c }, t)))), el("tbody", {}, body)])),
+    el("div", { class: "pm-bw-scroll" }, el("table", { class: "pm-bw-t" }, [el("thead", {}, el("tr", {}, [["SG a round", "num"], ...pcs.map((k) => [CAB[k] || k, "pm-bw-c pm-bw-k num"]), ["Tournament", ""], ["Course", "pm-bw-c"], ["Years", "pm-bw-c num"], ["Rounds", "num"], ["Finish", "num"]].map(([t, c]) => el("th", { class: c }, t)))), el("tbody", {}, body)])),
     btn, leadRow, el("p", { class: "pm-foot" }, "Tap a tournament for its scores, how it played out and the leaderboard. Weeks with one round on record are listed but not counted in the best or worst.")]);
 }
 // (update 1233) Best & worst tournaments' Details: each part of the game, worst weeks to best, over the page (the tournament pop-up's frame)

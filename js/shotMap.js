@@ -83,6 +83,8 @@ const fmtOf = (k, v) => (v == null ? "—" : k === ATT ? v.toFixed(1) : k === SG
 const short = (k) => ({ [SG]: "SG / shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green", pinHigh: "Pin high", onLine: "On line", prox: "Proximity", fwy: "Fairway", drive: "Distance", ballSpeed: "Ball speed", ud: "Up & down", make: "Made", goodLag: "Good lag", threePutt: "3-putt" }[k] || defOf(k).label);
 
 /** the Shot Map. opts: { sides, popup (title, body, kick), kick, title } */
+/** (update 1276) the shot map's sums for other pages (Comparisons' Distance by distance) */
+export const smxCalc = { cellOf: (...a) => cellOf(...a), axes: (...a) => axes(...a), statsFor: (...a) => statsFor(...a), defOf: (k) => defOf(k), fmtOf: (k, v) => fmtOf(k, v), short: (k) => short(k), SG, SGR, MIN, ONE_LIE };
 export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "", rankField = null, ordinal = null, flip = false }) {
   const box = el("section", { class: `smx ${cls}` });
   const two = sides.length >= 2, many = sides.length > 2; /* (update 1256) three or more (battle royale): each cell shows the leader */

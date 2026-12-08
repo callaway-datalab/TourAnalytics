@@ -5872,3 +5872,46 @@ html[data-theme] .pm-el-tog[aria-expanded="true"] .pm-el-car { transform: rotate
 /* (update 1275) Comparisons: the toggles in capitals */
 html[data-theme] .td.cx .cx-seg-b { text-transform: uppercase; letter-spacing: 0.05em; font-size: 12.5px; }
 @media (max-width: 380px) { html[data-theme] .td.cx .cx-seg-b { font-size: 11.5px; letter-spacing: 0.03em; } }
+/* (update 1276) Elite rounds: each column shaded lowest to highest; distances open their details */
+html[data-theme] .pm-el-t .pm-el-g[style*="--h"] { color: hsl(var(--h) 75% 64%); }
+html[data-theme="light"] .pm-el-t .pm-el-g[style*="--h"] { color: hsl(var(--h) 75% 34%); }
+html[data-theme] .pm-el-t .pm-el-dl { padding: 6px 0; color: var(--pm-soft); border: 0; border-top: 1px solid color-mix(in srgb, var(--bx-rule) 60%, transparent); background: none; font: inherit; font-size: 13px; text-align: left; cursor: pointer; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+html[data-theme] .pm-el-t .pm-el-dl:hover { color: var(--ink); }
+html[data-theme] .pm-el-t .pm-el-dl:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 2px; border-radius: 4px; }
+/* (update 1276) Best & worst tournaments on a computer: a column per part of the game */
+@media (min-width: 720px) { html[data-theme] main .pm-bw-t .pm-bw-k { color: inherit; font-size: 12.5px; padding-left: 4px; } html[data-theme] main .pm-bw-t td.pm-bw-k.gain { color: var(--pm-gain); } html[data-theme] main .pm-bw-t td.pm-bw-k.loss { color: var(--pm-loss); } html[data-theme] main .pm-bw-t th.pm-bw-k { color: var(--pm-mute); } }
+/* (update 1276) Rankings: a bigger histogram (the card's full width); Min. rounds in the Filters sheet */
+@media (min-width: 641px) { html[data-theme] .rk-hist, html[data-theme] .rk-ax { max-width: none; } }
+html[data-theme] .rk-head { padding-bottom: 14px !important; }
+html[data-theme] .rk-head .rk-line { margin-bottom: 0; }
+html[data-theme] .fp-rkmin { margin-top: 10px; }
+html[data-theme] .fp-rkmin .hb-min { position: static !important; margin: 0 !important; display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+/* (update 1276) Comparisons' Distance by distance: a part of the game, then its stat and lie (the shot map's picks), in capitals, fitting a phone */
+html[data-theme] .td.cx .cx-hpicks { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
+html[data-theme] .td.cx .cx-hseg { flex-wrap: nowrap; }
+html[data-theme] .td.cx .cx-hseg .cx-seg-b { white-space: normal; line-height: 1.15; padding: 4px 6px; min-width: 0; }
+html[data-theme] .td.cx .cx-hpills { display: flex; flex-wrap: wrap; gap: 6px; }
+html[data-theme] .td.cx .cx-hpill { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--td-gold) 45%, transparent); background: none; color: var(--td-ink); font: 700 11.5px var(--font-body, inherit); letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+html[data-theme] .td.cx .cx-hpill.on { background: color-mix(in srgb, var(--td-gold) 22%, transparent); border-color: var(--td-gold); color: var(--td-gold); }
+html[data-theme] .td.cx .cx-hpills.lie .cx-hpill { border-radius: 9px; border-color: var(--td-rule2); }
+html[data-theme] .td.cx .cx-hpills.lie .cx-hpill.on { background: var(--td-gold); border-color: var(--td-gold); color: var(--td-on); }
+@media (max-width: 520px) { html[data-theme] .td.cx .cx-hseg .cx-seg-b { font-size: 10px; letter-spacing: 0; padding: 4px 2px; } html[data-theme] .td.cx .cx-hpill { padding: 0 9px; font-size: 10.5px; letter-spacing: 0.03em; } }
+/* (update 1276) The card: a scale under each line (the usual tour range for that stat) */
+html[data-theme] .td.cx .cx-dbx { display: flex; justify-content: space-between; margin: -4px 0 6px; font-size: 10.5px; font-weight: 600; color: var(--td-mute, #8e8e93); font-variant-numeric: tabular-nums; }
+/* (update 1276) Comparisons' input screen on a computer: what to compare on the left, A and B on the right, the stats below */
+@media (min-width: 1000px) {
+  html[data-theme] .td.cx .cx-inrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  html[data-theme] .td.cx .cx-inr .cx-boxes { margin-top: 0; }
+  html[data-theme] .td.cx .cx-inl .cx-modes { margin-top: 0; }
+}
+/* (update 1276) Comparisons' Dates: keep or leave out, quick ranges, clear date boxes */
+.ip-popwrap .cx-dmode { margin: 4px 0 10px; }
+.ip-popwrap .cx-dquick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.ip-popwrap .cx-dq { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule, #3d3b36); background: transparent; color: inherit; font: 700 12.5px var(--font-body, inherit); cursor: pointer; }
+.ip-popwrap .cx-dq:hover { border-color: var(--td-gold, #e3b766); }
+.ip-popwrap .cx-dl { font-weight: 700; }
+.ip-popwrap .cx-date { min-width: 170px; min-height: 42px; color-scheme: dark; border-color: color-mix(in srgb, currentColor 30%, transparent); }
+html[data-theme="light"] .ip-popwrap .cx-date { color-scheme: light; }
+.ip-popwrap .cx-dmode { display: flex; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--rule, #3d3b36); }
+.ip-popwrap .cx-dmode .cx-seg-b { flex: 1; min-height: 36px; border: 0; border-radius: 9px; background: none; color: inherit; opacity: 0.75; font: 800 11.5px var(--font-body, inherit); letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+.ip-popwrap .cx-dmode .cx-seg-b.on { background: var(--td-gold, #e3b766); color: #141416; opacity: 1; }

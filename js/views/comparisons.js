@@ -7,7 +7,7 @@
  * Then A against B part by part: SG, by distance, by lie and the part's stats, with a score per part.
  * Links still work: ?player=, ?tour=, ?pick=win:N / years:a,b / cond:dim:value, ?ask=… (&plan=1 from Callie), ?prods=1.
  */
-import { shotMap, shotMapData } from "../shotMap.js"; // (update 1255; 1257: and its grids for the PDF)
+import { shotMapData, smxCalc } from "../shotMap.js"; // (update 1255; 1257: and its grids for the PDF)
 import { el, mount } from "../ui.js";
 import * as TP from "../tourPick.js";
 import { getState } from "../auth.js";
@@ -27,7 +27,9 @@ async function goOutlook(keys) {
 const PARTS = [["OTT", "Off the tee"], ["APP", "Approach"], ["ARG", "Around the green"], ["PUTT", "Putting"]];
 const PART = Object.fromEntries(PARTS);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const dk = (d) => String(d || "").slice(0, 10);
+/* (update 1276) a round's day as YYYY-MM-DD, whatever form the date came in */
+const dk = (d) => { if (d == null || d === "") return ""; if (typeof d === "object" && typeof d.toDate === "function") d = d.toDate(); if (d instanceof Date) return Number.isNaN(+d) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; const t = String(d); if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10); const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(t); if (m) { const y = m[3].length === 2 ? `20${m[3]}` : m[3]; return `${y}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`; } const x = new Date(t); return Number.isNaN(+x) ? t.slice(0, 10) : dk(x); };
+const dLabel = (v) => { const f = (x) => { if (!x) return null; const [y, m, dd] = x.split("-"); return `${MONTHS[Number(m) - 1]} ${Number(dd)}, ${y}`; }; const a = f(v.from), b = f(v.to); return a && b ? (a === b ? a : `${a} \u2013 ${b}`) : a ? `From ${a}` : `To ${b}`; };
 const yearOf = (rd) => String(rd.year || dk(rd.date).slice(0, 4));
 const monthOf = (rd) => { const m = /^\d{4}-(\d{2})/.exec(dk(rd.date)); return m ? Number(m[1]) - 1 : null; };
 const evKey = (rd) => `${rd.event}|${yearOf(rd)}`;
@@ -195,10 +197,10 @@ export async function render(main) {
     for (const c of chips) if (!WINDOW_TYPES.has(c.t) && c.t !== "gear") (by.get(c.t) || by.set(c.t, []).get(c.t)).push(c.v);
     const is = (t, v, rd) => (t === "tour" ? (rd.tour || "") === v : t === "year" ? yearOf(rd) === String(v) : t === "event" || t === "xevent" ? evKey(rd) === v
       : t === "course" ? (rd.course || "") === v : t === "round" || t === "xround" ? String(rd.roundNo || "") === String(v) : t === "month" ? monthOf(rd) === Number(v)
-        : t === "dates" ? (!v.from || dk(rd.date) >= v.from) && (!v.to || dk(rd.date) <= v.to) : t === "pl" ? rd.pk === v : true);
+        : t === "dates" || t === "xdates" ? (!v.from || dk(rd.date) >= v.from) && (!v.to || dk(rd.date) <= v.to) : t === "pl" ? rd.pk === v : true);
     return (rd) => {
       for (const [t, vs] of by) {
-        const out = t === "xevent" || t === "xround";
+        const out = t === "xevent" || t === "xround" || t === "xdates";
         if (out ? vs.some((v) => is(t, v, rd)) : !vs.some((v) => is(t, v, rd))) return false;
       }
       return true;
@@ -271,7 +273,7 @@ export async function render(main) {
   { const offT = TP.onTour(() => { if (!root.isConnected) { offT(); return; } draw(); }); }
 
   /* ---------------- chips ---------------- */
-  const kindOf = (t) => (["last", "prev", "lastEv", "prevEv", "best", "worst", "stretch"].includes(t) ? "recent" : t === "xevent" ? "event" : t === "xround" ? "round" : t);
+  const kindOf = (t) => (["last", "prev", "lastEv", "prevEv", "best", "worst", "stretch"].includes(t) ? "recent" : t === "xevent" ? "event" : t === "xround" ? "round" : t === "xdates" ? "dates" : t);
   function addChip(s, c) {
     const single = ["last", "prev", "lastEv", "prevEv", "best", "worst", "stretch", "rest"];
     if (kindOf(c.t) === "recent") s.chips = s.chips.filter((x) => kindOf(x.t) !== "recent");
@@ -452,9 +454,19 @@ export async function render(main) {
               ...g.items.slice(0, 12).map((o) => opt(o.long || o.label, o.n, { t: "gear", v: o.value, label: o.long || o.label }))]; })];
       }
       else if (kind === "dates") {
-        const a = el("input", { type: "date", class: "cx-date", "aria-label": "From" }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To" });
-        const go = el("button", { type: "button", class: "cx-go sm", onclick: () => { if (!a.value && !b.value) return; close(); addChip(s, { t: "dates", v: { from: a.value || null, to: b.value || null }, label: `${a.value || "start"} to ${b.value || "now"}` }); draw(); } }, "Add these dates");
-        extra = [el("label", { class: "cx-dl" }, ["From ", a]), el("label", { class: "cx-dl" }, ["To ", b]), go];
+        /* (update 1276) date ranges to keep or to leave out: quick ranges, or any From / To (both the same day for one day); add as many as wanted */
+        const ds = rs.map((rd) => dk(rd.date)).filter(Boolean).sort(), first = ds[0] || "", last = ds.at(-1) || "";
+        let mode = "keep";
+        const a = el("input", { type: "date", class: "cx-date", "aria-label": "From", min: first || null, max: last || null }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To", min: first || null, max: last || null });
+        const add = (from, to) => { if (!from && !to) return; if (from && to && from > to) [from, to] = [to, from]; const v = { from: from || null, to: to || null }; close(); addChip(s, mode === "keep" ? { t: "dates", v, label: dLabel(v) } : { t: "xdates", v, label: `Not ${dLabel(v)}` }); draw(); };
+        const iso = (dt) => dk(dt), ago = (n) => { const d = new Date(last ? `${last}T12:00:00` : Date.now()); d.setDate(d.getDate() - n); return iso(d); };
+        const modeRow = el("div", { class: "cx-seg cx-dmode", role: "group", "aria-label": "Keep or leave out" });
+        const drawMode = () => mount(modeRow, [["keep", "Only these dates"], ["out", "Leave these out"]].map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${mode === v ? " on" : ""}`, "aria-pressed": String(mode === v), onclick: () => { mode = v; drawMode(); go.textContent = mode === "keep" ? "Add these dates" : "Leave these dates out"; } }, l)));
+        const go = el("button", { type: "button", class: "cx-go sm", onclick: () => { if (!a.value && !b.value) { a.focus(); return; } add(a.value, b.value || null); } }, "Add these dates");
+        drawMode();
+        const quick = last ? el("div", { class: "cx-dquick" }, [["Last 30 days", 30], ["Last 90 days", 90], ["Last 6 months", 182], ["Last 12 months", 365]].map(([l, n]) => el("button", { type: "button", class: "cx-dq", onclick: () => add(ago(n), last) }, l))) : null;
+        extra = [modeRow, quick, el("p", { class: "cx-muted" }, first ? `Their rounds here run ${dLabel({ from: first, to: last })}. Add more than one range to keep (or leave out) several; for one day, pick it for both.` : "No rounds with dates here yet."),
+          el("label", { class: "cx-dl" }, ["From", a]), el("label", { class: "cx-dl" }, ["To", b]), go];
       } else if (kind === "pl") {
         const m = count(rs, (rd) => rd.pk), all = [...m].map(([k, n]) => ({ k, n, l: FIELD?.names.get(k) || k })).sort((x, y) => y.n - x.n);
         const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a player", "aria-label": "Find a player" });
@@ -602,14 +614,18 @@ export async function render(main) {
       if (i === 1 && !royale) boxes.push(el("div", { class: "cx-vs" }, ["vs · ", el("button", { type: "button", class: "cx-swap", onclick: () => { [S.A, S.B] = [S.B, S.A]; draw(); } }, "⇅ swap")]));
       boxes.push(slotBox(x, TAGS[i]));
     });
-    return el("div", { class: "cx-card" }, [
+    /* (update 1276) on a computer: what to compare (and Ask Cal) on the left, A and B on the right, the stats below */
+    return el("div", { class: "cx-card cx-card2" }, [
       el("p", { class: "cx-kick" }, "Compare"),
-      modeBar(),
-      !royale ? calBox() : null,
-      !royale ? el("div", { class: "cx-or" }, el("span", {}, "or set it yourself")) : null,
-      oneBox(),
-      el("div", { class: `cx-boxes${royale ? " roy" : ""}` }, boxes),
-      royale && list.length < 8 ? el("button", { type: "button", class: "cx-addbox", onclick: () => { addBox(); draw(); } }, `+ Add ${TAGS[list.length]}`) : null,
+      el("div", { class: "cx-inrow" }, [
+        el("div", { class: "cx-inl" }, [
+          modeBar(),
+          !royale ? calBox() : null,
+          !royale ? el("div", { class: "cx-or" }, el("span", {}, "or set it yourself")) : null,
+          oneBox()]),
+        el("div", { class: "cx-inr" }, [
+          el("div", { class: `cx-boxes${royale ? " roy" : ""}` }, boxes),
+          royale && list.length < 8 ? el("button", { type: "button", class: "cx-addbox", onclick: () => { addBox(); draw(); } }, `+ Add ${TAGS[list.length]}`) : null])]),
       ...scopeBox(),
       el("button", { type: "button", class: "cx-go", disabled: !ready || !!why, onclick: () => { S.view = "out"; draw(); scrollTo({ top: 0 }); } }, royale ? `Run the battle royale (${list.length})` : "Run the comparison"),
       why ? el("p", { class: "cx-note" }, why) : el("p", { class: "cx-note" }, royale ? "Up to 8 boxes, ranked against each other. Tap × to take one out." : "Nothing runs until you tap the button. Filters marked ✦ were filled in by Cal; tap × to take any off."),
@@ -850,16 +866,62 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
   /* (update 1254) who wins at each distance, redrawn: a slim row a distance, a bar from the middle toward the side that's better
      there (A's colour to the left, B's to the right; the longer, the bigger the gap), the gap at the end; tap a row for both
      sides' numbers from there */
-  function heatPanel(A, B) {
+  function heatPanel(A, B, obsA = [], obsB = []) {
+    /* (update 1276) the shot map's picks here: a part of the game (or all), then its stat and lie */
+    const M = smxCalc, sidesM = [{ rounds: [...A.rs.map((rd) => ({ shots: rd.shots })), ...obsA.map((rd) => ({ obs: rd.obs }))] }, { rounds: [...B.rs.map((rd) => ({ shots: rd.shots })), ...obsB.map((rd) => ({ obs: rd.obs }))] }];
+    const hParts = onParts().filter((c) => A.parts[c].w && B.parts[c].w);
+    if (S.hPart !== "all" && !hParts.includes(S.hPart)) S.hPart = "all";
+    const hp = S.hPart || "all";
+    const stats = hp === "all" ? [] : M.statsFor(sidesM, hp);
+    if (!stats.includes(S.hStat)) S.hStat = stats.includes(S.per === "shot" ? M.SG : M.SGR) ? (S.per === "shot" ? M.SG : M.SGR) : stats[0] || null;
+    const hs = hp === "all" ? null : S.hStat, ax = hs ? M.axes(sidesM, hp, hs) : { ds: [], ls: [] };
+    const lies = hs && ax.ls.length ? (M.ONE_LIE.has(hp) ? ax.ls : ["*", ...ax.ls]) : [];
+    if (!lies.includes(S.hLie)) S.hLie = lies[0] || "*";
+    const hl = lies.length ? S.hLie : "*";
+    /* the plain strokes-gained view (as before) unless a stat other than the page's own SG unit, or a lie, is picked */
+    const own = hp === "all" || ((hs === (S.per === "shot" ? M.SG : M.SGR)) && hl === "*");
+    const picks = el("div", { class: "cx-hpicks" }, [
+      el("div", { class: "cx-seg cx-hseg", role: "group", "aria-label": "Part of the game" }, [["all", "All"], ...hParts.map((c) => [c, PART[c]])].map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${hp === v ? " on" : ""}`, "aria-pressed": String(hp === v), onclick: () => { S.hPart = v; draw(); } }, l))),
+      stats.length ? el("div", { class: "cx-hpills", role: "group", "aria-label": "Stat" }, stats.map((k) => el("button", { type: "button", class: `cx-hpill${k === hs ? " on" : ""}`, "aria-pressed": String(k === hs), onclick: () => { S.hStat = k; draw(); } }, M.short(k)))) : null,
+      lies.length > 1 ? el("div", { class: "cx-hpills lie", role: "group", "aria-label": "Lie" }, lies.map((l) => el("button", { type: "button", class: `cx-hpill${l === hl ? " on" : ""}`, "aria-pressed": String(l === hl), onclick: () => { S.hLie = l; draw(); } }, l === "*" ? "All lies" : l))) : null]);
     let cells = 0, mx = S.per === "shot" ? 0.01 : 0.05;
     const tiny = S.per === "shot" ? 0.0005 : 0.005;
-    const rows = onParts().filter((c) => A.parts[c].w && B.parts[c].w).map((c) => {
+    if (!own) return statHeat();
+    /* a stat (or a lie) the plain view doesn't have: each distance, both sides from the shot map's numbers; the bar to the better side */
+    function statHeat() {
+      const def = M.defOf(hs), up = def.higher === false ? -1 : 1, nmA = sideName(S.A), nmB = sideName(S.B);
+      const cs = ax.ds.map((d) => { const a = M.cellOf(sidesM[0], hp, hs, d, hl), b = M.cellOf(sidesM[1], hp, hs, d, hl); const ok = a && b && a.w >= M.MIN && b.w >= M.MIN && def.higher != null; const g = ok ? (a.v - b.v) * up : null; if (g != null) { cells++; mx = Math.max(mx, Math.abs(g)); } return { d, a, b, g }; });
+      if (!cs.length) return el("section", { class: "cx-panel cx-heat2" }, [el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Distance by distance"), el("h2", { class: "cx-h" }, "Who wins at each distance")])]), picks, el("p", { class: "cx-muted" }, "This stat isn\u2019t split by distance in this data.")]);
+      const eps = Math.max(1e-9, mx * 0.002);
+      const gapTxt = (o) => M.fmtOf(hs, Math.abs(o.a.v - o.b.v)).replace(/^[+\u2212-]/, "");
+      const one = (o) => { const lvl = o.g == null ? "few" : Math.abs(o.g) < eps ? "lvl" : o.g > 0 ? "a" : "b", k = o.g == null ? 0 : Math.min(1, Math.abs(o.g) / (mx || 1));
+        const b = el("button", { type: "button", class: `cx-hrow ${lvl}`, "aria-label": `${o.d}: ${nmA} ${o.a ? M.fmtOf(hs, o.a.v) : "no shots"}, ${nmB} ${o.b ? M.fmtOf(hs, o.b.v) : "no shots"}` }, [
+          el("span", { class: "cx-hd" }, o.d.replace("-", "\u2013")),
+          el("span", { class: "cx-htrk", "aria-hidden": "true" }, [el("i", { class: "z" }), lvl === "a" || lvl === "b" ? el("i", { class: `bar ${lvl}`, style: `width:${Math.max(2, k * 50).toFixed(1)}%` }) : null]),
+          el("span", { class: "cx-hg" }, lvl === "few" ? (def.higher == null && o.a && o.b ? `${M.fmtOf(hs, o.a.v)} / ${M.fmtOf(hs, o.b.v)}` : "too few") : lvl === "lvl" ? "level" : [el("b", {}, lvl.toUpperCase()), ` ${gapTxt(o)}`])]);
+        b.addEventListener("click", () => pop(`${PART[hp]} \u00b7 ${o.d}${hl === "*" ? "" : ` \u00b7 ${hl}`}`, el("div", { class: "td cx cx-hpop" }, [
+          el("table", { class: "cx-hp-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, ""), el("th", { class: "a" }, [el("span", { class: "cx-btag", style: "--c:var(--cx-a)" }, "A"), " ", nmA]), el("th", { class: "b" }, [el("span", { class: "cx-btag", style: "--c:var(--cx-bb)" }, "B"), " ", nmB])])),
+            el("tbody", {}, M.statsFor(sidesM, hp).map((k) => { const a = M.cellOf(sidesM[0], hp, k, o.d, hl), bb = M.cellOf(sidesM[1], hp, k, o.d, hl), dd = M.defOf(k);
+              let w = null; if (a && bb && a.w >= M.MIN && bb.w >= M.MIN && dd.higher != null && Math.abs(a.v - bb.v) > 1e-9) w = (a.v > bb.v) === (dd.higher !== false) ? "a" : "b";
+              return a || bb ? el("tr", {}, [el("th", {}, dd.label === "SG a shot" ? "Strokes gained a shot" : dd.label), el("td", { class: `a${w === "a" ? " win" : ""}` }, a ? `${M.fmtOf(k, a.v)} (${Math.round(a.w)})` : "\u2014"), el("td", { class: `b${w === "b" ? " win" : ""}` }, bb ? `${M.fmtOf(k, bb.v)} (${Math.round(bb.w)})` : "\u2014")]) : null; }))]),
+          el("p", { class: "cx-note" }, `Every stat from ${o.d}${hl === "*" ? "" : `, ${hl.toLowerCase()}`}; shots or attempts in brackets. The better side needs ${M.MIN}+ on both sides.`)]), "Who wins here"));
+        return b; };
+      const wa2 = cs.filter((o) => o.g != null && o.g >= eps).length, wb2 = cs.filter((o) => o.g != null && o.g <= -eps).length;
+      return el("section", { class: "cx-panel cx-heat2" }, [
+        el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Distance by distance"), el("h2", { class: "cx-h" }, "Who wins at each distance")]),
+          el("p", { class: "cx-muted" }, ["Won ", el("b", { class: "cx-ca" }, String(wa2)), " \u2013 ", el("b", { class: "cx-cb2" }, String(wb2))])]),
+        picks,
+        el("div", { class: "cx-hkey", "aria-hidden": "true" }, [el("span"), el("span", { class: "cx-hk" }, [el("span", { class: "a" }, "\u25c0 A better"), el("span", { class: "b" }, "B better \u25b6")]), el("span")]),
+        el("div", { class: "cx-hpart" }, cs.map(one)),
+        el("p", { class: "cx-note" }, `${def.label === "SG a shot" ? "Strokes gained a shot" : def.label}${hl === "*" ? "" : `, from the ${hl.toLowerCase()}`}. The bar points to the better side from that distance${def.higher === false ? " (lower is better)" : ""}; the longer it is, the bigger the gap. Each side needs ${M.MIN}+ shots. Tap a distance for every stat from there.`)]);
+    }
+    const rows = hParts.filter((c) => hp === "all" || c === hp).map((c) => {
       const pa = A.parts[c], pb = B.parts[c];
       const ds = [...new Set([...pa.d.keys(), ...pb.d.keys()])].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
       const cs = ds.map((d) => { const oa = pa.d.get(d), ob = pb.d.get(d); const ok = (oa?.w || 0) >= MIN_W && (ob?.w || 0) >= MIN_W; const g = ok ? val(oa, A.n) - val(ob, B.n) : null; if (g != null) { cells++; mx = Math.max(mx, Math.abs(g)); } return { c, d, g, oa, ob }; });
       return { c, cs };
     }).filter((r) => r.cs.length);
-    if (cells < 2) return null;
+    if (cells < 2 && hp === "all") return null;
     const nameA = sideName(S.A), nameB = sideName(S.B);
     const detail = ({ c, d, g, oa, ob }) => {
       const unit = c === "PUTT" ? "putts" : "shots";
@@ -896,8 +958,9 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
     return el("section", { class: "cx-panel cx-heat2" }, [
       el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Distance by distance"), el("h2", { class: "cx-h" }, "Who wins at each distance")]),
         el("p", { class: "cx-muted" }, ["Won ", el("b", { class: "cx-ca" }, String(wa)), " – ", el("b", { class: "cx-cb2" }, String(wb))])]),
+      picks,
       el("div", { class: "cx-hkey", "aria-hidden": "true" }, [el("span"), el("span", { class: "cx-hk" }, [el("span", { class: "a" }, "◀ A better"), el("span", { class: "b" }, "B better ▶")]), el("span")]),
-      ...rows.map((r) => el("div", { class: "cx-hpart" }, [el("p", { class: "cx-hl" }, PART[r.c]), ...r.cs.map(rowEl)])),
+      ...rows.map((r) => el("div", { class: "cx-hpart" }, [hp === "all" ? el("p", { class: "cx-hl" }, PART[r.c]) : null, ...r.cs.map(rowEl)])),
       el("p", { class: "cx-note" }, `The bar points to the side that's better from that distance, by strokes gained ${unitWord()}; the longer it is, the bigger the gap (the longest bar is the biggest gap here). Tap a distance for both sides' numbers. Each side needs ${MIN_W}+ shots from a distance.`),
     ]);
   }
@@ -962,6 +1025,16 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
       el("p", { class: "cx-note" }, `Each axis is a tour percentile: 100th is the best in the field, the dashed ring the middle (50th). The field: every player with 10+ rounds on the same tours and in the same seasons as the rounds compared.${S.per === "shot" ? " Strokes gained per shot." : ""}`),
     ]);
   }
+  function cardScale(label, a, b) {
+    const L = String(label || "").toLowerCase();
+    const R = /par 3/.test(L) ? [2.8, 3.3] : /par 4/.test(L) ? [3.8, 4.3] : /par 5/.test(L) ? [4.3, 5] : /scoring/.test(L) ? [66, 76] : /eagle/.test(L) ? [0, 0.4]
+      : /double|other|worse/.test(L) ? [0, 1] : /bogey/.test(L) ? [1, 4] : /birdie/.test(L) ? [2, 6] : /par/.test(L) ? [9, 14] : null;
+    let lo, hi;
+    if (R) [lo, hi] = R;
+    else { const m = Math.max(Math.abs(a), Math.abs(b), 0.1), st = 10 ** Math.floor(Math.log10(m)); lo = Math.floor(Math.min(a, b, 0) / st) * st; hi = Math.ceil(Math.max(a, b) / st) * st; if (hi <= lo) hi = lo + st; }
+    const span = hi - lo; while (Math.min(a, b) < lo) lo -= span / 2; while (Math.max(a, b) > hi) hi += span / 2; /* (still widened if a value falls outside) */
+    return [lo, hi];
+  }
   function scorePanel(statBy) {
     const sc = statBy.get("ROUND");
     if (!S.stats || !sc || narrowed()) return null;
@@ -973,11 +1046,12 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
         const a = r.values[0], b = r.values[1], hi0 = r.def.higher;
         const fa = fmtStat(r.def, a), fb = fmtStat(r.def, b);
         const win = fa === fb || hi0 == null ? 0 : (hi0 ? a > b : a < b) ? 1 : -1;
-        const pad = Math.max(Math.abs(a - b) * 0.75, Math.abs((a + b) / 2) * 0.02, 0.01), lo = Math.min(a, b) - pad, hi = Math.max(a, b) + pad;
-        const p = (v) => `${(((v - lo) / (hi - lo)) * 100).toFixed(1)}%`;
+        /* (update 1276) a fixed scale for each stat (the usual tour range), so a small gap looks small; labelled under the line */
+        const [lo, hi] = cardScale(r.label, a, b), p = (v) => `${(((v - lo) / (hi - lo)) * 100).toFixed(1)}%`, dp = hi - lo >= 2 ? 0 : hi - lo >= 0.5 ? 1 : 2;
         return el("div", { class: "cx-db" }, [
           el("p", { class: "cx-dbn" }, r.label),
           el("div", { class: "cx-dbt", "aria-hidden": "true" }, [el("span", { class: "cx-dbl", style: `left:${p(Math.min(a, b))};width:${(((Math.abs(a - b)) / (hi - lo)) * 100).toFixed(1)}%` }), el("span", { class: `cx-dbd b${win === 1 ? " dim" : ""}`, style: `left:${p(b)}` }), el("span", { class: `cx-dbd a${win === -1 ? " dim" : ""}`, style: `left:${p(a)}` })]),
+          el("div", { class: "cx-dbx", "aria-hidden": "true" }, [lo, (lo + hi) / 2, hi].map((v) => el("span", {}, v.toFixed(dp)))),
           el("div", { class: "cx-dbv" }, [el("span", { class: `a${win === 1 ? " win" : ""}` }, fa), el("span", { class: "cx-dbh" }, hi0 === false ? "lower is better" : hi0 ? "higher is better" : ""), el("span", { class: `b${win === -1 ? " win" : ""}` }, fb)]),
         ]);
       })),
@@ -1020,10 +1094,8 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
       race(A, B, nameA, nameB),
       el("div", { class: "cx-duo" }, [gapPanel(A, B, statBy), radarPanel([{ X: A, obs: obsA, col: "var(--cx-a)", tag: "A" }, { X: B, obs: obsB, col: "var(--cx-bb)", tag: "B" }])]),
       scorePanel(statBy),
-      heatPanel(A, B),
-      /* (update 1255) every stat by distance and lie, both sides in each cell */
-      shotMap({ sides: [{ name: nameA, tag: "A", col: "#f0a64a", rounds: [...A.rs.map((rd) => ({ shots: rd.shots })), ...obsA.map((rd) => ({ obs: rd.obs }))] }, { name: nameB, tag: "B", col: "#5fb2f2", rounds: [...B.rs.map((rd) => ({ shots: rd.shots })), ...obsB.map((rd) => ({ obs: rd.obs }))] }],
-        popup: (t, b, k) => pop(t, b, k), kick: "Shot map", title: "Every stat by distance and lie", cls: "cx-panel" }),
+      heatPanel(A, B, obsA, obsB),
+      /* (update 1276: no shot map; Distance by distance has its part, stat and lie picks) */
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each part: A’s / B’s shot count. Distances need ${MIN_W}+ shots on both sides. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}${[S.A, S.B].map((x) => x.who?.kind === "top" ? ` ${x.who.label}: ${topPick(x).list.map((p) => fullName(p.name)).join(", ")} (each player\u2019s own average, then the average of those; their stats pooled).` : x.who?.kind === "rest" ? " Everyone else: every round of every other player in the stats file." : x.who?.kind === "prod" ? ` ${x.who.label}: every player\u2019s shots with ${x.who.others ? "those" : "that gear"}, pooled; a round counts when it has one of those shots.` : "").join("")}`),
     ]);
   }
@@ -1268,9 +1340,6 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       raceN(E) || monthsN(E),
       el("div", { class: "cx-duo" }, [partGrid, radarPanel(E)]),
       ...partStats, usersN(E),
-      /* (update 1256) the shot map: distance × lie, each cell the best side there */
-      shotMap({ sides: E.map((e) => ({ name: e.name, tag: e.tag, col: PDF_COL[e.i] || "#8e8e93", rounds: [...e.X.rs.map((rd) => ({ shots: rd.shots })), ...(e.obs || []).map((rd) => ({ obs: rd.obs }))] })),
-        popup: (t, b, k) => pop(t, b, k), kick: "Shot map", title: "Every stat by distance and lie", cls: "cx-panel" }),
       distGrid, card,
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Each row is coloured by rank: green the best, red the worst. Distances need ${MIN_W}+ shots. "Back" is the gap to the leader, with how sure that gap is.`),
     ]);
@@ -1400,7 +1469,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     if (!players.length && !start) { mount(root, el("div", { class: "cx-card" }, [el("p", { class: "cx-kick" }, "Compare"), el("p", {}, "There are no players you can compare yet.")])); return; }
     setTop(); requestAnimationFrame(setTop);
     const out = S.view === "out" && slotsAll().every((x) => x.who) && !loading();
-    root.classList.toggle("wide", out); /* (update 1242: the results use the width on a computer) */
+    root.classList.toggle("wide", true); /* (update 1276) the input screen uses the width too: two columns */ /* (update 1242: the results use the width on a computer) */
     mount(root, out ? (S.fmt === "royale" ? royaleView() : outputView()) : inputView());
   }
 
