@@ -12,6 +12,8 @@ const PARTS = [["OTT", "Off the tee"], ["APP", "Approach"], ["ARG", "Around the 
 const MIN = 5; // a cell needs this many shots to be coloured
 const SG = "__sg";
 const ATT = "__att"; // (update 1263) attempts a round from each distance and lie
+const SGR = "__sgr"; // (update 1265) strokes gained a round from each distance and lie
+const fromShots = (k) => k === SG || k === ATT || k === SGR;
 const ONE_LIE = new Set(["OTT", "PUTT"]); // (update 1263) one lie each, so no "All lies" column (it only repeated it)
 const LIE_ORDER = ["tee box", "fairway", "first cut", "rough", "primary rough", "intermediate rough", "bunker", "fairway bunker", "greenside bunker", "fringe", "green", "recovery", "native area", "other"];
 const lead = (s) => { const m = /(\d+(?:\.\d+)?)/.exec(String(s)); const v = m ? Number(m[1]) : 9999; const t = String(s).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
@@ -23,9 +25,9 @@ const state = { part: null, stat: null };
 const LISTS = new WeakMap();
 function listOf(rounds, part, stat) {
   let m = LISTS.get(rounds); if (!m) LISTS.set(rounds, (m = new Map()));
-  const key = `${part}|${stat === ATT ? SG : stat}`; if (m.has(key)) return m.get(key);
+  const key = `${part}|${fromShots(stat) ? SG : stat}`; if (m.has(key)) return m.get(key);
   const list = [];
-  if (stat === SG || stat === ATT) { for (const rd of rounds) for (const x of rd.shots || []) if (x.cat === part && x.dist) list.push(x); }
+  if (fromShots(stat)) { for (const rd of rounds) for (const x of rd.shots || []) if (x.cat === part && x.dist) list.push(x); }
   else for (const rd of rounds) for (const o of rd.obs || []) if (o.k === stat && o.cat === part && o.v != null && Number.isFinite(o.v)) list.push(o);
   m.set(key, list); return list;
 }
@@ -35,7 +37,7 @@ const roundsWithShots = (rounds) => { if (!NRD.has(rounds)) NRD.set(rounds, roun
 /** what a stat is worth in a cell: { v, w } (weighted), or null */
 function cellOf(side, part, stat, d, l) {
   // d / l: a value, or "*" for all of them
-  if (stat === SG || stat === ATT) {
+  if (fromShots(stat)) {
     let sg = 0, w = 0;
     for (const x of listOf(side.rounds, part, stat)) {
       if (d !== "*" && x.dist !== d) continue;
@@ -43,7 +45,7 @@ function cellOf(side, part, stat, d, l) {
       sg += x.sg || 0; w += x.w || 1;
     }
     if (!w) return null;
-    if (stat === ATT) { const n = roundsWithShots(side.rounds); return n ? { v: w / n, w } : null; }
+    if (stat === ATT || stat === SGR) { const n = roundsWithShots(side.rounds); return n ? { v: (stat === ATT ? w : sg) / n, w } : null; }
     return { v: sg / w, w };
   }
   const list = listOf(side.rounds, part, stat);
@@ -60,7 +62,7 @@ function cellOf(side, part, stat, d, l) {
 function axes(sides, part, stat) {
   const ds = new Set(), ls = new Set();
   for (const s of sides) for (const rd of s.rounds) {
-    if (stat === SG || stat === ATT) { for (const x of rd.shots || []) if (x.cat === part && x.dist) { ds.add(x.dist); const l = lieKey(x.lie); if (l) ls.add(l); } }
+    if (fromShots(stat)) { for (const x of rd.shots || []) if (x.cat === part && x.dist) { ds.add(x.dist); const l = lieKey(x.lie); if (l) ls.add(l); } }
     else for (const o of rd.obs || []) if (o.k === stat && o.cat === part) { if (o.dist) ds.add(o.dist); const l = lieKey(o.lie); if (l) ls.add(l); }
   }
   return { ds: [...ds].sort((a, b) => lead(a) - lead(b) || a.localeCompare(b)), ls: [...ls].sort((a, b) => lieRank(a) - lieRank(b) || a.localeCompare(b)) };
@@ -74,14 +76,14 @@ function statsFor(sides, part) {
     for (const o of rd.obs || []) if (o.cat === part && (o.dist || lieKey(o.lie)) && o.k !== "sg") ks.add(o.k);
   }
   const order = ["hitGreen", "pinHigh", "onLine", "prox", "fwy", "drive", "ballSpeed", "ud", "make", "goodLag", "threePutt"];
-  return [...(any.sg ? [SG] : []), ...[...ks].sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) || a.localeCompare(b)), ...(any.sg ? [ATT] : [])];
+  return [...(any.sg ? [SG, SGR] : []), ...[...ks].sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) || a.localeCompare(b)), ...(any.sg ? [ATT] : [])];
 }
-const defOf = (k) => (k === SG ? { key: SG, label: "SG a shot", higher: true, dp: 3 } : k === ATT ? { key: ATT, label: "Attempts / round", higher: null, dp: 1 } : statDef(k));
-const fmtOf = (k, v) => (v == null ? "—" : k === ATT ? v.toFixed(1) : k === SG ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}` : fmtStat(defOf(k), v));
-const short = (k) => ({ [SG]: "SG / shot", [ATT]: "Attempts/Rnd", hitGreen: "Hit green", pinHigh: "Pin high", onLine: "On line", prox: "Proximity", fwy: "Fairway", drive: "Distance", ballSpeed: "Ball speed", ud: "Up & down", make: "Made", goodLag: "Good lag", threePutt: "3-putt" }[k] || defOf(k).label);
+const defOf = (k) => (k === SG ? { key: SG, label: "SG a shot", higher: true, dp: 3 } : k === SGR ? { key: SGR, label: "SG a round", higher: true, dp: 2 } : k === ATT ? { key: ATT, label: "Attempts / round", higher: null, dp: 1 } : statDef(k));
+const fmtOf = (k, v) => (v == null ? "—" : k === ATT ? v.toFixed(1) : k === SGR ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : k === SG ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}` : fmtStat(defOf(k), v));
+const short = (k) => ({ [SG]: "SG / shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green", pinHigh: "Pin high", onLine: "On line", prox: "Proximity", fwy: "Fairway", drive: "Distance", ballSpeed: "Ball speed", ud: "Up & down", make: "Made", goodLag: "Good lag", threePutt: "3-putt" }[k] || defOf(k).label);
 
 /** the Shot Map. opts: { sides, popup (title, body, kick), kick, title } */
-export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "", rankField = null, ordinal = null }) {
+export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "", rankField = null, ordinal = null, flip = false }) {
   const box = el("section", { class: `smx ${cls}` });
   const two = sides.length >= 2, many = sides.length > 2; /* (update 1256) three or more (battle royale): each cell shows the leader */
   const parts = PARTS.filter(([c]) => statsFor(sides, c).length);
@@ -106,10 +108,10 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     // the colour scale: strokes gained around 0 (the tour baseline); anything else from its lowest to its highest here
     const vs = C.flat(2).filter((c) => c && c.w >= MIN).map((c) => c.v);
     const lo = Math.min(...vs), hi = Math.max(...vs), amp = Math.max(1e-9, ...vs.map(Math.abs));
-    const good = (v) => { if (v == null || !vs.length) return null; let t = stat === SG ? 0.5 + v / (2 * amp) : hi > lo ? (v - lo) / (hi - lo) : 0.5; if (def.higher === false) t = 1 - t; return def.higher == null ? null : Math.max(0, Math.min(1, t)); };
+    const good = (v) => { if (v == null || !vs.length) return null; let t = stat === SG || stat === SGR ? 0.5 + v / (2 * amp) : hi > lo ? (v - lo) / (hi - lo) : 0.5; if (def.higher === false) t = 1 - t; return def.higher == null ? null : Math.max(0, Math.min(1, t)); };
     const hue = (t) => Math.round(120 * t);
     const cell = (ri, ci) => {
-      const cs = C[ri][ci], d = rows[ri], l = cols[ci], all = ri === 0 || ci === 0;
+      const cs = C[ri][ci], d = rows[ri], l = cols[ci], all = d === "*" || l === "*";
       const ok = cs.map((c) => c && c.w >= MIN);
       let body, style = "", cls = `smx-c${all ? " all" : ""}`;
       if (!two) {
@@ -155,10 +157,17 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     };
     /* (the unit once, in the corner, when every distance has the same one) */
     const unit = ds.length && ds.every((d) => / yds$/i.test(d)) ? "yds" : ds.length && ds.every((d) => / ft$/i.test(d)) ? "ft" : "";
-    const grid = el("div", { class: "smx-grid", style: `grid-template-columns: var(--smx-k, 72px) repeat(${cols.length}, minmax(${two && !many ? 70 : 52}px, 1fr))` }, [
-      el("span", { class: "smx-corner" }, unit), ...cols.map((l) => el("span", { class: "smx-ch" }, l === "*" ? "All lies" : l)),
-      ...rows.flatMap((d, ri) => [el("span", { class: `smx-rh${ri === 0 ? " all" : ""}` }, d === "*" ? "All" : unit ? d.replace(/\s*(yds|ft)$/i, "").replace("-", "–") : d.replace("-", "–")), ...cols.map((_, ci) => cell(ri, ci))]),
-    ]);
+    const dName = (d) => (d === "*" ? "All" : unit ? d.replace(/\s*(yds|ft)$/i, "").replace("-", "–") : d.replace("-", "–")), lName = (l) => (l === "*" ? "All lies" : l);
+    /* (update 1265) flip: the lies down the side and the distances across (Player Stats, full width) */
+    const grid = flip
+      ? el("div", { class: "smx-grid flip", style: `grid-template-columns: minmax(var(--smx-k, 72px), max-content) repeat(${rows.length}, minmax(52px, 1fr))` }, [
+        el("span", { class: "smx-corner" }, unit), ...rows.map((d) => el("span", { class: "smx-ch" }, dName(d))),
+        ...cols.flatMap((l, ci) => [el("span", { class: `smx-rh${l === "*" ? " all" : ""}` }, lName(l)), ...rows.map((_, ri) => cell(ri, ci))]),
+      ])
+      : el("div", { class: "smx-grid", style: `grid-template-columns: var(--smx-k, 72px) repeat(${cols.length}, minmax(${two && !many ? 70 : 52}px, 1fr))` }, [
+        el("span", { class: "smx-corner" }, unit), ...cols.map((l) => el("span", { class: "smx-ch" }, lName(l))),
+        ...rows.flatMap((d, ri) => [el("span", { class: `smx-rh${ri === 0 ? " all" : ""}` }, dName(d)), ...cols.map((_, ci) => cell(ri, ci))]),
+      ]);
     mount(box, [
       el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, kick), el("h2", { class: "smx-h" }, title)]),
       el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; })),
@@ -168,7 +177,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       ls.length || ds.length ? el("div", { class: "smx-scroll" }, grid) : el("p", { class: "smx-note" }, "This stat isn't split by distance or lie in this data."),
       el("p", { class: "smx-note" }, many ? `${def.label === "SG a shot" ? "Strokes gained a shot" : def.label}: each cell shows who's best from there (their letter and number, tinted their colour), among the sides with ${MIN}+ shots. Tap any cell for everyone's numbers.` : two
         ? `${def.label === "SG a shot" ? "Strokes gained a shot" : def.label}: the better side bold, the cell tinted its colour (both need ${MIN}+ shots). Tap any cell for every stat from there.`
-        : `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : def.label}${def.higher == null ? "" : `, ${stat === SG ? "green gaining, red losing" : "green your best in this grid, red your worst"}`}; ${field ? `the small number is the rank among players with ${MIN}+ shots there${stat === ATT ? " (most attempts first)" : ""}` : "the small number is the shots"}. Faded: fewer than ${MIN} shots. Tap any cell for every stat from there.`),
+        : `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : stat === SGR ? "Strokes gained a round from there (0 = tour average)" : def.label}${def.higher == null ? "" : `, ${stat === SG || stat === SGR ? "green gaining, red losing" : "green your best in this grid, red your worst"}`}; ${field ? `the small number is the rank among players with ${MIN}+ shots there${stat === ATT ? " (most attempts first)" : ""}` : "the small number is the shots"}. Faded: fewer than ${MIN} shots. Tap any cell for every stat from there.`),
     ]);
   };
   draw();
@@ -182,7 +191,7 @@ export function shotMapData(sides, { perPart = 3 } = {}) {
   const MAIN = { OTT: [SG, "fwy", "drive"], APP: [SG, "hitGreen", "pinHigh", "prox", "onLine"], ARG: [SG, "ud", "hitGreen", "prox"], PUTT: [SG, "make", "goodLag", "threePutt"] };
   const out = [];
   for (const [part, pname] of PARTS) {
-    const have = statsFor(sides, part).filter((k) => k !== ATT); if (!have.length) continue;
+    const have = statsFor(sides, part).filter((k) => k !== ATT && k !== SGR); if (!have.length) continue;
     const pick = [...(MAIN[part] || []).filter((k) => have.includes(k)), ...have.filter((k) => !(MAIN[part] || []).includes(k))].slice(0, perPart);
     for (const stat of pick) {
       const def = defOf(stat), { ds, ls } = axes(sides, part, stat); if (!ds.length) continue;

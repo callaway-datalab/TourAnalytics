@@ -5807,3 +5807,8 @@ html[data-theme] .sp-big2 strong { font-size: 30px; font-weight: 800; line-heigh
 html[data-theme] .sp-big2 small { font-size: 14px; color: var(--sx-mut); font-weight: 600; }
 html[data-theme] .sp-big2 .app strong { color: var(--sp-blue); }
 html[data-theme] .sp-prow { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; font-size: 13px; padding: 5px 0; border-top: 1px solid var(--sx-line); }
+
+/* (update 1265) Player Stats on a computer: Drop the worst rounds beside the trends, then the Shot map full width and SG Trends by
+   Product full width below it */
+@media (min-width: 1100px) { html[data-theme] .sg-panel:has(> .pm-block) > .pm-smap, html[data-theme] .sg-panel:has(> .pm-block) > .pm-prod { grid-column: 1 / -1; } }
+html[data-theme] .smx .smx-grid.flip .smx-rh { text-align: left; }
