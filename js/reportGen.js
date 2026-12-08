@@ -16,6 +16,7 @@ import { watchPlayerRounds, getAllRounds } from "./rounds.js";
 import { roundToPrepared, enteredPlayers, ENTERED_IDX } from "./roundCalc.js";
 import { PdfDoc, wrap, textWidth } from "./pdfLite.js";
 import { eventBarsOf, drawEventBars, eventBarsHeight } from "./pdfCharts.js";
+import { shotMapData } from "./shotMap.js"; // (update 1258: the shot map's grids)
 import { formN } from "./defs.js"; // (update 814: the shared form window)
 // (update 666) no champagne / gold in the bars: that colour is the rolling-average line's
 const PROD_COLORS = ["#2f9bff", "#30d158", "#ff9f0a", "#bf5af2", "#ff453a", "#64d2ff", "#ff375f", "#5e5ce6", "#00c7be", "#a2845e"];
@@ -460,7 +461,11 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     const e = entryFor(k);
     if (e) basics.push(e);
   }
-  return { catShift, shiftSpan, me: { key: me.key, label: me.label }, cats, from: ySet && series.length ? day(series[0].date) : from, to: ySet && series.length ? day(series.at(-1).date) : to, overall, // (update 550: seasons: their first and last rounds)
+  /* (update 1258) the shot map: every distance against every lie, a grid a stat (strokes gained a shot from the shots, the
+     other stats from the stat rows), in the parts of the game in this report */
+  let shotMap = null;
+  try { shotMap = shotMapData([{ name: me.label, rounds: [...mine.map((rd) => ({ shots: rd.shots })), ...myAll.map((rd) => ({ obs: (rd.obs || []).filter((o) => cats.includes(o.cat)) }))] }]).filter((g) => cats.includes(g.part)); } catch (er) { console.warn("shot map", er); }
+  return { shotMap, catShift, shiftSpan, me: { key: me.key, label: me.label }, cats, from: ySet && series.length ? day(series[0].date) : from, to: ySet && series.length ? day(series.at(-1).date) : to, overall, // (update 550: seasons: their first and last rounds)
     byCat, series, rankHist, rollByEvent: byEvent, slope, catTrend, netTrend, numbers, elite: elite.filter((e) => e.kind !== "category").slice(0, 4), eliteAll: elite, strong, rising, focusAll: focus, form, halves, peaks: peaks.map((s) => ({ ...s, best: bestCat(s), worst: worstCat(s) })),
     minShots, extraCharts, formSeries: ser, unit: byEvent ? "event" : "round", valleys: valleys.map((s) => ({ ...s, best: bestCat(s), worst: worstCat(s) })), groups, products, productTable, focus: top, players: everyone.length, detail, minRounds: minR, compared: others.length, tour, basics, grid, bands: BANDS.map(([l]) => l), udGrid, puttGrid, teeGrid, teeSplit, teeAllRow, parScoring: parScoring.some(Boolean) ? parScoring : null,
     shotlink: [...new Set(mine.concat(myAll).map((rd) => String(rd.tour || "")))].some((t) => /^(pga|korn)/i.test(t)) };
@@ -1502,6 +1507,37 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       gridBox(q[1], q[2]);
     });
     if (chartRoom) drawBasicCharts(charts, Math.max(170, Math.min(440, H - 60 - y - 40) * 0.5), { tee: teeCards, pillAt }); // (update 573: half as tall as the room left)
+  }
+  /* ---------- (update 1258) the shot map: distance down the side, lie across the top, a grid a stat ---------- */
+  if (a.shotMap?.length) {
+    const hsl = (h, s0, l0) => { s0 /= 100; l0 /= 100; const k = (n) => (n + h / 30) % 12, aa = s0 * Math.min(l0, 1 - l0), f = (n) => l0 - aa * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+      return `#${[f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("")}`; };
+    newPage(); y -= 12;
+    d.rect(M, y - 7, 3, 9, { fill: P.gold }); cap("Shot map", M + 9, y, P.gold); y += 23;
+    d.text("Every stat by distance and lie", M, y, { size: 17, bold: true, color: P.ink }); y += 14;
+    for (const l of wrap("Distance down the side, lie across the top; the top row and first column are the totals. Each grid is coloured from worst (red) to best (green) within it; strokes gained a shot around 0, the tour average. The small number is the shots; faded, fewer than 5.", W, 8)) { d.text(l, M, y, { size: 8, color: P.grey }); y += 11; }
+    for (const g of a.shotMap) {
+      const nc = g.cols.length, labelW = 58, cw = (W - labelW) / nc, rh = 22, hh = 16;
+      const vs = g.cells.flat().filter((c) => c.n[0] >= 5 && c.vals[0] != null).map((c) => c.vals[0]);
+      const lo = Math.min(...vs), hi = Math.max(...vs), amp = Math.max(1e-9, ...vs.map(Math.abs));
+      const good = (v) => { if (g.higher == null || !vs.length) return null; let t = g.sg ? 0.5 + v / (2 * amp) : hi > lo ? (v - lo) / (hi - lo) : 0.5; if (g.higher === false) t = 1 - t; return Math.max(0, Math.min(1, t)); };
+      if (y + 22 + hh + 3 * (rh + 2) > H - 50) newPage();
+      y += 14; d.text(`${CAT_NAME[g.part] || g.partName}  \u00b7  ${g.label}`, M, y, { size: 10.5, bold: true, color: P.ink }); y += 8;
+      const headRow = () => { cap(g.unit || "", M, y + 10, P.soft, "left", 6.5); g.cols.forEach((c, j) => cap(c, M + labelW + cw * j + cw / 2, y + 10, j === 0 ? P.gold : P.soft, "center", 6.5)); y += hh; };
+      headRow();
+      g.cells.forEach((row, ri) => {
+        if (y + rh > H - 50) { newPage(); headRow(); }
+        d.text(g.rows[ri], M + 2, y + rh / 2 + 3, { size: 8.5, bold: true, color: ri === 0 ? P.gold : P.ink });
+        row.forEach((c, j) => {
+          const x = M + labelW + cw * j + 1.5, w = cw - 3, cx = x + w / 2, ok = c.n[0] >= 5, t = ok && c.vals[0] != null ? good(c.vals[0]) : null, h = t == null ? null : Math.round(120 * t);
+          d.roundRect(x, y, w, rh, 4, { fill: c.none ? "#fbfbfd" : h == null ? "#f3f3f6" : hsl(h, 70, ri === 0 || j === 0 ? 86 : 90) });
+          if (c.none) { d.text("\u00b7", cx, y + rh / 2 + 3, { size: 9, color: P.faint, align: "center" }); return; }
+          d.text(c.texts[0], cx, y + 10, { size: 8.5, bold: ok, color: h == null ? P.faint : hsl(h, 75, 28), align: "center" });
+          d.text(String(c.n[0]), cx, y + 18.5, { size: 6, color: P.soft, align: "center" });
+        });
+        y += rh + 2;
+      });
+    }
   }
   /* ---------- (update 210) page 5: by product ---------- */
   if (a.productTable) {
