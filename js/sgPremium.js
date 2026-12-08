@@ -813,16 +813,17 @@ export function eliteBlock(S, mine, slicedField) {
   const lead = (d) => { const m = /(\d+(?:\.\d+)?)/.exec(String(d)), v = m ? Number(m[1]) : 9999, t = String(d).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
   const byDist = (R, k) => { const m = new Map(); for (const rd of R) for (const x of rd.shots || []) if (x.cat === k && x.dist) m.set(x.dist, (m.get(x.dist) || 0) + (x.sg || 0)); return m; };
   const st = S.st; if (!st.elOpen || typeof st.elOpen !== "object") st.elOpen = {};
-  const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"),
+  const diffEl = (a, b, bold = false) => { const d = a != null && b != null ? a - b : null; return el("span", { class: `num pm-el-diff${bold ? " b" : ""}${d == null ? "" : d >= 0 ? " gain" : " loss"}` }, sgTxt(d)); };
+  const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"), el("span", { class: "h num" }, "Diff"), /* (update 1274) elite minus rest */
     ...rows.flatMap((x) => {
       const A = byDist(elite, x.k), B = byDist(rest, x.k), ds = [...new Set([...A.keys(), ...B.keys()])].sort((p, q) => lead(p) - lead(q) || String(p).localeCompare(String(q)));
       const sub = ds.length ? el("div", { class: `pm-el-subs${st.elOpen[x.k] ? " open" : ""}` }, ds.flatMap((d) => { const a = elite.length ? (A.get(d) || 0) / elite.length : null, b = rest.length ? (B.get(d) || 0) / rest.length : null;
-        return [el("span", { class: "pm-el-d" }, String(d).replace("-", "–")), el("span", { class: `num ${a == null ? "" : a >= 0 ? "gain" : "loss"}` }, sgTxt(a)), el("span", { class: "num muted" }, sgTxt(b))]; })) : null;
+        return [el("span", { class: "pm-el-d" }, String(d).replace("-", "–")), el("span", { class: `num ${a == null ? "" : a >= 0 ? "gain" : "loss"}` }, sgTxt(a)), el("span", { class: "num muted" }, sgTxt(b)), diffEl(a, b)]; })) : null;
       const name = ds.length ? el("button", { type: "button", class: "pm-el-tog", "aria-expanded": String(!!st.elOpen[x.k]) }, [el("span", { class: "pm-el-car", "aria-hidden": "true" }, "▸"), catLabel(S, x.k)]) : catLabel(S, x.k);
       if (sub) name.addEventListener("click", () => { st.elOpen[x.k] = !st.elOpen[x.k]; sub.classList.toggle("open", !!st.elOpen[x.k]); name.setAttribute("aria-expanded", String(!!st.elOpen[x.k])); });
-      return [el("span", {}, name), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b)), sub]; })]) : null;
+      return [el("span", {}, name), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b)), diffEl(x.a, x.b, true), sub]; })]) : null;
   return el("section", { class: "pm-block pm-elite" }, [head("ELITE ROUNDS", null), big, tbl,
-    howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: their best ${elite.length} rounds by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the way Drop the worst rounds counts it. Rest: the other ${rest.length}. Each row is their average in each part of the game across those rounds.`])]);
+    howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: their best ${elite.length} rounds by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the way Drop the worst rounds counts it. Rest: the other ${rest.length}. Each row is their average in each part of the game across those rounds; Diff is Elite minus Rest.`])]);
 }
 
 // ---- (update 1255) Shot map: distance against lie, one stat at a time; a cell opens every stat from there ----
@@ -946,7 +947,7 @@ export function steadyBlock(S, slicedField) {
     mh.addEventListener("click", () => { pick = me; mount(info, [el("b", {}, me.p.label || ""), `: ${sgTxt(me.x)} per round, swing \u00b1${me.y.toFixed(2)} (the top 100's typical \u00b1${my.toFixed(2)})`]); chart.redraw(); });
     s.append(sv("circle", { cx, cy, r: 6.5, class: `pm-sc-me${pick === me ? " on" : ""}` }), sv("text", { x: right ? cx - 10 : cx + 10, y: cy + 4, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, nm(me)), ...hits, mh);
     return s; });
-  return el("section", { class: "pm-block pm-steady" }, [head("ABILITY vs CONSISTENCY", null), el("p", { class: "pm-sc-line" }, ["vs Top 100", el("br"), `(avg ability: ${sgTxt(avg(top.map((o) => o.x)))} SG & avg consistency: \u00b1${avg(top.map((o) => o.y)).toFixed(2)})`]), /* (update 1198: the averages on a line of their own) */ /* (update 1194: the axes\u2019 averages) */ chart, info,
+  return el("section", { class: "pm-block pm-steady" }, [head("ABILITY vs CONSISTENCY", null), el("p", { class: "pm-sc-line" }, ["vs Top 100", el("br"), `(avg ability: ${sgTxt(avg(top.map((o) => o.x)))} SG/Rnd & avg consistency: \u00b1${avg(top.map((o) => o.y)).toFixed(2)} SG/Rnd)`]), /* (update 1198: the averages on a line of their own) */ /* (update 1194: the axes\u2019 averages) */ chart, info,
     howBox([`Each dot is one of the 100 best players by average in this selection${inTop ? "" : `, plus ${S.me.label || "this player"}`}, with 8 or more rounds.`, "Across: strokes gained per round. Up: steadier (a smaller round-to-round swing, the standard deviation of their rounds). The lines are the top 100's middle values."])]);
 }
 

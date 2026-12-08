@@ -3983,7 +3983,7 @@ html[data-theme] .pm-chip:disabled { opacity: 0.4; cursor: not-allowed; }
 html[data-theme] .pm-el-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 6px 0 12px; }
 html[data-theme] .pm-el-v { font: 900 44px/1 var(--font-display, var(--font-body)); letter-spacing: -0.02em; color: var(--ink); }
 html[data-theme] .pm-el-s { font-size: 13px; color: var(--pm-soft); }
-html[data-theme] .pm-el-t { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 18px; font-size: 14px; }
+html[data-theme] .pm-el-t { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 18px; font-size: 14px; } /* (update 1274: a Diff column) */
 html[data-theme] .pm-el-t > span { padding: 8px 0; border-top: 1px solid var(--bx-rule); }
 html[data-theme] .pm-el-t > .h { border-top: 0; padding: 0 0 4px; font: 700 10.5px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-mute); }
 html[data-theme] .pm-el-t > .h.gold { color: var(--bx-gold); }

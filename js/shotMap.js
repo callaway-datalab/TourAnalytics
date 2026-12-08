@@ -199,9 +199,9 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats · ${short(stat)}`) /* (update 1273: no "Shot map") */, el("h2", { class: "smx-h" }, `From ${lieTxt}, by distance`)]),
         segEl(), chipsEl(), lieChips,
         el("div", { class: "smx-bars" }, [
-          el("div", { class: "smx-bh" }, [el("span", {}, unit || "Distance"), el("span", { class: "num" }, short(stat)), el("span", { class: "smx-bhs" }, [el("span", {}, "Bottom of field"), el("span", {}, "Middle"), el("span", {}, "Top")]), el("span", { class: "num" }, "Rank")]),
+          el("div", { class: "smx-bh" }, [el("span", {}, unit || "Distance"), el("span", { class: "num" }, short(stat)), el("span", { class: "smx-bhs" }, [el("span", {}), el("span", {}, "Avg Tour Player"), el("span", {}, "Best on Tour")]) /* (update 1274) */, el("span", { class: "num" }, "Rank")]),
           ...dRows.map(rowEl)]),
-        el("p", { class: "smx-note" }, `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : stat === SGR ? "Strokes gained a round from there (0 = tour average)" : def.label}. The bar is how far up the field they rank from that distance and lie, among the players with ${MIN}+ shots there (the grey mark is the middle). Faded: fewer than ${MIN} shots, not ranked. Tap a row for every stat from there.`),
+        el("p", { class: "smx-note" }, `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : stat === SGR ? "Strokes gained a round from there (0 = tour average)" : def.label}. The bar is how far up the field they rank from that distance and lie, among the players with ${MIN}+ shots there (the grey mark is the average tour player, the far end the best on tour). Faded: fewer than ${MIN} shots, not ranked. Tap a row for every stat from there.`),
       ]);
       return;
     }
