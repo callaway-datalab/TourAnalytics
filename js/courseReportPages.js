@@ -176,7 +176,7 @@ const MIXC = { e: "#1f8a4c", b: "#4cd473", p: "#cfd4da", g: "#f0956a", d: "#e548
 const GCOL = { att: "#1e8a4c", mid: "#8a6a2f", hold: "#c8372d" };
 const pct = (v) => `${Math.round(v * 100)}%`;
 /** a scoring-mix bar: eagle+, birdie, par, bogey, double+ (shares 0-1) */
-export const mixBar = (e, b, g, d2 = 0) => { const par = Math.max(0, 1 - e - b - g), w = (v) => `${(Math.max(0, v) * 100).toFixed(1)}%`;
+export const mixBar = (e, b, g, d2 = 0) => { const par = Math.max(0, 1 - b - g), /* (update 1289: b is birdie+) */ w = (v) => `${(Math.max(0, v) * 100).toFixed(1)}%`;
   return `<span class="mb"><i style="width:${w(e)};background:${MIXC.e}"></i><i style="width:${w(b - e)};background:${MIXC.b}"></i><i style="width:${w(par)};background:${MIXC.p}"></i><i style="width:${w(g - d2)};background:${MIXC.g}"></i><i style="width:${w(d2)};background:${MIXC.d}"></i></span>`; };
 const mixKey = `<div class="mkey">${[["e", "Eagle+"], ["b", "Birdie"], ["p", "Par"], ["g", "Bogey"], ["d", "Double+"]].map(([k, l]) => `<span><i style="background:${MIXC[k]}"></i>${l}</span>`).join("")}</div>`;
 const vsCol = (title, list) => { const mx = Math.max(0.01, ...list.map((x) => Math.abs(x.v)));

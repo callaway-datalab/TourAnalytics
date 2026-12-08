@@ -31,7 +31,7 @@ const card = (cls, kick, title, kids) => el("section", { class: `ci7 ${cls}` }, 
 const note = (t) => el("p", { class: "ci7-note" }, t);
 const how = (t) => el("details", { class: "ci7-how" }, [el("summary", {}, "How it’s worked out"), el("p", {}, t)]);
 /** a scoring-mix bar: eagle+, birdie, par, bogey, double+ (shares 0-1) */
-const mixBar = (e, b, g, d2 = 0) => { const par = Math.max(0, 1 - e - b - g), w = (v) => `${(Math.max(0, v) * 100).toFixed(1)}%`;
+const mixBar = (e, b, g, d2 = 0) => { const par = Math.max(0, 1 - b - g), /* (update 1289: b is birdie+, eagles in it; they were taken off twice) */ w = (v) => `${(Math.max(0, v) * 100).toFixed(1)}%`;
   return el("span", { class: "ci7-mb", "aria-hidden": "true" }, [el("i", { class: "e", style: `width:${w(e)}` }), el("i", { class: "b", style: `width:${w(b - e)}` }), el("i", { class: "p", style: `width:${w(par)}` }), el("i", { class: "g", style: `width:${w(g - d2)}` }), el("i", { class: "d", style: `width:${w(d2)}` })]); };
 
 /* ---------------- 1. the scores to beat ---------------- */
