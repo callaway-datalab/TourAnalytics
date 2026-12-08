@@ -547,7 +547,7 @@ export async function render(main) {
     if (m === "self") { for (const x of all) x.who = P; selfSeasons(all, P); }
     else if (m === "pvp") { const base = keepChips(S.A, ["tour", "year"]).filter((c, i, a) => c.t !== "year" || a.findIndex((y) => y.t === "year") === i);
       all.forEach((x, i) => { x.who = i === 0 ? P : x.who && !x.who.kind && x.who.key !== P?.key ? x.who : null; x.chips = base.map((c) => ({ ...c })); }); }
-    else { S.prodBy = "field"; const base = keepChips(S.A, ["tour"]); for (const x of all) { x.who = null; x.chips = base.map((c) => ({ ...c })); } }
+    else { S.prodBy = "field"; S.per = "shot"; /* (update 1250: products: per shot, so how often it is used doesn't count) */ const base = keepChips(S.A, ["tour"]); for (const x of all) { x.who = null; x.chips = base.map((c) => ({ ...c })); } }
     if (P && m !== "prod") loadKey(P.key).then(() => { if (m === "self" && S.mode === "self") selfSeasons(all, P); draw(); });
     draw();
   }
@@ -956,7 +956,7 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
         el("p", { class: "cx-eb" }, "Comparisons"),
         el("p", { class: "cx-names" }, [el("span", { class: "a" }, nameA), el("span", { class: "cx-vs2" }, " vs "), el("span", { class: "b" }, nameB)]),
       ]),
-      el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit"),
+      el("div", { class: "cx-hbtns" }, [pdfBtn(() => reportData([{ X: A, name: nameA, hex: PDF_COL[0] }, { X: B, name: nameB, hex: PDF_COL[1] }], verdict(A, B, nameA, nameB), blocks)), el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit")]),
     ]);
     const chipsRow = el("section", { class: "cx-panel cx-chipbar" }, [chipBar(S.A, "A"), el("span", { class: "cx-cvs" }, "vs"), chipBar(S.B, "B")]);
     if (!A.n || !B.n || (!A.all.w && !B.all.w)) {
@@ -988,6 +988,73 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
       heatPanel(A, B),
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each part: A’s / B’s shot count. Distances need ${MIN_W}+ shots on both sides. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}${[S.A, S.B].map((x) => x.who?.kind === "top" ? ` ${x.who.label}: ${topPick(x).list.map((p) => lastName(p.name)).join(", ")} (each player\u2019s own average, then the average of those; their stats pooled).` : x.who?.kind === "rest" ? " Everyone else: every round of every other player in the stats file." : x.who?.kind === "prod" ? ` ${x.who.label}: every player\u2019s shots with ${x.who.others ? "those" : "that gear"}, pooled; a round counts when it has one of those shots.` : "").join("")}`),
     ]);
+  }
+
+  /* ---------------- (update 1250) the PDF report: head to head and battle royale ---------------- */
+  const PDF_COL = ["#f0a64a", "#5fb2f2", "#b48cff", "#3fd0c9", "#ff7eb6", "#e0bd2f", "#7fbf4f", "#8e8e93"];
+  function reportData(E, verdictText, blocks) {
+    const perRd = (o, n) => (!o || !o.w ? null : o.ar !== undefined ? o.ar : n ? o.sg / n : null);
+    const perSh = (o) => (!o || !o.w ? null : o.as !== undefined ? o.as : o.sg / o.w);
+    const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), i = (s.length - 1) * p, lo = Math.floor(i); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo); };
+    const sd = (a) => { if (a.length < 2) return null; const m = a.reduce((t, v) => t + v, 0) / a.length; return Math.sqrt(a.reduce((t, v) => t + (v - m) ** 2, 0) / (a.length - 1)); };
+    const parts = onParts().filter((c) => E.some((e) => e.X.parts[c]?.w));
+    const sels = E.map((e) => {
+      const rd = e.X.per.filter(Number.isFinite), sg = { TOTAL: perRd(e.X.all, e.X.n) };
+      for (const c of parts) sg[c] = perRd(e.X.parts[c], e.X.n);
+      return { name: e.name, color: e.hex, n: e.X.n, few: e.X.n < 5, sg, rounds: rd, best: rd.length ? Math.max(...rd) : null, worst: rd.length ? Math.min(...rd) : null,
+        median: q(rd, 0.5), q1: q(rd, 0.25), q3: q(rd, 0.75), sd: sd(rd), gaining: rd.length ? rd.filter((v) => v > 0).length / rd.length : null };
+    });
+    const ranked = [...sels].sort((a, b) => (b.sg.TOTAL ?? -99) - (a.sg.TOTAL ?? -99));
+    const top = ranked[0], second = ranked[1], ti = sels.indexOf(top), si = sels.indexOf(second);
+    const cf = second ? confidence(E[ti].X.per, E[si].X.per).word : null;
+    const sure = cf && { word: { clear: "Clear lead", likely: "Likely real", possible: "Might be real", "too close to call": "Too close to call", "too few rounds": "Too few rounds" }[cf], tone: cf === "clear" || cf === "likely" ? "up" : cf === "too few rounds" ? "warn" : "" };
+    const hl = [], ll = [];
+    if (sels.length > 1 && parts.length > 1) for (const c of parts) {
+      const r = sels.filter((s) => s.sg[c] != null).sort((a, b) => b.sg[c] - a.sg[c]);
+      if (r.length < 2) continue;
+      const b = r[0], w = r[r.length - 1];
+      hl.push(`**${b.name}** is best ${PART[c].toLowerCase() === "off the tee" ? "off the tee" : `on ${PART[c].toLowerCase()}`}: ${sg2(b.sg[c])} strokes per round, ${(b.sg[c] - r[1].sg[c]).toFixed(2)} better than ${r[1].name}.`);
+      ll.push(`**${w.name}** trails ${PART[c].toLowerCase() === "off the tee" ? "off the tee" : `on ${PART[c].toLowerCase()}`}: ${sg2(w.sg[c])} strokes per round, ${(b.sg[c] - w.sg[c]).toFixed(2)} behind ${b.name}.`);
+    }
+    const steady = [...sels].filter((s) => s.sd != null).sort((a, b) => a.sd - b.sd);
+    if (steady.length > 1) hl.push(`**${steady[0].name}** is the most consistent: rounds swing ±${steady[0].sd.toFixed(1)} strokes, against ±${steady.at(-1).sd.toFixed(1)} for ${steady.at(-1).name}.`);
+    const tones = (vals, higher) => { const ok = vals.map((v, i) => [v, i]).filter(([v]) => v != null); if (ok.length < 2 || higher == null) return vals.map(() => "");
+      const s = [...ok].sort((a, b) => (higher ? b[0] - a[0] : a[0] - b[0])); if (s[0][0] === s.at(-1)[0]) return vals.map(() => "");
+      return vals.map((_, i) => (i === s[0][1] ? "up" : i === s.at(-1)[1] ? "down" : "")); };
+    const rows = [{ group: "Strokes gained" }];
+    const sgRow = (label, get, f, sub = false) => { const v = E.map(get); rows.push({ label, sub, cells: v.map(f), tones: tones(v, true) }); };
+    sgRow(parts.length === 4 && S.mode !== "prod" ? "SG: Total per round" : "SG per round (shots compared)", (e) => perRd(e.X.all, e.X.n), sg2);
+    sgRow("SG per shot", (e) => perSh(e.X.all), sg3);
+    if (parts.length > 1) for (const c of parts) sgRow(PART[c], (e) => perRd(e.X.parts[c], e.X.n), sg2, true);
+    rows.push({ label: "Rounds", sub: true, cells: E.map((e) => n0(e.X.n)) }, { label: "Shots", sub: true, cells: E.map((e) => n0(e.X.all.w)) });
+    if (S.stats) for (const b of blocks) {
+      const rs = b.rows.filter((r) => !r.dist && r.values.filter((v) => v != null).length >= 2);
+      if (!rs.length) continue;
+      rows.push({ group: b.label });
+      for (const r of rs) rows.push({ label: r.label, cells: r.values.map((v) => (v == null ? "—" : fmtStat(r.def, v))), tones: tones(r.values, r.def.higher ?? null) });
+    }
+    const names = E.map((e) => e.name);
+    return {
+      title: E.length === 2 ? `${names[0]} vs ${names[1]}` : `Battle royale: ${E.length} ${S.mode === "prod" ? "products" : S.mode === "self" ? "versions" : "players"}`,
+      subtitle: `${E.length > 2 ? `${names.join(" · ")}. ` : ""}Comparing ${scopeText()}.`,
+      summary: null, fallback: null, highlights: hl.slice(0, 5), lowlights: ll.slice(0, 4), sure,
+      sels, cats: parts.length > 1 ? parts.map((c) => [c, PART[c]]) : [], verdict: verdictText ? { lines: [verdictText] } : null,
+      cols: E.map((e) => ({ name: e.name, n: e.X.n, few: e.X.n < 5, color: e.hex })), rows, usage: null, notes: [],
+    };
+  }
+  function pdfBtn(get) {
+    const b = el("button", { type: "button", class: "cx-edit cx-pdf", onclick: async () => {
+      const t0 = b.textContent; b.disabled = true; b.textContent = "Making PDF…";
+      try {
+        const { buildComparePdf } = await import("../compareReport.js");
+        const r = get(), bytes = buildComparePdf(r);
+        const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        const a = el("a", { href: url, download: `${r.title.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 80) || "comparison"}.pdf` });
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (er) { console.error(er); alert("Couldn't make the PDF. Try again."); }
+      b.disabled = false; b.textContent = t0;
+    } }, "PDF report");
+    return b;
   }
 
   /* ---------------- (update 1248) the battle royale: 3–8 boxes ranked against each other ---------------- */
@@ -1039,13 +1106,58 @@ ${ends.map((e) => `<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="4.5"
       box, el("p", { class: "cx-note" }, foot),
     ]);
   }
+  /* (update 1250) products from every player: month by month (strokes gained per shot each month), and who uses each */
+  function monthsN(E) {
+    if (!E.every((e) => e.s.who?.kind === "prod")) return null;
+    const M = E.map((e) => { const m = new Map(); for (const rd of e.X.rs) { const k = dk(rd.date).slice(0, 7); if (k.length < 7) continue; const o = m.get(k) || m.set(k, { sg: 0, w: 0 }).get(k); for (const x of rd.shots) { o.sg += x.sg || 0; o.w += x.w || 0; } } return m; });
+    const keys = [...new Set(M.flatMap((m) => [...m.keys()]))].sort();
+    if (keys.length < 2) return null;
+    const MINS = 30, L = M.map((m) => keys.map((k, i) => { const o = m.get(k); return o && o.w >= MINS ? { i, y: o.sg / o.w } : null; }).filter(Boolean));
+    if (L.filter((l) => l.length >= 2).length < 2) return null;
+    const W = 1000, H = 300, X0 = 54, X1 = W - 70, Y0 = 18, Y1 = H - 40, ys = L.flat().map((p) => p.y);
+    const yr = niceTicks(Math.min(0, ...ys), Math.max(0, ...ys));
+    const X = (i) => X0 + (keys.length > 1 ? (i / (keys.length - 1)) * (X1 - X0) : 0), Y = (y) => Y1 - ((y - yr.lo) / (yr.hi - yr.lo || 1)) * (Y1 - Y0);
+    const yl = (v) => (Math.abs(v) < 1e-9 ? "0" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(yr.st < 0.01 ? 3 : 2)}`);
+    const step = Math.max(1, Math.ceil(keys.length / 6));
+    const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Strokes gained per shot, month by month">
+<g class="cx-rg">${yr.ticks.map((v) => `<line x1="${X0}" x2="${X1}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"${Math.abs(v) < 1e-9 ? ' class="z"' : ""}/>`).join("")}</g>
+<g class="cx-rt" text-anchor="end">${yr.ticks.map((v) => `<text x="${X0 - 8}" y="${(Y(v) + 4).toFixed(1)}">${yl(v)}</text>`).join("")}</g>
+<g class="cx-rt" text-anchor="middle">${keys.map((k, i) => (i % step ? "" : `<text x="${X(i).toFixed(1)}" y="${H - 14}">${esc(MON(`${k}-15`))}</text>`)).join("")}</g>
+${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="stroke:${E[j].col}" points="${l.map((p) => `${X(p.i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ")}"/>${l.map((p) => `<circle cx="${X(p.i).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" style="fill:${E[j].col}"><title>${esc(`${E[j].tag} · ${MON(`${keys[p.i]}-15`)}: ${sg3(p.y)} per shot`)}</title></circle>`).join("")}</g>`).reverse().join("")}
+</svg>`;
+    const box = el("div", { class: "cx-race-svg" }); box.innerHTML = svg;
+    return el("section", { class: "cx-panel cx-race" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Month by month"), el("h2", { class: "cx-h" }, "Strokes gained per shot, each month")]), el("p", { class: "cx-muted" }, `Months with ${MINS}+ shots`)]),
+      el("div", { class: "cx-keyrow" }, E.map((e) => el("span", { class: "cx-key", style: `--c:${e.col}` }, `${e.tag} · ${e.name}`))),
+      box, el("p", { class: "cx-note" }, "Every player’s shots with each product, month by month: a line that holds up month after month is more to trust than one good month."),
+    ]);
+  }
+  function usersN(E) {
+    if (!E.every((e) => e.s.who?.kind === "prod")) return null;
+    const MINP = 40;
+    const rows = E.map((e) => { const by = new Map(); for (const rd of e.X.rs) { const o = by.get(rd.pk) || by.set(rd.pk, { sg: 0, w: 0 }).get(rd.pk); for (const x of rd.shots) { o.sg += x.sg || 0; o.w += x.w || 0; } }
+      const ps = [...by].filter(([, o]) => o.w >= MINP).map(([k, o]) => ({ k, v: o.sg / o.w, w: o.w })).sort((a, b) => b.v - a.v);
+      const pos = ps.filter((p) => p.v > 0).length;
+      return { e, n: by.size, ps, pos }; });
+    if (!rows.some((r) => r.n)) return null;
+    const nm = (k) => lastName(FIELD?.names.get(k) || k);
+    return el("section", { class: "cx-panel cx-users" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Who uses them"), el("h2", { class: "cx-h" }, "Players, and who it works for")]), el("p", { class: "cx-muted" }, `Players with ${MINP}+ shots`)]),
+      el("div", { class: "cx-ulist" }, rows.map((r) => el("div", { class: "cx-urow", style: `--c:${r.e.col}` }, [
+        el("p", { class: "cx-un" }, [el("span", { class: "cx-btag" }, r.e.tag), " ", r.e.name]),
+        el("p", { class: "cx-us" }, [el("b", {}, n0(r.n)), ` player${r.n === 1 ? "" : "s"}`, r.ps.length ? [" · ", el("b", {}, `${Math.round((100 * r.pos) / r.ps.length)}%`), " of them gain strokes with it"] : null]),
+        r.ps.length ? el("p", { class: "cx-ub" }, ["Best with it: ", ...r.ps.slice(0, 3).flatMap((p, i) => [i ? ", " : "", el("span", {}, `${nm(p.k)} ${sg3(p.v)}`)])]) : null,
+      ]))),
+      el("p", { class: "cx-note" }, "Best with it: strokes gained per shot with that product, among players who hit it enough to count."),
+    ]);
+  }
   function royaleView() {
     const list = slotsAll();
     const E = list.map((s, i) => { const X = side(s); return { s, i, tag: TAGS[i], col: `var(--cx-c${i})`, X, name: royName(s), v: val(X.all, X.n) }; });
     const head = el("div", { class: "cx-head" }, [
       el("div", { class: "cx-head-t" }, [el("p", { class: "cx-eb" }, `Battle royale · ${{ pvp: "player vs player", self: "player vs self", prod: "product vs product" }[S.mode]}${oneWho() && S.A.who ? ` · ${whoName(S.A.who)}` : ""}`),
         el("p", { class: "cx-names" }, E.map((e, i) => [i ? el("span", { class: "cx-vs2" }, " · ") : null, el("span", { style: `color:${e.col}` }, e.name)]))]),
-      el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit"),
+      el("div", { class: "cx-hbtns" }, [pdfBtn(() => reportData(R.map((e) => ({ ...e, hex: PDF_COL[e.i] })), verdict, blocks)), el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit")]),
     ]);
     const chipsBox = el("section", { class: "cx-panel cx-chipbar roy" }, E.map((e) => chipBar(e.s, e.tag, e.col)));
     const bad = E.filter((e) => !e.X.n || !e.X.all.w);
@@ -1091,23 +1203,27 @@ ${ends.map((e) => `<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="4.5"
         ])),
       ]);
     };
-    const partGrid = cols.length ? grid(parts.length === 1 ? `${PART[parts[0]]} by distance` : "Part by part", "Where it’s won", cols, R) : null;
+    const partGrid = cols.length >= 2 ? grid(parts.length === 1 ? `${PART[parts[0]]} by distance` : "Part by part", "Where it’s won", cols, R) : null;
     /* by distance for each part (pick a part) */
     const dParts = parts.length > 1 ? parts.filter((c) => E.some((e) => e.X.parts[c].d.size > 1)) : [];
     if (!dParts.includes(S.royPart)) S.royPart = dParts[0] || null;
     let distGrid = null;
     if (S.royPart) { const c = S.royPart; const ds = [...new Set(E.flatMap((e) => [...e.X.parts[c].d.keys()]))].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
       const dc = ds.map((d) => ({ label: d, vals: E.map((e) => { const o = e.X.parts[c].d.get(d); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) })).filter((c0) => c0.vals.filter((v) => v != null).length >= 2);
-      if (dc.length) { distGrid = grid(`${PART[c]} by distance`, "Distance by distance", dc, R);
+      if (dc.length >= 2) { distGrid = grid(`${PART[c]} by distance`, "Distance by distance", dc, R);
         distGrid.querySelector(".cx-ptop").appendChild(el("div", { class: "cx-seg cx-dpick", role: "group", "aria-label": "Part of the game" }, dParts.map((c0) => el("button", { type: "button", class: `cx-seg-b${c0 === c ? " on" : ""}`, "aria-pressed": String(c0 === c), onclick: () => { S.royPart = c0; draw(); } }, PART[c0])))); } }
+    /* (update 1250) each part's own stats, ranked: for drivers, distance, fairways, ball speed */
+    const partStats = parts.map((c) => { const b = statBy.get(c); const rows = S.stats && b ? b.rows.filter((r) => !r.dist && r.def.higher != null && r.values.filter((v) => v != null).length >= 2) : [];
+      return rows.length ? grid(`${PART[c]} stats`, "The numbers", rows.map((r) => ({ label: r.label, vals: r.values })), R, (v, k) => fmtStat(rows[k].def, v), (k) => rows[k].def.higher !== false) : null; }).filter(Boolean);
     /* the card */
     const sc = statBy.get("ROUND"), srows = S.stats && sc && !narrowed() ? sc.rows.filter((r) => !r.dist && r.values.filter((v) => v != null).length >= 2) : [];
     const card = srows.length ? grid("The card", "Scoring", srows.map((r) => ({ label: r.label, vals: r.values, def: r.def })), R, (v, k) => fmtStat(srows[k].def, v), (k) => srows[k].def.higher !== false) : null;
     if (card) for (const [k, r] of srows.entries()) if (r.def.higher == null) card.querySelectorAll(`tbody tr td:nth-child(${k + 2})`).forEach((td) => { td.style.removeProperty("--rc"); td.classList.remove("best"); });
     return el("div", { class: "cx-out" }, [
       head, chipsBox, board,
-      raceN(E),
+      raceN(E) || monthsN(E),
       el("div", { class: "cx-duo" }, [partGrid, radarPanel(E)]),
+      ...partStats, usersN(E),
       distGrid, card,
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Each column is coloured by rank: green the best, red the worst. Distances need ${MIN_W}+ shots. "Back" is the gap to the leader, with how sure that gap is.`),
     ]);

@@ -5350,3 +5350,20 @@ html[data-theme] .pm-hero > .pm-hero-foot { margin-top: 10px !important; }
 .ip-popwrap .cx-ptype { align-items: center; }
 .ip-popwrap .cx-pmain .cx-pstep { margin-top: 0; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 800; }
 .ip-popwrap .cx-phint { margin: 14px 0 2px; font-size: 13px; opacity: .65; }
+/* (update 1250) battle royale: product panels; tables without the site's gold header lines; a lone table the full width */
+html[data-theme] .td.cx .cx-gt th { border-bottom: 0 !important; }
+html[data-theme] .td.cx .cx-duo > .cx-grid { flex: 3 1 540px; }
+html[data-theme] .td.cx .cx-duo:empty { display: none; }
+html[data-theme] .td.cx .cx-ulist { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+html[data-theme] .td.cx .cx-urow { background: var(--td-paper); border-radius: 14px; padding: 14px 16px; border-left: 3px solid var(--c); }
+html[data-theme] .td.cx .cx-urow p { margin: 0; }
+html[data-theme] .td.cx .cx-un { font-size: 15px; font-weight: 800; }
+html[data-theme] .td.cx .cx-us { margin-top: 6px !important; font-size: 13.5px; color: var(--td-soft); }
+html[data-theme] .td.cx .cx-us b { color: var(--td-ink); }
+html[data-theme] .td.cx .cx-ub { margin-top: 6px !important; font-size: 12.5px; color: var(--td-mute); line-height: 1.45; }
+html[data-theme] .td.cx .cx-ub span { color: var(--td-soft); font-weight: 700; white-space: nowrap; }
+html[data-theme] .td.cx .cx-gt tbody th { text-align: left !important; }
+/* (update 1250) the PDF report button beside Edit */
+html[data-theme] .cx-hbtns { display: flex; gap: 8px; align-items: center; flex: none; }
+html[data-theme] .cx-pdf { background: var(--accent, #e3b964) !important; color: #111 !important; border-color: transparent !important; }
+html[data-theme] .cx-pdf:disabled { opacity: .6; }
