@@ -313,7 +313,8 @@ export async function drawHeat(ctx, course) {
     const rows = list.map((o) => { const pins = [...o.pins].sort((a, b) => b[1] - a[1]), here = pins.some(([p]) => cur.has(p));
       const cb = (set, lbl) => { const c = el("input", { type: "checkbox", checked: set.has(o.year) }); c.addEventListener("change", () => { c.checked ? set.add(o.year) : set.delete(o.year); }); return el("label", { class: "sh-yr-cb" }, [c, lbl]); };
       return el("tr", { class: here ? "sh-yr-here" : "" }, [el("td", { class: "sh-yr-y" }, o.year), el("td", { class: "num" }, o.shots.toLocaleString()),
-        el("td", {}, pins.map(([p]) => pinLabel(meta, n, p)).join(", ")), el("td", { class: "muted" }, [...o.events].join(", ")),
+        el("td", {}, o.rounds?.length ? el("div", { class: "sh-yr-rds" }, o.rounds.map((m) => el("span", { class: `sh-yr-rd${cur.has(m.pin) ? " here" : ""}`, title: `${m.shots} shots` }, [el("b", {}, `${o.events.size > 1 && m.event ? `${m.event} ` : ""}R${m.round}`), ` ${pinLabel(meta, n, m.pin)}`]))) : pins.map(([p]) => pinLabel(meta, n, p)).join(", ")), /* (update 1296: the pin of each round) */
+        el("td", { class: "muted" }, [...o.events].join(", ")),
         el("td", {}, cb(hole, `Hole ${n}`)), el("td", {}, cb(all, "Whole course"))]); });
     const msg = el("p", { class: "muted small", role: "status" });
     const save = el("button", { type: "button", class: "btn small" }, "Save and rebuild maps"), cancel = el("button", { type: "button", class: "btn ghost small" }, "Close");
@@ -323,7 +324,7 @@ export async function drawHeat(ctx, course) {
         await R.buildCourse(meta, (t) => { msg.textContent = t; }); msg.textContent = "Done. Reloading the maps\u2026"; setTimeout(() => location.reload(), 400); }
       catch (err) { console.error(err); msg.textContent = `Couldn\u2019t save that: ${err.message || err}`; save.disabled = false; cancel.disabled = false; } });
     mount(yrBox, [el("p", { class: "sh-yrs-h" }, [el("strong", {}, `Hole ${n}: shots by year`), el("span", { class: "muted small" }, " \u00b7 highlighted: years with the pin shown")]),
-      el("div", { class: "table-scroll" }, el("table", { class: "plain sh-yrs-t" }, [el("thead", {}, el("tr", {}, ["Year", "Shots", "Pins", "Events", "Leave out", ""].map((h, i) => el("th", { class: i === 1 ? "num" : null }, h)))), el("tbody", {}, rows)])),
+      el("div", { class: "table-scroll" }, el("table", { class: "plain sh-yrs-t" }, [el("thead", {}, el("tr", {}, ["Year", "Shots", "Pin each round", "Events", "Leave out", ""].map((h, i) => el("th", { class: i === 1 ? "num" : null }, h)))), el("tbody", {}, rows)])),
       el("p", { class: "muted small" }, "Left-out years are taken out of this course\u2019s maps, scoring and insights when they\u2019re rebuilt. The shots stay saved, so a year can be brought back."),
       el("div", { class: "cp-btns" }, [save, cancel]), msg]);
   }

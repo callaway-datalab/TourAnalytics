@@ -189,10 +189,14 @@ export async function buildCourse(meta, onStatus = () => {}) {
 
 /** (update 1291) a hole's shots by year, from the raw shots: [{ year, shots, pins: Map(pin id → shots), events: Set }], newest first */
 export async function yearsOnHole(meta, hole) {
-  const rows = await loadRaw(meta), cols = meta.rawCols || RAW_COLS, iY = cols.indexOf("year"), iH = cols.indexOf("hole"), iP = cols.indexOf("pin_id"), iE = cols.indexOf("tournament"), by = new Map();
+  const rows = await loadRaw(meta), cols = meta.rawCols || RAW_COLS, iY = cols.indexOf("year"), iH = cols.indexOf("hole"), iP = cols.indexOf("pin_id"), iE = cols.indexOf("tournament"), iR = cols.indexOf("round"), by = new Map();
   for (const r of rows) { if (Number(r[iH]) !== Number(hole)) continue; const y = iY >= 0 && r[iY] != null ? String(r[iY]) : "?";
-    const o = by.get(y) || by.set(y, { year: y, shots: 0, pins: new Map(), events: new Set() }).get(y); o.shots++;
-    const p = iP >= 0 ? String(r[iP] ?? "1").trim() || "1" : "1"; o.pins.set(p, (o.pins.get(p) || 0) + 1); if (iE >= 0 && r[iE]) o.events.add(String(r[iE])); }
+    const o = by.get(y) || by.set(y, { year: y, shots: 0, pins: new Map(), events: new Set(), rounds: new Map() }).get(y); o.shots++;
+    const p = iP >= 0 ? String(r[iP] ?? "1").trim() || "1" : "1"; o.pins.set(p, (o.pins.get(p) || 0) + 1); if (iE >= 0 && r[iE]) o.events.add(String(r[iE]));
+    // (update 1296) the pin each round was played to (its event and round number; the pin with the most shots that round)
+    if (iR >= 0 && r[iR] != null) { const rk = `${iE >= 0 ? r[iE] ?? "" : ""}|${r[iR]}`, m = o.rounds.get(rk) || o.rounds.set(rk, { event: iE >= 0 ? String(r[iE] ?? "") : "", round: String(r[iR]), pins: new Map() }).get(rk); m.pins.set(p, (m.pins.get(p) || 0) + 1); } }
+  for (const o of by.values()) o.rounds = [...o.rounds.values()].map((m) => ({ event: m.event, round: m.round, pin: [...m.pins].sort((a, b) => b[1] - a[1])[0][0], shots: [...m.pins.values()].reduce((t, v) => t + v, 0) }))
+    .sort((a, b) => a.event.localeCompare(b.event) || (Number(a.round) || 0) - (Number(b.round) || 0) || a.round.localeCompare(b.round));
   return [...by.values()].sort((a, b) => b.year.localeCompare(a.year));
 }
 /** (update 1291) saves the years left out ({ "*": [...], "15": [...] }) and marks the course for a rebuild */
