@@ -844,26 +844,58 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}. ${rows.some((r) => r.c) ? "Tap a part for its distances, lies and stats." : ""}`),
     ]);
   }
+  /* (update 1254) who wins at each distance, redrawn: a slim row a distance, a bar from the middle toward the side that's better
+     there (A's colour to the left, B's to the right; the longer, the bigger the gap), the gap at the end; tap a row for both
+     sides' numbers from there */
   function heatPanel(A, B) {
     let cells = 0, mx = S.per === "shot" ? 0.01 : 0.05;
+    const tiny = S.per === "shot" ? 0.0005 : 0.005;
     const rows = onParts().filter((c) => A.parts[c].w && B.parts[c].w).map((c) => {
       const pa = A.parts[c], pb = B.parts[c];
       const ds = [...new Set([...pa.d.keys(), ...pb.d.keys()])].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
-      const cs = ds.map((d) => { const oa = pa.d.get(d), ob = pb.d.get(d); const ok = (oa?.w || 0) >= MIN_W && (ob?.w || 0) >= MIN_W; const g = ok ? val(oa, A.n) - val(ob, B.n) : null; if (g != null) { cells++; mx = Math.max(mx, Math.abs(g)); } return { d, g }; });
+      const cs = ds.map((d) => { const oa = pa.d.get(d), ob = pb.d.get(d); const ok = (oa?.w || 0) >= MIN_W && (ob?.w || 0) >= MIN_W; const g = ok ? val(oa, A.n) - val(ob, B.n) : null; if (g != null) { cells++; mx = Math.max(mx, Math.abs(g)); } return { c, d, g, oa, ob }; });
       return { c, cs };
     }).filter((r) => r.cs.length);
     if (cells < 2) return null;
-    const cell = ({ d, g }) => {
-      if (g == null) return el("div", { class: "cx-hc few" }, [el("span", { class: "cx-hd" }, d), el("span", { class: "cx-hv" }, "—"), el("span", { class: "cx-hw" }, "too few")]);
-      const k = Math.min(1, Math.abs(g) / mx), lvl = Math.abs(g) < (S.per === "shot" ? 0.0005 : 0.005) ? "" : g > 0 ? "a" : "b";
-      return el("div", { class: `cx-hc ${lvl}${k > 0.6 ? " hot" : ""}`, style: lvl ? `--k:${Math.round(16 + k * 66)}%` : "" , title: `${d}: ${lvl ? `${lvl.toUpperCase()} by ${fmtV(Math.abs(g)).replace("+", "")}` : "level"} ${unitWord()}` }, [
-        el("span", { class: "cx-hd" }, d), el("span", { class: "cx-hv" }, fmtV(Math.abs(g)).replace("+", "")), el("span", { class: "cx-hw" }, lvl ? `${lvl.toUpperCase()} wins` : "level")]);
+    const nameA = sideName(S.A), nameB = sideName(S.B);
+    const detail = ({ c, d, g, oa, ob }) => {
+      const unit = c === "PUTT" ? "putts" : "shots";
+      const line = (lbl, fa, fb, better = null) => el("tr", {}, [el("th", {}, lbl), el("td", { class: `a${better === "a" ? " win" : ""}` }, fa), el("td", { class: `b${better === "b" ? " win" : ""}` }, fb)]);
+      const rA = oa?.w && A.n ? oa.sg / A.n : null, rB = ob?.w && B.n ? ob.sg / B.n : null, sA = oa?.w ? oa.sg / oa.w : null, sB = ob?.w ? ob.sg / ob.w : null;
+      const bt = (x, y) => (x == null || y == null || Math.abs(x - y) < 1e-9 ? null : x > y ? "a" : "b");
+      const fpr = A.n && B.n ? [(oa?.w || 0) / A.n, (ob?.w || 0) / B.n] : null;
+      const w = g == null ? null : g > 0 ? "a" : "b", who = w === "a" ? nameA : nameB;
+      const say = g == null ? `Not enough ${unit} to compare: each side needs ${MIN_W}+ from here.`
+        : Math.abs(g) < tiny ? "Level from here." : `${who} is better from here by ${fmtV(Math.abs(g)).replace("+", "")} strokes ${unitWord()}${S.per === "round" ? `, about ${(Math.abs(g) * 4).toFixed(2)} over a four-round week` : ""}.`;
+      const why = sA != null && sB != null && fpr ? (Math.sign(sA - sB) !== Math.sign(rA - rB) && Math.abs(rA - rB) > 1e-6
+        ? `Per ${unit === "putts" ? "putt" : "shot"}, ${sA > sB ? nameA : nameB} is better; the round numbers differ because ${fpr[0] > fpr[1] ? nameA : nameB} plays more ${unit} from here (${fpr[0].toFixed(1)} against ${fpr[1].toFixed(1)} a round).`
+        : `${unit[0].toUpperCase()}${unit.slice(1)} from here a round: ${fpr[0].toFixed(1)} for ${nameA}, ${fpr[1].toFixed(1)} for ${nameB}.`) : "";
+      pop(`${PART[c]} · ${d}`, el("div", { class: "td cx cx-hpop" }, [
+        el("p", { class: `cx-hp-say ${w || ""}` }, say),
+        el("table", { class: "cx-hp-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, ""), el("th", { class: "a" }, [el("span", { class: "cx-btag", style: "--c:var(--cx-a)" }, "A"), " ", nameA]), el("th", { class: "b" }, [el("span", { class: "cx-btag", style: "--c:var(--cx-bb)" }, "B"), " ", nameB])])),
+          el("tbody", {}, [
+            line("Strokes gained a round", sg2(rA), sg2(rB), bt(rA, rB)),
+            line(`Strokes gained a ${unit === "putts" ? "putt" : "shot"}`, sg3(sA), sg3(sB), bt(sA, sB)),
+            line(`${unit[0].toUpperCase()}${unit.slice(1)}`, n0(oa?.w || 0), n0(ob?.w || 0)),
+            fpr ? line(`${unit[0].toUpperCase()}${unit.slice(1)} a round`, fpr[0].toFixed(1), fpr[1].toFixed(1)) : null,
+            line("Rounds", n0(A.n), n0(B.n))])]),
+        why ? el("p", { class: "cx-note" }, why) : null,
+        el("p", { class: "cx-note" }, `Strokes gained against the tour baseline from ${d}${c === "PUTT" ? "" : ` (${PART[c].toLowerCase()})`}. The comparison above uses strokes gained ${unitWord()}.`)]), "Who wins here");
     };
-    return el("section", { class: "cx-panel cx-heat" }, [
-      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Distance heatmap"), el("h2", { class: "cx-h" }, "Who wins at each distance")]),
-        el("p", { class: "cx-muted" }, [el("span", { class: "cx-key a" }, "A"), " ", el("span", { class: "cx-key b" }, "B"), ` · gap ${unitWord()}`])]),
-      el("div", { class: "cx-hrows" }, rows.map((r) => el("div", { class: "cx-hr" }, [el("p", { class: "cx-hl" }, PART[r.c]), el("div", { class: "cx-hcs" }, r.cs.map(cell))]))),
-      el("p", { class: "cx-note" }, `The deeper the colour, the bigger the gap. A distance needs ${MIN_W}+ shots on both sides.`),
+    const rowEl = (o) => {
+      const { d, g } = o, lvl = g == null ? "few" : Math.abs(g) < tiny ? "lvl" : g > 0 ? "a" : "b", k = g == null ? 0 : Math.min(1, Math.abs(g) / mx);
+      const b = el("button", { type: "button", class: `cx-hrow ${lvl}`, "aria-label": `${d}: ${lvl === "few" ? "too few shots" : lvl === "lvl" ? "level" : `${lvl.toUpperCase()} better by ${fmtV(Math.abs(g)).replace("+", "")}`}` }, [
+        el("span", { class: "cx-hd" }, d.replace("-", "–")),
+        el("span", { class: "cx-htrk", "aria-hidden": "true" }, [el("i", { class: "z" }), lvl === "a" || lvl === "b" ? el("i", { class: `bar ${lvl}`, style: `width:${Math.max(2, k * 50).toFixed(1)}%` }) : null]),
+        el("span", { class: "cx-hg" }, lvl === "few" ? "too few" : lvl === "lvl" ? "level" : [el("b", {}, lvl.toUpperCase()), ` +${fmtV(Math.abs(g)).replace("+", "")}`])]);
+      b.addEventListener("click", () => detail(o)); return b; };
+    const wa = rows.reduce((t, r) => t + r.cs.filter((o) => o.g != null && o.g >= tiny).length, 0), wb = rows.reduce((t, r) => t + r.cs.filter((o) => o.g != null && o.g <= -tiny).length, 0);
+    return el("section", { class: "cx-panel cx-heat2" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Distance by distance"), el("h2", { class: "cx-h" }, "Who wins at each distance")]),
+        el("p", { class: "cx-muted" }, ["Won ", el("b", { class: "cx-ca" }, String(wa)), " – ", el("b", { class: "cx-cb2" }, String(wb))])]),
+      el("div", { class: "cx-hkey", "aria-hidden": "true" }, [el("span"), el("span", { class: "cx-hk" }, [el("span", { class: "a" }, "◀ A better"), el("span", { class: "b" }, "B better ▶")]), el("span")]),
+      ...rows.map((r) => el("div", { class: "cx-hpart" }, [el("p", { class: "cx-hl" }, PART[r.c]), ...r.cs.map(rowEl)])),
+      el("p", { class: "cx-note" }, `The bar points to the side that's better from that distance, by strokes gained ${unitWord()}; the longer it is, the bigger the gap (the longest bar is the biggest gap here). Tap a distance for both sides' numbers. Each side needs ${MIN_W}+ shots from a distance.`),
     ]);
   }
   /* (update 1242) the shape of the game: a radar of tour percentiles (0 = worst in the field, 100 = best), so every axis has
@@ -981,7 +1013,7 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
       el("div", { class: "cx-hfoot" }, [el("span", { class: "cx-muted" }, `Comparing ${scopeText()}`), perToggle()]),
     ]);
     return el("div", { class: "cx-out" }, [
-      head, chipsRow, hero,
+      head, legend([{ tag: "A", name: nameA, col: "var(--cx-a)" }, { tag: "B", name: nameB, col: "var(--cx-bb)" }]), chipsRow, hero,
       race(A, B, nameA, nameB),
       el("div", { class: "cx-duo" }, [gapPanel(A, B, statBy), radarPanel([{ X: A, obs: obsA, col: "var(--cx-a)", tag: "A" }, { X: B, obs: obsB, col: "var(--cx-bb)", tag: "B" }])]),
       scorePanel(statBy),
@@ -1082,8 +1114,9 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
     if (kind === "players") { L = P.map((p) => { let s0 = 0; return p.map((q) => ({ x: q.t, y: (s0 += q.v) })); }); kick = "The season race"; title = "Strokes gained, added up round by round"; unit = "Same calendar"; foot = "Everyone on the same dates: the highest line at the end gained the most."; }
     else if (kind === "self") { L = P.map((p) => { let s0 = 0; return p.map((q, i) => ({ x: i + 1, y: (s0 += q.v) })); }); xIsDate = false; kick = "Pace against pace"; title = "Strokes gained, added up, round by round"; unit = "By round number"; foot = "Lined up by round number, not date: round 20 of each against round 20 of the others."; }
     else { const k = Math.max(3, Math.min(12, Math.round(Math.min(...P.map((p) => p.length)) / 2)));
-      L = P.map((p) => p.map((q, i) => { const lo = Math.max(0, i - k + 1); let s0 = 0; for (let j = lo; j <= i; j++) s0 += p[j].v; return { x: q.t, y: s0 / (i - lo + 1) }; }).slice(2)); if (L.some((l) => l.length < 2)) return null;
-      kick = "Product by product"; title = `Rolling ${k}-round average, by which product the round is on`; unit = "One timeline"; foot = `Each line is the average of that product’s last ${k} rounds (fewer at its start), on the dates they were played.`; }
+      /* (update 1254) lined up by rounds played on each product (its 1st round, its 2nd …), not the date */
+      L = P.map((p) => p.map((q, i) => { const lo = Math.max(0, i - k + 1); let s0 = 0; for (let j = lo; j <= i; j++) s0 += p[j].v; return { x: i + 1, y: s0 / (i - lo + 1) }; }).slice(2)); if (L.some((l) => l.length < 2)) return null; xIsDate = false;
+      kick = "Product by product"; title = `Rolling ${k}-round average, by rounds played on each product`; unit = "By round number"; foot = `Lined up by rounds played, not date: each line is that product’s average over its last ${k} rounds (fewer at its start), round 20 on one against round 20 on the others.`; }
     const W = 1000, H = 300, X0 = 54, X1 = W - 70, Y0 = 18, Y1 = H - 40, all = L.flat();
     const xlo = Math.min(...all.map((p) => p.x)), xhi = Math.max(...all.map((p) => p.x));
     const yr = niceTicks(Math.min(0, ...all.map((p) => p.y)), Math.max(0, ...all.map((p) => p.y)));
@@ -1192,14 +1225,17 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     if (parts.length === 1) { const c = parts[0]; const ds = [...new Set(E.flatMap((e) => [...e.X.parts[c].d.keys()]))].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
       cols = ds.map((d) => ({ label: d, vals: E.map((e) => { const o = e.X.parts[c].d.get(d); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) })).filter((c0) => c0.vals.filter((v) => v != null).length >= 2); }
     else cols = parts.map((c) => ({ label: PART[c], vals: E.map((e) => val(e.X.parts[c], e.X.n)) }));
-    const grid = (title, kick, colsIn, rowsOrder, fmt = fmtV, higher = () => true) => {
+    const grid = (title, kick, colsIn, rowsOrder0, fmt = fmtV, higher = () => true) => {
+      const rowsOrder = [...rowsOrder0].sort((a, b) => a.i - b.i); /* (update 1254) the columns A, B, C … as the key at the top */
       const ranks = colsIn.map((c0, k) => rankCells(c0.vals, higher(k)));
       return el("section", { class: "cx-panel cx-grid" }, [
         el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, kick), el("h2", { class: "cx-h" }, title)])]),
-        el("div", { class: "cx-gscroll" }, el("table", { class: "cx-gt" }, [
-          el("thead", {}, el("tr", {}, [el("th", {}, ""), ...colsIn.map((c0) => el("th", {}, c0.label))])),
-          el("tbody", {}, rowsOrder.map((e) => el("tr", {}, [el("th", { style: `--c:${e.col}` }, [el("span", { class: "cx-btag" }, e.tag), " ", e.name]),
-            ...colsIn.map((c0, k) => { const v = c0.vals[e.i], rk = ranks[k][e.i]; return el("td", { class: rk && rk.r === 0 ? "best" : "", style: rk ? `--rc:${rk.col}` : "" }, v == null ? "—" : fmt(v, k)); })]))),
+        /* (update 1254) turned round: a column for each side (its letter, the key pinned at the top says who), a row for each
+           distance, part or stat; each row coloured by rank */
+        el("div", { class: "cx-gscroll" }, el("table", { class: "cx-gt cx-gt-t" }, [
+          el("thead", {}, el("tr", {}, [el("th", {}, ""), ...rowsOrder.map((e) => el("th", { style: `--c:${e.col}`, title: e.name }, el("span", { class: "cx-btag" }, e.tag)))])),
+          el("tbody", {}, colsIn.map((c0, k) => el("tr", {}, [el("th", {}, c0.label),
+            ...rowsOrder.map((e) => { const v = c0.vals[e.i], rk = ranks[k][e.i]; return el("td", { class: rk && rk.r === 0 ? "best" : "", style: rk ? `--rc:${rk.col}` : "" }, v == null ? "—" : fmt(v, k)); })]))),
         ])),
       ]);
     };
@@ -1218,14 +1254,14 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     /* the card */
     const sc = statBy.get("ROUND"), srows = S.stats && sc && !narrowed() ? sc.rows.filter((r) => !r.dist && r.values.filter((v) => v != null).length >= 2) : [];
     const card = srows.length ? grid("The card", "Scoring", srows.map((r) => ({ label: r.label, vals: r.values, def: r.def })), R, (v, k) => fmtStat(srows[k].def, v), (k) => srows[k].def.higher !== false) : null;
-    if (card) for (const [k, r] of srows.entries()) if (r.def.higher == null) card.querySelectorAll(`tbody tr td:nth-child(${k + 2})`).forEach((td) => { td.style.removeProperty("--rc"); td.classList.remove("best"); });
+    if (card) for (const [k, r] of srows.entries()) if (r.def.higher == null) card.querySelectorAll("tbody tr")[k]?.querySelectorAll("td").forEach((td) => { td.style.removeProperty("--rc"); td.classList.remove("best"); });
     return el("div", { class: "cx-out" }, [
-      head, chipsBox, board,
+      head, legend(E), chipsBox, board,
       raceN(E) || monthsN(E),
       el("div", { class: "cx-duo" }, [partGrid, radarPanel(E)]),
       ...partStats, usersN(E),
       distGrid, card,
-      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Each column is coloured by rank: green the best, red the worst. Distances need ${MIN_W}+ shots. "Back" is the gap to the leader, with how sure that gap is.`),
+      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Each row is coloured by rank: green the best, red the worst. Distances need ${MIN_W}+ shots. "Back" is the gap to the leader, with how sure that gap is.`),
     ]);
   }
 
@@ -1331,11 +1367,27 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     draw();
   }
 
+  /* (update 1254) the key pinned at the top of the results sits just under whatever bar stays at the top of the screen (the
+     site's top bar on a phone, the rail on a computer): found by looking at what's at the top of the screen */
+  function setTop() { let b = 0; const seen = new Set();
+    for (const y of [2, 20, 40, 64]) for (const x0 of document.elementsFromPoint(innerWidth / 2, y)) { let n = x0;
+      while (n && n !== document.body && n !== document.documentElement) { if (seen.has(n)) break; seen.add(n); const p = getComputedStyle(n).position;
+        if ((p === "fixed" || p === "sticky") && !root.contains(n)) { const r = n.getBoundingClientRect(); if (r.top < 80 && r.height < 200) b = Math.max(b, r.bottom); break; }
+        n = n.parentElement; } }
+    root.style.setProperty("--cx-top", `${Math.max(0, Math.round(b))}px`); }
+  addEventListener("resize", () => { if (root.isConnected) setTop(); });
+  /* (update 1254) the key: each side's letter and name, one line, pinned at the top so A and B are always in sight */
+  function legend(E) {
+    const box = el("div", { class: "cx-legend", role: "button", tabindex: "0", "aria-label": "Who is who: tap for the full names" }, E.map((e) => el("span", { class: "cx-lg", style: `--c:${e.col}`, title: e.name }, [el("b", {}, e.tag), el("span", {}, e.name)])));
+    const open = () => pop("Who is who", el("div", { class: "td cx" }, el("div", { class: "cx-out cx-lgpop" }, E.map((e) => el("p", { class: "cx-lg", style: `--c:${e.col}` }, [el("b", {}, e.tag), el("span", {}, e.name)])))), "Key");
+    box.addEventListener("click", open); box.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
+    return box;
+  }
   /* ---------------- drawing ---------------- */
   function draw() {
     memo.clear();
     if (!players.length && !start) { mount(root, el("div", { class: "cx-card" }, [el("p", { class: "cx-kick" }, "Compare"), el("p", {}, "There are no players you can compare yet.")])); return; }
-    { const r = document.querySelector(".rail"); root.style.setProperty("--cx-top", r && getComputedStyle(r).position === "sticky" ? `${r.offsetHeight}px` : "0px"); }
+    setTop(); requestAnimationFrame(setTop);
     const out = S.view === "out" && slotsAll().every((x) => x.who) && !loading();
     root.classList.toggle("wide", out); /* (update 1242: the results use the width on a computer) */
     mount(root, out ? (S.fmt === "royale" ? royaleView() : outputView()) : inputView());

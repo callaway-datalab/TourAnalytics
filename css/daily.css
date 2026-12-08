@@ -5598,3 +5598,53 @@ html[data-theme] .pm-pt-hint { color: var(--pm-mute); }
 html[data-theme] .pm-pt-from { margin-left: 8px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--bx-band); background: none; color: var(--bx-band); font: 700 12px var(--font-body); cursor: pointer; white-space: nowrap; }
 html[data-theme] .pm-pt-trim { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--bx-band) 12%, transparent); font-size: 13px; color: var(--pm-soft); }
 html[data-theme] .pm-pt-trim b { color: var(--ink); }
+
+/* (update 1254) comparisons: the key (A, B …) pinned at the top of the results; the old heading no longer sticks */
+html[data-theme] .td.cx .cx-out .cx-head { position: static; }
+html[data-theme] .td.cx .cx-legend { position: sticky; top: var(--cx-top, 0px); z-index: 6; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 8px 2px; background: color-mix(in srgb, var(--td-card, #161618) 94%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--td-rule, #2b2a27); }
+html[data-theme] .td.cx .cx-legend::-webkit-scrollbar { display: none; }
+html[data-theme] .td.cx .cx-lg { flex: 0 1 auto; min-width: 0; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); font-size: 13px; font-weight: 700; color: var(--td-ink); white-space: nowrap; }
+html[data-theme] .td.cx .cx-lg b { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #111; font-size: 12px; font-weight: 900; }
+html[data-theme] .td.cx .cx-lg span { overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .td.cx .cx-lg { flex: 0 1 auto; }
+html[data-theme] .td.cx .cx-legend:has(.cx-lg:nth-child(3)) .cx-lg { flex: 1 1 0; padding-right: 8px; font-size: 12px; }
+html[data-theme] .td.cx .cx-legend:has(.cx-lg:nth-child(5)) .cx-lg { flex: 0 0 auto; max-width: 42vw; }
+/* battle royale tables, turned round: a column a side */
+html[data-theme] .td.cx .cx-gt-t thead th { padding: 2px 2px 4px; }
+html[data-theme] .td.cx .cx-gt-t thead th .cx-btag { margin: 0 auto; }
+html[data-theme] .td.cx .cx-gt-t tbody th { min-width: 84px; white-space: nowrap; }
+/* (update 1254) who wins at each distance: slim rows, a bar toward the better side, tap for the numbers */
+html[data-theme] .td.cx .cx-hpart { margin-top: 12px; }
+html[data-theme] .td.cx .cx-hpart .cx-hl { margin: 0 0 4px; font-size: 13px; font-weight: 800; color: var(--td-ink); }
+html[data-theme] .td.cx .cx-hrow { display: grid; grid-template-columns: 86px 1fr 66px; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 2px 0; border: 0; border-top: 1px solid var(--td-rule, #2b2a27); background: none; color: var(--td-ink); font: inherit; text-align: left; cursor: pointer; }
+html[data-theme] .td.cx .cx-hrow:hover, html[data-theme] .td.cx .cx-hrow:focus-visible { background: color-mix(in srgb, var(--td-ink) 5%, transparent); }
+html[data-theme] .td.cx .cx-hd { font-size: 13px; font-weight: 700; white-space: nowrap; }
+html[data-theme] .td.cx .cx-htrk { position: relative; height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--td-ink) 6%, transparent); }
+html[data-theme] .td.cx .cx-htrk .z { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--td-mute); opacity: 0.6; }
+html[data-theme] .td.cx .cx-htrk .bar { position: absolute; top: 2px; bottom: 2px; }
+html[data-theme] .td.cx .cx-htrk .bar.a { right: 50%; background: var(--cx-a); border-radius: 5px 0 0 5px; }
+html[data-theme] .td.cx .cx-htrk .bar.b { left: 50%; background: var(--cx-bb); border-radius: 0 5px 5px 0; }
+html[data-theme] .td.cx .cx-hg { text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--td-mute); }
+html[data-theme] .td.cx .cx-hrow.a .cx-hg { color: var(--cx-a); } html[data-theme] .td.cx .cx-hrow.b .cx-hg { color: var(--cx-bb); }
+html[data-theme] .td.cx .cx-hrow.few .cx-hd { color: var(--td-mute); }
+html[data-theme] .td.cx .cx-hg b { font-weight: 900; }
+/* its pop-up */
+.cx-hpop .cx-hp-say { margin: 0 0 12px; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.cx-hpop .cx-hp-say.a { color: var(--cx-a, #f0a64a); } .cx-hpop .cx-hp-say.b { color: var(--cx-bb, #5fb2f2); }
+.cx-hpop .cx-hp-t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cx-hpop .cx-hp-t :is(th, td) { padding: 8px 6px; border-bottom: 1px solid var(--td-rule, #2b2a27); text-align: right; font-size: 13.5px; }
+.cx-hpop .cx-hp-t tbody th { text-align: left; font-weight: 600; color: var(--td-mute, #a1a1a6); }
+.cx-hpop .cx-hp-t thead th { font-size: 12.5px; font-weight: 800; vertical-align: bottom; }
+.cx-hpop .cx-hp-t thead th.a { color: var(--cx-a, #f0a64a); } .cx-hpop .cx-hp-t thead th.b { color: var(--cx-bb, #5fb2f2); }
+.cx-hpop .cx-hp-t td.win { font-weight: 900; } .cx-hpop .cx-hp-t td.a.win { color: var(--cx-a, #f0a64a); } .cx-hpop .cx-hp-t td.b.win { color: var(--cx-bb, #5fb2f2); }
+.cx-hpop .cx-btag { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border-radius: 5px; background: var(--c); color: #101012; font-size: 10.5px; font-weight: 900; }
+html[data-theme] .td.cx .cx-hkey { display: grid; grid-template-columns: 86px 1fr 66px; gap: 6px; margin: 10px 0 0; font-size: 11px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
+html[data-theme] .td.cx .cx-hk { display: flex; justify-content: space-between; }
+html[data-theme] .td.cx .cx-hkey .a { color: var(--cx-a); } html[data-theme] .td.cx .cx-hkey .b { color: var(--cx-bb); }
+.cx-hpop { --cx-a: #f0a64a; --cx-bb: #5fb2f2; }
+html[data-theme="light"] .cx-hpop { --cx-a: #c46a10; --cx-bb: #1f6fb8; }
+html[data-theme] .cx-hpop .cx-hp-t :is(th, td) { background: none !important; text-transform: none !important; letter-spacing: 0 !important; border: 0 !important; border-bottom: 1px solid var(--td-rule, #2b2a27) !important; box-shadow: none !important; }
+html[data-theme] .cx-hpop .cx-hp-t tbody th { font-size: 13px; }
+html[data-theme] .td.cx .cx-legend { cursor: pointer; }
+html[data-theme] .td.cx .cx-lgpop { gap: 8px; }
+html[data-theme] .td.cx .cx-lgpop .cx-lg { margin: 0; white-space: normal; font-size: 14px; padding: 6px 12px 6px 6px; }
