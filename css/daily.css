@@ -5947,3 +5947,9 @@ html[data-theme] .ci7-sdt thead th:not(:first-child) { text-align: left !importa
 .sh-off-tag { margin-left: 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 9px; border: 1px dashed currentColor; opacity: 0.6; vertical-align: middle; }
 /* (update 1296) Years panel: the pin of each round */
 .sh-yr-rds { display: flex; flex-direction: column; gap: 2px; } .sh-yr-rd { white-space: nowrap; } .sh-yr-rd b { font-weight: 700; margin-right: 2px; } .sh-yr-rd.here { color: #ffd60a; }
+/* (update 1299) Years panel: tighter columns, a round's pins on one line, one Leave out column */
+.sh-yrs-t { width: auto; } .sh-yrs-t td, .sh-yrs-t th { padding: 4px 10px 4px 0 !important; text-align: left !important; }
+.sh-yrs-t td.num, .sh-yrs-t th.num { text-align: right !important; padding-right: 14px !important; }
+.sh-yrs-t .sh-yr-pc { white-space: nowrap; }
+.sh-yr-rds { display: inline; } .sh-yr-sep { margin: 0 6px; opacity: 0.45; }
+.sh-yr-lo { display: flex; gap: 12px; }

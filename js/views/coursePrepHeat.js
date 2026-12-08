@@ -298,7 +298,7 @@ export async function drawHeat(ctx, course) {
       return el("span", { class: "sh-pin-wrap" }, [b, back]); }) : [];
     const edit = isAdmin ? (() => { const b = el("button", { type: "button", class: "link small sh-pin-edit" }, editPins ? "Done" : "Edit pins"); b.addEventListener("click", () => { editPins = !editPins; drawPins(n, pinsByHard(n)); }); return b; })() : null;
     const combine = isAdmin && editPins && pins.length >= 2 ? (() => { const b = el("button", { type: "button", class: "link small sh-pin-edit" }, "Combine pins"); b.addEventListener("click", () => { picking = new Set(); drawPins(n, pins); }); return b; })() : null;
-    const yrsBtn = isAdmin && meta.rawChunks ? (() => { const sk = meta.skipYears || {}, k = (sk["*"] || []).length + (sk[String(n)] || []).length;
+    const yrsBtn = meta.rawChunks ? (() => { const sk = meta.skipYears || {}, k = isAdmin ? (sk["*"] || []).length + (sk[String(n)] || []).length : 0; // (update 1299: everyone sees it; the admin leaves years out)
       const b = el("button", { type: "button", class: "link small sh-pin-edit" }, k ? `Years (${k} left out)` : "Years"); b.addEventListener("click", () => (yrBox.hidden ? openYears(n) : (yrBox.hidden = true))); return b; })() : null;
     mount(pinBar, [...(items.length ? items : [el("span", { class: "muted small" }, off.length ? "Every pin on this hole is deleted." : "No zones for this hole yet.")]), ...restore, combine, edit, yrsBtn]);
   }
@@ -310,12 +310,14 @@ export async function drawHeat(ctx, course) {
     if (st.hole !== n) return;
     const sk = meta.skipYears || {}, hole = new Set((sk[String(n)] || []).map(String)), all = new Set((sk["*"] || []).map(String));
     const cur = new Set((pinNow?.merged || [st.pin[n]]).map(String));
-    const rows = list.map((o) => { const pins = [...o.pins].sort((a, b) => b[1] - a[1]), here = pins.some(([p]) => cur.has(p));
+    // (update 1299) everyone: the years kept, the pin of each round on one line; the admin: every year, and one Leave out
+    // column (this hole, or the whole course)
+    const rows = list.filter((o) => isAdmin || (!hole.has(o.year) && !all.has(o.year))).map((o) => { const pins = [...o.pins].sort((a, b) => b[1] - a[1]), here = pins.some(([p]) => cur.has(p));
       const cb = (set, lbl) => { const c = el("input", { type: "checkbox", checked: set.has(o.year) }); c.addEventListener("change", () => { c.checked ? set.add(o.year) : set.delete(o.year); }); return el("label", { class: "sh-yr-cb" }, [c, lbl]); };
-      return el("tr", { class: here ? "sh-yr-here" : "" }, [el("td", { class: "sh-yr-y" }, o.year), el("td", { class: "num" }, o.shots.toLocaleString()),
-        el("td", {}, o.rounds?.length ? el("div", { class: "sh-yr-rds" }, o.rounds.map((m) => el("span", { class: `sh-yr-rd${cur.has(m.pin) ? " here" : ""}`, title: `${m.shots} shots` }, [el("b", {}, `${o.events.size > 1 && m.event ? `${m.event} ` : ""}R${m.round}`), ` ${pinLabel(meta, n, m.pin)}`]))) : pins.map(([p]) => pinLabel(meta, n, p)).join(", ")), /* (update 1296: the pin of each round) */
-        el("td", { class: "muted" }, [...o.events].join(", ")),
-        el("td", {}, cb(hole, `Hole ${n}`)), el("td", {}, cb(all, "Whole course"))]); });
+      const rds = o.rounds?.length ? el("span", { class: "sh-yr-rds" }, o.rounds.flatMap((m, i) => [i ? el("span", { class: "sh-yr-sep" }, "\u00b7") : null, el("span", { class: `sh-yr-rd${cur.has(m.pin) ? " here" : ""}`, title: `${m.event ? `${m.event} \u00b7 ` : ""}${m.shots} shots` }, [el("b", {}, `${o.events.size > 1 && m.event ? `${m.event} ` : ""}R${m.round}`), ` ${pinLabel(meta, n, m.pin)}`])]))
+        : pins.map(([p]) => pinLabel(meta, n, p)).join(", ");
+      return el("tr", { class: here ? "sh-yr-here" : "" }, [el("td", { class: "sh-yr-y" }, o.year), el("td", { class: "num" }, o.shots.toLocaleString()), el("td", { class: "sh-yr-pc" }, rds),
+        isAdmin ? el("td", { class: "sh-yr-lo" }, [cb(hole, `Hole ${n}`), cb(all, "Whole course")]) : null]); });
     const msg = el("p", { class: "muted small", role: "status" });
     const save = el("button", { type: "button", class: "btn small" }, "Save and rebuild maps"), cancel = el("button", { type: "button", class: "btn ghost small" }, "Close");
     cancel.addEventListener("click", () => { yrBox.hidden = true; });
@@ -324,9 +326,9 @@ export async function drawHeat(ctx, course) {
         await R.buildCourse(meta, (t) => { msg.textContent = t; }); msg.textContent = "Done. Reloading the maps\u2026"; setTimeout(() => location.reload(), 400); }
       catch (err) { console.error(err); msg.textContent = `Couldn\u2019t save that: ${err.message || err}`; save.disabled = false; cancel.disabled = false; } });
     mount(yrBox, [el("p", { class: "sh-yrs-h" }, [el("strong", {}, `Hole ${n}: shots by year`), el("span", { class: "muted small" }, " \u00b7 highlighted: years with the pin shown")]),
-      el("div", { class: "table-scroll" }, el("table", { class: "plain sh-yrs-t" }, [el("thead", {}, el("tr", {}, ["Year", "Shots", "Pin each round", "Events", "Leave out", ""].map((h, i) => el("th", { class: i === 1 ? "num" : null }, h)))), el("tbody", {}, rows)])),
-      el("p", { class: "muted small" }, "Left-out years are taken out of this course\u2019s maps, scoring and insights when they\u2019re rebuilt. The shots stay saved, so a year can be brought back."),
-      el("div", { class: "cp-btns" }, [save, cancel]), msg]);
+      el("div", { class: "table-scroll" }, el("table", { class: "plain sh-yrs-t" }, [el("thead", {}, el("tr", {}, ["Year", "Shots", "Pin each round", ...(isAdmin ? ["Leave out"] : [])].map((h, i) => el("th", { class: i === 1 ? "num" : i === 2 ? "sh-yr-pc" : null }, h)))), el("tbody", {}, rows)])),
+      isAdmin ? el("p", { class: "muted small" }, "Left-out years are taken out of this course\u2019s maps, scoring and insights when they\u2019re rebuilt, and hidden here for everyone else. The shots stay saved, so a year can be brought back.") : null,
+      el("div", { class: "cp-btns" }, isAdmin ? [save, cancel] : [cancel]), isAdmin ? msg : null]);
   }
   let paintKey = null, headYds = null;
   function drawHead() { const n = st.hole, pid = st.pin[n], pl = pid != null && data.holes?.[n]?.pins?.[pid] ? pinLabel(meta, n, pid) : null, gone = pid != null && (meta.pinsOff || []).includes(`${n}|${pid}`);
