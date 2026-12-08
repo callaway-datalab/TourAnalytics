@@ -5869,3 +5869,6 @@ html[data-theme] .pm-el-tog { display: inline-flex; align-items: center; gap: 8p
 html[data-theme] .pm-el-tog:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 2px; border-radius: 4px; }
 html[data-theme] .pm-el-car { display: inline-block; font-size: 11px; color: var(--pm-mute); transition: transform 0.15s; }
 html[data-theme] .pm-el-tog[aria-expanded="true"] .pm-el-car { transform: rotate(90deg); }
+/* (update 1275) Comparisons: the toggles in capitals */
+html[data-theme] .td.cx .cx-seg-b { text-transform: uppercase; letter-spacing: 0.05em; font-size: 12.5px; }
+@media (max-width: 380px) { html[data-theme] .td.cx .cx-seg-b { font-size: 11.5px; letter-spacing: 0.03em; } }

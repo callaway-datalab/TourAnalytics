@@ -36,6 +36,8 @@ const sgN = (v, dp) => { if (v == null || !Number.isFinite(v)) return "—"; con
 const sg2 = (v) => sgN(v, 2);
 const sg3 = (v) => sgN(v, 3);
 const n0 = (v) => Math.round(v || 0).toLocaleString();
+/* (update 1275) players by their full name everywhere here */
+const fullName = (s) => plainName(String(s || "")).trim() || String(s || "");
 const lastName = (s) => { const w = plainName(String(s || "")).trim().split(/\s+/).filter((x) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(x)); return w.length ? w[w.length - 1] : String(s || ""); };
 const lieOk = (l) => l && !/^(none|null|na|n\/a)$/i.test(l);
 const distOk = (d) => d && !/^(none|null|na|n\/a)$/i.test(d);
@@ -108,8 +110,8 @@ export async function render(main) {
   /* (update 1144) a side can be a group of players: who = { key, label, members: [{ key, label }] }, their rounds pooled (each tagged pk) */
   const membersOf = (w) => (!w || w.kind ? [] : w.members || [w]); /* (update 1180: top, everyone else and products have no members) */
   const groupWho = (ms) => (ms.length === 1 ? { key: ms[0].key, label: ms[0].label }
-    : { key: `grp:${ms.map((m) => m.key).sort().join("+")}`, label: ms.length <= 3 ? ms.map((m) => lastName(m.label)).join(" + ") : `${ms.slice(0, 2).map((m) => lastName(m.label)).join(", ")} + ${ms.length - 2} more`, members: ms });
-  const whoName = (w) => (!w ? "?" : w.kind || w.members ? w.label : lastName(w.label));
+    : { key: `grp:${ms.map((m) => m.key).sort().join("+")}`, label: ms.length <= 3 ? ms.map((m) => fullName(m.label)).join(" + ") : `${ms.slice(0, 2).map((m) => fullName(m.label)).join(", ")} + ${ms.length - 2} more`, members: ms });
+  const whoName = (w) => (!w ? "?" : w.kind || w.members ? w.label : fullName(w.label));
   const pooled = new Map();
   /* (update 1180) every player's rounds (the newest stats file's shot detail), for Top N, Everyone else and products */
   let FIELD = null, fieldWhy = "", fieldP = null;
@@ -305,8 +307,8 @@ export async function render(main) {
       const list = el("div", { class: "cx-list" }), foot = el("div", { class: "cx-pfoot" });
       const picked = new Map(!s.who?.kind && membersOf(s.who).length > 1 ? membersOf(s.who).map((m) => [m.key, m]) : []);
       const drawFoot = () => mount(foot, picked.size
-        ? [el("div", { class: "cx-picked" }, [el("span", { class: "cx-muted" }, "Group:"), ...[...picked.values()].map((m) => pickChip(lastName(m.label), () => { picked.delete(m.key); fill(); drawFoot(); }))]) /* (update 1246: × on each, to take one out) */,
-          el("button", { type: "button", class: "cx-go", onclick: () => setWho(groupWho([...picked.values()])) }, picked.size === 1 ? `Use ${lastName([...picked.values()][0].label)}` : `Group these ${picked.size} players`)]
+        ? [el("div", { class: "cx-picked" }, [el("span", { class: "cx-muted" }, "Group:"), ...[...picked.values()].map((m) => pickChip(fullName(m.label), () => { picked.delete(m.key); fill(); drawFoot(); }))]) /* (update 1246: × on each, to take one out) */,
+          el("button", { type: "button", class: "cx-go", onclick: () => setWho(groupWho([...picked.values()])) }, picked.size === 1 ? `Use ${fullName([...picked.values()][0].label)}` : `Group these ${picked.size} players`)]
         : el("p", { class: "cx-muted" }, "Tap a name to pick one player, or tap + beside several to group them (their rounds pooled together)."));
       const fill = () => {
         const t = inp.value.trim().toLowerCase();
@@ -457,7 +459,7 @@ export async function render(main) {
         const m = count(rs, (rd) => rd.pk), all = [...m].map(([k, n]) => ({ k, n, l: FIELD?.names.get(k) || k })).sort((x, y) => y.n - x.n);
         const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a player", "aria-label": "Find a player" });
         const list = el("div", { class: "cx-list" });
-        const fill = () => { const t = inp.value.trim().toLowerCase(); mount(list, all.filter((e) => !t || e.l.toLowerCase().includes(t)).slice(0, 150).map((e) => opt(e.l, e.n, { t: "pl", v: e.k, label: lastName(e.l) }))); };
+        const fill = () => { const t = inp.value.trim().toLowerCase(); mount(list, all.filter((e) => !t || e.l.toLowerCase().includes(t)).slice(0, 150).map((e) => opt(e.l, e.n, { t: "pl", v: e.k, label: fullName(e.l) }))); };
         inp.addEventListener("input", fill); fill();
         extra = [inp, el("p", { class: "cx-muted" }, "Only these players’ shots. Pick more than one for any of them."), list];
       } else if (kind === "rest") items = [opt(`Leave out every round that\u2019s in ${tag === "A" ? "B" : "A"}`, null, { t: "rest", v: 1, label: `Excluding ${tag === "A" ? "B" : "A"}` }), el("p", { class: "cx-muted" }, `For example: A is the last 5 events, B is 2026 excluding A, so B is the rest of 2026.`)];
@@ -485,7 +487,7 @@ export async function render(main) {
       el("div", { class: "cx-slot-top" }, [el("span", { class: "cx-tag" }, tag), el("span", { class: "cx-cnt" }, busy ? "loading…" : s.who?.kind && fieldWhy ? "" : s.who ? `${s.who.kind === "top" ? `${topPick(s).list.length} players · ` : ""}${n0(rs.length)} rounds · ${n0(shotCount(rs))} shots` : ""),
         extra ? el("button", { type: "button", class: "cx-rm", "aria-label": `Take box ${tag} out`, onclick: () => { S.more = S.more.filter((x) => x !== s); draw(); } }, "×") : null]),
       s.who?.kind && fieldWhy ? el("p", { class: "cx-note" }, fieldWhy) : null,
-      s.who?.kind === "top" && topPick(s).list.length ? el("p", { class: "cx-note" }, topPick(s).list.map((p) => lastName(p.name)).join(", ")) : null,
+      s.who?.kind === "top" && topPick(s).list.length ? el("p", { class: "cx-note" }, topPick(s).list.map((p) => fullName(p.name)).join(", ")) : null,
       whoBtn,
       el("div", { class: "cx-chips" }, [...chips, s.who ? el("button", { type: "button", class: "cx-add", onclick: () => addFilter(s, tag) }, "+ filter") : null]),
     ]);
@@ -712,7 +714,7 @@ export async function render(main) {
   const specsLabel = (sp) => (sp.length <= 2 ? sp.map(specLabel).join(" + ") : `${specLabel(sp[0])} + ${sp.length - 1} more`);
   function chipBar(s, tag, col = null) {
     const w = s.who, items = [];
-    if (w?.members?.length > 1) for (const m of w.members) items.push({ label: lastName(m.label), off: () => { s.who = groupWho(w.members.filter((x) => x !== m)); } });
+    if (w?.members?.length > 1) for (const m of w.members) items.push({ label: fullName(m.label), off: () => { s.who = groupWho(w.members.filter((x) => x !== m)); } });
     else if (w?.kind === "prod" && w.specs?.length > 1) for (const sp of w.specs) items.push({ label: specLabel(sp), off: () => { const rest = w.specs.filter((x) => x !== sp); s.who = { kind: "prod", specs: rest, key: `prod:${rest.map(specKey).sort().join(",")}`, label: specsLabel(rest) }; } });
     const whoTxt = w?.members?.length > 1 ? "Players" : w?.kind === "prod" && w.specs?.length > 1 ? "Products" : whoName(w);
     const chip = (label, off, cal) => el("span", { class: `cx-chip${cal ? " bycal" : ""}` }, [cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, label,
@@ -1022,7 +1024,7 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
       /* (update 1255) every stat by distance and lie, both sides in each cell */
       shotMap({ sides: [{ name: nameA, tag: "A", col: "#f0a64a", rounds: [...A.rs.map((rd) => ({ shots: rd.shots })), ...obsA.map((rd) => ({ obs: rd.obs }))] }, { name: nameB, tag: "B", col: "#5fb2f2", rounds: [...B.rs.map((rd) => ({ shots: rd.shots })), ...obsB.map((rd) => ({ obs: rd.obs }))] }],
         popup: (t, b, k) => pop(t, b, k), kick: "Shot map", title: "Every stat by distance and lie", cls: "cx-panel" }),
-      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each part: A’s / B’s shot count. Distances need ${MIN_W}+ shots on both sides. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}${[S.A, S.B].map((x) => x.who?.kind === "top" ? ` ${x.who.label}: ${topPick(x).list.map((p) => lastName(p.name)).join(", ")} (each player\u2019s own average, then the average of those; their stats pooled).` : x.who?.kind === "rest" ? " Everyone else: every round of every other player in the stats file." : x.who?.kind === "prod" ? ` ${x.who.label}: every player\u2019s shots with ${x.who.others ? "those" : "that gear"}, pooled; a round counts when it has one of those shots.` : "").join("")}`),
+      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each part: A’s / B’s shot count. Distances need ${MIN_W}+ shots on both sides. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}${[S.A, S.B].map((x) => x.who?.kind === "top" ? ` ${x.who.label}: ${topPick(x).list.map((p) => fullName(p.name)).join(", ")} (each player\u2019s own average, then the average of those; their stats pooled).` : x.who?.kind === "rest" ? " Everyone else: every round of every other player in the stats file." : x.who?.kind === "prod" ? ` ${x.who.label}: every player\u2019s shots with ${x.who.others ? "those" : "that gear"}, pooled; a round counts when it has one of those shots.` : "").join("")}`),
     ]);
   }
 
@@ -1179,7 +1181,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       const pos = ps.filter((p) => p.v > 0).length;
       return { e, n: by.size, ps, pos }; });
     if (!rows.some((r) => r.n)) return null;
-    const nm = (k) => lastName(FIELD?.names.get(k) || k);
+    const nm = (k) => fullName(FIELD?.names.get(k) || k);
     return el("section", { class: "cx-panel cx-users" }, [
       el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Who uses them"), el("h2", { class: "cx-h" }, "Players, and who it works for")]), el("p", { class: "cx-muted" }, `Players with ${MINP}+ shots`)]),
       el("div", { class: "cx-ulist" }, rows.map((r) => el("div", { class: "cx-urow", style: `--c:${r.e.col}` }, [
