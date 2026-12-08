@@ -5812,3 +5812,6 @@ html[data-theme] .sp-prow { display: grid; grid-template-columns: 28px 1fr auto;
    Product full width below it */
 @media (min-width: 1100px) { html[data-theme] .sg-panel:has(> .pm-block) > .pm-smap, html[data-theme] .sg-panel:has(> .pm-block) > .pm-prod { grid-column: 1 / -1; } }
 html[data-theme] .smx .smx-grid.flip .smx-rh { text-align: left; }
+/* (update 1266) Attempts/Rnd on Player Stats: shaded fewest (light) to most (deep blue) */
+html[data-theme] .smx .smx-key.one.qty i { background: linear-gradient(90deg, rgba(95, 178, 242, 0.1), rgba(95, 178, 242, 0.6)); }
+html[data-theme] .smx .smx-c.qty small { color: inherit; opacity: 0.75; }

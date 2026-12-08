@@ -117,8 +117,13 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       if (!two) {
         const c = cs[0];
         if (!c) { body = [el("b", {}, "·")]; cls += " none"; }
-        else { const t = ok[0] ? good(c.v) : null; if (t != null) style = `--h:${hue(t)}`; else if (!ok[0]) cls += " few"; /* (update 1263) a stat with no better or worse (Attempts/Rnd) is plain, not faded */
-          const rk = rankOf(c, d, l);
+        else {
+          /* (update 1266) with a field to rank against, the colour is the rank there (top of the field green, bottom red), so 15 ft
+             from 75 yds and 40 ft from 200 yds sit on the same scale. Attempts/Rnd: fewest to most among the players, in blue */
+          const rk = rankOf(c, d, l), tr = rk && rk.of > 1 ? 1 - (rk.r - 1) / (rk.of - 1) : null;
+          const t = field ? (stat === ATT ? null : tr) : ok[0] ? good(c.v) : null;
+          if (field && stat === ATT && tr != null) { style = `background:rgba(95,178,242,${(0.07 + 0.5 * tr).toFixed(2)});color:${tr > 0.55 ? "#eaf4fd" : "#b9dcf8"}`; cls += " qty"; }
+          else if (t != null) style = `--h:${hue(t)}`; else if (!ok[0]) cls += " few"; /* (update 1263) a stat with no better or worse is plain, not faded */
           body = [el("b", {}, fmtOf(stat, c.v)), rk ? el("small", { class: "smx-rk", title: `${ordinal(rk.r)} of ${rk.of}` }, ordinal(rk.r)) : el("small", {}, field ? "" : `${Math.round(c.w)}`)]; }
       } else if (many) {
         /* the best side here (each needs MIN+ shots): its letter and number, the cell tinted its colour */
@@ -173,11 +178,12 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; })),
       el("div", { class: "smx-chips", role: "group", "aria-label": "Stat" }, stats.map((k) => { const b = el("button", { type: "button", class: `smx-chip${k === stat ? " on" : ""}`, "aria-pressed": String(k === stat) }, short(k)); b.addEventListener("click", () => { state.stat = k; draw(); }); return b; })),
       two ? el("div", { class: "smx-key" }, sides.map((s, i) => el("span", { class: many ? "" : i ? "b" : "a", style: many ? `color:${s.col}` : null }, [el("span", { class: "smx-tag", style: `--c:${s.col}` }, s.tag), ` ${s.name}`])))
-        : def.higher == null ? null : el("div", { class: "smx-key one" }, [el("span", {}, "Worse"), el("i"), el("span", {}, "Better")]),
+        : field && stat === ATT ? el("div", { class: "smx-key one qty" }, [el("span", {}, "Fewer"), el("i"), el("span", {}, "More")])
+        : def.higher == null ? null : el("div", { class: "smx-key one" }, [el("span", {}, field ? "Bottom of field" : "Worse"), el("i"), el("span", {}, field ? "Top" : "Better")]),
       ls.length || ds.length ? el("div", { class: "smx-scroll" }, grid) : el("p", { class: "smx-note" }, "This stat isn't split by distance or lie in this data."),
       el("p", { class: "smx-note" }, many ? `${def.label === "SG a shot" ? "Strokes gained a shot" : def.label}: each cell shows who's best from there (their letter and number, tinted their colour), among the sides with ${MIN}+ shots. Tap any cell for everyone's numbers.` : two
         ? `${def.label === "SG a shot" ? "Strokes gained a shot" : def.label}: the better side bold, the cell tinted its colour (both need ${MIN}+ shots). Tap any cell for every stat from there.`
-        : `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : stat === SGR ? "Strokes gained a round from there (0 = tour average)" : def.label}${def.higher == null ? "" : `, ${stat === SG || stat === SGR ? "green gaining, red losing" : "green your best in this grid, red your worst"}`}; ${field ? `the small number is the rank among players with ${MIN}+ shots there${stat === ATT ? " (most attempts first)" : ""}` : "the small number is the shots"}. Faded: fewer than ${MIN} shots. Tap any cell for every stat from there.`),
+        : `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : stat === SGR ? "Strokes gained a round from there (0 = tour average)" : def.label}${field ? (stat === ATT ? ", shaded from the fewest attempts among the players (faint blue) to the most (strong blue)" : ", coloured by rank among the players from that same distance and lie: green near the top of the field, red near the bottom") : def.higher == null ? "" : `, ${stat === SG || stat === SGR ? "green gaining, red losing" : "green your best in this grid, red your worst"}`}; ${field ? `the small number is the rank among players with ${MIN}+ shots there${stat === ATT ? " (most attempts first)" : ""}` : "the small number is the shots"}. Faded: fewer than ${MIN} shots. Tap any cell for every stat from there.`),
     ]);
   };
   draw();
