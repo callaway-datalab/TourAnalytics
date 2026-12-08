@@ -5925,3 +5925,6 @@ html[data-theme] .sp-whobox .sp-whol strong { color: #5fb2f2; }
 .td-crop.on.td-pop-hole-c { width: min(100%, calc(60vh * var(--ar))); margin: 8px auto; border-radius: 8px; }
 .td-crop.on > .td-trailbox, .td-crop.on > img { position: absolute; display: block; max-width: none; margin: 0; }
 .td-crop.on .td-hole, .td-crop.on .td-pop-hole { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; }
+/* (update 1288) the circle's pop-up: yards from the tee above the yards to the pin */
+.sh-topin { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.sh-topin .sh-fromtee { font-weight: 600; font-size: 11px; opacity: 0.75; }

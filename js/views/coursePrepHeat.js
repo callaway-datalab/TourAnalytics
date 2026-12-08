@@ -498,7 +498,10 @@ export async function drawHeat(ctx, course) {
     let lie = null;
     if (ov?.map) { const i = Math.round(spot.x * ov.s), j = Math.round(spot.y * ov.s); if (i >= 0 && j >= 0 && i < ov.gw && j < ov.gh) { const c = ov.map.cls[j * ov.gw + i]; lie = c >= 0 ? ov.map.lies[c] : null; } }
     const yd = Math.hypot(spot.x - P.x, spot.y - P.y) / ppy;
-    return el("span", { class: "sh-topin" }, lie === "green" ? `${Math.round(yd * 3)} ft to pin` : `${Math.round(yd)} yds to pin`);
+    // (update 1288) and from the tee above it (the tee box played most)
+    const T = tees[0], fromTee = T ? Math.hypot(spot.x - T[0], spot.y - T[1]) / ppy : null;
+    return el("span", { class: "sh-topin" }, [fromTee != null ? el("span", { class: "sh-fromtee" }, `${Math.round(fromTee)} yds from tee`) : null,
+      el("span", {}, lie === "green" ? `${Math.round(yd * 3)} ft to pin` : `${Math.round(yd)} yds to pin`)]);
   };
   // (update 1016) the green to work with from here: pin to the green's edge short, long, left and right, along the line from
   // this spot to the pin (left and right as you face the pin). Off the green only; from the map's lies, so roughly.

@@ -76,7 +76,7 @@ export async function heatData(meta) {
 export function holeTees(data, n) { const H = data?.holes?.[n]; if (!H) return [];
   const T = []; for (const P of Object.values(H.pins || {})) for (const r of P?.rows || []) if (lieOf(r.lie) === "tee" && Number.isFinite(r.x) && Number.isFinite(r.y)) {
     const w = r.n || 1, o = T.find((t) => Math.hypot(t.x / t.w - r.x, t.y / t.w - r.y) < 20); if (o) { o.x += r.x * w; o.y += r.y * w; o.w += w; } else T.push({ x: r.x * w, y: r.y * w, w }); }
-  if (T.length) return T.map((t) => [t.x / t.w, t.y / t.w]);
+  if (T.length) return T.sort((a, b) => b.w - a.w).map((t) => [t.x / t.w, t.y / t.w]); // (the most played first)
   const out = []; for (const P of Object.values(H.pins || {})) { if (P?.x == null || !H.yards) continue;
     const R = (P.rows || []).filter((r) => Number.isFinite(r.x) && r.dist > 30 && lieOf(r.lie) !== "green");
     const sc = R.map((r) => Math.hypot(r.x - P.x, r.y - P.y) / r.dist).sort((a, b) => a - b), s0 = sc[Math.floor(sc.length / 2)];
