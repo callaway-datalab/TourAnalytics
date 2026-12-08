@@ -6,6 +6,7 @@ import { statDef, fmtStat } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
 import { formN, pctColor, pctOfRank } from "./defs.js";
 import { formUnits } from "./sgHero.js";
+import { shotMap } from "./shotMap.js"; // (update 1255)
 
 const NAME = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };
 const LOW = { OTT: "off the tee", APP: "approach", ARG: "around the green", PUTT: "putting" };
@@ -813,6 +814,12 @@ export function eliteBlock(S, mine, slicedField) {
     howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: the ${elite.length} rounds at that level or better. Rest: the other ${rest.length}. Each column is strokes gained per round in those rounds.`])]);
 }
 
+// ---- (update 1255) Shot map: distance against lie, one stat at a time; a cell opens every stat from there ----
+export function shotMapBlock(S, mine) {
+  if (!S.me || !mine?.length) return null;
+  const pop = (t, b, k) => import("./views/insightPages.js").then((m) => m.popup(t, b, k));
+  return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block" });
+}
 // ---- SG trends by product: a bar a round / event / month / year; bars since the last change of product in gold ----
 export function productBlock(S, mine) {
   if (!S.me || !mine?.length) return null;

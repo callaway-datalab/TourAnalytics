@@ -7,6 +7,7 @@
  * Then A against B part by part: SG, by distance, by lie and the part's stats, with a score per part.
  * Links still work: ?player=, ?tour=, ?pick=win:N / years:a,b / cond:dim:value, ?ask=… (&plan=1 from Callie), ?prods=1.
  */
+import { shotMap } from "../shotMap.js"; // (update 1255)
 import { el, mount } from "../ui.js";
 import * as TP from "../tourPick.js";
 import { getState } from "../auth.js";
@@ -1018,6 +1019,9 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
       el("div", { class: "cx-duo" }, [gapPanel(A, B, statBy), radarPanel([{ X: A, obs: obsA, col: "var(--cx-a)", tag: "A" }, { X: B, obs: obsB, col: "var(--cx-bb)", tag: "B" }])]),
       scorePanel(statBy),
       heatPanel(A, B),
+      /* (update 1255) every stat by distance and lie, both sides in each cell */
+      shotMap({ sides: [{ name: nameA, tag: "A", col: "#f0a64a", rounds: [...A.rs.map((rd) => ({ shots: rd.shots })), ...obsA.map((rd) => ({ obs: rd.obs }))] }, { name: nameB, tag: "B", col: "#5fb2f2", rounds: [...B.rs.map((rd) => ({ shots: rd.shots })), ...obsB.map((rd) => ({ obs: rd.obs }))] }],
+        popup: (t, b, k) => pop(t, b, k), kick: "Shot map", title: "Every stat by distance and lie", cls: "cx-panel" }),
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each part: A’s / B’s shot count. Distances need ${MIN_W}+ shots on both sides. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}${[S.A, S.B].map((x) => x.who?.kind === "top" ? ` ${x.who.label}: ${topPick(x).list.map((p) => lastName(p.name)).join(", ")} (each player\u2019s own average, then the average of those; their stats pooled).` : x.who?.kind === "rest" ? " Everyone else: every round of every other player in the stats file." : x.who?.kind === "prod" ? ` ${x.who.label}: every player\u2019s shots with ${x.who.others ? "those" : "that gear"}, pooled; a round counts when it has one of those shots.` : "").join("")}`),
     ]);
   }
