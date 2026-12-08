@@ -833,6 +833,11 @@ export function productBlock(S, mine) {
     if (!noProd) for (const s of rd.shots) { const p = prodOf(s, kind); if (p) g.prods.set(p, (g.prods.get(p) || 0) + (s.w || 1)); } });
   const list = [...G.values()].map((g) => ({ ...g, v: noProd ? S.metric(g.rs) : g.rs.reduce((t, rd) => t + rd.shots.reduce((u, s) => u + (s.sg || 0), 0), 0) / g.rs.length, top: [...g.prods].sort((a, b) => b[1] - a[1])[0]?.[0] || null })).filter((g) => g.v != null && Number.isFinite(g.v));
   if (list.length < 2) return null;
+  /* (update 1252) start the comparison later: tap a bar, "Start from here"; the bars before it fade and the table counts only
+     the rounds from there (for this product type; "Show all" puts them back) */
+  const trim = st.prodFrom && st.prodFrom.kind === kind ? st.prodFrom : null;
+  const cutAt = trim ? Math.max(0, list.findIndex((g) => g.d >= trim.d)) : 0;
+  const setFrom = (g) => { st.prodFrom = g ? { kind, d: g.d } : null; S.draw(); };
   const nameOf = (p) => { if (!p) return "No product recorded"; if (p.startsWith("Ball|")) return p.slice(5); const gi = gearInfo(p); return `${gi.brand} ${gi.model}`.trim() || p; };
   /* (update 1181) each model its own colour (the most used first), the key with an Edit button, the table under the chart */
   const used = new Map(); for (const g of list) for (const [p, n] of g.prods) used.set(p, (used.get(p) || 0) + n);
@@ -845,18 +850,22 @@ export function productBlock(S, mine) {
   const lab = (g) => (by === "round" ? `${shortD(g.d)}${g.rs[0]?.roundNo ? ` R${g.rs[0].roundNo}` : ""}` : by === "event" ? (g.ev || shortD(g.d)) : by === "month" ? mon(g.d) : g.d.slice(0, 4));
   const info = el("p", { class: "pm-drop-info pm-pt-info", "aria-live": "polite" }); /* (update 1185: no "Tap a bar" line) */
   let sel = -1;
-  const say = (i) => { const g = list[i]; if (!g) { mount(info, null); return; } mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`]); };
+  const fromBtn = (g) => { const b = el("button", { type: "button", class: "pm-pt-from" }, "\u2702 Start from here"); b.addEventListener("click", (e) => { e.stopPropagation(); setFrom(g); }); return b; };
+  const say = (i) => { const g = list[i]; if (!g) { mount(info, noProd || cutAt > 0 ? null : el("span", { class: "pm-pt-hint" }, "Tap a bar to start the comparison from there")); return; }
+    mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`, noProd || i === cutAt ? null : fromBtn(g)]); };
+  say(-1);
   const chart = sized("pm-pt", (W) => {
     const H = 150, T = 8, B = H - 22, mx = Math.max(0.5, ...list.map((g) => g.v)), mn = Math.min(0, ...list.map((g) => g.v)), y = (v) => T + ((mx - v) / (mx - mn || 1)) * (B - T);
     const bw = W / list.length, s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
     s.append(sv("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "pm-pt-0" }));
     const bars = [];
-    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("path", { d: zbarD((i * bw + Math.min(2, bw * 0.15)).toFixed(1), Math.min(y(g.v), y(0)).toFixed(1), Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), Math.min(3, bw / 4), g.v >= 0), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
+    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("path", { d: zbarD((i * bw + Math.min(2, bw * 0.15)).toFixed(1), Math.min(y(g.v), y(0)).toFixed(1), Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), Math.min(3, bw / 4), g.v >= 0), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}${i < cutAt ? " cut" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
       bars.push(r); s.append(r);
       if (editOn) { const h = sv("rect", { x: (i * bw).toFixed(1), y: 0, width: bw.toFixed(1), height: H, fill: "transparent", class: "pm-hit" });
         h.addEventListener("click", () => { if (g.ev) { EDIT.ev = edKey(g); S.draw(); } }); s.append(h); } });
     /* (update 1185) as Drop the worst rounds: tap anywhere on the chart, or hold and drag left and right, and the bar under the
        finger is picked as it moves; a double tap clears it */
+    if (cutAt > 0) { const x = cutAt * bw; s.append(sv("rect", { x: 0, y: 0, width: x.toFixed(1), height: H - 4, class: "pm-pt-cutbg" }), sv("line", { x1: x.toFixed(1), x2: x.toFixed(1), y1: 0, y2: H - 4, class: "pm-pt-cutl" })); }
     if (!editOn) { s.classList.add("pm-pt-svg"); let down = false, lastT = 0, lastI = -9;
       const at = (e) => { const b = s.getBoundingClientRect(); if (!b.width) return -1; return Math.max(0, Math.min(list.length - 1, Math.floor(((e.clientX - b.left) / b.width) * list.length))); };
       const pick = (i) => { if (i < 0 || i === sel) return; sel = i; bars.forEach((b, j) => b.classList.toggle("on", j === i)); say(i); };
@@ -877,8 +886,11 @@ export function productBlock(S, mine) {
       const yr = EDIT.ev.split("|").at(-1), edits = (S.productEditsOf?.(S.me.key) || []).filter((e) => e.pk === kind);
       editBox = productEditPanel(S, { kind, g: { event: pick[0].ev, year: yr, prods, label: `${pick[0].ev} ${yr}` }, order, nameOf, colorOf, edits }); }
     else editBox = el("p", { class: "pe-hint" }, "Editing: tap a bar to change that tournament\u2019s product."); }
-  const table = noProd ? null : prodTable(mine, kind, order, colorOf, nameOf);
-  return el("section", { class: "pm-block pm-prod" }, [head(`SG TRENDS · BY PRODUCT${kind ? ` · ${kind.toUpperCase()}` : ""}`, null), kindChips, chart, note, editOn ? null : info, editBox, table]);
+  const kept = cutAt > 0 ? mine.filter((rd) => String(rd.date || "").slice(0, 10) >= list[cutAt].d) : mine;
+  const table = noProd ? null : prodTable(kept, kind, order, colorOf, nameOf);
+  const trimBar = cutAt > 0 ? el("div", { class: "pm-pt-trim" }, [el("span", {}, ["Comparing from ", el("b", {}, lab(list[cutAt])), ` · ${cutAt} earlier ${by === "round" ? (cutAt === 1 ? "round" : "rounds") : (cutAt === 1 ? "event" : "events")} left out`]),
+    (() => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Show all"); b.addEventListener("click", () => setFrom(null)); return b; })()]) : null;
+  return el("section", { class: "pm-block pm-prod" }, [head(`SG TRENDS · BY PRODUCT${kind ? ` · ${kind.toUpperCase()}` : ""}`, null), kindChips, chart, note, editOn ? null : info, trimBar, editBox, table]);
 }
 const mon = (d) => { const t = Date.parse(String(d).length === 7 ? `${d}-15` : d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : String(d); };
 

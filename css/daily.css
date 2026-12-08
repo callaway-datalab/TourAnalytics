@@ -5589,3 +5589,12 @@ html[data-theme] .ci7-sdt td.c.bar { min-width: 64px; height: 30px; }
 html[data-theme] .ci7-sdt td.c.bar i { opacity: 0.9; }
 html[data-theme] .ci7-key { display: flex; align-items: center; gap: 8px; margin-top: 10px; font: 700 10px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--pm-mute); }
 html[data-theme] .ci7-key i { flex: 0 0 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, hsl(0 72% 48%), hsl(60 72% 48%), hsl(120 72% 48%)); }
+
+/* (update 1252) SG trends by product: start the comparison later */
+html[data-theme] .pm-pt-b.cut { opacity: 0.18 !important; }
+html[data-theme] .pm-pt-cutbg { fill: color-mix(in srgb, var(--pm-mute) 10%, transparent); pointer-events: none; }
+html[data-theme] .pm-pt-cutl { stroke: var(--bx-band); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
+html[data-theme] .pm-pt-hint { color: var(--pm-mute); }
+html[data-theme] .pm-pt-from { margin-left: 8px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--bx-band); background: none; color: var(--bx-band); font: 700 12px var(--font-body); cursor: pointer; white-space: nowrap; }
+html[data-theme] .pm-pt-trim { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--bx-band) 12%, transparent); font-size: 13px; color: var(--pm-soft); }
+html[data-theme] .pm-pt-trim b { color: var(--ink); }
