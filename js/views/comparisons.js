@@ -15,6 +15,7 @@ import { teamLabels, plainName } from "../names.js";
 import { CATEGORIES, fmtStat, statDef, gearInfo } from "../sg.js";
 import { sgRounds, stretchOf, statBlocks, products, confidence } from "../compareData.js";
 import { readAsk, matchEvents } from "../compareAsk.js";
+import { pctColor } from "../defs.js"; // (update 1248: rank colours)
 
 async function goOutlook(keys) {
   try { const OV = await import("./outlookView.js"); OV.wantOutlook(keys); } catch (e) { console.warn(e); }
@@ -80,11 +81,15 @@ export async function render(main) {
   if (!start) { const k = ls.get("ta:cmp2:player"); if (k && players.some(([x]) => x === k)) start = { key: k, label: labelOf(k) }; }
 
   /* ---------------- state ---------------- */
-  const slot = (who) => ({ who, chips: [] });
+  let sid = 0;
+  const slot = (who) => ({ id: ++sid, who, chips: [] }); /* (update 1248: an id, for the battle royale's extra boxes) */
   const S = {
     A: slot(start), B: slot(start), per: ls.get("ta:cmp2:per") === "shot" ? "shot" : "round",
     parts: Object.fromEntries(PARTS.map(([c]) => [c, { on: true, d: new Set(), l: new Set() }])), stats: true,
-    view: "input", calText: "", calBusy: "", calErr: "", calSaid: "", calNotes: [],
+    view: "input", calText: "",
+    /* (update 1248) what is compared (players, a player against themself, products), head to head or a battle royale of 3–8,
+       products from every player or one player's own bag, and the battle royale's boxes after A and B */
+    mode: "self", fmt: "h2h", prodBy: "field", more: [], royPart: null, calBusy: "", calErr: "", calSaid: "", calNotes: [],
   };
   const rawBy = new Map(); // player key → their rounds (null while loading)
   const waiting = new Map();
@@ -170,7 +175,12 @@ export async function render(main) {
     return c || [];
   };
   const busyOf = (s) => (s.who?.kind ? !FIELD && !fieldWhy : membersOf(s.who).some((m) => !rawBy.has(m.key)));
-  const loading = () => [S.A, S.B].some(busyOf);
+  const TAGS = "ABCDEFGH";
+  const slotsAll = () => (S.fmt === "royale" ? [S.A, S.B, ...S.more] : [S.A, S.B]);
+  const tagOf = (s) => TAGS[slotsAll().indexOf(s)] || "?";
+  const slotCol = (s) => `var(--cx-c${Math.max(0, slotsAll().indexOf(s))})`;
+  const oneWho = () => S.mode === "self" || (S.mode === "prod" && S.prodBy === "player"); /* one player for every box: the boxes differ by their filters */
+  const loading = () => slotsAll().some(busyOf);
   const overlap = () => { const a = new Set(membersOf(S.A.who).map((m) => m.key)); return membersOf(S.B.who).some((m) => a.has(m.key)); };
   const other = (s) => (s === S.A ? S.B : S.A);
   const sameWho = () => S.A.who && S.B.who && S.A.who.key === S.B.who.key && !S.A.who.kind;
@@ -195,7 +205,7 @@ export async function render(main) {
   const gearHit = (x, gs) => gs.has(x.gear) || (x.ball && gs.has(`Ball|${x.ball}`)) || (gs.brands ??= [...gs].filter((v) => v.startsWith("@b:")).map((v) => { const [tp, br] = v.slice(3).split("|"); return { t: "brand", type: tp || null, brand: br }; })).some((sp) => specHit(sp, x.gear) || (x.ball && specHit(sp, `Ball|${x.ball}`))); /* (update 1247: "@b:type|brand", a whole brand) */
   /** the SG rounds (oldest first) a slot's chips pick; skip: a chip left out (for counting the choices of one kind) */
   function roundsOf(s, skipKind = null, depth = 0) {
-    const mk = `r|${s === S.A ? "A" : "B"}|${skipKind}|${depth}|${keyOf(s.who)}|${JSON.stringify(s.chips)}|${keyOf(other(s).who)}|${JSON.stringify(other(s).chips)}`;
+    const mk = `r|${s.id}|${skipKind}|${depth}|${keyOf(s.who)}|${JSON.stringify(s.chips)}|${keyOf(other(s).who)}|${JSON.stringify(other(s).chips)}`;
     if (memo.has(mk)) return memo.get(mk);
     const out = roundsOf0(s, skipKind, depth); memo.set(mk, out); return out;
   }
@@ -277,13 +287,15 @@ export async function render(main) {
      (update 1180) or the top 1/5/10 (the average of their averages), everyone else, or products (every player's shots) */
   /* (update 1246) a picked player or product in the pop-up's footer, with × to take it out */
   const pickChip = (label, off) => el("span", { class: "cx-pchip" }, [label, el("button", { type: "button", class: "cx-px", "aria-label": `Take ${label} out`, onclick: off }, "×")]);
-  async function pickWho(s, tag) {
+  async function pickWho(s, tag, only = null) {
     const o = other(s), oTag = tag === "A" ? "B" : "A";
-    let mode = s.who?.kind || "people", close = () => {};
+    /* (update 1248) the tabs the comparison allows: players (or the top, everyone else), products, or one player */
+    const allow = only || (S.mode === "pvp" ? ["people", "top", "rest"] : S.mode === "prod" ? ["prod"] : ["people"]);
+    let mode = allow.includes(s.who?.kind || "people") ? s.who?.kind || "people" : allow[0], close = () => {};
     const tabs = el("div", { class: "cx-wt", role: "group", "aria-label": `What ${tag} is` }), body = el("div", { class: "cx-fbody" });
     const setWho = async (w) => {
-      close(); s.who = w; if (s === S.A && !w.kind && !w.members) ls.set("ta:cmp2:player", w.key);
-      s.chips = s.chips.filter((c) => kindOk(w, kindOf(c.t)) && !["event", "course", "gear", "xevent", "pl"].includes(c.t));
+      close(); if (s === S.A && !w.kind && !w.members) ls.set("ta:cmp2:player", w.key);
+      for (const x of oneWho() && !w.kind ? slotsAll() : [s]) { x.who = w; x.chips = x.chips.filter((c) => kindOk(w, kindOf(c.t)) && !["event", "course", "xevent", "pl"].includes(c.t) && (c.t !== "gear" || oneWho())); } /* (update 1248: one player: every box) */
       if (!overlap()) for (const x of [S.A, S.B]) x.chips = x.chips.filter((c) => c.t !== "rest"); /* (no players in common: nothing to exclude) */
       draw(); if (w.kind) await loadField(); else await Promise.all(membersOf(w).map((m) => loadKey(m.key))); withTour(s); draw();
     };
@@ -327,7 +339,9 @@ export async function render(main) {
       const picked = new Map(s.who?.kind === "prod" && !s.who.others ? s.who.specs.map((x) => [specKey(x), x]) : []);
       const foot = el("div", { class: "cx-pfoot" }), list = el("div", { class: "cx-list" });
       let at = null; /* null: the types; { type }: its brands; { type, brand }: its models */
-      let byBrand = false; /* (update 1247) the top level by brand: a whole brand, every club and ball of it */
+      { /* (update 1248) open at the type the other box (or this one) already has: Putters, then Odyssey against Ping */
+        const sp0 = (s.who?.kind === "prod" && s.who.specs?.[0]) || (o.who?.kind === "prod" && o.who.specs?.[0]);
+        const tp0 = sp0 ? (sp0.t === "model" ? gearInfo(sp0.v).kind : sp0.type) : null; if (tp0 && cat.has(tp0)) at = { type: tp0 }; }
       const use = () => { const sp = [...picked.values()]; if (!sp.length) return; const lab = sp.length <= 2 ? sp.map(specLabel).join(" + ") : `${specLabel(sp[0])} + ${sp.length - 1} more`;
         setWho({ kind: "prod", specs: sp, key: `prod:${sp.map(specKey).sort().join(",")}`, label: lab }); };
       const drawFoot = () => mount(foot, picked.size ? [el("div", { class: "cx-picked" }, [el("span", { class: "cx-muted" }, "Picked:"), ...[...picked.entries()].map(([k, sp]) => pickChip(specLabel(sp), () => { picked.delete(k); fill(); drawFoot(); }))]) /* (update 1246) */, el("button", { type: "button", class: "cx-go", onclick: use }, `Use ${picked.size === 1 ? "this" : `these ${picked.size}`}`)]
@@ -339,18 +353,12 @@ export async function render(main) {
         if (!at) {
           /* "All others of this type or brand (not in the other box)" */
           const ow = o.who;
-          if (ow?.kind === "prod" && !ow.others) {
+          if (S.fmt !== "royale" && ow?.kind === "prod" && !ow.others) { /* (update 1248: head to head only) */
             const bases = new Map(); for (const sp of ow.specs) { const tp = sp.t === "model" ? gearInfo(sp.v).kind : sp.type, br = sp.t === "model" ? gearInfo(sp.v).brand : sp.brand; if (!tp) continue;
               bases.set(`${tp}|`, { type: tp, brand: null }); if (br && sp.t !== "type") bases.set(`${tp}|${br}`, { type: tp, brand: br }); }
             for (const x of bases.values()) { const lab = `All other ${x.brand ? `${x.brand} ` : ""}${plural(x.type).toLowerCase()} (not in ${oTag})`;
               rows.push(el("button", { type: "button", class: `cx-opt cx-oth${s.who?.others && s.who.others.type === x.type && (s.who.others.brand || null) === x.brand ? " on" : ""}`, onclick: () => setWho({ kind: "prod", others: x, specs: [], key: `oth:${x.type}|${x.brand || ""}`, label: lab }) }, [el("span", {}, lab), el("span", { class: "cx-n" }, "›")])); }
           }
-          rows.push(el("div", { class: "cx-pby", role: "group", "aria-label": "List by" }, [["Type", false], ["Brand", true]].map(([l, v]) => el("button", { type: "button", class: `cx-pby-b${byBrand === v ? " on" : ""}`, "aria-pressed": String(byBrand === v), onclick: () => { byBrand = v; fill(); } }, `By ${l.toLowerCase()}`))));
-          if (byBrand) {
-            const brs = new Map(); for (const [, T] of cat) for (const [br, B] of T.brands) { if (br === "\u2014") continue; const e = brs.get(br) || brs.set(br, { n: 0, types: [] }).get(br); e.n += B.n; e.types.push(plural([...cat].find(([, x]) => x === T)[0]).toLowerCase()); }
-            for (const [br, e] of [...brs].sort((x, y) => y[1].n - x[1].n)) { const sp = { t: "brand", type: null, brand: br }, k = specKey(sp);
-              rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { if (picked.has(k)) picked.delete(k); else picked.set(k, sp); fill(); drawFoot(); } }, [el("span", {}, [`All ${br}`, el("span", { class: "cx-psub" }, e.types.join(", "))]), el("span", { class: "cx-n" }, nTxt(e.n))]), tick(sp)])); }
-          } else
           for (const [tp, T] of [...cat].sort((x, y) => y[1].n - x[1].n)) rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { at = { type: tp }; fill(); } }, [el("span", {}, plural(tp)), el("span", { class: "cx-n" }, `${nTxt(T.n)} ›`)]), tick({ t: "type", type: tp })]));
         } else if (!at.brand) {
           rows.push(el("button", { type: "button", class: "cx-back", onclick: () => { at = null; fill(); } }, "‹ All types"));
@@ -363,13 +371,13 @@ export async function render(main) {
       };
       fill(); drawFoot(); mount(body, [foot, list]);
     };
-    const MODES = [["people", "Players"], ["top", "Top 1/5/10"], ["rest", "Everyone else"], ["prod", "Products"]];
+    const MODES = [["people", "Players"], ["top", "Top 1/5/10"], ["rest", "Everyone else"], ["prod", "Products"]].filter(([v]) => allow.includes(v));
     const show = () => { mount(tabs, MODES.map(([v, l]) => el("button", { type: "button", class: `cx-wt-b${v === mode ? " on" : ""}`, "aria-pressed": String(v === mode), onclick: () => { if (v !== mode) { mode = v; show(); } } }, l)));
       if (mode === "people") people(); else if (mode === "top") top(); else if (mode === "rest") rest(); else prods(); };
     show();
-    close = await pop(`What is ${tag}?`, [tabs, body], "Players, the top players, everyone else or products");
+    close = await pop(only ? "Whose rounds?" : `What is ${tag}?`, MODES.length > 1 ? [tabs, body] : [body], allow.includes("prod") ? "Products: every player\u2019s shots with them" : MODES.length > 1 ? "Players, the top players or everyone else" : "A player");
   }
-  async function addFilter(s, tag) {
+  async function addFilter(s, tag, startKind = null) {
     let close = () => {};
     const body = el("div", { class: "cx-fbody" });
     const rsFor = (kind) => roundsOf(s, kind);
@@ -402,13 +410,13 @@ export async function render(main) {
       } else if (kind === "course") items = [...count(rs, (rd) => rd.course)].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v, n]) => opt(v, n, { t: "course", v, label: v }));
       else if (kind === "round") items = [...count(rs, (rd) => (rd.roundNo ? String(rd.roundNo) : null))].sort((a, b) => a[0] - b[0]).map(([v, n]) => opt(`Round ${v}`, n, { t: "round", v, label: `R${v}` }));
       else if (kind === "month") items = [...count(rs, monthOf)].sort((a, b) => a[0] - b[0]).map(([v, n]) => opt(MONTHS[v], n, { t: "month", v, label: MONTHS[v] }));
-      else if (kind === "gear") { /* (update 1247) a whole brand (every club and ball of it, or one type of it) as well as one model */
+      else if (kind === "gear") { /* (update 1247/1248) a whole brand within one type (all Odyssey putters) as well as one model */
         const brN = new Map(), tbN = new Map();
         for (const rd of rs) { const seenB = new Set(), seenT = new Set(); for (const x of rd.shots) for (const v of shotVals(x)) { if (!v) continue; const g = gearInfo(v); if (!g.brand || g.brand === "\u2014") continue; if (!seenB.has(g.brand)) { seenB.add(g.brand); brN.set(g.brand, (brN.get(g.brand) || 0) + 1); } const tk = `${g.kind}|${g.brand}`; if (!seenT.has(tk)) { seenT.add(tk); tbN.set(tk, (tbN.get(tk) || 0) + 1); } } }
-        const brandOpts = [...brN].sort((a, b) => b[1] - a[1]).map(([br, n]) => opt(`All ${br} (every club and ball)`, n, { t: "gear", v: `@b:|${br}`, label: `All ${br}` }));
-        items = [...(brandOpts.length ? [el("p", { class: "cx-psec" }, "Whole brands"), ...brandOpts] : []),
+        void brN;
+        items = [
           ...products(rs).flatMap((g) => { const kinds = new Set(g.items.map((o) => gearInfo(o.value).kind)); const brs = [...tbN].filter(([k]) => kinds.has(k.split("|")[0])).sort((a, b) => b[1] - a[1]);
-            return [el("p", { class: "cx-psec" }, g.group), ...(brs.length > 1 ? brs.map(([k, n]) => { const [tp, br] = k.split("|"); return opt(`All ${br} ${plural(tp).toLowerCase()}`, n, { t: "gear", v: `@b:${k}`, label: `${br} ${plural(tp).toLowerCase()}` }); }) : []),
+            return [el("p", { class: "cx-psec" }, g.group), ...(brs.length >= 1 ? brs.map(([k, n]) => { const [tp, br] = k.split("|"); return opt(`All ${br} ${plural(tp).toLowerCase()}`, n, { t: "gear", v: `@b:${k}`, label: `${br} ${plural(tp).toLowerCase()}` }); }) : []),
               ...g.items.slice(0, 12).map((o) => opt(o.long || o.label, o.n, { t: "gear", v: o.value, label: o.long || o.label }))]; })];
       }
       else if (kind === "dates") {
@@ -425,20 +433,27 @@ export async function render(main) {
       } else if (kind === "rest") items = [opt(`Leave out every round that\u2019s in ${tag === "A" ? "B" : "A"}`, null, { t: "rest", v: 1, label: `Excluding ${tag === "A" ? "B" : "A"}` }), el("p", { class: "cx-muted" }, `For example: A is the last 5 events, B is 2026 excluding A, so B is the rest of 2026.`)];
       mount(body, [el("button", { type: "button", class: "cx-back", onclick: () => showKinds() }, "‹ All filters"), ...(extra || (items.length ? items : [el("p", { class: "cx-muted" }, "Nothing to pick with the other filters on.")]))]);
     };
-    const showKinds = () => mount(body, KINDS.filter(([k]) => (k !== "rest" || overlap()) && kindOk(s.who, k)).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
-    showKinds();
-    close = await pop(`Add a filter to ${tag}`, body, whoName(s.who));
+    const showKinds = () => mount(body, KINDS.filter(([k]) => (k !== "rest" || (S.fmt !== "royale" && overlap())) && kindOk(s.who, k)).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
+    if (startKind) showKind(startKind); else showKinds();
+    close = await pop(startKind === "gear" ? `Which product for ${tag}?` : `Add a filter to ${tag}`, body, whoName(s.who));
   }
 
   /* ---------------- the input screen ---------------- */
   function slotBox(s, tag) {
     const rs = roundsOf(s);
     const busy = busyOf(s);
-    const whoBtn = el("button", { type: "button", class: "cx-who", onclick: () => pickWho(s, tag) }, [s.who ? whoName(s.who) : "Pick a player", el("span", { class: "cx-caret" }, " ▾")]); /* (update 1180: always: top, everyone else, products) */
+    const one = oneWho(), prodPl = S.mode === "prod" && S.prodBy === "player";
+    /* (update 1248) the box's main pick: a player (player vs player), products (from every player), a product from one player's
+       bag, or nothing (player vs self: the player is picked once, above, and the boxes differ by their filters) */
+    const whoBtn = prodPl ? el("button", { type: "button", class: "cx-who", onclick: () => addFilter(s, tag, "gear") }, [s.chips.some((c) => c.t === "gear") ? "Another product" : "Pick a product", el("span", { class: "cx-caret" }, " ▾")])
+      : one ? null
+        : el("button", { type: "button", class: "cx-who", onclick: () => pickWho(s, tag) }, [s.who ? whoName(s.who) : S.mode === "prod" ? "Pick products" : "Pick a player", el("span", { class: "cx-caret" }, " ▾")]);
     const chips = s.chips.map((c) => el("span", { class: `cx-chip${c.cal ? " bycal" : ""}` }, [c.cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, chipText(c),
       el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${chipText(c)}`, onclick: () => { s.chips = s.chips.filter((x) => x !== c); draw(); } }, "×")]));
-    return el("section", { class: `cx-slot ${tag.toLowerCase()}` }, [
-      el("div", { class: "cx-slot-top" }, [el("span", { class: "cx-tag" }, tag), el("span", { class: "cx-cnt" }, busy ? "loading…" : s.who?.kind && fieldWhy ? "" : s.who ? `${s.who.kind === "top" ? `${topPick(s).list.length} players · ` : ""}${n0(rs.length)} rounds · ${n0(shotCount(rs))} shots` : "")]),
+    const extra = S.fmt === "royale" && S.more.includes(s);
+    return el("section", { class: `cx-slot ${tag === "A" ? "a" : tag === "B" ? "b" : "n"}`, style: `--sc:${slotCol(s)}` }, [
+      el("div", { class: "cx-slot-top" }, [el("span", { class: "cx-tag" }, tag), el("span", { class: "cx-cnt" }, busy ? "loading…" : s.who?.kind && fieldWhy ? "" : s.who ? `${s.who.kind === "top" ? `${topPick(s).list.length} players · ` : ""}${n0(rs.length)} rounds · ${n0(shotCount(rs))} shots` : ""),
+        extra ? el("button", { type: "button", class: "cx-rm", "aria-label": `Take box ${tag} out`, onclick: () => { S.more = S.more.filter((x) => x !== s); draw(); } }, "×") : null]),
       s.who?.kind && fieldWhy ? el("p", { class: "cx-note" }, fieldWhy) : null,
       s.who?.kind === "top" && topPick(s).list.length ? el("p", { class: "cx-note" }, topPick(s).list.map((p) => lastName(p.name)).join(", ")) : null,
       whoBtn,
@@ -450,7 +465,7 @@ export async function render(main) {
     return el("div", { class: "cx-seg", role: "group", "aria-label": "Strokes gained" }, [b("round", "SG per round"), b("shot", "SG per shot")]);
   }
   function scopeBox() {
-    const sets = [S.A, S.B].map((s) => roundsOf(s));
+    const sets = slotsAll().map((s) => roundsOf(s));
     const vals = (cat, f) => { const m = new Map(); for (const rs of sets) for (const rd of rs) for (const x of rd.shots) if (x.cat === cat) { const v = f(x); if (v) m.set(v, (m.get(v) || 0) + (x.w || 0)); } return [...m].filter(([, w]) => w >= 1).map(([v]) => v); };
     const rows = PARTS.map(([c, label]) => {
       const p = S.parts[c];
@@ -489,20 +504,83 @@ export async function render(main) {
       ...S.calNotes.map((t) => el("p", { class: "cx-note" }, t)),
     ]);
   }
+  /* (update 1248) what is compared, and how: player vs player, player vs self or product vs product; head to head or a battle royale */
+  const thePlayer = () => slotsAll().concat(S.more).map((x) => x.who).find((w) => w && !w.kind && !w.members) || start;
+  const keepChips = (x, ts) => x.chips.filter((c) => ts.includes(c.t));
+  function selfSeasons(list, P) {
+    const ys = P ? seasons(P.key) : [];
+    list.forEach((x, i) => { x.chips = keepChips(x, ["tour"]); if (ys[i]) addChip(x, { t: "year", v: ys[i], label: ys[i] }); else if (i === 1) addChip(x, { t: "prev", v: 10, label: "10 rds before" }); });
+  }
+  function setMode(m) {
+    if (m === S.mode) return;
+    const P = thePlayer(), all = [S.A, S.B, ...S.more];
+    S.mode = m; S.view = "input";
+    if (m === "self") { for (const x of all) x.who = P; selfSeasons(all, P); }
+    else if (m === "pvp") { const base = keepChips(S.A, ["tour", "year"]).filter((c, i, a) => c.t !== "year" || a.findIndex((y) => y.t === "year") === i);
+      all.forEach((x, i) => { x.who = i === 0 ? P : x.who && !x.who.kind && x.who.key !== P?.key ? x.who : null; x.chips = base.map((c) => ({ ...c })); }); }
+    else { S.prodBy = "field"; const base = keepChips(S.A, ["tour"]); for (const x of all) { x.who = null; x.chips = base.map((c) => ({ ...c })); } }
+    if (P && m !== "prod") loadKey(P.key).then(() => { if (m === "self" && S.mode === "self") selfSeasons(all, P); draw(); });
+    draw();
+  }
+  function setProdBy(v) {
+    if (v === S.prodBy) return;
+    S.prodBy = v; const P = thePlayer();
+    for (const x of [S.A, S.B, ...S.more]) { x.who = v === "player" ? P : null; x.chips = keepChips(x, ["tour", "year"]); }
+    if (v === "player" && P) loadKey(P.key).then(draw);
+    draw();
+  }
+  function addBox() {
+    if (slotsAll().length >= 8) return;
+    const x = slot(oneWho() ? S.A.who : null);
+    if (S.mode === "self") { const used = new Set(slotsAll().flatMap((y) => y.chips.filter((c) => c.t === "year").map((c) => c.v))); const y = (S.A.who ? seasons(S.A.who.key) : []).find((v) => !used.has(v)); x.chips = keepChips(S.A, ["tour"]).map((c) => ({ ...c })); if (y) addChip(x, { t: "year", v: y, label: y }); }
+    else x.chips = keepChips(S.A, S.mode === "prod" && S.prodBy === "player" ? ["tour", "year"] : ["tour", "year"]).map((c) => ({ ...c }));
+    S.more.push(x);
+  }
+  function setFmt(f) {
+    if (f === S.fmt) return;
+    S.fmt = f; S.view = "input";
+    if (f === "royale") { for (const x of slotsAll()) x.chips = x.chips.filter((c) => c.t !== "rest"); for (const x of slotsAll()) if (x.who?.others) x.who = null; while (slotsAll().length < 3) addBox(); }
+    draw();
+  }
+  function modeBar() {
+    const seg = (list, cur, fn, lab) => el("div", { class: "cx-seg cx-mode", role: "group", "aria-label": lab }, list.map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${cur === v ? " on" : ""}`, "aria-pressed": String(cur === v), onclick: () => fn(v) }, l)));
+    return el("div", { class: "cx-modes" }, [
+      seg([["pvp", "Player vs player"], ["self", "Player vs self"], ["prod", "Product vs product"]], S.mode, setMode, "What to compare"),
+      seg([["h2h", "Head to head"], ["royale", "Battle royale"]], S.fmt, setFmt, "How many"),
+    ]);
+  }
+  function oneBox() {
+    /* player vs self, or one player's own products: the player, picked once for every box */
+    const prod = S.mode === "prod";
+    return el("div", { class: "cx-one" }, [
+      prod ? el("div", { class: "cx-seg", role: "group", "aria-label": "Whose shots" }, [["field", "Every player’s shots"], ["player", "One player’s bag"]].map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${S.prodBy === v ? " on" : ""}`, "aria-pressed": String(S.prodBy === v), onclick: () => setProdBy(v) }, l))) : null,
+      oneWho() ? el("button", { type: "button", class: "cx-who cx-onewho", onclick: () => pickWho(S.A, "the player", ["people"]) }, [S.A.who ? whoName(S.A.who) : "Pick a player", el("span", { class: "cx-caret" }, " ▾")]) : null,
+    ]);
+  }
   function inputView() {
-    const ready = S.A.who && S.B.who && !loading();
-    const nA = roundsOf(S.A).length, nB = roundsOf(S.B).length;
-    const why = !S.A.who || !S.B.who ? "Pick a player for A and B." : loading() ? "Loading rounds…" : [S.A, S.B].some((x) => x.who?.kind) && fieldWhy ? fieldWhy : !nA || !nB ? `${!nA ? "A" : "B"} has no rounds with those filters. Take a filter off.` : "";
+    const list = slotsAll(), royale = S.fmt === "royale";
+    const ready = list.every((x) => x.who) && !loading();
+    const ns = list.map((x) => roundsOf(x).length);
+    const noProd = S.mode === "prod" && S.prodBy === "player" && list.some((x) => !x.chips.some((c) => c.t === "gear"));
+    const empty = list.findIndex((x, i) => !ns[i]);
+    const why = list.some((x) => !x.who) ? (S.mode === "prod" ? `Pick products for every box.` : oneWho() ? "Pick a player." : `Pick a player for every box.`)
+      : loading() ? "Loading rounds…" : list.some((x) => x.who?.kind) && fieldWhy ? fieldWhy : noProd ? "Pick a product for every box." : empty >= 0 ? `${TAGS[empty]} has no rounds with those filters. Take a filter off.` : "";
+    const boxes = [];
+    list.forEach((x, i) => {
+      if (i === 1 && !royale) boxes.push(el("div", { class: "cx-vs" }, ["vs · ", el("button", { type: "button", class: "cx-swap", onclick: () => { [S.A, S.B] = [S.B, S.A]; draw(); } }, "⇅ swap")]));
+      boxes.push(slotBox(x, TAGS[i]));
+    });
     return el("div", { class: "cx-card" }, [
       el("p", { class: "cx-kick" }, "Compare"),
-      calBox(),
-      el("div", { class: "cx-or" }, el("span", {}, "or set it yourself")),
-      slotBox(S.A, "A"),
-      el("div", { class: "cx-vs" }, ["vs · ", el("button", { type: "button", class: "cx-swap", onclick: () => { [S.A, S.B] = [S.B, S.A]; draw(); } }, "⇅ swap")]),
-      slotBox(S.B, "B"),
+      modeBar(),
+      !royale ? calBox() : null,
+      !royale ? el("div", { class: "cx-or" }, el("span", {}, "or set it yourself")) : null,
+      oneBox(),
+      el("div", { class: `cx-boxes${royale ? " roy" : ""}` }, boxes),
+      royale && list.length < 8 ? el("button", { type: "button", class: "cx-addbox", onclick: () => { addBox(); draw(); } }, `+ Add ${TAGS[list.length]}`) : null,
       ...scopeBox(),
-      el("button", { type: "button", class: "cx-go", disabled: !ready || !nA || !nB, onclick: () => { S.view = "out"; draw(); scrollTo({ top: 0 }); } }, "Run the comparison"),
-      why ? el("p", { class: "cx-note" }, why) : el("p", { class: "cx-note" }, "Nothing runs until you tap the button. Filters marked ✦ were filled in by Cal; tap × to take any off."),
+      el("button", { type: "button", class: "cx-go", disabled: !ready || !!why, onclick: () => { S.view = "out"; draw(); scrollTo({ top: 0 }); } }, royale ? `Run the battle royale (${list.length})` : "Run the comparison"),
+      why ? el("p", { class: "cx-note" }, why) : el("p", { class: "cx-note" }, royale ? "Up to 8 boxes, ranked against each other. Tap × to take one out." : "Nothing runs until you tap the button. Filters marked ✦ were filled in by Cal; tap × to take any off."),
     ]);
   }
 
@@ -602,16 +680,16 @@ export async function render(main) {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const MON = (d) => { const x = new Date(d); return Number.isFinite(x.getTime()) ? `${MONTHS[x.getUTCMonth()]} ${String(x.getUTCFullYear())}` : ""; };
   const specsLabel = (sp) => (sp.length <= 2 ? sp.map(specLabel).join(" + ") : `${specLabel(sp[0])} + ${sp.length - 1} more`);
-  function chipBar(s, tag) {
+  function chipBar(s, tag, col = null) {
     const w = s.who, items = [];
     if (w?.members?.length > 1) for (const m of w.members) items.push({ label: lastName(m.label), off: () => { s.who = groupWho(w.members.filter((x) => x !== m)); } });
     else if (w?.kind === "prod" && w.specs?.length > 1) for (const sp of w.specs) items.push({ label: specLabel(sp), off: () => { const rest = w.specs.filter((x) => x !== sp); s.who = { kind: "prod", specs: rest, key: `prod:${rest.map(specKey).sort().join(",")}`, label: specsLabel(rest) }; } });
     const whoTxt = w?.members?.length > 1 ? "Players" : w?.kind === "prod" && w.specs?.length > 1 ? "Products" : whoName(w);
     const chip = (label, off, cal) => el("span", { class: `cx-chip${cal ? " bycal" : ""}` }, [cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, label,
       el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${label}`, onclick: () => { off(); draw(); } }, "×")]);
-    return el("div", { class: `cx-cb ${tag.toLowerCase()}` }, [
+    return el("div", { class: `cx-cb ${col ? "a" : tag.toLowerCase()}`, style: col ? `--cx-a:${col}` : null }, [
       el("span", { class: "cx-tag" }, tag),
-      el("button", { type: "button", class: "cx-ow", "aria-label": `Change who ${tag} is`, onclick: () => pickWho(s, tag) }, [whoTxt, el("span", { class: "cx-caret" }, " ▾")]),
+      oneWho() && S.fmt === "royale" ? null : el("button", { type: "button", class: "cx-ow", "aria-label": `Change who ${tag} is`, onclick: () => pickWho(s, tag) }, [whoTxt, el("span", { class: "cx-caret" }, " ▾")]), /* (update 1248: one player for every box: said once, in the header) */
       ...items.map((it) => chip(it.label, it.off)),
       ...s.chips.map((c) => chip(chipText(c), () => { s.chips = s.chips.filter((x) => x !== c); }, c.cal)),
       el("button", { type: "button", class: "cx-add", onclick: () => addFilter(s, tag) }, "+ Add"),
@@ -773,11 +851,12 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
   }
   const rfMemo = new Map();
   const statVal = (rs, k) => { let t = 0, w = 0, t0 = 0, w0 = 0; for (const rd of rs) for (const o of rd.obs || []) { if (o.k !== k || o.dist || o.lie || !Number.isFinite(o.v)) continue; const ww = o.w || 1; t += o.v * ww; w += ww; if (!o.cat) { t0 += o.v * ww; w0 += ww; } } return w0 ? t0 / w0 : w ? t / w : null; };
-  function radarPanel(A, B, obsA, obsB) {
+  /* E: [{ X (a side's numbers), obs (its stat rounds), col (its colour), tag }] — two for head to head, up to 8 in a battle royale */
+  function radarPanel(E) {
     loadRadarField();
     const head = el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Profile"), el("h2", { class: "cx-h" }, "Shape of the game")])]);
-    if (!RF) return rfWhy ? null : el("section", { class: "cx-panel cx-radar" }, [head, el("p", { class: "cx-muted ta-loading" }, "Ranking both against the field…")]);
-    const tours = new Set([...A.rs, ...B.rs].map((rd) => rd.tour).filter(Boolean)), yrs = new Set([...A.rs, ...B.rs].map(yearOf));
+    if (!RF) return rfWhy ? null : el("section", { class: "cx-panel cx-radar" }, [head, el("p", { class: "cx-muted ta-loading" }, "Ranking against the field…")]);
+    const tours = new Set(E.flatMap((e) => e.X.rs.map((rd) => rd.tour)).filter(Boolean)), yrs = new Set(E.flatMap((e) => e.X.rs.map(yearOf)));
     const fk = `${[...tours].sort()}|${[...yrs].sort()}`;
     let F = rfMemo.get(fk);
     if (!F) {
@@ -789,15 +868,14 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
     const sgOf = (rs, c) => { let sg = 0, w = 0; for (const rd of rs) for (const x of rd.shots) if (x.cat === c) { sg += x.sg || 0; w += x.w || 0; } return !w ? null : S.per === "shot" ? sg / w : sg / rs.length; };
     const axes = [];
     for (const c of onParts()) { if (S.parts[c].d.size || S.parts[c].l.size) continue; /* (the field has no distances or lies) */
-      axes.push({ label: { OTT: "Off the tee", APP: "Approach", ARG: "Around green", PUTT: "Putting" }[c], a: val(A.parts[c], A.n), b: val(B.parts[c], B.n), field: F.map((p0) => sgOf(p0.rounds, c)), higher: true }); }
+      axes.push({ label: { OTT: "Off the tee", APP: "Approach", ARG: "Around green", PUTT: "Putting" }[c], vs: E.map((e) => val(e.X.parts[c], e.X.n)), field: F.map((p0) => sgOf(p0.rounds, c)), higher: true }); }
     if (!narrowed()) for (const [k, label] of [["birdiesRd", "Birdies"], ["scramble", "Scrambling"]]) {
-      const higher = statDef(k)?.higher ?? true;
-      axes.push({ label, a: statVal(obsA, k), b: statVal(obsB, k), field: F.map((p0) => statVal(p0.all, k)), higher });
+      axes.push({ label, vs: E.map((e) => statVal(e.obs, k)), field: F.map((p0) => statVal(p0.all, k)), higher: statDef(k)?.higher ?? true });
     }
     const pct = (v, list, higher) => { const xs = list.filter((x) => x != null && Number.isFinite(x)); if (v == null || xs.length < 10) return null; let worse = 0, eq = 0; for (const x of xs) { if (Math.abs(x - v) < 1e-12) eq++; else if (higher ? x < v : x > v) worse++; } return Math.round(((worse + eq / 2) / xs.length) * 100); };
-    const ax = axes.map((x) => ({ ...x, pa: pct(x.a, x.field, x.higher), pb: pct(x.b, x.field, x.higher) })).filter((x) => x.pa != null && x.pb != null);
+    const ax = axes.map((x) => ({ ...x, ps: x.vs.map((v) => pct(v, x.field, x.higher)) })).filter((x) => x.ps.every((q) => q != null));
     if (ax.length < 3) return null;
-    const W = 360, H = 320, cx = W / 2, cy = H / 2, R = 112, n = ax.length;
+    const W = 360, H = 320, cx = W / 2, cy = H / 2, R = 112, n = ax.length, many = E.length > 2;
     const ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
     const at = (i, f) => [cx + Math.cos(ang(i)) * R * f, cy + Math.sin(ang(i)) * R * f];
     const fr = (p0) => Math.max(0.03, p0 / 100);
@@ -806,16 +884,17 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
     const spokes = ax.map((_, i) => { const [x, y] = at(i, 1); return `<line class="cx-xs" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }).join("");
     const labels = ax.map((x, i) => { const [lx, ly] = at(i, 1.14), c = Math.cos(ang(i)); return `<text class="cx-xl" x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${Math.abs(c) < 0.3 ? "middle" : c > 0 ? "start" : "end"}">${esc(x.label)}</text>`; }).join("");
     const ord = (k) => { const t = ["th", "st", "nd", "rd"], v = k % 100; return `${k}${t[(v - 20) % 10] || t[v] || t[0]}`; };
-    const dots = (k, cls) => ax.map((x, i) => { const [px, py] = at(i, fr(x[k])); return `<circle class="${cls}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5"><title>${esc(`${x.label}: ${ord(x[k])} percentile`)}</title></circle>`; }).join("");
+    const shapes = E.map((e, j) => `<g class="cx-xp" style="--c:${e.col}"><polygon class="cx-xpp${many ? " many" : ""}" points="${poly(ax.map((x) => fr(x.ps[j])))}"/>${ax.map((x, i) => { const [px, py] = at(i, fr(x.ps[j])); return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5"><title>${esc(`${e.tag} · ${x.label}: ${ord(x.ps[j])} percentile`)}</title></circle>`; }).join("")}</g>`).reverse().join("");
     const box = el("div", { class: "cx-radar-svg" });
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar of tour percentiles, A against B">${rings}${spokes}
-<polygon class="cx-xb" points="${poly(ax.map((x) => fr(x.pb)))}"/><polygon class="cx-xa" points="${poly(ax.map((x) => fr(x.pa)))}"/>${dots("pb", "cx-xbd")}${dots("pa", "cx-xad")}${labels}</svg>`;
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar of tour percentiles">${rings}${spokes}${shapes}${labels}</svg>`;
     head.appendChild(el("p", { class: "cx-muted" }, `Percentile against ${n0(F.length)} players`));
+    const best = (x) => Math.max(...x.ps);
     return el("section", { class: "cx-panel cx-radar" }, [
       head,
-      el("div", { class: "cx-keyrow" }, [el("span", { class: "cx-key a" }, "A"), el("span", { class: "cx-key b" }, "B")]),
+      el("div", { class: "cx-keyrow" }, E.map((e) => el("span", { class: "cx-key", style: `--c:${e.col}` }, e.tag))),
       box,
-      el("div", { class: "cx-xt" }, ax.map((x) => el("div", { class: "cx-xtr" }, [el("span", {}, x.label), el("span", { class: `a${x.pa > x.pb ? " win" : ""}` }, ord(x.pa)), el("span", { class: `b${x.pb > x.pa ? " win" : ""}` }, ord(x.pb))]))),
+      el("div", { class: "cx-xt", style: `--n:${E.length}` }, [el("div", { class: "cx-xtr h" }, [el("span", {}, ""), ...E.map((e) => el("span", { style: `color:${e.col}` }, e.tag))]),
+        ...ax.map((x) => el("div", { class: "cx-xtr" }, [el("span", {}, x.label), ...x.ps.map((q, j) => el("span", { class: q === best(x) ? "win" : "", style: q === best(x) ? `color:${E[j].col}` : "" }, ord(q)))]))]),
       el("p", { class: "cx-note" }, `Each axis is a tour percentile: 100th is the best in the field, the dashed ring the middle (50th). The field: every player with 10+ rounds on the same tours and in the same seasons as the rounds compared.${S.per === "shot" ? " Strokes gained per shot." : ""}`),
     ]);
   }
@@ -875,10 +954,133 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
     return el("div", { class: "cx-out" }, [
       head, chipsRow, hero,
       race(A, B, nameA, nameB),
-      el("div", { class: "cx-duo" }, [gapPanel(A, B, statBy), radarPanel(A, B, obsA, obsB)]),
+      el("div", { class: "cx-duo" }, [gapPanel(A, B, statBy), radarPanel([{ X: A, obs: obsA, col: "var(--cx-a)", tag: "A" }, { X: B, obs: obsB, col: "var(--cx-bb)", tag: "B" }])]),
       scorePanel(statBy),
       heatPanel(A, B),
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Under each part: A’s / B’s shot count. Distances need ${MIN_W}+ shots on both sides. Stats follow the distance picks but not the lie picks.${S.A.who?.members || S.B.who?.members ? " A group\u2019s numbers pool every round of its players." : ""}${[S.A, S.B].map((x) => x.who?.kind === "top" ? ` ${x.who.label}: ${topPick(x).list.map((p) => lastName(p.name)).join(", ")} (each player\u2019s own average, then the average of those; their stats pooled).` : x.who?.kind === "rest" ? " Everyone else: every round of every other player in the stats file." : x.who?.kind === "prod" ? ` ${x.who.label}: every player\u2019s shots with ${x.who.others ? "those" : "that gear"}, pooled; a round counts when it has one of those shots.` : "").join("")}`),
+    ]);
+  }
+
+  /* ---------------- (update 1248) the battle royale: 3–8 boxes ranked against each other ---------------- */
+  function royName(s) {
+    const list = slotsAll(), cs = (x) => x.chips.filter((c) => c.t !== "tour").map(chipText).join(", ");
+    const sameC = list.every((x) => cs(x) === cs(list[0])), sameW = list.every((x) => keyOf(x.who) === keyOf(list[0].who));
+    return [sameW ? "" : whoName(s.who), sameC ? "" : cs(s)].filter(Boolean).join(" · ") || whoName(s.who);
+  }
+  const rankCol = (r, m) => pctColor(m > 1 ? 100 * (1 - r / (m - 1)) : 100);
+  /* a column of values, coloured by rank (best green, worst red, as the rank colours on Player Stats) */
+  function rankCells(vals, higher = true) {
+    const ok = vals.map((v, i) => [v, i]).filter(([v]) => v != null && Number.isFinite(v)).sort((a, b) => (higher ? b[0] - a[0] : a[0] - b[0]));
+    const out = vals.map(() => null); ok.forEach(([, i], r) => { out[i] = { r, col: rankCol(r, ok.length) }; });
+    return out;
+  }
+  function raceN(E) {
+    const ws = E.map((e) => e.s.who);
+    if (!ws.every((w) => w && !w.kind && !w.members)) return null;
+    const one = ws.every((w) => w.key === ws[0].key), gear = E.some((e) => e.s.chips.some((c) => c.t === "gear"));
+    const kind = !one ? "players" : gear ? "switch" : "self";
+    const pts = (X) => X.rs.map((rd, i) => ({ t: Date.parse(dk(rd.date)), v: X.per[i] })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
+    const P = E.map((e) => pts(e.X));
+    if (P.some((p) => p.length < 2)) return null;
+    let L, kick, title, unit, foot, xIsDate = true;
+    if (kind === "players") { L = P.map((p) => { let s0 = 0; return p.map((q) => ({ x: q.t, y: (s0 += q.v) })); }); kick = "The season race"; title = "Strokes gained, added up round by round"; unit = "Same calendar"; foot = "Everyone on the same dates: the highest line at the end gained the most."; }
+    else if (kind === "self") { L = P.map((p) => { let s0 = 0; return p.map((q, i) => ({ x: i + 1, y: (s0 += q.v) })); }); xIsDate = false; kick = "Pace against pace"; title = "Strokes gained, added up, round by round"; unit = "By round number"; foot = "Lined up by round number, not date: round 20 of each against round 20 of the others."; }
+    else { const k = Math.max(3, Math.min(12, Math.round(Math.min(...P.map((p) => p.length)) / 2)));
+      L = P.map((p) => p.map((q, i) => { const lo = Math.max(0, i - k + 1); let s0 = 0; for (let j = lo; j <= i; j++) s0 += p[j].v; return { x: q.t, y: s0 / (i - lo + 1) }; }).slice(2)); if (L.some((l) => l.length < 2)) return null;
+      kick = "Product by product"; title = `Rolling ${k}-round average, by which product the round is on`; unit = "One timeline"; foot = `Each line is the average of that product’s last ${k} rounds (fewer at its start), on the dates they were played.`; }
+    const W = 1000, H = 300, X0 = 54, X1 = W - 70, Y0 = 18, Y1 = H - 40, all = L.flat();
+    const xlo = Math.min(...all.map((p) => p.x)), xhi = Math.max(...all.map((p) => p.x));
+    const yr = niceTicks(Math.min(0, ...all.map((p) => p.y)), Math.max(0, ...all.map((p) => p.y)));
+    const X = (x) => X0 + (xhi > xlo ? ((x - xlo) / (xhi - xlo)) * (X1 - X0) : (X1 - X0) / 2), Y = (y) => Y1 - ((y - yr.lo) / (yr.hi - yr.lo || 1)) * (Y1 - Y0);
+    const dp = yr.st < 0.1 ? 2 : yr.st < 1 ? 1 : 0, yl = (v) => (Math.abs(v) < 1e-9 ? "0" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(dp)}`), el2 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(yr.st < 1 ? 2 : 1)}`;
+    const xt = [0, 0.25, 0.5, 0.75, 1].map((f) => xlo + f * (xhi - xlo)), xtl = (v) => (xIsDate ? MON(v) : `Round ${Math.round(v)}`);
+    const ends = L.map((l, j) => ({ j, x: X(l[l.length - 1].x), y: Y(l[l.length - 1].y), v: l[l.length - 1].y })).sort((a, b) => a.y - b.y);
+    ends.forEach((e, i) => { e.ly = i ? Math.max(e.y, ends[i - 1].ly + 15) : e.y; }); /* (labels kept 15 apart) */
+    const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
+<g class="cx-rg">${yr.ticks.map((v) => `<line x1="${X0}" x2="${X1}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"${Math.abs(v) < 1e-9 ? ' class="z"' : ""}/>`).join("")}</g>
+<g class="cx-rt" text-anchor="end">${yr.ticks.map((v) => `<text x="${X0 - 8}" y="${(Y(v) + 4).toFixed(1)}">${yl(v)}</text>`).join("")}</g>
+<g class="cx-rt">${xt.map((v, i) => `<text x="${X(v).toFixed(1)}" y="${H - 14}" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${esc(xtl(v))}</text>`).join("")}</g>
+${L.map((l, j) => `<polyline class="cx-rn" style="stroke:${E[j].col}" points="${l.map((p) => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ")}"/>`).reverse().join("")}
+${ends.map((e) => `<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="4.5" style="fill:${E[e.j].col}"/><text class="cx-rnt" x="${(e.x + 9).toFixed(1)}" y="${(e.ly + 4).toFixed(1)}" style="fill:${E[e.j].col}">${esc(`${E[e.j].tag} ${el2(e.v)}`)}</text>`).join("")}
+</svg>`;
+    const box = el("div", { class: "cx-race-svg" }); box.innerHTML = svg;
+    return el("section", { class: "cx-panel cx-race" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, kick), el("h2", { class: "cx-h" }, title)]), el("p", { class: "cx-muted" }, `${unit} · SG per round${narrowed() ? ", shots compared" : ""}`)]),
+      el("div", { class: "cx-keyrow" }, E.map((e) => el("span", { class: "cx-key", style: `--c:${e.col}` }, `${e.tag} · ${e.name}`))),
+      box, el("p", { class: "cx-note" }, foot),
+    ]);
+  }
+  function royaleView() {
+    const list = slotsAll();
+    const E = list.map((s, i) => { const X = side(s); return { s, i, tag: TAGS[i], col: `var(--cx-c${i})`, X, name: royName(s), v: val(X.all, X.n) }; });
+    const head = el("div", { class: "cx-head" }, [
+      el("div", { class: "cx-head-t" }, [el("p", { class: "cx-eb" }, `Battle royale · ${{ pvp: "player vs player", self: "player vs self", prod: "product vs product" }[S.mode]}${oneWho() && S.A.who ? ` · ${whoName(S.A.who)}` : ""}`),
+        el("p", { class: "cx-names" }, E.map((e, i) => [i ? el("span", { class: "cx-vs2" }, " · ") : null, el("span", { style: `color:${e.col}` }, e.name)]))]),
+      el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit"),
+    ]);
+    const chipsBox = el("section", { class: "cx-panel cx-chipbar roy" }, E.map((e) => chipBar(e.s, e.tag, e.col)));
+    const bad = E.filter((e) => !e.X.n || !e.X.all.w);
+    if (bad.length) return el("div", { class: "cx-out" }, [head, chipsBox, el("section", { class: "cx-panel" }, el("p", {}, `${bad.map((e) => e.tag).join(", ")} ${bad.length > 1 ? "have" : "has"} no rounds with those filters. Take a filter off above, or tap Edit.`))]);
+    const R = [...E].sort((a, b) => (b.v ?? -1e9) - (a.v ?? -1e9)), top = R[0], second = R[1];
+    let blocks = [];
+    if (S.stats) {
+      const inc = narrowed() ? { cats: new Set(onParts()), dists: new Set(onParts().flatMap((c) => (S.parts[c].d.size ? [`${c}|*`, ...[...S.parts[c].d].map((d) => `${c}|${d}`)] : []))) } : null;
+      try { blocks = statBlocks(E.map((e) => (e.obs = statRoundsOf(e.s, e.X.rs))), inc); } catch (er) { console.warn(er); }
+    } else for (const e of E) e.obs = statRoundsOf(e.s, e.X.rs);
+    const statBy = new Map(blocks.map((b) => [b.cat, b]));
+    const totLabel = onParts().length === 4 && !narrowed() && S.mode !== "prod" ? "SG: Total" : "SG: shots compared";
+    const conf = (e) => (e === top ? null : confidence(top.X.per, e.X.per).word);
+    const cw = { clear: "clear", likely: "likely real", possible: "might be real", "too close to call": "too close", "too few rounds": "too few rounds" };
+    const g12 = top.v - second.v;
+    const verdict = `${top.name} wins: ${fmtV(top.v)} strokes gained ${unitWord()}, ${S.per === "shot" ? g12.toFixed(3) : g12.toFixed(2)} ahead of ${second.name}. ${{ clear: "That lead is clear.", likely: "That lead is likely real.", possible: "That lead might be real.", "too close to call": "Too close to call over second.", "too few rounds": "Too few rounds to be sure." }[conf(second)] || ""}`;
+    const mx = Math.max(1e-6, ...E.map((e) => Math.abs(e.v || 0))) * 1.12;
+    const board = el("section", { class: "cx-panel cx-board" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Leaderboard"), el("h2", { class: "cx-h" }, `${totLabel} ${unitWord()}`)]), perToggle()]),
+      el("p", { class: "cx-bverd" }, verdict),
+      el("div", { class: "cx-blist" }, R.map((e, r) => el("div", { class: `cx-brow${r === 0 ? " lead" : ""}`, style: `--c:${e.col}` }, [
+        el("span", { class: "cx-brk" }, String(r + 1)),
+        el("span", { class: "cx-bnm" }, [el("span", { class: "cx-btag" }, e.tag), el("span", { class: "cx-bn" }, e.name), el("span", { class: "cx-bs" }, `${n0(e.X.n)} rounds · ${n0(e.X.all.w)} ${S.mode === "prod" ? "shots" : "shots"}`)]),
+        el("span", { class: "cx-trk", "aria-hidden": "true" }, [el("span", { class: "cx-z" }), e.v == null ? null : el("span", { class: `cx-zb one${e.v < 0 ? " neg" : ""}`, style: `left:${e.v >= 0 ? 50 : 50 - Math.min(50, (Math.abs(e.v) / mx) * 50)}%;width:${Math.min(50, (Math.abs(e.v) / mx) * 50)}%;background:${e.col}` })]),
+        el("span", { class: `cx-bv${e.v != null && e.v < 0 ? " neg" : ""}` }, fmtV(e.v)),
+        el("span", { class: "cx-bg" }, r === 0 ? "Leader" : [`${S.per === "shot" ? (top.v - e.v).toFixed(3) : (top.v - e.v).toFixed(2)} back`, el("span", { class: "cx-bc" }, cw[conf(e)] || "")]),
+      ]))),
+    ]);
+    /* by part (or, with one part, by its distances): each column coloured by rank */
+    const parts = onParts().filter((c) => E.some((e) => e.X.parts[c].w));
+    let cols;
+    if (parts.length === 1) { const c = parts[0]; const ds = [...new Set(E.flatMap((e) => [...e.X.parts[c].d.keys()]))].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
+      cols = ds.map((d) => ({ label: d, vals: E.map((e) => { const o = e.X.parts[c].d.get(d); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) })).filter((c0) => c0.vals.filter((v) => v != null).length >= 2); }
+    else cols = parts.map((c) => ({ label: PART[c], vals: E.map((e) => val(e.X.parts[c], e.X.n)) }));
+    const grid = (title, kick, colsIn, rowsOrder, fmt = fmtV, higher = () => true) => {
+      const ranks = colsIn.map((c0, k) => rankCells(c0.vals, higher(k)));
+      return el("section", { class: "cx-panel cx-grid" }, [
+        el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, kick), el("h2", { class: "cx-h" }, title)])]),
+        el("div", { class: "cx-gscroll" }, el("table", { class: "cx-gt" }, [
+          el("thead", {}, el("tr", {}, [el("th", {}, ""), ...colsIn.map((c0) => el("th", {}, c0.label))])),
+          el("tbody", {}, rowsOrder.map((e) => el("tr", {}, [el("th", { style: `--c:${e.col}` }, [el("span", { class: "cx-btag" }, e.tag), " ", e.name]),
+            ...colsIn.map((c0, k) => { const v = c0.vals[e.i], rk = ranks[k][e.i]; return el("td", { class: rk && rk.r === 0 ? "best" : "", style: rk ? `--rc:${rk.col}` : "" }, v == null ? "—" : fmt(v, k)); })]))),
+        ])),
+      ]);
+    };
+    const partGrid = cols.length ? grid(parts.length === 1 ? `${PART[parts[0]]} by distance` : "Part by part", "Where it’s won", cols, R) : null;
+    /* by distance for each part (pick a part) */
+    const dParts = parts.length > 1 ? parts.filter((c) => E.some((e) => e.X.parts[c].d.size > 1)) : [];
+    if (!dParts.includes(S.royPart)) S.royPart = dParts[0] || null;
+    let distGrid = null;
+    if (S.royPart) { const c = S.royPart; const ds = [...new Set(E.flatMap((e) => [...e.X.parts[c].d.keys()]))].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
+      const dc = ds.map((d) => ({ label: d, vals: E.map((e) => { const o = e.X.parts[c].d.get(d); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) })).filter((c0) => c0.vals.filter((v) => v != null).length >= 2);
+      if (dc.length) { distGrid = grid(`${PART[c]} by distance`, "Distance by distance", dc, R);
+        distGrid.querySelector(".cx-ptop").appendChild(el("div", { class: "cx-seg cx-dpick", role: "group", "aria-label": "Part of the game" }, dParts.map((c0) => el("button", { type: "button", class: `cx-seg-b${c0 === c ? " on" : ""}`, "aria-pressed": String(c0 === c), onclick: () => { S.royPart = c0; draw(); } }, PART[c0])))); } }
+    /* the card */
+    const sc = statBy.get("ROUND"), srows = S.stats && sc && !narrowed() ? sc.rows.filter((r) => !r.dist && r.values.filter((v) => v != null).length >= 2) : [];
+    const card = srows.length ? grid("The card", "Scoring", srows.map((r) => ({ label: r.label, vals: r.values, def: r.def })), R, (v, k) => fmtStat(srows[k].def, v), (k) => srows[k].def.higher !== false) : null;
+    if (card) for (const [k, r] of srows.entries()) if (r.def.higher == null) card.querySelectorAll(`tbody tr td:nth-child(${k + 2})`).forEach((td) => { td.style.removeProperty("--rc"); td.classList.remove("best"); });
+    return el("div", { class: "cx-out" }, [
+      head, chipsBox, board,
+      raceN(E),
+      el("div", { class: "cx-duo" }, [partGrid, radarPanel(E)]),
+      distGrid, card,
+      el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Each column is coloured by rank: green the best, red the worst. Distances need ${MIN_W}+ shots. "Back" is the gap to the leader, with how sure that gap is.`),
     ]);
   }
 
@@ -953,7 +1155,7 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
     const pa = found[0], pb = found[1] || found[0];
     S.calBusy = "Loading rounds…"; draw();
     await Promise.all([loadKey(pa.key), loadKey(pb.key)]);
-    S.A = slot({ key: pa.key, label: labelOf(pa.key) }); S.B = slot({ key: pb.key, label: labelOf(pb.key) });
+    S.A = slot({ key: pa.key, label: labelOf(pa.key) }); S.B = slot({ key: pb.key, label: labelOf(pb.key) }); S.fmt = "h2h"; S.mode = pa.key !== pb.key ? "pvp" : "self"; /* (update 1248) */
     const g = plan.groups;
     const ga = g[0]?.chips || [], gb = g[1]?.chips || (found[1] ? ga : []);
     const cal = (c) => ({ ...c, cal: true });
@@ -989,9 +1191,9 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
     memo.clear();
     if (!players.length && !start) { mount(root, el("div", { class: "cx-card" }, [el("p", { class: "cx-kick" }, "Compare"), el("p", {}, "There are no players you can compare yet.")])); return; }
     { const r = document.querySelector(".rail"); root.style.setProperty("--cx-top", r && getComputedStyle(r).position === "sticky" ? `${r.offsetHeight}px` : "0px"); }
-    const out = S.view === "out" && S.A.who && S.B.who && !loading();
+    const out = S.view === "out" && slotsAll().every((x) => x.who) && !loading();
     root.classList.toggle("wide", out); /* (update 1242: the results use the width on a computer) */
-    mount(root, out ? outputView() : inputView());
+    mount(root, out ? (S.fmt === "royale" ? royaleView() : outputView()) : inputView());
   }
 
   /* ---------------- starting points ---------------- */
@@ -1028,7 +1230,7 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
     const want = pp.player && players.find(([k]) => k === pp.player);
     const who = want ? { key: want[0], label: want[1] } : start;
     if (!who) { draw(); return; }
-    S.A = slot(who); S.B = slot(who);
+    S.A = slot(who); S.B = slot(who); S.mode = "prod"; S.prodBy = "player"; S.fmt = "h2h"; /* (update 1248) */
     await loadKey(who.key);
     const when = pp.from || pp.to ? { t: "dates", v: { from: pp.from ? String(pp.from).slice(0, 10) : null, to: pp.to ? String(pp.to).slice(0, 10) : null }, label: `${pp.from ? String(pp.from).slice(0, 10) : "start"} to ${pp.to ? String(pp.to).slice(0, 10) : "now"}` } : null;
     (pp.items || []).slice(0, 2).forEach((x, i) => { const s = i ? S.B : S.A; addChip(s, { t: "gear", v: x.value, label: x.name || x.value }); if (when) addChip(s, when); });

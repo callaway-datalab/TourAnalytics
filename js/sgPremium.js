@@ -703,6 +703,15 @@ export function pmPageHead(S, opt = null, middle = null) {
 }
 // ======================== (update 1163) The main card, as in the mock-up ========================
 // Built around the old card's own parts (its chart, and its rank, form, rounds and finishes pop-ups), moved in.
+/* (update 1248) the player's name, small and on one line, at the top of the hero: the first name, then the surname in the gold band
+   (the same split as the Players page: "Si Woo | Kim", "Erik | van Rooyen", "Davis | Love III") */
+function heroName(S) {
+  const nm = String(S.me?.label || S.me?.name || S.picked?.label || S.picked?.name || "").trim();
+  if (!nm) return null;
+  const w = nm.split(/\s+/).filter(Boolean); let ne = w.length; while (ne > 1 && /^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w[ne - 1])) ne--;
+  let ni = ne - 1; { const pp = w.findIndex((x, j) => j >= 1 && j < ne - 1 && /^(van|von|der|den|de|da|di|du|la|le|del|dos|ter|mac)$/i.test(x)); if (pp >= 1) ni = ne >= 4 ? Math.max(1, pp - 1) : pp; }
+  return el("p", { class: "pm-hero-name", title: nm }, ni > 0 ? [`${w.slice(0, ni).join(" ")} `, el("i", {}, w.slice(ni).join(" "))] : [el("i", {}, nm)]);
+}
 export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
   if (!heroEl || !S.me || !mine?.length) return heroEl;
   const q = (sel) => heroEl.querySelector(sel), chips = [...heroEl.querySelectorAll(".hero-chip")];
@@ -756,7 +765,7 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
     fp = el("button", { type: "button", class: `pm-form ${tone}` }, `${tone === "gain" ? "▲" : tone === "loss" ? "▼" : "●"} ${word || (tone === "gain" ? "Improving" : tone === "loss" ? "Sliding" : "Steady")} · ${sgTxt(d)} last ${n} ${S.eventMode ? "events" : "rounds"}`);
     fp.addEventListener("click", () => formChip.click()); }
   const card = el("section", { class: "pm-hero" }, [
-    el("div", { class: "pm-hero-top" }, [el("div", {}, [el("p", { class: "pm-kick pm-kick-m" }, kick), el("div", { class: `pm-hero-v num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))])]),
+    el("div", { class: "pm-hero-top" }, [el("div", {}, [heroName(S), el("p", { class: "pm-kick pm-kick-m" }, kick), el("div", { class: `pm-hero-v num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))])]),
     track, fp,
     /* the old card's own pills, moved in: rounds, events, wins and top 10s, each still opening its pop-up */
     (() => { const keep = chips.filter((b) => b !== rankChip && b !== formChip).map((b) => {
