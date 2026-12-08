@@ -41,7 +41,7 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
   const catS = [...cat].sort((a, b) => b.d - a.d);
   // ---- Talking Points ----
   if (catS.length >= 2) {
-    const top = catS[0], low = catS.at(-1), kb = [...ranges].sort((a, b) => b.d - a.d)[0], w = CATW[top.c];
+    const top = catS[0], low = catS.at(-1), kb = [...ranges].filter((r0) => r0.c === top.c).sort((a, b) => b.d - a.d)[0] /* (update 1277: inside the deciding part) */, w = CATW[top.c];
     out.talk.push({ kick: "Talking point", title: `${nm} is ${/^[aeiou]/i.test(w) ? "an" : "a"} ${w} week`,
       lines: [`The top 10 here gain ${p2(top.d)} per round more than the rest of the field in ${CATN[top.c].toLowerCase()}, the most of any part of the game`,
         kb ? `The skill that decides it: ${CATN[kb.c].toLowerCase()}${kb.c === "OTT" ? "" : ` from ${kb.b}`}, worth ${p2(kb.d)} per round between the top 10 and the rest` : null,
