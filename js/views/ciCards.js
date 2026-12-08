@@ -128,7 +128,7 @@ export function fromTable(src, par, who = "field", where = "on this hole", { tit
   if (!src?.n) return null; /* (the course's maps not rebuilt yet) */
   const cols = []; for (let k = 2; k <= Math.min(4, par); k++) cols.push(k);
   const n = src.n, v = (k, b) => (src[k]?.[b] || 0) / n;
-  const rows = FROM_ROWS.filter((b) => cols.some((k) => v(k, b) >= 0.005));
+  const MIN = 0.05; /* (update 1298: only bars of 5% or more) */ const rows = FROM_ROWS.filter((b) => cols.some((k) => v(k, b) >= MIN));
   const ORD = { 2: "2nd", 3: "3rd", 4: "4th" };
   /* (update 1252) no numbers: each bar coloured by its share, 0 red, yellow halfway, green the column's most common */
   const cMax = Object.fromEntries(cols.map((k) => [k, Math.max(0.005, ...rows.map((b) => v(k, b)))]));
@@ -137,9 +137,9 @@ export function fromTable(src, par, who = "field", where = "on this hole", { tit
     title ? el("p", { class: "ci7-sub" }, `Where the shots were played from · ${who}`) : null,
     el("table", { class: "ci7-sdt" }, [el("thead", {}, el("tr", {}, [el("th", {}, "From"), ...cols.map((k) => el("th", {}, `${ORD[k]} shot`))])),
       el("tbody", {}, rows.map((b) => el("tr", {}, [el("td", {}, b === "Holed" ? "Holed already" : b.replace("-", "–")), ...cols.map((k) => { const x = v(k, b);
-        return x < 0.005 ? el("td", { class: "z" }, "·") : el("td", { class: "c bar", title: x < 0.01 ? "<1%" : pct(x) }, el("i", { style: `width:calc((100% - 24px) * ${(Math.max(8, Math.min(100, (100 * x) / cMax[k])) / 100).toFixed(3)});background:${hue(k, x)}` }) /* (update 1292: from the left, a gap each side) */); })])))]),
+        return x < MIN ? el("td", { class: "z" }, "·") : el("td", { class: "c bar", title: x < 0.01 ? "<1%" : pct(x) }, el("i", { style: `width:calc((100% - 24px) * ${(Math.max(8, Math.min(100, (100 * x) / cMax[k])) / 100).toFixed(3)});background:${hue(k, x)}` }) /* (update 1292: from the left, a gap each side) */); })])))]),
     el("div", { class: "ci7-key" }, [el("span", {}, "Rare"), el("i"), el("span", {}, "Most common")]),
-    note(`Each shot on its own scale, from ${who === "field" ? "the field’s" : `${who}’s`} ${n.toLocaleString()} rounds ${where}: the longer and greener the bar, the more often that shot was played from there`)]);
+    note(`Each shot on its own scale, from ${who === "field" ? "the field’s" : `${who}’s`} ${n.toLocaleString()} rounds ${where}: the longer and greener the bar, the more often that shot was played from there. Only spots with at least 5% of a shot are shown; smaller ones are a dot`)]);
 }
 
 /* (update 1204) the player against the Top 10 as the Stats page's "Getting better or worse" rows: a track, the Top 10 a hollow dot,

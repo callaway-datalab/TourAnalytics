@@ -262,11 +262,11 @@ export function shotsHtml(src, par, who, rowsOrder, where = "the hole") {
   if (!src?.n) return `<div class="sec exp"><h3>WHERE THE SHOTS WERE PLAYED FROM</h3><p class="muted small">Shows once this course’s maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps).</p></div>`;
   const cols = []; for (let k = 2; k <= Math.min(4, par); k++) cols.push(k);
   const ORD = { 2: "2nd", 3: "3rd", 4: "4th" }, v = (k, b) => (src[k]?.[b] || 0) / src.n;
-  const rows = rowsOrder.filter((b) => cols.some((k) => v(k, b) >= 0.005));
+  const rows = rowsOrder.filter((b) => cols.some((k) => v(k, b) >= 0.05)); /* (update 1298: 5% or more) */
   return `<div class="sec exp"><h3>WHERE THE SHOTS WERE PLAYED FROM <small>${esc(who)} · ${src.n.toLocaleString()} rounds, ${esc(where)}</small></h3>
     <table class="ex"><thead><tr><th>From</th>${cols.map((k) => `<th class="c">${ORD[k]} shot</th>`).join("")}</tr></thead><tbody>
-    ${rows.map((b) => `<tr${b === "Holed" ? ' class="hl"' : ""}><td>${b === "Holed" ? "Holed already" : esc(b.replace("-", "–"))}</td>${cols.map((k) => { const x = v(k, b); return x < 0.005 ? `<td class="c z">·</td>` : `<td class="c"><div class="pb"><i style="width:${Math.min(100, x * 100).toFixed(1)}%;background:#d4b483"></i><b>${x < 0.01 ? "<1%" : pct(x)}</b></div></td>`; }).join("")}</tr>`).join("")}
-    </tbody></table></div>`;
+    ${rows.map((b) => `<tr${b === "Holed" ? ' class="hl"' : ""}><td>${b === "Holed" ? "Holed already" : esc(b.replace("-", "–"))}</td>${cols.map((k) => { const x = v(k, b); return x < 0.05 ? `<td class="c z">·</td>` : `<td class="c"><div class="pb"><i style="width:${Math.min(100, x * 100).toFixed(1)}%;background:#d4b483"></i><b>${x < 0.01 ? "<1%" : pct(x)}</b></div></td>`; }).join("")}</tr>`).join("")}
+    </tbody></table><p class="muted small">Only spots with at least 5% of a shot are shown; smaller ones are a dot.</p></div>`;
 }
 export const CSS2 = `
 .k2{font-size:10px;letter-spacing:.14em;color:#a07c3b;font-weight:800;margin:0 0 6px}.k2 small{letter-spacing:0;font-weight:400;margin-left:6px}
