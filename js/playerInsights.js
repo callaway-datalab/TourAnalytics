@@ -231,6 +231,17 @@ export function matchEventName(name, names) {
 }
 const tourCode = (tour) => (/korn|kft|^h$/i.test(String(tour || "")) ? "H" : /dp|euro|dpwt/i.test(String(tour || "")) ? null : "R");
 let schedP = null;
+/** (update 1272) the current season from the schedule's rows ({ start, end, year }): the newest season under way (an event
+ * of it started, its own year from the feed), or the next event's; and once this calendar year has fewer than 3 events left,
+ * next year's. Only a year the schedule has. */
+export function currentSeason(rows, today = new Date().toISOString().slice(0, 10)) {
+  const sOf = (e) => Number(e.year) || Number(String(e.start || "").slice(0, 4)) || 0, have = new Set(rows.map((e) => String(sOf(e))));
+  let y = 0; for (const e of rows) if (e.start && e.start <= today) y = Math.max(y, sOf(e));
+  const next = rows.filter((e) => e.start && e.start >= today).sort((a, b) => a.start.localeCompare(b.start))[0]; if (next) y = Math.max(y, sOf(next));
+  const cy = Number(today.slice(0, 4)), left = rows.filter((e) => e.start && e.start >= today && e.start.startsWith(String(cy))).length;
+  if (left < 3 && have.has(String(cy + 1))) y = Math.max(y, cy + 1);
+  return y && have.has(String(y)) ? String(y) : [...have].sort().at(-1) || null;
+}
 export function loadSchedule() { return (schedP ||= import("./liveData.js").then((m) => m.liveFile("schedule.json")).catch(() => null)); }
 /** { list: upcoming events on the player's tour [{ name, start, end, course }], fromSchedule } */
 export async function upcomingFor(tour) {

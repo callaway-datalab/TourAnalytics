@@ -321,7 +321,7 @@ async function drawHome(ctx) {
     /* (update 1269) it starts on the current season: the year of the next event on the schedule (in December, next year's
        first event, as Stats starts on the newest season), else the newest year on the schedule */
     const today = new Date().toISOString().slice(0, 10), next = sched.filter((e) => e.start >= today).map((e) => e.start).sort()[0];
-    const cur = (next ? next.slice(0, 4) : null) || (sched.length ? [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort().at(-1) : list[0]) || null;
+    const cur = sched.season || (next ? next.slice(0, 4) : null) || (sched.length ? [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort().at(-1) : list[0]) || null;
     /* (update 1271) two options only, a toggle as on Course Edges: this season's courses, or every course */
     year = yearPicked === "all" || !cur ? "all" : cur;
     const seg = el("div", { class: "seg small eq-seg cf-seg prc-seg2", role: "group", "aria-label": "Courses" }, [[cur, `${cur} Courses`], ["all", "All Courses"]].filter(([v]) => v).map(([v, l]) => {
@@ -363,7 +363,7 @@ async function drawHome(ctx) {
     Promise.all([import("../playerInsights.js"), import("../sg.js")]).then(async ([PI, { sameCourse }]) => {
       const S = await PI.loadSchedule(); const rows = [];
       for (const list of Object.values(S?.tours || {})) for (const e of list || []) if (e?.start && e.name) rows.push(e);
-      sched = rows; sched.match = PI.matchEventName; sched.same = sameCourse; yearsReady();
+      sched = rows; sched.season = PI.currentSeason(rows); /* (update 1272) */ sched.match = PI.matchEventName; sched.same = sameCourse; yearsReady();
     }).catch(() => {});
   }
   // (update 160) a real course, then a random one (update 162: a course's reports are inside it, under Course Maps)

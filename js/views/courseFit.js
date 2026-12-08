@@ -91,7 +91,7 @@ export async function fitTab(box, key, name, { dataOnly = false } = {}) {
     if (k) { const named = rows.filter((r) => !r.noCourse), hit = named.find((r) => r.key === k) || named.filter((r) => r.key.length >= 5 && k.length >= 5 && (r.key.includes(k) || k.includes(r.key))).sort((x, y) => Math.abs(x.key.length - k.length) - Math.abs(y.key.length - k.length))[0];
       return hit || rows.find((r) => r.noCourse && PI.matchEventName(e.name, evList(r))) || null; }
     return rows.find((r) => PI.matchEventName(e.name, evList(r))) || null; };
-  const sched = (SCH?.tours?.[code] || []).filter((e) => e.start && e.name).map((e) => ({ name: e.name, course: e.course || null, start: String(e.start).slice(0, 10), end: String(e.end || e.start).slice(0, 10), row: rowFor(e) })).sort((a, b) => a.start.localeCompare(b.start));
+  const sched = (SCH?.tours?.[code] || []).filter((e) => e.start && e.name).map((e) => ({ name: e.name, course: e.course || null, year: e.year ?? null, start: String(e.start).slice(0, 10), end: String(e.end || e.start).slice(0, 10), row: rowFor(e) })).sort((a, b) => a.start.localeCompare(b.start));
   const xx = (v) => `${v.toFixed(2)}×`, part = (c) => PI.CATN[c].toLowerCase();
   const why = (r) => { const most = [...r.parts].sort((a, b) => b.room - a.room)[0], least = [...r.parts].sort((a, b) => a.room - b.room)[0], big = [...r.parts].sort((a, b) => Math.abs(b.edge) - Math.abs(a.edge))[0];
     const edgeTxt = Math.abs(big.edge) < 0.01 ? `${Poss} game is worth about the same here as in a normal week.`
@@ -176,7 +176,7 @@ export async function fitTab(box, key, name, { dataOnly = false } = {}) {
   const saved = ld(), yrsS = [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort();
   const firstUp = sched.find((e) => e.end >= today);
   /* (update 1271) two options only: this season's courses (the year of the next event on the schedule) or every course */
-  const curYr = firstUp ? firstUp.start.slice(0, 4) : yrsS.at(-1) || null;
+  const curYr = PI.currentSeason(sched, today) || (firstUp ? firstUp.start.slice(0, 4) : yrsS.at(-1) || null); /* (update 1272) the season under way, as Stats */
   const ST = { yr: saved.yr === "all" || !curYr ? "all" : curYr, sort: ["date", "eff", "hist", "vs"].includes(saved.sort) ? saved.sort : "vs", dir: saved.dir === 1 || saved.dir === -1 ? saved.dir : null, /* (update 1194: a column, tapped in the table head) */ n: saved.n || 20, k: saved.k || 3, lock: saved.lock || {}, plan: null };
   const keep = () => sv({ yr: ST.yr, sort: ST.sort, dir: ST.dir, n: ST.n, k: ST.k, lock: ST.lock });
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], md = (d) => `${MON[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
