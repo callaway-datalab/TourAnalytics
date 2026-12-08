@@ -47,6 +47,7 @@ export async function drawHeat(ctx, course) {
   // the page: holes, then pins and the switches, then the picture
   const holeBar = el("div", { class: "sh-holes", role: "tablist", "aria-label": "Hole" });
   const pinBar = el("div", { class: "sh-pins", role: "group", "aria-label": "Pin" });
+  const yrBox = el("div", { class: "sh-yrs", hidden: true }); // (update 1291) the admin's Years panel: the years of a hole's shots, some left out
   // (update 494) the pins hardest first (by their scoring average to par; pins without scores last)
   const pinAvg = (n, p) => { const h = data.holes?.[n]?.pins?.[p]?.hist || {}; let t = 0, c = 0; for (const [k, v] of Object.entries(h)) { t += Number(k) * v; c += v; } return c ? t / c : -Infinity; };
   const pinsByHard = (n) => pinsOn(meta, data, n).map((p, i) => [p, pinAvg(n, p), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map((x) => x[0]);
@@ -109,7 +110,7 @@ export async function drawHeat(ctx, course) {
     popup(`Hole ${n} · ${pinTxt}`, el("div", { class: "ci7 ci7-inpop" }, tbl ? [tbl] : [el("p", { class: "ci7-note" }, ctx.state?.isAdmin ? "Shows once this course’s maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps)." : "Not ready for this course yet.")]), "Where the shots were played from");
     document.querySelector(".ip-popwrap")?.classList.add("ci7-popw");
   });
-  mount(body, el("section", { class: "panel sh-panel" }, [holeBar, el("div", { class: "sh-ctl" }, [pinBar, fromBtn]), head, hist, stratBox, shotRow, teeBox, udBox, calKey, stageWrap, legend, trKey, keys, el("div", { class: "sh-nav" }, [prev, next])]));
+  mount(body, el("section", { class: "panel sh-panel" }, [holeBar, el("div", { class: "sh-ctl" }, [pinBar, fromBtn]), yrBox, head, hist, stratBox, shotRow, teeBox, udBox, calKey, stageWrap, legend, trKey, keys, el("div", { class: "sh-nav" }, [prev, next])]));
 
   let Z = null, par = 4, size = { w: 0, h: 0 }, pinNow = null, imgFor = null, rot = false;
   // a wide hole on a phone: turned upright, tee at the bottom (as the Course Maps are)
@@ -290,7 +291,34 @@ export async function drawHeat(ctx, course) {
     restore?.addEventListener("change", async () => { const p = restore.value; if (!p) return; try { await setPinOff(meta, n, p, false); } catch (err) { console.error(err); alert("Couldn\u2019t bring that pin back."); } st.pin[n] ||= p; drawPins(n, pinsByHard(n)); paint(); });
     const edit = isAdmin ? (() => { const b = el("button", { type: "button", class: "link small sh-pin-edit" }, editPins ? "Done" : "Edit pins"); b.addEventListener("click", () => { editPins = !editPins; drawPins(n, pinsByHard(n)); }); return b; })() : null;
     const combine = isAdmin && editPins && pins.length >= 2 ? (() => { const b = el("button", { type: "button", class: "link small sh-pin-edit" }, "Combine pins"); b.addEventListener("click", () => { picking = new Set(); drawPins(n, pins); }); return b; })() : null;
-    mount(pinBar, [...(items.length ? items : [el("span", { class: "muted small" }, off.length ? "Every pin on this hole is deleted." : "No zones for this hole yet.")]), restore, combine, edit]);
+    const yrsBtn = isAdmin && meta.rawChunks ? (() => { const sk = meta.skipYears || {}, k = (sk["*"] || []).length + (sk[String(n)] || []).length;
+      const b = el("button", { type: "button", class: "link small sh-pin-edit" }, k ? `Years (${k} left out)` : "Years"); b.addEventListener("click", () => (yrBox.hidden ? openYears(n) : (yrBox.hidden = true))); return b; })() : null;
+    mount(pinBar, [...(items.length ? items : [el("span", { class: "muted small" }, off.length ? "Every pin on this hole is deleted." : "No zones for this hole yet.")]), restore, combine, edit, yrsBtn]);
+  }
+  // (update 1291) the years this hole's shots come from (with the pins used each year), and which to leave out, on this hole or
+  // the whole course (a redesigned green: the old years' shots don't fit the picture). Saving rebuilds the course's maps.
+  async function openYears(n) {
+    yrBox.hidden = false; mount(yrBox, el("p", { class: "muted small" }, "Reading this hole\u2019s shots by year\u2026"));
+    let list; try { list = await (await import("../courseRaw.js")).yearsOnHole(meta, n); } catch (err) { console.error(err); mount(yrBox, el("p", { class: "muted small" }, "Couldn\u2019t read the shots.")); return; }
+    if (st.hole !== n) return;
+    const sk = meta.skipYears || {}, hole = new Set((sk[String(n)] || []).map(String)), all = new Set((sk["*"] || []).map(String));
+    const cur = new Set((pinNow?.merged || [st.pin[n]]).map(String));
+    const rows = list.map((o) => { const pins = [...o.pins].sort((a, b) => b[1] - a[1]), here = pins.some(([p]) => cur.has(p));
+      const cb = (set, lbl) => { const c = el("input", { type: "checkbox", checked: set.has(o.year) }); c.addEventListener("change", () => { c.checked ? set.add(o.year) : set.delete(o.year); }); return el("label", { class: "sh-yr-cb" }, [c, lbl]); };
+      return el("tr", { class: here ? "sh-yr-here" : "" }, [el("td", { class: "sh-yr-y" }, o.year), el("td", { class: "num" }, o.shots.toLocaleString()),
+        el("td", {}, pins.map(([p]) => pinLabel(meta, n, p)).join(", ")), el("td", { class: "muted" }, [...o.events].join(", ")),
+        el("td", {}, cb(hole, `Hole ${n}`)), el("td", {}, cb(all, "Whole course"))]); });
+    const msg = el("p", { class: "muted small", role: "status" });
+    const save = el("button", { type: "button", class: "btn small" }, "Save and rebuild maps"), cancel = el("button", { type: "button", class: "btn ghost small" }, "Close");
+    cancel.addEventListener("click", () => { yrBox.hidden = true; });
+    save.addEventListener("click", async () => { save.disabled = true; cancel.disabled = true;
+      try { const R = await import("../courseRaw.js"); await R.setSkipYears(meta, { ...sk, [String(n)]: [...hole], "*": [...all] });
+        await R.buildCourse(meta, (t) => { msg.textContent = t; }); msg.textContent = "Done. Reloading the maps\u2026"; setTimeout(() => location.reload(), 400); }
+      catch (err) { console.error(err); msg.textContent = `Couldn\u2019t save that: ${err.message || err}`; save.disabled = false; cancel.disabled = false; } });
+    mount(yrBox, [el("p", { class: "sh-yrs-h" }, [el("strong", {}, `Hole ${n}: shots by year`), el("span", { class: "muted small" }, " \u00b7 highlighted: years with the pin shown")]),
+      el("div", { class: "table-scroll" }, el("table", { class: "plain sh-yrs-t" }, [el("thead", {}, el("tr", {}, ["Year", "Shots", "Pins", "Events", "Leave out", ""].map((h, i) => el("th", { class: i === 1 ? "num" : null }, h)))), el("tbody", {}, rows)])),
+      el("p", { class: "muted small" }, "Left-out years are taken out of this course\u2019s maps, scoring and insights when they\u2019re rebuilt. The shots stay saved, so a year can be brought back."),
+      el("div", { class: "cp-btns" }, [save, cancel]), msg]);
   }
   let paintKey = null, headYds = null;
   function drawHead() { const n = st.hole, pid = st.pin[n], pl = pid != null && data.holes?.[n]?.pins?.[pid] ? pinLabel(meta, n, pid) : null; mount(head, [el("h2", {}, `Hole ${n}${pl ? ` · ${pl}` : ""} · Par ${par}${headYds ? ` · ${headYds} yds` : ""}`)]); }

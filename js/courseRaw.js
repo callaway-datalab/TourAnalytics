@@ -6,7 +6,7 @@
  * course_upload.py (Python) only sends these. Every number on the maps (zones, history, past shots, Course Insights) is
  * worked out here, in the browser, by courseShots.js.
  */
-import { doc, getDoc, setDoc, deleteDoc, Bytes } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, Bytes } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
 import { chunkRowsZ, readChunk } from "./data.js";
 import { listHeatCourses, resetHeatList, cornerFit } from "./courseHeat.js";
@@ -169,7 +169,13 @@ export async function buildCourse(meta, onStatus = () => {}) {
   onStatus(`Working out ${meta.name} (${rows.length.toLocaleString()} shots)…`);
   await new Promise((r) => setTimeout(r, 20));
   const agg = shotAggregator(), cols = meta.rawCols || RAW_COLS;
-  for (let i = 0; i < rows.length; i += 100000) agg.add({ columns: cols, rows: rows.slice(i, i + 100000) });
+  // (update 1291) the years left out (a redesigned hole, or course): skipYears { "*": every hole, "15": hole 15 }
+  const sk = meta.skipYears || {}; let use = rows;
+  if (Object.values(sk).some((a) => a?.length)) { const iY = cols.indexOf("year"), iH = cols.indexOf("hole"), all = (sk["*"] || []).map(String);
+    use = rows.filter((r) => { const y = String(r[iY] ?? ""); return !all.includes(y) && !(sk[String(Number(r[iH]))] || []).map(String).includes(y); });
+    onStatus(`Working out ${meta.name} (${use.length.toLocaleString()} shots, ${(rows.length - use.length).toLocaleString()} left out by year)…`); }
+  if (!use.length) throw new Error(`Every shot of ${meta.name} is in a year left out.`);
+  for (let i = 0; i < use.length; i += 100000) agg.add({ columns: cols, rows: use.slice(i, i + 100000) });
   const list = agg.finish().sort((a, b) => b.players.size - a.players.size);
   if (!list.length) throw new Error(`No usable shots for ${meta.name}.`);
   const [name] = await uploadShotCourses(list.slice(0, 1), onStatus, { into: meta.id });
@@ -179,6 +185,20 @@ export async function buildCourse(meta, onStatus = () => {}) {
   await setDoc(doc(db, "courseHeat", meta.id), { builtVersion: BUILD_VERSION, builtAt: new Date(), needsBuild: false, placed }, { merge: true });
   resetHeatList();
   return name;
+}
+
+/** (update 1291) a hole's shots by year, from the raw shots: [{ year, shots, pins: Map(pin id → shots), events: Set }], newest first */
+export async function yearsOnHole(meta, hole) {
+  const rows = await loadRaw(meta), cols = meta.rawCols || RAW_COLS, iY = cols.indexOf("year"), iH = cols.indexOf("hole"), iP = cols.indexOf("pin_id"), iE = cols.indexOf("tournament"), by = new Map();
+  for (const r of rows) { if (Number(r[iH]) !== Number(hole)) continue; const y = iY >= 0 && r[iY] != null ? String(r[iY]) : "?";
+    const o = by.get(y) || by.set(y, { year: y, shots: 0, pins: new Map(), events: new Set() }).get(y); o.shots++;
+    const p = iP >= 0 ? String(r[iP] ?? "1").trim() || "1" : "1"; o.pins.set(p, (o.pins.get(p) || 0) + 1); if (iE >= 0 && r[iE]) o.events.add(String(r[iE])); }
+  return [...by.values()].sort((a, b) => b.year.localeCompare(a.year));
+}
+/** (update 1291) saves the years left out ({ "*": [...], "15": [...] }) and marks the course for a rebuild */
+export async function setSkipYears(meta, skip) {
+  const clean0 = Object.fromEntries(Object.entries(skip).map(([k, a]) => [k, [...new Set((a || []).map(String))].sort()]).filter(([, a]) => a.length));
+  await updateDoc(doc(db, "courseHeat", meta.id), { skipYears: clean0, needsBuild: true }); meta.skipYears = clean0; resetHeatList(); return clean0;
 }
 
 /** Builds every map that needs it (or all, with force), one after another. Returns their names. */

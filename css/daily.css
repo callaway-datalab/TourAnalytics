@@ -5931,3 +5931,10 @@ html[data-theme] .sp-whobox .sp-whol strong { color: #5fb2f2; }
 /* (update 1290) Green to work with: the heading centred on its own line, the numbers under it */
 .sh-room { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; }
 .sh-room .sh-room-h { display: block; }
+/* (update 1291) Strategy Maps: the admin's Years panel */
+.sh-yrs { margin: 8px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(212,180,131,0.35); background: rgba(212,180,131,0.06); }
+.sh-yrs-h { margin: 0 0 6px; }
+.sh-yrs-t { width: 100%; font-size: 12px; } .sh-yrs-t td, .sh-yrs-t th { padding: 4px 6px; vertical-align: top; }
+.sh-yrs-t .sh-yr-y { font-weight: 700; } .sh-yrs-t tr.sh-yr-here td { background: rgba(255,214,10,0.10); }
+.sh-yr-cb { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; cursor: pointer; }
+.sh-yrs .cp-btns { display: flex; gap: 8px; margin-top: 6px; }
