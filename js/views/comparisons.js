@@ -337,45 +337,74 @@ export async function render(main) {
           T.n++; B.n++; B.models.set(v, (B.models.get(v) || 0) + 1); }
         pooled.set(cmk, cat); }
       const picked = new Map(s.who?.kind === "prod" && !s.who.others ? s.who.specs.map((x) => [specKey(x), x]) : []);
-      const foot = el("div", { class: "cx-pfoot" }), list = el("div", { class: "cx-list" });
-      let at = null; /* null: the types; { type }: its brands; { type, brand }: its models */
-      { /* (update 1248) open at the type the other box (or this one) already has: Putters, then Odyssey against Ping */
-        const sp0 = (s.who?.kind === "prod" && s.who.specs?.[0]) || (o.who?.kind === "prod" && o.who.specs?.[0]);
-        const tp0 = sp0 ? (sp0.t === "model" ? gearInfo(sp0.v).kind : sp0.type) : null; if (tp0 && cat.has(tp0)) at = { type: tp0 }; }
-      const use = () => { const sp = [...picked.values()]; if (!sp.length) return; const lab = sp.length <= 2 ? sp.map(specLabel).join(" + ") : `${specLabel(sp[0])} + ${sp.length - 1} more`;
-        setWho({ kind: "prod", specs: sp, key: `prod:${sp.map(specKey).sort().join(",")}`, label: lab }); };
-      const drawFoot = () => mount(foot, picked.size ? [el("div", { class: "cx-picked" }, [el("span", { class: "cx-muted" }, "Picked:"), ...[...picked.entries()].map(([k, sp]) => pickChip(specLabel(sp), () => { picked.delete(k); fill(); drawFoot(); }))]) /* (update 1246) */, el("button", { type: "button", class: "cx-go", onclick: use }, `Use ${picked.size === 1 ? "this" : `these ${picked.size}`}`)]
-        : el("p", { class: "cx-muted" }, "Tap a type, then a brand, then models. Tap + to pick a whole type, a whole brand or a model; pick as many as you like (their shots pooled)."));
-      const tick = (sp) => { const k = specKey(sp), on = picked.has(k); return el("button", { type: "button", class: `cx-tick${on ? " on" : ""}`, "aria-pressed": String(on), "aria-label": `${on ? "Take out" : "Pick"} ${specLabel(sp)}`, onclick: () => { if (on) picked.delete(k); else picked.set(k, sp); fill(); drawFoot(); } }, on ? "✓" : "+"); };
-      const nTxt = (n) => `${n0(n)} shots`;
-      const fill = () => {
-        const rows = [];
-        if (!at) {
-          /* "All others of this type or brand (not in the other box)" */
-          const ow = o.who;
-          if (S.fmt !== "royale" && ow?.kind === "prod" && !ow.others) { /* (update 1248: head to head only) */
-            const bases = new Map(); for (const sp of ow.specs) { const tp = sp.t === "model" ? gearInfo(sp.v).kind : sp.type, br = sp.t === "model" ? gearInfo(sp.v).brand : sp.brand; if (!tp) continue;
-              bases.set(`${tp}|`, { type: tp, brand: null }); if (br && sp.t !== "type") bases.set(`${tp}|${br}`, { type: tp, brand: br }); }
-            for (const x of bases.values()) { const lab = `All other ${x.brand ? `${x.brand} ` : ""}${plural(x.type).toLowerCase()} (not in ${oTag})`;
-              rows.push(el("button", { type: "button", class: `cx-opt cx-oth${s.who?.others && s.who.others.type === x.type && (s.who.others.brand || null) === x.brand ? " on" : ""}`, onclick: () => setWho({ kind: "prod", others: x, specs: [], key: `oth:${x.type}|${x.brand || ""}`, label: lab }) }, [el("span", {}, lab), el("span", { class: "cx-n" }, "›")])); }
-          }
-          for (const [tp, T] of [...cat].sort((x, y) => y[1].n - x[1].n)) rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { at = { type: tp }; fill(); } }, [el("span", {}, plural(tp)), el("span", { class: "cx-n" }, `${nTxt(T.n)} ›`)]), tick({ t: "type", type: tp })]));
-        } else if (!at.brand) {
-          rows.push(el("button", { type: "button", class: "cx-back", onclick: () => { at = null; fill(); } }, "‹ All types"));
-          for (const [br, B] of [...cat.get(at.type).brands].sort((x, y) => y[1].n - x[1].n)) rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { at = { type: at.type, brand: br }; fill(); } }, [el("span", {}, br), el("span", { class: "cx-n" }, `${nTxt(B.n)} ›`)]), tick({ t: "brand", type: at.type, brand: br })]));
-        } else {
-          rows.push(el("button", { type: "button", class: "cx-back", onclick: () => { at = { type: at.type }; fill(); } }, `‹ All ${plural(at.type).toLowerCase()}`));
-          for (const [v, n] of [...cat.get(at.type).brands.get(at.brand).models].sort((x, y) => y[1] - x[1]).slice(0, 150)) rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { const sp = { t: "model", v }, k = specKey(sp); if (picked.has(k)) picked.delete(k); else picked.set(k, sp); fill(); drawFoot(); } }, [el("span", {}, gModel(v) || prodTxt(v)), el("span", { class: "cx-n" }, nTxt(n))]), tick({ t: "model", v })]));
+      /* (update 1249) the picker, redone in two clear steps: 1 the type (always on show, so it's plain you're in Drivers),
+         2 its brands, each a tick box for the whole brand that opens to tick single models; a search; the picks at the foot */
+      const typeOf = (sp) => (sp.t === "model" ? gearInfo(sp.v).kind : sp.type);
+      const brandOf = (sp) => (sp.t === "model" ? gearInfo(sp.v).brand || "—" : sp.brand);
+      let type = [...picked.values()].map(typeOf).find(Boolean) || null;
+      if (!type) { const sp0 = o.who?.kind === "prod" && o.who.specs?.[0]; const tp0 = sp0 ? typeOf(sp0) : o.who?.others?.type || null; if (tp0 && cat.has(tp0)) type = tp0; }
+      if (!type && cat.size === 1) type = [...cat.keys()][0];
+      const openB = new Set(), nTxt = (n) => `${n0(n)} shots`;
+      let q = "";
+      const word = () => plural(type || "product").toLowerCase();
+      const use = () => { const sp = [...picked.values()]; if (!sp.length) return; setWho({ kind: "prod", specs: sp, key: `prod:${sp.map(specKey).sort().join(",")}`, label: specsLabel(sp) }); };
+      const typeRow = el("div", { class: "cx-pt" }), main = el("div", { class: "cx-pmain" }), foot = el("div", { class: "cx-pfoot2" });
+      const box = (on, dis = false) => el("span", { class: `cx-cbx${on ? " on" : ""}${dis ? " dis" : ""}`, "aria-hidden": "true" }, on ? "✓" : "");
+      const toggle = (sp) => {
+        const k = specKey(sp);
+        if (picked.has(k)) picked.delete(k);
+        else {
+          if (sp.t === "type") picked.clear(); /* the whole type: nothing else needed */
+          else { picked.delete(specKey({ t: "type", type })); if (sp.t === "brand") for (const [k2, x] of [...picked]) if (x.t === "model" && brandOf(x) === sp.brand) picked.delete(k2); }
+          picked.set(k, sp);
         }
-        mount(list, rows.length ? rows : el("p", { class: "cx-muted" }, "No clubs or balls in the shot detail."));
+        drawMain(); drawFoot();
       };
-      fill(); drawFoot(); mount(body, [foot, list]);
+      const drawTypes = () => mount(typeRow, [el("p", { class: "cx-pstep" }, [el("b", {}, "1"), " Type"]),
+        el("div", { class: "cx-ptypes" }, [...cat].sort((x, y) => y[1].n - x[1].n).map(([tp, T]) => el("button", { type: "button", class: `cx-ptype${tp === type ? " on" : ""}`, "aria-pressed": String(tp === type),
+          onclick: () => { if (tp === type) return; type = tp; picked.clear(); openB.clear(); q = ""; drawTypes(); drawMain(); drawFoot(); } }, [el("span", {}, plural(tp)), el("small", {}, n0(T.n))])))]);
+      function drawMain() {
+        if (!type) { mount(main, el("p", { class: "cx-muted cx-pempty" }, "Pick a type of club or ball above.")); return; }
+        const T = cat.get(type), allT = picked.has(specKey({ t: "type", type }));
+        const rows = [];
+        /* the whole type, and (head to head) all the others of it not in the other box */
+        rows.push(el("button", { type: "button", role: "checkbox", "aria-checked": String(allT), class: `cx-prw top${allT ? " on" : ""}`, onclick: () => toggle({ t: "type", type }) }, [box(allT), el("span", { class: "cx-prn" }, `All ${word()}`), el("span", { class: "cx-n" }, nTxt(T.n))]));
+        const ow = o.who;
+        if (S.fmt !== "royale" && ow?.kind === "prod" && !ow.others && ow.specs.some((sp) => typeOf(sp) === type)) {
+          const bases = [{ type, brand: null }, ...[...new Set(ow.specs.filter((sp) => typeOf(sp) === type && sp.t !== "type").map(brandOf))].map((br) => ({ type, brand: br }))];
+          for (const x of bases) { const lab = `All other ${x.brand ? `${x.brand} ` : ""}${word()} (not in ${oTag})`;
+            rows.push(el("button", { type: "button", class: "cx-prw top oth", onclick: () => setWho({ kind: "prod", others: x, specs: [], key: `oth:${x.type}|${x.brand || ""}`, label: lab }) }, [el("span", { class: "cx-cbx ar", "aria-hidden": "true" }, "→"), el("span", { class: "cx-prn" }, lab)])); }
+        }
+        rows.push(el("p", { class: "cx-phint" }, "Tick a whole brand, or open it to tick single models."));
+        const t = q.trim().toLowerCase();
+        for (const [br, B] of [...T.brands].sort((x, y) => y[1].n - x[1].n)) {
+          const models = [...B.models].sort((x, y) => y[1] - x[1]);
+          const hitB = !t || br.toLowerCase().includes(t), mHits = t && !hitB ? models.filter(([v]) => prodTxt(v).toLowerCase().includes(t)) : models;
+          if (!hitB && !mHits.length) continue;
+          const spB = { t: "brand", type, brand: br }, onB = picked.has(specKey(spB)) || allT, open = openB.has(br) || (t && !hitB);
+          const nPick = models.filter(([v]) => picked.has(specKey({ t: "model", v }))).length;
+          rows.push(el("div", { class: `cx-pbr${open ? " open" : ""}` }, [
+            el("button", { type: "button", role: "checkbox", "aria-checked": String(onB), disabled: allT, class: `cx-prw${onB ? " on" : ""}`, onclick: () => toggle(spB) }, [box(onB, allT), el("span", { class: "cx-prn" }, [`All ${br} ${word()}`, nPick ? el("small", {}, ` · ${nPick} model${nPick > 1 ? "s" : ""} picked`) : null]), el("span", { class: "cx-n" }, nTxt(B.n))]),
+            el("button", { type: "button", class: "cx-pmod", "aria-expanded": String(!!open), onclick: () => { if (openB.has(br)) openB.delete(br); else openB.add(br); drawMain(); } }, [`${models.length} model${models.length > 1 ? "s" : ""}`, el("span", { "aria-hidden": "true" }, open ? " ▴" : " ▾")]),
+            open ? el("div", { class: "cx-pms" }, mHits.slice(0, 150).map(([v, n]) => { const sp = { t: "model", v }, on = picked.has(specKey(sp)) || onB;
+              return el("button", { type: "button", role: "checkbox", "aria-checked": String(on), disabled: onB, class: `cx-prw m${on ? " on" : ""}`, onclick: () => toggle(sp) }, [box(on, onB), el("span", { class: "cx-prn" }, gModel(v) || prodTxt(v)), el("span", { class: "cx-n" }, nTxt(n))]); })) : null,
+          ]));
+        }
+        mount(main, [el("p", { class: "cx-pstep" }, [el("b", {}, "2"), ` Pick ${word()} for ${tag}`]), inp, ...rows]);
+      }
+      const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a brand or model", "aria-label": "Find a brand or model", autocomplete: "off" });
+      inp.addEventListener("input", () => { q = inp.value; drawMain(); inp.focus(); });
+      const drawFoot = () => mount(foot, picked.size
+        ? [el("div", { class: "cx-picked" }, [...picked.entries()].map(([k, sp]) => pickChip(specLabel(sp), () => { picked.delete(k); drawMain(); drawFoot(); }))),
+          el("button", { type: "button", class: "cx-go", onclick: use }, picked.size === 1 ? `Use ${specLabel([...picked.values()][0])}` : `Use these ${picked.size} (their shots pooled)`)]
+        : el("p", { class: "cx-muted" }, type ? `Nothing picked yet. Tick a brand or a model.` : ""));
+      drawTypes(); drawMain(); drawFoot(); mount(body, [typeRow, main, foot]);
     };
     const MODES = [["people", "Players"], ["top", "Top 1/5/10"], ["rest", "Everyone else"], ["prod", "Products"]].filter(([v]) => allow.includes(v));
     const show = () => { mount(tabs, MODES.map(([v, l]) => el("button", { type: "button", class: `cx-wt-b${v === mode ? " on" : ""}`, "aria-pressed": String(v === mode), onclick: () => { if (v !== mode) { mode = v; show(); } } }, l)));
       if (mode === "people") people(); else if (mode === "top") top(); else if (mode === "rest") rest(); else prods(); };
     show();
-    close = await pop(only ? "Whose rounds?" : `What is ${tag}?`, MODES.length > 1 ? [tabs, body] : [body], allow.includes("prod") ? "Products: every player\u2019s shots with them" : MODES.length > 1 ? "Players, the top players or everyone else" : "A player");
+    close = await pop(only ? "Whose rounds?" : MODES.length === 1 && MODES[0][0] === "prod" ? `Pick products for ${tag}` : `What is ${tag}?`, MODES.length > 1 ? [tabs, body] : [body], allow.includes("prod") ? "Products · every player\u2019s shots with them" : MODES.length > 1 ? "Players, the top players or everyone else" : "A player");
   }
   async function addFilter(s, tag, startKind = null) {
     let close = () => {};

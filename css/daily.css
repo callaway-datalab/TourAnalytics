@@ -5313,3 +5313,40 @@ html[data-theme] .pm-hero > .pm-hero-foot { margin-top: 10px !important; }
   html[data-theme] .pm-hero > .pm-hero-foot { align-self: end; }
   html[data-theme] .pm-hero .pm-hero-v { font-size: 68px; }
 }
+/* (update 1249) Comparisons: the product picker in two steps (type, then brands that open to models), picks at the foot */
+.ip-popwrap .cx-pstep { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.ip-popwrap .cx-pstep b { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #e3b866; color: #0b0b0c; font-size: 11px; letter-spacing: 0; }
+.ip-popwrap .cx-pmain .cx-pstep { margin-top: 16px; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 700; }
+.ip-popwrap .cx-ptypes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ip-popwrap .cx-ptype { display: inline-flex; align-items: baseline; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule, #3d3b36); background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.ip-popwrap .cx-ptype small { font-size: 11.5px; font-weight: 600; opacity: .6; }
+.ip-popwrap .cx-ptype.on { background: #e3b866; border-color: #e3b866; color: #0b0b0c; }
+.ip-popwrap .cx-ptype.on small { opacity: .75; }
+.ip-popwrap .cx-pmain { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule, #2b2a27); }
+.ip-popwrap .cx-pempty { padding: 18px 0; text-align: center; }
+.ip-popwrap .cx-pmain .cx-find { margin: 0 0 4px; }
+.ip-popwrap .cx-prw { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--rule, #2b2a27); background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.ip-popwrap .cx-prw:disabled { cursor: default; opacity: .7; }
+.ip-popwrap .cx-prw.top { font-weight: 700; }
+.ip-popwrap .cx-prw.oth { color: #e3b866; }
+.ip-popwrap .cx-prw.m { padding-left: 34px; font-size: 14px; min-height: 44px; }
+.ip-popwrap .cx-prn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ip-popwrap .cx-prn small { font-size: 12px; opacity: .65; }
+.ip-popwrap .cx-cbx { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--rule2, #5a5852); font-size: 14px; font-weight: 900; }
+.ip-popwrap .cx-cbx.on { background: #e3b866; border-color: #e3b866; color: #0b0b0c; }
+.ip-popwrap .cx-cbx.dis.on { opacity: .6; }
+.ip-popwrap .cx-cbx.ar { border: 0; color: #e3b866; }
+.ip-popwrap .cx-pbr { position: relative; }
+.ip-popwrap .cx-pbr > .cx-prw { padding-right: 118px; }
+.ip-popwrap .cx-pmod { position: absolute; right: 0; top: 7px; min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--rule, #3d3b36); background: none; color: inherit; font: inherit; font-size: 12.5px; font-weight: 700; opacity: .85; cursor: pointer; }
+.ip-popwrap .cx-pbr.open > .cx-pmod { background: rgba(227, 184, 102, .14); border-color: rgba(227, 184, 102, .5); }
+.ip-popwrap .cx-pbr .cx-prw > .cx-n { margin-right: 4px; }
+.ip-popwrap .cx-pms { border-left: 2px solid rgba(227, 184, 102, .35); margin-left: 14px; }
+.ip-popwrap .cx-pms .cx-prw.m { padding-left: 14px; }
+.ip-popwrap .cx-pfoot2 { position: sticky; bottom: -1px; z-index: 2; margin: 12px -2px 0; padding: 10px 2px 4px; background: var(--card, #161618); border-top: 1px solid var(--rule, #2b2a27); }
+.ip-popwrap .cx-pfoot2 .cx-go { margin-top: 8px; }
+.ip-popwrap .cx-pfoot2 .cx-picked { margin: 0; }
+@media (max-width: 520px) { .ip-popwrap .cx-pbr > .cx-prw { padding-right: 104px; } .ip-popwrap .cx-pbr .cx-prw > .cx-n { display: none; } }
+.ip-popwrap .cx-ptype { align-items: center; }
+.ip-popwrap .cx-pmain .cx-pstep { margin-top: 0; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 800; }
+.ip-popwrap .cx-phint { margin: 14px 0 2px; font-size: 13px; opacity: .65; }
