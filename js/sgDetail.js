@@ -1,6 +1,7 @@
 // (sgDashboard split) The category detail: stat blocks, trends, rankings, SG Trends by Product, SG by Club.
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
 import { LEAVE_SCALE, catName, el, fmtSG, gearInfo, gearList, getState, groupObs, infoTip, leaveHistogram, leavePoints, localDay, missSplit, nf1, shortDate, sliceTotals, statAgg, trend } from "./sgShared.js";
+import { saveMin } from "./minRounds.js"; // (update 1260)
 import { formN, pctColor, pctOfRank } from "./defs.js"; // (update 814: the shared form window)
 
 /* ------------------------------ category detail ------------------------------ */
@@ -207,7 +208,12 @@ export function minRoundsBox(S, players, onMin = null) {
   const v = S.minRoundsFor(players);
   const inp = el("input", { type: "number", min: 1, max: 999, value: v, class: "hb-min-in", "aria-label": "Minimum rounds played" });
   const most = S.curMost;
-  inp.addEventListener("change", () => { S.st.minRounds = Math.max(1, Math.round(Number(inp.value) || 1)); S.st.minRoundsAt = most; setTimeout(onMin || S.draw, 0); });
+  inp.placeholder = "Auto";
+  // (update 1260) kept on this device for Home and the PDF reports too; empty: back to Auto
+  inp.addEventListener("change", () => { const blank = String(inp.value).trim() === "";
+    S.st.minRounds = blank ? null : Math.max(1, Math.round(Number(inp.value) || 1)); S.st.minRoundsAt = blank ? null : most;
+    if (!S.opts?.entered && !S.opts?.practice) saveMin(S.st.minRounds, most);
+    setTimeout(onMin || S.draw, 0); });
   const what = S.sgEligible ? "round" : S.unit;
   return el("label", { class: "hb-min", title: S.sgEligible && !S.isSG() ? "Only players with at least this many strokes-gained rounds in the selection (the same players for every stat)" : `Only players with at least this many ${what}s in the selection` }, [`Min. ${what}s`, inp]);
 }

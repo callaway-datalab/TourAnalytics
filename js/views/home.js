@@ -6,6 +6,7 @@
 // the admin any player, and the tour.
 import { pctColor, pctOfRank } from "../defs.js"; // (update 1243)
 import { el, mount, calAllowed, holdToTalk, icon, byTour } from "../ui.js";
+import { minFor, minKey } from "../minRounds.js"; // (update 1260)
 import { aggPlanHTML } from "../aggPlan.js"; // (update 1134)
 import * as PT from "../playerTypes.js"; // (update 1135)
 import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
@@ -1256,12 +1257,12 @@ export async function render(main, { previewClient } = {}) {
   const eventsOf = (rs) => { const m = new Map(); for (const r of rs) { const kk = `${r.event}|${yrOf(r)}`; (m.get(kk) || m.set(kk, { event: r.event, year: yrOf(r), rs: [] }).get(kk)).rs.push(r); } return [...m.values()].map((e) => ({ ...e, end: e.rs.map((r) => String(r.date)).sort().at(-1), avg: avgOf(e.rs, tot) })).sort((a, b) => a.end.localeCompare(b.end)); };
   // season ranks among the players with enough rounds (the Stats page's default Min. rounds)
   let rankMemo = null;
-  const ranksFor = (year) => { if (rankMemo?.year === year && rankMemo.tour === tourPick) return rankMemo;
+  const ranksFor = (year) => { if (rankMemo?.year === year && rankMemo.tour === tourPick && rankMemo.mk === minKey()) return rankMemo;
     const ps = field.map((p) => ({ k: p.key, rs: rawOf(p).filter((r) => inYr(r, year)) })).filter((p) => p.rs.length); // (update 729: only the players on the tour picked)
-    const most = Math.max(0, ...ps.map((p) => p.rs.length)), minR = Math.max(1, Math.floor((most * 0.33) / 5) * 5);
+    const most = Math.max(0, ...ps.map((p) => p.rs.length)), minR = minFor(most); // (update 1260: the Stats page's Min. rounds)
     const ok = ps.filter((p) => p.rs.length >= minR), by = {};
     for (const c of ["TOTAL", ...cats]) { const v = ok.map((p) => [p.k, avgOf(p.rs, c === "TOTAL" ? tot : (r) => inCat(r, c))]).sort((a, b) => b[1] - a[1]), q = (x) => Math.round(x * 100) / 100; let rk = 0; by[c] = new Map(v.map(([k, x], i) => { if (!i || q(x) !== q(v[i - 1][1])) rk = i + 1; return [k, rk]; })); by[`${c}#`] = v.length; by[`${c}$`] = v; } /* (update 1119: $: the ranked list, for the rank pop-up) */ // (update 849: ties share the place)
-    rankMemo = { year, tour: tourPick, by }; return rankMemo; };
+    rankMemo = { year, tour: tourPick, by, mk: minKey() }; return rankMemo; };
   // (update 734) the best round on the tour picked in a season (every player's), to say when a player's best is everyone's
   const tbMemo = new Map();
   const tourBestOf = (yr) => { const kk = `${yr}|${tourPick}`; if (!tbMemo.has(kk)) { let m = -Infinity; for (const p of field) for (const r of rawOf(p)) if (inYr(r, yr) && !r.eventLevel) { const v = tot(r); if (v > m) m = v; } tbMemo.set(kk, m); } return tbMemo.get(kk); };
@@ -1272,9 +1273,9 @@ export async function render(main, { previewClient } = {}) {
     const u = ev ? eventsOf(rs).map((e) => e.rs) : rs.map((r) => [r]), n = ev ? 3 : 12; if (u.length < 2 * n) return null;
     return { n, lbl: ev ? `${n} events` : `${n} rounds`, last: u.slice(-n).flat(), prev: u.slice(-2 * n, -n).flat() }; };
   let sfMemo = null;
-  const seasonField = () => { const SY = seasonYr(), kk = `${SY}|${tourPick}|${field.length}`; if (sfMemo?.k === kk) return sfMemo;
+  const seasonField = () => { const SY = seasonYr(), kk = `${SY}|${tourPick}|${field.length}|${minKey()}`; if (sfMemo?.k === kk) return sfMemo;
     const all = field.map((p) => ({ k: p.key, rs: sgRounds(rawOf(p)).filter((r) => inYr(r, SY)) })).filter((p) => p.rs.length);
-    const most = Math.max(0, ...all.map((p) => p.rs.length)), minR = Math.max(1, Math.floor((most * 0.33) / 5) * 5);
+    const most = Math.max(0, ...all.map((p) => p.rs.length)), minR = minFor(most); // (update 1260)
     sfMemo = { k: kk, SY, all, ok: all.filter((p) => p.rs.length >= minR), minR }; return sfMemo; };
   const sdOf = (xs) => { if (xs.length < 2) return null; const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); };
   // a stat over a set of rounds (the whole-round number when there is one, else every part of the game's)
@@ -1327,7 +1328,7 @@ export async function render(main, { previewClient } = {}) {
     /* (update 1138) who's in: the Rankings rule (Stats › Rankings' default Min. rounds): strokes-gained rounds this season, at
        least 33% of the most anyone has, rounded down to a 5 (under 15 most: 33% of it, at least 1) */
     const nR = new Map(seasonField().all.map((p) => [p.k, p.rs.length])), most = Math.max(0, ...nR.values());
-    const minR = most >= 15 ? Math.max(1, Math.floor((most * 0.33) / 5) * 5) : Math.max(1, Math.floor(most * 0.33));
+    const minR = minFor(most); // (update 1260: the Stats page's Min. rounds)
     const ps = list.filter(([k]) => (nR.get(k) || 0) >= minR).map(([k, v]) => { const P = Object.fromEntries(cats.map((c) => [c, pc(c, k)])); return cats.every((c) => P[c] != null) ? { k, v, P, t: PT.typeOf(P) } : null; }).filter(Boolean);
     if (ps.length < 10) return null;
     const tot = ps.length, by = new Map(PT.TYPES.map((t) => [t.id, ps.filter((p) => p.t === t.id)]));
@@ -1831,7 +1832,7 @@ export async function render(main, { previewClient } = {}) {
     const on = tourPick && tourPick !== ALL ? ` on the ${tourName(tourPick)}` : "", W0 = `${yr0}${on}`;
     const sp = field.map((p) => ({ k: p.key, rs: sgRounds(rawOf(p)).filter((r) => yrOf(r) === yr0) })).filter((p) => p.rs.length);
     const rl = (rs) => rs.filter((r) => !r.eventLevel); // single rounds only (not a whole event in one row)
-    const most = Math.max(0, ...sp.map((p) => p.rs.length)), minR = Math.max(1, Math.floor((most * 0.33) / 5) * 5), ok = sp.filter((p) => p.rs.length >= minR);
+    const most = Math.max(0, ...sp.map((p) => p.rs.length)), minR = minFor(most), ok = sp.filter((p) => p.rs.length >= minR);
     // (update 771) each in a sub-section: the last event, the last 3 months, or the year to date
     const add = (id, score, title, detail, grp) => out.push({ id: `tb-${id}`, k: null, kind: "Tour", score, title, detail, to: "Leaderboards", run: toLead(title), grp: grp || (/^(week|ev-)/.test(id) ? "last" : "ytd") });
     // the round of the year

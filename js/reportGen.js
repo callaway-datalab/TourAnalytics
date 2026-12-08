@@ -8,6 +8,7 @@
 //   • the top 3-5 things to work on, with the strokes they cost and a practice suggestion
 // The insights are calculated from the numbers (not written by an AI). If an AI summary service is set up
 // (PORTAL_CONFIG.insightsUrl, see functions/insights), its written summary is added too.
+import { minFor as siteMinFor } from "./minRounds.js"; // (update 1260)
 import { el, mount } from "./ui.js";
 import { getState } from "./auth.js";
 import { watchClientDatasets, getDatasetRows, getFieldStats, uploadDocument, logReportRun } from "./store.js";
@@ -78,7 +79,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   // (the number set on the Stats page, or its default: 33% of the most rounds played, down to a 5)
   // (update 1259) no Min. rounds given: the Stats page's default (under 15 rounds at most: a third of them)
   const mostR = Math.max(mine.length, ...played.map((p) => p.rounds.length));
-  const minR = Number(minRounds) >= 1 ? Math.round(Number(minRounds)) : mostR >= 15 ? defaultMinRounds(mostR) : Math.max(1, Math.floor(mostR * 0.33));
+  const minR = Number(minRounds) >= 1 ? Math.round(Number(minRounds)) : siteMinFor(mostR); // (update 1260: the Stats page's Min. rounds, as picked)
   const others = played.filter((p) => p.rounds.length >= minR);
   const everyone = [{ key: me.key, label: me.label, rounds: mine }, ...others];
   const detail = !field.some((p) => p.summaryOnly);

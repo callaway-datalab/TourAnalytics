@@ -4,6 +4,7 @@
  */
 import { internalHash, hashViewOf, showPretty } from "./pageUrls.js"; // (update 1004)
 import { productEditsOf } from "./sg.js";
+import { savedMin, minDefault as siteMinDefault } from "./minRounds.js"; // (update 1260)
 import { careerBlocks, statBlocksCmp, getState, drillFor, drillLine, practiceOpen, goalStatsFor, isMine, favoriteKeys, el, mount, loadScript, infoTip, CATEGORIES, applyFilters, roundFilter, filterOptions, sliceTotals, sgPerRound, sgBy, trend, statTable, statTableFull, shortDate, missSplit, leavePoints, leaveHistogram, rank, gradeColor, sgColor, fmtSG, defaultMinRounds, statRounds, statAgg, statDef, fmtStat, statsIn, groupObs, gearInfo, gearLabel, gearList, distLead, localDay, LEVELS, PLAN_ADDED, PLAN_SEEN, bucketsOf, groupSplit, kv, sgn2, splitOf, sumSplit, mixWords, mixLead, MIX_CAUSE, CHART_JS, SPANS, SUMMARY, BREAKDOWNS, LEAVE_SCALE, nf1, catName, peakNote, planEditor } from "./sgShared.js";
 import * as sgFilters from "./sgFilters.js";
 import * as sgHero from "./sgHero.js";
@@ -221,6 +222,8 @@ export function sgDashboard(container, opts) {
   // no comparison dots and no rankings
   let soloTour = false;
   const st = opts.state || {};
+  // (update 1260) Min. rounds: the one picked last time on this device (Home and the reports use the same)
+  if (st.minRounds == null && !opts.entered && !opts.practice) { const m = savedMin(); if (m) { st.minRounds = m.set; st.minRoundsAt = m.at; } }
   // (update 726) a question from Home: the filters it needs (season, Focus on a part of the game, a product kind …) and the
   // section to scroll to; kept 20 s, as the page may be drawn more than once while its data loads
   try { const pre = JSON.parse(sessionStorage.getItem("ta.statsPreset") || "null");
@@ -793,7 +796,7 @@ export function sgDashboard(container, opts) {
   // only, one tournament, ...) lowers it too. Until you set it: the default share of the most rounds. Once
   // you set it: the same share of the most rounds as when you set it (40 of 80 is 10 of 20).
   let curMost = 0;
-  const minDefault = (most) => (most >= 15 ? defaultMinRounds(most) : Math.max(1, Math.floor(most * 0.33)));
+  const minDefault = siteMinDefault; // (update 1260: the site's one rule, js/minRounds.js)
   function minFor(...a) { return sgDetail.minFor(S, ...a); }
   const minRoundsFor = (players) => {
     if (sgEligible) return sgMinR; // (strokes-gained rounds decide, for every stat)
