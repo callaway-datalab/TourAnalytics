@@ -857,7 +857,7 @@ function renderRound(main, params, flash, previewClient) {
   function suggestClub(s, i) {
     if (!bag.length || s.clubPicked || (s.club && !s.clubAuto)) return;
     const h = round?.holes?.[holeIdx];
-    const isCat = (c, k) => c.cat === k || new RegExp(k, "i").test(c.label);
+    const isCat = (c, k) => (c.cat ? c.cat === k : new RegExp(`^${k}`, "i").test(c.label)); // (update 1285: "Non-Driver" isn't a driver)
     let c = null;
     if (s.startLie === "Green") c = bag.find((x) => isCat(x, "Putter"));
     else if (i === 0 && s.startLie === "Tee box" && h && h.par >= 4) c = bag.find((x) => isCat(x, "Driver"));

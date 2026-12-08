@@ -8,6 +8,7 @@ export const MAX_CLUBS = 14;
 const deg = (list) => list.map((n) => `${n}\u00b0`);
 export const CLUB_TYPES = {
   Driver: [...deg([7, 8, 8.5, 9, 9.5, 10, 10.5, 11, 12]), "Driver"], // (update 828: "Driver": loft not recorded, as from the stats data)
+  "Non-Driver": ["Non-Driver"], // (update 1285: a wood or hybrid from the stats data, which can't say which; the player can edit it to what it is)
   "Fairway Wood": ["2w", "3w", "4w", "5w", "7w", "9w", "11w"],
   Hybrid: ["2H", "3H", "4H", "5H", "6H", "7H"],
   Iron: ["1i", "2i", "3i", "4i", "5i", "6i", "7i", "8i", "9i", "PW", "AW"],
@@ -29,6 +30,7 @@ export function clubRank(label) {
   const s = String(label);
   const n = parseFloat(s.replace(/[^\d.]/g, "")) || 0;
   if (/^driver/i.test(s)) return 0 + n / 100;
+  if (/^non\W*driver/i.test(s)) return 0.5;
   if (/^\d+w$/i.test(s)) return 1 + n / 100;
   if (/^\d+H$/.test(s)) return 2 + n / 100;
   if (/^\d+i$/i.test(s)) return 3 + n / 100;

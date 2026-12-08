@@ -5,7 +5,7 @@ import * as PI from "./playerInsights.js";
 import { gearInfo } from "./sg.js";
 // (the club order as bag.js sorts it: driver, woods, hybrids, irons, wedges, putter; kept here so this needs no database)
 function clubRank(label) { const t = String(label), n = parseFloat(t.replace(/[^\d.]/g, "")) || 0;
-  if (/^driver/i.test(t)) return n / 100; if (/^\d+w$/i.test(t)) return 1 + n / 100; if (/^\d+H$/.test(t)) return 2 + n / 100; if (/^\d+i$/i.test(t)) return 3 + n / 100;
+  if (/^driver/i.test(t)) return n / 100; if (/^non\W*driver/i.test(t)) return 0.5; if (/^\d+w$/i.test(t)) return 1 + n / 100; if (/^\d+H$/.test(t)) return 2 + n / 100; if (/^\d+i$/i.test(t)) return 3 + n / 100;
   if (/^PW$/i.test(t)) return 3.98; if (/^AW$/i.test(t)) return 3.99; if (/wedge/i.test(t)) return 4 + n / 1000; if (/putter/i.test(t)) return 5; return 6; }
 
 const deg = (n) => `${n}°`;
@@ -36,6 +36,7 @@ export function woodOf(lbl0, kind, model) { const lbl = /non\W*driver/i.test(Str
   if (!mini && !WOOD_KINDS.has(kind) && w?.cat !== "Fairway Wood" && w?.cat !== "Hybrid") return null;
   if (w && ["Iron", "Wedge", "Putter"].includes(w.cat)) return null; if (/\biron\b|wedge/i.test(t) && !/hybrid|wood/i.test(t)) return null;
   if (mini) return { cat: "Driver", type: "Driver" }; if (w?.cat === "Driver") return null;
+  return { cat: "Non-Driver", type: "Non-Driver" }; // (update 1285: one Non-Driver; the player can edit it to a fairway wood or hybrid)
   const n = (re) => { const m = re.exec(t); return m ? `${m[1]}` : null; };
   if (w?.cat === "Hybrid" || kind === "Hybrid" || /hybrid|rescue|\b\d+\s*h\b/i.test(t)) { const h = w?.cat === "Hybrid" ? w.type : n(/\b(\d+)\s*(?:h|hy|hyb|hybrid)\b/i) ? `${n(/\b(\d+)\s*(?:h|hy|hyb|hybrid)\b/i)}H` : null; return { cat: "Hybrid", type: ["2H", "3H", "4H", "5H", "6H", "7H"].includes(h) ? h : "3H" }; }
   const f = w?.cat === "Fairway Wood" ? w.type : n(/\b(\d+)\s*(?:w|wood|fw)\b/i) ? `${n(/\b(\d+)\s*(?:w|wood|fw)\b/i)}w` : null;

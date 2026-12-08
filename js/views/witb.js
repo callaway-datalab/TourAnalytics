@@ -48,7 +48,7 @@ function tourCard(key, name, onData) {
     // (update 830) the whole career, grouped as My Bag is (Drivers, Fairway woods … Putters, then the balls); the ones in the bag now lit
     // (update 831) the data's own kinds: Drivers apart from Non-Drivers (woods and irons off the tee), Irons apart from Wedges;
     // each group best first by strokes gained per round, the values coloured
-    const GROUPS = [["Driver", "Drivers"], ["Non-Driver", "Non-Drivers"], ["Fairway Wood", "Fairway woods"], ["Hybrid", "Hybrids"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putters"], [null, "Other clubs"]];
+    const GROUPS = [["Driver", "Drivers"], ["Non-Driver", "Non-Driver"], ["Fairway Wood", "Fairway woods"], ["Hybrid", "Hybrids"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putters"], [null, "Other clubs"]];
     const KNOWN = new Set(GROUPS.map(([g]) => g).filter(Boolean)), groupOf = (c) => (c.kind && KNOWN.has(c.kind) ? c.kind : c.cat && KNOWN.has(c.cat) ? c.cat : null);
     const bySg = (a, b) => (b.sg ?? -99) - (a.sg ?? -99);
     const sgTd = (v, dp = 2) => el("td", { class: "num strong", style: v == null ? "" : `color:${sgColor(v * (dp === 3 ? 20 : 1))}` }, v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(dp)}`);
@@ -170,7 +170,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   };
 
   /* ---------- add a club (or, for irons and wedges, a whole set) ---------- */
-  const cat = el("select", { "aria-label": "Club" }, [el("option", { value: "" }, "Club\u2026"), ...CLUB_CATS.map((k) => el("option", { value: k }, k))]);
+  const cat = el("select", { "aria-label": "Club" }, [el("option", { value: "" }, "Club\u2026"), ...CLUB_CATS.filter((k) => k !== "Non-Driver").map((k) => el("option", { value: k }, k))]); // (update 1285: Non-Driver is the stats data's; a club added by hand is a fairway wood or a hybrid)
   const type = el("select", { "aria-label": "Type", disabled: true }, el("option", { value: "" }, "Type\u2026"));
   const brand = el("input", { placeholder: "Brand", maxLength: 40, autocomplete: "off", "aria-label": "Brand" });
   const model = el("input", { placeholder: "Model", maxLength: 50, autocomplete: "off", "aria-label": "Model" });
@@ -270,7 +270,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   /* ---------- editing a club ---------- */
   let editing = null; // id of the club being edited
   function editRow(c) {
-    const ecat = el("select", { "aria-label": "Club" }, CLUB_CATS.map((k) => el("option", { value: k, selected: c.cat === k }, k)));
+    const ecat = el("select", { "aria-label": "Club" }, CLUB_CATS.filter((k) => k !== "Non-Driver" || c.cat === k).map((k) => el("option", { value: k, selected: c.cat === k }, k)));
     const etype = el("select", { "aria-label": "Type" });
     const fill = () => mount(etype, (CLUB_TYPES[ecat.value] || []).map((t) => el("option", { value: t, selected: c.type === t }, t)));
     fill(); ecat.addEventListener("change", fill);
@@ -340,7 +340,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   // "All your clubs", grouped by club type (Driver, Fairway Wood, Hybrid, Iron, Wedge, Putter). Irons of the same
   // brand and model are a set, shown as one row that opens to its clubs. Where you have more than one of the same
   // club (two drivers, two 7-irons), a champagne star marks the one with the best SG / Attempt.
-  const GROUP_NAMES = { Driver: "Drivers", "Fairway Wood": "Fairway woods", Hybrid: "Hybrids", Iron: "Irons", Wedge: "Wedges", Putter: "Putters" };
+  const GROUP_NAMES = { Driver: "Drivers", "Non-Driver": "Non-Driver", "Fairway Wood": "Fairway woods", Hybrid: "Hybrids", Iron: "Irons", Wedge: "Wedges", Putter: "Putters" };
   let openSets = new Set();
   try { openSets = new Set(JSON.parse(localStorage.getItem("ta:witbOpenSets") || "[]")); } catch { /* fine */ }
   const keepOpenSets = () => { try { localStorage.setItem("ta:witbOpenSets", JSON.stringify([...openSets])); } catch { /* fine */ } };
@@ -351,9 +351,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   // rounds and strokes gained per round, from the shot data) and its own (rounds entered and strokes gained per attempt).
   // A club from the stats data that isn't in the list shows too (tap it to put it in the bag, or + to add it to the list).
   const nrm = (x) => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
-  const tourMatch = (c) => (tourT?.career || []).filter((t) => t.cat === c.cat && t.type === c.type && nrm(`${t.brand} ${t.model}`) === nrm(clubMake(c)));
+  // (update 1285) a club and the stats data's: the same club, or the data's Non-Driver and a fairway wood / hybrid (edited from it)
+  const ndSame = (c, t) => (c.cat === t.cat && c.type === t.type) || (t.cat === "Non-Driver" && ["Fairway Wood", "Hybrid"].includes(c.cat));
+  const tourMatch = (c) => (tourT?.career || []).filter((t) => ndSame(c, t) && nrm(`${t.brand} ${t.model}`) === nrm(clubMake(c)));
   const tAgg = (list) => { if (!list.length) return null; const n = list.reduce((a, t) => a + (t.rounds || 0), 0), yrs = [...new Set(list.flatMap((t) => [...(t.yrs || [])]))].sort();
-    return { rounds: Math.max(...list.map((t) => t.rounds || 0)), sg: n ? list.reduce((a, t) => a + (t.sg || 0) * (t.rounds || 0), 0) / n : null, seasons: yrs.length > 1 ? `${yrs[0]}-${String(yrs.at(-1)).slice(2)}` : yrs[0] || list[0].seasons || "", shot: perShot(list), gear: list[0].gear || null, inBag: list.some((t) => t.inBag) }; };
+    return { rounds: Math.max(...list.map((t) => t.rounds || 0)), sg: (() => { const L = list.filter((t) => t.sg != null), m = L.reduce((a, t) => a + (t.rounds || 0), 0); return m ? L.reduce((a, t) => a + t.sg * (t.rounds || 0), 0) / m : null; })(), /* (update 1285: a Non-Driver has none) */ seasons: yrs.length > 1 ? `${yrs[0]}-${String(yrs.at(-1)).slice(2)}` : yrs[0] || list[0].seasons || "", shot: perShot(list), gear: list[0].gear || null, inBag: list.some((t) => t.inBag) }; };
   const tourCells = (a) => [el("td", { class: "num c-trd" }, a ? String(a.rounds) : "\u2014"),
     el("td", { class: "num c-tsg strong", style: a?.sg == null ? "" : `color:${sgColor(a.sg)}` }, a?.sg == null ? "\u2014" : `${a.sg >= 0 ? "+" : ""}${a.sg.toFixed(2)}`),
     el("td", { class: "num c-tsh strong", style: a?.shot == null ? "" : `color:${sgColor(a.shot * 20)}` }, a?.shot == null ? "\u2014" : `${a.shot >= 0 ? "+" : ""}${a.shot.toFixed(3)}`)];
@@ -438,7 +440,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     }
     const rows = [];
     // (update 842) the stats data's clubs not in the list (by club and model)
-    const virt = (tourT?.career || []).filter((t) => !library.some((c) => c.cat === t.cat && c.type === t.type && nrm(clubMake(c)) === nrm(`${t.brand} ${t.model}`)));
+    const virt = (tourT?.career || []).filter((t) => !library.some((c) => ndSame(c, t) && nrm(clubMake(c)) === nrm(`${t.brand} ${t.model}`)));
     for (const cat of CLUB_CATS) {
       const list = sorted(library.filter((c) => c.cat === cat));
       const vl = virt.filter((t) => t.cat === cat), vRows = (cat === "Iron" ? virtSets(vl) : vl).sort((a, b) => (b.sg ?? -99) - (a.sg ?? -99)); // (update 842)
@@ -515,7 +517,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   // (update 830) the list gets their whole career's clubs; the bag, the ones in it now
   const fillFrom = (T, quiet) => {
     if (readOnly || !T || !loaded) return false;
-    const same = (a, b) => a.cat === b.cat && a.type === b.type && String(a.brand || "").toLowerCase() === String(b.brand || "").toLowerCase() && String(a.model || "").toLowerCase() === String(b.model || "").toLowerCase();
+    const same = (a, b) => (a.cat === b.cat && a.type === b.type || (b.cat === "Non-Driver" && ["Fairway Wood", "Hybrid"].includes(a.cat))) && String(a.brand || "").toLowerCase() === String(b.brand || "").toLowerCase() && String(a.model || "").toLowerCase() === String(b.model || "").toLowerCase();
     const add = [], bagNow = [];
     for (const c of T.career) { if (!c.cat || !c.type) continue; const x = { id: newClubId(), cat: c.cat, type: c.type, brand: c.brand, model: c.model, note: "From the stats data" };
       const have = library.find((y) => same(y, x)) || add.find((y) => same(y, x)); if (have) { if (c.inBag) bagNow.push(have.id); continue; }

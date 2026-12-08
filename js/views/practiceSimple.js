@@ -121,7 +121,7 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
   /* ---------------- create a session ---------------- */
   // (update 693) by distance range (each with an optional club from your bag) or by club (from WITB); each pick starts
   // at 10 shots x 3 sets and can be changed on its row (no defaults row on top)
-  const CLUB_AREA = { Driver: "OTT", "Fairway Wood": "APP", Hybrid: "APP", Iron: "APP", Wedge: "ARG", Putter: "PUTT" };
+  const CLUB_AREA = { Driver: "OTT", "Non-Driver": "APP", "Fairway Wood": "APP", Hybrid: "APP", Iron: "APP", Wedge: "ARG", Putter: "PUTT" };
   let bagP = null;
   const myBag = () => (bagP ||= (subject.mine && state.user?.uid ? import("../bag.js").then((b) => b.getBag(state.user.uid).then((cs) => cs.map((c) => ({ id: c.id || `${c.cat}|${c.type}`, label: b.clubLabel(c), cat: c.cat, make: b.clubMake(c) })).filter((c) => c.label).sort((x, y) => b.clubRank(x.label) - b.clubRank(y.label)))).catch(() => []) : Promise.resolve([])));
   function createSheet() {
