@@ -1,0 +1,320 @@
+/*
+ * (update 1262) Simulate Round, simplified: no scoring, just the shots a round here asks for, in order, with the hole.
+ *   Cal's plan   every tee shot to Cal's tee target, a par 5's second to Cal's lay-up spot, every approach from there.
+ *   Your plan    hole by hole, drag where you'd aim (a par 5: the second shot too); it shows the tee shot and the approach
+ *                it leaves. Kept on this device.
+ * Then "Your round, in order": the tee shots and approaches only (no chips or putts), the shot types to leave out, and
+ * what the plan gives you by distance. A hole's page: its picture with the targets, the shot, and what's around where
+ * it lands (the fairway's width, bunkers and water; the green's size, angle and the pin), read from the hole's lie map.
+ * The pictures, lie maps and Cal's targets: prepSimImage.js and Strategy Maps.
+ */
+import { el, mount } from "../ui.js";
+import { svgEl } from "../practice/scene.js";
+import { simHeat, geoOf, imageOf, lieAt, lieMapOf, CAL_TONE, smooth } from "./prepSimImage.js";
+import { readFor, headOf, samples } from "../calRead.js";
+
+const KEY = "ta.simplan";
+const store = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch { return {}; } };
+const save = (id, mine) => { try { const s = store(); if (mine) s[id] = mine; else delete s[id]; localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* this visit only */ } };
+const MEM = new Map(); // course map id → { wood, iron } (the shot types picked)
+const WOOD = 215; // yds: a shot this long or longer is a driver or wood
+const yd = (g, a, b) => Math.hypot(a.x - b.x, a.y - b.y) / g.ppy;
+const R = (v) => Math.round(v);
+const crumb = (ctx, course, t, fn) => { const b = el("button", { type: "button", class: "link" }, `← ${t}`); b.addEventListener("click", fn || (() => ctx.go({ name: "prepMenu", course }))); return b; };
+const clubFor = (d, tee) => (tee ? (d >= 250 ? "Driver" : d >= WOOD ? "3-wood" : "Iron") : d >= 235 ? "3-wood" : d >= WOOD ? "5-wood" : null);
+
+/* ---------------------------------------- the course: holes, pins, Cal's targets ---------------------------------------- */
+async function courseOf(course) {
+  const heat = await simHeat(course.name, course.heat?.id);
+  if (!heat) return null;
+  const { pinsOn, pinLabel } = await import("../courseHeat.js");
+  const holes = [];
+  for (const h of Object.keys(heat.data.holes || {}).map(Number).sort((a, b) => a - b)) {
+    const H = heat.data.holes[h], pins = pinsOn(heat.meta, heat.data, h);
+    if (!pins.length) continue;
+    // the pin with the most shots to it: the one the plan uses
+    const pid = [...pins].sort((a, b) => (H.pins[b]?.rows?.length || 0) - (H.pins[a]?.rows?.length || 0))[0];
+    const g = geoOf(heat, h, pid); if (!g) continue;
+    const P = H.pins[pid], par = H.par || 4;
+    const items = (readFor(heat.data.insights?.holes?.[h]?.strategy, P?.merged || [pid])?.r?.items || []).filter((it) => it.at?.length);
+    const good = (l) => { const it = l.find((x) => x.at.some((a) => a[3] === "good")) || null; return it ? { it, z: it.at.find((a) => a[3] === "good") } : null; };
+    const tee = good(items.filter((it) => it.k === "tee" || (it.k === "surprise" && /^Surprise: drives/.test(it.t))));
+    holes.push({ h, pid, g, par, yards: H.yards || R(yd(g, g.tee, g.pin)), pinName: pinLabel(heat.meta, h, pid), hm: heat.meta.holes?.[h],
+      cal: { tee, lay: good(items.filter((it) => it.k === "layup")), miss: good(items.filter((it) => it.k === "miss")) } });
+  }
+  return holes.length ? { heat, holes } : null;
+}
+/** Cal's aim points for a hole (image pixels): a par 4 the tee target; a par 5 the tee target and the lay-up spot */
+function calPoints(H) {
+  const { g, par } = H; if (par < 4) return [];
+  const along = (from, to, d) => { const L = yd(g, from, to) || 1, f = Math.min(1, d / L); return { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f }; };
+  const t = H.cal.tee ? { x: H.cal.tee.z[0], y: H.cal.tee.z[1] } : along(g.tee, g.pin, Math.min(285, yd(g, g.tee, g.pin) * 0.62));
+  if (par === 4) return [t];
+  if (H.cal.lay) return [t, { x: H.cal.lay.z[0], y: H.cal.lay.z[1] }];
+  const left = yd(g, t, g.pin);
+  return left <= 250 ? [t] : [t, along(t, g.pin, left - 100)];
+}
+/** a hole's shots from its aim points: [{ k: tee|second|approach, from, to, d, wood, club }] */
+function shotsOf(H, pts) {
+  const all = [H.g.tee, ...pts, H.g.pin];
+  return all.slice(0, -1).map((from, i) => {
+    const to = all[i + 1], d = R(yd(H.g, from, to)), k = i === all.length - 2 ? "approach" : i === 0 ? "tee" : "second";
+    const club = clubFor(d, k === "tee"), wood = (k === "tee" && d >= WOOD) || d >= WOOD;
+    return { k, from, to, d, wood, club, h: H.h, par: H.par, i };
+  });
+}
+function planOf(C, route) {
+  const mine = route === "mine" ? store()[C.heat.meta.id] : null;
+  return C.holes.map((H) => { const m = mine?.[H.h]; const pts = m && m.pid === H.pid && m.pts?.length === calPoints(H).length ? m.pts.map(([x, y]) => ({ x, y })) : calPoints(H); return { H, pts, shots: shotsOf(H, pts) }; });
+}
+
+/* ---------------------------------------- the lie map: the fairway, hazards, the green ---------------------------------------- */
+async function lieReader(heat, H) {
+  const im = await imageOf(heat, H.h); if (!im) return null;
+  await lieAt(heat, H.h, H.pid, H.g.pin.x, H.g.pin.y, im).catch(() => null);
+  const m = lieMapOf(heat, H.h, H.pid); if (!m) return null;
+  return (x, y) => { const i = Math.round(x * m.s), j = Math.round(y * m.s); if (i < 0 || j < 0 || i >= m.gw || j >= m.gh) return null; const c = m.cls[j * m.gw + i]; return c >= 0 ? String(m.lies[c]).toLowerCase() : null; };
+}
+const unit = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; };
+/** where a tee shot or lay-up lands: the lie, the fairway's width there, and the bunkers and water around it */
+function landing(lie, g, s) {
+  const u = unit(s.from, s.to), r = { x: -u.y, y: u.x }, P = s.to, at = (a, l) => lie(P.x + (u.x * a + r.x * l) * g.ppy, P.y + (u.y * a + r.y * l) * g.ppy);
+  const here = lie(P.x, P.y);
+  let width = null;
+  if (here === "fairway") { let L = 0, Rr = 0; while (L < 70 && at(0, -L - 1) === "fairway") L++; while (Rr < 70 && at(0, Rr + 1) === "fairway") Rr++; width = L + Rr + 1; }
+  const hz = new Map();
+  for (let a = -40; a <= 40; a += 3) for (let l = -45; l <= 45; l += 3) {
+    const v = at(a, l); if (v !== "bunker" && v !== "water") continue;
+    const side = Math.abs(l) <= 6 ? (a < 0 ? "short" : "long") : l < 0 ? "left" : "right", k = `${v}|${side}`, d = s.d + a;
+    const o = hz.get(k) || hz.set(k, { lie: v, side, lo: d, hi: d, near: Math.abs(l) }).get(k); o.lo = Math.min(o.lo, d); o.hi = Math.max(o.hi, d); o.near = Math.min(o.near, Math.abs(l));
+  }
+  return { here, width, hazards: [...hz.values()].sort((a, b) => a.near - b.near) };
+}
+/** the green, seen from where the approach is played: its depth and width, its angle, where the pin is, what's around it */
+function greenOf(lie, g, s) {
+  const u = unit(s.from, g.pin), r = { x: -u.y, y: u.x }, P = g.pin, at = (a, l) => lie(P.x + (u.x * a + r.x * l) * g.ppy, P.y + (u.y * a + r.y * l) * g.ppy);
+  if (lie(P.x, P.y) !== "green") return null;
+  const run = (fa, fl) => { let n = 0; while (n < 60 && at(fa * (n + 1), fl * (n + 1)) === "green") n++; return n; };
+  const front = run(-1, 0), back = run(1, 0), left = run(0, -1), right = run(0, 1);
+  // its long axis, from the green's cells around the pin
+  let n = 0, sa = 0, sl = 0, saa = 0, sll = 0, sal = 0;
+  for (let a = -front - 2; a <= back + 2; a += 1.5) for (let l = -left - 25; l <= right + 25; l += 1.5) if (at(a, l) === "green") { n++; sa += a; sl += l; saa += a * a; sll += l * l; sal += a * l; }
+  let angle = null;
+  if (n > 20) {
+    const ma = sa / n, ml = sl / n, ca = saa / n - ma * ma, cl = sll / n - ml * ml, cal = sal / n - ma * ml;
+    const tr = ca + cl, det = ca * cl - cal * cal, l1 = tr / 2 + Math.sqrt(Math.max(0, (tr * tr) / 4 - det)), l2 = tr - l1;
+    const th = (Math.atan2(2 * cal, ca - cl) / 2) * (180 / Math.PI); // the long axis against the line in (0: front to back)
+    angle = l1 < l2 * 1.5 ? "Round" : Math.abs(th) < 22 ? "Long: runs front to back" : Math.abs(th) > 68 ? "Wide: runs left to right" : th > 0 ? "Front-left to back-right" : "Front-right to back-left";
+  }
+  const around = new Map(), DIRS = [[1, 0, "long"], [-1, 0, "short"], [0, -1, "left"], [0, 1, "right"], [-0.7, -0.7, "short-left"], [-0.7, 0.7, "short-right"], [0.7, -0.7, "long-left"], [0.7, 0.7, "long-right"]];
+  for (const [fa, fl, name] of DIRS) { let k = 0; while (k < 60 && at(fa * k, fl * k) === "green") k++; for (let e = 0; e < 12; e++) { const v = at(fa * (k + e), fl * (k + e)); if (v === "bunker" || v === "water") { if (!around.has(v)) around.set(v, []); around.get(v).push(name); break; } } }
+  return { depth: front + back + 1, width: left + right + 1, front, back, left, right, angle, around: [...around.entries()] };
+}
+
+/* ---------------------------------------- the picture ---------------------------------------- */
+function holePic(heat, H, shots, { cur = null, drag = null } = {}) {
+  const { g, hm } = H; if (!hm) return { node: el("div") };
+  const pts = [g.tee, g.pin, ...shots.map((s) => s.to)];
+  const cal = [H.cal.tee?.z, H.cal.lay?.z].filter(Boolean);
+  const xs = [...pts.map((p) => p.x), ...cal.map((z) => z[0])], ys = [...pts.map((p) => p.y), ...cal.map((z) => z[1])], pad = 30 * g.ppy;
+  const x0 = Math.max(0, Math.min(...xs) - pad), y0 = Math.max(0, Math.min(...ys) - pad), x1 = Math.min(hm.w, Math.max(...xs) + pad), y1 = Math.min(hm.h, Math.max(...ys) + pad);
+  const vb = [x0, y0, x1 - x0, y1 - y0], u = Math.max(vb[2], vb[3]) / 300;
+  const svg = svgEl("svg", { viewBox: vb.join(" "), class: `sp-svg${drag ? " drag" : ""}`, role: "img", "aria-label": `Hole ${H.h}${drag ? ": drag the dot to where you'd aim" : ", with the targets"}` });
+  const image = svgEl("image", { x: 0, y: 0, width: hm.w, height: hm.h, preserveAspectRatio: "none" }); svg.appendChild(image);
+  imageOf(heat, H.h).then((im) => { if (im) image.setAttribute("href", im.url); });
+  // Cal's zones: the tee target and the lay-up spot (and, for an approach, the best miss)
+  const zone = (z, tone, faint) => { const [x, y, r, , hull] = z, [col, fill] = CAL_TONE[tone] || CAL_TONE.ok, at = { fill: faint ? "none" : fill.replace(/0\.1\d?\)/, "0.22)"), stroke: col, "stroke-width": u * 1.1, "stroke-dasharray": faint ? `${u * 3} ${u * 2}` : null };
+    svg.appendChild(hull?.length >= 3 ? svgEl("path", { d: smooth(hull), ...at }) : svgEl("circle", { cx: x, cy: y, r, ...at })); };
+  if (H.cal.tee) zone(H.cal.tee.z, "good", !!drag || (cur && cur.k !== "tee"));
+  if (H.cal.lay && H.par >= 5) zone(H.cal.lay.z, "layup", !!drag || (cur && cur.k !== "second"));
+  if (cur?.k === "approach" && H.cal.miss) zone(H.cal.miss.z, "good", false);
+  const lines = shots.map((s) => { const on = !cur || cur === s || (cur.h === s.h && cur.i === s.i);
+    const ln = svgEl("line", { x1: s.from.x, y1: s.from.y, x2: s.to.x, y2: s.to.y, stroke: s.k === "approach" ? "#9fc9ef" : "#fff", "stroke-width": u * (on ? 1.3 : 0.8), "stroke-opacity": on ? 1 : 0.45, "stroke-dasharray": s.k === "approach" ? `${u * 3} ${u * 2}` : null, "stroke-linecap": "round" });
+    svg.appendChild(ln); return ln; });
+  const s5 = u * 3.2;
+  svg.appendChild(svgEl("path", { d: `M${g.pin.x} ${g.pin.y - s5}L${g.pin.x + s5} ${g.pin.y}L${g.pin.x} ${g.pin.y + s5}L${g.pin.x - s5} ${g.pin.y}Z`, fill: "#ffd60a", stroke: "#111", "stroke-width": u * 0.5 }));
+  svg.appendChild(svgEl("circle", { cx: g.tee.x, cy: g.tee.y, r: u * 2.4, fill: "#fff", stroke: "#111", "stroke-width": u * 0.6 }));
+  // a yardage tag on each shot
+  const tags = shots.map((s) => { const t = svgEl("text", { "text-anchor": "middle", "font-size": u * 6.2, "font-weight": 800, fill: s.k === "approach" ? "#9fc9ef" : "#fff", stroke: "#000", "stroke-width": u * 1.6, "paint-order": "stroke" }, [""]); svg.appendChild(t); return t; });
+  const dots = shots.slice(0, -1).map((s) => { const c = svgEl("circle", { r: u * (drag ? 5 : 3), fill: drag ? "rgba(159,201,239,.35)" : "#e3b964", stroke: drag ? "#9fc9ef" : "#111", "stroke-width": u * (drag ? 1.4 : 0.6), class: drag ? "sp-handle" : null }); svg.appendChild(c); return c; });
+  const place = (list) => list.forEach((s, i) => {
+    lines[i].setAttribute("x1", s.from.x); lines[i].setAttribute("y1", s.from.y); lines[i].setAttribute("x2", s.to.x); lines[i].setAttribute("y2", s.to.y);
+    tags[i].setAttribute("x", (s.from.x + s.to.x) / 2 + u * 10); tags[i].setAttribute("y", (s.from.y + s.to.y) / 2); tags[i].textContent = `${s.d}`;
+    if (dots[i]) { dots[i].setAttribute("cx", s.to.x); dots[i].setAttribute("cy", s.to.y); } });
+  place(shots);
+  return { node: el("div", { class: "sp-pic" }, svg), svg, place };
+}
+
+/* ---------------------------------------- 1. the routes ---------------------------------------- */
+export async function drawStart(ctx, course) {
+  const body = el("div", {}, el("p", { class: "muted ta-loading" }, "Loading the course…"));
+  mount(ctx.body, [crumb(ctx, course, course.name), el("section", { class: "sx-head" }, [el("p", { class: "sx-kick" }, "Simulate Round"), el("h1", { class: "sx-h1" }, course.name),
+    el("p", { class: "sp-sub" }, "Play the course on the range: every tee shot and approach, in order. Nothing to score.")]), body]);
+  const C = await courseOf(course);
+  if (!C) { mount(body, el("section", { class: "sx-panel" }, el("p", { class: "empty" }, "This course has no Strategy Maps yet, so there are no holes to play."))); return; }
+  const cal = planOf(C, "cal"), nCal = cal.reduce((t, p) => t + p.shots.length, 0), mine = store()[C.heat.meta.id];
+  const route = (cls, title, text, go, fn) => { const b = el("button", { type: "button", class: `sp-route ${cls}` }, [el("strong", {}, title), el("span", {}, text), el("span", { class: "sp-route-go" }, go)]); b.addEventListener("click", fn); return b; };
+  mount(body, el("div", { class: "sp-start" }, [
+    el("div", { class: "sp-routes" }, [
+      route("cal", "Cal’s plan", "Every tee shot to Cal’s target, every approach from there. Your round is ready straight away.", `${C.holes.length} holes · ${nCal} shots →`, () => drawOrder(ctx, course, C, "cal")),
+      route("mine", "Your plan", "Go hole by hole and drag where you’d aim off the tee. See the approach it leaves, then play the round you planned.", mine ? "Change your plan →" : "About 5 min to plan →", () => drawDesign(ctx, course, C, 0)),
+    ]),
+    mine ? (() => { const b = el("button", { type: "button", class: "sp-saved" }, [el("span", {}, [el("strong", {}, "Your saved plan"), el("span", {}, " · kept on this device")]), el("span", {}, "Play it ›")]); b.addEventListener("click", () => drawOrder(ctx, course, C, "mine")); return b; })() : null,
+    el("p", { class: "sp-note" }, [el("strong", {}, "Only full shots. "), "Tee shots and approaches (a par 5’s second shot too); chips and putts are left out. Each hole uses its most-played pin."]),
+  ]));
+}
+
+/* ---------------------------------------- 2. your round, in order ---------------------------------------- */
+function drawOrder(ctx, course, C, route) {
+  const id = C.heat.meta.id, T = MEM.get(id) || MEM.set(id, { wood: true, iron: true }).get(id);
+  const plan = planOf(C, route);
+  const all = plan.flatMap((p) => p.shots), keep = (s) => (s.wood ? T.wood : T.iron);
+  const box = el("div", { class: "sp-order" });
+  const draw = () => {
+    const kept = all.filter(keep), nW = all.filter((s) => s.wood).length, nI = all.length - nW;
+    const pill = (k, n, t) => { const b = el("button", { type: "button", class: `sp-pill ${k}${T[k] ? " on" : ""}`, "aria-pressed": String(T[k]) }, [el("span", { class: "sp-box", "aria-hidden": "true" }, T[k] ? "✓" : ""), `${n} ${t}`]);
+      b.addEventListener("click", () => { T[k] = !T[k]; draw(); }); return b; };
+    // the shots by distance
+    const B = [["Tee · driver/wood", null], ["220+ yds", 220], ["190–220", 190], ["160–190", 160], ["130–160", 130], ["100–130", 100], ["Under 100", 0]];
+    const cnt = B.map(() => [0, 0]);
+    for (const s of kept) { const bi = s.k === "tee" && s.wood ? 0 : B.findIndex(([, lo]) => lo != null && s.d >= lo); cnt[bi][s.wood ? 0 : 1]++; }
+    const mx = Math.max(1, ...cnt.map(([a, b]) => a + b));
+    const rows = B.map(([t], i) => [t, cnt[i]]).filter(([, c]) => c[0] + c[1]);
+    const top = rows.filter(([t]) => !t.startsWith("Tee")).sort((a, b) => b[1][0] + b[1][1] - (a[1][0] + a[1][1]))[0];
+    const chip = (s) => el("span", { class: `sp-chip ${s.wood ? "w" : "i"}` }, s.k === "tee" && s.club ? (s.wood ? `${s.club}` : `${s.club} · ${s.d}`) : s.club ? `${s.club} · ${s.d} yds` : `${s.d} yds`);
+    const holes = plan.map((p) => { const ks = p.shots.filter(keep);
+      const b = el("button", { type: "button", class: `sp-hole${ks.length ? "" : " skip"}`, disabled: !ks.length }, [
+        el("span", { class: "sp-hole-n" }, String(p.H.h)), el("span", { class: "sp-hole-p" }, `Par ${p.H.par} · ${p.H.yards} yds`),
+        el("span", { class: "sp-chips" }, ks.length ? ks.map(chip) : [el("span", { class: "sp-skip" }, "Skipped")])]);
+      b.addEventListener("click", () => drawHole(ctx, course, C, route, all.filter(keep), all.filter(keep).findIndex((s) => s.h === p.H.h)));
+      return b; });
+    const play = el("button", { type: "button", class: "sx-go", disabled: !kept.length }, kept.length ? `Play in order · ${kept.length} shots` : "Pick a shot type");
+    play.addEventListener("click", () => drawHole(ctx, course, C, route, kept, 0));
+    const other = el("button", { type: "button", class: "sp-ghost" }, route === "cal" ? "Plan it yourself" : "Change your plan");
+    other.addEventListener("click", () => drawDesign(ctx, course, C, 0));
+    mount(box, [
+      el("div", { class: "sp-order-main" }, [el("div", { class: "sp-holes" }, holes)]),
+      el("aside", { class: "sp-order-side" }, [
+        el("div", { class: "sp-card" }, [el("h2", { class: "sp-h2" }, "Shot types"), el("div", { class: "sp-pills" }, [pill("wood", nW, "driver & woods"), pill("iron", nI, "irons & wedges")]), el("p", { class: "sp-mut" }, "Tap to leave a type out.")]),
+        el("div", { class: "sp-card" }, [el("div", { class: "sp-card-h" }, [el("h2", { class: "sp-h2" }, "The shots this plan gives you"), el("span", { class: "sp-mut" }, `${kept.length} shots`)]),
+          ...rows.map(([t, [w, i]]) => el("div", { class: "sp-dist" }, [el("span", {}, t), el("span", { class: "sp-bar" }, [el("i", { class: "w", style: `width:${(100 * w) / mx}%` }), el("i", { class: "i", style: `width:${(100 * i) / mx}%` })]), el("strong", {}, String(w + i))])),
+          el("p", { class: "sp-mut" }, top ? `Most approaches come from ${top[0].replace(" yds", "")} yds: warm up there and finish there.` : "Only tee shots in this plan.")]),
+        play, other,
+      ]),
+    ]);
+  };
+  draw();
+  mount(ctx.body, [crumb(ctx, course, "Simulate Round", () => drawStart(ctx, course)), el("section", { class: "sx-head" }, [el("p", { class: "sx-kick" }, `${route === "cal" ? "Cal’s plan" : "Your plan"} · ${course.name}`), el("h1", { class: "sx-h1" }, "Your round, in order"),
+    el("p", { class: "sp-sub" }, "Play it straight through, or tap any hole to start there.")]), box]);
+}
+
+/* ---------------------------------------- 3. a hole, one shot at a time ---------------------------------------- */
+const KIND = { tee: "Tee shot", second: "Second shot", approach: "Approach" };
+function drawHole(ctx, course, C, route, list, i) {
+  if (i < 0) i = 0;
+  if (i >= list.length) return drawDone(ctx, course, C, route, list);
+  const s = list[i], P = planOf(C, route).find((p) => p.H.h === s.h), H = P.H, cur = P.shots.find((x) => x.i === s.i) || s;
+  const pic = holePic(C.heat, H, P.shots, { cur });
+  const cal = cur.k === "tee" ? H.cal.tee : cur.k === "second" ? H.cal.lay : H.cal.miss;
+  const title = cur.k === "approach" ? `${cur.d} yds to the ${H.pinName ? `${H.pinName} ` : ""}pin` : cur.k === "tee" ? `${cur.d} yds to ${route === "cal" && H.cal.tee ? "Cal’s target" : "your target"}` : `${cur.d} yds to ${route === "cal" && H.cal.lay ? "Cal’s lay-up spot" : "your lay-up spot"}`;
+  const info = el("div", { class: "sp-card sp-land" }, el("p", { class: "sp-mut" }, "Reading the hole…"));
+  lieReader(C.heat, H).then((lie) => {
+    if (!lie) { mount(info, el("p", { class: "sp-mut" }, "No lie map for this hole.")); return; }
+    const tile = (k, v, cls = "") => el("div", { class: "sp-t" }, [el("span", {}, k), el("strong", { class: cls }, v)]);
+    const hzT = (z) => `${z.lie === "water" ? "Water" : "Bunker"} ${z.side}${z.side === "left" || z.side === "right" ? ` · ${R(z.lo)}–${R(z.hi)}` : ""}`;
+    if (cur.k !== "approach") {
+      const L = landing(lie, H.g, cur), lieName = { fairway: "Fairway", rough: "Rough", bunker: "Bunker", water: "Water", green: "Green" }[L.here] || "—";
+      mount(info, [el("h3", { class: "sp-h3" }, "Landing zone"), el("div", { class: "sp-tiles" }, [
+        tile("The target is in", lieName, L.here === "fairway" || L.here === "green" ? "pos" : L.here === "water" ? "neg" : ""),
+        tile(`Fairway width at ${cur.d}`, L.width ? `${L.width} yds` : "—"),
+        ...L.hazards.slice(0, 4).map((z) => tile(z.side === "left" || z.side === "right" ? `${z.side[0].toUpperCase()}${z.side.slice(1)} (yds from the ${cur.k === "tee" ? "tee" : "shot"})` : `${z.side[0].toUpperCase()}${z.side.slice(1)} of the target`, hzT(z), z.lie === "water" ? "neg" : "warn"))]),
+        L.hazards.length ? null : el("p", { class: "sp-mut" }, "No bunkers or water within 40 yds of the target.")]);
+    } else {
+      const G = greenOf(lie, H.g, cur);
+      if (!G) { mount(info, el("p", { class: "sp-mut" }, "The green couldn’t be read from the picture.")); return; }
+      const pinT = `${G.front} on, ${G.back} from the back · ${G.left <= G.right ? `${G.left} from the left` : `${G.right} from the right`}`;
+      mount(info, [el("h3", { class: "sp-h3" }, "The green"), el("div", { class: "sp-tiles" }, [
+        tile("Size", `${G.depth} deep · ${G.width} wide`), tile("Angle", G.angle || "—"), tile("Pin", pinT),
+        tile("Around it", G.around.length ? G.around.map(([v, d]) => `${v === "water" ? "Water" : "Bunker"} ${d.join(", ")}`).join(" · ") : "No bunkers or water", G.around.some(([v]) => v === "water") ? "neg" : G.around.length ? "warn" : "")])]);
+    }
+  }).catch(() => mount(info, el("p", { class: "sp-mut" }, "The hole couldn’t be read.")));
+  const back = el("button", { type: "button", class: "sp-ghost" }, i ? "← Back" : "← Round");
+  back.addEventListener("click", () => (i ? drawHole(ctx, course, C, route, list, i - 1) : drawOrder(ctx, course, C, route)));
+  const nx = list[i + 1], next = el("button", { type: "button", class: "sx-go sp-next" }, !nx ? "Finish →" : nx.h === s.h ? `Next shot · ${nx.d} yds →` : `Next · hole ${nx.h} →`);
+  next.addEventListener("click", () => { drawHole(ctx, course, C, route, list, i + 1); window.scrollTo(0, 0); });
+  const rail = el("nav", { class: "sp-rail", "aria-label": "Holes" }, [...new Set(list.map((x) => x.h))].map((h) => { const j = list.findIndex((x) => x.h === h), b = el("button", { type: "button", class: `${h === s.h ? "on" : ""}${j < i && h !== s.h ? " done" : ""}` }, [el("strong", {}, String(h)), el("span", {}, list.filter((x) => x.h === h).map((x) => (x.k === "tee" && x.wood ? x.club : x.d)).join(" · "))]);
+    b.addEventListener("click", () => drawHole(ctx, course, C, route, list, j)); return b; }));
+  const toRound = el("button", { type: "button", class: "link" }, "☰ Your round"); toRound.addEventListener("click", () => drawOrder(ctx, course, C, route));
+  mount(ctx.body, [el("div", { class: "sp-top" }, [toRound, el("span", { class: "sp-mut" }, `${route === "cal" ? "Cal’s plan" : "Your plan"} · shot ${i + 1} of ${list.length}`)]),
+    el("div", { class: "sx-prog-bar sp-prog" }, el("i", { style: `width:${(100 * i) / list.length}%` })),
+    el("div", { class: "sp-holepage" }, [rail,
+      el("div", { class: "sp-picwrap" }, [el("p", { class: "sp-holeh" }, [el("strong", {}, `Hole ${H.h}`), ` · Par ${H.par} · ${H.yards} yds${H.pinName ? ` · ${H.pinName} pin` : ""}`]), pic.node]),
+      el("div", { class: "sp-side" }, [
+        el("div", { class: "sp-card" }, [el("p", { class: "sx-kick" }, `${KIND[cur.k]}${cur.club ? ` · ${cur.club}` : ""}`), el("h2", { class: "sp-shot" }, title),
+          cal ? el("p", { class: "sp-tip" }, [el("strong", {}, `${headOf(cal.it)}. `), samples(cal.it.t)]) : el("p", { class: "sp-mut" }, cur.k === "approach" ? "Aim for the middle of the green." : "No Cal tip for this shot.")]),
+        info,
+        el("div", { class: "sp-btns" }, [back, next]),
+      ]),
+    ])]);
+}
+function drawDone(ctx, course, C, route, list) {
+  const again = el("button", { type: "button", class: "sx-go" }, "Play it again"); again.addEventListener("click", () => drawHole(ctx, course, C, route, list, 0));
+  const back = el("button", { type: "button", class: "sp-ghost" }, "Back to the round"); back.addEventListener("click", () => drawOrder(ctx, course, C, route));
+  mount(ctx.body, [el("section", { class: "sx-card sx-end" }, [el("p", { class: "sx-kick" }, "Round done"), el("h1", { class: "sx-h1" }, `${list.length} shots, ${new Set(list.map((s) => s.h)).size} holes`),
+    el("p", { class: "sp-sub" }, `${list.filter((s) => s.wood).length} with a driver or wood, ${list.filter((s) => !s.wood).length} with irons and wedges.`), el("div", { class: "sp-btns" }, [back, again])])]);
+}
+
+/* ---------------------------------------- 4. your plan: drag where you'd aim ---------------------------------------- */
+function drawDesign(ctx, course, C, hi) {
+  const id = C.heat.meta.id, mine = store()[id] || {};
+  // a par 3 has nothing to plan: on to the next hole that does
+  while (hi < C.holes.length && C.holes[hi].par < 4) hi++;
+  if (hi >= C.holes.length) { save(id, mine); return drawOrder(ctx, course, C, "mine"); }
+  const H = C.holes[hi], calPts = calPoints(H);
+  let pts = (mine[H.h]?.pid === H.pid && mine[H.h].pts?.length === calPts.length ? mine[H.h].pts.map(([x, y]) => ({ x, y })) : calPts.map((p) => ({ ...p })));
+  let shots = shotsOf(H, pts);
+  const pic = holePic(C.heat, H, shots, { drag: true });
+  const out = el("div", { class: "sp-card sp-read" });
+  const calApp = shotsOf(H, calPts).at(-1).d;
+  let lie = null; lieReader(C.heat, H).then((f) => { lie = f; read(); }).catch(() => {});
+  const read = () => {
+    const app = shots.at(-1), lies = shots.slice(0, -1).map((s) => (lie ? lie(s.to.x, s.to.y) : null)), diff = app.d - calApp;
+    const name = (v) => ({ fairway: "fairway", rough: "rough", bunker: "bunker", water: "water", green: "green" }[v] || "—");
+    mount(out, [
+      el("p", { class: "sx-kick sp-blue" }, `${shots[0].club || "Tee shot"} ${shots[0].d}${lies[0] ? ` · lands in the ${name(lies[0])}` : ""}`),
+      el("div", { class: "sp-big2" }, [...shots.slice(0, -1).map((s, k) => el("div", {}, [el("span", {}, k ? "Second shot" : "Tee shot"), el("strong", {}, [String(s.d), el("small", {}, " yds")])])),
+        el("div", { class: "app" }, [el("span", {}, "Approach left"), el("strong", {}, [String(app.d), el("small", {}, " yds")])])]),
+      el("div", { class: "sp-tiles" }, [
+        ...(shots.length > 2 ? [el("div", { class: "sp-t" }, [el("span", {}, "Second lands in"), el("strong", {}, name(lies[1]))])] : []),
+        el("div", { class: "sp-t" }, [el("span", {}, "vs Cal’s approach"), el("strong", {}, Math.abs(diff) < 3 ? "Same" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} yds`)])]),
+      lies.includes("water") ? el("p", { class: "sp-warn" }, "In the water: a penalty and a drop. Aim somewhere dry.") : lies.includes("bunker") ? el("p", { class: "sp-mut" }, "In a bunker: the next shot comes out of sand.") : null,
+    ]);
+  };
+  read();
+  // drag: the dot nearest where you press, then follow the finger
+  let act = -1;
+  const toImg = (e) => { const p = pic.svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = pic.svg.getScreenCTM(); return m ? p.matrixTransform(m.inverse()) : null; };
+  const move = (e) => { const q = toImg(e); if (!q || act < 0) return; pts[act] = { x: q.x, y: q.y }; shots = shotsOf(H, pts); pic.place(shots); read(); };
+  pic.svg.addEventListener("pointerdown", (e) => { const q = toImg(e); if (!q) return; act = pts.reduce((b, p, k) => (Math.hypot(p.x - q.x, p.y - q.y) < Math.hypot(pts[b].x - q.x, pts[b].y - q.y) ? k : b), 0); try { pic.svg.setPointerCapture(e.pointerId); } catch { /* */ } move(e); e.preventDefault(); });
+  pic.svg.addEventListener("pointermove", (e) => { if (act >= 0) move(e); });
+  const up = () => { act = -1; };
+  pic.svg.addEventListener("pointerup", up); pic.svg.addEventListener("pointercancel", up);
+  const keep = () => { mine[H.h] = { pid: H.pid, pts: pts.map((p) => [R(p.x), R(p.y)]) }; save(id, mine); };
+  const useCal = el("button", { type: "button", class: "sp-ghost" }, "Use Cal’s"); useCal.addEventListener("click", () => { pts = calPts.map((p) => ({ ...p })); shots = shotsOf(H, pts); pic.place(shots); read(); });
+  const nextH = C.holes.slice(hi + 1).find((x) => x.par >= 4), next = el("button", { type: "button", class: "sx-go sp-next sp-bluebtn" }, nextH ? `Use this · hole ${nextH.h} →` : "Use this · see your round →");
+  next.addEventListener("click", () => { keep(); drawDesign(ctx, course, C, hi + 1); window.scrollTo(0, 0); });
+  const prevH = [...C.holes.slice(0, hi)].reverse().find((x) => x.par >= 4), prev = el("button", { type: "button", class: "sp-ghost" }, prevH ? `← Hole ${prevH.h}` : "← Routes");
+  prev.addEventListener("click", () => { keep(); if (prevH) drawDesign(ctx, course, C, C.holes.indexOf(prevH)); else drawStart(ctx, course); });
+  const planned = C.holes.slice(0, hi).filter((x) => x.par >= 4).map((x) => { const m = mine[x.h], p = m?.pid === x.pid && m.pts?.length === calPoints(x).length ? m.pts.map(([a, b]) => ({ x: a, y: b })) : calPoints(x), ss = shotsOf(x, p);
+    return el("div", { class: "sp-prow" }, [el("strong", {}, String(x.h)), el("span", {}, ss.slice(0, -1).map((s) => s.d).join(" · ")), el("span", { class: "sp-blue" }, `${ss.at(-1).d} yds`)]); });
+  const nPlan = C.holes.filter((x) => x.par >= 4), at = nPlan.indexOf(H);
+  mount(ctx.body, [el("div", { class: "sp-top" }, [crumb(ctx, course, "Routes", () => { keep(); drawStart(ctx, course); }), el("span", { class: "sp-mut" }, `Your plan · hole ${at + 1} of ${nPlan.length} to plan`)]),
+    el("div", { class: "sp-steps" }, nPlan.map((x, k) => el("i", { class: k < at ? "done" : k === at ? "on" : "" }))),
+    el("div", { class: "sp-holepage design" }, [
+      el("div", { class: "sp-picwrap" }, [el("p", { class: "sp-holeh" }, [el("strong", {}, `Hole ${H.h}`), ` · Par ${H.par} · ${H.yards} yds`]), pic.node,
+        el("p", { class: "sp-mut" }, `Press, hold and drag the dot${pts.length > 1 ? "s (the tee shot, then the second)" : ""}. The dashed outline${H.par >= 5 && H.cal.lay ? "s are" : " is"} Cal’s.`)]),
+      el("div", { class: "sp-side" }, [out,
+        planned.length ? el("div", { class: "sp-card" }, [el("h3", { class: "sp-h3" }, "Planned so far"), ...planned]) : null,
+        el("div", { class: "sp-btns" }, [prev, useCal, next])]),
+    ])]);
+}

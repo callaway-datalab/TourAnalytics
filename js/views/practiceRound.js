@@ -33,7 +33,7 @@ export async function render(ctx) {
   if (v.name === "round") return drawRound(ctx, v.session);
   if (v.name === "roundEnd") return drawEnd(ctx, v.session);
   // (update 1251) Simulate Round, rebuilt: the hub, Shot Lab, Target Zones (simRound.js) and Play the Round (here)
-  if (v.name === "prepCourse") return (await import("./simRound.js")).drawSimHub(ctx, v.course);
+  if (v.name === "prepCourse") return (await import("./simPlan.js")).drawStart(ctx, v.course); // (update 1262: Cal's plan or your plan, in place of the hub)
   if (v.name === "simLab") return (await import("./simRound.js")).drawLab(ctx, v.course);
   if (v.name === "simZones") return (await import("./simRound.js")).drawZones(ctx, v.course);
   if (v.name === "simPlay") return drawPrepSetup(ctx, v.course);
