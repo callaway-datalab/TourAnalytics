@@ -984,7 +984,8 @@ export function greenRoom(lieMap, gw, gh, s, spot, pin, ppy) {
   const gi = lieMap.lies.indexOf("green"); if (gi < 0) return null;
   const isG = (x, y) => { const i = Math.round(x * s), j = Math.round(y * s); return i >= 0 && j >= 0 && i < gw && j < gh && lieMap.cls[j * gw + i] === gi; };
   // the pin itself on the green (or within a yard of it: a pin drawn on the edge)
-  const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isG(pin.x + a * ppy, pin.y + b * ppy)); if (!near) return null;
+  // (update 1294) within 3 yds of it: a pin on the edge, or the green read a little short of it from the picture's colours
+  const near = [0, 1, 2, 3].some((d) => (d ? Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * d, Math.sin((i * Math.PI) / 4) * d]) : [[0, 0]]).some(([a, b]) => isG(pin.x + a * ppy, pin.y + b * ppy))); if (!near) return null;
   const L = Math.hypot(pin.x - spot.x, pin.y - spot.y); if (L < ppy) return null;
   const dx = (pin.x - spot.x) / L, dy = (pin.y - spot.y) / L; // (toward the pin; image y runs down)
   const step = Math.max(0.25, 0.5 / s), gapMax = 1.5 * ppy, cap = 80 * ppy;

@@ -536,17 +536,18 @@ export async function drawHeat(ctx, course) {
   // (update 1290) a Shot tab's map (a par 5's Shot 1: where drives finish) has no green among its lies, so the green is read
   // from a map of the whole hole, worked out once for the hole and pin
   const fullMemo = new Map();
-  const greenMap = () => { if (ov?.map?.lies?.includes("green")) return ov;
+  const greenMap = () => {
     const n = st.hole, pid = st.pin[n], key = `${n}|${pid}|${size.w}`; if (fullMemo.has(key)) return fullMemo.get(key);
     let o = null; try { const H = data.holes?.[n], pin = H?.pins?.[pid]; if (pin && img.naturalWidth) {
       const Zf = zonesOf(pin, par, ix, { toGo: !!data.toGo, yards: H.yards || meta.yards?.[n - 1] || course.yards?.[n - 1] || null, dense: !!data.shots || (pin.rows?.length || 0) > 600, played: null });
       o = buildOverlay(img, Zf, { W: size.w, H: size.h, par, mode: "score", learn: learnOf(H), learnKey: null }); freeCanvases([o?.canvas]); } } catch (err) { console.warn(err); }
     if (fullMemo.size > 6) fullMemo.clear(); fullMemo.set(key, o); return o; };
   const roomOf = (ppy) => {
-    const P = pinNow; if (!spot || P?.x == null || !ppy) return null; const M = greenMap(); if (!M?.map) return null;
-    const i = Math.round(spot.x * M.s), j = Math.round(spot.y * M.s), c = i >= 0 && j >= 0 && i < M.gw && j < M.gh ? M.map.cls[j * M.gw + i] : -1;
-    if (c >= 0 && M.map.lies[c] === "green") return null;
-    const g = greenRoom(M.map, M.gw, M.gh, M.s, spot, P, ppy); if (!g) return null;
+    const P = pinNow; if (!spot || P?.x == null || !ppy) return null;
+    // (update 1294) the map on show first, then the whole hole's (a par 5's Shot tab map can read the green wrong or not at all)
+    const onG = (M) => { const i = Math.round(spot.x * M.s), j = Math.round(spot.y * M.s), c = i >= 0 && j >= 0 && i < M.gw && j < M.gh ? M.map.cls[j * M.gw + i] : -1; return c >= 0 && M.map.lies[c] === "green"; };
+    let g = null; for (const M of [ov, greenMap()]) { if (!M?.map?.lies?.includes("green")) continue; if (onG(M)) return null; g = greenRoom(M.map, M.gw, M.gh, M.s, spot, P, ppy); if (g && g.short + g.long > 0) break; g = null; }
+    if (!g) return null;
     const y = (v) => `${Math.round(v * 3)}`; /* (update 1017: feet) */
     // (update 1290) the heading on its own line, centred; the numbers under it
     return el("div", { class: "small sh-room", title: "From the pin to the edge of the green, in feet, on the line from this spot to the pin (left and right as you face the pin). Read from the map's colours, so roughly: within a few feet." },
@@ -583,7 +584,7 @@ export async function drawHeat(ctx, course) {
     const mine = who ? inside.filter((q) => q.key === who.key && !st.spotOff.has(q.lie)) : []; // (update 946: the lies left out of All are left out of the player's line too)
     const ud = (qs) => `${Math.round((100 * qs.filter((q) => q.v <= 2).length) / qs.length)}%`; // (update 502: holed in two from there)
     // (update 501) a small popup: the circle's size, the player's own shots, and the shots by lie
-    const basedOn = el("p", { class: "muted sh-spot-note" }, k ? `Every shot played from here, as if you got here in ${k} ${k === 1 ? "shot" : "shots"}` : "Based on every shot played from here"); // (update 505; 747: every shot, as in regulation)
+    const basedOn = null; // (update 1294: no "Every shot played from here" line)
     // (update 747) a par 5: from this spot, going for the green against laying up (the shot played from here: went for it
     // when it finished within 30 yds; laid up when clearly shorter, in a normal lay-up spot), each as the hole would play
     // if you're here in k shots, and which saves strokes
@@ -603,7 +604,7 @@ export async function drawHeat(ctx, course) {
       return el("div", { class: "sh-go" }, [
         el("p", { class: "sh-go-h" }, [el("strong", {}, best === "go" ? "Go for it" : "Lay up"), ` from here: saves ${Math.abs(ga - la).toFixed(2)} a hole`]),
         el("p", { class: "small" }, [el("span", { class: best === "go" ? "sh-go-on" : "" }, `Went for it: ${ga.toFixed(2)} (${go.length})`), " · ", el("span", { class: best === "lay" ? "sh-go-on" : "" }, `Laid up: ${la.toFixed(2)} (${lay.length})`)]),
-        el("p", { class: "muted small" }, `Average score for the hole, from here in ${k} ${k === 1 ? "shot" : "shots"}. Went for it: the next shot reached the green, finished within 30 yds of the pin or covered most of the way. Laid up: it stopped well short, 40\u2013130 yds out in the fairway or rough.`)]);
+        /* (update 1294: no explanation line) */]);
     })();
     mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), roomOf(ppy), basedOn, goBox,
       mine.length ? el("p", { class: "small" }, [`${who.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1)}: `, el("strong", {}, fmt(avg(mine), mine.length)), ` to hole out (${mine.length} ${mine.length === 1 ? "shot" : "shots"})`]) : null,
