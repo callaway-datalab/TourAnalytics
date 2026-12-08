@@ -5583,3 +5583,9 @@ html[data-theme] .sx-trail-dot { opacity: 0; animation: sx-in .3s ease forwards;
 @keyframes sx-draw { to { stroke-dashoffset: 0; } }
 html[data-theme] .sx-who-me { font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.08); }
 html[data-theme] .sx-hud + .pr-shot, html[data-theme] .sx-hud ~ .pr-shot.sx-play { margin-top: 0; }
+
+/* (update 1252) where the shots were played from: bars coloured by share, no numbers */
+html[data-theme] .ci7-sdt td.c.bar { min-width: 64px; height: 30px; }
+html[data-theme] .ci7-sdt td.c.bar i { opacity: 0.9; }
+html[data-theme] .ci7-key { display: flex; align-items: center; gap: 8px; margin-top: 10px; font: 700 10px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--pm-mute); }
+html[data-theme] .ci7-key i { flex: 0 0 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, hsl(0 72% 48%), hsl(60 72% 48%), hsl(120 72% 48%)); }

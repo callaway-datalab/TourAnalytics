@@ -311,7 +311,9 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   const upside = ser.length >= win ? byCat.filter((c) => c.value != null).map((c) => {
     let bestAvg = -Infinity, at = 0;
     for (let i = 0; i + win <= ser.length; i++) { const v = mean(ser.slice(i, i + win).map((q) => q.byCat[c.cat] ?? 0)); if (v > bestAvg) { bestAvg = v; at = i; } }
-    return { cat: c.cat, gain: bestAvg - c.value, bestV: bestAvg, now: c.value, win, from: ser[at].date, to: ser[at + win - 1].date };
+    // (update 1252) against the rest of the report: every round outside the stretch
+    const rest = [...ser.slice(0, at), ...ser.slice(at + win)], now = rest.length ? mean(rest.map((q) => q.byCat[c.cat] ?? 0)) : c.value;
+    return { cat: c.cat, gain: bestAvg - now, bestV: bestAvg, now, win, from: ser[at].date, to: ser[at + win - 1].date };
   }).sort((p, q) => q.gain - p.gain)[0] || null : null;
   // one category: the other players' typical swing in it (Tour Avg steadiness)
   let tourSd = null;
@@ -1038,7 +1040,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           const mine = t.v.now ?? 0, best = t.v.bestV, mx = Math.max(Math.abs(mine), Math.abs(best), 0.01);
           const tx = vx + 24, tw = vw - 58, mid = tx + tw / 2;
           d.line(mid, vy + 2, mid, vy + 31, { color: "#5f6368", width: 0.6, dash: [2, 1.5] });
-          for (const [j, v, lab, col] of [[0, mine, "Now", "#8e8e93"], [1, best, "Peak", P.goldLight]]) {
+          for (const [j, v, lab, col] of [[0, mine, "Rest", "#8e8e93"], [1, best, "Peak", P.goldLight]]) {
             const yy = vy + 6 + j * 16, len = Math.max(3, (tw / 2) * Math.abs(v) / mx);
             d.text(lab, vx, yy + 6, { size: 7, bold: true, color: col });
             d.roundRect(v >= 0 ? mid : mid - len, yy, len, 7, 3.5, { fill: col });

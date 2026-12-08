@@ -73,7 +73,7 @@ export async function render(main, { previewClient } = {}) {
   const cmpBase = (k) => `#/comparisons?player=${encodeURIComponent(k)}${tourPick && tourPick !== ALL ? `&tour=${encodeURIComponent(tourPick)}` : ""}`; // (update 729: Compare on the same tour)
 
   // ---- the data (filled in as it arrives) ----
-  let field = [], years = [], heat = null, next = null, ownP = null, dsRef = null, detail = null, ownAll = []; // (update 863) ownAll: every round you've entered (any holes, quick ones too) // (update 749) detail: { tour, by: Map(key → rounds with each shot's distance and lie) } // (update 742) ownP: { key, rounds, own }: the signed-in person's own entered rounds
+  let field = [], years = [], heat = null, next = null, ownP = null, dsRef = null, detail = null, lite = null, ownAll = []; // (update 863) ownAll: every round you've entered (any holes, quick ones too) // (update 749) detail: { tour, by: Map(key → rounds with each shot's distance and lie) } // (update 742) ownP: { key, rounds, own }: the signed-in person's own entered rounds
   const playerOf = (k) => (ownP && k === ownP.key ? ownP : field.find((p) => p.key === k));
   const heatP = import("../courseHeat.js").then((m) => m.listHeatCourses()).then((l) => (heat = (l || []).filter((c) => c.par?.length))).catch(() => (heat = []));
   const yrOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4));
@@ -858,7 +858,15 @@ export async function render(main, { previewClient } = {}) {
   // the field's season by distance (the shot detail): strokes gained per round in each part of the game from each range,
   // ranked among the players with enough rounds who've hit 15+ of those shots
   let dbMemo = null;
-  const distBoard = () => { if (!detail) return null; const F = seasonField(), kk = `${F.SY}|${tourPick}|${detail.tour}|${F.ok.length}`; if (dbMemo?.kk === kk) return dbMemo;
+  const distBoard = () => { if (!detail && !lite) return null; const F = seasonField();
+    /* (update 1252) a phone: from the small saved summary (lite), the same numbers */
+    if (!detail) { if (lite.SY !== F.SY) return null; const kk = `lite|${F.SY}|${tourPick}|${lite.tour}|${F.ok.length}`; if (dbMemo?.kk === kk) return dbMemo;
+      const by = new Map();
+      for (const p of F.ok) { const L = lite.players.get(p.k); if (!L || L.n < 4) continue;
+        for (const q in L.s) { const [sg, n] = L.s[q]; if (n >= 15) (by.get(q) || by.set(q, []).get(q)).push([p.k, sg / L.n, n]); } }
+      for (const l of by.values()) l.sort((a, b) => b[1] - a[1]);
+      dbMemo = { kk, by }; return dbMemo; }
+    const kk = `${F.SY}|${tourPick}|${detail.tour}|${F.ok.length}`; if (dbMemo?.kk === kk) return dbMemo;
     const by = new Map();
     for (const p of F.ok) { const rs = (detail.by.get(p.k) || []).filter((r) => inYr(r, F.SY) && (detail.tour === "all" || (r.tour || "") === detail.tour) && !r.eventLevel); if (rs.length < 4) continue;
       const m = new Map(); for (const r of rs) for (const s of r.shots || []) if (s.dist && s.cat) { const q = `${s.cat}|${s.dist}`, a = m.get(q) || m.set(q, [0, 0]).get(q); a[0] += s.sg || 0; a[1] += s.w || 1; }
@@ -961,11 +969,14 @@ export async function render(main, { previewClient } = {}) {
     const SY = seasonYr(), dr = detRounds(k).filter((r) => inYr(r, SY)), sum = sgRounds(rawOf(playerOf(k))).filter((r) => inYr(r, SY)), base = dr.length ? dr : sum;
     const evs = eventsOf(base).filter((e) => e.rs.length >= 2); if (evs.length < 3) return null;
     const R = ranksFor(SY).by;
-    const atEv = (ev, f, useDet) => { const src = useDet ? (detail ? [...detail.by] : []) : field.map((p) => [p.key, sgRounds(rawOf(p))]), out = [];
+    const atEv = (ev, f, useDet, q = null) => {
+      /* (update 1252) a distance on a phone: that week's field from the small saved summary */
+      if (useDet && !detail && lite && q) { const out = [], ek = `${ev.event}|${ev.year}`; for (const [kk, L] of lite.players) { const e = L.e[ek]; if (e && e[0] >= 2) out.push([kk, (e[1][q] || 0) / e[0]]); } return out.sort((a, b) => b[1] - a[1]); }
+      const src = useDet ? (detail ? [...detail.by] : []) : field.map((p) => [p.key, sgRounds(rawOf(p))]), out = [];
       for (const [kk, rs] of src) { const w = rs.filter((r) => r.event === ev.event && yrOf(r) === ev.year && !r.eventLevel && (!useDet || detail.tour === "all" || (r.tour || "") === detail.tour)); if (w.length >= 2) out.push([kk, avgOf(w, f)]); }
       return out.sort((a, b) => b[1] - a[1]); };
-    const line = (lbl, f, useDet, usual, cl = "") => { const b = evs.map((e) => [e, avgOf(e.rs, f)]).filter((x) => x[1] != null).sort((a, c) => c[1] - a[1])[0]; if (!b) return null;
-      const at = atEv(b[0], f, useDet), i = at.findIndex((x) => x[0] === k);
+    const line = (lbl, f, useDet, usual, cl = "", q = null) => { const b = evs.map((e) => [e, avgOf(e.rs, f)]).filter((x) => x[1] != null).sort((a, c) => c[1] - a[1])[0]; if (!b) return null;
+      const at = atEv(b[0], f, useDet, q), i = at.findIndex((x) => x[0] === k);
       const okR = i >= 0 && at.length >= 5, dv = (v) => (v != null && Number.isFinite(v) ? { "data-v": String(v) } : {});
       const tr = el("tr", { class: cl }, [el("td", {}, lbl), el("td", {}, fullEv(b[0].event)), el("td", { class: "v", ...dv(b[1]) }, sg2(b[1])), el("td", { class: "r", ...(okR ? { "data-r": String((i + 1) / at.length) } : {}) }, okR ? `${i + 1} of ${at.length}` : "—"),
         el("td", { class: "v", ...dv(usual.v) }, usual.v == null ? "—" : sg2(usual.v)), el("td", { class: "r", ...(usual.r ? { "data-r": String(usual.r / (usual.n || 1)) } : {}) }, usual.r ? `${usual.r} of ${usual.n}` : "—")]);
@@ -986,7 +997,7 @@ export async function render(main, { previewClient } = {}) {
     const tb = el("tbody", {}, [line("SG: Total", tot, false, { v: avgOf(sum, tot), r: R.TOTAL?.get(k), n: R["TOTAL#"] }, "td-rk-tot")].filter(Boolean));
     for (const c of cats) { const f = (r) => inCat(r, c), tr = line(CATN[c], f, false, { v: avgOf(sum, f), r: R[c]?.get(k), n: R[`${c}#`] }); if (!tr) continue;
       const subs = dr.length ? ownRanges(k, c).map((o) => { const fr = (r) => (r.shots || []).reduce((t, s0) => t + (s0.cat === c && s0.dist === o.d ? s0.sg || 0 : 0), 0), dRk = distRank(k, o.q);
-        const t0 = line(o.d, fr, true, { v: o.v, r: dRk?.r, n: dRk?.n }, "td-rk-sub"); if (t0) t0.dataset.full = rngName(c, o.d); return t0; }).filter(Boolean) : [];
+        const t0 = line(o.d, fr, true, { v: o.v, r: dRk?.r, n: dRk?.n }, "td-rk-sub", o.q); if (t0) t0.dataset.full = rngName(c, o.d); return t0; }).filter(Boolean) : [];
       if (subs.length) tr.firstChild.prepend(chev()); tb.append(tr, ...subs); expander(tr, subs); }
     recolor(tb); // (update 845)
     return el("div", {}, [el("div", { class: "td-tw" }, el("table", { class: "td-box td-rk td-bw" }, [el("thead", {}, el("tr", {}, ["Category / distance range", "Best week", "Per round", "Rank that week", "Usual per round", "Usual rank"].map((t2) => el("th", {}, t2)))), tb])),
@@ -1497,10 +1508,22 @@ export async function render(main, { previewClient } = {}) {
   /* (update 1076) not on a phone: it's 31 MB once unpacked, for a few "Did you know?" facts at a distance, and the iPhone was
      closing the page for memory soon after (the Performance report's unexpected reloads); a computer still loads it */
   const phoneNow = () => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } };
-  async function loadDetail() { if (!dsRef || !tourPick || !onHome()) return; if (phoneNow()) { bootLog("home: shot detail skipped on this phone (memory)"); return; } const SY = seasonYr(), tp = tourPick === ALL ? "all" : tourPick;
+  async function loadDetail() { if (!dsRef || !tourPick || !onHome()) return; if (phoneNow()) return loadLite(); const SY = seasonYr(), tp = tourPick === ALL ? "all" : tourPick;
     if (detail?.tour === tp) return; const { getFieldDetail } = await import("../fieldStore.js"); if (!onHome()) return;
     const det = await getFieldDetail(dsRef.id, dsRef.uploadedAt?.toMillis?.() ?? 0, { tour: tp, years: [SY] }).catch(() => null); if (!det?.players?.length) return;
     detail = { tour: tp, by: new Map(det.players.map((p) => [p.key, p.rounds])) }; factMemo = null; drawFeed(collect()); }
+  // (update 1252) a phone: the distance ranges' ranks from a small summary of the detail (each player's strokes gained by
+  // distance this season, and each week), saved on the phone; the big file is read once (a few seconds after Home is up,
+  // and only when there's no saved copy), the summary kept and the file let go at once
+  async function loadLite() { const SY = seasonYr(), tp = tourPick === ALL ? "all" : tourPick, up = dsRef.uploadedAt?.toMillis?.() ?? 0, key = `${dsRef.id}|${up}|${tp}|${SY}`;
+    if (lite?.key === key) return; const L = await import("../distLite.js");
+    let got = await L.liteGet(key);
+    if (!got) { await new Promise((r) => setTimeout(r, 4000)); if (homeGone()) return;
+      const FS = await import("../fieldStore.js"); const det = await FS.getFieldDetail(dsRef.id, up, { tour: tp, years: [SY] }).catch(() => null); if (!det?.players?.length || homeGone()) return;
+      got = L.buildLite(det.players, (r) => inYr(r, SY) && !r.eventLevel && (tp === "all" || (r.tour || "") === tp), (r) => `${r.event}|${yrOf(r)}`);
+      FS.releaseFieldDetail(); bootLog(`home: distance summary built (${got.players.size} players)`); L.litePut(key, got); }
+    if (homeGone() && !feed.isConnected) return;
+    lite = { ...got, key, SY, tour: tp }; dbMemo = null; factMemo = null; drawFeed(collect()); }
   // (update 748) "Did you know?": random facts about the players shown, a new set every 12 hours. Where they rank (top 10
   // or bottom 10 of the players with enough rounds) this season and over their last 12 rounds, in strokes gained and the
   // part-of-the-game stats that don't need a distance; their best week in each part of the game; a single round among the
@@ -1567,13 +1590,14 @@ export async function render(main, { previewClient } = {}) {
     // biggest upside
     const win = byEv ? 3 : 12;
     if (S.length >= win + 2) { const up = cats.map((c) => { let b = -Infinity, at = 0; for (let i = 0; i + win <= S.length; i++) { const v = avgOf(S.slice(i, i + win), (q) => q.c[c] ?? 0); if (v > b) { b = v; at = i; } }
-        const now = avgOf(S, (q) => q.c[c] ?? 0); return { c, gain: b - now, b, now, from: S[at].date, to: S[at + win - 1].date }; }).sort((a, b) => b.gain - a.gain)[0];
+        // (update 1252) against the rest of the season: every round outside the stretch
+        const now = avgOf([...S.slice(0, at), ...S.slice(at + win)], (q) => q.c[c] ?? 0); return { c, gain: b - now, b, now, from: S[at].date, to: S[at + win - 1].date }; }).sort((a, b) => b.gain - a.gain)[0];
       // (update 852) against the tour: each player's own gap to their best stretch in that part of the game
-      const gapOf = (s0) => { if (s0.length < win + 2) return null; let b0 = -Infinity; for (let i = 0; i + win <= s0.length; i++) b0 = Math.max(b0, avgOf(s0.slice(i, i + win), (q) => q.c[up.c] ?? 0)); return b0 - avgOf(s0, (q) => q.c[up.c] ?? 0); };
+      const gapOf = (s0) => { if (s0.length < win + 2) return null; let b0 = -Infinity; let a0 = 0; for (let i = 0; i + win <= s0.length; i++) { const v = avgOf(s0.slice(i, i + win), (q) => q.c[up.c] ?? 0); if (v > b0) { b0 = v; a0 = i; } } return b0 - avgOf([...s0.slice(0, a0), ...s0.slice(a0 + win)], (q) => q.c[up.c] ?? 0); };
       const ul = up ? fieldS.map(([kk, s0]) => [kk, gapOf(s0)]).filter((x) => x[1] != null).sort((a, b) => b[1] - a[1]) : [], ur = up ? rankIn(ul, up.gain) : null, uMed = medOf(ul);
       if (up) up.ctx = ur ? ` · tour median ${sg2(uMed)}` : ""; /* (update 921: no rank for the upside) */
       if (up && up.gain > 0.01) add("up", `Biggest upside · ${CATN[up.c]}`, { big: sg2(up.gain), small: `per round in ${CATN[up.c].toLowerCase()}`, lbl: `back to ${me ? "your" : "their"} best ${win}-${u} stretch (${sg2(up.b)}, ${md(up.from)} – ${md(up.to)})` },
-        `${CATN[up.c]}: ${sg2(up.gain)} per round to gain by getting back to ${his(k)} best ${win}-${u} stretch`, `${sg2(up.b)} per round from ${md(up.from)} to ${md(up.to)}, against ${sg2(up.now)} over ${SY}${up.ctx || ""}`, ur ? { board: { rows: ul.map(([kk, v]) => [kk, v, sg2(v)]), title: `Gap to their best ${win}-${u} stretch, ${CATN[up.c].toLowerCase()}, ${SY}` } } : {}); }
+        `${CATN[up.c]}: ${sg2(up.gain)} per round to gain by getting back to ${his(k)} best ${win}-${u} stretch`, `${sg2(up.b)} per round from ${md(up.from)} to ${md(up.to)}, against ${sg2(up.now)} over the rest of ${SY}${up.ctx || ""}`, ur ? { board: { rows: ul.map(([kk, v]) => [kk, v, sg2(v)]), title: `Gap to their best ${win}-${u} stretch, ${CATN[up.c].toLowerCase()}, ${SY}` } } : {}); }
     // steadiest
     const sw = cats.map((c) => ({ c, sd: sdv(S.map((q) => q.c[c] ?? 0)) })).filter((x) => x.sd != null).sort((a, b) => a.sd - b.sd);
     if (sw.length) { const s0 = sw[0], sx = sw.at(-1);

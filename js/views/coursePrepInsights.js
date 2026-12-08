@@ -345,8 +345,8 @@ function holeShots(I, all, meta, S, P, h) {
     for (const x of rows) {
       const row = el("button", { type: "button", class: `ci3-row ci5-row${x.b === "Holed" ? " ci5-holed" : ""}`, style: gridCols, "aria-expanded": "false" }, [
         el("span", { class: "ci3-k" }, x.b === "Holed" ? "Holed already" : x.b === "<3 ft" ? "<3 ft (tap-in)" : x.b),
-        ...x.p.map((v, i) => { const hue = Math.round(130 * Math.min(1, v / (colMax[i] || 1))); /* (update 1030) 0% red, the column's highest green */
-          return el("span", { class: "ci5-cell", title: `${pc(v) || "0%"}` }, [el("i", { style: `width:${Math.min(100, v * 100).toFixed(1)}%;background:hsl(${hue} 70% 42% / 0.75)` }), el("b", {}, pc(v))]); }),
+        ...x.p.map((v, i) => { const hue = Math.round(120 * Math.min(1, v / (colMax[i] || 1))); /* (update 1030) 0% red, the column's highest green; (update 1252) yellow halfway, no numbers (tap the row for them) */
+          return el("span", { class: "ci5-cell", title: `${pc(v) || "0%"}` }, v < 0.005 ? [] : [el("i", { style: `width:${Math.max(6, Math.min(100, (100 * v) / (colMax[i] || 1))).toFixed(1)}%;background:hsl(${hue} 72% 48%)` })]); }),
         el("span", { class: `ci3-to${tone(x)}`, style: toneStyle(x), title: x.to == null ? null : "Strokes to hole out from here" }, x.to == null ? "" : x.to.toFixed(2))]);
       const det = el("div", { class: "ci3-det" }, [
         ...COLS.map((k, i) => el("div", {}, [el("span", {}, `${ORD[k]} shot from ${x.b === "Holed" ? "(holed already)" : x.b}`), el("b", {}, who ? `${pc(x.p[i]) || "0%"} (field ${pc(x.pf[i]) || "0%"})` : pc(x.p[i]) || "0%")])),
