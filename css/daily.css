@@ -5846,3 +5846,6 @@ html[data-theme] .smx .smx-bt b { position: absolute; left: 50%; top: -4px; bott
   html[data-theme] .smx .smx-bv { font-size: 13px; }
   html[data-theme] .smx .smx-bk { font-size: 11.5px; }
 }
+/* (update 1271) Course Reports: the 2027 Courses / All Courses toggle beside the search; on a phone, the toggle on its own line */
+html[data-theme] .prc-v2 .prc-yr .prc-seg2 { margin: 0; }
+@media (max-width: 520px) { html[data-theme] .prc-v2 .pr-year-row { flex-wrap: wrap; } html[data-theme] .prc-v2 .prc-yr { width: 100%; } html[data-theme] .prc-v2 .prc-seg2 { width: 100%; } html[data-theme] .prc-v2 .prc-seg2 .seg-btn { flex: 1 1 0; } }

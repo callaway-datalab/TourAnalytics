@@ -175,7 +175,9 @@ export async function fitTab(box, key, name, { dataOnly = false } = {}) {
   const sv = (o) => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch { /* */ } };
   const saved = ld(), yrsS = [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort();
   const firstUp = sched.find((e) => e.end >= today);
-  const ST = { yr: saved.yr && (saved.yr === "all" || yrsS.includes(saved.yr)) ? saved.yr : firstUp ? firstUp.start.slice(0, 4) : "all", sort: ["date", "eff", "hist", "vs"].includes(saved.sort) ? saved.sort : "vs", dir: saved.dir === 1 || saved.dir === -1 ? saved.dir : null, /* (update 1194: a column, tapped in the table head) */ n: saved.n || 20, k: saved.k || 3, lock: saved.lock || {}, plan: null };
+  /* (update 1271) two options only: this season's courses (the year of the next event on the schedule) or every course */
+  const curYr = firstUp ? firstUp.start.slice(0, 4) : yrsS.at(-1) || null;
+  const ST = { yr: saved.yr === "all" || !curYr ? "all" : curYr, sort: ["date", "eff", "hist", "vs"].includes(saved.sort) ? saved.sort : "vs", dir: saved.dir === 1 || saved.dir === -1 ? saved.dir : null, /* (update 1194: a column, tapped in the table head) */ n: saved.n || 20, k: saved.k || 3, lock: saved.lock || {}, plan: null };
   const keep = () => sv({ yr: ST.yr, sort: ST.sort, dir: ST.dir, n: ST.n, k: ST.k, lock: ST.lock });
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], md = (d) => `${MON[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
   const evId = (e) => `${e.start}|${e.name}`;
@@ -266,7 +268,7 @@ export async function fitTab(box, key, name, { dataOnly = false } = {}) {
   /* (update 1144) the segmented filters used on the other pages (Equipment, Home's tours) */
   const pills = (opts, cur, set, label = "") => el("div", { class: "seg small eq-seg cf-seg", role: "group", "aria-label": label }, opts.map(([v, l]) => { const b = el("button", { type: "button", class: `seg-btn${v === cur ? " on" : ""}`, "aria-pressed": v === cur ? "true" : "false" }, l); b.addEventListener("click", () => { if (v === cur) return; set(v); keep(); draw(); }); return b; }));
   const controls = () => el("div", { class: "cf-ctl cf-ctl2" }, [
-    yrsS.length ? pills([...yrsS.map((y0) => [y0, y0]), ["all", "All years"]], ST.yr, (v) => { ST.yr = v; ST.plan = null; }, "Year") : null]); /* (update 1194: no By edge / By date: tap a column head in the table) */
+    curYr ? pills([[curYr, `${curYr} Courses`], ["all", "All Courses"]], ST.yr, (v) => { ST.yr = v; ST.plan = null; }, "Courses") : null]); /* (update 1194: no By edge / By date: tap a column head in the table) */
   // (update 1133) the schedule builder: how many events and how many weeks in a row at most; each week to come can be a must-play or a skip
   const builder = () => { if (!sched.length) return null; const es = pool();
     const num = (lbl, v, min, mx, set) => { const i0 = el("input", { type: "number", inputmode: "numeric", min: String(min), max: String(mx), value: String(v), class: "cf-num" }); i0.addEventListener("change", () => { const n0 = Math.round(Number(i0.value)); if (Number.isFinite(n0)) { set(Math.max(min, Math.min(mx, n0))); keep(); } }); return el("label", { class: "cf-numl" }, [el("span", {}, lbl), i0]); };

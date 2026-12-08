@@ -321,9 +321,13 @@ async function drawHome(ctx) {
     /* (update 1269) it starts on the current season: the year of the next event on the schedule (in December, next year's
        first event, as Stats starts on the newest season), else the newest year on the schedule */
     const today = new Date().toISOString().slice(0, 10), next = sched.filter((e) => e.start >= today).map((e) => e.start).sort()[0];
-    const cur = next ? next.slice(0, 4) : null;
-    if (year == null || !yearPicked || (year !== "all" && !list.includes(year))) year = (cur && list.includes(cur) ? cur : sched.length ? [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort().at(-1) : list[0]) || "all";
-    mount(yearSel, yrPill([...list.map((y) => [y, y]), ["all", "All years"]], year, (v) => { year = v; yearPicked = true; drawYears(); applyView(); }));
+    const cur = (next ? next.slice(0, 4) : null) || (sched.length ? [...new Set(sched.map((e) => e.start.slice(0, 4)))].sort().at(-1) : list[0]) || null;
+    /* (update 1271) two options only, a toggle as on Course Edges: this season's courses, or every course */
+    year = yearPicked === "all" || !cur ? "all" : cur;
+    const seg = el("div", { class: "seg small eq-seg cf-seg prc-seg2", role: "group", "aria-label": "Courses" }, [[cur, `${cur} Courses`], ["all", "All Courses"]].filter(([v]) => v).map(([v, l]) => {
+      const b = el("button", { type: "button", class: `seg-btn${v === year ? " on" : ""}`, "aria-pressed": v === year ? "true" : "false" }, l);
+      b.addEventListener("click", () => { if (v === year) return; yearPicked = v === "all" ? "all" : "season"; drawYears(); applyView(); }); return b; }));
+    mount(yearSel, seg);
     yearSel.hidden = !list.length;
   };
   function applyView() {
