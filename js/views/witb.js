@@ -48,7 +48,7 @@ function tourCard(key, name, onData) {
     // (update 830) the whole career, grouped as My Bag is (Drivers, Fairway woods … Putters, then the balls); the ones in the bag now lit
     // (update 831) the data's own kinds: Drivers apart from Non-Drivers (woods and irons off the tee), Irons apart from Wedges;
     // each group best first by strokes gained per round, the values coloured
-    const GROUPS = [["Driver", "Drivers"], ["Non-Driver", "Non-Drivers"], ["Fairway Wood", "Fairway woods"], ["Hybrid", "Hybrids"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putters"], [null, "Other clubs"]];
+    const GROUPS = [["Driver", "Drivers"], ["Non-Driver", "Non-Driver"], ["Fairway Wood", "Fairway woods"], ["Hybrid", "Hybrids"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putters"], [null, "Other clubs"]];
     const KNOWN = new Set(GROUPS.map(([g]) => g).filter(Boolean)), groupOf = (c) => (c.kind && KNOWN.has(c.kind) ? c.kind : c.cat && KNOWN.has(c.cat) ? c.cat : null);
     const bySg = (a, b) => (b.sg ?? -99) - (a.sg ?? -99);
     const sgTd = (v, dp = 2) => el("td", { class: "num strong", style: v == null ? "" : `color:${sgColor(v * (dp === 3 ? 20 : 1))}` }, v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(dp)}`);
@@ -486,7 +486,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       vPush();
     }
     // (update 842) the stats data's other clubs (kinds the list has no place for: Non-Drivers …) and the balls
-    { const KIND_T = { Driver: "Drivers", "Non-Driver": "Non-Drivers", "Fairway Wood": "Fairway woods", Hybrid: "Hybrids", Iron: "Irons", Wedge: "Wedges", Putter: "Putters" }, other = new Map();
+    { const KIND_T = { Driver: "Drivers", "Non-Driver": "Non-Driver", "Fairway Wood": "Fairway woods", Hybrid: "Hybrids", Iron: "Irons", Wedge: "Wedges", Putter: "Putters" }, other = new Map();
       for (const t of virt.filter((t0) => !CLUB_CATS.includes(t0.cat))) { const g = KIND_T[t.kind] || "Other clubs"; (other.get(g) || other.set(g, []).get(g)).push(t); }
       for (const [g, xs] of other) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "8", scope: "colgroup" }, [g, el("span", { class: "club-group-n" }, ` ${xs.length}`)]))); for (const t of xs.sort((a, b) => (b.sg ?? -99) - (a.sg ?? -99))) rows.push(virtRow(t)); }
       const balls = tourT?.balls || [];
@@ -522,7 +522,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       add.push(x); if (c.inBag) bagNow.push(x.id); }
     if (!add.length && bagNow.every((id) => inBag.includes(id))) { if (!quiet) flash("Every club in the stats data is already in the list.", "info"); return false; }
     library = [...library, ...add]; inBag = [...new Set([...inBag, ...bagNow])].slice(0, MAX_CLUBS); draw(); save();
-    const skipped = T.career.filter((c) => !c.cat || !c.type).length;
+    const skipped = T.career.filter((c) => (!c.cat || !c.type) && c.kind !== "Non-Driver").length;
     flash(`${add.length} clubs added to the list from the stats data, ${bagNow.length} of them in the bag${skipped ? ` (${skipped} couldn\u2019t be matched to a club)` : ""}.`, "info");
     return true; };
   const tourBox = tourCard(dataKey, dataName, (T) => { tourT = T; draw(); /* (update 842: into the one table) */ if (T && !readOnly && !tourBox.querySelector(".witb-fill")) { const b = el("button", { type: "button", class: "btn ghost witb-fill" }, "Add the career to the list (and today\u2019s clubs to the bag)"); b.addEventListener("click", () => fillFrom(T, false)); tourBox.append(b); }
