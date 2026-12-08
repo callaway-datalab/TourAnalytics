@@ -149,3 +149,30 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
   draw();
   return box;
 }
+
+/** (update 1257) the Shot Map's grids as data, for the PDF report: each part of the game with its main stats (strokes gained a
+ * shot first), each grid { part, title, stat, higher, cols: [lie], rows: [distance], cells: [[{ texts, win, n, few }]] }.
+ * win: the index of the best side (each needs MIN+ shots), or null. perPart: how many stats a part shows. */
+export function shotMapData(sides, { perPart = 3 } = {}) {
+  const MAIN = { OTT: [SG, "fwy", "drive"], APP: [SG, "hitGreen", "pinHigh", "prox", "onLine"], ARG: [SG, "ud", "hitGreen", "prox"], PUTT: [SG, "make", "goodLag", "threePutt"] };
+  const out = [];
+  for (const [part, pname] of PARTS) {
+    const have = statsFor(sides, part); if (!have.length) continue;
+    const pick = [...(MAIN[part] || []).filter((k) => have.includes(k)), ...have.filter((k) => !(MAIN[part] || []).includes(k))].slice(0, perPart);
+    for (const stat of pick) {
+      const def = defOf(stat), { ds, ls } = axes(sides, part, stat); if (!ds.length) continue;
+      const cols = ["*", ...ls.slice(0, 5)], rows = ["*", ...ds];
+      const unit = ds.every((d) => / yds$/i.test(d)) ? "yds" : ds.every((d) => / ft$/i.test(d)) ? "ft" : "";
+      const cells = rows.map((d) => cols.map((l) => {
+        const cs = sides.map((s) => cellOf(s, part, stat, d, l));
+        const ok = cs.map((c, i) => ({ c, i })).filter((x) => x.c && x.c.w >= MIN);
+        let win = null;
+        if (def.higher != null && ok.length >= (sides.length > 1 ? 2 : 1)) { ok.sort((x, y) => (def.higher === false ? x.c.v - y.c.v : y.c.v - x.c.v)); if (sides.length === 1 || Math.abs(ok[0].c.v - ok[1].c.v) > 1e-9) win = ok[0].i; }
+        return { texts: cs.map((c) => (c ? fmtOf(stat, c.v) : "—")), vals: cs.map((c) => (c ? c.v : null)), n: cs.map((c) => (c ? Math.round(c.w) : 0)), few: ok.length < Math.min(2, sides.length), none: !cs.some(Boolean), win, ranked: ok.length };
+      }));
+      out.push({ part, partName: pname, stat, label: def.label === "SG a shot" ? "Strokes gained a shot" : def.label, higher: def.higher, sg: stat === SG, unit,
+        cols: cols.map((l) => (l === "*" ? "All lies" : l)), rows: rows.map((d) => (d === "*" ? "All" : unit ? d.replace(/\s*(yds|ft)$/i, "") : d)), cells });
+    }
+  }
+  return out;
+}

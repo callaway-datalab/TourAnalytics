@@ -7,7 +7,7 @@
  * Then A against B part by part: SG, by distance, by lie and the part's stats, with a score per part.
  * Links still work: ?player=, ?tour=, ?pick=win:N / years:a,b / cond:dim:value, ?ask=… (&plan=1 from Callie), ?prods=1.
  */
-import { shotMap } from "../shotMap.js"; // (update 1255)
+import { shotMap, shotMapData } from "../shotMap.js"; // (update 1255; 1257: and its grids for the PDF)
 import { el, mount } from "../ui.js";
 import * as TP from "../tourPick.js";
 import { getState } from "../auth.js";
@@ -989,7 +989,7 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
         el("p", { class: "cx-eb" }, "Comparisons"),
         el("p", { class: "cx-names" }, [el("span", { class: "a" }, nameA), el("span", { class: "cx-vs2" }, " vs "), el("span", { class: "b" }, nameB)]),
       ]),
-      el("div", { class: "cx-hbtns" }, [pdfBtn(() => reportData([{ X: A, name: nameA, hex: PDF_COL[0] }, { X: B, name: nameB, hex: PDF_COL[1] }], verdict(A, B, nameA, nameB), blocks)), el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit")]),
+      el("div", { class: "cx-hbtns" }, [pdfBtn(() => reportData([{ X: A, name: nameA, hex: PDF_COL[0], tag: "A", obs: statRoundsOf(S.A, A.rs) }, { X: B, name: nameB, hex: PDF_COL[1], tag: "B", obs: statRoundsOf(S.B, B.rs) }], verdict(A, B, nameA, nameB), blocks)), el("button", { type: "button", class: "cx-edit", onclick: () => { S.view = "input"; draw(); scrollTo({ top: 0 }); } }, "Edit")]),
     ]);
     const chipsRow = el("section", { class: "cx-panel cx-chipbar" }, [chipBar(S.A, "A"), el("span", { class: "cx-cvs" }, "vs"), chipBar(S.B, "B")]);
     if (!A.n || !B.n || (!A.all.w && !B.all.w)) {
@@ -1076,6 +1076,8 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
       summary: null, fallback: null, highlights: hl.slice(0, 5), lowlights: ll.slice(0, 4), sure,
       sels, cats: parts.length > 1 ? parts.map((c) => [c, PART[c]]) : [], verdict: verdictText ? { lines: [verdictText] } : null,
       cols: E.map((e) => ({ name: e.name, n: e.X.n, few: e.X.n < 5, color: e.hex })), rows, usage: null, notes: [],
+      /* (update 1257) the shot map's grids */
+      shotMap: (() => { try { return { tags: E.map((e, i) => e.tag || TAGS[i]), grids: shotMapData(E.map((e) => ({ name: e.name, rounds: [...e.X.rs.map((rd) => ({ shots: rd.shots })), ...(e.obs || []).map((rd) => ({ obs: rd.obs }))] }))) }; } catch (er) { console.warn(er); return null; } })(),
     };
   }
   function pdfBtn(get) {

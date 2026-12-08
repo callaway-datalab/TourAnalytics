@@ -321,6 +321,43 @@ export function buildComparePdf(r) {
     y += drawEventBars(d, M, y, W, ch.bars, ch.legend, { ink: P.ink, grey: P.grey, hair: P.hair, gap: 18 }); /* (update 516: more room between the bars and the names) */
   }
 
+  /* ---------- (update 1257) the shot map: every distance against every lie, a grid a stat; each cell the best side there ---------- */
+  if (r.shotMap?.grids?.length) {
+    const SM = r.shotMap, cols0 = r.cols, many = cols0.length > 2;
+    const tint = (hex, k = 0.16) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((x) => Math.round(255 - (255 - x) * k)); return `#${c.map((x) => x.toString(16).padStart(2, "0")).join("")}`; };
+    const key = () => { let x = M; for (const [i, c] of [...cols0.entries()].sort((p0, q0) => String(SM.tags[p0[0]]).localeCompare(String(SM.tags[q0[0]])))) { const t = `${SM.tags[i]}  ${c.name}`; const w = textWidth(t, 8, true) + 22; if (x + w > M + W) { y += 13; x = M; } d.dot(x + 4, y - 2.8, 3.2, c.color || P.gold); d.text(t, x + 11, y, { size: 8, bold: true, color: P.ink }); x += w; } y += 8; };
+    section("Shot map", "Every stat by distance and lie", 120);
+    for (const l of wrap(`Distance down the side, lie across the top. Each cell names the better side from there${many ? " (its letter and number, with how many sides had enough shots)" : ", the better number bold in its colour"}; a side needs 5+ shots to count. Strokes gained a shot is against the tour baseline (0 = tour average).`, W, 8)) { d.text(l, M, y, { size: 8, color: P.grey }); y += 11; }
+    y += 4; key();
+    for (const g of SM.grids) {
+      const nc = g.cols.length, labelW = 58, cw = (W - labelW) / nc, rh = many ? 22 : 24, hh = 16;
+      const gh = 22 + hh + g.rows.length * (rh + 2);
+      if (y + Math.min(gh, 22 + hh + 3 * (rh + 2)) > H - 50) newPage();
+      y += 14; d.text(`${g.partName}  ·  ${g.label}`, M, y, { size: 10.5, bold: true, color: P.ink }); y += 8;
+      const headRow = () => { cap(g.unit || "", M, y + 10, P.soft, "left", 6.5); g.cols.forEach((c, j) => cap(c, M + labelW + cw * j + cw / 2, y + 10, j === 0 ? P.gold : P.soft, "center", 6.5)); y += hh; };
+      headRow();
+      g.cells.forEach((row, ri) => {
+        if (y + rh > H - 50) { newPage(); headRow(); }
+        d.text(g.rows[ri], M + 2, y + rh / 2 + 3, { size: 8.5, bold: true, color: ri === 0 ? P.gold : P.ink });
+        row.forEach((c, j) => {
+          const x = M + labelW + cw * j + 1.5, w = cw - 3, cx = x + w / 2, win = c.win, col = win != null ? cols0[win].color || P.gold : null;
+          d.roundRect(x, y, w, rh, 4, { fill: col ? tint(col, j === 0 || ri === 0 ? 0.22 : 0.16) : c.none ? "#fbfbfd" : "#f3f3f6" });
+          if (c.none) { d.text("·", cx, y + rh / 2 + 3, { size: 9, color: P.faint, align: "center" }); return; }
+          if (many) {
+            if (win == null) { d.text(c.few ? "too few" : "—", cx, y + rh / 2 + 3, { size: 7.5, color: P.faint, align: "center" }); return; }
+            const t = `${SM.tags[win]}  ${c.texts[win]}`;
+            d.text(t, cx, y + 10, { size: 8.5, bold: true, color: deepen(col, 0.7), align: "center" });
+            d.text(`best of ${c.ranked}`, cx, y + 18.5, { size: 6, color: P.soft, align: "center" });
+          } else {
+            c.texts.forEach((t, i) => d.text(`${SM.tags[i]} ${t}`, cx, y + 10 + i * 9.5, { size: 7.8, bold: win === i, color: win === i ? deepen(cols0[i].color || P.gold, 0.7) : c.n[i] >= 5 ? P.grey : P.faint, align: "center" }));
+          }
+        });
+        y += rh + 2;
+      });
+    }
+    y += 6;
+  }
+
   /* (update 516: no "How to read this") */
   footer();
   return d.output();
