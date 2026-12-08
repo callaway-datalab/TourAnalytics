@@ -801,14 +801,18 @@ export function eliteBlock(S, mine, slicedField) {
   const rs = roundsOnly(mine), vals = S.rankAmong(slicedField, S.me.key).vals || [];
   const best = vals.find((x) => x.key !== S.me.key)?.v; if (rs.length < 8 || best == null) return null;
   const per = rs.map((rd) => ({ rd, v: S.metric([rd]) })).filter((x) => x.v != null && Number.isFinite(x.v));
-  const elite = per.filter((x) => x.v >= best).map((x) => x.rd), rest = per.filter((x) => x.v < best).map((x) => x.rd);
+  /* (update 1270) elite: their best rounds, best first, as many as still average a #1 level together (not each round at
+     that level on its own); the same rounds Drop the worst rounds keeps for #1 */
+  const sorted = [...per].sort((a, b) => b.v - a.v); let k = 0, sum = 0;
+  for (let i = 0; i < sorted.length; i++) { sum += sorted[i].v; if (sum / (i + 1) >= best - 1e-9) k = i + 1; }
+  const elite = sorted.slice(0, k).map((x) => x.rd), rest = sorted.slice(k).map((x) => x.rd);
   const pct = Math.round((elite.length / per.length) * 100);
   const rows = pickedCats(S).map((k) => ({ k, a: elite.length ? S.perRoundOf(elite, k) : null, b: rest.length ? S.perRoundOf(rest, k) : null })).filter((x) => x.a != null || x.b != null);
-  const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, `${elite.length} of ${per.length} rounds at a #1 level`)]);
+  const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, elite.length ? `${elite.length} of ${per.length} rounds: their best ${elite.length} average a #1 level` : `Not even their best round reaches a #1 level`)]);
   const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"),
     ...rows.flatMap((x) => [el("span", {}, catLabel(S, x.k)), el("span", { class: `num b ${x.a >= 0 ? "gain" : "loss"}` }, sgTxt(x.a)), el("span", { class: "num muted" }, sgTxt(x.b))])]) : null;
   return el("section", { class: "pm-block pm-elite" }, [head("ELITE ROUNDS", null), big, tbl,
-    howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: the ${elite.length} rounds where their ${S.st.cats.length ? "strokes gained" : "SG: Total"} for the round was at that level or better. Rest: the other ${rest.length}. Each row is their average in each part of the game across those rounds.`])]);
+    howBox([`A #1 level: ${sgTxt(best)} strokes per round or better, the best season average of anyone else in this selection.`, `Elite: their best ${elite.length} rounds by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the way Drop the worst rounds counts it. Rest: the other ${rest.length}. Each row is their average in each part of the game across those rounds.`])]);
 }
 
 // ---- (update 1255) Shot map: distance against lie, one stat at a time; a cell opens every stat from there ----
