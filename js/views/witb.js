@@ -63,16 +63,16 @@ function tourCard(key, name, onData) {
         evs: ball ? [...(c.evs || new Map()).values()] : mergeEvs(parts), evNote: "No tournaments on record.",
         action: admin ? async (put) => { const pe = await import("../productEdits.js"); await pe.setBagSlots(key, ball ? { Ball: put ? c.model : "" } : Object.fromEntries(parts.map((x) => [x.label, put ? `${x.brand} ${x.model}`.trim() : ""]))); await load(); } : null }); };
     const rowOf = (c, ball = false) => { const tr = el("tr", { class: `club-row${c.inBag ? " in-bag" : ""}`, tabindex: "0", role: "button", title: "Tap for this club’s numbers" },
-      ball ? [el("td", { class: "c-club" }, [lab("Ball", c.inBag), el("span", { class: "mobile-make" }, c.model)]), el("td", {}, c.model), el("td", { class: "num" }, c.seasons), el("td", { class: "num" }, String(c.rounds)), el("td", { class: "num" }, "")]
-        : [el("td", { class: "c-club" }, [lab(c.label, c.inBag), el("span", { class: "mobile-make" }, `${c.brand} ${c.model}`.trim())]), el("td", {}, `${c.brand} ${c.model}`.trim() || "—"), el("td", { class: "num" }, c.seasons), el("td", { class: "num" }, String(c.rounds)), sgTd(c.sg)]);
+      ball ? [el("td", { class: "c-club" }, [lab("Ball", c.inBag), el("span", { class: "mobile-make" }, c.model)]), el("td", {}, c.model), el("td", { class: "num" }, String(c.rounds)), el("td", { class: "num" }, "")]
+        : [el("td", { class: "c-club" }, [lab(c.label, c.inBag), el("span", { class: "mobile-make" }, `${c.brand} ${c.model}`.trim())]), el("td", {}, `${c.brand} ${c.model}`.trim() || "—"), el("td", { class: "num" }, String(c.rounds)), sgTd(c.sg)]);
       tr.addEventListener("click", () => open(c, ball)); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(c, ball); } }); return tr; };
     for (const [cat, title] of GROUPS) { const list0 = T.career.filter((c) => groupOf(c) === cat); if (!list0.length) continue; const list = cat === "Iron" ? setsOf(list0) : [...list0].sort(bySg);
-      rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "5", scope: "colgroup" }, [title, el("span", { class: "club-group-n" }, ` ${list.length}`)])));
+      rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "4", scope: "colgroup" }, [title, el("span", { class: "club-group-n" }, ` ${list.length}`)])));
       for (const c of list) rows.push(rowOf(c)); }
-    if (T.balls.length) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "5", scope: "colgroup" }, ["Balls", el("span", { class: "club-group-n" }, ` ${T.balls.length}`)])));
+    if (T.balls.length) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "4", scope: "colgroup" }, ["Balls", el("span", { class: "club-group-n" }, ` ${T.balls.length}`)])));
       for (const b of T.balls) rows.push(rowOf(b, true)); }
     /* (update 1100: no heading or explainer) */
-    mount(box, [el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-tour-t" }, [el("thead", {}, el("tr", {}, ["Club", "Brand / model", "Seasons", "Rounds", "SG per round"].map((h, i) => el("th", { class: i >= 2 ? "num" : null }, h)))), el("tbody", {}, rows)]))]);
+    mount(box, [el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-tour-t" }, [el("thead", {}, el("tr", {}, ["Club", "Brand / model", "Rounds", "SG per round"].map((h, i) => el("th", { class: i >= 2 ? "num" : null }, h)))), el("tbody", {}, rows)]))]);
     onData?.(T);
   }).catch((e) => { console.warn(e); box.hidden = true; onData?.(null); });
   load();
@@ -352,7 +352,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   const tourMatch = (c) => (tourT?.career || []).filter((t) => t.cat === c.cat && t.type === c.type && nrm(`${t.brand} ${t.model}`) === nrm(clubMake(c)));
   const tAgg = (list) => { if (!list.length) return null; const n = list.reduce((a, t) => a + (t.rounds || 0), 0), yrs = [...new Set(list.flatMap((t) => [...(t.yrs || [])]))].sort();
     return { rounds: Math.max(...list.map((t) => t.rounds || 0)), sg: n ? list.reduce((a, t) => a + (t.sg || 0) * (t.rounds || 0), 0) / n : null, seasons: yrs.length > 1 ? `${yrs[0]}-${String(yrs.at(-1)).slice(2)}` : yrs[0] || list[0].seasons || "", gear: list[0].gear || null, inBag: list.some((t) => t.inBag) }; };
-  const tourCells = (a) => [el("td", { class: "num c-seas" }, a?.seasons || "\u2014"), el("td", { class: "num c-trd" }, a ? String(a.rounds) : "\u2014"),
+  const tourCells = (a) => [el("td", { class: "num c-trd" }, a ? String(a.rounds) : "\u2014"),
     el("td", { class: "num c-tsg strong", style: a?.sg == null ? "" : `color:${sgColor(a.sg)}` }, a?.sg == null ? "\u2014" : `${a.sg >= 0 ? "+" : ""}${a.sg.toFixed(2)}`)];
   const dataNote = (gear) => { const t = gear ? notesOfData()[gear] : null; return t ? el("span", { class: "club-note witb-dnote" }, t) : null; };
   const notesOfData = () => (peMod && dataKey ? peMod.notesOf(dataKey) : {});
@@ -440,7 +440,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       const list = sorted(library.filter((c) => c.cat === cat));
       const vl = virt.filter((t) => t.cat === cat), vRows = (cat === "Iron" ? virtSets(vl) : vl).sort((a, b) => (b.sg ?? -99) - (a.sg ?? -99)); // (update 842)
       if (!list.length && !vRows.length) continue;
-      rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "8", scope: "colgroup" }, [GROUP_NAMES[cat] || cat, el("span", { class: "club-group-n" }, ` ${list.length + vRows.length}`)])));
+      rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "7", scope: "colgroup" }, [GROUP_NAMES[cat] || cat, el("span", { class: "club-group-n" }, ` ${list.length + vRows.length}`)])));
       const vPush = () => { for (const t of vRows) rows.push(virtRow(t)); };
       if (cat !== "Iron") { for (const c of list) rows.push(clubRow(c, use.get(c.id), starred.has(c.id))); vPush(); continue; }
       // irons: a set is two or more irons of the same brand and model
@@ -485,13 +485,13 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     // (update 842) the stats data's other clubs (kinds the list has no place for: Non-Drivers …) and the balls
     { const KIND_T = { Driver: "Drivers", "Non-Driver": "Non-Drivers", "Fairway Wood": "Fairway woods", Hybrid: "Hybrids", Iron: "Irons", Wedge: "Wedges", Putter: "Putters" }, other = new Map();
       for (const t of virt.filter((t0) => !CLUB_CATS.includes(t0.cat))) { const g = KIND_T[t.kind] || "Other clubs"; (other.get(g) || other.set(g, []).get(g)).push(t); }
-      for (const [g, xs] of other) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "8", scope: "colgroup" }, [g, el("span", { class: "club-group-n" }, ` ${xs.length}`)]))); for (const t of xs.sort((a, b) => (b.sg ?? -99) - (a.sg ?? -99))) rows.push(virtRow(t)); }
+      for (const [g, xs] of other) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "7", scope: "colgroup" }, [g, el("span", { class: "club-group-n" }, ` ${xs.length}`)]))); for (const t of xs.sort((a, b) => (b.sg ?? -99) - (a.sg ?? -99))) rows.push(virtRow(t)); }
       const balls = tourT?.balls || [];
-      if (balls.length) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "8", scope: "colgroup" }, ["Balls", el("span", { class: "club-group-n" }, ` ${balls.length}`)])));
+      if (balls.length) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "7", scope: "colgroup" }, ["Balls", el("span", { class: "club-group-n" }, ` ${balls.length}`)])));
         for (const b of balls) rows.push(el("tr", { class: "club-row witb-virt" }, [el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, ["Ball", b.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null]), el("span", { class: "mobile-make" }, b.model)]),
-          el("td", { class: "c-make" }, [b.model, dataNote(b.gear)]), el("td", { class: "num c-seas" }, b.seasons || "\u2014"), el("td", { class: "num c-trd" }, String(b.rounds)), el("td", { class: "num c-tsg" }, "\u2014"), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, null)])); } }
+          el("td", { class: "c-make" }, [b.model, dataNote(b.gear)]), el("td", { class: "num c-trd" }, String(b.rounds)), el("td", { class: "num c-tsg" }, "\u2014"), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, null)])); } }
     mount(listBox, library.length || tourT?.career?.length || tourT?.balls?.length ? el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-tour-t witb-mine" }, [ /* (update 1119) the player's bag's look and columns */
-      el("thead", {}, el("tr", {}, [["Club", ""], ["Brand / model", "c-make"], ["Seasons", "num c-seas", "On tour"], ["Rounds", "num c-trd", "Rounds on tour (stats data)"], ["SG per round", "num c-tsg", "Strokes gained per round on tour, in its part of the game (stats data)"], ["Own rds", "num c-rounds", "Rounds entered in Data Entry"], ["Own SG / att", "num c-sg", "Strokes gained per attempt in the rounds entered"], ["", ""]].map(([h, cls, t]) =>
+      el("thead", {}, el("tr", {}, [["Club", ""], ["Brand / model", "c-make"], ["Rounds", "num c-trd", "Rounds on tour (stats data)"], ["SG per round", "num c-tsg", "Strokes gained per round on tour, in its part of the game (stats data)"], ["Own rds", "num c-rounds", "Rounds entered in Data Entry"], ["Own SG / att", "num c-sg", "Strokes gained per attempt in the rounds entered"], ["", ""]].map(([h, cls, t]) =>
         el("th", { class: cls, title: t || null }, h)))), /* (update 842: the stats data's numbers beside your own) */
       el("tbody", {}, rows),
     ])) : el("p", { class: "empty" }, "No clubs yet. Add the clubs you play above."));

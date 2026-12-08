@@ -1039,7 +1039,6 @@ tr.open .td-rk-chev { transform: rotate(90deg); }
 @media (max-width: 640px) {
   .club-table.witb-merged td.c-seas, .club-table.witb-merged th.c-seas, .club-table.witb-merged td.c-rounds, .club-table.witb-merged th.c-rounds,
   .club-table.witb-merged td.c-make, .club-table.witb-merged th.c-make { display: none !important; }
-  .club-table.witb-tour-t td:nth-child(3), .club-table.witb-tour-t th:nth-child(3) { display: none !important; } /* (seasons) */
   .st-bag .table-scroll { overflow-x: visible; }
   .club-table.witb-merged, .club-table.witb-tour-t { width: 100%; table-layout: auto; }
   .club-table.witb-merged td, .club-table.witb-merged th, .club-table.witb-tour-t td, .club-table.witb-tour-t th { padding: 0.5rem 0.3rem !important; font-size: 0.8rem; }
