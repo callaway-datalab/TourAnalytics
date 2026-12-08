@@ -5915,3 +5915,7 @@ html[data-theme="light"] .ip-popwrap .cx-date { color-scheme: light; }
 .ip-popwrap .cx-dmode { display: flex; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--rule, #3d3b36); }
 .ip-popwrap .cx-dmode .cx-seg-b { flex: 1; min-height: 36px; border: 0; border-radius: 9px; background: none; color: inherit; opacity: 0.75; font: 800 11.5px var(--font-body, inherit); letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
 .ip-popwrap .cx-dmode .cx-seg-b.on { background: var(--td-gold, #e3b766); color: #141416; opacity: 1; }
+/* (update 1276) Simulate Round: whose driving distance sets the tee targets */
+html[data-theme] .sp-whobox { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+html[data-theme] .sp-whobox .sp-whol { margin: 0; font-size: 13.5px; line-height: 1.45; }
+html[data-theme] .sp-whobox .sp-whol strong { color: #5fb2f2; }

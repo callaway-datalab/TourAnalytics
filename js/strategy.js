@@ -56,7 +56,7 @@ export function strategyOf(recs, par, geo = {}) {
   // (update 594) for a player's own aim (worked out where they're viewed): each fairway spot by how far the drive went, and
   // each lay-up distance, with its scoring, the yards it left and its circle (OPT_N+ samples each)
   const OPT_N = 5, med = (xs) => { const v = xs.filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
-  let teeOpts = null, layOpts = null;
+  let teeOpts = null, layOpts = null, teeLen = null; /* (update 1276) teeLen: how far the field's tee shots went here (10th, 50th, 90th percentile, yds) */
   // (update 592) a circle round where a group's shots finished (map pixels): their middle, and most of their spread
   const PPY = geo.ppy || 3;
   // (update 614) the outline round the shots themselves; (616) a rounded oval: turned the way the shots spread, reaching
@@ -138,6 +138,8 @@ export function strategyOf(recs, par, geo = {}) {
   // in that third beat the others
   if (par >= 4 && geo.fw && geo.ppy) {
     const drives = done.map((r) => { const q1 = at(r, 1), q2 = at(r, 2); return q1 && q2 && q2[3] !== 4 ? { r, q1, q2 } : null; }).filter(Boolean);
+    { const L = drives.filter((d) => d.q2[1] != null && d.q1[1] != null).map((d) => Math.hypot(d.q2[1] - d.q1[1], d.q2[2] - d.q1[2]) / (geo.ppy || 3)).filter((v) => v >= 120 && v <= 420).sort((a, b) => a - b);
+      if (L.length >= 10) { const q = (f) => Math.round(L[Math.min(L.length - 1, Math.floor(f * L.length))]); teeLen = { p10: q(0.1), p50: q(0.5), p90: q(0.9), n: L.length }; } }
     const lat = (d) => { const ux = geo.fw[0] - d.q1[1], uy = geo.fw[1] - d.q1[2], ul = Math.hypot(ux, uy) || 1; return (ux * (d.q2[2] - d.q1[2]) - uy * (d.q2[1] - d.q1[1])) / ul; };
     const fwL = drives.filter((d) => d.q2[3] === 1).map(lat).sort((a, b) => a - b);
     const thirds = fwL.length >= 3 * MIN_N, t1 = thirds ? fwL[Math.floor(fwL.length / 3)] : null, t2 = thirds ? fwL[Math.floor((2 * fwL.length) / 3)] : null;
@@ -465,5 +467,5 @@ export function strategyOf(recs, par, geo = {}) {
       if (lay.length >= MIN_N) { const byLeft = group(lay.map((p) => ({ ...p.r, _l: p.nx[4] })), (r) => `${Math.floor(r._l / lb) * lb}`).sort((a, b) => a.avg - b.avg), b0 = byLeft[0], few = goN < MIN_N;
         if (b0 && (byLeft.length >= 2 || few)) items.push({ k: "layup", h: "Lay-up distance", t: `${few ? `Almost everyone lays up here (${plays.length - goN} of ${plays.length}). ` : ""}Laying up, leave ${b0.k}-${Number(b0.k) + lb} yds ${vn(b0.avg, b0.n)}${byLeft.length >= 2 ? `; the next best, ${byLeft[1].k}-${Number(byLeft[1].k) + lb} yds (${f2(byLeft[1].avg)})` : ""}.`, at: [circ(b0.rs, (r) => r.qs.find((q) => q[0] === goSt + 1), "good")].filter(Boolean) }); } }
   }
-  return items.length ? { base: Math.round(base * 100) / 100, n: done.length, items, ...(teeOpts ? { teeOpts } : {}), ...(layOpts ? { layOpts } : {}) } : null;
+  return items.length ? { base: Math.round(base * 100) / 100, n: done.length, items, ...(teeOpts ? { teeOpts } : {}), ...(layOpts ? { layOpts } : {}), ...(teeLen ? { teeLen } : {}) } : null;
 }

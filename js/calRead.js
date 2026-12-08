@@ -114,18 +114,58 @@ export async function playerProfileFrom(rounds, label) {
 const appAt = (yds, P) => yds == null ? null : (P.app || []).find((b) => yds >= b.lo && yds < b.hi + (b.hi === b.lo ? 1 : 0)) || null;
 const goodAt = (yds, P) => { const b = appAt(yds, P); return b && b.sg > 0 ? b : null; };
 const gainTxt = (b, P) => `${b === P.best ? "your best approach range: " : "a good distance for you: "}you gain ${b.sg.toFixed(2)} a shot from ${b.lo}-${b.hi} yds (${b.n} shots)`;
+/* (update 1276) driving distance where they play it: the field's tee shots on a hole against how far that field normally drives
+   (a downhill hole where everyone goes 50 yds past their usual: their range moves 50 yds on too) */
+export const TOUR_DRIVE = 299; /* (the tour's usual driving distance, when the stats file has none) */
+export function fieldDriveNorm(field) {
+  let t = 0, w = 0; for (const p of field || []) for (const rd of p.rounds || []) for (const o of rd.obs || []) if (o.k === "drive" && Number.isFinite(o.v) && o.v >= 200 && o.v <= 380) { t += o.v * (o.w || 1); w += o.w || 1; }
+  return w >= 50 ? Math.round(t / w) : null;
+}
+/** the field's typical tee shot here: the hole's own figure (courses read since update 1276), else from its tee spots */
+export function fieldDriveHere(r) {
+  if (r?.teeLen?.p50) return r.teeLen.p50;
+  const os = (r?.teeOpts || []).filter((o) => o.len && o.n); if (os.reduce((t, o) => t + o.n, 0) < 10) return null;
+  const xs = os.flatMap((o) => Array(Math.min(o.n, 200)).fill(o.len)).sort((a, b) => a - b); return xs[Math.floor(xs.length / 2)];
+}
+/** "Me": the stock Driver yardage (What's in the Bag) blended with any drives in their rounds, as a rough range */
+export function withStock(P, stock, label) {
+  if (!stock) return P;
+  const d = P?.drive, n = d?.n || 0, k = 10, typ = Math.round(d ? (stock * k + d.typical * n) / (k + n) : stock);
+  const lo = d && n >= 10 ? typ - (d.typical - d.p10) : typ - 18, hi = d && n >= 10 ? typ + (d.p90 - d.typical) : typ + 14;
+  const drive = { typical: typ, reach: Math.round(Math.max(typ + 10, d && n >= 10 ? typ + (d.reach - d.typical) : typ + 10)), p10: Math.round(lo), p90: Math.round(hi), n, stock };
+  const first = P?.first || String(label || "You").split(" ").at(-1);
+  return { ...(P || { label, first, best: null, app: [] }), drive };
+}
+/** (update 1276) a picked player's profile with the field's usual drive (from their stats file's field) and, when it's you,
+ *  your stock Driver yardage from What's in the Bag blended in */
+export async function driveFor(P, who, d) {
+  const st = (typeof window !== "undefined" && window.__authState) || {}, uid = st.user?.uid, own = st.profile?.clientKey, mine = !!who && (who.key === own || who.key === `a_${uid}`);
+  let out = P;
+  if (mine && uid) { try { const { getBag } = await import("./bag.js"); const drv = (await getBag(uid)).find((c) => c.cat === "Driver" && (c.type === "Driver" || !c.type) && Number(c.yards) > 0) || (await getBag(uid)).find((c) => c.cat === "Driver" && Number(c.yards) > 0);
+    if (drv) out = withStock(P, Number(drv.yards), who.label); } catch { /* no bag */ } }
+  if (out) out = { ...out, fieldDrive: fieldDriveNorm(d?.field) || null };
+  return out;
+}
+/** (update 1276) their driving range on this hole: their 10th to 90th percentile, moved by the hole's shift */
+export function driveHere(r, P) {
+  if (!P?.drive) return { lo: 0, hi: 0, shift: 0, typical: null };
+  const here = fieldDriveHere(r), norm = P.fieldDrive || TOUR_DRIVE, shift = here ? Math.max(-80, Math.min(80, Math.round(here - norm))) : 0;
+  return { lo: (P.drive.p10 ?? 0) + shift, hi: (P.drive.p90 ?? P.drive.reach + 10) + shift, shift, typical: P.drive.typical + shift, here, norm };
+}
 export function playerAim(read, P) {
   if (!read?.r || !P) return read;
   const r = read.r, items = [...r.items], f2 = (v) => v.toFixed(2);
   let changed = false;
   // off the tee: the field's aim, swapped for the lowest-scoring spot within their reach
   // (update 715) maps built since 715: circles (aim and avoid) picked within their 10th to 90th percentile driving distance
-  const lo = P.drive?.p10 ?? 0, hi = P.drive?.p90 ?? (P.drive ? P.drive.reach + 10 : 0), circ = r.teeOpts?.some((o) => o.kind);
+  /* (update 1276) their range moved by how much farther (or shorter) than usual the field drives it on this hole */
+  const { lo, hi, shift } = driveHere(r, P), circ = r.teeOpts?.some((o) => o.kind);
+  const shiftTxt = Math.abs(shift) >= 5 ? ` (${shift > 0 ? "+" : "\u2212"}${Math.abs(shift)} yds: the field drives it ${shift > 0 ? "farther" : "shorter"} here than usual)` : "";
   if (circ && P.drive) {
     const inR = (o) => o.len >= lo && o.len <= hi, by = (o) => o.adj ?? o.avg;
     const aim = r.teeOpts.filter((o) => o.kind === "aim" && inR(o)).sort((a, b) => by(a) - by(b) || b.n - a.n)[0];
     const bad = aim ? r.teeOpts.filter((o) => o.kind === "avoid" && inR(o) && o.avg >= aim.avg + 0.1 && (!o.at || !aim.at || Math.hypot(o.at[0] - aim.at[0], o.at[1] - aim.at[1]) >= o.at[2] + aim.at[2] - 6)) /* (update 1021: a fairway avoid never on top of the aim) */.sort((a, b) => by(b) - by(a) || b.n - a.n)[0] : null;
-    const range = `your driving distance, ${lo}-${hi} yds`;
+    const range = `your driving distance here, ${lo}-${hi} yds${shiftTxt}${P.drive.stock ? `, from your stock Driver ${P.drive.stock} yds${P.drive.n ? " and your rounds" : ""}` : ""}`;
     const ai = items.findIndex((it) => it.k === "tee" && (it.h === "Aim" || /^Aim for/.test(it.t)));
     if (aim) { let t = `Aim for ${aim.z} around ${aim.len} yds off the tee (${f2(aim.avg)}, ${nOnly(aim.n)}). Within ${range}`;
       if (aim.left != null) { const b = goodAt(aim.left, P); t += `; leaves about ${Math.round(aim.left)} yds${b ? `, ${gainTxt(b, P)}` : ""}.`; } else t += ".";
@@ -136,17 +176,17 @@ export function playerAim(read, P) {
     else if (vi >= 0) items.splice(vi, 1);
     changed = true;
   } else if (r.teeOpts?.length && P.drive) {
-    const reach = P.drive.reach + 10, ok = r.teeOpts.filter((o) => o.len <= reach);
+    const reach = P.drive.reach + 10 + shift, ok = r.teeOpts.filter((o) => o.len <= reach);
     if (ok.length) {
       const pick = [...ok].sort((a, b) => a.avg - b.avg || b.n - a.n)[0];
-      let t = `Aim for ${pick.z} around ${pick.len} yds off the tee (${f2(pick.avg)}, ${nOnly(pick.n)}). Within your reach (about ${P.drive.typical}, up to ${P.drive.reach})`;
+      let t = `Aim for ${pick.z} around ${pick.len} yds off the tee (${f2(pick.avg)}, ${nOnly(pick.n)}). Within your reach here (about ${P.drive.typical + shift}, up to ${P.drive.reach + shift}${shiftTxt})`;
       if (pick.left != null) { const b = goodAt(pick.left, P); t += `; leaves about ${Math.round(pick.left)} yds${b ? `, ${gainTxt(b, P)}` : ""}.`; } else t += ".";
       const i = items.findIndex((it) => it.k === "tee" && (it.h === "Aim" || /^Aim for/.test(it.t)));
       const mine = { k: "tee", h: "Aim", t, at: pick.at ? [pick.at] : [], mine: true };
       if (i >= 0) items[i] = mine; else items.unshift(mine);
       changed = true;
     } else {
-      items.unshift({ k: "tee", h: "Aim", t: `Every fairway spot here with enough samples is beyond your reach (you drive it about ${P.drive.typical}, up to about ${P.drive.reach}): the field's aim doesn't fit your game.`, mine: true });
+      items.unshift({ k: "tee", h: "Aim", t: `Every fairway spot here with enough samples is beyond your reach (here you'd drive it about ${P.drive.typical + shift}, up to about ${P.drive.reach + shift}${shiftTxt}): the field's aim doesn't fit your game.`, mine: true });
       changed = true;
     }
   }

@@ -8,7 +8,7 @@ import { el, mount, infoTip } from "../ui.js";
 import { sameCourse } from "../sg.js";
 import { effectiveTeam } from "../preview.js";
 const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green", PUTT: "Putting" };
-import { readFor, readCard, playerProfile, playerAim } from "../calRead.js"; // (update 589; 594: a player's own aim)
+import { readFor, readCard, playerProfile, playerAim, driveFor } from "../calRead.js"; // (update 589; 594: a player's own aim)
 // (update 594) the Off the tee misses and Up & down by miss boxes: hidden for now (true brings them back)
 const SHOW_MISS_MAPS = false;
 import { greenRoom, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
@@ -1142,6 +1142,7 @@ export async function drawHeat(ctx, course) {
       const lvlRounds = d.rounds.filter((rd) => dayMs(rd) >= (latest >= recentFrom ? recentFrom : latest - YEAR));
       ix = lvlRounds.length ? skillIndex(lvlRounds) : null;
       prof = await playerProfile(lvlRounds, ix, me.label).catch(() => null); if (who !== me) return; // (update 594)
+      prof = await driveFor(prof, me, d).catch(() => prof); if (who !== me) return; /* (update 1276) "Me": the stock Driver too; the field's usual drive */
       mineHere = d.rounds.filter((rd) => sameCourse(rd.course, course.name));
       const sgR = mineHere.length ? mineHere.reduce((t, rd) => t + rd.shots.reduce((u, s) => u + s.sg, 0), 0) / mineHere.length : null;
       const link = el("button", { type: "button", class: "link" }, "Course History ›"); link.addEventListener("click", () => ctx.go({ name: "prepHistory", course }));

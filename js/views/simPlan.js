@@ -11,7 +11,8 @@
 import { el, mount } from "../ui.js";
 import { svgEl } from "../practice/scene.js";
 import { simHeat, geoOf, imageOf, lieAt, lieMapOf, CAL_TONE, smooth } from "./prepSimImage.js";
-import { readFor, headOf, samples } from "../calRead.js";
+import { readFor, headOf, samples, playerAim, driveHere, playerProfile, driveFor } from "../calRead.js";
+import { pickWho, playerData } from "./coursePrepExtras.js"; /* (update 1276) whose driving distance sets the targets */
 
 const KEY = "ta.simplan";
 const store = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch { return {}; } };
@@ -24,7 +25,7 @@ const crumb = (ctx, course, t, fn) => { const b = el("button", { type: "button",
 const clubFor = (d, tee) => (tee ? (d >= 250 ? "Driver" : d >= WOOD ? "3-wood" : "Iron") : d >= 235 ? "3-wood" : d >= WOOD ? "5-wood" : null);
 
 /* ---------------------------------------- the course: holes, pins, Cal's targets ---------------------------------------- */
-async function courseOf(course) {
+async function courseOf(course, prof = null) {
   const heat = await simHeat(course.name, course.heat?.id);
   if (!heat) return null;
   const { pinsOn, pinLabel } = await import("../courseHeat.js");
@@ -36,19 +37,33 @@ async function courseOf(course) {
     const pid = [...pins].sort((a, b) => (H.pins[b]?.rows?.length || 0) - (H.pins[a]?.rows?.length || 0))[0];
     const g = geoOf(heat, h, pid); if (!g) continue;
     const P = H.pins[pid], par = H.par || 4;
-    const items = (readFor(heat.data.insights?.holes?.[h]?.strategy, P?.merged || [pid])?.r?.items || []).filter((it) => it.at?.length);
+    /* (update 1276) a player picked: Cal's tee target from the spots within their driving distance on this hole (their usual
+       range, moved by how much farther or shorter than usual the field drives it here) */
+    let read = readFor(heat.data.insights?.holes?.[h]?.strategy, P?.merged || [pid]); const range = read?.r && prof?.drive && par >= 4 ? driveHere(read.r, prof) : null;
+    if (read && prof) read = playerAim(read, prof);
+    const items = (read?.r?.items || []).filter((it) => it.at?.length);
     const good = (l) => { const it = l.find((x) => x.at.some((a) => a[3] === "good")) || null; return it ? { it, z: it.at.find((a) => a[3] === "good") } : null; };
     const tee = good(items.filter((it) => it.k === "tee" || (it.k === "surprise" && /^Surprise: drives/.test(it.t))));
-    holes.push({ h, pid, g, par, yards: H.yards || R(yd(g, g.tee, g.pin)), pinName: pinLabel(heat.meta, h, pid), hm: heat.meta.holes?.[h],
+    holes.push({ h, pid, g, par, yards: H.yards || R(yd(g, g.tee, g.pin)), pinName: pinLabel(heat.meta, h, pid), hm: heat.meta.holes?.[h], range,
       cal: { tee, lay: good(items.filter((it) => it.k === "layup")), miss: good(items.filter((it) => it.k === "miss")) } });
   }
-  return holes.length ? { heat, holes } : null;
+  return holes.length ? { heat, holes, prof } : null;
+}
+/* (update 1276) the player picked (kept for the visit) and their profile: driving distance, the field's usual, "Me": the stock Driver */
+const PROFS = new Map();
+async function profOf(who) {
+  if (!who) return null; if (PROFS.has(who.key)) return PROFS.get(who.key);
+  let P = null;
+  try { const d = await playerData(who.key); const dayMs = (rd) => Date.parse(String(rd.date || "").slice(0, 10)) || 0, YEAR = 365.25 * 864e5, latest = Math.max(0, ...d.rounds.map(dayMs));
+    const rs = d.rounds.filter((rd) => dayMs(rd) >= latest - YEAR); P = await playerProfile(rs, null, who.label).catch(() => null); P = await driveFor(P, who, d).catch(() => P); }
+  catch (err) { console.warn("sim player", err); try { P = await driveFor(null, who, null); } catch { P = null; } }
+  PROFS.set(who.key, P); return P;
 }
 /** Cal's aim points for a hole (image pixels): a par 4 the tee target; a par 5 the tee target and the lay-up spot */
 function calPoints(H) {
   const { g, par } = H; if (par < 4) return [];
   const along = (from, to, d) => { const L = yd(g, from, to) || 1, f = Math.min(1, d / L); return { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f }; };
-  const t = H.cal.tee ? { x: H.cal.tee.z[0], y: H.cal.tee.z[1] } : along(g.tee, g.pin, Math.min(285, yd(g, g.tee, g.pin) * 0.62));
+  const t = H.cal.tee ? { x: H.cal.tee.z[0], y: H.cal.tee.z[1] } : along(g.tee, g.pin, Math.min(H.range?.typical || 285, yd(g, g.tee, g.pin) * 0.62));
   if (par === 4) return [t];
   if (H.cal.lay) return [t, { x: H.cal.lay.z[0], y: H.cal.lay.z[1] }];
   const left = yd(g, t, g.pin);
@@ -133,6 +148,10 @@ function holePic(heat, H, shots, { cur = null, drag = null } = {}) {
   // Cal's zones: the tee target and the lay-up spot (and, for an approach, the best miss)
   const zone = (z, tone, faint) => { const [x, y, r, , hull] = z, [col, fill] = CAL_TONE[tone] || CAL_TONE.ok, at = { fill: faint ? "none" : fill.replace(/0\.1\d?\)/, "0.22)"), stroke: col, "stroke-width": u * 1.1, "stroke-dasharray": faint ? `${u * 3} ${u * 2}` : null };
     svg.appendChild(hull?.length >= 3 ? svgEl("path", { d: smooth(hull), ...at }) : svgEl("circle", { cx: x, cy: y, r, ...at })); };
+  /* (update 1276) the player's driving distance on this hole: a band across the hole from the shortest to the longest of their usual drives */
+  if (H.range && H.par >= 4 && (drag || !cur || cur.k === "tee")) { const a0 = Math.atan2(g.pin.y - g.tee.y, g.pin.x - g.tee.x), sp = 0.42, r1 = Math.max(1, H.range.lo) * g.ppy, r2 = Math.max(H.range.lo + 1, H.range.hi) * g.ppy;
+    const pt = (r, a) => `${(g.tee.x + r * Math.cos(a)).toFixed(1)} ${(g.tee.y + r * Math.sin(a)).toFixed(1)}`;
+    svg.appendChild(svgEl("path", { d: `M${pt(r1, a0 - sp)}A${r1} ${r1} 0 0 1 ${pt(r1, a0 + sp)}L${pt(r2, a0 + sp)}A${r2} ${r2} 0 0 0 ${pt(r2, a0 - sp)}Z`, fill: "rgba(95,178,242,0.13)", stroke: "rgba(95,178,242,0.75)", "stroke-width": u * 0.7, "stroke-dasharray": `${u * 2} ${u * 1.5}`, class: "sp-range" })); }
   if (H.cal.tee) zone(H.cal.tee.z, "good", !!drag || (cur && cur.k !== "tee"));
   if (H.cal.lay && H.par >= 5) zone(H.cal.lay.z, "layup", !!drag || (cur && cur.k !== "second"));
   if (cur?.k === "approach" && H.cal.miss) zone(H.cal.miss.z, "good", false);
@@ -159,9 +178,18 @@ function holePic(heat, H, shots, { cur = null, drag = null } = {}) {
 /* ---------------------------------------- 1. the routes ---------------------------------------- */
 export async function drawStart(ctx, course) {
   const body = el("div", {}, el("p", { class: "muted ta-loading" }, "Loading the course…"));
+  /* (update 1276) whose game: a player picked sets the tee targets from their driving distance (as Strategy Maps) */
+  const whoBox = el("div", { class: "sp-whobox" });
   mount(ctx.body, [crumb(ctx, course, course.name), el("section", { class: "sx-head" }, [el("p", { class: "sx-kick" }, "Simulate Round"), el("h1", { class: "sx-h1" }, course.name),
-    el("p", { class: "sp-sub" }, "Play the course on the range: every tee shot and approach, in order. Nothing to score.")]), body]);
-  const C = await courseOf(course);
+    el("p", { class: "sp-sub" }, "Play the course on the range: every tee shot and approach, in order. Nothing to score."), whoBox]), body]);
+  if (!ctx.spPick) { try { ctx.spPick = await pickWho(ctx, (p) => { ctx.spWho = p; drawStart(ctx, course); }); if (ctx.spWho === undefined) ctx.spWho = ctx.spPick.who || null; } catch { ctx.spPick = { who: null, node: null }; } }
+  const who = ctx.spWho || null, prof = who ? await profOf(who) : null;
+  const ck = `${course.name}|${who?.key || ""}`; ctx.spC ||= new Map();
+  const C = ctx.spC.get(ck) || await courseOf(course, prof); if (C) ctx.spC.set(ck, C);
+  const dr = prof?.drive;
+  mount(whoBox, [ctx.spPick?.node || null, el("p", { class: "sp-mut sp-whol" }, !who ? "The field\u2019s targets. Pick a player to set the tee targets from their driving distance."
+    : !dr ? `No driving distances for ${who.label} yet${C ? "" : ""}, so the tee targets are the field\u2019s.`
+    : [`Tee targets for ${who.label}: `, el("strong", {}, `${dr.p10}\u2013${dr.p90} yds`), ` off the tee normally${dr.stock ? ` (stock Driver ${dr.stock} yds${dr.n ? `, with ${dr.n} drives from their rounds` : ""})` : ""}, moved hole by hole by how much farther or shorter than usual the field drives each one. The blue band on each hole is that range.`])]);
   if (!C) { mount(body, el("section", { class: "sx-panel" }, el("p", { class: "empty" }, "This course has no Strategy Maps yet, so there are no holes to play."))); return; }
   const cal = planOf(C, "cal"), nCal = cal.reduce((t, p) => t + p.shots.length, 0), mine = store()[C.heat.meta.id];
   const route = (cls, title, text, go, fn) => { const b = el("button", { type: "button", class: `sp-route ${cls}` }, [el("strong", {}, title), el("span", {}, text), el("span", { class: "sp-route-go" }, go)]); b.addEventListener("click", fn); return b; };
@@ -297,7 +325,11 @@ function drawDesign(ctx, course, C, hi) {
         el("div", { class: "app" }, [el("span", {}, "Approach left"), el("strong", {}, [String(app.d), el("small", {}, " yds")])])]),
       el("div", { class: "sp-tiles" }, [
         ...(shots.length > 2 ? [el("div", { class: "sp-t" }, [el("span", {}, "Second lands in"), el("strong", {}, name(lies[1]))])] : []),
-        el("div", { class: "sp-t" }, [el("span", {}, "vs Cal’s approach"), el("strong", {}, Math.abs(diff) < 3 ? "Same" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} yds`)])]),
+        el("div", { class: "sp-t" }, [el("span", {}, "vs Cal’s approach"), el("strong", {}, Math.abs(diff) < 3 ? "Same" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} yds`)]),
+        /* (update 1276) the player's drive on this hole (the blue band) */
+        H.range ? el("div", { class: "sp-t" }, [el("span", {}, `${C.prof?.first || "Their"} drive here`), el("strong", { class: shots[0].d < H.range.lo - 5 || shots[0].d > H.range.hi + 5 ? "neg" : "" }, `${H.range.lo}–${H.range.hi} yds`)]) : null]),
+      H.range && Math.abs(H.range.shift) >= 5 ? el("p", { class: "sp-mut" }, `The field drives it ${Math.abs(H.range.shift)} yds ${H.range.shift > 0 ? "farther" : "shorter"} here than usual, so the range moves with it.`) : null,
+      H.range && (shots[0].d > H.range.hi + 5) ? el("p", { class: "sp-warn" }, "Past their usual drive here.") : null,
       lies.includes("water") ? el("p", { class: "sp-warn" }, "In the water: a penalty and a drop. Aim somewhere dry.") : lies.includes("bunker") ? el("p", { class: "sp-mut" }, "In a bunker: the next shot comes out of sand.") : null,
     ]);
   };
