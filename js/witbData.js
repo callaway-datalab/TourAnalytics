@@ -28,6 +28,11 @@ export function witbClub(label, kind) {
   return null;
 }
 
+/** (update 1283) a mini driver, fairway wood or hybrid (not a driver, iron, wedge or putter) */
+const ndWood = (lbl, kind, model) => { const t = `${lbl || ""} ${model || ""}`;
+  if (/mini/i.test(t)) return true; const w = witbClub(lbl, kind === "Non-Driver" ? null : kind);
+  if (w) return w.cat === "Fairway Wood" || w.cat === "Hybrid";
+  return kind === "Non-Driver" && !/iron|wedge|\b\d+i\b|\bpw\b/i.test(t); };
 /** { year, tour, events: [names], clubs: [{ label, cat, type, brand, model, rounds, sg }], ball } from the last 3 events */
 export async function tourBag(key, name) {
   if (!key) return null;
@@ -53,8 +58,9 @@ export async function tourBag(key, name) {
   const nowKey = new Set(clubs.map((c) => `${c.label}|${c.brand} ${c.model}`.trim()));
   const car = new Map();
   for (const r of rounds) { const seen = new Map(), shotsN = new Map(); for (const s of r.shots || []) { const lbl = s.club || null; if (!lbl) continue; const gi = s.gear ? gearInfo(s.gear) : {}, kind0 = s.gear ? String(s.gear).split("|")[0] : null,
-        // (update 1282) a tee shot with a wood, hybrid or iron (the data's "Non-Driver"): a row of its own in the Non-Driver section
-        nd = kind0 === "Non-Driver" || (s.cat === "OTT" && kind0 !== "Driver" && kind0 !== "Putter" && !/driver|^dr$|^1w$/i.test(String(lbl).trim())), kind = nd ? "Non-Driver" : kind0,
+        // (update 1282, 1283) a tee shot with a non-driver wood (a mini driver, a fairway wood or a hybrid): a row of its own in the
+        // Non-Driver section; iron tee shots stay with the irons
+        nd = (kind0 === "Non-Driver" || s.cat === "OTT") && ndWood(lbl, kind0, gi.model), kind = nd ? "Non-Driver" : kind0 === "Non-Driver" ? null : kind0,
         k = `${lbl}|${`${gi.brand || ""} ${gi.model || ""}`.trim()}${nd ? "|ND" : ""}`;
       if (!car.has(k)) { const w = nd ? null : witbClub(lbl, kind); car.set(k, { label: lbl, cat: w?.cat || null, type: w?.type || null, kind: kind || null, gear: s.gear || null, brand: gi.brand || "", model: gi.model || "", rounds: 0, sg: 0, yrs: new Set(), evs: new Map() }); } // (update 842: gear, the data's own value, for spelling fixes) // (update 831: kind: the data's own kind, e.g. Non-Driver)
       seen.set(k, (seen.get(k) || 0) + (s.sg || 0)); shotsN.set(k, (shotsN.get(k) || 0) + (s.w || 1)); } // (update 1279: a row of the data can stand for several shots)
