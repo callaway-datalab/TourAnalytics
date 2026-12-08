@@ -1008,11 +1008,17 @@ export async function render(main, { previewClient } = {}) {
     const SY = seasonYr(), tn = tourPick && tourPick !== ALL ? tourName(tourPick) : "every tour", status = el("p", { class: "td-pdf-st", role: "status" }, "");
     const btn = el("button", { type: "button", class: "td-pdf-btn" }, [el("span", { "aria-hidden": "true" }, "✨"), " Generate PDF Report"]);
     btn.addEventListener("click", async () => { if (btn.disabled) return; btn.disabled = true; btn.classList.add("busy");
+      // (update 1259) opened in a new tab, as the Stats page's report (the tab is opened now, while it's still a tap)
+      const win = (() => { try { return window.open("", "_blank"); } catch { return null; } })();
+      try { win?.document?.write?.("<p style='font:16px -apple-system,sans-serif;padding:24px'>Making the PDF report\u2026</p>"); } catch { /* */ }
       try { const R = await import("../reportGen.js"), out = await R.makePlayerReport({ key: k, label: nameOf(k), tour: tourPick === ALL ? "__all" : tourPick, year: SY, onStep: (t) => { status.textContent = t; } });
-        if (!out || out.empty) { status.textContent = `No rounds to report on for ${SY} on ${tn}.`; return; }
-        const url = URL.createObjectURL(new Blob([out.bytes], { type: "application/pdf" })), a = el("a", { href: url, download: out.name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-        status.textContent = `Saved: ${out.name} (${out.rounds} rounds).`; }
-      catch (e) { console.error(e); status.textContent = "Couldn’t make the report just now. Try again in a moment."; }
+        if (!out || out.empty) { try { win?.close(); } catch { /* */ } status.textContent = `No rounds to report on for ${SY} on ${tn}.`; return; }
+        const url = URL.createObjectURL(new Blob([out.bytes], { type: "application/pdf" }));
+        let shown = false;
+        if (win && !win.closed) { try { win.location.href = url; shown = true; } catch { /* the download below */ } }
+        if (!shown) { const a = el("a", { href: url, download: out.name }); document.body.appendChild(a); a.click(); a.remove(); }
+        mount(status, [`Ready: ${out.rounds} rounds. `, el("a", { href: url, target: "_blank", rel: "noopener", title: out.name }, "Open PDF")]); }
+      catch (e) { console.error(e); try { win?.close(); } catch { /* */ } status.textContent = "Couldn’t make the report just now. Try again in a moment."; }
       finally { btn.disabled = false; btn.classList.remove("busy"); } });
     return el("section", { class: "td-pdf", id: "td-pdf" }, [el("div", { class: "td-pdf-ic", "aria-hidden": "true" }, icon("report")),
       el("div", { class: "td-pdf-txt" }, [el("p", { class: "td-kick" }, "Season report"), el("h2", {}, `${isMe(k) ? "Your" : poss(nameOf(k))} ${SY} performance report`),

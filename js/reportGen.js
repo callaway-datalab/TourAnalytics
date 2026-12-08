@@ -76,7 +76,9 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   const played = field.filter((p) => p.key !== me.key).map((p) => ({ ...p, rounds: pick(p.rounds) })).filter((p) => p.rounds.length);
   // Tour Avg, ranks and Elite use the same players as the Stats page: at least Min. rounds in this period
   // (the number set on the Stats page, or its default: 33% of the most rounds played, down to a 5)
-  const minR = Number(minRounds) >= 1 ? Math.round(Number(minRounds)) : defaultMinRounds(Math.max(mine.length, ...played.map((p) => p.rounds.length)));
+  // (update 1259) no Min. rounds given: the Stats page's default (under 15 rounds at most: a third of them)
+  const mostR = Math.max(mine.length, ...played.map((p) => p.rounds.length));
+  const minR = Number(minRounds) >= 1 ? Math.round(Number(minRounds)) : mostR >= 15 ? defaultMinRounds(mostR) : Math.max(1, Math.floor(mostR * 0.33));
   const others = played.filter((p) => p.rounds.length >= minR);
   const everyone = [{ key: me.key, label: me.label, rounds: mine }, ...others];
   const detail = !field.some((p) => p.summaryOnly);
@@ -1701,27 +1703,14 @@ export function reportDefaults(rounds) {
  *  product): → { bytes, name, rounds }. cache: shared between players (the everyone-file and the logo, loaded once). */
 export async function makePlayerReport({ key, label, tour: tour0 = null, year = null, cache = {}, onStep = () => {} }) {
   const tour = tour0 === "__all" ? null : tour0; // (update 680: All tours: every tour together, by event when any DP World Tour)
-  onStep("Loading the rounds\u2026");
-  const data = await loadSource("tour", key, label, { detail: true });
-  if (!data || !data.me.rounds.length) return null;
-  let field = data.field;
-  if (data.datasetId && getState().isAdmin && data.field.some((p) => p.summaryOnly) && !(await import("./fieldCache.js")).isLiteDevice()) {
-    onStep("Loading every player\u2019s rounds\u2026");
-    cache.full ||= new Map();
-    if (!cache.full.has(data.datasetId)) cache.full.set(data.datasetId, (await loadFullField(data.datasetId, data.field, data.me, data.idx).catch(() => null)) || null);
-    const full = cache.full.get(data.datasetId);
-    if (full) field = full.some((p) => p.key === key) ? full.map((p) => (p.key === key ? data.me : p)) : [data.me, ...full];
-  }
-  onStep("Working out the insights\u2026");
-  const from = year ? Date.parse(`${year}-01-01T00:00:00`) : null, to = year ? Date.parse(`${year}-12-31T23:59:59`) : null;
-  const a = analyzePerformance(data.me, field, { from, to, cats: CATEGORIES.map(([k]) => k), byProduct: true, idx: data.idx, minRounds: null, tour, years: year ? [String(year)] : null });
-  if (!a.overall.rounds) return { empty: true };
-  onStep("Making the PDF\u2026");
-  cache.logo ??= await loadLogo();
-  const bytes = buildReportPdf(a, { aiSummary: null, sourceLabel: "All rounds", logo: cache.logo, rangeLabel: year ? `${year} season` : `All time - As of ${new Date().toLocaleDateString("en-US")}` });
-  logReportRun({ uid: getState().user?.uid, playerKey: key, source: "tour" }).catch(() => {});
+  // (update 1259) the Stats page's own maker: the same field, Min. rounds, ranks and pages as its Generate PDF Report
+  const out = await playerReportPdf({ key, label, source: "tour", tour, cache, onStep,
+    from: year ? Date.parse(`${year}-01-01T00:00:00`) : null, to: year ? Date.parse(`${year}-12-31T23:59:59`) : null, years: year ? [String(year)] : null,
+    rangeLabel: year ? `${year} season` : `All time - As of ${new Date().toLocaleDateString("en-US")}` });
+  if (!out) return null;
+  if (!out.a.overall.rounds) return { empty: true };
   const name = `${String(label).replace(/[^\w -]/g, "")} ${tour ? `${String(tour).replace(/[^\w -]/g, "")} ` : tour0 === "__all" ? "All tours " : ""}${year || ""} performance report.pdf`.replace(/\s+/g, " ");
-  return { bytes, name, rounds: a.overall.rounds };
+  return { bytes: out.bytes, name, rounds: out.a.overall.rounds };
 }
 
 /** (update 698) Compare → time frames of one player (seasons, the last 20 rounds against the 20 before, dates of your own):
@@ -1756,6 +1745,40 @@ export async function makeFrameCompareReport({ key, label, frames: frames0, onSt
 
 /* ============================== the panel ============================== */
 /** "Auto-generate report" for one player. canSave: the admin can also put it in the player's reports. */
+/** (update 1259) a player's PDF report, made one way everywhere (the Stats page's Generate PDF Report, Home's season report,
+ *  bulk reports): → { a, bytes, name, compare } or null (no rounds). fullField: the Stats page's players with their own rows
+ *  (the admin), else loaded here when allowed. compare: more than one season, each side by side. */
+export async function playerReportPdf({ key, label, source = "tour", tour = null, fullField = null, from = null, to = null, years = null, cats = CATEGORIES.map(([k]) => k), minRounds = null, compare: wantCompare = false, rangeLabel = null, onStep = () => {}, logo = null, cache = null }) {
+  onStep("Loading the rounds\u2026");
+  const useStats = source === "tour" && fullField?.length > 1;
+  if (source === "tour" && !useStats) onStep("Loading every player\u2019s rounds\u2026");
+  const data = await loadSource(source, key, label, { detail: !useStats });
+  if (!data || !data.me.rounds.length) return null;
+  // Every player's own rows (the admin), so ranks and Tour Avg can go down to each distance and lie
+  let field = data.field;
+  if (useStats) field = fullField.map((p) => (p.key === key ? data.me : p));
+  else if (data.datasetId && getState().isAdmin && data.field.some((p) => p.summaryOnly) && !(await import("./fieldCache.js")).isLiteDevice()) {
+    onStep("Loading every player\u2019s rounds\u2026");
+    let full;
+    if (cache) { cache.full ||= new Map(); if (!cache.full.has(data.datasetId)) cache.full.set(data.datasetId, (await loadFullField(data.datasetId, data.field, data.me, data.idx).catch(() => null)) || null); full = cache.full.get(data.datasetId); }
+    else full = await loadFullField(data.datasetId, data.field, data.me, data.idx).catch(() => null);
+    if (full) field = full.some((p) => p.key === key) ? full.map((p) => (p.key === key ? data.me : p)) : [data.me, ...full];
+  }
+  onStep("Working out the insights\u2026");
+  const a = analyzePerformance(data.me, field, { from, to, cats, byProduct: true, idx: data.idx, minRounds, tour: source === "tour" ? tour : null, years });
+  let compare = null;
+  if (wantCompare && years?.length > 1 && a.overall.rounds) {
+    onStep("Comparing the seasons\u2026");
+    compare = years.map(String).sort().map((yr) => ({ label: yr, a: analyzePerformance(data.me, field, { from: Date.parse(`${yr}-01-01T00:00:00`), to: Date.parse(`${yr}-12-31T23:59:59`), cats, byProduct: false, idx: data.idx, minRounds: null, tour: source === "tour" ? tour : null, years: [yr] }) }))
+      .filter((q) => q.a.overall.rounds);
+    if (compare.length < 2) compare = null;
+  }
+  onStep("Making the PDF\u2026");
+  const bytes = buildReportPdf(a, { aiSummary: null, sourceLabel: "All rounds", logo: logo ?? (cache ? (cache.logo ??= await loadLogo()) : await loadLogo()), rangeLabel: compare ? `${compare.map((q) => q.label).join(" vs ")} seasons` : rangeLabel, compare });
+  const name = `${String(label).replace(/[^\w -]/g, "")} ${compare ? `season comparison ${compare.map((q) => q.label).join("-")}` : `performance report ${new Date().toISOString().slice(0, 10)}`}.pdf`;
+  logReportRun({ uid: getState().user?.uid, playerKey: key, source }).catch(() => {}); // (update 169: At a glance → Reports generated)
+  return { a, bytes, name, compare };
+}
 export function reportBuilder({ playerKey, playerLabel, canSave = false, flash = () => {}, source: startSource0 = "tour", // eslint-disable-line no-unused-vars
    minRounds = null, tour = null, fullField = null, auto = null }) {
   // (update 545) auto: { from, to (YYYY-MM-DD or null), cats, rangeLabel, onReady(href, name), onDone(msg) }: no options shown, the
@@ -1825,50 +1848,17 @@ export function reportBuilder({ playerKey, playerLabel, canSave = false, flash =
     }
     status.textContent = "Loading the rounds\u2026";
     try {
-      const useStats = source.value === startSource && fullField?.length > 1;
-      if (source.value === "tour" && !useStats) status.textContent = "Loading every player\u2019s rounds\u2026";
-      const data = await loadSource(source.value, playerKey, playerLabel, { detail: !useStats });
-      if (!data || !data.me.rounds.length) { status.textContent = "No rounds for this player yet (no tour data and no entered rounds)."; return; }
-      // Every player's own rows (the admin), so ranks and Tour Avg can go down to each distance and lie:
-      // the Stats page's players when it opened this, or loaded now. (Others only have the shared summary.)
-      let field = data.field;
-      if (useStats) field = fullField.map((p) => (p.key === playerKey ? data.me : p));
-      else if (data.datasetId && getState().isAdmin && data.field.some((p) => p.summaryOnly) && !(await import("./fieldCache.js")).isLiteDevice()) {
-        status.textContent = "Loading every player\u2019s rounds\u2026";
-        field = (await loadFullField(data.datasetId, data.field, data.me, data.idx).catch(() => null)) || data.field;
-      }
-      status.textContent = "Working out the insights\u2026";
       const from = fromIn.value ? Date.parse(`${fromIn.value}T00:00:00`) : null, to = toIn.value ? Date.parse(`${toIn.value}T23:59:59`) : null;
       // (update 550) a season (the Stats page's years, or a season picked here): by the file's year, as the Stats page
       const years = auto?.years?.length ? auto.years : preset?.startsWith?.("y:") && fromIn.value === `${preset.slice(2)}-01-01` && toIn.value === `${preset.slice(2)}-12-31` ? [preset.slice(2)] : null;
-      const a = analyzePerformance(data.me, field, { from, to, cats, byProduct: true, idx: data.idx, minRounds: minIn.value ? Number(minIn.value) : null, tour: source.value === startSource ? tour : null, years });
-      // (update 694) Compare: each season on its own too (its own ranks, Min. rounds worked out for that season)
-      let compare = null;
-      if (auto?.compare && years?.length > 1 && a.overall.rounds) {
-        status.textContent = "Comparing the seasons\u2026";
-        compare = years.map(String).sort().map((yr) => ({ label: yr, a: analyzePerformance(data.me, field, { from: Date.parse(`${yr}-01-01T00:00:00`), to: Date.parse(`${yr}-12-31T23:59:59`), cats, byProduct: false, idx: data.idx, minRounds: null, tour: source.value === startSource ? tour : null, years: [yr] }) }))
-          .filter((q) => q.a.overall.rounds);
-        if (compare.length < 2) compare = null;
-      }
-      let aiSummary = null;
-      const url = null; // (update 253: the report's own written summary; the AI service is for Compare's Ask AI only)
-      if (url && a.overall.rounds) {
-        status.textContent = "Writing the summary\u2026";
-        try {
-          const token = await getState().user?.getIdToken?.();
-          const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ analysis: aiDigest(a) }, (k, v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v)) }); // (update 252: just what the summary needs, numbers to 2 places: a few hundred words, not every round)
-          if (res.ok) aiSummary = (await res.json()).summary || null;
-        } catch { /* the report still works without it */ }
-      }
-      status.textContent = "Making the PDF\u2026";
       // a preset's name ("This year" is shown as the year itself, e.g. 2026); your own dates are shown as dates
-      // ("This year" and "All time" also say how current they are: "2026 - As of 10/9/2026")
       const asOf = ` - As of ${new Date().toLocaleDateString("en-US")}`;
       const rangeLabel = auto?.rangeLabel ? auto.rangeLabel : preset === "year" ? `${new Date().getFullYear()}${asOf}` : preset === "all" ? `All time${asOf}` : preset?.startsWith?.("y:") ? `${preset.slice(2)} season` : preset ? presets.find(([v]) => v === preset)?.[1] : null;
-      const bytes = buildReportPdf(a, { aiSummary, sourceLabel: "All rounds", logo: await loadLogo(), rangeLabel: compare ? `${compare.map((q) => q.label).join(" vs ")} seasons` : rangeLabel, compare });
-      const name = `${playerLabel.replace(/[^\w -]/g, "")} ${compare ? `season comparison ${compare.map((q) => q.label).join("-")}` : `performance report ${new Date().toISOString().slice(0, 10)}`}.pdf`;
+      /* (update 1259) one maker for every player report (Stats, Home, bulk): the same rounds, field, ranks and pages */
+      const out = await playerReportPdf({ key: playerKey, label: playerLabel, source: source.value, tour, fullField, from, to, years, cats, minRounds: minIn.value ? Number(minIn.value) : null, compare: !!auto?.compare, rangeLabel, onStep: (t) => { status.textContent = t; } });
+      if (!out) { status.textContent = "No rounds for this player yet (no tour data and no entered rounds)."; return; }
+      const { a, bytes, name } = out;
       window.__lastReportPdf = bytes; // (for tests)
-      logReportRun({ uid: getState().user?.uid, playerKey, source: source.value }).catch(() => {}); // (update 169: At a glance → Reports generated)
       const blob = new Blob([bytes], { type: "application/pdf" });
       const href = URL.createObjectURL(blob);
       const save = canSave ? el("button", { type: "button", class: "btn ghost" }, "Save to Reports") : null;
