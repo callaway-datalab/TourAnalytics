@@ -53,9 +53,9 @@ const phone = () => { try { return matchMedia("(hover: none) and (pointer: coars
 const plural = (t) => (/s$/i.test(t) ? t : /y$/i.test(t) ? `${t}s` : /h$/i.test(t) ? `${t}es` : `${t}s`);
 const gBrand = (v) => gearInfo(v).brand || "\u2014", gModel = (v) => gearInfo(v).model || "";
 const prodTxt = (v) => `${gBrand(v)} ${gModel(v)}`.trim();
-const specLabel = (x) => (x.t === "type" ? `All ${plural(x.type).toLowerCase()}` : x.t === "brand" ? `${x.brand} ${plural(x.type).toLowerCase()}` : prodTxt(x.v));
+const specLabel = (x) => (x.t === "type" ? `All ${plural(x.type).toLowerCase()}` : x.t === "brand" ? (x.type ? `${x.brand} ${plural(x.type).toLowerCase()}` : `All ${x.brand}`) : prodTxt(x.v));
 const specKey = (x) => (x.t === "model" ? `m|${x.v}` : `${x.t}|${x.type}|${x.brand || ""}`);
-const specHit = (x, v) => { if (!v) return false; if (x.t === "model") return v === x.v; const g = gearInfo(v); return g.kind === x.type && (x.t === "type" || g.brand === x.brand); };
+const specHit = (x, v) => { if (!v) return false; if (x.t === "model") return v === x.v; const g = gearInfo(v); return (x.type == null || g.kind === x.type) && (x.t === "type" || g.brand === x.brand); }; /* (update 1247: a brand with no type: every club and ball of it) */
 const shotVals = (x) => [x.gear, x.ball ? `Ball|${x.ball}` : null];
 const WINDOW_TYPES = new Set(["last", "prev", "lastEv", "prevEv", "best", "worst", "stretch", "rest"]);
 
@@ -192,7 +192,7 @@ export async function render(main) {
     };
   }
   const gearOf = (chips) => { const g = chips.filter((c) => c.t === "gear").map((c) => c.v); return g.length ? new Set(g) : null; };
-  const gearHit = (x, gs) => gs.has(x.gear) || (x.ball && gs.has(`Ball|${x.ball}`));
+  const gearHit = (x, gs) => gs.has(x.gear) || (x.ball && gs.has(`Ball|${x.ball}`)) || (gs.brands ??= [...gs].filter((v) => v.startsWith("@b:")).map((v) => { const [tp, br] = v.slice(3).split("|"); return { t: "brand", type: tp || null, brand: br }; })).some((sp) => specHit(sp, x.gear) || (x.ball && specHit(sp, `Ball|${x.ball}`))); /* (update 1247: "@b:type|brand", a whole brand) */
   /** the SG rounds (oldest first) a slot's chips pick; skip: a chip left out (for counting the choices of one kind) */
   function roundsOf(s, skipKind = null, depth = 0) {
     const mk = `r|${s === S.A ? "A" : "B"}|${skipKind}|${depth}|${keyOf(s.who)}|${JSON.stringify(s.chips)}|${keyOf(other(s).who)}|${JSON.stringify(other(s).chips)}`;
@@ -327,6 +327,7 @@ export async function render(main) {
       const picked = new Map(s.who?.kind === "prod" && !s.who.others ? s.who.specs.map((x) => [specKey(x), x]) : []);
       const foot = el("div", { class: "cx-pfoot" }), list = el("div", { class: "cx-list" });
       let at = null; /* null: the types; { type }: its brands; { type, brand }: its models */
+      let byBrand = false; /* (update 1247) the top level by brand: a whole brand, every club and ball of it */
       const use = () => { const sp = [...picked.values()]; if (!sp.length) return; const lab = sp.length <= 2 ? sp.map(specLabel).join(" + ") : `${specLabel(sp[0])} + ${sp.length - 1} more`;
         setWho({ kind: "prod", specs: sp, key: `prod:${sp.map(specKey).sort().join(",")}`, label: lab }); };
       const drawFoot = () => mount(foot, picked.size ? [el("div", { class: "cx-picked" }, [el("span", { class: "cx-muted" }, "Picked:"), ...[...picked.entries()].map(([k, sp]) => pickChip(specLabel(sp), () => { picked.delete(k); fill(); drawFoot(); }))]) /* (update 1246) */, el("button", { type: "button", class: "cx-go", onclick: use }, `Use ${picked.size === 1 ? "this" : `these ${picked.size}`}`)]
@@ -339,11 +340,17 @@ export async function render(main) {
           /* "All others of this type or brand (not in the other box)" */
           const ow = o.who;
           if (ow?.kind === "prod" && !ow.others) {
-            const bases = new Map(); for (const sp of ow.specs) { const tp = sp.t === "model" ? gearInfo(sp.v).kind : sp.type, br = sp.t === "model" ? gearInfo(sp.v).brand : sp.brand;
+            const bases = new Map(); for (const sp of ow.specs) { const tp = sp.t === "model" ? gearInfo(sp.v).kind : sp.type, br = sp.t === "model" ? gearInfo(sp.v).brand : sp.brand; if (!tp) continue;
               bases.set(`${tp}|`, { type: tp, brand: null }); if (br && sp.t !== "type") bases.set(`${tp}|${br}`, { type: tp, brand: br }); }
             for (const x of bases.values()) { const lab = `All other ${x.brand ? `${x.brand} ` : ""}${plural(x.type).toLowerCase()} (not in ${oTag})`;
               rows.push(el("button", { type: "button", class: `cx-opt cx-oth${s.who?.others && s.who.others.type === x.type && (s.who.others.brand || null) === x.brand ? " on" : ""}`, onclick: () => setWho({ kind: "prod", others: x, specs: [], key: `oth:${x.type}|${x.brand || ""}`, label: lab }) }, [el("span", {}, lab), el("span", { class: "cx-n" }, "›")])); }
           }
+          rows.push(el("div", { class: "cx-pby", role: "group", "aria-label": "List by" }, [["Type", false], ["Brand", true]].map(([l, v]) => el("button", { type: "button", class: `cx-pby-b${byBrand === v ? " on" : ""}`, "aria-pressed": String(byBrand === v), onclick: () => { byBrand = v; fill(); } }, `By ${l.toLowerCase()}`))));
+          if (byBrand) {
+            const brs = new Map(); for (const [, T] of cat) for (const [br, B] of T.brands) { if (br === "\u2014") continue; const e = brs.get(br) || brs.set(br, { n: 0, types: [] }).get(br); e.n += B.n; e.types.push(plural([...cat].find(([, x]) => x === T)[0]).toLowerCase()); }
+            for (const [br, e] of [...brs].sort((x, y) => y[1].n - x[1].n)) { const sp = { t: "brand", type: null, brand: br }, k = specKey(sp);
+              rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { if (picked.has(k)) picked.delete(k); else picked.set(k, sp); fill(); drawFoot(); } }, [el("span", {}, [`All ${br}`, el("span", { class: "cx-psub" }, e.types.join(", "))]), el("span", { class: "cx-n" }, nTxt(e.n))]), tick(sp)])); }
+          } else
           for (const [tp, T] of [...cat].sort((x, y) => y[1].n - x[1].n)) rows.push(el("div", { class: "cx-prow" }, [el("button", { type: "button", class: "cx-opt", onclick: () => { at = { type: tp }; fill(); } }, [el("span", {}, plural(tp)), el("span", { class: "cx-n" }, `${nTxt(T.n)} ›`)]), tick({ t: "type", type: tp })]));
         } else if (!at.brand) {
           rows.push(el("button", { type: "button", class: "cx-back", onclick: () => { at = null; fill(); } }, "‹ All types"));
@@ -395,7 +402,15 @@ export async function render(main) {
       } else if (kind === "course") items = [...count(rs, (rd) => rd.course)].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v, n]) => opt(v, n, { t: "course", v, label: v }));
       else if (kind === "round") items = [...count(rs, (rd) => (rd.roundNo ? String(rd.roundNo) : null))].sort((a, b) => a[0] - b[0]).map(([v, n]) => opt(`Round ${v}`, n, { t: "round", v, label: `R${v}` }));
       else if (kind === "month") items = [...count(rs, monthOf)].sort((a, b) => a[0] - b[0]).map(([v, n]) => opt(MONTHS[v], n, { t: "month", v, label: MONTHS[v] }));
-      else if (kind === "gear") items = products(rs).flatMap((g) => g.items.slice(0, 12).map((o) => opt(o.long || o.label, o.n, { t: "gear", v: o.value, label: o.long || o.label })));
+      else if (kind === "gear") { /* (update 1247) a whole brand (every club and ball of it, or one type of it) as well as one model */
+        const brN = new Map(), tbN = new Map();
+        for (const rd of rs) { const seenB = new Set(), seenT = new Set(); for (const x of rd.shots) for (const v of shotVals(x)) { if (!v) continue; const g = gearInfo(v); if (!g.brand || g.brand === "\u2014") continue; if (!seenB.has(g.brand)) { seenB.add(g.brand); brN.set(g.brand, (brN.get(g.brand) || 0) + 1); } const tk = `${g.kind}|${g.brand}`; if (!seenT.has(tk)) { seenT.add(tk); tbN.set(tk, (tbN.get(tk) || 0) + 1); } } }
+        const brandOpts = [...brN].sort((a, b) => b[1] - a[1]).map(([br, n]) => opt(`All ${br} (every club and ball)`, n, { t: "gear", v: `@b:|${br}`, label: `All ${br}` }));
+        items = [...(brandOpts.length ? [el("p", { class: "cx-psec" }, "Whole brands"), ...brandOpts] : []),
+          ...products(rs).flatMap((g) => { const kinds = new Set(g.items.map((o) => gearInfo(o.value).kind)); const brs = [...tbN].filter(([k]) => kinds.has(k.split("|")[0])).sort((a, b) => b[1] - a[1]);
+            return [el("p", { class: "cx-psec" }, g.group), ...(brs.length > 1 ? brs.map(([k, n]) => { const [tp, br] = k.split("|"); return opt(`All ${br} ${plural(tp).toLowerCase()}`, n, { t: "gear", v: `@b:${k}`, label: `${br} ${plural(tp).toLowerCase()}` }); }) : []),
+              ...g.items.slice(0, 12).map((o) => opt(o.long || o.label, o.n, { t: "gear", v: o.value, label: o.long || o.label }))]; })];
+      }
       else if (kind === "dates") {
         const a = el("input", { type: "date", class: "cx-date", "aria-label": "From" }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To" });
         const go = el("button", { type: "button", class: "cx-go sm", onclick: () => { if (!a.value && !b.value) return; close(); addChip(s, { t: "dates", v: { from: a.value || null, to: b.value || null }, label: `${a.value || "start"} to ${b.value || "now"}` }); draw(); } }, "Add these dates");

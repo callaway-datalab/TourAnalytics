@@ -5218,3 +5218,9 @@ html[data-theme] .td.bc .bc-hero .bc-name i { margin-left: -0.36em; }
 .ip-popwrap .cx-pchip { display: inline-flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 2px 0 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, #e3b866 45%, transparent); background: color-mix(in srgb, #e3b866 12%, transparent); font-size: 14px; font-weight: 600; }
 .ip-popwrap .cx-px { border: 0; background: none; color: inherit; opacity: .65; font: inherit; font-size: 18px; line-height: 1; min-width: 32px; min-height: 32px; padding: 0; cursor: pointer; }
 .ip-popwrap .cx-px:hover { opacity: 1; }
+/* (update 1247) Comparisons pop-up: products by type or by brand, and whole brands in the Club or ball filter */
+.ip-popwrap .cx-pby { display: flex; gap: 4px; padding: 3px; margin: 2px 0 8px; border: 1px solid var(--rule, #3d3b36); border-radius: 12px; }
+.ip-popwrap .cx-pby-b { flex: 1; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 700; min-height: 38px; border-radius: 9px; opacity: .75; cursor: pointer; }
+.ip-popwrap .cx-pby-b.on { background: #e3b866; color: #0b0b0c; opacity: 1; }
+.ip-popwrap .cx-psub { display: block; font-size: 12px; font-weight: 500; opacity: .6; margin-top: 1px; }
+.ip-popwrap .cx-psec { margin: 14px 0 2px; font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .6; }
