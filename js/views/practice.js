@@ -224,7 +224,7 @@ export async function render(main, { flash, coursePrep = false, previewClient = 
     if (view.name === "summary") return drawSummary(view.session);
     drawPrepSeg();
     if (coursePrep && prepTab === "edge" && view.name === "home") return drawEdges();
-    if (["round", "roundEnd", "prepCourse", "prepNew", "prepRandom", "prepMenu", "prepMaps", "prepHistory", "prepHeat", "prepInsights"].includes(view.name) || (tool === "PREP" && view.name === "home")) {
+    if (["round", "roundEnd", "prepCourse", "prepNew", "prepRandom", "prepMenu", "prepMaps", "prepHistory", "prepHeat", "prepInsights", "simLab", "simZones", "simPlay"].includes(view.name) || (tool === "PREP" && view.name === "home")) {
       const m = await import("./practiceRound.js");
       return m.render(ctx);
     }

@@ -281,3 +281,31 @@ export function simImage(ctx, s, hole, shot, getEntry, heat, opts = {}) {
   const tCal = tog("cal", tips.length ? "Cal’s targets" : "Cal’s targets (none for this shot)", (on) => { calG.setAttribute("visibility", on ? "visible" : "hidden"); keyBox.hidden = !on || !calKey.length; });
   return el("div", { class: "pr-himg-box" }, [el("div", { class: "pr-togs" }, [tHeat, tCal]), svg, keyBox, el("div", { class: "pr-himg-cap" }, [caption, moveAim])]);
 }
+
+/* (update 1251) for the new Simulate Round (simRound.js): the hole's geometry, picture, lies and Cal's tips, and the
+   hole's shots drawn on its picture when it's done */
+export { geoOf, imageOf, lieAt, calTips, ballAt, pinFor, CAL_TONE, smooth };
+export function holeTrail(s, hole, heat, opts = {}) {
+  if (!heat) return null;
+  const n = opts.n ?? hole.n, pinId = s.simPins?.[opts.n != null ? `${heat.meta.id}|${n}|${hole.n}` : n], g = pinId ? geoOf(heat, n, pinId) : null, hm = heat.meta.holes?.[n];
+  if (!g || !hm) return null;
+  const pts = [{ ...g.tee }]; hole.shots.forEach((_, i) => pts.push(ballAt(g, hole.shots.slice(0, i + 1))));
+  const xs = [...pts.map((p) => p.x), g.pin.x], ys = [...pts.map((p) => p.y), g.pin.y], pad = 22 * g.ppy;
+  let x0 = Math.max(0, Math.min(...xs) - pad), y0 = Math.max(0, Math.min(...ys) - pad), x1 = Math.min(hm.w, Math.max(...xs) + pad), y1 = Math.min(hm.h, Math.max(...ys) + pad);
+  const rot = matchMedia("(max-width: 600px)").matches && x1 - x0 > (y1 - y0) * 1.15;
+  const vb = [x0, y0, x1 - x0, y1 - y0], u = Math.max(vb[2], vb[3]) / 300;
+  const svg = svgEl("svg", { viewBox: (rot ? [vb[1], -(vb[0] + vb[2]), vb[3], vb[2]] : vb).join(" "), class: "pr-svg sx-trail-svg", role: "img", "aria-label": `Hole ${n}, every shot` });
+  const root = svgEl("g", rot ? { transform: "rotate(-90)" } : {}); svg.appendChild(root);
+  const image = svgEl("image", { x: 0, y: 0, width: hm.w, height: hm.h, preserveAspectRatio: "none" }); root.appendChild(image);
+  imageOf(heat, n).then((im) => { if (im) image.setAttribute("href", im.url); });
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    root.appendChild(svgEl("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: "#000", "stroke-opacity": 0.45, "stroke-width": u * 2.2, "stroke-linecap": "round" }));
+    root.appendChild(svgEl("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, pathLength: 1, stroke: "#fff", "stroke-width": u * 1.1, "stroke-linecap": "round", class: "sx-trail-seg", style: `animation-delay:${(i - 1) * 0.35}s` }));
+  }
+  const s5 = u * 3.4;
+  root.appendChild(svgEl("path", { d: `M${g.pin.x} ${g.pin.y - s5}L${g.pin.x + s5} ${g.pin.y}L${g.pin.x} ${g.pin.y + s5}L${g.pin.x - s5} ${g.pin.y}Z`, fill: "#ffd60a", stroke: "#111", "stroke-width": u * 0.5 }));
+  pts.forEach((p, i) => { if (!i) return; const c = svgEl("g", { class: "sx-trail-dot", style: `animation-delay:${i * 0.35}s` }, [svgEl("circle", { cx: p.x, cy: p.y, r: u * 3.2, fill: "#fff", stroke: "#111", "stroke-width": u * 0.5 }), svgEl("text", { x: p.x, y: p.y + u * 1.25, "text-anchor": "middle", "font-size": u * 3.6, "font-weight": 700, fill: "#111" }, [String(i)])]); root.appendChild(c); });
+  return el("div", { class: "sx-trail" }, svg);
+}
+export const lieMapOf = (heat, n, pinId) => lieMaps.get(`${heat.meta.id}|${n}|${pinId}`) || null;

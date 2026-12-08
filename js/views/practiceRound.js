@@ -17,7 +17,8 @@ import { gameProgress, personalBest, targetText, passedIt, gameOf } from "../pra
 import { wordsToNumbers, golfFix } from "../voiceShots.js";
 import { expectedStrokes } from "../roundCalc.js";
 import { trendSvg, holeSvg, greenSvg, puttSvg } from "../practice/draw.js";
-import { simImage, readyFor } from "./prepSimImage.js"; // (update 461)
+import { simImage, readyFor, simHeat, geoOf, holeTrail } from "./prepSimImage.js"; // (update 461; 1251: the pin sheet, the hole's shots on its picture)
+import { pinsOn, pinLabel } from "../courseHeat.js"; // (update 1251)
 import { SG, sgCls, tile, SpeechRec, sayKids, clubSelect, parseOff, fmtOff, offInput, lsInput, linkLS } from "./practiceShot.js";
 
 const sumOf = (s) => roundSummary(s.holes, { noPutts: !!s.opts?.noPutts });
@@ -31,7 +32,11 @@ export async function render(ctx) {
   const v = ctx.view;
   if (v.name === "round") return drawRound(ctx, v.session);
   if (v.name === "roundEnd") return drawEnd(ctx, v.session);
-  if (v.name === "prepCourse") return drawPrepSetup(ctx, v.course);
+  // (update 1251) Simulate Round, rebuilt: the hub, Shot Lab, Target Zones (simRound.js) and Play the Round (here)
+  if (v.name === "prepCourse") return (await import("./simRound.js")).drawSimHub(ctx, v.course);
+  if (v.name === "simLab") return (await import("./simRound.js")).drawLab(ctx, v.course);
+  if (v.name === "simZones") return (await import("./simRound.js")).drawZones(ctx, v.course);
+  if (v.name === "simPlay") return drawPrepSetup(ctx, v.course);
   if (v.name === "prepNew") return drawCourseEditor(ctx);
   // (update 160) a real course: Course Maps, Course History or Simulate Round
   if (v.name === "prepHeat") return (await import("./coursePrepHeat.js")).drawHeat(ctx, v.course); // (update 456: Strategy Maps)
@@ -98,8 +103,8 @@ function filtersPanel(f, { n = 0, presets = [], onChange = () => {} } = {}) {
   return wrap;
 }
 
-function startRound(ctx, { mode, course, opts = {}, holes, gameId = null, gameDef = null }) {
-  const s = { id: ctx.newId(), cat: "ROUND", mode, gameId, gameDef, course, opts, holes, cur: 0, status: "active", startedAt: new Date().toISOString(), playerKey: ctx.playerKey, playerLabel: ctx.label, distOnly: true };
+function startRound(ctx, { mode, course, opts = {}, holes, gameId = null, gameDef = null, extra = {} }) {
+  const s = { ...extra, id: ctx.newId(), cat: "ROUND", mode, gameId, gameDef, course, opts, holes, cur: 0, status: "active", startedAt: new Date().toISOString(), playerKey: ctx.playerKey, playerLabel: ctx.label, distOnly: true };
   ctx.add(s); ctx.save(s, true);
   ctx.go({ name: "round", session: s });
 }
@@ -469,47 +474,91 @@ function holeAverages(course) {
   return [...by.values()].map((o) => ({ n: o.n, avg: o.sum / o.k, k: o.k }));
 }
 
-function drawPrepSetup(ctx, course) {
+/* (update 1251) Play the Round: which holes, a pin sheet (a random pin on each, drawn again or changed with a tap), then
+   the shots to play yourself (the rest at the Tour average), then tee off */
+const PS = { pick: "all" };
+async function drawPrepSetup(ctx, course) {
   const n = course.par.length;
+  const back = el("button", { type: "button", class: "link" }, `← Simulate Round`);
+  back.addEventListener("click", () => ctx.go({ name: "prepCourse", course }));
+  const body = el("div", {}, el("p", { class: "muted ta-loading" }, "Drawing the pin sheet…"));
+  mount(ctx.body, [el("p", { class: "crumb" }, back), el("section", { class: "sx-head" }, [el("p", { class: "sx-kick" }, `Play the Round${course.tees ? ` · ${course.tees} tees` : ""}`), el("h1", { class: "sx-h1" }, course.name), course.mapEvents ? el("p", { class: "sx-sub" }, course.mapEvents) : null]), body]);
+  const heat = course.heat || course.holeMaps ? await simHeat(course.name, course.heat?.id).catch(() => null) : null;
+  const I = heat?.data?.insights;
   const avgs = holeAverages(course);
-  const worst = [...avgs].sort((a, b) => b.avg - a.avg).slice(0, 6).map((a) => a.n).sort((a, b) => a - b);
-  const presets = [["All", Array.from({ length: n }, (_, i) => i + 1)], ...(n === 18 ? [["Front 9", [1, 2, 3, 4, 5, 6, 7, 8, 9]], ["Back 9", [10, 11, 12, 13, 14, 15, 16, 17, 18]]] : []),
-    ...(worst.length >= 3 ? [[`Your toughest ${worst.length}`, worst]] : [])];
-  const filt = newFilt(n);
-  const table = el("div", { class: "table-scroll" });
-  const onlyOf = () => course.par.map((p, i) => i + 1).filter((h) => filt.holes.includes(h) && filt.pars.includes(course.par[h - 1] || 4));
-  const drawTable = () => {
-    const only = onlyOf();
-    mount(table, el("table", { class: "plain pr-card-table" }, [
-      el("thead", {}, el("tr", {}, [el("th", {}, "Hole"), el("th", { class: "num" }, "Par"), el("th", { class: "num" }, "Yds"), el("th", { class: "num" }, "Tour baseline"), avgs.length ? el("th", { class: "num" }, "Your avg") : null])),
-      el("tbody", {}, course.par.map((p, i) => {
-        const a = avgs.find((x) => x.n === i + 1), y = Number(course.yards[i]);
-        return el("tr", { class: !only.includes(i + 1) ? "off" : "" }, [el("td", {}, String(i + 1)), el("td", { class: "num" }, String(p)), el("td", { class: "num" }, y ? String(y) : "\u2014"),
-          el("td", { class: "num" }, y ? expectedStrokes("Tee box", y).toFixed(2) : "\u2014"),
-          avgs.length ? el("td", { class: `num ${a ? (a.avg > 0.4 ? "neg" : a.avg < 0 ? "pos" : "") : ""}` }, a ? `${a.avg >= 0 ? "+" : "\u2212"}${Math.abs(a.avg).toFixed(1)}` : "\u2014") : null]);
-      })),
-    ]));
+  const fieldAvg = (h) => { const f = I?.holes?.[h]?.field; return f?.n ? f.sum / f.n : null; };
+  const all = Array.from({ length: n }, (_, i) => i + 1);
+  const tough = (list) => [...list].sort((a, b) => b[1] - a[1]).slice(0, 6).map((x) => x[0]).sort((a, b) => a - b);
+  const fieldT = I ? tough(all.map((h) => [h, fieldAvg(h) ?? -9])) : [];
+  const mineT = avgs.length >= 3 ? tough(avgs.map((a) => [a.n, a.avg])) : [];
+  const PICKS = [["all", "All holes", all], ...(n === 18 ? [["front", "Front 9", all.slice(0, 9)], ["back", "Back 9", all.slice(9)]] : []),
+    ["p3", "Par 3s", all.filter((h) => course.par[h - 1] === 3)], ["p5", "Par 5s", all.filter((h) => course.par[h - 1] === 5)],
+    ...(fieldT.length ? [["tf", "Hardest 6 for the field", fieldT]] : []), ...(mineT.length ? [["tm", "Your toughest", mineT]] : [])].filter((x) => x[2].length);
+  if (!PICKS.some((p) => p[0] === PS.pick)) PS.pick = "all";
+  let only = [...PICKS.find((p) => p[0] === PS.pick)[2]];
+  // the pin sheet: a random pin a hole
+  const pinList = (h) => (heat ? pinsOn(heat.meta, heat.data, h) : []);
+  const pins = {}; const drawPins = () => { for (const h of all) { const l = pinList(h); if (l.length) pins[h] = l[Math.floor(Math.random() * l.length)]; } };
+  drawPins();
+  const filt = newFilt(0);
+  const filters = filtersPanel(filt, { n: 0 });
+  const sheet = el("div", { class: "sx-sheet" }), picks = el("div", { class: "sx-chips" }), sum = el("div", { class: "sx-psum" });
+  const greenSvg = (h, pid) => {
+    const H = heat?.data?.holes?.[h], P = H?.pins?.[pid], g = P ? geoOf(heat, h, pid) : null;
+    const pts = (P?.rows || []).filter((r) => String(r.lie).toLowerCase() === "green").map((r) => [r.x, r.y]);
+    if (!g || pts.length < 4) return null;
+    // turned so the tee is at the bottom (the green as you walk up to it)
+    const a = Math.atan2(g.tee.y - g.pin.y, g.tee.x - g.pin.x), t = Math.PI / 2 - a, c = Math.cos(t), sn = Math.sin(t);
+    const tr = ([x, y]) => { const dx = x - g.pin.x, dy = y - g.pin.y; return [dx * c - dy * sn, dx * sn + dy * c]; };
+    const P2 = pts.map(tr).sort((p, q) => p[0] - q[0] || p[1] - q[1]), cr = (o, a2, b) => (a2[0] - o[0]) * (b[1] - o[1]) - (a2[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = []; for (const p of P2) { while (lo.length >= 2 && cr(lo.at(-2), lo.at(-1), p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = P2.length - 1; i >= 0; i--) { const p = P2[i]; while (up.length >= 2 && cr(up.at(-2), up.at(-1), p) <= 0) up.pop(); up.push(p); }
+    const hull = lo.slice(0, -1).concat(up.slice(0, -1)), pad = 2 * g.ppy;
+    const xs = hull.map((p) => p[0]).concat(0), ys = hull.map((p) => p[1]).concat(0);
+    const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, hh = Math.max(...ys) + pad - y0;
+    const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg");
+    sv.setAttribute("viewBox", `${x0} ${y0} ${w} ${hh}`); sv.setAttribute("class", "sx-green"); sv.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(NS, "path"); path.setAttribute("d", `M${hull.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L")}Z`); path.setAttribute("class", "sx-green-g"); sv.appendChild(path);
+    const dot = document.createElementNS(NS, "circle"); dot.setAttribute("cx", 0); dot.setAttribute("cy", 0); dot.setAttribute("r", Math.max(w, hh) * 0.075); dot.setAttribute("class", "sx-green-p"); sv.appendChild(dot);
+    return sv;
   };
-  const filters = filtersPanel(filt, { n, presets, onChange: drawTable });
-  drawTable();
-  const go = el("button", { type: "button", class: "btn pr-go" }, "Tee off \u25B6");
+  const draw = () => {
+    mount(picks, PICKS.map(([k, t, list]) => { const b = el("button", { type: "button", class: `sx-chip${PS.pick === k ? " on" : ""}`, "aria-pressed": String(PS.pick === k) }, t); b.addEventListener("click", () => { PS.pick = k; only = [...list]; draw(); }); return b; }));
+    mount(sheet, course.par.map((p, i) => {
+      const h = i + 1, on = only.includes(h), pid = pins[h], many = pinList(h).length > 1, fa = fieldAvg(h), mine = avgs.find((a) => a.n === h);
+      const b = el("button", { type: "button", class: `sx-pin${on ? "" : " off"}`, disabled: !on || !many, title: many ? "Tap for another pin" : "" }, [
+        el("span", { class: "sx-pin-n" }, String(h)),
+        el("span", { class: "sx-pin-p" }, `Par ${p} · ${Number(course.yards[i]) || "—"}`),
+        pid ? greenSvg(h, pid) : null,
+        el("span", { class: "sx-pin-name" }, pid ? pinLabel(heat.meta, h, pid) : "No pin data"),
+        fa != null ? el("span", { class: `sx-pin-f ${fa > 0.15 ? "neg" : fa < -0.1 ? "pos" : ""}`, title: "The field's average to par here" }, `Field ${fa >= 0 ? "+" : "−"}${Math.abs(fa).toFixed(2)}`) : mine ? el("span", { class: "sx-pin-f" }, `You ${mine.avg >= 0 ? "+" : "−"}${Math.abs(mine.avg).toFixed(1)}`) : null,
+      ]);
+      if (on && many) b.addEventListener("click", () => { const l = pinList(h); pins[h] = l[(l.indexOf(pins[h]) + 1) % l.length]; draw(); });
+      return b;
+    }));
+    const yds = only.reduce((t, h) => t + (Number(course.yards[h - 1]) || 0), 0), par = only.reduce((t, h) => t + (course.par[h - 1] || 0), 0);
+    mount(sum, [el("strong", {}, `${only.length} hole${only.length === 1 ? "" : "s"}`), el("span", {}, ` · Par ${par}${yds ? ` · ${yds.toLocaleString()} yds` : ""}`)]);
+  };
+  draw();
+  const reroll = el("button", { type: "button", class: "sx-chip" }, "↻ Draw new pins");
+  reroll.addEventListener("click", () => { drawPins(); draw(); sheet.classList.remove("sx-shuffle"); void sheet.offsetWidth; sheet.classList.add("sx-shuffle"); });
+  const go = el("button", { type: "button", class: "sx-go" }, "Tee off ▶");
   go.addEventListener("click", () => {
     if (!filters.__ok()) return;
-    const only = onlyOf();
-    if (!only.length) { ctx.flash?.("None of those holes are the pars you picked.", "error"); return; }
+    if (!only.length) { ctx.flash?.("Pick some holes.", "error"); return; }
     const holes = courseHoles({ par: course.par, yards: course.yards, only });
     const pf = playFilt(filt);
-    const part = [only.length < n ? `${only.length} hole${only.length === 1 ? "" : "s"}` : "", filtText(pf)].filter(Boolean).join(" \u00b7 ");
-    startRound(ctx, { mode: "prep", course: { name: course.name, part, ...(course.heat?.id ? { heatId: course.heat.id } : {}) }, opts: { filt: pf }, holes });
+    const part = [only.length < n ? `${only.length} hole${only.length === 1 ? "" : "s"}` : "", filtText(pf)].filter(Boolean).join(" · ");
+    const simPins = Object.fromEntries(only.filter((h) => pins[h]).map((h) => [h, pins[h]]));
+    startRound(ctx, { mode: "prep", course: { name: course.name, part, ...(course.heat?.id ? { heatId: course.heat.id } : {}) }, opts: { filt: pf }, holes, extra: { simPins } });
   });
-  const back = el("button", { type: "button", class: "link" }, `← ${course.name}`);
-  back.addEventListener("click", () => ctx.go({ name: "prepMenu", course }));
-  mount(ctx.body, [el("p", { class: "crumb" }, back), el("section", { class: "panel pr-plan" }, [
-    el("p", { class: "pr-eyebrow" }, `Simulate Round${course.tees ? ` · ${course.tees} tees` : ""}`), el("h1", {}, course.name), course.mapEvents ? el("p", { class: "muted small" }, course.mapEvents) : null,
-    el("h2", {}, "What to play"), filters, table,
-    el("p", { class: "muted small" }, avgs.length ? `“Your avg” is your score to par on each hole from ${course.rounds.length} round${course.rounds.length === 1 ? "" : "s"} you've tracked here. “Tour baseline” is the Tour's scoring average from that yardage.` : "“Tour baseline” is the Tour's scoring average from that yardage. Track per round here and your own average on each hole shows up, with the option to practice your toughest holes."),
-    go,
-  ])]);
+  mount(body, [
+    el("section", { class: "sx-panel" }, [el("div", { class: "sx-ph" }, [el("div", {}, [el("p", { class: "sx-kick" }, "Step 1"), el("h2", { class: "sx-h2" }, "Which holes")]), sum]), picks]),
+    el("section", { class: "sx-panel" }, [el("div", { class: "sx-ph" }, [el("div", {}, [el("p", { class: "sx-kick" }, "Step 2"), el("h2", { class: "sx-h2" }, "Today’s pin sheet")]), heat ? reroll : null]),
+      el("p", { class: "sx-go-note" }, heat ? "A random pin on every hole, from the pins on record here. Tap a hole for another pin. The green is drawn as you walk up to it." : "This course has no pin positions on record: each hole plays to the middle of the green."), sheet]),
+    el("details", { class: "sx-panel sx-fine" }, [el("summary", {}, [el("span", { class: "sx-kick" }, "Optional"), el("strong", {}, " Only some shots"), el("span", { class: "muted small" }, " · play the rest at the Tour average")]), filters]),
+    el("section", { class: "sx-panel sx-go-panel" }, [go, el("p", { class: "sx-go-note" }, "Each shot: the hole’s picture with your ball and the pin. Tap where it finished, and the distance, lie and strokes gained fill in.")]),
+  ]);
 }
 
 /* ============================================== playing per round ============================================== */
@@ -867,7 +916,7 @@ function drawRound(ctx, s) {
   let card = null;
   card = el("section", { class: "panel pr-shot pr-dshot" }, [
     el("div", { class: "pr-shot-t" }, [
-      el("p", { class: "pr-eyebrow" }, `${hole.short ? `Spot ${hole.n}` : `Hole ${hole.n}`} · Par ${hole.par}${hole.short ? "" : ` · ${hole.length} yds`} · Shot ${shot.n}`),
+      el("p", { class: "pr-eyebrow" }, s.mode === "prep" ? `Shot ${shot.n}` : `${hole.short ? `Spot ${hole.n}` : `Hole ${hole.n}`} · Par ${hole.par}${hole.short ? "" : ` · ${hole.length} yds`} · Shot ${shot.n}`),
       el("h2", {}, what),
       el("p", { class: "pr-shot-sub" }, `${CATS[shot.rcat].label} · Tour baseline from here ${(shot.unit === "ft" ? expectedStrokes("Green", shot.startDist) : expectedStrokes(shot.startLie === "Tee box" ? "Tee box" : "Fairway", shot.startDist)).toFixed(2)} strokes`),
       hole.from ? el("p", { class: "muted small" }, `From ${hole.from}`) : null,
@@ -894,7 +943,11 @@ function drawRound(ctx, s) {
     el("ol", { class: "pr-hole-shots pr-tap-shots" }, hole.shots.map((x, i) => { const li = shotLi(x); li.tabIndex = 0; li.title = "See it on the hole"; li.addEventListener("click", () => showTrail(i)); li.addEventListener("keydown", (e) => { if (e.key === "Enter") showTrail(i); }); return li; })),
     trailBox,
   ]) : null;
-  mount(ctx.body, [bar, live, holeShots, card, scorecardStrip(s)]);
+  // (update 1251) a course round: a header with the hole, its pin and the score, a dot for each hole, then the shot
+  if (s.mode === "prep") {
+    card.classList.add("sx-play");
+    mount(ctx.body, [prepHud(s, hole, simImg, sm), live, card, holeShots, scorecardStrip(s)]);
+  } else mount(ctx.body, [bar, live, holeShots, card, scorecardStrip(s)]);
   setTimeout(() => card.querySelector(".pr-bignum")?.focus({ preventScroll: true }), 50);
 }
 
@@ -903,6 +956,7 @@ const leftText = (r) => (!r ? "" : `${r.hit != null ? `Hit ${r.hit}${r.off ? ` \
 const shotLi = (x) => el("li", { class: x.auto ? "pr-auto" : null }, [el("span", {}, `${CATS[x.rcat]?.short || ""} · ${shotText(x)}`), el("span", { class: "muted" }, leftText(x.result)), x.auto ? el("span", { class: "muted small" }, "Tour avg") : el("span", { class: sgCls(x.sg) }, SG(x.sg))]);
 
 function drawHoleDone(ctx, s, hole, game) {
+  if (s.mode === "prep" && !game) return prepHoleDone(ctx, s, hole);
   const sg = hole.shots.reduce((t, x) => t + (x.sg || 0), 0);
   const np = !!s.opts?.noPutts && !hole.short, reg = hole.par - 2;
   const name = hole.pickedUp ? "Picked up" : np ? (hole.prox != null || hole.strokes <= reg ? (hole.strokes <= reg ? (hole.strokes < reg ? `${reg - hole.strokes} under regulation` : "In regulation") : `${hole.strokes - reg} over regulation`) : scoreName(hole.strokes, hole.par)) : scoreName(hole.strokes, hole.par);
@@ -928,6 +982,56 @@ function drawHoleDone(ctx, s, hole, game) {
       next, el("p", { class: "center" }, [undo, " \u00b7 ", (() => { const b = el("button", { type: "button", class: "link" }, "Reset hole"); b.addEventListener("click", () => { if (!confirmAction(`Start hole ${hole.n} again?`)) return; resetHole(hole); s.pending = null; ctx.save(s); ctx.go({ name: "round", session: s, k: `reset-${hole.n}-${Date.now()}`, hole: hole.n }); }); return b; })()]),
     ]),
     scorecardStrip(s),
+  ]);
+}
+
+
+/* (update 1251) Play the Round: the header (hole, par, yards, today's pin, the score) and a dot for each hole */
+const SCORE_CLS = (d) => (d <= -2 ? "eagle" : d === -1 ? "birdie" : d === 0 ? "par" : d === 1 ? "bogey" : "double");
+function holeDots(s, curN = null) {
+  return el("div", { class: "sx-dots", "aria-label": "Holes" }, s.holes.map((h) => el("span", { class: `sx-dot ${h.done ? SCORE_CLS(h.strokes - h.par) : h.n === curN ? "now" : ""}`, title: `Hole ${h.n}${h.done ? `: ${h.strokes}` : ""}` }, String(h.n))));
+}
+function prepHud(s, hole, heat, sm) {
+  const pid = s.simPins?.[hole.n], pinName = heat && pid ? pinLabel(heat.meta, hole.n, pid) : null;
+  const thru = sm.holes;
+  return el("section", { class: "sx-hud" }, [
+    el("div", { class: "sx-hud-top" }, [
+      el("div", { class: "sx-hud-hole" }, [el("span", {}, "Hole"), el("strong", {}, String(hole.n))]),
+      el("div", { class: "sx-hud-mid" }, [el("strong", {}, `Par ${hole.par} · ${hole.length} yds`), el("span", {}, [pinName ? `${pinName} pin` : s.course?.name || "", s.course?.part ? ` · ${s.course.part}` : ""])]),
+      el("div", { class: "sx-hud-score" }, [el("strong", { class: thru ? (sm.toPar < 0 ? "under" : sm.toPar > 0 ? "over" : "") : "" }, thru ? toParText(sm.toPar) : "E"), el("span", {}, thru ? `thru ${thru} · ${SG(sm.sgTotal, 1)} SG` : `${s.holes.length} holes`)]),
+    ]),
+    holeDots(s, hole.n),
+  ]);
+}
+function prepHoleDone(ctx, s, hole) {
+  const sg = hole.shots.reduce((t, x) => t + (x.sg || 0), 0), d = hole.strokes - hole.par;
+  const name = hole.pickedUp ? "Picked up" : scoreName(hole.strokes, hole.par);
+  const isLast = s.holes.every((h) => h.done);
+  const redraw = () => { if (ctx.view?.name === "round" && ctx.view.session === s) drawRound(ctx, s); };
+  const heat = s.course?.name ? readyFor(s.course.name, s.course.heatId, redraw) : null;
+  const f = heat?.data?.insights?.holes?.[hole.n]?.field, fAvg = f?.n ? hole.par + f.sum / f.n : null;
+  const next = el("button", { type: "button", class: "sx-go" }, isLast ? "Finish the round ✓" : `Hole ${s.holes[s.holes.findIndex((h) => !h.done)]?.n ?? ""} ▶`);
+  next.addEventListener("click", () => { if (isLast) finishRound(ctx, s); else { s.cur = s.holes.findIndex((h) => !h.done); s.pending = null; ctx.save(s); ctx.go({ name: "round", session: s, k: `start-${s.cur}`, hole: s.holes[s.cur].n }); } });
+  const undo = el("button", { type: "button", class: "link" }, "↶ Undo last shot");
+  undo.addEventListener("click", () => { if (hole.pickedUp) { hole.done = false; hole.pickedUp = false; hole.strokes = hole.shots.reduce((t, x) => t + 1 + (x.result?.penalty ? 1 : 0), 0); } else undoShot(hole); s.pending = null; ctx.save(s); ctx.go({ name: "round", session: s, k: `undo-${hole.n}-${hole.shots.length}`, hole: hole.n }); });
+  const sm = sumOf(s);
+  const trail = heat ? holeTrail(s, hole, heat) : null;
+  mount(ctx.body, [
+    el("section", { class: `sx-done ${hole.pickedUp ? "double" : SCORE_CLS(d)}` }, [
+      el("p", { class: "sx-kick" }, `Hole ${hole.n} · Par ${hole.par} · ${hole.length} yds`),
+      el("div", { class: "sx-done-score" }, [el("strong", {}, String(hole.strokes)), el("span", {}, name)]),
+      el("div", { class: "sx-done-stats" }, [
+        el("div", {}, [el("strong", { class: sgCls(sg) }, SG(sg)), el("span", {}, "strokes gained")]),
+        el("div", {}, [el("strong", {}, holeExpected(hole).toFixed(2)), el("span", {}, "Tour baseline")]),
+        fAvg != null ? el("div", {}, [el("strong", {}, fAvg.toFixed(2)), el("span", {}, "the field here")]) : null,
+        el("div", {}, [el("strong", {}, sm.holes ? toParText(sm.toPar) : "E"), el("span", {}, `thru ${sm.holes}`)]),
+      ]),
+      trail || (hole.shots.length ? trailPanel(hole) : null),
+      el("ol", { class: "pr-hole-shots" }, hole.shots.map(shotLi)),
+      hole.rest ? el("p", { class: "muted small" }, `The rest of the hole, ${hole.rest} stroke${hole.rest === 1 ? "" : "s"}, at the Tour average from there.`) : null,
+      next, el("p", { class: "center" }, [undo]),
+    ]),
+    holeDots(s), scorecardStrip(s),
   ]);
 }
 
