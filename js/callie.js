@@ -36,7 +36,12 @@ function caddieDeps() {
     // (update 957) the round page on screen: what's typed there saved first; then it shows the hole Cal changed (the save
     // itself comes back from the database and redraws the card at once)
     beforeSave: async () => { const P = window.__calRoundPage; if (P && window.__calShotPage === P.tok) await P.flush().catch(() => {}); },
-    show: (r, n) => { const P = window.__calRoundPage; if (P && window.__calShotPage === P.tok && P.id === r.id) P.show(n); },
+    // (update 1319) not on that round's page: it opens, on that hole (Data Entry reads cal.hole when it opens)
+    show: async (r, n) => { const P = window.__calRoundPage; if (P && window.__calShotPage === P.tok && P.id === r.id) { P.show(n); return; }
+      if (!r?.id || !n) return;
+      try { sessionStorage.setItem("cal.hole", JSON.stringify({ round: r.id, n, at: Date.now() })); } catch { /* */ }
+      let pk = r.playerKey; if (!pk) { try { const { getState } = await import("./auth.js"), { myEntryKey } = await import("./views/dataEntry.js"); pk = myEntryKey(getState()); } catch { return; } }
+      const href = `#/entry/${encodeURIComponent(pk)}/${r.id}`; if (location.hash !== href) location.hash = href; },
   };
 }
 async function caddieTry(q) {

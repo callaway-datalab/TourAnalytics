@@ -789,6 +789,9 @@ function renderRound(main, params, flash, previewClient) {
       // Open on the first unfinished hole.
       const next = r.holes.findIndex((h) => !roundHoleScore(r, h).done);
       holeIdx = r.status === "complete" ? -1 : Math.max(0, next);
+      // (update 1319) opened by Cal for a hole (a shot told, a score, a question about it): that hole
+      try { const ch = JSON.parse(sessionStorage.getItem("cal.hole") || "null"); sessionStorage.removeItem("cal.hole");
+        if (ch && ch.round === roundId && Date.now() - ch.at < 60000) { const j = r.holes.findIndex((h) => h.n === ch.n); if (j >= 0) holeIdx = j; } } catch { /* */ }
       loadHole();
       draw();
       takeCalShot(); // (update 644)

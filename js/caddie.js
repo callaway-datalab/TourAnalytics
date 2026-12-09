@@ -288,6 +288,8 @@ export async function caddieAnswer(q, deps) {
     const run = async () => { last = { round: id, n: 0, status: r.status || "in-progress", what: "finishing the round" }; await deps.updateRound(pk, id, { status: "complete" }); const T = totals(r); return { text: `Round finished${r.course ? ` at **${r.course}**` : ""}: **${T.strokes}**${T.n ? `, ${tpTxt(T.tp)}` : ""}${blank.length ? ` (${blank.length} hole${blank.length === 1 ? "" : "s"} left blank)` : ""}. Nice work.`, toast: true }; };
     return blank.length ? ask(`Hole${blank.length === 1 ? "" : "s"} ${blank.join(", ")} ${blank.length === 1 ? "has" : "have"} no score yet. Finish the round anyway?`, run) : run();
   }
+  // (update 1319) a question about the round in progress: its hole's page opens too (the hole asked about, else the one you're on)
+  if (["card", "stats", "need", "holeInfo", "holeHist", "club", "strategy"].includes(P.kind)) deps.show?.(r, ["holeInfo", "holeHist", "strategy"].includes(P.kind) ? refN(r, P.ref, last) : curHole(r));
   if (P.kind === "card") {
     const rows = holes(r).map((h) => { const s = roundHoleScore(r, h); return s.done ? `${h.n}: ${s.strokes}` : null; }).filter(Boolean);
     return { text: rows.length ? `Your card${r.course ? ` at **${r.course}**` : ""}: ${rows.join(", ")}. ${runTxt(r)}` : "No scores on your card yet." };
