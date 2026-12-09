@@ -395,6 +395,10 @@ async function clubAdvice(P, r, deps) {
 export function speak(text) {
   try {
     const ss = window.speechSynthesis; if (!ss || !text) return;
+    // (update 1310) never on iPhone / iPad. After each voice question the answer was sent to the phone's voice, which no one
+    // heard (silent, or not allowed without a tap) but which still took the phone's audio: every question after the first
+    // was then cut off ("it was interrupted"). The answer shows on screen
+    if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return;
     ss.cancel();
     const plain = String(text).replace(/\*\*/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/→/g, "").replace(/\byds\b/g, "yards").replace(/\bft\b/g, "feet").replace(/\s+/g, " ").trim();
     const u = new SpeechSynthesisUtterance(plain); u.lang = navigator.language || "en-US"; u.rate = 1.02;
