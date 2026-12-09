@@ -5953,3 +5953,7 @@ html[data-theme] .ci7-sdt thead th:not(:first-child) { text-align: left !importa
 .sh-yrs-t .sh-yr-pc { white-space: nowrap; }
 .sh-yr-rds { display: inline; } .sh-yr-sep { margin: 0 6px; opacity: 0.45; }
 .sh-yr-lo { display: flex; gap: 12px; }
+/* (update 1303) Years panel: the full width of the block, the columns spread out, headers (and cells) centred */
+.sh-yrs-t { width: 100% !important; table-layout: auto; }
+.sh-yrs-t td, .sh-yrs-t th, .sh-yrs-t td.num, .sh-yrs-t th.num { text-align: center !important; padding: 5px 10px !important; }
+.sh-yrs-t .sh-yr-lo { display: table-cell; } .sh-yrs-t .sh-yr-lo .sh-yr-cb + .sh-yr-cb { margin-left: 14px; }
