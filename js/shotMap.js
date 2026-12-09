@@ -104,15 +104,15 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     const stat = state.stat, def = defOf(stat), { ds, ls, bs } = axes(sides, part, stat);
     // (update 1325) Putting, one break at a time (Player Stats): the Break buttons under the lie's
     const brkOn = flip && part === "PUTT" && bs.length > 0;
-    const B = brkOn && bs.includes(state.brk) ? state.brk : "*";
+    const B = !flip && brkOn && bs.includes(state.brk) ? state.brk : "*"; /* (update 1340) Player Stats: every break here, one row each in the pop-up */
     const brkChips = brkOn ? el("div", { class: "smx-lies smx-brks", role: "group", "aria-label": "Break" }, [["*", ...bs].map((x) => { const b = el("button", { type: "button", class: `smx-lie${x === B ? " on" : ""}`, "aria-pressed": String(x === B) }, brkName(x)); b.addEventListener("click", () => { state.brk = x; draw(); }); return b; })]) : null;
     const cols = ONE_LIE.has(part) && ls.length ? ls : ["*", ...ls], rows = stat === "goodLag" && ds.length ? ds : ["*", ...ds]; /* (update 1267) Good lag %: no "All" distance */
     /* (update 1263) one side with a field to rank against: under each value their rank among the players with MIN+ shots
        there (Attempts/Rnd: most attempts first); else the number of shots as before */
     const field = !two && rankField?.length && ordinal ? rankField.map((rounds) => ({ rounds })) : null;
-    const rankK = (k, c, d, l) => {
+    const rankK = (k, c, d, l, b = B) => {
       const hi = k === ATT ? true : defOf(k).higher; if (!field || hi == null || !c || c.w < MIN) return null;
-      const others = []; for (const p of field) { const o = cellOf(p, part, k, d, l, B); if (o && o.w >= MIN) others.push(o.v); }
+      const others = []; for (const p of field) { const o = cellOf(p, part, k, d, l, b); if (o && o.w >= MIN) others.push(o.v); }
       if (others.length < 10) return null;
       return { r: others.filter((y) => (hi === false ? y < c.v - 1e-12 : y > c.v + 1e-12)).length + 1, of: others.length + 1 };
     };
@@ -194,32 +194,35 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     /* (update 1269) Player Stats: one lie at a time. Pick a lie; a row a distance, each with its value, a bar for how far up the
        field they rank from there (a mark at the middle) and the rank. Tap a row for every stat from there. */
     if (flip && field && def.higher != null && ds.length) {
-      if (!cols.includes(state.lie)) state.lie = cols[0];
-      const l = state.lie, dRows = ds;
-      const lieTxt = `${l === "*" ? "every lie" : `the ${l.toLowerCase()}`}${B !== "*" ? ` (${brkName(B)})` : ""}`;
-      const lieChips = cols.length > 1 ? el("div", { class: "smx-lies", role: "group", "aria-label": "Lie" }, cols.map((x) => { const b = el("button", { type: "button", class: `smx-lie${x === l ? " on" : ""}`, "aria-pressed": String(x === l) }, lName(x)); b.addEventListener("click", () => { state.lie = x; draw(); }); return b; })) : null;
-      const rowEl = (d) => {
-        const c = cellOf(sides[0], part, stat, d, l, B), rk = c ? rankK(stat, c, d, l) : null;
+      /* (update 1340) every distance from every lie (and every break); a distance's lies (or a putt's breaks) in its pop-up */
+      const l = "*", dRows = ds;
+      const bar = (label, c, rk, aria) => {
         const p = rk && rk.of > 1 ? 1 - (rk.r - 1) / (rk.of - 1) : null, h = p == null ? null : hue(p);
-        const b = el("button", { type: "button", class: `smx-br${p == null ? " few" : ""}`, "aria-label": `${dName(d)}${unit ? ` ${unit}` : ""}, ${c ? fmtOf(stat, c.v) : "no shots"}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` }, [
-          el("span", { class: "smx-bd" }, dName(d)),
-          el("span", { class: "smx-bv num", style: h == null ? null : `color:hsl(${h} 80% 68%)` }, c ? fmtOf(stat, c.v) : "—"),
+        return el("button", { type: "button", class: `smx-br${p == null ? " few" : ""}`, "aria-label": `${aria}, ${c ? fmtOf(stat, c.v) : "no shots"}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` }, [
+          el("span", { class: "smx-bd" }, label),
+          el("span", { class: "smx-bv num", style: h == null ? null : `color:hsl(${h} 80% 68%)` }, c ? fmtOf(stat, c.v) : "\u2014"),
           el("span", { class: "smx-bt" }, [el("i", { style: p == null ? "width:0" : `width:${Math.max(2, Math.round(p * 100))}%;background:hsl(${h} 62% 46%)` }), el("b")]),
-          el("span", { class: "smx-bk num" }, rk ? `${ordinal(rk.r)} of ${rk.of}` : c ? (c.w < MIN ? `under ${MIN} shots` : "not ranked") : "no shots")]);
-        if (c) b.addEventListener("click", () => detail(d, l)); else b.disabled = true;
+          el("span", { class: "smx-bk num" }, rk ? `${ordinal(rk.r)} of ${rk.of}` : c ? (c.w < MIN ? `under ${MIN} shots` : "not ranked") : "no shots")]); };
+      const head = (first) => el("div", { class: "smx-bh" }, [el("span", {}, first), el("span", { class: "num" }, short(stat)), el("span", { class: "smx-bhs" }, [el("span", {}), el("span", {}, "Avg Tour Player"), el("span", {}, "Best on Tour")]) /* (update 1274) */, el("span", { class: "num" }, "Rank")]);
+      const byBrk = brkOn, byLie = !byBrk && ls.length > 1 && !ONE_LIE.has(part), splitW = byBrk ? "break" : "lie";
+      const split = (d) => {
+        const keys = byBrk ? ["*", ...bs] : ["*", ...ls], dl = `${dName(d)}${unit ? ` ${unit}` : ""}`;
+        const rowsP = keys.map((x) => { const lx = byBrk ? "*" : x, bx = byBrk ? x : "*", c = cellOf(sides[0], part, stat, d, lx, bx), rk = c ? rankK(stat, c, d, lx, bx) : null;
+          const b = bar(byBrk ? brkName(x) : lName(x), c, rk, byBrk ? brkName(x) : lName(x)); b.disabled = true; if (x === "*") b.classList.add("smx-ball"); return b; });
+        popup(`${PARTS.find(([c]) => c === part)[1]} \u00b7 ${dl} \u00b7 by ${splitW}`, el("div", { class: "smx smx-pop smx-split" }, [
+          el("div", { class: "smx-bars" }, [head(byBrk ? "Break" : "Lie"), ...rowsP]),
+          el("p", { class: "smx-note" }, `${short(stat)} from ${dl}, ${byBrk ? "each break" : "each lie"} against the field (the bar: how far up the field they rank there, among the players with ${MIN}+ shots; the grey mark is the average tour player). Faded: fewer than ${MIN} shots, not ranked.`)]), "Shot map");
+      };
+      const rowEl = (d) => { const c = cellOf(sides[0], part, stat, d, l), rk = c ? rankK(stat, c, d, l) : null, b = bar(dName(d), c, rk, `${dName(d)}${unit ? ` ${unit}` : ""}`);
+        if (c && (byBrk || byLie)) b.addEventListener("click", () => split(d)); else if (c) b.addEventListener("click", () => detail(d, l)); else b.disabled = true;
         return b; };
       mount(box, [
-        el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats · ${short(stat)}`) /* (update 1273: no "Shot map") */, el("h2", { class: "smx-h" }, `From ${lieTxt}, by distance`)]),
-        segEl(), chipsEl(), lieChips, brkChips,
-        /* (update 1333) phones: the stat, lie and break as dropdown pills (as the year pill), in place of the rows of chips */
-        el("div", { class: "pm-pills smx-ddrow" }, [
-          pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); }),
-          cols.length > 1 ? pmSel("Lie", "smx-dd", cols.map((x) => [x, lName(x)]), l, (v) => { state.lie = v; draw(); }) : null,
-          brkOn ? pmSel("Break", "smx-dd", ["*", ...bs].map((x) => [x, brkName(x)]), B, (v) => { state.brk = v; draw(); }) : null].filter(Boolean)),
-        el("div", { class: "smx-bars" }, [
-          el("div", { class: "smx-bh" }, [el("span", {}, unit || "Distance"), el("span", { class: "num" }, short(stat)), el("span", { class: "smx-bhs" }, [el("span", {}), el("span", {}, "Avg Tour Player"), el("span", {}, "Best on Tour")]) /* (update 1274) */, el("span", { class: "num" }, "Rank")]),
-          ...dRows.map(rowEl)]),
-        el("p", { class: "smx-note" }, `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : stat === SGR ? "Strokes gained a round from there (0 = tour average)" : def.label}. The bar is how far up the field they rank from that distance and lie, among the players with ${MIN}+ shots there (the grey mark is the average tour player, the far end the best on tour). Faded: fewer than ${MIN} shots, not ranked. Tap a row for every stat from there.`),
+        el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats \u00b7 ${short(stat)}`) /* (update 1273: no "Shot map") */, el("h2", { class: "smx-h" }, "From every distance")]),
+        segEl(), chipsEl(),
+        /* (update 1333) phones: the stat as a dropdown pill (as the year pill), in place of the row of chips */
+        el("div", { class: "pm-pills smx-ddrow" }, [pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); })]),
+        el("div", { class: "smx-bars" }, [head(unit || "Distance"), ...dRows.map(rowEl)]),
+        el("p", { class: "smx-note" }, `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : stat === SGR ? "Strokes gained a round from there (0 = tour average)" : def.label}. The bar is how far up the field they rank from that distance, among the players with ${MIN}+ shots there (the grey mark is the average tour player, the far end the best on tour). Faded: fewer than ${MIN} shots, not ranked. ${byBrk || byLie ? `Tap a distance to split it by ${splitW}.` : "Tap a distance for every stat from there."}`),
       ]);
       return;
     }

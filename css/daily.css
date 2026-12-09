@@ -6129,3 +6129,15 @@ html[data-theme] .pm-sc-ax { font-size: 10.5px; fill: var(--pm-mute); font-varia
 html[data-theme] .td.cx.cx-lgfix { position: fixed; z-index: 40; margin: 0; padding: 0; background: none; }
 html[data-theme] .td.cx.cx-lgfix[hidden] { display: none; }
 html[data-theme] .td.cx.cx-lgfix .cx-legend { position: static; margin: 0; }
+/* (update 1340) a distance split by lie (or a putt's break) in its pop-up: the same bars as the section */
+html[data-theme] .smx.smx-split { min-width: min(520px, calc(100vw - 48px)); }
+html[data-theme] .smx.smx-split .smx-bh, html[data-theme] .smx.smx-split .smx-br { grid-template-columns: 124px 64px minmax(80px, 1fr) 84px; column-gap: 12px; }
+html[data-theme] .smx.smx-split .smx-br { cursor: default; }
+html[data-theme] .smx.smx-split .smx-br:disabled { color: var(--ink, #f5f5f7); }
+html[data-theme] .smx.smx-split .smx-br.smx-ball { background: color-mix(in srgb, var(--smx-gold) 14%, transparent); }
+html[data-theme] .smx.smx-split .smx-bd { white-space: normal; line-height: 1.2; }
+@media (max-width: 560px) {
+  html[data-theme] .smx.smx-split { min-width: 0; }
+  html[data-theme] .smx.smx-split .smx-bh, html[data-theme] .smx.smx-split .smx-br { grid-template-columns: 96px 50px minmax(40px, 1fr) 56px; column-gap: 8px; padding: 0 8px; }
+  html[data-theme] .smx.smx-split .smx-bd { font-size: 12.5px; }
+}
