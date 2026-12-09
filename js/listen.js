@@ -239,10 +239,11 @@ async function toText(chunks, rate) {
   if (secs < 0.3) throw new Error("too short: hold a little longer");
   if (peak < 0.003) throw new Error("the microphone gave only silence");
   let asr;
-  try { asr = await speechModel(); } catch (e) { console.error(e); throw new Error("the speech model couldn’t download (signal?)"); }
+  // (update 1315) the real reason, not a guess
+  try { asr = await speechModel(); } catch (e) { console.error(e); throw new Error(`the speech model couldn’t load: ${String(e?.message || e).slice(0, 120)}`); }
   // a quiet recording made louder, so the model hears it as well as a loud one
   const g = peak < 0.5 ? Math.min(8, 0.5 / peak) : 1; if (g > 1) for (let i = 0; i < pcm.length; i++) pcm[i] *= g;
-  const out = await asr(pcm);
+  let out; try { out = await asr(pcm); } catch (e) { console.error(e); throw new Error(`the speech model failed: ${String(e?.message || e).slice(0, 120)}`); }
   const text = String(out?.text || "").replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   if (!text || NOISE.test(text)) throw new Error("no words heard in the recording");
   return text;
