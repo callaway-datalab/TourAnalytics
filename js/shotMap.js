@@ -82,7 +82,7 @@ function statsFor(sides, part) {
     for (const o of rd.obs || []) if (o.cat === part && (o.dist || lieKey(o.lie)) && o.k !== "sg") ks.add(o.k);
   }
   const order = ["hitGreen", "pinHigh", "onLine", "prox", "fwy", "drive", "ballSpeed", "ud", "make", "goodLag", "threePutt"];
-  return [...(any.sg ? [SG, SGR] : []), ...[...ks].sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) || a.localeCompare(b))];  /* (update 1267) no Attempts/Rnd button */
+  return [...(any.sg ? [SGR, SG] /* (update 1336: SG/Round first) */ : []), ...[...ks].sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) || a.localeCompare(b))];  /* (update 1267) no Attempts/Rnd button */
 }
 const defOf = (k) => (k === SG ? { key: SG, label: "SG a shot", higher: true, dp: 3 } : k === SGR ? { key: SGR, label: "SG a round", higher: true, dp: 2 } : k === ATT ? { key: ATT, label: "Attempts / round", higher: null, dp: 1 } : statDef(k));
 const fmtOf = (k, v) => (v == null ? "—" : k === ATT ? v.toFixed(1) : k === SGR ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : k === SG ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}` : fmtStat(defOf(k), v));
