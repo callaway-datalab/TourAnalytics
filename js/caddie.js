@@ -12,7 +12,7 @@
 // Saved straight away when it's clear what was meant; asked first ("yes" / "no") when it isn't (replacing shots already
 // entered, a score that looks wrong, finishing with holes still blank). Everything Cal saved can be undone.
 // The pure parts (understanding what was said) are tested on their own; the saving goes through deps (Firestore in the app).
-import { parseShots, golfFix, wordsToNumbers, clubIn } from "./voiceShots.js";
+import { parseShots, golfFix, wordsToNumbers, clubIn, suggestFromBag } from "./voiceShots.js";
 import { roundHoleScore, holeScore } from "./roundCalc.js";
 
 /* ---------------------------------------- words ---------------------------------------- */
@@ -162,7 +162,7 @@ export const hasPending = () => !!pending && Date.now() - pending.at < 180000;
 const ask = (text, run) => { pending = { text, run, at: Date.now() }; return { text: `${text} Say **yes** or **no**.`, toast: true, asking: true }; };
 
 /** the next shots on a hole, the way the round page adds them (each club starts a shot where the last finished) */
-export function addShotsTo(saved, parsed, h) {
+export function addShotsTo(saved, parsed, h, bag = []) {
   const strokes = told(saved).map((s) => ({ ...s }));
   const has = (x) => !!(x && x.endLie);
   let k = -1; strokes.forEach((x, i) => { if (has(x)) k = i; });
@@ -177,6 +177,10 @@ export function addShotsTo(saved, parsed, h) {
   const all = [...strokes.slice(0, k + 1), ...news];
   if (all.length) { all[0].startLie = all[0].startLie || "Tee box"; if (all[0].startDist === "" || all[0].startDist == null) all[0].startDist = h?.yards ?? ""; }
   for (let i = 1; i < all.length; i++) { const p = all[i - 1], s = all[i]; if (s.manualStart) continue; if (p.endLie && p.endLie !== "Holed") { s.startLie = p.endLie === "Penalty" ? (s.startLie || "Rough") : p.endLie; s.startDist = p.endLie === "Penalty" ? (s.startDist || p.endDist || p.startDist) : p.endDist; } }
+  // (update 1317) a shot told with no club (or only "a wedge"): the club your WITB yardages suggest
+  all.forEach((x, i) => { if (i <= k) return; const p1 = said[i - k - 1] || {}; if (x.club && !p1.catOnly) return;
+    const c = suggestFromBag(bag, { startLie: x.startLie, startDist: x.startDist, first: i === 0, par: Number(h?.par) || 4, cat: p1.catOnly || null });
+    if (c) { x.club = c.label; x.clubMake = c.model || undefined; x.clubCat = c.cat || undefined; x.clubId = c.id || undefined; } });
   const clean = all.map(({ startLie, startDist, endLie, endDist, club, clubMake, clubCat, clubId, manualStart }) => ({ ...(club ? { club } : {}), ...(club && clubMake ? { clubMake } : {}), ...(club && clubCat ? { clubCat } : {}), ...(club && clubId ? { clubId } : {}),
     startLie, startDist: startDist === "" || startDist == null ? null : Number(startDist), endLie, endDist: endLie === "Holed" ? 0 : endDist === "" || endDist == null ? null : Number(endDist), ...(manualStart ? { manualStart: true } : {}) }));
   return { strokes: clean, added: news.length, from: k + 1 };
@@ -345,7 +349,7 @@ export async function caddieAnswer(q, deps) {
     if (!parsed.shots.length || !parsed.shots.some((x) => x.endLie || x.club || x.saidClub)) return null;
     let n = P.ref?.n || curHole(r); let h = holeOf(r, n);
     if (!P.ref?.n && done(r, h)) { const nx = holes(r).find((x) => x.n > n && !done(r, x)); if (nx) { n = nx.n; h = nx; } }
-    const prev = r.shots?.[`h${n}`] ?? null, A = addShotsTo(prev, parsed.shots, h);
+    const prev = r.shots?.[`h${n}`] ?? null, A = addShotsTo(prev, parsed.shots, h, bag);
     await deps.saveHole(pk, id, n, A.strokes);
     last = { round: id, n, shots: prev, ptr: getPtr(id), what: `${A.added === 1 ? "that shot" : "those shots"} on hole ${n}` };
     r.shots = { ...(r.shots || {}), [`h${n}`]: A.strokes };

@@ -5970,3 +5970,10 @@ html[data-theme] .ci7-sdt thead th:not(:first-child) { text-align: left !importa
   html[data-theme] .td.bc .bc-hero .bc-name { padding-left: 0; }
   html[data-theme] .td.bc .bc-hero .bc-name i { display: inline-block; margin: 0 0 0 0.04em; vertical-align: baseline; }
 }
+/* (update 1317) Strategy Maps: a hidden key (the past shots' scores when past shots are off) really hidden: .sh-legend's
+   display: flex was keeping it on screen, with the last pin's numbers */
+.sh-legend[hidden] { display: none !important; }
+/* (update 1317) Home, Milestones: the words beside the big number, starting on its line */
+.td-numrow { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 6px; }
+.td-numrow > .td-big { flex: none; margin: 0; }
+.td-numrow > p { margin: 0; flex: 1; min-width: 0; }

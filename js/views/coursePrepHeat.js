@@ -308,7 +308,7 @@ export async function drawHeat(ctx, course) {
   // (update 1291) the years this hole's shots come from (with the pins used each year), and which to leave out, on this hole or
   // the whole course (a redesigned green: the old years' shots don't fit the picture). Saving rebuilds the course's maps.
   async function openYears(n) {
-    yrBox.hidden = false; yrBox.dataset.hole = String(n); mount(yrBox, el("p", { class: "muted small" }, "Reading this hole\u2019s shots by year\u2026"));
+    yrBox.hidden = false; yrBox.dataset.hole = String(n); yrBox.dataset.pin = String(st.pin[n]); mount(yrBox, el("p", { class: "muted small" }, "Reading this hole\u2019s shots by year\u2026"));
     let list; try { list = await (await import("../courseRaw.js")).yearsOnHole(meta, n); } catch (err) { console.error(err); mount(yrBox, el("p", { class: "muted small" }, "Couldn\u2019t read the shots.")); return; }
     if (st.hole !== n) return;
     const sk = meta.skipYears || {}, hole = new Set((sk[String(n)] || []).map(String)), all = new Set((sk["*"] || []).map(String));
@@ -347,6 +347,8 @@ export async function drawHeat(ctx, course) {
     pop.hidden = true; hideDot();
     const n = st.hole, H = data.holes?.[n] || { pins: {} }, pin = H.pins?.[st.pin[n]];
     pinNow = pin || null; drawHead();
+    // (update 1317) an open Years panel follows the pin picked too (its rounds with that pin highlighted)
+    if (!yrBox.hidden && yrBox.dataset.hole === String(n) && yrBox.dataset.pin !== String(st.pin[n])) openYears(n);
     if (keep) setTimeout(() => openSpot(keep.x, keep.y), 0);
     drawHist(); drawTrails(); drawTee(); drawUD(); drawBoard(); drawMisses(); drawStrat(); drawCal(); // (update 588: and the strategy; 592: its spots circled) // (update 479; 491: up & down; 492: tee misses)
     drawShotSeg();
@@ -750,8 +752,12 @@ export async function drawHeat(ctx, course) {
     }
   });
   window.addEventListener("pointercancel", () => { cdrag = null; }); // (update 605)
+  // (update 1317) letting go of the circle after dragging it isn't a click on what's under it (a past shot's line under the
+  // circle opened that shot's popup in its place, and the circle was gone)
+  let swallow = false;
+  stage.addEventListener("click", (e) => { if (!swallow) return; swallow = false; e.stopPropagation(); e.preventDefault(); }, true);
   window.addEventListener("pointerup", () => {
-    if (cdrag) { const mv = cdrag.moved; cdrag = null; if (mv) setTimeout(() => { zm.moved = false; }, 0); } // (update 605: not moved: the tap goes through)
+    if (cdrag) { const mv = cdrag.moved; cdrag = null; if (mv) { setTimeout(() => { zm.moved = false; }, 0); swallow = true; setTimeout(() => { swallow = false; }, 400); } } // (update 605: not moved: the tap goes through)
     if (pdrag) { if (pdrag.moved && spot) { const [px, py] = screenOf(spot.x, spot.y); st.popOff = { dx: pop.offsetLeft - stage.offsetLeft - px, dy: pop.offsetTop - stage.offsetTop - py }; } pdrag = null; }
   });
   // fingers: pinch to zoom, drag when zoomed, swipe for the next / previous hole when not

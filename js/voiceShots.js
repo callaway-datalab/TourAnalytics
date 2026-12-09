@@ -220,6 +220,7 @@ export function parseShots(text, { bag = [] } = {}) {
       ...(s.startDist != null ? { startDist: s.startDist } : {}),
       ...(b ? { club: b.label, clubMake: b.model || undefined, clubCat: b.cat, ...(b.id ? { clubId: b.id } : {}) } : {}),
       saidClub: said ? (said.type || said.cat) : null,
+      ...(said && !said.type && !s.putt && bag.filter((c) => c.cat === said.cat).length > 1 ? { catOnly: said.cat } : {}), // (update 1317: "a wedge": which one, by the distance)
       ...(s.hitSaid || said ? { newShot: true } : {}), // (update 1316: a shot was hit: a new one)
     };
   });
@@ -229,3 +230,19 @@ export function parseShots(text, { bag = [] } = {}) {
 
 // (update 956) for Cal the caddie: a club said in a question ("how far do I hit my 7 iron")
 export { clubIn };
+
+/** (update 1317) the club from your WITB for a shot where no club (or only "a wedge" / "a hybrid") was said: on the green the
+ *  putter, a par 4/5 tee shot the driver, otherwise the club whose yardage is nearest the distance (within the kind said). */
+export function suggestFromBag(bag, { startLie, startDist, first = false, par = 4, cat = null } = {}) {
+  if (!bag?.length) return null;
+  const isCat = (c, k) => (c.cat ? c.cat === k : new RegExp(`^${k}`, "i").test(c.label));
+  if (cat) {
+    const of = bag.filter((x) => isCat(x, cat)); if (!of.length) return null;
+    const d = Number(startDist), wy = of.filter((x) => x.yards);
+    return d > 0 && wy.length ? wy.reduce((a, b) => (Math.abs(b.yards - d) < Math.abs(a.yards - d) ? b : a)) : of[0];
+  }
+  if (startLie === "Green") return bag.find((x) => isCat(x, "Putter")) || null;
+  if (first && startLie === "Tee box" && par >= 4) { const dr = bag.find((x) => isCat(x, "Driver")); if (dr) return dr; }
+  const d = Number(startDist), wy = bag.filter((x) => x.yards && !isCat(x, "Putter"));
+  return d > 0 && wy.length ? wy.reduce((a, b) => (Math.abs(b.yards - d) < Math.abs(a.yards - d) ? b : a)) : null;
+}

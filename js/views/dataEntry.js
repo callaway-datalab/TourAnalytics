@@ -15,7 +15,7 @@ import { tesseractEngine } from "../scorecardReader.js";
 import { courseCombobox, courseHistory } from "../courseSearch.js";
 import { myCourseCards, saveCourseCard, deleteCourseCard } from "../courseCards.js";
 import { getBag, clubLabel, clubRank, clubMake, shaftText } from "../bag.js";
-import { parseShots, golfFix, golfScore } from "../voiceShots.js";
+import { parseShots, golfFix, golfScore, suggestFromBag } from "../voiceShots.js";
 import { fmtSG, sgColor, CATEGORIES } from "../sg.js";
 
 // Short lie names for the narrow shot bands (the full words are in the band's label).
@@ -866,8 +866,8 @@ function renderRound(main, params, flash, previewClient) {
     if (!bag.length || s.clubPicked || (s.club && !s.clubAuto)) return;
     const h = round?.holes?.[holeIdx];
     const isCat = (c, k) => (c.cat ? c.cat === k : new RegExp(`^${k}`, "i").test(c.label)); // (update 1285: "Non-Driver" isn't a driver)
-    let c = null;
-    if (s.startLie === "Green") c = bag.find((x) => isCat(x, "Putter"));
+    let c = s.catOnly ? suggestFromBag(bag, { startLie: s.startLie, startDist: s.startDist, cat: s.catOnly }) : null; // (update 1317: "a wedge": by the distance)
+    if (c) { /* */ } else if (s.startLie === "Green") c = bag.find((x) => isCat(x, "Putter"));
     else if (i === 0 && s.startLie === "Tee box" && h && h.par >= 4) c = bag.find((x) => isCat(x, "Driver"));
     if (!c) {
       const d = Number(s.startDist);
@@ -1281,7 +1281,8 @@ function renderRound(main, params, flash, previewClient) {
       if (p0.endLie && (!last.endLie || last.endLie === p0.endLie || p0.endLie === "Green")) last.endLie = p0.endLie;
     }
     const h = hole(), news = said.map((p1) => ({ ...blankStroke(), open: true, endLie: p1.endLie || "", endDist: p1.endDist ?? "",
-      ...(p1.club ? { club: p1.club, clubMake: p1.clubMake, clubCat: p1.clubCat, clubPicked: true, clubAuto: false, ...(p1.clubId ? { clubId: p1.clubId } : {}) } : {}) }));
+      ...(p1.club && !p1.catOnly ? { club: p1.club, clubMake: p1.clubMake, clubCat: p1.clubCat, clubPicked: true, clubAuto: false, ...(p1.clubId ? { clubId: p1.clubId } : {}) } : {}),
+      ...(p1.catOnly ? { catOnly: p1.catOnly } : {}) })); // (update 1317: "a wedge": the one the distance suggests)
     // "…hit 7 iron from 160": how far the shot before left
     said.forEach((p1, i) => { const prev = i ? news[i - 1] : strokes[k]; if (p1.startDist != null && prev && (prev.endDist === "" || prev.endDist == null)) prev.endDist = p1.startDist; });
     strokes = [...strokes.slice(0, k + 1), ...news];
