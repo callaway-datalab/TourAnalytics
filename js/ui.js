@@ -459,7 +459,12 @@ export function holdToTalk(b, onHold = () => {}, opts = {}) { /* (update 1069) o
     if (!holding) return;
     holding = false;
     const l = L; L = null;
-    send(l ? await l.stop() : "");
+    // (update 1313, 1314) iPhone: the recording is turned into words on the phone now (the first time, the speech model downloads)
+    const prog = (e) => { if (e.detail?.pct != null && !sent) show(`Getting the speech model (first time only): ${e.detail.pct}%`, false); };
+    if (l && isIOS() && !cut) { show("Getting your words\u2026", false); window.addEventListener("voice-model", prog); }
+    const words = l ? await l.stop() : "";
+    window.removeEventListener("voice-model", prog);
+    send(words);
   };
   const down = (e) => {
     if (e.button > 0 || holding || armed) return;

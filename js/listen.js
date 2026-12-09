@@ -15,6 +15,7 @@ let R = null, running = false, stopping = false, owner = null, skip = 0, count =
 const diag = { asked: 0, started: 0, audio: 0, sound: 0, speech: 0, error: "", ended: 0 };
 const mark = (k, v = 1) => { diag[k] = v; lastEvt = Date.now(); };
 export function whyNothing() {
+  if (recErr) return recErr; // (update 1313)
   if (typeof navigator !== "undefined" && navigator.standalone && isIOS() && !diag.started) return "the iPhone home-screen app may not allow speech; try Cal in Safari";
   if (diag.error) return { "not-allowed": "microphone blocked for this site", "service-not-allowed": "speech recognition isn\u2019t allowed here (Settings \u203a Safari, or Siri & Dictation off?)", "no-speech": "no speech heard", "audio-capture": "no microphone found or it\u2019s busy", network: "speech service couldn\u2019t be reached", aborted: `it was interrupted${diag.msg ? `: ${diag.msg}` : ""}` }[diag.error] || `error: ${diag.error}`;
   if (!diag.started) return "the microphone never started";
@@ -89,6 +90,7 @@ function rec() {
 // (update 1308) onLive(): the microphone is really on (the browser says it's getting sound), not just asked to start;
 // onCut(why): it stopped before hearing a word (cut off, no microphone…), said at once so no one talks into nothing
 export function listener({ onText = () => {}, onBlocked = () => {}, onPause = () => {}, onLive = () => {}, onCut = () => {} } = {}) {
+  if (useRec()) return recListener({ onBlocked, onLive, onCut }); // (update 1313: iPhone)
   let active = false, done = "", fin = "", tmp = "", endRes = null, ended = Promise.resolve(), began = 0, heard = false, quick = 0, live = false, tries = 0, retrying = false;
   const text = () => join(done, fin, tmp);
   const self = {
@@ -148,4 +150,100 @@ export function listener({ onText = () => {}, onBlocked = () => {}, onPause = ()
     try { r.start(); } catch (err) { running = false; throw err; }
   };
   return self;
+}
+
+/* (update 1313, 1314) iPhone: Safari's own speech recognition goes deaf after the first question until the app is closed and
+   opened again (a Safari bug, WebKit 321436), and nothing a page does brings it back. So on iPhone the app records the
+   question itself (the microphone through getUserMedia, which keeps working question after question) and turns it into words
+   on the phone, with a small free speech model (Whisper, English, the tiny one) run in the page. Nothing is sent anywhere and
+   nothing is paid for. The model (about 40 MB) and its engine (about 22 MB) download the first time voice is used and are
+   kept on the phone. Same shape as listener(): start() at the touch, stop() → the words; they show once you let go. */
+let recErr = "", recOff = false;
+const useRec = () => isIOS() && !recOff && typeof window !== "undefined"
+  && !!navigator.mediaDevices?.getUserMedia && !!(window.AudioContext || window.webkitAudioContext);
+const TJS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+const MODEL = "Xenova/whisper-tiny.en";
+let asrP = null;
+const say = (detail) => { try { window.dispatchEvent(new CustomEvent("voice-model", { detail })); } catch { /* */ } };
+/** the speech model, loaded once (and kept on the phone by the library: the next visit it's there at once) */
+export function speechModel() {
+  if (asrP) return asrP;
+  asrP = (async () => {
+    const T = await import(/* webpackIgnore: true */ TJS);
+    T.env.allowLocalModels = false; T.env.useBrowserCache = true;
+    try { T.env.backends.onnx.wasm.numThreads = 1; } catch { /* */ } // (iPhone: one thread, no special page headers needed)
+    const seen = {};
+    const asr = await T.pipeline("automatic-speech-recognition", MODEL, { device: "wasm", dtype: "q8",
+      progress_callback: (p) => { if (p?.status === "progress" && p.total) { seen[p.file] = [p.loaded, p.total]; const v = Object.values(seen); say({ pct: Math.round((100 * v.reduce((a, x) => a + x[0], 0)) / v.reduce((a, x) => a + x[1], 0)) }); } } });
+    say({ ready: true });
+    return asr;
+  })();
+  asrP.catch(() => { asrP = null; });
+  return asrP;
+}
+function recListener({ onBlocked, onLive, onCut }) {
+  let active = false, ctx = null, stream = null, src = null, node = null, chunks = [], rate = 48000, done = "", live = false, cap = null, opening = null;
+  const cleanup = () => {
+    clearTimeout(cap);
+    try { node && (node.onaudioprocess = null); node?.disconnect(); } catch { /* */ } try { src?.disconnect(); } catch { /* */ }
+    stream?.getTracks().forEach((t) => { try { t.stop(); } catch { /* */ } }); try { ctx?.close(); } catch { /* */ }
+    node = src = stream = ctx = null;
+  };
+  return {
+    on: () => active,
+    start(prefix = "") {
+      if (active) return;
+      active = true; done = prefix; chunks = []; live = false; recErr = "";
+      try { window.dispatchEvent(new CustomEvent("mic-claim", { detail: "cal" })); } catch { /* */ }
+      try { const ss = window.speechSynthesis; if (ss && (ss.speaking || ss.pending)) ss.cancel(); } catch { /* */ }
+      // the sound system made and woken right here, in the touch (iPhone only lets it start from one)
+      const AC = window.AudioContext || window.webkitAudioContext; const me = new AC(); ctx = me; try { me.resume(); } catch { /* */ }
+      speechModel().catch(() => {}); // (the model loads while you talk: the first time it downloads)
+      opening = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).then((st) => {
+        if (!active || ctx !== me) { st.getTracks().forEach((t) => t.stop()); return; }
+        stream = st; rate = me.sampleRate; src = me.createMediaStreamSource(st);
+        node = me.createScriptProcessor(4096, 1, 1);
+        node.onaudioprocess = (e) => { if (!active) return; chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); if (!live) { live = true; onLive(); } };
+        src.connect(node); node.connect(me.destination); // (it writes nothing out: silent)
+        try { if (me.state !== "running") me.resume(); } catch { /* */ }
+        cap = setTimeout(() => { active = false; }, 30000); // (never more than 30 s: the model hears 30 s at a time)
+      }).catch((err) => {
+        active = false; cleanup();
+        if (err?.name === "NotAllowedError" || err?.name === "SecurityError") onBlocked();
+        else { recErr = `the microphone couldn’t open (${err?.name || err})`; onCut(recErr); }
+      });
+    },
+    async stop() {
+      if (!active && !chunks.length) { cleanup(); return done; }
+      await Promise.race([opening, new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+      active = false; const cs = chunks, r = rate; chunks = []; cleanup();
+      if (!cs.length) { recErr = recErr || "the microphone gave no sound"; return done; }
+      const text = await toText(cs, r).catch((e) => { recErr = String(e?.message || e); return ""; });
+      return join(done, text);
+    },
+    cancel() { active = false; chunks = []; cleanup(); },
+  };
+}
+/** the recording at 16,000 a second (what the model hears) */
+export function to16k(chunks, rate) {
+  const n = chunks.reduce((a, c) => a + c.length, 0); const all = new Float32Array(n); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const OUT = 16000, k = rate / OUT, m = Math.floor(n / k), out = new Float32Array(m);
+  let peak = 0;
+  for (let i = 0; i < m; i++) { const a = Math.floor(i * k), b = Math.min(n, Math.floor((i + 1) * k)); let sum = 0; for (let j = a; j < b; j++) sum += all[j]; const v = sum / Math.max(1, b - a); out[i] = v; peak = Math.max(peak, Math.abs(v)); }
+  return { pcm: out, peak, secs: m / OUT };
+}
+// what the model says when it heard no words
+const NOISE = /^\s*(\[[^\]]*\]|\([^)]*\)|thank you\.?|thanks for watching!?|you|\.+|bye\.?)\s*$/i;
+async function toText(chunks, rate) {
+  const { pcm, peak, secs } = to16k(chunks, rate);
+  if (secs < 0.3) throw new Error("too short: hold a little longer");
+  if (peak < 0.003) throw new Error("the microphone gave only silence");
+  let asr;
+  try { asr = await speechModel(); } catch (e) { console.error(e); throw new Error("the speech model couldn’t download (signal?)"); }
+  // a quiet recording made louder, so the model hears it as well as a loud one
+  const g = peak < 0.5 ? Math.min(8, 0.5 / peak) : 1; if (g > 1) for (let i = 0; i < pcm.length; i++) pcm[i] *= g;
+  const out = await asr(pcm);
+  const text = String(out?.text || "").replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  if (!text || NOISE.test(text)) throw new Error("no words heard in the recording");
+  return text;
 }

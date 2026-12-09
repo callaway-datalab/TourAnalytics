@@ -4,7 +4,7 @@
 // (update 1228) Everything Data Entry needs is saved when the app is installed or updated (not only the files already
 // opened), and a weak signal (the phone says online, nothing comes back) gets the saved copy after 4 s instead of a page
 // that sits there loading.
-const CACHE = "tour-analytics-v1312";
+const CACHE = "tour-analytics-v1314";
 const CORE = [
   "./",
   "./index.html",
@@ -82,14 +82,15 @@ self.addEventListener("fetch", (e) => {
   const sameOrigin = url.origin === self.location.origin;
   const sdk = url.hostname === "www.gstatic.com" && url.pathname.includes("/firebasejs/");
   const font = url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com"; // (update 1228)
-  if (!sameOrigin && !sdk && !font) return; // Firestore, sign-in and other services: leave alone
-  if (req.mode === "navigate" && /\/(outlook|mictest)\.html$/.test(url.pathname)) { e.respondWith(fetch(req, { cache: "no-cache" }).catch(() => caches.match("./index.html"))); return; } // (update 446: the report page, not saved as the app)
+  const speech = url.hostname === "cdn.jsdelivr.net" && url.pathname.startsWith("/npm/@huggingface/transformers@"); // (update 1314: the voice model's engine, kept)
+  if (!sameOrigin && !sdk && !font && !speech) return; // Firestore, sign-in and other services: leave alone
+  if (req.mode === "navigate" && /\/outlook\.html$/.test(url.pathname)) { e.respondWith(fetch(req, { cache: "no-cache" }).catch(() => caches.match("./index.html"))); return; } // (update 446: the report page, not saved as the app)
   if (req.mode === "navigate") { // the page: fresh when online, the saved copy when not (or after 4 s on a weak signal)
     const f = fetch(req, { cache: "no-cache" }).then((r) => { if (r && r.ok) caches.open(CACHE).then((c) => c.put("./index.html", r.clone())); return r; });
     e.respondWith(netFirst(f, () => caches.match("./index.html"), 4000));
     return;
   }
-  if (sdk || font) { // versioned library files and the font never change: the saved copy first
+  if (sdk || font || speech) { // versioned library files and the font never change: the saved copy first
     e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(req)) || fetch(req).then((r) => { if (r && (r.ok || r.type === "opaque")) c.put(req, r.clone()); return r; })));
     return;
   }

@@ -922,9 +922,12 @@ export async function openCallie() {
     let L = null;
     const stopListening = () => {
       listening = false; const l = L; L = null;
-      if (l) l.stop().then((t) => { if (t) { input.value = t; committed = t; } else if (!input.value.trim()) input.placeholder = `Nothing heard (${listenMod.whyNothing()})`; }); // (update 651: why)
+      const ended = l ? l.stop() : null;
+      if (l) ended.then((t) => { if (t) { input.value = t; committed = t; } else if (!input.value.trim()) input.placeholder = `Nothing heard (${listenMod.whyNothing()})`; }); // (update 651: why)
       mic?.classList.remove("on", "starting"); mic?.setAttribute("aria-pressed", "false"); panel?.querySelector(".cal-foot")?.classList.remove("rec");
       if (input.placeholder.startsWith("Listening") || input.placeholder.startsWith("Starting")) input.placeholder = PH;
+      if (l && listenMod.isIOS()) { input.placeholder = "Getting your words\u2026"; const prog = (e) => { if (e.detail?.pct != null && input.placeholder.startsWith("Getting")) input.placeholder = `Getting the speech model (first time only): ${e.detail.pct}%`; };
+        window.addEventListener("voice-model", prog); ended?.then?.(() => { window.removeEventListener("voice-model", prog); if (input.placeholder.startsWith("Getting")) input.placeholder = PH; }); } // (update 1313, 1314)
     };
     const startSession = () => {
       const { listener } = listenMod;
