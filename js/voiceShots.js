@@ -116,6 +116,9 @@ const NEW_SHOT = /\b(teed off|tee shot|off the tee|drove|second shot|third shot|
  * ("and then I hit my 8 iron"). Two starts close together ("missed the putt") are the same shot.
  */
 const CLUB_START = /^(?:driver|\d{1,2}\s*(?:wood|w)|fairway wood|wood|\d\s*(?:hybrid|h|rescue)|hybrid|rescue|[1-9]\s*(?:iron|i)|pitching wedge|pw|(?:gap|approach|sand|lob) wedge|aw|gw|sw|lw|(?:4[4-9]|5\d|6[0-4])\s*(?:degree|deg|°)|wedge|putter)\b/;
+// (update 1316) words that say a shot was hit: what's said with them is a new shot, even with no club named ("I hit it on the
+// green to 20 feet"), never a change to where the last shot finished (that's for "I have 20 feet left")
+const HIT = /\b(hit|hits|struck|knocked|stuck|smashed|flushed|bladed|topped|chunked|skulled|duffed|shanked|sliced|hooked|pulled|pushed|punched|chipped|pitched|approach|blasted|layed up|laid up|teed off|drove)\b/;
 const PUTT_START = /^(?:(?:one|two|three|1|2|3)[\s-]?putt(?:ed|s)?|putt(?:ed|s)?|lag(?:ged)?)\b/;
 const ACTION_START = /^(?:made|make|missed|miss|holed|drained|sank|tapped|chipped|chip|pitched|pitch|punched|laid up|layed up|blasted|flopped|drove|teed off)\b/;
 const SAID_SOMETHING = /\d|\b(fairway|middle|rough|bunker|sand|trap|beach|green|fringe|collar|apron|water|ob|hazard|penalty|trees?|woods|left|right|short|long|out|holed|in|drop|dropped|feet|foot|yards|yds)\b/;
@@ -184,6 +187,7 @@ export function parseShots(text, { bag = [] } = {}) {
     const s = startsNew && !(s0 && !s0.endLie && !s0.clubSaid && !s0.putt && !club && !isPutt) ? start() : s0;
     if (club) s.clubSaid = club;
     if (isPutt) s.putt = true;
+    if (NEW_SHOT.test(c) || HIT.test(c)) s.hitSaid = true; // (update 1316)
     if (result) s.endLie = result;
     else if (isPutt && /\b(missed|miss|lipped|burned|left it|short|long|past|by)\b/.test(c)) s.endLie = "Green"; // a missed putt stays on the green
     if (dist) {
@@ -216,6 +220,7 @@ export function parseShots(text, { bag = [] } = {}) {
       ...(s.startDist != null ? { startDist: s.startDist } : {}),
       ...(b ? { club: b.label, clubMake: b.model || undefined, clubCat: b.cat, ...(b.id ? { clubId: b.id } : {}) } : {}),
       saidClub: said ? (said.type || said.cat) : null,
+      ...(s.hitSaid || said ? { newShot: true } : {}), // (update 1316: a shot was hit: a new one)
     };
   });
   if (!shotsOut.length) notes.push("Couldn't make out any shots. Try something like: \u201cDriver to the fairway, 150 left, 8 iron on the green 20 feet, two putts.\u201d");

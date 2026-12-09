@@ -1273,7 +1273,7 @@ function renderRound(main, params, flash, previewClient) {
     let k = -1; strokes.forEach((x, i) => { if (has(x)) k = i; });
     const said = [...r.shots];
     // what was said before any club: how the last shot finished
-    while (said.length && !said[0].club && !said[0].saidClub && said[0].endLie !== "Holed") {
+    while (said.length && !said[0].club && !said[0].saidClub && !said[0].newShot && said[0].endLie !== "Holed") {
       const p0 = said.shift();
       if (k < 0) continue; // (nothing to finish yet)
       const last = strokes[k];

@@ -167,7 +167,7 @@ export function addShotsTo(saved, parsed, h) {
   const has = (x) => !!(x && x.endLie);
   let k = -1; strokes.forEach((x, i) => { if (has(x)) k = i; });
   const said = [...parsed];
-  while (said.length && !said[0].club && !said[0].saidClub && said[0].endLie !== "Holed") {
+  while (said.length && !said[0].club && !said[0].saidClub && !said[0].newShot && said[0].endLie !== "Holed") {
     const p0 = said.shift(); if (k < 0) continue; const lastS = strokes[k];
     if (p0.endDist != null) lastS.endDist = p0.endDist;
     if (p0.endLie && (!lastS.endLie || lastS.endLie === p0.endLie || p0.endLie === "Green")) lastS.endLie = p0.endLie;
@@ -352,7 +352,7 @@ export async function caddieAnswer(q, deps) {
     const newOnes = A.strokes.slice(A.from), holed = A.strokes.some((s) => s.endLie === "Holed"), sc = holed ? holeScore(A.strokes).strokes : null;
     if (holed) { const nx = holes(r).find((x) => x.n > n && !done(r, x)); if (nx) setPtr(id, nx.n); deps.show?.(r, n); } else { setPtr(id, n); deps.show?.(r, n); }
     const lines = newOnes.map((s, i) => `shot ${A.from + i + 1}: ${shotTxt(s)}`);
-    return { text: `Hole ${n}, ${lines.join("; ") || "updated the last shot"}.${holed ? ` **${sc}** (${toParWord(sc - (Number(h.par) || 4))}). ${runTxt(r)}` : ""}${newOnes.some((s) => s.endLie === "Green" && (s.endDist == null || s.endDist === "")) && !holed ? " How far did that leave you?" : ""}`, toast: true };
+    return { text: `Hole ${n}, ${lines.join("; ") || (A.from > 0 ? `shot ${A.from} now: ${shotTxt(A.strokes[A.from - 1])}` : "nothing to change yet")}.${holed ? ` **${sc}** (${toParWord(sc - (Number(h.par) || 4))}). ${runTxt(r)}` : ""}${newOnes.some((s) => s.endLie === "Green" && (s.endDist == null || s.endDist === "")) && !holed ? " How far did that leave you?" : ""}`, toast: true };
   }
   return null;
 }

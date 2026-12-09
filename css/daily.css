@@ -5964,3 +5964,9 @@ html[data-theme] .ci7-sdt thead th:not(:first-child) { text-align: left !importa
 /* (update 1308) Cal's mic while the phone is still starting it: dimmed, pulsing, until it's really listening */
 .cal-mic.starting:not(.on) { opacity: 0.55; animation: calMicWait 1s ease-in-out infinite; }
 @keyframes calMicWait { 50% { opacity: 0.25; } }
+/* (update 1316) Home on a computer: the player's name on one line ("SAM [BURNS]"); a name too long for the line still wraps,
+   the surname band going under the first name */
+@media (min-width: 900px) {
+  html[data-theme] .td.bc .bc-hero .bc-name { padding-left: 0; }
+  html[data-theme] .td.bc .bc-hero .bc-name i { display: inline-block; margin: 0 0 0 0.04em; vertical-align: baseline; }
+}
