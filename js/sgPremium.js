@@ -972,7 +972,7 @@ export function steadyBlock(S, slicedField) {
     for (let v = x0; v <= x1 + 1e-9; v += sx) { const xx = X(v); s.append(sv("line", { x1: xx, x2: xx, y1: T, y2: B, class: "pm-sc-grid" }), sv("text", { x: xx, y: B + 14, "text-anchor": "middle", class: "pm-sc-ax" }, `${v > 1e-9 ? "+" : v < -1e-9 ? "\u2212" : ""}${Math.abs(v).toFixed(dp(sx))}`)); }
     for (let v = y0; v <= y1 + 1e-9; v += sy) { const yy = Y(v); s.append(sv("line", { x1: L, x2: W - Rt, y1: yy, y2: yy, class: "pm-sc-grid" }), sv("text", { x: L - 6, y: yy + 3.5, "text-anchor": "end", class: "pm-sc-ax" }, `\u00b1${v.toFixed(dp(sy))}`)); }
     s.append(sv("line", { x1: X(mx), x2: X(mx), y1: T, y2: B, class: "pm-sc-q" }), sv("line", { x1: L, x2: W - Rt, y1: Y(my), y2: Y(my), class: "pm-sc-q" }),
-      sv("text", { x: L, y: 12, class: "pm-roll-t" }, "\u2191 Steadier (round-to-round swing)"), sv("text", { x: W - Rt, y: H - 2, "text-anchor": "end", class: "pm-roll-t" }, "Better average (SG per round) \u2192"));
+      sv("text", { x: L, y: 12, class: "pm-roll-t" }, "\u2191 Steadier (lower round-to-round swings)"), sv("text", { x: W - Rt, y: H - 2, "text-anchor": "end", class: "pm-roll-t" }, "Better (Higher SG per round) \u2192"));
     const hits = [];
     shown.filter((o) => o !== me).forEach((o) => { const c = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 4, class: "pm-sc-d" }), h = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 12, fill: "transparent", class: "pm-hit" });
       h.addEventListener("click", () => { pick = o; mount(info, [el("b", {}, o.p.label || ""), `: ${sgTxt(o.x)} per round, swing ±${o.y.toFixed(2)}`]); chart.redraw(); }); s.append(c); hits.push(h); });
