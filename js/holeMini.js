@@ -1,8 +1,8 @@
 // (update 1321) A small upright picture of the hole you're on (tee at the bottom, the pin at the top) for Data Entry, on
-// courses with strategy maps: the field's score heatmap for the shot you're on, and Cal's targets for it.
+// courses with strategy maps, with Cal's targets for shots 1 and 2. (update 1322: no heatmap)
 import { el, mount } from "./ui.js";
 import { sameCourse, courseKey } from "./sg.js";
-import { listHeatCourses, heatData, withMerges, heatImage, holeTees, pinsOn, pinLabel, pinForShot, zonesOf, shotsFor, buildOverlay, learnOf, LOW_MEM, freeCanvases } from "./courseHeat.js";
+import { listHeatCourses, heatData, withMerges, heatImage, holeTees, pinsOn, pinLabel } from "./courseHeat.js";
 import { readFor } from "./calRead.js";
 
 const TONE = { good: "#a3e635", ok: "#ffd60a", bad: "#ff453a", layup: "#bf5af2" };
@@ -15,8 +15,13 @@ export async function heatMetaFor(course, n) {
   if (!course) return null;
   const list = await listHeatCourses().catch(() => []);
   const has = (m) => !!m?.holes?.[String(n)]?.chunks;
-  const k = courseKey(course);
-  return list.find((m) => has(m) && courseKey(m.name) === k) || list.find((m) => has(m) && sameCourse(m.name, course)) || null;
+  const k = courseKey(course), words = (x) => new Set(courseKey(x).split(" ").filter(Boolean));
+  const all = (a, b) => [...a].every((w) => b.has(w)), wk = words(course);
+  // (update 1322) the same name, else alike, else every word of one in the other ("Torrey Pines South" and "Torrey Pines Golf Course (South)")
+  const m = list.find((x) => has(x) && courseKey(x.name) === k) || list.find((x) => has(x) && sameCourse(x.name, course))
+    || list.find((x) => { const wm = words(x.name); return has(x) && wm.size >= 2 && wk.size >= 2 && (all(wm, wk) || all(wk, wm)); }) || null;
+  if (!m) console.warn("hole map: no course pictures for", course, list.filter((x) => x.holes).map((x) => x.name));
+  return m;
 }
 
 const loadImg = (src) => { if (!imgMemo.has(src)) { if (imgMemo.size > 4) imgMemo.clear();
@@ -30,49 +35,43 @@ const loadImg = (src) => { if (!imgMemo.has(src)) { if (imgMemo.size > 4) imgMem
 export async function holeMini({ course, n, par, shot = 1, width = 160 }) {
   const meta = await heatMetaFor(course, n);
   if (!meta) return null;
-  const data = withMerges(meta, await heatData(meta));
-  const H = data.holes?.[n] || data.holes?.[String(n)];
+  // (update 1322) the picture first; the shots and Cal's targets only if they load (the picture shows either way)
   const src = await heatImage(meta, n);
-  if (!H || !src) return null;
+  if (!src) return null;
   const img = await loadImg(src);
+  let data = { holes: {} }, why = null;
+  try { data = withMerges(meta, await heatData(meta)); } catch (err) { console.warn("hole map data", err); why = `Cal\u2019s targets couldn\u2019t load (${err?.code || err?.message || err})`; }
+  const H = data.holes?.[n] || data.holes?.[String(n)] || { pins: {} };
   const W = meta.holes[String(n)].w || img.naturalWidth, Hh = meta.holes[String(n)].h || img.naturalHeight;
   const parN = Number(par) || H.par || meta.par?.[n - 1] || 4;
-  const pins = pinsOn(meta, data, n).filter((p) => H.pins[p]?.x != null);
+  let pins = []; try { pins = pinsOn(meta, data, n).filter((p) => H.pins?.[p]?.x != null); } catch { /* */ }
   const sk = `${meta.id}|${n}`;
   let pid = pinPick.get(sk);
   if (!pins.includes(pid)) pid = [...pins].sort((a, b) => (H.pins[b].rows?.length || 0) - (H.pins[a].rows?.length || 0))[0] || null;
 
   const box = el("div", { class: "hole-mini" });
-  const draw = () => {
-    const P = pid ? H.pins[pid] : null;
-    const byShot = Object.values(H.pins || {}).some((p) => p.byShot), ks = shotsFor(parN);
-    const k = byShot ? Math.min(Math.max(1, shot || 1), ks[ks.length - 1]) : 0;
-    // the heat: the field's score from where shot k finished
-    let ovC = null;
-    if (P) {
-      const p = pinForShot(P, k);
-      const Z = zonesOf(p, parN, null, { toGo: !!data.toGo, yards: H.yards || meta.yards?.[n - 1] || null, dense: !!data.shots || (p.rows?.length || 0) > 600, played: k || null });
-      if (Z?.zones?.length) ovC = buildOverlay(img, Z, { W, H: Hh, par: parN, mode: "score", res: LOW_MEM ? 600 : 800, learn: learnOf(H), learnKey: sk }).canvas;
-    }
-    // Cal's targets for this shot
+  const draw = () => { try { paint(); } catch (err) { console.warn("hole map", err); why = why || `Cal\u2019s targets couldn\u2019t be drawn (${err?.message || err})`; paint(true); } };
+  const paint = (bare = false) => {
+    const P = !bare && pid ? H.pins[pid] : null;
+    // (update 1322) Cal's targets for shots 1 and 2 together (a par 3: the approach; the lay-up spot on a par 5)
     const teeTip = (it) => it.k === "tee" || (it.k === "surprise" && /^Surprise: drives/.test(it.t));
-    const keep = (it) => (!k ? true : k === 1 && parN >= 4 ? teeTip(it) : it.k === "layup" ? parN >= 5 && k === 2 : !teeTip(it));
-    const read = P ? readFor(data.insights?.holes?.[n]?.strategy, P.merged || [pid]) : null;
+    const keep = (it) => (parN <= 3 ? !teeTip(it) : it.k === "layup" ? parN >= 5 : true);
+    const read = P && !bare ? readFor(data.insights?.holes?.[n]?.strategy, P.merged || [pid]) : null;
     const items = (read?.r?.items || []).filter(keep).filter((it) => it.at?.length);
     // turned so the tee is at the bottom and the pin at the top
-    const T = holeTees(data, n)[0];
-    const ang = T && P ? -Math.PI / 2 - Math.atan2(P.y - T[1], P.x - T[0]) : 0;
+    const T = bare ? null : holeTees(data, n)[0];
+    const ang = T && P ? -Math.PI / 2 - Math.atan2(P.y - T[1], P.x - T[0]) : W > Hh ? -Math.PI / 2 : 0; // (no tee or pin: a wide picture stood on its end)
     const o = T || (P ? [P.x, P.y] : [W / 2, Hh / 2]), c = Math.cos(ang), s = Math.sin(ang);
     const rot = (x, y) => [(x - o[0]) * c - (y - o[1]) * s, (x - o[0]) * s + (y - o[1]) * c];
     const pts = []; if (T) pts.push(T); if (P) pts.push([P.x, P.y]);
     const xs = [], ys = [];
-    for (const q of Object.values(H.pins || {})) for (const r of q?.rows || []) if (Number.isFinite(r.x) && Number.isFinite(r.y)) { const [a, b] = rot(r.x, r.y); xs.push(a); ys.push(b); }
+    if (!bare) for (const q of Object.values(H.pins || {})) for (const r of q?.rows || []) if (Number.isFinite(r.x) && Number.isFinite(r.y)) { const [a, b] = rot(r.x, r.y); xs.push(a); ys.push(b); }
     for (const it of items) for (const [x, y, r] of it.at) { pts.push([x - r, y]); pts.push([x + r, y]); pts.push([x, y - r]); pts.push([x, y + r]); }
     let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
     if (xs.length >= 20) { xs.sort((a, b) => a - b); ys.sort((a, b) => a - b); const q = (a, f) => a[Math.round(f * (a.length - 1))];
       lo = [q(xs, 0.01), q(ys, 0.01)]; hi = [q(xs, 0.99), q(ys, 0.99)]; }
     for (const [x, y] of pts) { const [a, b] = rot(x, y); lo = [Math.min(lo[0], a), Math.min(lo[1], b)]; hi = [Math.max(hi[0], a), Math.max(hi[1], b)]; }
-    if (!Number.isFinite(lo[0])) { lo = [-W / 2, -Hh / 2]; hi = [W / 2, Hh / 2]; }
+    if (!Number.isFinite(lo[0])) { for (const [x, y] of [[0, 0], [W, 0], [0, Hh], [W, Hh]]) { const [a, b] = rot(x, y); lo = [Math.min(lo[0], a), Math.min(lo[1], b)]; hi = [Math.max(hi[0], a), Math.max(hi[1], b)]; } }
     const pad = Math.max(20, 0.06 * (hi[1] - lo[1]));
     lo = [lo[0] - pad, lo[1] - pad]; hi = [hi[0] + pad, hi[1] + pad];
     // an upright shape: between 1.5 and 3 times as tall as it is wide (widened or lengthened about its middle)
@@ -87,7 +86,6 @@ export async function holeMini({ course, n, par, shot = 1, width = 160 }) {
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
     g.save(); g.scale(sc, sc); g.translate(-lo[0], -lo[1]); g.rotate(ang); g.translate(-o[0], -o[1]);
     g.drawImage(img, 0, 0, W, Hh);
-    if (ovC) { g.drawImage(ovC, 0, 0, W, Hh); freeCanvases([ovC]); }
     // Cal's circles (or the outline round where those shots finished), dashed, a dark edge under each
     const smooth = (Q) => { const m = Q.length, q = (i) => Q[(i + m) % m]; g.moveTo(Q[0][0], Q[0][1]);
       for (let i = 0; i < m; i++) { const p0 = q(i - 1), p1 = q(i), p2 = q(i + 1), p3 = q(i + 2);
@@ -107,13 +105,13 @@ export async function holeMini({ course, n, par, shot = 1, width = 160 }) {
     if (T) { const [x, y] = at(T[0], T[1]); g.beginPath(); g.arc(x, y, 4 * dpr, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 1.5 * dpr; g.strokeStyle = "#111"; g.stroke(); }
     if (P) { const [x, y] = at(P.x, P.y), z = 5 * dpr; g.beginPath(); g.moveTo(x, y - z); g.lineTo(x + z, y); g.lineTo(x, y + z); g.lineTo(x - z, y); g.closePath();
       g.fillStyle = "#ffd60a"; g.fill(); g.lineWidth = 1.5 * dpr; g.strokeStyle = "#111"; g.stroke(); }
-    const sel = pins.length > 1 ? el("select", { class: "hole-mini-pin", "aria-label": "Pin" }, pins.map((p) => el("option", { value: p, selected: p === pid ? "" : null }, pinLabel(meta, n, p)))) : null;
+    const sel = pins.length > 1 ? el("select", { class: "hole-mini-pin", "aria-label": "Pin" }, pins.map((p) => el("option", { value: p, selected: p === pid }, pinLabel(meta, n, p)))) : null;
     sel?.addEventListener("change", () => { pid = sel.value; pinPick.set(sk, pid); draw(); });
     mount(box, [cv,
       sel || (pid ? el("p", { class: "hole-mini-pinname" }, pinLabel(meta, n, pid)) : null),
-      ovC || seen.size ? el("div", { class: "hole-mini-key" }, [
-        ovC ? el("span", { class: "hm-heat" }, [el("i", { class: "hm-bar" }), el("small", {}, `Field score${k ? ` · shot ${k}` : ""}: blue better, red worse`)]) : null,
-        ...[...seen].map(([nm, tone]) => el("span", {}, [el("i", { class: `hm-ring t-${tone}` }), nm]))]) : null]);
+      seen.size ? el("div", { class: "hole-mini-key" }, [
+        ...[...seen].map(([nm, tone]) => el("span", {}, [el("i", { class: `hm-ring t-${tone}` }), nm]))]) : null,
+      why ? el("p", { class: "hole-mini-why" }, why) : null]);
   };
   draw();
   return box;

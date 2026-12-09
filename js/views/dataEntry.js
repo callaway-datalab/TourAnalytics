@@ -948,11 +948,12 @@ function renderRound(main, params, flash, previewClient) {
   function drawMini() {
     const h = hole(); if (!h || !round?.course) return;
     const f = quickNow() ? 0 : strokes.findIndex((x) => x.open || !isComplete(x)), shot = quickNow() ? 1 : (f < 0 ? strokes.length : f + 1);
-    const k = `${round.course}|${h.n}|${h.par}|${shot}`; if (k === miniKey) return; miniKey = k;
+    const k = `${round.course}|${h.n}|${h.par}`; // (update 1322: the same picture for every shot) if (k === miniKey) return; miniKey = k;
     const tok = ++miniTok;
-    import("../holeMini.js").then((m) => m.holeMini({ course: round.course, n: h.n, par: h.par, shot, width: Math.max(90, miniBox.parentElement?.clientWidth ? Math.min(200, miniBox.parentElement.clientWidth * 0.32) : 140) }))
+    import("../holeMini.js").then((m) => m.holeMini({ course: round.course, n: h.n, par: h.par, shot, width: window.matchMedia("(max-width: 640px)").matches ? 220 : Math.max(120, Math.min(200, (miniBox.parentElement?.clientWidth || 600) * 0.32)) })) // (update 1322: under the shots on a phone)
       .then((node) => { if (tok !== miniTok) return; miniBox.hidden = !node; miniBox.parentElement?.classList.toggle("has-mini", !!node); main.querySelector(".ra")?.classList.toggle("has-mini", !!node); mount(miniBox, node); })
-      .catch((err) => { console.warn("hole map", err); if (tok === miniTok) { miniBox.hidden = true; mount(miniBox, null); } });
+      .catch((err) => { console.warn("hole map", err); if (tok !== miniTok) return; miniKey = null; /* (tried again next time) */
+        miniBox.hidden = false; miniBox.parentElement?.classList.add("has-mini"); mount(miniBox, el("p", { class: "hole-mini-why" }, `The hole picture couldn\u2019t load (${err?.code || err?.message || err || "no signal?"}).`)); });
   }
   const bar = el("div", { class: "entry-bar entry-nav" });
 
