@@ -942,6 +942,18 @@ function renderRound(main, params, flash, previewClient) {
   /* ---------- layout ---------- */
   const strip = el("nav", { class: "hole-strip", "aria-label": "Holes" });
   const holeBox = el("div", { class: "hole-box" });
+  // (update 1321) the hole's picture beside the shots (courses with strategy maps): the heatmap and Cal's targets for the shot you're on
+  const miniBox = el("div", { class: "hole-mini-box", hidden: true });
+  let miniKey = null, miniTok = 0;
+  function drawMini() {
+    const h = hole(); if (!h || !round?.course) return;
+    const f = quickNow() ? 0 : strokes.findIndex((x) => x.open || !isComplete(x)), shot = quickNow() ? 1 : (f < 0 ? strokes.length : f + 1);
+    const k = `${round.course}|${h.n}|${h.par}|${shot}`; if (k === miniKey) return; miniKey = k;
+    const tok = ++miniTok;
+    import("../holeMini.js").then((m) => m.holeMini({ course: round.course, n: h.n, par: h.par, shot, width: Math.max(90, miniBox.parentElement?.clientWidth ? Math.min(200, miniBox.parentElement.clientWidth * 0.32) : 140) }))
+      .then((node) => { if (tok !== miniTok) return; miniBox.hidden = !node; miniBox.parentElement?.classList.toggle("has-mini", !!node); main.querySelector(".ra")?.classList.toggle("has-mini", !!node); mount(miniBox, node); })
+      .catch((err) => { console.warn("hole map", err); if (tok === miniTok) { miniBox.hidden = true; mount(miniBox, null); } });
+  }
   const bar = el("div", { class: "entry-bar entry-nav" });
 
   const scoreLine = el("span");
@@ -958,7 +970,7 @@ function renderRound(main, params, flash, previewClient) {
       canEdit() ? null : el("p", { class: "muted small" }, `Entered by ${round.ownerName || "someone else"} \u2014 view only.`),
     ]);
     if (holeIdx < 0) { mount(main, [head, summary()]); return; }
-    mount(main, el("div", { class: "ra" }, [head, canEdit() && round.status !== "complete" ? calTipCard(roundId) : null, strip, holeBox, bar, el("div", { class: "ra-pad", "aria-hidden": "true" })])); // (update 1236: ra-pad, room to scroll) (update 957: the caddie tip) (update 1233: one narrow column)
+    mount(main, el("div", { class: `ra${miniBox.hidden ? "" : " has-mini"}` }, [head, canEdit() && round.status !== "complete" ? calTipCard(roundId) : null, strip, el("div", { class: `ra-holewrap${miniBox.hidden ? "" : " has-mini"}` }, [holeBox, miniBox]), bar, el("div", { class: "ra-pad", "aria-hidden": "true" })])); // (update 1236: ra-pad, room to scroll) (update 957: the caddie tip) (update 1233: one narrow column)
     drawStrip(); drawHole(); drawBar();
   }
 
@@ -1037,6 +1049,7 @@ function renderRound(main, params, flash, previewClient) {
 
   function drawHole(anchor = null) {
     const h = hole();
+    drawMini();
     const ro = !canEdit();
     if (quickNow()) {
       const q = round.quick?.[key(h)];
