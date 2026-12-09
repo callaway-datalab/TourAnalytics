@@ -6,7 +6,7 @@
 //
 // sides: [{ name, tag, col, rounds }], rounds with .shots (cat, lie, dist, sg, w) and .obs (k, cat, lie, dist, v, w).
 import { el, mount } from "./ui.js";
-import { pmSel } from "./sgPremium.js"; // (update 1333: the dropdown pills on phones)
+import { pmSel } from "./pmSel.js"; // (update 1333: the dropdown pills on phones)
 import { statDef, fmtStat } from "./sg.js";
 
 const PARTS = [["OTT", "Off the tee"], ["APP", "Approach"], ["ARG", "Around the green"], ["PUTT", "Putting"]];

@@ -2281,7 +2281,7 @@ export async function render(main, { previewClient } = {}) {
               if (rows.length) lines.push(`Worst: ${rows[0].l}, ${sg2(rows[0].me)} per round against the top 10\u2019s ${sg2(rows[0].top)} (${ahead(rows[0].d)})`);
               if (rows.length > 1) { const b = rows.at(-1); lines.push(`${b.d >= 0 ? "Best" : "Closest to the top 10"}: ${b.l}, ${sg2(b.me)} against ${sg2(b.top)} (${ahead(b.d)})`); }
               const none = CB.filter((b0) => b0.top != null && (mineB?.[b0.l] == null));
-              if (none.length) { const nm = none.map((b0) => b0.l), list = nm.length === 1 ? nm[0] : `${nm.slice(0, -1).join(", ")} and ${nm.at(-1)}`, void fromCourse;
+              if (none.length) { const nm = none.map((b0) => b0.l), list = nm.length === 1 ? nm[0] : `${nm.slice(0, -1).join(", ")} and ${nm.at(-1)}`;
                 lines.push(`No Diff from ${list}: ${me ? "you have" : `${S} has`} no shots from there here`); } /* (update 1333: no Diff only with no shots at all) */
               return lines.join(" \u00b7 "); } /* (update 1077: the player against the top 10, not the rest of the field) */
             return `Strokes gained per round ${CAT_IN[key]} (every round at ${U.name} on record, ${yrsT}): the top 10 ${sg2(tR)}, the rest of the field ${sg2(rR)} · ${pR == null ? ((P?.rds.size || 0) + (x?.rs.length || 0) > 0 ? `Only 1 round of ${me ? "yours" : poss(S)} here on record, too few to judge: the chart is the rest of the field` : `${me ? "You haven't" : `${S} hasn't`} played here on record: the chart is the rest of the field`) : `${me ? "You" : S}: ${sg2(pR)} per round here (${nHere} rounds)${tR - pR > 0.005 ? `, ${(tR - pR).toFixed(2)} a round short of the top 10` : ", at top-10 level"}`}`; })(),
