@@ -89,6 +89,9 @@ export function listener({ onText = () => {}, onBlocked = () => {}, onPause = ()
     cancel() { active = false; if (owner === self) { owner = null; try { if (running) { stopping = true; R.stop(); } } catch { /* */ } } },
   };
   const begin = () => {
+    // (update 1305) Cal's spoken answer stopped first: while the phone was still speaking (or holding its audio for it) the
+    // next question heard nothing ("I didn't catch that" from the second question on). Done here, straight from the touch.
+    try { if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) window.speechSynthesis.cancel(); } catch { /* */ }
     fin = ""; tmp = ""; began = Date.now(); heard = false;
     ended = new Promise((res) => { endRes = res; });
     let r = rec();
