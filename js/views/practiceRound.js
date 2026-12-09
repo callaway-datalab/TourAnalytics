@@ -236,7 +236,7 @@ async function drawHome(ctx) {
         el("strong", {}, c.name),
         c.mapEvents ? el("span", { class: "muted small pr-course-ev" }, c.mapEvents) : null,
         el("span", { class: "prc-chips" }, [chip(c.location || cityOf(c.name)), c.par.length ? chip(`${c.par.length} holes`) : null, c.par.length ? chip(`Par ${par}`) : null, yds ? chip(`${yds.toLocaleString()} yds`) : null]),
-        c.rounds.length ? el("span", { class: "pr-sess-tag" }, `${c.rounds.length} round${c.rounds.length === 1 ? "" : "s"} played`) : null, /* (update 1087: no "Tour course · strategy maps" label) */
+        null, /* (update 1330: no "N rounds played" tag) */ /* (update 1087: no "Tour course · strategy maps" label) */
       ]),
       el("span", { class: "prc-go", "aria-hidden": "true" }, "\u203A"),
     ]);
