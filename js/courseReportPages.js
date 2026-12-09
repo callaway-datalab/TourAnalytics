@@ -265,8 +265,8 @@ export function shotsHtml(src, par, who, rowsOrder, where = "the hole") {
   const rows = rowsOrder.filter((b) => cols.some((k) => v(k, b) >= 0.005)); /* (update 1299: every row; bars from 5%) */
   return `<div class="sec exp"><h3>WHERE THE SHOTS WERE PLAYED FROM <small>${esc(who)} · ${src.n.toLocaleString()} rounds, ${esc(where)}</small></h3>
     <table class="ex"><thead><tr><th>From</th>${cols.map((k) => `<th class="c">${ORD[k]} shot</th>`).join("")}</tr></thead><tbody>
-    ${rows.map((b) => `<tr${b === "Holed" ? ' class="hl"' : ""}><td>${b === "Holed" ? "Holed already" : esc(b.replace("-", "–"))}</td>${cols.map((k) => { const x = v(k, b); return x < 0.05 ? `<td class="c z"></td>` : `<td class="c"><div class="pb"><i style="width:${Math.min(100, x * 100).toFixed(1)}%;background:#d4b483"></i><b>${x < 0.01 ? "<1%" : pct(x)}</b></div></td>`; }).join("")}</tr>`).join("")}
-    </tbody></table><p class="muted small">Only spots with at least 5% of a shot get a bar; the rest are left blank.</p></div>`;
+    ${rows.map((b) => `<tr${b === "Holed" ? ' class="hl"' : ""}><td>${b === "Holed" ? "Holed already" : esc(b.replace("-", "–"))}</td>${cols.map((k) => { const x = v(k, b); return x < 0.005 ? `<td class="c z">·</td>` : `<td class="c"><div class="pb"><i style="width:${Math.min(100, x * 100).toFixed(1)}%;background:#d4b483"></i><b>${x < 0.01 ? "<1%" : pct(x)}</b></div></td>`; }).join("")}</tr>`).join("")}
+    </tbody></table></div>`;
 }
 export const CSS2 = `
 .k2{font-size:10px;letter-spacing:.14em;color:#a07c3b;font-weight:800;margin:0 0 6px}.k2 small{letter-spacing:0;font-weight:400;margin-left:6px}
