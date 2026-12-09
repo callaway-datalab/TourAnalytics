@@ -5961,3 +5961,6 @@ html[data-theme] .ci7-sdt thead th:not(:first-child) { text-align: left !importa
 .sh-yrs .sh-yrs-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 4px; } .sh-yrs .sh-yrs-h p { margin: 0; }
 .sh-yrs-x { background: none; border: 0; color: inherit; opacity: 0.7; font-size: 16px; line-height: 1; padding: 4px 6px; cursor: pointer; } .sh-yrs-x:hover { opacity: 1; }
 .sh-yrs .table-scroll { margin-bottom: 0; } .sh-yrs > :last-child { margin-bottom: 0; } .sh-yrs p[role="status"]:empty { display: none; }
+/* (update 1308) Cal's mic while the phone is still starting it: dimmed, pulsing, until it's really listening */
+.cal-mic.starting:not(.on) { opacity: 0.55; animation: calMicWait 1s ease-in-out infinite; }
+@keyframes calMicWait { 50% { opacity: 0.25; } }

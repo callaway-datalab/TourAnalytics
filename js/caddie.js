@@ -395,9 +395,6 @@ async function clubAdvice(P, r, deps) {
 export function speak(text) {
   try {
     const ss = window.speechSynthesis; if (!ss || !text) return;
-    // (update 1307) not on iPhone / iPad: once the page has spoken, Safari's speech recognition was cut off ("it was
-    // interrupted") on every question after the first, until the page was reloaded. The answer still shows on screen
-    if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return;
     ss.cancel();
     const plain = String(text).replace(/\*\*/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/→/g, "").replace(/\byds\b/g, "yards").replace(/\bft\b/g, "feet").replace(/\s+/g, " ").trim();
     const u = new SpeechSynthesisUtterance(plain); u.lang = navigator.language || "en-US"; u.rate = 1.02;

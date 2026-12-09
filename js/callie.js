@@ -923,17 +923,20 @@ export async function openCallie() {
     const stopListening = () => {
       listening = false; const l = L; L = null;
       if (l) l.stop().then((t) => { if (t) { input.value = t; committed = t; } else if (!input.value.trim()) input.placeholder = `Nothing heard (${listenMod.whyNothing()})`; }); // (update 651: why)
-      mic?.classList.remove("on"); mic?.setAttribute("aria-pressed", "false"); panel?.querySelector(".cal-foot")?.classList.remove("rec");
-      if (input.placeholder.startsWith("Listening")) input.placeholder = PH;
+      mic?.classList.remove("on", "starting"); mic?.setAttribute("aria-pressed", "false"); panel?.querySelector(".cal-foot")?.classList.remove("rec");
+      if (input.placeholder.startsWith("Listening") || input.placeholder.startsWith("Starting")) input.placeholder = PH;
     };
     const startSession = () => {
       const { listener } = listenMod;
       L = listener({
         onText: (t) => { if (!listening) return; input.value = t; input.scrollTop = input.scrollHeight; if (t) voiceUsed = true; },
         onBlocked: () => { stopListening(); input.placeholder = "Microphone blocked: allow it for this site in the browser\u2019s settings"; },
+        // (update 1308) the button lights up and says Listening only once the phone says the microphone is on; cut off: said
+        onLive: () => { if (!listening) return; mic?.classList.add("on"); panel?.querySelector(".cal-foot")?.classList.add("rec"); if (!input.value.trim()) input.placeholder = "Listening\u2026 tap Ask when you\u2019re done"; },
+        onCut: (why) => { if (!listening) return; listening = false; L = null; mic?.classList.remove("on", "starting"); mic?.setAttribute("aria-pressed", "false"); panel?.querySelector(".cal-foot")?.classList.remove("rec"); input.placeholder = `The microphone was cut off (${why}). Tap the mic to try again`; },
         // (update 646) iPhone: a pause ends the listening (a restart wouldn't hear): what you said stays, ready to send
         onPause: (t) => { if (!listening) return; listening = false; L = null; if (t) { input.value = t; committed = t; voiceUsed = true; } else setTimeout(() => { if (!input.value.trim()) input.placeholder = `Nothing heard (${listenMod.whyNothing()})`; }, 0);
-          mic?.classList.remove("on"); mic?.setAttribute("aria-pressed", "false"); panel?.querySelector(".cal-foot")?.classList.remove("rec");
+          mic?.classList.remove("on", "starting"); mic?.setAttribute("aria-pressed", "false"); panel?.querySelector(".cal-foot")?.classList.remove("rec");
           input.placeholder = PH; if (t) input.setAttribute("data-hint", "Tap Ask to send, or the mic to say more"); },
       });
       L.start(committed);
@@ -948,8 +951,8 @@ export async function openCallie() {
       if (busy) return;
       committed = input.value.trim(); listening = true;
       try { startSession(); } catch (err) { console.error(err); listening = false; return; }
-      mic.classList.add("on"); mic.setAttribute("aria-pressed", "true"); panel?.querySelector(".cal-foot")?.classList.add("rec");
-      input.placeholder = "Listening\u2026 tap Ask when you\u2019re done";
+      mic.classList.add("starting"); mic.setAttribute("aria-pressed", "true"); // (update 1308: "on" once it's really listening)
+      if (listening && !mic.classList.contains("on")) input.placeholder = "Starting the microphone\u2026";
     });
     const close = el("button", { type: "button", class: "gx-pop-x", "aria-label": "Close Cal" }, "✕");
     close.addEventListener("click", closeCallie);

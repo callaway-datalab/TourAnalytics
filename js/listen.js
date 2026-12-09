@@ -42,8 +42,8 @@ function rec() {
   me.lang = navigator.language || "en-US"; me.continuous = true; me.interimResults = true; me.maxAlternatives = 1;
   const cur = () => R === me;
   me.onstart = () => { if (!cur()) return; running = true; mark("started"); };
-  me.onaudiostart = () => { if (cur()) mark("audio"); }; me.onsoundstart = () => { if (cur()) mark("sound"); }; me.onspeechstart = () => { if (cur()) mark("speech"); };
-  me.onresult = (e) => { if (!cur()) return; count = e.results.length; lastEvt = Date.now(); owner?._result(e); };
+  me.onaudiostart = () => { if (cur()) { mark("audio"); owner?._live?.(); } }; // (update 1308: the microphone is really on) me.onsoundstart = () => { if (cur()) mark("sound"); }; me.onspeechstart = () => { if (cur()) mark("speech"); };
+  me.onresult = (e) => { if (!cur()) return; count = e.results.length; lastEvt = Date.now(); owner?._live?.(); owner?._result(e); };
   me.onerror = (e) => { if (!cur()) return; mark("error", e.error || "unknown"); owner?._error(e); };
   me.onend = () => { if (!cur()) return; if (!diag.speech && startedAt) logMiss(Date.now() - startedAt); mark("ended"); running = false; stopping = false; count = 0; skip = 0; const o = owner; o?._end(); };
   return me;
@@ -53,8 +53,10 @@ function rec() {
  * listener({ onText(text), onBlocked(), onPause(text) }) → { start(prefix?), stop(): Promise<text>, cancel(), on() }
  * start() must be called straight from a tap / touch (no await before it) for iPhone to hear.
  */
-export function listener({ onText = () => {}, onBlocked = () => {}, onPause = () => {} } = {}) {
-  let active = false, done = "", fin = "", tmp = "", endRes = null, ended = Promise.resolve(), began = 0, heard = false, quick = 0;
+// (update 1308) onLive(): the microphone is really on (the browser says it's getting sound), not just asked to start;
+// onCut(why): it stopped before hearing a word (cut off, no microphone…), said at once so no one talks into nothing
+export function listener({ onText = () => {}, onBlocked = () => {}, onPause = () => {}, onLive = () => {}, onCut = () => {} } = {}) {
+  let active = false, done = "", fin = "", tmp = "", endRes = null, ended = Promise.resolve(), began = 0, heard = false, quick = 0, live = false;
   const text = () => join(done, fin, tmp);
   const self = {
     _result(e) {
@@ -63,7 +65,9 @@ export function listener({ onText = () => {}, onBlocked = () => {}, onPause = ()
       for (let i = skip; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) f += `${x[0].transcript} `; else t += `${x[0].transcript} `; }
       fin = f; tmp = t; if (f || t) { heard = true; quick = 0; } onText(text());
     },
-    _error(e) { if (owner === self && (e.error === "not-allowed" || e.error === "service-not-allowed")) { active = false; onBlocked(); } },
+    _live() { if (owner === self && active && !live) { live = true; onLive(); } },
+    _error(e) { if (owner !== self) return; if (e.error === "not-allowed" || e.error === "service-not-allowed") { active = false; onBlocked(); return; }
+      if (!heard && !done && e.error !== "no-speech") { active = false; live = false; onCut(whyNothing()); } }, // (update 1308)
     _end() {
       if (owner !== self) return;
       done = text(); fin = ""; tmp = "";
@@ -77,7 +81,7 @@ export function listener({ onText = () => {}, onBlocked = () => {}, onPause = ()
     on: () => active,
     start(prefix = "") {
       if (active) return;
-      active = true; done = prefix; quick = 0; owner = self;
+      active = true; done = prefix; quick = 0; owner = self; live = false;
       try { begin(); } catch (err) { active = false; owner = null; throw err; }
     },
     async stop() {
@@ -94,11 +98,14 @@ export function listener({ onText = () => {}, onBlocked = () => {}, onPause = ()
     try { if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) window.speechSynthesis.cancel(); } catch { /* */ }
     fin = ""; tmp = ""; began = Date.now(); heard = false;
     ended = new Promise((res) => { endRes = res; });
-    let r = rec();
+    const used = !!R; let r = rec(); // (update 1308: used: one from an earlier question)
     // (the last session still winding down: carry on in it, from here; one gone quiet for 3 s is dropped for a new one)
     if (running && Date.now() - lastEvt < 3000 && !stopping) { skip = count; return; }
-    // (update 1307) the last try was cut off ("aborted") before hearing a word: that recogniser is stuck, so a new one this time
-    if (!running && !stopping && R && diag.error === "aborted" && !diag.speech) { R = null; r = rec(); }
+    // (update 1308) a new recogniser for each new question once the last has ended: on iPhone the same one started again was
+    // cut off at once ("it was interrupted") from the second question on and never heard a word. (Update 647 kept one for
+    // the page because a new one heard nothing; that was the old one's events reaching it, fixed in update 684.) The old
+    // one is let go quietly: its handlers answer only while it's the current one
+    if (used && !running && !stopping) { R = null; r = rec(); } // (it has ended: dropped, not aborted, so nothing reaches the new one)
     if (running || stopping) { const old = R; R = null; running = false; stopping = false; try { old?.abort(); } catch { /* */ } r = rec(); } // (update 684: dropped quietly)
     Object.assign(diag, { asked: 1, started: 0, audio: 0, sound: 0, speech: 0, error: "", ended: 0 }); lastEvt = Date.now();
     skip = 0; running = true; // (counted as running from the call: a tap's stop must reach it even before it has begun)

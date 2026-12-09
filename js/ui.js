@@ -440,7 +440,7 @@ export function holdToTalk(b, onHold = () => {}, opts = {}) { /* (update 1069) o
   if (!canListen()) return;
   b.classList.add("cal-holdable");
   b.addEventListener("contextmenu", (e) => e.preventDefault());
-  let timer = null, L = null, holding = false, armed = false, pill = null, sent = false;
+  let timer = null, L = null, holding = false, armed = false, pill = null, sent = false, live = false, cut = ""; // (update 1308: live, cut: what the microphone really did)
   const show = (msg, live = true) => {
     if (!pill) { pill = el("div", { class: "cal-hold", role: "status", "aria-live": "polite" }); pill.onclick = () => release(); document.body.appendChild(pill); }
     pill.classList.toggle("live", live);
@@ -449,7 +449,7 @@ export function holdToTalk(b, onHold = () => {}, opts = {}) { /* (update 1069) o
   const hide = (ms = 0) => { const p = pill; setTimeout(() => { p?.remove(); if (pill === p) pill = null; }, ms); };
   const send = (text) => {
     if (sent) return; sent = true;
-    if (!text) { show(`I didn\u2019t catch that (${whyNothing()}).`, false); hide(5000); return; } // (update 651: why)
+    if (!text) { show(cut ? `The microphone was cut off (${cut}). Try again.` : `I didn\u2019t catch that (${whyNothing()}).`, false); hide(5000); return; } // (update 651: why)
     show(`\u201c${text}\u201d`, false); hide(1500);
     import("./callie.js").then((m) => m.askHeld(text)).catch((err) => console.error(err));
   };
@@ -467,8 +467,12 @@ export function holdToTalk(b, onHold = () => {}, opts = {}) { /* (update 1069) o
     // (update 687) the microphone starts silently the moment the finger goes down: iPhone only lets it start from the touch
     // itself (started a moment later, once it was clearly a hold, it was cancelled at once: "it was interrupted"). Nothing
     // shows and nothing is used until it's a hold; a tap drops it straight away.
+    live = false; cut = "";
     const mk = () => { L = listener({
-      onText: (t) => { if (holding) show(t || "Listening\u2026 let go to ask"); },
+      onText: (t) => { if (holding) show(t || (live ? "Listening\u2026 let go to ask" : "Starting the microphone\u2026")); },
+      // (update 1308) "Listening" only once the phone says the microphone is on; cut off: said at once, not when you let go
+      onLive: () => { live = true; if (holding && !cut) show("Listening\u2026 let go to ask"); },
+      onCut: (why) => { cut = why; if (holding) show(`The microphone was cut off (${why}). Let go and try again.`, false); },
       onBlocked: () => { holding = false; armed = false; show("Microphone blocked: allow it for this site in Settings", false); hide(2500); },
       onPause: (t) => { if (holding) { holding = false; L = null; send(t); } },
     }); try { L.start(); } catch (err) { console.error(err); L = null; } };
@@ -482,7 +486,7 @@ export function holdToTalk(b, onHold = () => {}, opts = {}) { /* (update 1069) o
       if (!L) { onHold(); import("./callie.js").then((m) => m.openCallie()); return; } /* (update 1069: onHold, so the click after it doesn't close Cal again) */
       holding = true; onHold();
       try { navigator.vibrate?.(15); } catch { /* */ }
-      show("Listening\u2026 let go to ask");
+      show(cut ? `The microphone was cut off (${cut}). Let go and try again.` : live ? "Listening\u2026 let go to ask" : "Starting the microphone\u2026", !cut);
       setTimeout(() => { if (holding) release(); }, 45000); // (never left listening)
     }, 380);
     const up = () => { window.removeEventListener("pointerup", up); window.removeEventListener("touchend", up); release(); };
