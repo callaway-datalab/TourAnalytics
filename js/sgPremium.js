@@ -883,6 +883,11 @@ export function productBlock(S, mine) {
   const trimTo = st.prodTo && st.prodTo.kind === kind ? st.prodTo : null;
   let endAt = list.length - 1; if (trimTo) { const j = list.findIndex((g) => g.d > trimTo.d); endAt = j < 0 ? list.length - 1 : Math.max(cutAt, j - 1); }
   const setTo = (g) => { st.prodTo = g ? { kind, d: g.d } : null; S.draw(); };
+  /* (update 1318) "Ignore this round": just that bar left out (faded, and out of the table); tap it again to bring it back */
+  const rdId = (rd) => `${String(rd.date || "").slice(0, 10)}|${rd.event || ""}|${rd.roundNo ?? ""}|${rd.year ?? ""}`;
+  const skipIds = new Set(st.prodSkip && st.prodSkip.kind === kind ? st.prodSkip.ids : []);
+  const skipped = (g) => g.rs.length > 0 && g.rs.every((rd) => skipIds.has(rdId(rd)));
+  const setSkip = (g, on) => { for (const rd of g.rs) on ? skipIds.add(rdId(rd)) : skipIds.delete(rdId(rd)); st.prodSkip = skipIds.size ? { kind, ids: [...skipIds] } : null; S.draw(); };
   const endD = (g) => g.rs.reduce((m, rd) => { const t = String(rd.date || "").slice(0, 10); return t > m ? t : m; }, g.d);
   const nameOf = (p) => { if (!p) return "No product recorded"; if (p.startsWith("Ball|")) return p.slice(5); const gi = gearInfo(p); return `${gi.brand} ${gi.model}`.trim() || p; };
   /* (update 1181) each model its own colour (the most used first), the key with an Edit button, the table under the chart */
@@ -897,16 +902,17 @@ export function productBlock(S, mine) {
   const info = el("p", { class: "pm-drop-info pm-pt-info", "aria-live": "polite" }); /* (update 1185: no "Tap a bar" line) */
   let sel = -1;
   const fromBtn = (g) => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Ignore before"); b.addEventListener("click", (e) => { e.stopPropagation(); setFrom(g); }); return b; };
+  const oneBtn = (g) => { const off = skipped(g), b = el("button", { type: "button", class: "pm-pt-from" }, off ? `Bring back this ${by === "round" ? "round" : "event"}` : `Ignore this ${by === "round" ? "round" : "event"}`); b.addEventListener("click", (e) => { e.stopPropagation(); setSkip(g, !off); }); return b; };
   const toBtn = (g) => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Ignore after"); b.addEventListener("click", (e) => { e.stopPropagation(); setTo(g); }); return b; };
   const say = (i) => { const g = list[i]; if (!g) { mount(info, noProd || cutAt > 0 || endAt < list.length - 1 ? null : el("span", { class: "pm-pt-hint" }, "Tap a bar to ignore what came before or after it")); return; }
-    mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`, noProd || i === cutAt || i > endAt ? null : fromBtn(g), noProd || i === endAt || i < cutAt ? null : toBtn(g)]); };
+    mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`, noProd || i === cutAt || i > endAt ? null : fromBtn(g), noProd || i === endAt || i < cutAt ? null : toBtn(g), noProd || i < cutAt || i > endAt ? null : oneBtn(g)]); };
   say(-1);
   const chart = sized("pm-pt", (W) => {
     const H = 150, T = 8, B = H - 22, mx = Math.max(0.5, ...list.map((g) => g.v)), mn = Math.min(0, ...list.map((g) => g.v)), y = (v) => T + ((mx - v) / (mx - mn || 1)) * (B - T);
     const bw = W / list.length, s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
     s.append(sv("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "pm-pt-0" }));
     const bars = [];
-    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("path", { d: zbarD((i * bw + Math.min(2, bw * 0.15)).toFixed(1), Math.min(y(g.v), y(0)).toFixed(1), Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), Math.min(3, bw / 4), g.v >= 0), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}${i < cutAt || i > endAt ? " cut" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
+    list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("path", { d: zbarD((i * bw + Math.min(2, bw * 0.15)).toFixed(1), Math.min(y(g.v), y(0)).toFixed(1), Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), Math.min(3, bw / 4), g.v >= 0), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}${i < cutAt || i > endAt || skipped(g) ? " cut" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
       bars.push(r); s.append(r);
       if (editOn) { const h = sv("rect", { x: (i * bw).toFixed(1), y: 0, width: bw.toFixed(1), height: H, fill: "transparent", class: "pm-hit" });
         h.addEventListener("click", () => { if (g.ev) { EDIT.ev = edKey(g); S.draw(); } }); s.append(h); } });
@@ -935,12 +941,13 @@ export function productBlock(S, mine) {
       editBox = productEditPanel(S, { kind, g: { event: pick[0].ev, year: yr, prods, label: `${pick[0].ev} ${yr}` }, order, nameOf, colorOf, edits }); }
     else editBox = el("p", { class: "pe-hint" }, "Editing: tap a bar to change that tournament\u2019s product."); }
   const cutEnd = endAt < list.length - 1, lastD = cutEnd ? endD(list[endAt]) : null;
-  const kept = cutAt > 0 || cutEnd ? mine.filter((rd) => { const t = String(rd.date || "").slice(0, 10); return (cutAt <= 0 || t >= list[cutAt].d) && (!cutEnd || t <= lastD); }) : mine;
+  const kept = cutAt > 0 || cutEnd || skipIds.size ? mine.filter((rd) => { const t = String(rd.date || "").slice(0, 10); return (cutAt <= 0 || t >= list[cutAt].d) && (!cutEnd || t <= lastD) && !skipIds.has(rdId(rd)); }) : mine;
   const table = noProd ? null : prodTable(kept, kind, order, colorOf, nameOf);
   const unitN = (k) => `${k} ${by === "round" ? (k === 1 ? "round" : "rounds") : (k === 1 ? "event" : "events")}`, after = list.length - 1 - endAt;
-  const trimBar = cutAt > 0 || cutEnd ? el("div", { class: "pm-pt-trim" }, [el("span", {}, ["Comparing ", el("b", {}, cutAt > 0 && cutEnd ? `${lab(list[cutAt])} to ${lab(list[endAt])}` : cutAt > 0 ? `from ${lab(list[cutAt])}` : `up to ${lab(list[endAt])}`),
-      ` · ${[cutAt > 0 ? `${unitN(cutAt)} before` : "", cutEnd ? `${unitN(after)} after` : ""].filter(Boolean).join(" and ")} left out`]),
-    (() => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Show all"); b.addEventListener("click", () => { st.prodFrom = null; st.prodTo = null; S.draw(); }); return b; })()]) : null;
+  const nSkip = list.filter((g, i) => i >= cutAt && i <= endAt && skipped(g)).length;
+  const trimBar = cutAt > 0 || cutEnd || nSkip ? el("div", { class: "pm-pt-trim" }, [el("span", {}, ["Comparing ", el("b", {}, cutAt > 0 && cutEnd ? `${lab(list[cutAt])} to ${lab(list[endAt])}` : cutAt > 0 ? `from ${lab(list[cutAt])}` : cutEnd ? `up to ${lab(list[endAt])}` : "every round"),
+      ` · ${[[cutAt > 0 ? `${unitN(cutAt)} before` : "", cutEnd ? `${unitN(after)} after` : ""].filter(Boolean).join(" and ").replace(/(.+)$/, "$1 left out"), nSkip ? `${unitN(nSkip)} ignored` : ""].filter(Boolean).join(", ")}`]),
+    (() => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Show all"); b.addEventListener("click", () => { st.prodFrom = null; st.prodTo = null; st.prodSkip = null; S.draw(); }); return b; })()]) : null;
   return el("section", { class: "pm-block pm-prod" }, [head(`SG TRENDS · BY PRODUCT${kind ? ` · ${kind.toUpperCase()}` : ""}`, null), kindChips, chart, note, editOn ? null : info, trimBar, editBox, table]);
 }
 const mon = (d) => { const t = Date.parse(String(d).length === 7 ? `${d}-15` : d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : String(d); };
