@@ -1,5 +1,5 @@
 import { VIEW_PATHS, internalHash, hashViewOf } from "./pageUrls.js"; // (update 1004)
-import { listener, canListen, whyNothing } from "./listen.js"; // (update 646: started straight from the touch)
+import { listener, canListen, whyNothing, isIOS } from "./listen.js"; // (update 646: started straight from the touch)
 import { getPreviewTeam, effectiveTeam } from "./preview.js";
 import { portalName } from "./firebase-init.js";
 import { subscribe, signOut } from "./auth.js";
@@ -472,10 +472,13 @@ export function holdToTalk(b, onHold = () => {}, opts = {}) { /* (update 1069) o
       onBlocked: () => { holding = false; armed = false; show("Microphone blocked: allow it for this site in Settings", false); hide(2500); },
       onPause: (t) => { if (holding) { holding = false; L = null; send(t); } },
     }); try { L.start(); } catch (err) { console.error(err); L = null; } };
-    if (!opts.late) mk();
+    // (update 1306) iPhone: always at the touch. Started 0.4 s later, once it was a hold, iPhone cut it off at once ("it was
+    // interrupted") from the second question on, and it never heard a word; a tap still drops it straight away
+    const late = opts.late && !isIOS();
+    if (!late) mk();
     timer = setTimeout(() => {
       timer = null; armed = false;
-      if (opts.late) mk(); /* (update 1069: only now, held) */
+      if (late) mk(); /* (update 1069: only now, held) */
       if (!L) { onHold(); import("./callie.js").then((m) => m.openCallie()); return; } /* (update 1069: onHold, so the click after it doesn't close Cal again) */
       holding = true; onHold();
       try { navigator.vibrate?.(15); } catch { /* */ }
