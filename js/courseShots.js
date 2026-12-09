@@ -621,6 +621,9 @@ export function mapIdFor(courseNum, name, existing) {
     : existing.find((x) => !x.courseNum && sameCourse(x.name, name)) || null;
   return { old, id: old?.id || (bn ? `c${heatId(bn)}` : heatId(name)) };
 }
+/* (update 1339) a moment for the page to draw between holes, only while it's on screen: a hidden tab (another tab, the screen
+   locked) slows these waits to one a second, then one a minute, which is what made a rebuild stall in the background */
+export const breathe = () => (typeof document !== "undefined" && document.hidden ? Promise.resolve() : new Promise((r) => setTimeout(r, 0)));
 export async function uploadShotCourses(list, onStatus = () => {}, { into = null } = {}) {
   const existing = await listHeatCourses(true);
   for (const [ci, c] of list.entries()) {
@@ -628,7 +631,7 @@ export async function uploadShotCourses(list, onStatus = () => {}, { into = null
     for (const [h, X] of Object.entries(c.data?.insights?.holes || {})) {
       if (typeof X._strat !== "function") continue;
       onStatus(`Working out Cal\u2019s strategy for ${c.name}: hole ${h}\u2026`);
-      await new Promise((r) => setTimeout(r, 0));
+      await breathe();
       try { X.strategy = X._strat(); } catch (err) { console.warn("Strategy insights", err); X.strategy = {}; }
       delete X._strat;
     }

@@ -162,12 +162,18 @@ async function loadRawFeet(meta) {
 export const needsBuild = (c) => !!c.rawChunks && (!!c.needsBuild || c.builtVersion !== BUILD_VERSION);
 
 /** Builds one map from its raw shots: the zones, history, past shots and Course Insights, saved on it. */
+/* (update 1339) held while a course builds: the browser doesn't freeze a background tab that holds a lock, so a build keeps going
+   on another tab or with the screen locked (the computer going to sleep still stops it) */
 export async function buildCourse(meta, onStatus = () => {}) {
+  if (typeof navigator !== "undefined" && navigator.locks?.request) return navigator.locks.request(`ta-build-${meta.id}`, () => buildCourse0(meta, onStatus));
+  return buildCourse0(meta, onStatus);
+}
+async function buildCourse0(meta, onStatus) {
   onStatus(`Reading ${meta.name}’s shots…`);
   const rows = await loadRaw(meta);
   if (!rows.length) throw new Error(`No shots saved for ${meta.name}: upload them again.`);
   onStatus(`Working out ${meta.name} (${rows.length.toLocaleString()} shots)…`);
-  await new Promise((r) => setTimeout(r, 20));
+  if (!document.hidden) await new Promise((r) => setTimeout(r, 20)); /* (update 1339: no wait in a hidden tab) */
   const agg = shotAggregator(), cols = meta.rawCols || RAW_COLS;
   // (update 1291) the years left out (a redesigned hole, or course): skipYears { "*": every hole, "15": hole 15 }
   const sk = meta.skipYears || {}; let use = rows;
