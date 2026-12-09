@@ -103,7 +103,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     // (update 1325) Putting, one break at a time (Player Stats): the Break buttons under the lie's
     const brkOn = flip && part === "PUTT" && bs.length > 0;
     const B = brkOn && bs.includes(state.brk) ? state.brk : "*";
-    const brkChips = brkOn ? el("div", { class: "smx-lies smx-brks", role: "group", "aria-label": "Break" }, [el("span", { class: "smx-brk-l" }, "Break"), ...["*", ...bs].map((x) => { const b = el("button", { type: "button", class: `smx-lie${x === B ? " on" : ""}`, "aria-pressed": String(x === B) }, brkName(x)); b.addEventListener("click", () => { state.brk = x; draw(); }); return b; })]) : null;
+    const brkChips = brkOn ? el("div", { class: "smx-lies smx-brks", role: "group", "aria-label": "Break" }, [["*", ...bs].map((x) => { const b = el("button", { type: "button", class: `smx-lie${x === B ? " on" : ""}`, "aria-pressed": String(x === B) }, brkName(x)); b.addEventListener("click", () => { state.brk = x; draw(); }); return b; })]) : null;
     const cols = ONE_LIE.has(part) && ls.length ? ls : ["*", ...ls], rows = stat === "goodLag" && ds.length ? ds : ["*", ...ds]; /* (update 1267) Good lag %: no "All" distance */
     /* (update 1263) one side with a field to rank against: under each value their rank among the players with MIN+ shots
        there (Attempts/Rnd: most attempts first); else the number of shots as before */
