@@ -222,6 +222,7 @@ export async function drawHeat(ctx, course) {
     if (!pins.includes(st.pin[n])) st.pin[n] = pins[0];
     // the pins: a switch each (the picture stays; only the zones change)
     drawPins(n, pins);
+    if (!yrBox.hidden && yrBox.dataset.hole !== String(n)) openYears(n); // (update 1304: an open Years panel follows the hole)
     // the picture: only when the hole changes
     if (hm) {
       size = { w: hm.w, h: hm.h }; tees = holeTees(data, n); crop = cropOf(n); setGeom();
@@ -307,7 +308,7 @@ export async function drawHeat(ctx, course) {
   // (update 1291) the years this hole's shots come from (with the pins used each year), and which to leave out, on this hole or
   // the whole course (a redesigned green: the old years' shots don't fit the picture). Saving rebuilds the course's maps.
   async function openYears(n) {
-    yrBox.hidden = false; mount(yrBox, el("p", { class: "muted small" }, "Reading this hole\u2019s shots by year\u2026"));
+    yrBox.hidden = false; yrBox.dataset.hole = String(n); mount(yrBox, el("p", { class: "muted small" }, "Reading this hole\u2019s shots by year\u2026"));
     let list; try { list = await (await import("../courseRaw.js")).yearsOnHole(meta, n); } catch (err) { console.error(err); mount(yrBox, el("p", { class: "muted small" }, "Couldn\u2019t read the shots.")); return; }
     if (st.hole !== n) return;
     const sk = meta.skipYears || {}, hole = new Set((sk[String(n)] || []).map(String)), all = new Set((sk["*"] || []).map(String));
@@ -327,10 +328,12 @@ export async function drawHeat(ctx, course) {
       try { const R = await import("../courseRaw.js"); await R.setSkipYears(meta, { ...sk, [String(n)]: [...hole], "*": [...all] });
         await R.buildCourse(meta, (t) => { msg.textContent = t; }); msg.textContent = "Done. Reloading the maps\u2026"; setTimeout(() => location.reload(), 400); }
       catch (err) { console.error(err); msg.textContent = err?.code === "permission-denied" ? "Couldn\u2019t save that: the database doesn\u2019t let this account change course maps yet." : `Couldn\u2019t save that: ${err.message || err}`; save.disabled = false; cancel.disabled = false; } });
-    mount(yrBox, [el("p", { class: "sh-yrs-h" }, [el("strong", {}, `Hole ${n}: shots by year`), el("span", { class: "muted small" }, " \u00b7 highlighted: years with the pin shown")]),
+    // (update 1304) Close as an ✕ in the top corner; Save (for those who can) under the table, nothing under it otherwise
+    const xb = el("button", { type: "button", class: "sh-yrs-x", "aria-label": "Close" }, "\u2715"); xb.addEventListener("click", () => { yrBox.hidden = true; });
+    mount(yrBox, [el("div", { class: "sh-yrs-h" }, [el("p", {}, [el("strong", {}, `Hole ${n}: shots by year`), el("span", { class: "muted small" }, " \u00b7 highlighted: years with the pin shown")]), xb]),
       el("div", { class: "table-scroll" }, el("table", { class: "plain sh-yrs-t" }, [el("thead", {}, el("tr", {}, ["Year", "Shots", "Pin each round", ...(canEdit ? ["Leave out"] : [])].map((h, i) => el("th", { class: i === 1 ? "num" : i === 2 ? "sh-yr-pc" : null }, h)))), el("tbody", {}, rows)])),
       canEdit ? el("p", { class: "muted small" }, "Left-out years are taken out of this course\u2019s maps, scoring and insights when they\u2019re rebuilt, and hidden here for everyone else. The shots stay saved, so a year can be brought back.") : null,
-      el("div", { class: "cp-btns" }, canEdit ? [save, cancel] : [cancel]), canEdit ? msg : null]);
+      canEdit ? el("div", { class: "cp-btns" }, [save]) : null, canEdit ? msg : null]);
   }
   let paintKey = null, headYds = null;
   function drawHead() { const n = st.hole, pid = st.pin[n], pl = pid != null && data.holes?.[n]?.pins?.[pid] ? pinLabel(meta, n, pid) : null, gone = pid != null && (meta.pinsOff || []).includes(`${n}|${pid}`);

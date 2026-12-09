@@ -5957,3 +5957,7 @@ html[data-theme] .ci7-sdt thead th:not(:first-child) { text-align: left !importa
 .sh-yrs-t { width: 100% !important; table-layout: auto; }
 .sh-yrs-t td, .sh-yrs-t th, .sh-yrs-t td.num, .sh-yrs-t th.num { text-align: center !important; padding: 5px 10px !important; }
 .sh-yrs-t .sh-yr-lo { display: table-cell; } .sh-yrs-t .sh-yr-lo .sh-yr-cb + .sh-yr-cb { margin-left: 14px; }
+/* (update 1304) Years panel: Close in the top corner, no space left under the table */
+.sh-yrs .sh-yrs-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 4px; } .sh-yrs .sh-yrs-h p { margin: 0; }
+.sh-yrs-x { background: none; border: 0; color: inherit; opacity: 0.7; font-size: 16px; line-height: 1; padding: 4px 6px; cursor: pointer; } .sh-yrs-x:hover { opacity: 1; }
+.sh-yrs .table-scroll { margin-bottom: 0; } .sh-yrs > :last-child { margin-bottom: 0; } .sh-yrs p[role="status"]:empty { display: none; }
