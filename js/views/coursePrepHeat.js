@@ -86,7 +86,9 @@ export async function drawHeat(ctx, course) {
   const imgNote = el("p", { class: "sh-noimg-note", hidden: true });
   const stage = el("div", { class: "sh-stage" }, [zoomBox, dot, pastBtn, heatBtn, el("div", { class: "sh-zbar" }, [zIn, zOut, zFit]), imgNote]);
   const sayNoImg = (n, why) => { imgNote.hidden = !why; if (why) imgNote.textContent = why === "none" ? `No image for hole ${n} yet. ${ctx.state?.isAdmin && !effectiveTeam(ctx.state).preview ? `Upload this course\u2019s hole images on Upload Data \u2192 Strategy Maps (a folder named ${meta.courseNum || "with its courseNum"}).` : "It\u2019s on its way."}` : `Hole ${n}\u2019s image couldn\u2019t be loaded. Check your connection and open the hole again.`; };
-  const stageWrap = el("div", { class: "sh-stage-wrap" }, [stage, pop]); // (update 501: the popup can sit above or below the map)
+  /* (update 1331) Cal's targets switched on but none for this shot (too few shots to circle): said on the map */
+  const noTgt = el("div", { class: "sh-notgt", hidden: true, role: "status" });
+  const stageWrap = el("div", { class: "sh-stage-wrap" }, [stage, pop, noTgt]); // (update 501: the popup can sit above or below the map)
   const legend = el("div", { class: "sh-legend" });
   queueMicrotask(setHeat); /* (update 997: the button's state once everything's made) */
   const keys = el("div", { class: "sh-keys" });
@@ -961,7 +963,9 @@ export async function drawHeat(ctx, course) {
   // out of and the worst miss; what they mean in the key above the map (no names on the map)
   function drawCal() {
     while (calSvg.firstChild) calSvg.removeChild(calSvg.firstChild);
-    calSvg.style.display = "none"; calKey.hidden = true;
+    calSvg.style.display = "none"; calKey.hidden = true; noTgt.hidden = true;
+    const kS = kOf(st.hole, par), noneMsg = () => { noTgt.textContent = `Not enough shots here for Cal\u2019s targets${kS ? ` on Shot ${kS}` : ""}${pinNow?.merged?.length > 1 || !st.pin[st.hole] ? "" : " to this pin"}.`; noTgt.hidden = false; };
+    if (st.calOn && size.w && data.insights?.holes && !calRead?.r?.items?.some((it) => it.at?.length)) { noneMsg(); return; } // (only where the course has Cal's reads at all)
     if (!st.calOn || !calRead || !size.w) return;
     const W = size.w, Hh = size.h;
     calSvg.setAttribute("viewBox", rot ? `0 0 ${Hh} ${W}` : `0 0 ${W} ${Hh}`);

@@ -6103,3 +6103,7 @@ html[data-theme] .pm-steady > .pm-sc-fill { flex: 1 1 auto; position: relative; 
 html[data-theme] .pm-steady > .pm-sc-fill > svg { position: absolute; inset: 0; }
 html[data-theme] .pm-sc-grid { stroke: var(--bx-rule); stroke-width: 0.6; }
 html[data-theme] .pm-sc-ax { font-size: 10.5px; fill: var(--pm-mute); font-variant-numeric: tabular-nums; }
+
+/* (update 1331) Strategy Maps: no Cal's targets for this shot (too few shots): a note on the map */
+.sh-stage-wrap > .sh-notgt { position: absolute; top: 10px; right: 10px; z-index: 5; max-width: min(320px, 70%); padding: 7px 11px; border-radius: 10px; background: rgba(12, 12, 14, 0.82); border: 1px solid rgba(255, 255, 255, 0.14); color: #f2f2f2; font-size: 12.5px; line-height: 1.35; pointer-events: none; }
+.sh-stage-wrap > .sh-notgt[hidden] { display: none; }
