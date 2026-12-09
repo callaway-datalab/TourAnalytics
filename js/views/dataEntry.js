@@ -293,7 +293,7 @@ async function renderNew(main, flash, viewing = null) {
       el("span", { class: "sc-tot-val" }, ["Par ", el("strong", {}, par ? String(par) : "–")]),
       el("span", { class: "sc-tot-val" }, [el("strong", {}, yds ? yds.toLocaleString() : "–"), " yds"]));
   };
-  const teeLabel = () => { const t = teesIn.value.trim(); return t && t.length <= 7 ? t : "Yds"; };
+  const teeLabel = () => "Yds"; // (update 1320: always Yds, not the tee name)
   // Enter / "next" on a phone keyboard: the next box along the row (then the same row on the next nine)
   const nextBox = (input, step = 1) => {
     const row = input.dataset.row, all = [...grid.querySelectorAll(`input[data-row="${row}"]`)];
@@ -408,7 +408,6 @@ async function renderNew(main, flash, viewing = null) {
     }));
     drawTotals();
   };
-  teesIn.addEventListener("input", () => grid.querySelectorAll(".sc-tee").forEach((n) => { n.textContent = teeLabel(); }));
 
   // Course: type-ahead from your past courses and OpenStreetMap; picking one fills the location, and a
   // course you've played before also refills its scorecard.
