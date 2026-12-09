@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Microphone test</title>
+<style>
+  body { font: 16px/1.4 -apple-system, system-ui, sans-serif; margin: 0; padding: 16px 16px 60px; background: #111; color: #eee; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { margin: 6px 0; color: #bbb; font-size: 14px; }
+  .ways { display: grid; gap: 8px; margin: 14px 0; }
+  .way { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #333; border-radius: 10px; background: #1a1a1a; }
+  .way.on { border-color: #e5252a; background: #2a1414; }
+  .way b { flex: 1; font-weight: 600; font-size: 15px; }
+  .way .res { font-size: 20px; letter-spacing: 3px; min-width: 70px; text-align: right; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; background: #333; color: #fff; }
+  #talk { display: block; width: 100%; padding: 22px; font-size: 20px; font-weight: 700; background: #e5252a; margin: 10px 0; -webkit-user-select: none; user-select: none; }
+  #talk.live { background: #2e7d32; }
+  #heard { min-height: 1.4em; font-size: 18px; color: #fff; margin: 8px 0; }
+  #log { font: 12px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; background: #000; padding: 10px; border-radius: 8px; max-height: 40vh; overflow: auto; color: #9f9; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<h1>Microphone test</h1>
+<p>Pick a way, then tap <b>Talk</b>, say a few words, and tap <b>Stop</b>. Do it <b>3 times in a row</b> for that way (✓ heard you, ✗ didn't). Then <b>reload this page</b> and do the next way. When you're done, tap <b>Copy results</b> and paste them to Claude.</p>
+<div class="ways" id="ways"></div>
+<button id="talk" type="button">Talk</button>
+<div id="heard"></div>
+<div class="row"><button id="copy" type="button">Copy results</button><button id="clear" type="button">Clear results</button></div>
+<p id="ua"></p>
+<div id="log"></div>
+<script>
+const SR0 = window.SpeechRecognition || window.webkitSpeechRecognition;
+const WAYS = [
+  ["A", "New recogniser each time (what the site does now)"],
+  ["B", "Same recogniser every time"],
+  ["C", "New recogniser, not continuous"],
+  ["D", "Fresh hidden frame each time (like a reload)"],
+  ["E", "Microphone held open (getUserMedia) while listening"],
+  ["F", "Fresh frame + not continuous"],
+];
+const KEY = "mictest.results";
+let results = {}; try { results = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch {}
+let way = localStorage.getItem("mictest.way") || "A";
+const $ = (id) => document.getElementById(id);
+const logEl = $("log"), heardEl = $("heard"), talk = $("talk");
+let t0 = 0; const lines = [];
+const log = (m) => { const s = `${((performance.now() - t0) / 1000).toFixed(2)}s ${m}`; lines.push(s); logEl.textContent = lines.slice(-80).join("\n"); logEl.scrollTop = 1e9; };
+$("ua").textContent = navigator.userAgent;
+function drawWays() {
+  $("ways").replaceChildren(...WAYS.map(([k, name]) => {
+    const d = document.createElement("div"); d.className = "way" + (k === way ? " on" : "");
+    const b = document.createElement("b"); b.textContent = `${k}. ${name}`;
+    const r = document.createElement("span"); r.className = "res"; r.textContent = (results[k] || []).map((x) => (x.ok ? "✓" : "✗")).join("");
+    d.append(b, r); d.onclick = () => { if (rec) return; way = k; localStorage.setItem("mictest.way", k); drawWays(); };
+    return d;
+  }));
+}
+drawWays();
+
+let rec = null, frame = null, shared = null, stream = null, got = "", events = [], err = "", timer = null, tries = 0;
+function ctor() {
+  if (way === "D" || way === "F") {
+    // a brand-new document for each try; the last one's document is thrown away (as a reload does)
+    frame?.remove();
+    frame = document.createElement("iframe"); frame.style.display = "none"; frame.setAttribute("allow", "microphone");
+    document.body.appendChild(frame);
+    return frame.contentWindow.SpeechRecognition || frame.contentWindow.webkitSpeechRecognition;
+  }
+  return SR0;
+}
+function start() {
+  t0 = performance.now(); got = ""; events = []; err = ""; heardEl.textContent = ""; tries++;
+  log(`--- way ${way}, try ${(results[way] || []).length + 1} ---`);
+  try {
+    let r;
+    if (way === "B") { if (!shared) shared = new SR0(); r = shared; }
+    else { const C = ctor(); if (!C) { log("no SpeechRecognition in this frame"); return; } r = new C(); }
+    r.lang = navigator.language || "en-US";
+    r.continuous = !(way === "C" || way === "F");
+    r.interimResults = true;
+    for (const ev of ["start", "audiostart", "soundstart", "speechstart", "speechend", "soundend", "audioend", "nomatch"]) r["on" + ev] = () => { events.push(ev); log(ev); };
+    r.onresult = (e) => { let s = ""; for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript + " "; got = s.trim(); heardEl.textContent = got; if (!events.includes("result")) events.push("result"); log(`result: ${got}`); };
+    r.onerror = (e) => { err = `${e.error}${e.message ? ": " + e.message : ""}`; log(`error ${err}`); };
+    r.onend = () => { log("end"); finish(); };
+    rec = r;
+    if (way === "E") {
+      // the microphone opened by the page itself and kept open while recognising
+      navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { stream = s; log("getUserMedia open"); }).catch((e) => log(`getUserMedia failed: ${e.name}`));
+    }
+    r.start(); log("start() called");
+    talk.textContent = "Stop"; talk.classList.add("live");
+    timer = setTimeout(() => { if (rec === r) { log("auto stop after 10 s"); stop(); } }, 10000);
+  } catch (e) { log(`start threw: ${e.name} ${e.message}`); rec = null; }
+}
+function stop() { if (!rec) return; log("stop() called"); try { rec.stop(); } catch (e) { log(`stop threw ${e.message}`); } setTimeout(() => { if (rec) { log("no end after 2 s: abort"); try { rec.abort(); } catch {} finish(); } }, 2000); }
+function finish() {
+  if (!rec) return; rec = null; clearTimeout(timer);
+  stream?.getTracks().forEach((t) => t.stop()); stream = null;
+  const ok = !!got;
+  (results[way] = results[way] || []).push({ ok, ev: events.join(","), err, words: got.slice(0, 40) });
+  localStorage.setItem(KEY, JSON.stringify(results));
+  log(ok ? `✓ heard: ${got}` : `✗ nothing heard${err ? ` (${err})` : ""}`);
+  talk.textContent = "Talk"; talk.classList.remove("live"); drawWays();
+}
+talk.addEventListener("click", () => { if (rec) stop(); else start(); });
+$("copy").onclick = async () => {
+  const txt = [navigator.userAgent, ...WAYS.map(([k, n]) => `${k} ${n}: ${(results[k] || []).map((x) => `${x.ok ? "OK" : "NO"}[${x.ev}${x.err ? " | " + x.err : ""}]`).join("  ") || "-"}`)].join("\n");
+  try { await navigator.clipboard.writeText(txt); $("copy").textContent = "Copied ✓"; } catch { logEl.textContent = txt; $("copy").textContent = "Select the text below"; }
+};
+$("clear").onclick = () => { if (!confirm("Clear all results?")) return; results = {}; localStorage.removeItem(KEY); drawWays(); };
+if (!SR0) log("This browser has no speech recognition.");
+</script>
+</body>
+</html>

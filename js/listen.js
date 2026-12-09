@@ -37,6 +37,23 @@ let startedAt = 0;
 // (update 1311) every recogniser this page has made: all let go (aborted, deaf) before each new question, so each one
 // starts as the first one did, with nothing else on the page holding the microphone
 const made = new Set();
+/* (update 1312) iPhone Safari bug (WebKit 321436): after the first question its speech recognition goes deaf ("aborted:
+   No speech detected") until the page is closed and opened again, which throws the page's document away. So on iPhone each
+   question gets its own brand-new hidden page (a frame), and the last one's is thrown away: as closing and reopening does,
+   behind the scenes. Its recogniser comes from that new page. */
+let frame = null;
+function freshSR() {
+  if (!isIOS() || typeof document === "undefined" || !document.createElement) return SR;
+  try {
+    frame?.remove(); frame = null;
+    const f = document.createElement("iframe");
+    f.setAttribute("allow", "microphone"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1; f.title = "";
+    f.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;";
+    document.body.appendChild(f); frame = f;
+    const C = f.contentWindow?.SpeechRecognition || f.contentWindow?.webkitSpeechRecognition;
+    return C || SR;
+  } catch { return SR; }
+}
 function freshStart() {
   for (const old of made) { try { old.onstart = old.onaudiostart = old.onsoundstart = old.onspeechstart = old.onresult = old.onerror = old.onend = null; old.abort(); } catch { /* */ } }
   made.clear(); R = null; running = false; stopping = false; count = 0; skip = 0;
@@ -53,7 +70,7 @@ function rec() {
   if (R) return R;
   // (update 684) each recogniser answers only while it's the current one: an old one being dropped (aborted) used to
   // reach the new session, cancel it ("it was interrupted") and end it before it heard anything
-  const me = new SR(); R = me; made.add(me);
+  const C = freshSR(); const me = new C(); R = me; made.add(me);
   me.lang = navigator.language || "en-US"; me.continuous = true; me.interimResults = true; me.maxAlternatives = 1;
   const cur = () => R === me;
   me.onstart = () => { if (!cur()) return; running = true; mark("started"); };
