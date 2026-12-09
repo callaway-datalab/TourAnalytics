@@ -86,7 +86,8 @@ function statsFor(sides, part) {
 }
 const defOf = (k) => (k === SG ? { key: SG, label: "SG a shot", higher: true, dp: 3 } : k === SGR ? { key: SGR, label: "SG a round", higher: true, dp: 2 } : k === ATT ? { key: ATT, label: "Attempts / round", higher: null, dp: 1 } : statDef(k));
 const fmtOf = (k, v) => (v == null ? "—" : k === ATT ? v.toFixed(1) : k === SGR ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : k === SG ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}` : fmtStat(defOf(k), v));
-const short = (k) => ({ [SG]: "SG / shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green", pinHigh: "Pin high", onLine: "On line", prox: "Proximity", fwy: "Fairway", drive: "Distance", ballSpeed: "Ball speed", ud: "Up & down", make: "Made", goodLag: "Good lag", threePutt: "3-putt" }[k] || defOf(k).label);
+/* (update 1335) labels with their unit: SG/Shot, Make %, Proximity (ft), Distance (yds), Ball speed (mph) */
+const short = (k) => ({ [SG]: "SG/Shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green %", pinHigh: "Pin high %", onLine: "On line %", prox: "Proximity (ft)", fwy: "Fairway %", drive: "Distance (yds)", ballSpeed: "Ball speed (mph)", ud: "Up & down %", make: "Make %", goodLag: "Good lag %", threePutt: "3-putt" }[k] || defOf(k).label);
 
 /** the Shot Map. opts: { sides, popup (title, body, kick), kick, title } */
 /** (update 1276) the shot map's sums for other pages (Comparisons' Distance by distance) */
@@ -99,7 +100,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
   const draw = () => {
     if (!parts.some(([c]) => c === state.part)) state.part = parts.find(([c]) => c === "APP")?.[0] || parts[0][0];
     const part = state.part, stats = statsFor(sides, part);
-    if (!stats.includes(state.stat)) state.stat = stats[0]; /* (update 1268) strokes gained a shot first (Approach is the first part shown) */
+    if (!stats.includes(state.stat)) state.stat = stats.includes(SGR) ? SGR : stats[0]; /* (update 1335: SG/Round first) */ /* (update 1268) strokes gained a shot first (Approach is the first part shown) */
     const stat = state.stat, def = defOf(stat), { ds, ls, bs } = axes(sides, part, stat);
     // (update 1325) Putting, one break at a time (Player Stats): the Break buttons under the lie's
     const brkOn = flip && part === "PUTT" && bs.length > 0;

@@ -6116,3 +6116,9 @@ html[data-theme] .pm-sc-ax { font-size: 10.5px; fill: var(--pm-mute); font-varia
   .pm-pills.smx-ddrow { display: flex !important; flex-wrap: wrap; gap: 8px; margin: 12px 0 6px; }
   :is(.smx-chips, .smx-lies):has(~ .smx-ddrow) { display: none !important; }
 }
+/* (update 1335) phones: the four parts of the game fit across without scrolling */
+@media (max-width: 640px) {
+  html[data-theme] .smx .smx-seg { overflow-x: visible; padding: 3px; }
+  html[data-theme] .smx .smx-seg > .smx-sb { flex: 1 1 auto; min-width: 0; padding: 7px 4px; font-size: 11px; letter-spacing: 0; white-space: nowrap; margin: 0 1px; }
+}
+@media (max-width: 360px) { html[data-theme] .smx .smx-seg > .smx-sb { font-size: 10px; padding: 6px 3px; } }
