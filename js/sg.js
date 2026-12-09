@@ -468,7 +468,7 @@ export function statRounds(rounds, key) {
   const has = (rd) => (rd.has ? rd.has.has(key) : key === "sg" && rd.shots?.length > 0);
   const out = key === "sg" ? rounds.filter(has)
     : rounds.filter(has).map((rd) => ({ ...rd, shots: rd.obs.asStat?.(key) // (update 327: the field detail's columns: a light list, no object per entry)
-      || rd.obs.filter((o) => o.k === key).map((o) => ({ cat: o.cat, lie: o.lie, dist: o.dist, v: o.v, w: o.w, sg: 0, club: null, clubCat: null, gear: o.gear, ball: o.ball })) }));
+      || rd.obs.filter((o) => o.k === key).map((o) => ({ cat: o.cat, lie: o.lie, dist: o.dist, v: o.v, w: o.w, sg: 0, club: null, clubCat: null, gear: o.gear, ball: o.ball, ...(o.brk ? { brk: o.brk } : {}) })) }));
   m.set(key, out);
   return out;
 }

@@ -217,7 +217,23 @@ async function renderNew(main, flash, viewing = null) {
   const tourIn = el("input", { placeholder: "e.g. PGA, Korn Ferry, Club league", autocomplete: "off", maxLength: 60, enterkeyhint: "next" });
   const tourOther = el("label", { class: "rd-tour", hidden: true }, [el("span", { class: "rd-label" }, "Tour name"), tourIn]);
   const roundTour = () => (tourPick === "Other" ? tourIn.value.trim() : tourPick);
+  // (update 1326) Optimal Targets: on a practice round at a course with the tour's maps and Cal's targets, the hole picture
+  // shows Cal's targets (On) or just the hole (Off)
+  let targetsOn = true, targetsOk = false, targetsTok = 0;
+  const targetPills = el("div", { class: "seg", role: "radiogroup", "aria-label": "Show Optimal Targets" });
+  const targetsField = el("div", { class: "field rd-targets", hidden: true }, [el("span", { class: "rd-label" }, "Show Optimal Targets"), targetPills,
+    el("p", { class: "muted small" }, "Cal\u2019s targets on each hole\u2019s picture as you enter shots (practice rounds only).")]);
+  const drawTargets = () => {
+    targetsField.hidden = !(targetsOk && tourPick === "Practice");
+    mount(targetPills, [[true, "On"], [false, "Off"]].map(([v, l]) => { const b = el("button", { type: "button", role: "radio", class: `seg-btn${targetsOn === v ? " on" : ""}`, "aria-checked": String(targetsOn === v) }, l); b.addEventListener("click", () => { targetsOn = v; drawTargets(); }); return b; }));
+  };
+  const checkTargets = () => { const nm = course.value.trim(), tok = ++targetsTok;
+    if (!nm) { targetsOk = false; drawTargets(); return; }
+    import("../holeMini.js").then((m) => m.courseHasTargets(nm)).then((ok) => { if (tok === targetsTok) { targetsOk = !!ok; drawTargets(); } }).catch(() => {}); };
+  let targetsT = null; course.addEventListener("input", () => { clearTimeout(targetsT); targetsT = setTimeout(checkTargets, 400); });
+  course.addEventListener("change", checkTargets);
   const drawType = () => {
+    drawTargets();
     typePills.querySelectorAll(".seg-btn").forEach((b) => { const on = b.dataset.v === tourPick; b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
     tourOther.hidden = tourPick !== "Other";
     tournamentField.hidden = tourPick === "Practice";
@@ -425,6 +441,7 @@ async function renderNew(main, flash, viewing = null) {
   const seen = new Set(fromCards.map((c) => c.name.trim().toLowerCase()));
   const courseHist = [...fromCards, ...courseHistory(pastRounds).filter((c) => !seen.has(c.name.trim().toLowerCase()))];
   const pickCourse = (c) => {
+    setTimeout(checkTargets, 0); // (update 1326)
       if (c.location) locationIn.value = c.location;
       if (c.tees && !teesIn.value) teesIn.value = c.tees;
       if (c.holes?.length) {
@@ -701,7 +718,7 @@ async function renderNew(main, flash, viewing = null) {
       try {
         const id = await createRound({
           playerKey: player.key, playerLabel: player.label, ownerUid: state.user.uid, ownerName: state.profile?.name || state.user.email || "",
-          date: date.value, course: course.value.trim(), location: locationIn.value.trim(), tees: teesIn.value.trim(), type: tourPick === "Practice" ? "practice" : "tournament", tournament: tourPick === "Practice" ? "" : tournamentIn.value.trim(), tour: roundTour(),
+          date: date.value, course: course.value.trim(), location: locationIn.value.trim(), tees: teesIn.value.trim(), type: tourPick === "Practice" ? "practice" : "tournament", ...(tourPick === "Practice" && targetsOk ? { targets: targetsOn } : {}), tournament: tourPick === "Practice" ? "" : tournamentIn.value.trim(), tour: roundTour(),
           holes: holes.map((h) => ({ n: h.n, par: h.par, yards: h.yards ?? null, hcp: h.hcp ?? null })), mode: entryMode,
         });
         location.hash = `#/entry/${encodeURIComponent(player.key)}/${id}`;
@@ -723,6 +740,7 @@ async function renderNew(main, flash, viewing = null) {
         tourOther,
         /* (update 1219: no Quick / Full shots: always full shots) */
         tournamentField,
+        targetsField, // (update 1326)
       ]),
     ]),
     el("section", { class: "entry-section rd-card" }, [
@@ -948,10 +966,15 @@ function renderRound(main, params, flash, previewClient) {
   function drawMini() {
     const h = hole(); if (!h || !round?.course) return;
     const f = quickNow() ? 0 : strokes.findIndex((x) => x.open || !isComplete(x)), shot = quickNow() ? 1 : (f < 0 ? strokes.length : f + 1);
-    const k = `${round.course}|${h.n}|${h.par}`; // (update 1322: the same picture for every shot) if (k === miniKey) return; miniKey = k;
+    const tgt = round.type === "practice" && round.targets !== false; // (update 1326: Optimal Targets, practice rounds only)
+    const k = `${round.course}|${h.n}|${h.par}|${tgt}`; // (update 1322: the same picture for every shot) if (k === miniKey) return; miniKey = k;
     const tok = ++miniTok;
-    import("../holeMini.js").then((m) => m.holeMini({ course: round.course, n: h.n, par: h.par, shot, width: window.matchMedia("(max-width: 640px)").matches ? 220 : Math.max(120, Math.min(200, (miniBox.parentElement?.clientWidth || 600) * 0.32)) })) // (update 1322: under the shots on a phone)
-      .then((node) => { if (tok !== miniTok) return; miniBox.hidden = !node; miniBox.parentElement?.classList.toggle("has-mini", !!node); main.querySelector(".ra")?.classList.toggle("has-mini", !!node); mount(miniBox, node); })
+    import("../holeMini.js").then((m) => m.holeMini({ course: round.course, n: h.n, par: h.par, shot, targets: tgt, width: window.matchMedia("(max-width: 640px)").matches ? 220 : Math.max(120, Math.min(200, (miniBox.parentElement?.clientWidth || 600) * 0.32)) })) // (update 1322: under the shots on a phone)
+      .then((node) => { if (tok !== miniTok) return;
+        // (update 1326) a practice round: Optimal Targets on or off, here too
+        if (node && round.type === "practice" && canEdit()) { const sw = el("button", { type: "button", class: `hole-mini-tgt${tgt ? " on" : ""}`, "aria-pressed": String(tgt) }, [el("span", {}, "Optimal Targets"), el("b", {}, tgt ? "On" : "Off")]);
+          sw.addEventListener("click", () => { round.targets = !tgt; miniKey = null; drawMini(); updateRound(playerKey, roundId, { targets: round.targets }).catch((err) => console.warn("targets", err)); });
+          node.prepend(sw); } miniBox.hidden = !node; miniBox.parentElement?.classList.toggle("has-mini", !!node); main.querySelector(".ra")?.classList.toggle("has-mini", !!node); mount(miniBox, node); })
       .catch((err) => { console.warn("hole map", err); if (tok !== miniTok) return; miniKey = null; /* (tried again next time) */
         miniBox.hidden = false; miniBox.parentElement?.classList.add("has-mini"); mount(miniBox, el("p", { class: "hole-mini-why" }, `The hole picture couldn\u2019t load (${err?.code || err?.message || err || "no signal?"}).`)); });
   }

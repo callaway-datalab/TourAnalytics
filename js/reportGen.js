@@ -446,7 +446,15 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       const labels = [...new Set(statRounds(myAll, k).flatMap((rd) => rd.shots.filter((o) => o.cat === "PUTT" && o.dist).map((o) => String(o.dist))))]
         .sort((p, q) => (distOf(p)?.ftMid ?? 0) - (distOf(q)?.ftMid ?? 0)).slice(0, 8);
       const cells = labels.map((lab) => entryFor(k, (o) => o.cat === "PUTT" && String(o.dist) === lab, `Made Putt % \u00b7 ${lab}`));
-      if (cells.some(Boolean)) { puttGrid = { labels, cells }; continue; }
+      if (cells.some(Boolean)) {
+        /* (update 1326) a row for each putt break (from the puttBreak column), under All Breaks, when the data has breaks */
+        const bk = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const anyBrk = statRounds(myAll, k).some((rd) => rd.shots.some((o) => o.cat === "PUTT" && o.brk));
+        const rows = [{ name: "All Breaks", cells }];
+        if (anyBrk) for (const b of ["Uphill-L2R", "Uphill-R2L", "Downhill-L2R", "Downhill-R2L"])
+          rows.push({ name: b, cells: labels.map((lab) => entryFor(k, (o) => o.cat === "PUTT" && String(o.dist) === lab && bk(o.brk) === bk(b), `Made Putt % \u00b7 ${lab} \u00b7 ${b}`)) });
+        puttGrid = { labels, cells, rows: anyBrk ? rows : null }; continue;
+      }
     }
     if (gridKeys.has(k)) continue;
     if (k === "ud") {
@@ -1368,6 +1376,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     // a grid across the page: rows [{ name, sub, cells | note }], one heading per column
     // how a grid is laid out: no name column when its rows have no names (Scoring); as wide as its columns need,
     // up to the page (Off-the-Tee stays narrow); bigger numbers where the cells have room
+    let ROWPAD = 24; // (update 1326) the room under each row's value: less (and smaller text) when the page would run over
     let VS = null; // one text size for every grid on the page: Approach by distance's (set below)
     let WIDE = false; // (update 571) a short page (DP World Tour data): every grid the page's width, rows taller, a field bar under each value
     // (update 704) after each value, what it's from: successes / attempts for a percentage, else the attempts
@@ -1401,13 +1410,14 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       const fitsAt = (z) => { const k = (z - 9) / 5, ps = 5.6 + 1.6 * k;
         return rows.every((r) => (r.cells || []).every((b) => !b || 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + 8 + pillW(b, ps) + 8 <= cellW)); };
       let vs = VS ?? 14; while (vs > 8 && !fitsAt(vs)) vs -= 0.5; // (the page's size; smaller only if this grid can't fit it)
-      const rowH = Math.round(Math.max(9, vs) + 24), top = colHeads.every((h) => !h) ? 3 : 16; // (update 627: room for the field bar, every tour)
+      const rowH = Math.round(Math.max(9, vs) + ROWPAD), top = colHeads.every((h) => !h) ? 3 : 16; // (update 627: room for the field bar, every tour)
       return { nameW, pad, w, cellW, vs, rowH, top, gh: top + rows.length * rowH + 3 };
     };
-    const gridBox = (colHeads, rows) => {
+    const gridBox = (colHeads, rows, nameHead = null) => {
       const { nameW: NW, pad, w, cellW, vs, rowH: RH, top, gh } = layout(colHeads, rows), x = M;
       const NAME_W = NW + pad, ROW_H = RH, k = (vs - 9) / 5; // (k: 0 for the smallest cells, 1 for the roomiest)
       d.roundRect(x, y, w, gh, 8, { fill: P.mist });
+      if (nameHead && NW) cap(nameHead.toUpperCase(), x + 9, y + 11, P.soft, "left", 5.6); // (update 1326: the name column's heading)
       colHeads.forEach((lab, c) => {
         if (!lab) return;
         let t = lab.toUpperCase(), z = 5.6;
@@ -1427,7 +1437,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           /* (update 1186) the value and its rank together, centred in the cell; what it's from centred under them */
           const vt = fmtStat(b.def, b.value), ps0 = 5.6 + 1.6 * k, gw = textWidth(vt, vs, true) + (b.rank ? 8 + pillW(b, ps0) : 0), mid = cx + cellW / 2 - 3, gx = Math.max(cx + 2, mid - gw / 2);
           d.text(vt, gx, ry + 4 + vs * 0.85, { size: vs, bold: true, color: P.ink }); // (colour is for the ranks)
-          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + 5, { size: z, color: P.soft, align: "center" }); } }
+          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.min(5, ROWPAD - 12), { size: z, color: P.soft, align: "center" }); } }
           pillAt(b, gx + gw, ry + 4 + vs * 0.8, ps0);
           // (update 678: no "Avg" under the value: the player's own numbers only)
           // (update 571) where they sit in the field: worst on the left, best on the right; the tick is the field's average
@@ -1453,7 +1463,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     // (sections are gathered first, then spaced out to fill the page: a bigger gap when there's room)
     const queued = [];
     // (title null: a second grid of the section above, right under it)
-    const section = (title, colHeads, rows) => { if (rows.length && colHeads.length) queued.push([title, colHeads, rows]); };
+    const section = (title, colHeads, rows, nameHead = null) => { if (rows.length && colHeads.length) queued.push([title, colHeads, rows, nameHead]); };
     const pick = (keys) => keys.flatMap((k) => a.basics.filter((b) => b.key === k));
     const noteFor = (g) => (g.missing ? `No ${g.def.label} in this data file.` : g.overall ? `${fmtStat(g.def, g.overall.value)} overall (the data doesn't split this stat this way)` : "");
     // Scoring: one row, a column per stat
@@ -1482,7 +1492,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     // Short game: Up & Down by distance and lie
     if (a.udGrid) section(a.udGrid.title || "Short game \u00b7 Up & Down %", a.udGrid.lies, a.udGrid.bands.map((band, r) => ({ name: band, cells: a.udGrid.cells[r] })));
     // Putting: Made Putt % at each distance
-    if (a.puttGrid) section("Putting - Make %", a.puttGrid.labels, [{ name: "", cells: a.puttGrid.cells }]);
+    if (a.puttGrid) section("Putting - Make %", a.puttGrid.labels, a.puttGrid.rows || [{ name: "", cells: a.puttGrid.cells }], a.puttGrid.rows ? "Putt Break" : null);
     // anything else (Scrambling, Putts / Round …): one row, a column per stat
     const shown = new Set([...Object.keys(SHORT), "drive", "ballSpeed", "fwy", "gir", "hitGreen", "prox", "pinHigh", "onLine", "goodLag"]);
     const other = a.basics.filter((b) => !shown.has(b.key) && !(a.udGrid && b.key === "ud") && !(a.puttGrid && b.key === "make"));
@@ -1498,6 +1508,11 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     let teeCards = null;
     if (chartRoom) { const qi = queued.findIndex((q) => q[0] === "Off-the-Tee"); const tq = qi >= 0 ? queued[qi] : null;
       if (tq && tq[2].length === 1 && tq[2][0].cells.filter(Boolean).length >= 1) { teeCards = tq[2][0].cells.filter(Boolean); queued.splice(qi, 1); } }
+    /* (update 1326) everything on one page: tighter rows, then smaller numbers, until it fits */
+    { const fits = () => queued.reduce((t, q) => t + heightOf(q), 0) + chartRoom <= H - 60 - y;
+      while (!fits() && ROWPAD > 15) ROWPAD -= 1;
+      while (!fits() && (VS ?? 14) > 10) VS = (VS ?? 14) - 0.5;
+      while (!fits() && ROWPAD > 14) ROWPAD -= 1; }
     const total = queued.reduce((t, q) => t + heightOf(q), 0) + chartRoom, room = H - 60 - y - total;
     // (the first section sits close under the title: a fifth of the usual gap)
     const gaps = queued.filter((q) => q[0] !== null).length;
@@ -1506,7 +1521,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       need(heightOf(q));
       if (q[0] === null) y += 6; // (the section's second grid)
       else { y += i === 0 ? extra * 0.2 : extra; head(q[0]); }
-      gridBox(q[1], q[2]);
+      gridBox(q[1], q[2], q[3]);
     });
     if (chartRoom) drawBasicCharts(charts, Math.max(170, Math.min(440, H - 60 - y - 40) * 0.5), { tee: teeCards, pillAt }); // (update 573: half as tall as the room left)
   }

@@ -90,10 +90,10 @@ if (typeof window !== "undefined") {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && pendingCount()) flushPending(); });
 }
 
-export async function createRound({ playerKey, playerLabel, ownerUid, ownerName, date, course, location, tees, type, tournament, tour = "", holes, mode = "full" }) {
+export async function createRound({ playerKey, playerLabel, ownerUid, ownerName, date, course, location, tees, type, tournament, tour = "", holes, mode = "full", targets }) {
   const ref = doc(roundsOf(playerKey));
   const data = { ownerUid, ownerName: ownerName || "", playerKey, playerLabel, date, course, location: location || "", tees: tees || "", type: type || "", tournament: tournament || "", tour: tour || "",
-    holes, shots: {}, quick: {}, mode, status: "in-progress" };
+    holes, shots: {}, quick: {}, mode, status: "in-progress", ...(typeof targets === "boolean" ? { targets } : {}) }; // (update 1326: Optimal Targets)
   const v = localChange(playerKey, ref.id, (d) => Object.assign(d, data));
   const write = setDoc(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }).then(() => markSent(playerKey, ref.id, v));
   // online: wait for it (at most 4 s: a weak signal goes on with the copy on this phone); offline: it's queued

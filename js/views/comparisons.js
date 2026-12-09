@@ -94,7 +94,7 @@ export async function render(main) {
     view: "input", calText: "",
     /* (update 1248) what is compared (players, a player against themself, products), head to head or a battle royale of 3–8,
        products from every player or one player's own bag, and the battle royale's boxes after A and B */
-    mode: "self", fmt: "h2h", prodBy: "field", more: [], royPart: null, calBusy: "", calErr: "", calSaid: "", calNotes: [],
+    mode: "self", fmt: "royale", /* (update 1326) always the battle royale layout, starting with two boxes */ prodBy: "field", more: [], fineOpen: false, royPart: null, calBusy: "", calErr: "", calSaid: "", calNotes: [],
   };
   const rawBy = new Map(); // player key → their rounds (null while loading)
   const waiting = new Map();
@@ -181,7 +181,7 @@ export async function render(main) {
   };
   const busyOf = (s) => (s.who?.kind ? !FIELD && !fieldWhy : membersOf(s.who).some((m) => !rawBy.has(m.key)));
   const TAGS = "ABCDEFGH";
-  const slotsAll = () => (S.fmt === "royale" ? [S.A, S.B, ...S.more] : [S.A, S.B]);
+  const slotsAll = () => [S.A, S.B, ...S.more];
   const tagOf = (s) => TAGS[slotsAll().indexOf(s)] || "?";
   const slotCol = (s) => `var(--cx-c${Math.max(0, slotsAll().indexOf(s))})`;
   const oneWho = () => S.mode === "self" || (S.mode === "prod" && S.prodBy === "player"); /* one player for every box: the boxes differ by their filters */
@@ -375,7 +375,7 @@ export async function render(main) {
         /* the whole type, and (head to head) all the others of it not in the other box */
         rows.push(el("button", { type: "button", role: "checkbox", "aria-checked": String(allT), class: `cx-prw top${allT ? " on" : ""}`, onclick: () => toggle({ t: "type", type }) }, [box(allT), el("span", { class: "cx-prn" }, `All ${word()}`), el("span", { class: "cx-n" }, nTxt(T.n))]));
         const ow = o.who;
-        if (S.fmt !== "royale" && ow?.kind === "prod" && !ow.others && ow.specs.some((sp) => typeOf(sp) === type)) {
+        if (slotsAll().length === 2 && ow?.kind === "prod" && !ow.others && ow.specs.some((sp) => typeOf(sp) === type)) {
           const bases = [{ type, brand: null }, ...[...new Set(ow.specs.filter((sp) => typeOf(sp) === type && sp.t !== "type").map(brandOf))].map((br) => ({ type, brand: br }))];
           for (const x of bases) { const lab = `All other ${x.brand ? `${x.brand} ` : ""}${word()} (not in ${oTag})`;
             rows.push(el("button", { type: "button", class: "cx-prw top oth", onclick: () => setWho({ kind: "prod", others: x, specs: [], key: `oth:${x.type}|${x.brand || ""}`, label: lab }) }, [el("span", { class: "cx-cbx ar", "aria-hidden": "true" }, "→"), el("span", { class: "cx-prn" }, lab)])); }
@@ -477,7 +477,7 @@ export async function render(main) {
       } else if (kind === "rest") items = [opt(`Leave out every round that\u2019s in ${tag === "A" ? "B" : "A"}`, null, { t: "rest", v: 1, label: `Excluding ${tag === "A" ? "B" : "A"}` }), el("p", { class: "cx-muted" }, `For example: A is the last 5 events, B is 2026 excluding A, so B is the rest of 2026.`)];
       mount(body, [el("button", { type: "button", class: "cx-back", onclick: () => showKinds() }, "‹ All filters"), ...(extra || (items.length ? items : [el("p", { class: "cx-muted" }, "Nothing to pick with the other filters on.")]))]);
     };
-    const showKinds = () => mount(body, KINDS.filter(([k]) => (k !== "rest" || (S.fmt !== "royale" && overlap())) && kindOk(s.who, k)).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
+    const showKinds = () => mount(body, KINDS.filter(([k]) => (k !== "rest" || (slotsAll().length === 2 && overlap())) && kindOk(s.who, k)).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
     if (startKind) showKind(startKind); else showKinds();
     close = await pop(startKind === "gear" ? `Which product for ${tag}?` : `Add a filter to ${tag}`, body, whoName(s.who));
   }
@@ -494,7 +494,7 @@ export async function render(main) {
         : el("button", { type: "button", class: "cx-who", onclick: () => pickWho(s, tag) }, [s.who ? whoName(s.who) : S.mode === "prod" ? "Pick products" : "Pick a player", el("span", { class: "cx-caret" }, " ▾")]);
     const chips = s.chips.map((c) => el("span", { class: `cx-chip${c.cal ? " bycal" : ""}` }, [c.cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, chipText(c),
       el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${chipText(c)}`, onclick: () => { s.chips = s.chips.filter((x) => x !== c); draw(); } }, "×")]));
-    const extra = S.fmt === "royale" && S.more.includes(s);
+    const extra = S.more.includes(s);
     return el("section", { class: `cx-slot ${tag === "A" ? "a" : tag === "B" ? "b" : "n"}`, style: `--sc:${slotCol(s)}` }, [
       el("div", { class: "cx-slot-top" }, [el("span", { class: "cx-tag" }, tag), el("span", { class: "cx-cnt" }, busy ? "loading…" : s.who?.kind && fieldWhy ? "" : s.who ? `${s.who.kind === "top" ? `${topPick(s).list.length} players · ` : ""}${n0(rs.length)} rounds · ${n0(shotCount(rs))} shots` : ""),
         extra ? el("button", { type: "button", class: "cx-rm", "aria-label": `Take box ${tag} out`, onclick: () => { S.more = S.more.filter((x) => x !== s); draw(); } }, "×") : null]),
@@ -508,35 +508,39 @@ export async function render(main) {
     const b = (v, l) => el("button", { type: "button", class: `cx-seg-b${S.per === v ? " on" : ""}`, "aria-pressed": String(S.per === v), onclick: () => { S.per = v; ls.set("ta:cmp2:per", v); draw(); } }, l);
     return el("div", { class: "cx-seg", role: "group", "aria-label": "Strokes gained" }, [b("round", "SG per round"), b("shot", "SG per shot")]);
   }
+  /* (update 1326) the stats to compare: a pill for each part of the game (on / off), the strokes gained unit beside them,
+     and the distances and lies behind "Fine-tune" */
   function scopeBox() {
     const sets = slotsAll().map((s) => roundsOf(s));
     const vals = (cat, f) => { const m = new Map(); for (const rs of sets) for (const rd of rs) for (const x of rd.shots) if (x.cat === cat) { const v = f(x); if (v) m.set(v, (m.get(v) || 0) + (x.w || 0)); } return [...m].filter(([, w]) => w >= 1).map(([v]) => v); };
-    const rows = PARTS.map(([c, label]) => {
+    const chipRow = (list, set, allLabel) => el("div", { class: "cx-chips" }, [
+      el("button", { type: "button", class: `cx-pick${!set.size ? " on" : ""}`, onclick: () => { set.clear(); draw(); } }, allLabel),
+      ...list.map((v) => el("button", { type: "button", class: `cx-pick${set.has(v) ? " on" : ""}`, "aria-pressed": String(set.has(v)), onclick: () => { if (set.has(v)) set.delete(v); else set.add(v); draw(); } }, v)),
+    ]);
+    const pill = (on, label, fn) => el("button", { type: "button", class: `cx-tpill${on ? " on" : ""}`, "aria-pressed": String(on), onclick: fn }, [el("span", { class: "cx-tick", "aria-hidden": "true" }, on ? "\u2713" : "+"), label]);
+    const pills = el("div", { class: "cx-tpills" }, [
+      ...PARTS.map(([c, label]) => { const p = S.parts[c]; return pill(p.on, label, () => { p.on = !p.on; if (!onParts().length) p.on = true; draw(); }); }),
+      pill(S.stats, "Traditional stats", () => { S.stats = !S.stats; draw(); })]);
+    const fine = PARTS.filter(([c]) => S.parts[c].on).map(([c, label]) => {
       const p = S.parts[c];
-      const dists = vals(c, (x) => (distOk(x.dist) ? x.dist : null)).sort((a, b) => lead(a) - lead(b) || a.localeCompare(b));
+      const dists = vals(c, (x) => (distOk(x.dist) ? x.dist : null)).sort((a2, b2) => lead(a2) - lead(b2) || a2.localeCompare(b2));
       const lies = vals(c, (x) => (lieOk(x.lie) ? x.lie : null)).sort();
-      const chipRow = (list, set, allLabel) => el("div", { class: "cx-chips" }, [
-        el("button", { type: "button", class: `cx-pick${!set.size ? " on" : ""}`, onclick: () => { set.clear(); draw(); } }, allLabel),
-        ...list.map((v) => el("button", { type: "button", class: `cx-pick${set.has(v) ? " on" : ""}`, "aria-pressed": String(set.has(v)), onclick: () => { if (set.has(v)) set.delete(v); else set.add(v); draw(); } }, v)),
-      ]);
-      const sw = el("button", { type: "button", role: "switch", class: `cx-sw${p.on ? " on" : ""}`, "aria-checked": String(p.on), "aria-label": label, onclick: () => { p.on = !p.on; if (!onParts().length) p.on = true; draw(); } }, el("span", { class: "cx-knob" }));
-      return el("div", { class: `cx-part${p.on ? "" : " off"}` }, [
-        el("div", { class: "cx-part-h" }, [el("span", {}, label), sw]),
-        p.on && dists.length > 1 ? chipRow(dists, p.d, c === "OTT" ? "All drives" : "All distances") : null,
-        p.on && lies.length > 1 ? el("div", { class: "cx-sub" }, [el("span", { class: "cx-sublab" }, "Lie"), chipRow(lies, p.l, "Any lie")]) : null,
-      ]);
-    });
-    const stSw = el("button", { type: "button", role: "switch", class: `cx-sw${S.stats ? " on" : ""}`, "aria-checked": String(S.stats), "aria-label": "Traditional stats", onclick: () => { S.stats = !S.stats; draw(); } }, el("span", { class: "cx-knob" }));
-    return [
-      el("div", { class: "cx-h2" }, [el("span", {}, "What to compare"), el("span", { class: "cx-muted" }, scopeText())]),
-      el("div", { class: "cx-parts" }, [...rows, el("div", { class: "cx-part" }, [el("div", { class: "cx-part-h" }, [el("span", {}, "Traditional stats"), stSw]), el("p", { class: "cx-note" }, "Fairways, greens, proximity, scrambling, putts and scoring, where the data has them.")])]),
-      el("div", { class: "cx-h2" }, [el("span", {}, "Strokes gained")]),
-      perToggle(),
-      el("p", { class: "cx-note" }, S.per === "shot" ? "Per shot: strokes gained divided by the number of shots, so a side that hit more of those shots doesn’t look better for it." : "Per round: strokes gained divided by the number of rounds, so it shows how much each part is worth over a round."),
+      if (dists.length < 2 && lies.length < 2) return null;
+      return el("div", { class: "cx-part" }, [el("div", { class: "cx-part-h" }, [el("span", {}, label)]),
+        dists.length > 1 ? chipRow(dists, p.d, c === "OTT" ? "All drives" : "All distances") : null,
+        lies.length > 1 ? el("div", { class: "cx-sub" }, [el("span", { class: "cx-sublab" }, "Lie"), chipRow(lies, p.l, "Any lie")]) : null]);
+    }).filter(Boolean);
+    const nFine = PARTS.reduce((t, [c]) => t + (S.parts[c].on ? S.parts[c].d.size + S.parts[c].l.size : 0), 0);
+    const fineBtn = fine.length ? el("button", { type: "button", class: "cx-fine", "aria-expanded": String(!!S.fineOpen), onclick: () => { S.fineOpen = !S.fineOpen; draw(); } },
+      [S.fineOpen ? "Hide distances & lies" : "Fine-tune distances & lies", nFine ? el("span", { class: "cx-fine-n" }, String(nFine)) : null, el("span", { class: "cx-caret" }, S.fineOpen ? " \u25b4" : " \u25be")]) : null;
+    return [pills,
+      el("div", { class: "cx-scope-row" }, [perToggle(), fineBtn]),
+      S.fineOpen && fine.length ? el("div", { class: "cx-parts" }, fine) : null,
+      el("p", { class: "cx-note" }, [el("b", {}, narrowed() ? `Comparing ${scopeText()}. ` : "Comparing everything. "), S.per === "shot" ? "Per shot: so a side that hit more of those shots doesn\u2019t look better for it." : "Per round: how much each part is worth over a round.", S.stats ? " Traditional stats: fairways, greens, proximity, scrambling, putts and scoring, where the data has them." : ""]),
     ];
   }
   function calBox() {
-    const inp = el("textarea", { class: "cx-ask", rows: 2, placeholder: "Ask Cal: “Burns’ approach this year vs last”", "aria-label": "Ask Cal what to compare", value: S.calText });
+    const inp = el("textarea", { class: "cx-ask", rows: 2, placeholder: "e.g. “Burns’ approach this year vs last”", "aria-label": "Ask Cal what to compare", value: S.calText });
     inp.addEventListener("input", () => { S.calText = inp.value; });
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askCal(inp.value); } });
     const go = el("button", { type: "button", class: "cx-ask-go", "aria-label": "Ask Cal", disabled: !!S.calBusy, onclick: () => askCal(inp.value) }, "✦");
@@ -575,22 +579,17 @@ export async function render(main) {
   }
   function addBox() {
     if (slotsAll().length >= 8) return;
+    /* (update 1326) "Everyone else" and "excluding A" only make sense with two boxes */
+    if (slotsAll().length === 2) { for (const y of slotsAll()) y.chips = y.chips.filter((c) => c.t !== "rest"); for (const y of slotsAll()) if (y.who?.others) y.who = null; }
     const x = slot(oneWho() ? S.A.who : null);
     if (S.mode === "self") { const used = new Set(slotsAll().flatMap((y) => y.chips.filter((c) => c.t === "year").map((c) => c.v))); const y = (S.A.who ? seasons(S.A.who.key) : []).find((v) => !used.has(v)); x.chips = keepChips(S.A, ["tour"]).map((c) => ({ ...c })); if (y) addChip(x, { t: "year", v: y, label: y }); }
     else x.chips = keepChips(S.A, S.mode === "prod" && S.prodBy === "player" ? ["tour", "year"] : ["tour", "year"]).map((c) => ({ ...c }));
     S.more.push(x);
   }
-  function setFmt(f) {
-    if (f === S.fmt) return;
-    S.fmt = f; S.view = "input";
-    if (f === "royale") { for (const x of slotsAll()) x.chips = x.chips.filter((c) => c.t !== "rest"); for (const x of slotsAll()) if (x.who?.others) x.who = null; while (slotsAll().length < 3) addBox(); }
-    draw();
-  }
   function modeBar() {
     const seg = (list, cur, fn, lab) => el("div", { class: "cx-seg cx-mode", role: "group", "aria-label": lab }, list.map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${cur === v ? " on" : ""}`, "aria-pressed": String(cur === v), onclick: () => fn(v) }, l)));
     return el("div", { class: "cx-modes" }, [
       seg([["pvp", "Player vs player"], ["self", "Player vs self"], ["prod", "Product vs product"]], S.mode, setMode, "What to compare"),
-      seg([["h2h", "Head to head"], ["royale", "Battle royale"]], S.fmt, setFmt, "How many"),
     ]);
   }
   function oneBox() {
@@ -602,33 +601,29 @@ export async function render(main) {
     ]);
   }
   function inputView() {
-    const list = slotsAll(), royale = S.fmt === "royale";
+    const list = slotsAll(), royale = true; /* (update 1326: no head to head) */
     const ready = list.every((x) => x.who) && !loading();
     const ns = list.map((x) => roundsOf(x).length);
     const noProd = S.mode === "prod" && S.prodBy === "player" && list.some((x) => !x.chips.some((c) => c.t === "gear"));
     const empty = list.findIndex((x, i) => !ns[i]);
     const why = list.some((x) => !x.who) ? (S.mode === "prod" ? `Pick products for every box.` : oneWho() ? "Pick a player." : `Pick a player for every box.`)
       : loading() ? "Loading rounds…" : list.some((x) => x.who?.kind) && fieldWhy ? fieldWhy : noProd ? "Pick a product for every box." : empty >= 0 ? `${TAGS[empty]} has no rounds with those filters. Take a filter off.` : "";
-    const boxes = [];
-    list.forEach((x, i) => {
-      if (i === 1 && !royale) boxes.push(el("div", { class: "cx-vs" }, ["vs · ", el("button", { type: "button", class: "cx-swap", onclick: () => { [S.A, S.B] = [S.B, S.A]; draw(); } }, "⇅ swap")]));
-      boxes.push(slotBox(x, TAGS[i]));
-    });
-    /* (update 1276) on a computer: what to compare (and Ask Cal) on the left, A and B on the right, the stats below */
-    return el("div", { class: "cx-card cx-card2" }, [
-      el("p", { class: "cx-kick" }, "Compare"),
-      el("div", { class: "cx-inrow" }, [
-        el("div", { class: "cx-inl" }, [
-          modeBar(),
-          !royale ? calBox() : null,
-          !royale ? el("div", { class: "cx-or" }, el("span", {}, "or set it yourself")) : null,
-          oneBox()]),
-        el("div", { class: "cx-inr" }, [
-          el("div", { class: `cx-boxes${royale ? " roy" : ""}` }, boxes),
-          royale && list.length < 8 ? el("button", { type: "button", class: "cx-addbox", onclick: () => { addBox(); draw(); } }, `+ Add ${TAGS[list.length]}`) : null])]),
-      ...scopeBox(),
-      el("button", { type: "button", class: "cx-go", disabled: !ready || !!why, onclick: () => { S.view = "out"; draw(); scrollTo({ top: 0 }); } }, royale ? `Run the battle royale (${list.length})` : "Run the comparison"),
-      why ? el("p", { class: "cx-note" }, why) : el("p", { class: "cx-note" }, royale ? "Up to 8 boxes, ranked against each other. Tap × to take one out." : "Nothing runs until you tap the button. Filters marked ✦ were filled in by Cal; tap × to take any off."),
+    /* (update 1326) a cleaner page: three numbered steps, the line-up in a grid, and the run button in a bar that stays in view */
+    const step = (n, title, aside, kids) => el("section", { class: "cx-step" }, [
+      el("div", { class: "cx-step-h" }, [el("span", { class: "cx-step-n" }, String(n)), el("h3", { class: "cx-step-t" }, title), aside ? el("span", { class: "cx-step-a" }, aside) : null]),
+      el("div", { class: "cx-step-b" }, kids)]);
+    const boxes = list.map((x, i) => slotBox(x, TAGS[i]));
+    if (list.length < 8) boxes.push(el("button", { type: "button", class: "cx-addbox", onclick: () => { addBox(); draw(); } }, [el("span", { class: "cx-addbox-p" }, "+"), `Add ${TAGS[list.length]}`]));
+    return el("div", { class: "cx-card cx-card2 cx-v2" }, [
+      el("div", { class: "cx-intro" }, [el("p", { class: "cx-kick" }, "Compare"), el("h2", { class: "cx-intro-t" }, "Line them up, see who wins"),
+        el("p", { class: "cx-intro-s" }, "Players, seasons or products, ranked against each other on strokes gained.")]),
+      el("div", { class: "cx-calwrap" }, [el("span", { class: "cx-cal-l" }, [el("span", { class: "cx-star" }, "\u2726 "), "Ask Cal"]), calBox()]),
+      step(1, "What are you comparing?", null, [modeBar(), oneBox()]),
+      step(2, "The line-up", `${list.length} of 8`, [el("div", { class: "cx-boxes roy cx-grid" }, boxes)]),
+      step(3, "What to compare", null, scopeBox()),
+      el("div", { class: "cx-runbar" }, [
+        el("p", { class: `cx-run-why${why ? " warn" : ""}` }, why || `${list.length} ${S.mode === "prod" ? "boxes" : "boxes"} ready. Tap \u00d7 on a box to take it out.`),
+        el("button", { type: "button", class: "cx-go", disabled: !ready || !!why, onclick: () => { S.view = "out"; draw(); scrollTo({ top: 0 }); } }, `Compare ${list.length}`)]),
     ]);
   }
 
@@ -737,7 +732,7 @@ export async function render(main) {
       el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${label}`, onclick: () => { off(); draw(); } }, "×")]);
     return el("div", { class: `cx-cb ${col ? "a" : tag.toLowerCase()}`, style: col ? `--cx-a:${col}` : null }, [
       el("span", { class: "cx-tag" }, tag),
-      oneWho() && S.fmt === "royale" ? null : el("button", { type: "button", class: "cx-ow", "aria-label": `Change who ${tag} is`, onclick: () => pickWho(s, tag) }, [whoTxt, el("span", { class: "cx-caret" }, " ▾")]), /* (update 1248: one player for every box: said once, in the header) */
+      oneWho() ? null : el("button", { type: "button", class: "cx-ow", "aria-label": `Change who ${tag} is`, onclick: () => pickWho(s, tag) }, [whoTxt, el("span", { class: "cx-caret" }, " ▾")]), /* (update 1248: one player for every box: said once, in the header) */
       ...items.map((it) => chip(it.label, it.off)),
       ...s.chips.map((c) => chip(chipText(c), () => { s.chips = s.chips.filter((x) => x !== c); }, c.cal)),
       el("button", { type: "button", class: "cx-add", onclick: () => addFilter(s, tag) }, "+ Add"),
@@ -1416,7 +1411,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     const pa = found[0], pb = found[1] || found[0];
     S.calBusy = "Loading rounds…"; draw();
     await Promise.all([loadKey(pa.key), loadKey(pb.key)]);
-    S.A = slot({ key: pa.key, label: labelOf(pa.key) }); S.B = slot({ key: pb.key, label: labelOf(pb.key) }); S.fmt = "h2h"; S.mode = pa.key !== pb.key ? "pvp" : "self"; /* (update 1248) */
+    S.A = slot({ key: pa.key, label: labelOf(pa.key) }); S.B = slot({ key: pb.key, label: labelOf(pb.key) }); S.more = []; S.mode = pa.key !== pb.key ? "pvp" : "self"; /* (update 1248) */
     const g = plan.groups;
     const ga = g[0]?.chips || [], gb = g[1]?.chips || (found[1] ? ga : []);
     const cal = (c) => ({ ...c, cal: true });
@@ -1470,7 +1465,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     setTop(); requestAnimationFrame(setTop);
     const out = S.view === "out" && slotsAll().every((x) => x.who) && !loading();
     root.classList.toggle("wide", true); /* (update 1276) the input screen uses the width too: two columns */ /* (update 1242: the results use the width on a computer) */
-    mount(root, out ? (S.fmt === "royale" ? royaleView() : outputView()) : inputView());
+    mount(root, out ? royaleView() : inputView());
   }
 
   /* ---------------- starting points ---------------- */
@@ -1507,7 +1502,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     const want = pp.player && players.find(([k]) => k === pp.player);
     const who = want ? { key: want[0], label: want[1] } : start;
     if (!who) { draw(); return; }
-    S.A = slot(who); S.B = slot(who); S.mode = "prod"; S.prodBy = "player"; S.fmt = "h2h"; /* (update 1248) */
+    S.A = slot(who); S.B = slot(who); S.mode = "prod"; S.prodBy = "player"; S.more = []; /* (update 1248) */
     await loadKey(who.key);
     const when = pp.from || pp.to ? { t: "dates", v: { from: pp.from ? String(pp.from).slice(0, 10) : null, to: pp.to ? String(pp.to).slice(0, 10) : null }, label: `${pp.from ? String(pp.from).slice(0, 10) : "start"} to ${pp.to ? String(pp.to).slice(0, 10) : "now"}` } : null;
     (pp.items || []).slice(0, 2).forEach((x, i) => { const s = i ? S.B : S.A; addChip(s, { t: "gear", v: x.value, label: x.name || x.value }); if (when) addChip(s, when); });

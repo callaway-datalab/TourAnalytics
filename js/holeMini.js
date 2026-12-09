@@ -37,7 +37,14 @@ const loadImg = (src) => { if (!imgMemo.has(src)) { if (imgMemo.size > 4) imgMem
  * The hole's picture as an element (or null when the course has none): { course, n, par, shot } where shot is the stroke
  * you're on. Its pin can be changed with the menu under it (remembered for the visit).
  */
-export async function holeMini({ course, n, par, shot = 1, width = 160 }) {
+/** (update 1326) does a course have the tour's hole pictures and Cal's targets (the strategy maps' data)? */
+export async function courseHasTargets(course) {
+  if (!course) return false;
+  const list = await listHeatCourses().catch(() => []);
+  const k = courseKey(course), ok = (m) => m?.dataChunks && Object.values(m.holes || {}).some((h) => h?.chunks);
+  return list.some((m) => ok(m) && (courseKey(m.name) === k || sameCourse(m.name, course)));
+}
+export async function holeMini({ course, n, par, shot = 1, width = 160, targets = true }) { // (update 1326) targets: false: the picture alone
   const meta = await heatMetaFor(course, n);
   if (!meta) return null;
   // (update 1322) the picture first; the shots and Cal's targets only if they load (the picture shows either way)
@@ -61,7 +68,7 @@ export async function holeMini({ course, n, par, shot = 1, width = 160 }) {
     // (update 1322) Cal's targets for shots 1 and 2 together (a par 3: the approach; the lay-up spot on a par 5)
     const teeTip = (it) => it.k === "tee" || (it.k === "surprise" && /^Surprise: drives/.test(it.t));
     const keep = (it) => (parN <= 3 ? !teeTip(it) : it.k === "layup" ? parN >= 5 : true);
-    const read = P && !bare ? readFor(data.insights?.holes?.[n]?.strategy, P.merged || [pid]) : null;
+    const read = P && !bare && targets ? readFor(data.insights?.holes?.[n]?.strategy, P.merged || [pid]) : null;
     const items = (read?.r?.items || []).filter(keep).filter((it) => it.at?.length);
     // turned so the tee is at the bottom and the pin at the top
     const T = bare ? null : holeTees(data, n)[0];

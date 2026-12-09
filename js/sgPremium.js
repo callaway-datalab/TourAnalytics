@@ -334,19 +334,21 @@ export function dropBlock(S, f, mode = "stats") {
   if (!S.me || !S.showRanks) return null;
   const D = dropPick(S, f); if (!D) return null;
   const { mine, tr, byV, tots, n, targets, rows, sel } = D, st = S.st;
+  /* (update 1326) the DP World Tour counts events, not rounds */
+  const ev = !!S.eventMode, one = ev ? "event" : "round", many = ev ? "events" : "rounds", MANY = many.toUpperCase(), Many = ev ? "Events" : "Rounds";
   const sgN = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}`;
-  if (!targets.length) return el("section", { class: "pm-block pm-drop" }, [head("DROP THE WORST ROUNDS", null), el("p", { class: "pm-line" }, `Already #1 of ${tr.of} with every round counted.`)]);
+  if (!targets.length) return el("section", { class: "pm-block pm-drop" }, [head(`DROP THE WORST ${MANY}`, null), el("p", { class: "pm-line" }, `Already #1 of ${tr.of} with every ${one} counted.`)]);
   // the chart: every round, worst to best; the rounds to drop for the target picked in orange; a line where each target cuts
-  const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, "Tap a bar to see the round.");
+  const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, `Tap a bar to see the ${one}.`);
   /* (update 1192) drawn at the width it's given (the whole card on a computer), so the bars and labels stay the same size */
   const drawChart = (W) => {
   const H = 150, P = 4, lo = Math.min(0, tots[0]), hi = Math.max(0, tots[n - 1]), y = (v) => P + (1 - (v - lo) / (hi - lo || 1)) * (H - 2 * P), bw = (W - 2 * P) / n;
   const NS = "http://www.w3.org/2000/svg", mk = (tag, at, kids = []) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); kids.forEach((c) => e.append(c)); return e; };
-  const svg = mk("svg", { viewBox: `0 0 ${W} ${H + 16}`, class: "pm-drop-svg", role: "img", "aria-label": `Every round's strokes gained, worst to best${sel ? `; the worst ${sel.k} in orange` : ""}` });
+  const svg = mk("svg", { viewBox: `0 0 ${W} ${H + 16}`, class: "pm-drop-svg", role: "img", "aria-label": `Every ${one}'s strokes gained, worst to best${sel ? `; the worst ${sel.k} in orange` : ""}` });
   /* (update 1165) tap a bar: that round's tournament, round, date and strokes gained, under the chart */
   const hits = [];
   const pick = (i) => { const { rd, v } = byV[i]; hits.forEach((h, j) => h.classList.toggle("on", j === i));
-    mount(info, [el("b", {}, rd.event || "Round"), `${rd.roundNo ? ` \u00b7 Round ${rd.roundNo}` : ""} \u00b7 ${shortD(rd.date)}, ${String(rd.date || "").slice(0, 4)}: `, el("b", { class: v >= 0 ? "gain" : "loss" }, `${sgN(v)} strokes gained`), sel && i < sel.k ? ` \u00b7 one of the ${sel.k} dropped for #${sel.t}` : ""]); };
+    mount(info, [el("b", {}, rd.event || (ev ? "Event" : "Round")), `${rd.roundNo ? ` \u00b7 Round ${rd.roundNo}` : ""} \u00b7 ${shortD(rd.date)}, ${String(rd.date || "").slice(0, 4)}: `, el("b", { class: v >= 0 ? "gain" : "loss" }, `${sgN(v)} strokes gained`), sel && i < sel.k ? ` \u00b7 one of the ${sel.k} dropped for #${sel.t}` : ""]); };
   tots.forEach((v, i) => { const r = mk("path", { d: zbarD((P + i * bw + Math.min(1, bw * 0.15)).toFixed(1), Math.min(y(v), y(0)).toFixed(1), Math.max(1, bw - Math.min(2, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(v) - y(0))).toFixed(1), 1, v >= 0), class: sel && i < sel.k ? "pm-r drop" : "pm-r" });
     r.append(mk("title", {}, [document.createTextNode(`${sgN(v)} strokes gained`)])); svg.append(r);
     hits.push(r); });
@@ -354,7 +356,7 @@ export function dropBlock(S, f, mode = "stats") {
   { let cur = -1, down = false, lastT = 0, lastI = -9; const at = (e) => { const b = svg.getBoundingClientRect(); if (!b.width) return -1; const px = ((e.clientX - b.left) / b.width) * W; return Math.max(0, Math.min(n - 1, Math.floor((px - P) / bw))); };
     const go = (e) => { const i = at(e); if (i >= 0 && i !== cur) { cur = i; pick(i); } };
     /* (update 1179) a double tap (or double click) anywhere on the chart: nothing picked */
-    const clear = () => { cur = -1; down = false; hits.forEach((h) => h.classList.remove("on")); mount(info, "Tap a bar to see the round."); };
+    const clear = () => { cur = -1; down = false; hits.forEach((h) => h.classList.remove("on")); mount(info, `Tap a bar to see the ${one}.`); };
     svg.addEventListener("pointerdown", (e) => { const now = e.timeStamp || Date.now(), i0 = at(e);
       if (now - lastT < 350 && Math.abs(i0 - lastI) <= Math.max(2, Math.round(n / 25))) { lastT = 0; clear(); return; } lastT = now; lastI = i0;
       down = true; cur = -1; try { svg.setPointerCapture(e.pointerId); } catch { /* */ } go(e); });
@@ -370,20 +372,20 @@ export function dropBlock(S, f, mode = "stats") {
   for (const c of cuts) { const on = sel && c.x.t === sel.t; svg.append(mk("line", { x1: c.xx, x2: c.xx, y1: 0, y2: H, class: `pm-cut${on ? " on" : ""}` }), mk("text", { x: c.cx.toFixed(1), y: (H + 3 + fs + c.row * (fs + 2)).toFixed(1), class: `pm-cut-t${on ? " on" : ""}`, "text-anchor": "middle", style: `font-size:${fs.toFixed(1)}px` }, [document.createTextNode(c.s)])); }
   return svg; };
   const chart = sized("pm-drop-c", (w) => drawChart(Math.max(300, w)));
-  const table = el("div", { class: "pm-dt" }, [el("div", { class: "pm-dt-r hd" }, [el("span", {}, "RANK"), el("span", {}, "THEIR AVERAGE"), el("span", {}, "ROUNDS TO DROP"), el("span", {}, "NEW AVERAGE")]),
+  const table = el("div", { class: "pm-dt" }, [el("div", { class: "pm-dt-r hd" }, [el("span", {}, "RANK"), el("span", {}, "THEIR AVERAGE"), el("span", {}, `${MANY} TO DROP`), el("span", {}, "NEW AVERAGE")]),
     ...[...rows].reverse().map((x) => { /* (update 1177: the highest rank number first) */ const on = sel && x.t === sel.t, r = el("button", { type: "button", class: `pm-dt-r${on ? " on" : ""}`, "aria-pressed": String(!!on), disabled: x.k == null }, [el("span", { class: "num" }, `#${x.t}`), el("span", { class: "num" }, sgN(x.T)), el("span", { class: "num" }, x.k == null ? "Not possible" : x.k === 0 ? "None" : `${x.k} (${Math.round((x.k / n) * 100)}%)`), el("span", { class: "num" }, x.avg == null ? "—" : sgN(x.avg))]);
       r.addEventListener("click", () => { st.dropT = x.t; S.draw(); }); return r; })]);
-  const take = sel ? (sel.k === 0 ? `Already averaging what #${sel.t} does.` : `Drop the worst ${sel.k} of ${n} rounds (${Math.round((sel.k / n) * 100)}%) and they’d average ${sgN(sel.avg)}, enough for about #${sel.t}.`) : `Even keeping only the best round wouldn’t reach #${targets.at(-1)}.`;
+  const take = sel ? (sel.k === 0 ? `Already averaging what #${sel.t} does.` : `Drop the worst ${sel.k} of ${n} ${many} (${Math.round((sel.k / n) * 100)}%) and they’d average ${sgN(sel.avg)}, enough for about #${sel.t}.`) : `Even keeping only the best ${one} wouldn’t reach #${targets.at(-1)}.`;
   if (mode === "practice") { const opts = rows.filter((x) => x.k != null && x.k > 0);
-    if (!sel || !sel.k) return el("section", { class: "pm-block pm-drop" }, [head("WORST ROUNDS", "Practice from the rounds that cost them"), el("p", { class: "pm-line" }, `No rounds to drop: ${S.me.label || "they"} already average${sel ? ` what #${sel.t} does` : " enough"}.`)]);
-    return el("section", { class: "pm-block pm-drop" }, [head("WORST ROUNDS", "Practice from the rounds that cost them"),
+    if (!sel || !sel.k) return el("section", { class: "pm-block pm-drop" }, [head(`WORST ${MANY}`, `Practice from the ${many} that cost them`), el("p", { class: "pm-line" }, `No ${many} to drop: ${S.me.label || "they"} already average${sel ? ` what #${sel.t} does` : " enough"}.`)]);
+    return el("section", { class: "pm-block pm-drop" }, [head(`WORST ${MANY}`, `Practice from the ${many} that cost them`),
       el("p", { class: "pm-line" }, [el("b", {}, take), ` Now #${tr.rank} of ${tr.of}.`]),
       opts.length > 1 ? el("div", {}, [el("p", { class: "pm-stp-l" }, "Rank to reach"), chips("Rank to reach", opts.map((x) => [x.t, `#${x.t} · drop ${x.k}`]), sel.t, (v) => { st.dropT = v; S.draw(); })]) : null,
       ...dropPractice(S, byV.slice(0, sel.k).map((x) => x.rd), byV.slice(sel.k).map((x) => x.rd), sel)]); }
-  return el("section", { class: "pm-block pm-drop" }, [head("DROP THE WORST ROUNDS", "How many bad rounds cost them", null),
+  return el("section", { class: "pm-block pm-drop" }, [head(`DROP THE WORST ${MANY}`, `How many bad ${many} cost them`, null),
     el("p", { class: "pm-line" }, [el("b", {}, take), ` Now #${tr.rank} of ${tr.of} (${sgN(S.perRoundOf(mine))} per round).`]),
-    el("div", { class: "pm-key" }, [el("span", { class: "pm-sw loss" }), "Rounds to drop", el("span", { class: "pm-sw mid" }), "Rounds kept", el("span", { class: "muted" }, "worst → best")]),
-    el("div", { class: "pm-drop-body" }, [el("div", {}, [chart, info]), table]), el("p", { class: "pm-foot" }, `${narrowCats(S) ? `${totName(S)}, s` : "S"}trokes gained per round. Tap a rank to show its cut and set the level in Elite rounds. Other players\u2019 averages stay as they are.`)]);
+    el("div", { class: "pm-key" }, [el("span", { class: "pm-sw loss" }), `${Many} to drop`, el("span", { class: "pm-sw mid" }), `${Many} kept`, el("span", { class: "muted" }, "worst → best")]),
+    el("div", { class: "pm-drop-body" }, [el("div", {}, [chart, info]), table]), el("p", { class: "pm-foot" }, `${narrowCats(S) ? `${totName(S)}, s` : "S"}trokes gained per round. Tap a rank to show its cut and set the level in Elite ${many}. Other players\u2019 averages stay as they are.`)]);
 }
 
 // (update 1165) Drop the worst rounds: what goes wrong in the rounds that would be dropped, against the rounds kept,
@@ -431,8 +433,8 @@ function dropPracticePop(S, worst, kept, sel) {
   label();
   const x0 = el("button", { type: "button", class: "pm-pp-x", "aria-label": "Close" }, "\u00d7"); x0.addEventListener("click", close);
   mount(dlg, [el("div", { class: "pm-pp-h" }, [el("h3", { tabindex: "-1", autofocus: "" }, "Practice"), x0]), /* (update 1194: the heading takes the focus on open, not the ×) */
-    el("p", { class: "muted small" }, `Where the worst ${worst.length} rounds lose the most against the other ${kept.length}, strokes gained per round. Targets are ${whose === "your" ? "your" : "their"} level in the other rounds.`),
-    items.length ? el("div", { class: "pm-pp-list" }, rows) : el("p", {}, "No drills to suggest from these rounds."),
+    el("p", { class: "muted small" }, `Where the worst ${worst.length} ${S.eventMode ? "events" : "rounds"} lose the most against the other ${kept.length}, strokes gained per round. Targets are ${whose === "your" ? "your" : "their"} level in the other ${S.eventMode ? "events" : "rounds"}.`),
+    items.length ? el("div", { class: "pm-pp-list" }, rows) : el("p", {}, S.eventMode ? "No drills to suggest from these events." : "No drills to suggest from these rounds."),
     items.length ? go : null, status]);
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
@@ -467,9 +469,9 @@ function dropDetailPop(S, x, name, worst, kept, o = {}) {
   const x0 = el("button", { type: "button", class: "pm-pp-x", "aria-label": "Close" }, "\u00d7"); x0.addEventListener("click", close);
   const back = el("button", { type: "button", class: "pm-link pm-small" }, o.back || "\u2039 Back to Practice"); back.addEventListener("click", close);
   mount(dlg, [el("div", { class: "pm-pp-h" }, [el("h3", { tabindex: "-1", autofocus: "" }, name), x0]),
-    el("p", { class: "pm-line" }, [`${sgTxt(x.r)} strokes per round in the ${o.wl || `worst ${wN}`} rounds against ${sgTxt(x.b)} in the ${o.kl || `other ${kN}`}: `, el("b", {}, `${x.g.toFixed(2)} strokes a round`), " apart."]),
+    el("p", { class: "pm-line" }, [`${sgTxt(x.r)} strokes per round in the ${o.wl || `worst ${wN}`} ${S.eventMode ? "events" : "rounds"} against ${sgTxt(x.b)} in the ${o.kl || `other ${kN}`}: `, el("b", {}, `${x.g.toFixed(2)} strokes a round`), " apart."]),
     tbl, ...hurtList,
-    el("p", { class: "pm-foot" }, o.foot || `Worst ${wN}: the rounds dropped in Drop the worst rounds. Other ${kN}: every other round in this selection. Stats are averaged over attempts.`), back]);
+    el("p", { class: "pm-foot" }, o.foot || `Worst ${wN}: the ${S.eventMode ? "events" : "rounds"} dropped in Drop the worst ${S.eventMode ? "events" : "rounds"}. Other ${kN}: every other ${S.eventMode ? "event" : "round"} in this selection. Stats are averaged over attempts.`), back]);
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 function dropPractice(S, worst, kept, sel) {
@@ -489,12 +491,12 @@ function dropPractice(S, worst, kept, sel) {
       label(); }); });
   label();
   const where = (x) => `${NAME[x.c]}${x.d ? `, ${x.d}` : ""}`, wN = worst.length, kN = kept.length;
-  return [el("p", { class: "pm-kick pm-mt" }, `WHERE THE ${wN} WORST ROUNDS LOSE THE MOST`),
+  return [el("p", { class: "pm-kick pm-mt" }, `WHERE THE ${wN} WORST ${S.eventMode ? "EVENTS" : "ROUNDS"} LOSE THE MOST`),
     ...items.map((x) => { const cb = el("input", { type: "checkbox", checked: !!x.drill && !st.dpOff[sig(x)], disabled: !x.drill || !canAdd, "aria-label": `Include a drill for ${where(x)}` });
       cb.addEventListener("change", () => { if (cb.checked) delete st.dpOff[sig(x)]; else st.dpOff[sig(x)] = 1; label(); });
       return el("label", { class: "pm-gaprow" }, [canAdd ? cb : null, el("div", {}, [
         el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, where(x)), el("span", { class: "num pm-cat-v loss" }, `\u2212${x.g.toFixed(2)}`)]),
-        el("div", { class: "pm-cat-sub num" }, `${sgTxt(x.r)} in the worst ${wN} vs ${sgTxt(x.b)} in the other ${kN} rounds, per round`),
+        el("div", { class: "pm-cat-sub num" }, `${sgTxt(x.r)} in the worst ${wN} vs ${sgTxt(x.b)} in the other ${kN} ${S.eventMode ? "events" : "rounds"}, per round`),
         x.drill ? el("div", { class: "pm-rec-d" }, [el("span", {}, [el("b", {}, x.drill.title), el("span", { class: "muted" }, ` \u00b7 ${x.drill.reps} ${x.c === "PUTT" ? "putts" : "balls"} a set`)]), el("span", { class: "pm-tag" }, goalText(x.drill))]) : null,
         howBox([`Which rounds: the worst ${wN} are the rounds dropped above (without them they'd average what #${sel.t} does). The other ${kN} are all the rest of their rounds, good and ordinary, not only elite ones.`,
           `The gap: ${where(x)} gained ${sgTxt(x.r)} strokes per round in the worst ${wN} and ${sgTxt(x.b)} in the other ${kN}. That ${x.g.toFixed(2)} difference is the ${x.order === 1 ? "" : `${S.ordinal(x.order)} `}biggest of any part of the game and distance.`,
@@ -817,8 +819,10 @@ export function eliteBlock(S, mine, slicedField, f) {
     elite = sorted.slice(0, k).map((x) => x.rd); rest = sorted.slice(k).map((x) => x.rd); total = per.length;
   }
   const pct = Math.round((elite.length / total) * 100);
+  /* (update 1326) the DP World Tour counts events, not rounds */
+  const ev = !!S.eventMode, one = ev ? "event" : "round", many = ev ? "events" : "rounds";
   const rows = pickedCats(S).map((k) => ({ k, a: elite.length ? S.perRoundOf(elite, k) : null, b: rest.length ? S.perRoundOf(rest, k) : null })).filter((x) => x.a != null || x.b != null);
-  const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, elite.length ? `${elite.length} of ${total} rounds: their best ${elite.length} average a #${lvl} level` : `Not even their best round reaches a #${lvl} level`)]);
+  const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, elite.length ? `${elite.length} of ${total} ${many}: their best ${elite.length} average a #${lvl} level` : `Not even their best ${one} reaches a #${lvl} level`)]);
   const addP = sel && sel.k > 0 && practiceOpen(S.me.key) ? (() => { const pb = el("button", { type: "button", class: "pm-addp" }, "+ Practice"); /* (update 1275) moved here from Drop the worst rounds */
     pb.addEventListener("click", () => dropPracticePop(S, rest, [...elite].reverse(), sel)); return pb; })() : null;
   /* (update 1273) each part of the game opens to its distances: strokes gained a round from each, in the elite rounds and the rest */
@@ -836,13 +840,13 @@ export function eliteBlock(S, mine, slicedField, f) {
         const gA = grad(V.map((v) => v.a)), gB = grad(V.map((v) => v.b)), gD = grad(V.map((v) => v.df));
         return V.flatMap(({ d, a, b }) => { /* (update 1276) a distance opens the same Details pop-up as + Practice */
           const lb = el("button", { type: "button", class: "pm-el-d pm-el-dl" }, String(d).replace("-", "–"));
-          lb.addEventListener("click", () => dropDetailPop(S, { c: x.k, d, r: b ?? 0, b: a ?? 0, g: (a ?? 0) - (b ?? 0) }, whereOf({ c: x.k, d }), rest, elite, { back: "Close", wl: `rest ${rest.length}`, kl: `elite ${elite.length}`, foot: `Elite ${elite.length}: the rounds in Elite rounds. Rest ${rest.length}: the others. Stats are averaged over attempts.` }));
+          lb.addEventListener("click", () => dropDetailPop(S, { c: x.k, d, r: b ?? 0, b: a ?? 0, g: (a ?? 0) - (b ?? 0) }, whereOf({ c: x.k, d }), rest, elite, { back: "Close", wl: `rest ${rest.length}`, kl: `elite ${elite.length}`, foot: `Elite ${elite.length}: the ${many} in Elite ${many}. Rest ${rest.length}: the others. Stats are averaged over attempts.` }));
           return [lb, el("span", { class: "num pm-el-g", style: gA(a) }, sgTxt(a)), el("span", { class: "num pm-el-g", style: gB(b) }, sgTxt(b)), diffEl(a, b, false, gD)]; }); })()) : null;
       const name = ds.length ? el("button", { type: "button", class: "pm-el-tog", "aria-expanded": String(!!st.elOpen[x.k]) }, [el("span", { class: "pm-el-car", "aria-hidden": "true" }, "▸"), catLabel(S, x.k)]) : catLabel(S, x.k);
       if (sub) name.addEventListener("click", () => { st.elOpen[x.k] = !st.elOpen[x.k]; sub.classList.toggle("open", !!st.elOpen[x.k]); name.setAttribute("aria-expanded", String(!!st.elOpen[x.k])); });
       return [el("span", {}, name), el("span", { class: "num b pm-el-g", style: cA(x.a) }, sgTxt(x.a)), el("span", { class: "num pm-el-g", style: cB(x.b) }, sgTxt(x.b)), diffEl(x.a, x.b, true, cD), sub]; })]) : null;
-  return el("section", { class: "pm-block pm-elite" }, [head("ELITE ROUNDS", null), big, addP, tbl,
-    howBox([`A #${lvl} level: ${sgTxt(best)} strokes per round or better, the season average of the #${lvl} player in this selection${sel ? " (the rank picked in Drop the worst rounds)" : ""}.`, `Elite: their best ${elite.length} rounds by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the rounds Drop the worst rounds keeps. Rest: the other ${rest.length}. Each row is their average in each part of the game across those rounds; Diff is Elite minus Rest. Each column is shaded from its lowest (red) to its highest (green). Tap a distance for its details.`])]);
+  return el("section", { class: "pm-block pm-elite" }, [head(`ELITE ${many.toUpperCase()}`, null), big, addP, tbl,
+    howBox([`A #${lvl} level: ${sgTxt(best)} strokes per round or better, the season average of the #${lvl} player in this selection${sel ? ` (the rank picked in Drop the worst ${many})` : ""}.`, `Elite: their best ${elite.length} ${many} by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the ${many} Drop the worst ${many} keeps. Rest: the other ${rest.length}. Each row is their average in each part of the game across those ${many}; Diff is Elite minus Rest. Each column is shaded from its lowest (red) to its highest (green). Tap a distance for its details.`])]);
 }
 
 // ---- (update 1255) Shot map: distance against lie, one stat at a time; a cell opens every stat from there ----
@@ -983,7 +987,7 @@ export function steadyBlock(S, slicedField) {
     mh.addEventListener("click", () => { pick = me; mount(info, [el("b", {}, me.p.label || ""), `: ${sgTxt(me.x)} per round, swing \u00b1${me.y.toFixed(2)} (the top 100's typical \u00b1${my.toFixed(2)})`]); chart.redraw(); });
     s.append(sv("circle", { cx, cy, r: 6.5, class: `pm-sc-me${pick === me ? " on" : ""}` }), sv("text", { x: right ? cx - 10 : cx + 10, y: cy + 4, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, nm(me)), ...hits, mh);
     return s; });
-  return el("section", { class: "pm-block pm-steady" }, [head("ABILITY vs CONSISTENCY", null), el("p", { class: "pm-sc-line" }, ["vs Top 100", el("br"), `(avg ability: ${sgTxt(avg(top.map((o) => o.x)))} SG/Rnd & avg consistency: \u00b1${avg(top.map((o) => o.y)).toFixed(2)} SG/Rnd)`]), /* (update 1198: the averages on a line of their own) */ /* (update 1194: the axes\u2019 averages) */ chart, info,
+  return el("section", { class: "pm-block pm-steady" }, [head(`ABILITY vs CONSISTENCY (SG: ${cat ? NAME[cat] || cat : "Total"})`, null) /* (update 1326: which strokes gained) */, el("p", { class: "pm-sc-line" }, ["vs Top 100", el("br"), `(avg ability: ${sgTxt(avg(top.map((o) => o.x)))} SG/Rnd & avg consistency: \u00b1${avg(top.map((o) => o.y)).toFixed(2)} SG/Rnd)`]), /* (update 1198: the averages on a line of their own) */ /* (update 1194: the axes\u2019 averages) */ chart, info,
     howBox([`Each dot is one of the 100 best players by average in this selection${inTop ? "" : `, plus ${S.me.label || "this player"}`}, with 8 or more rounds.`, "Across: strokes gained per round. Up: steadier (a smaller round-to-round swing, the standard deviation of their rounds). The lines are the top 100's middle values."])]);
 }
 
