@@ -722,8 +722,10 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
   const pick3 = (list) => { const out = []; for (const x of list) { if (out.length >= 3) break; if (out.filter((o) => o.g.cat === x.g.cat).length >= 2) continue; out.push(x); } for (const x of list) { if (out.length >= 3) break; if (!out.includes(x)) out.push(x); } return out; };
   const cardOf = (x, up) => ({ cat: x.g.cat, title: shortT(x.g), tag: up ? (topR(x.g) ? "Elite" : x.gap >= 0.05 ? "Strong" : "Solid") : (x.gap <= -0.05 ? "Costing strokes" : "Room to grow"), /* (update 678: no "avg") */
     text: `${x.g.perRound >= 0 ? `Gains ${x.g.perRound.toFixed(2)}` : `Loses ${Math.abs(x.g.perRound).toFixed(2)}`} strokes per round${x.g.rank ? ` · Ranked ${x.g.rank} of ${x.g.of}` : ""} · ${Math.round(x.g.shots)} shots.` });
-  let strengths = pick3(pool.filter((x) => x.gap > 0).sort((p, q) => q.gap - p.gap)).map((x) => cardOf(x, true));
-  let watch = pick3(pool.filter((x) => x.gap < 0).sort((p, q) => p.gap - q.gap)).map((x) => cardOf(x, false));
+  // (update 1324) picked by how far from the Tour Avg, then shown in order of strokes gained per round (most gained first; the
+  // most lost first under Watch)
+  let strengths = pick3(pool.filter((x) => x.gap > 0).sort((p, q) => q.gap - p.gap)).sort((p, q) => q.g.perRound - p.g.perRound).map((x) => cardOf(x, true));
+  let watch = pick3(pool.filter((x) => x.gap < 0).sort((p, q) => p.gap - q.gap)).sort((p, q) => p.g.perRound - q.g.perRound).map((x) => cardOf(x, false));
   let hlHeads = ["Strengths", "Watch"], hlEmpty = ["No clear standouts in this period.", "Nothing is costing strokes in this period."];
   if (CMP) {
     // (update 694) Compare: the distances that changed the most from the first season to the last (in both, with enough shots)
@@ -856,7 +858,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
   if (fs.length >= 2) {
     section("SG Form", U === "event" ? "Event by event" : "Round by round", 150);
     // (update 577) wrapped to the page's width (it ran off the right edge)
-    for (const l of wrap(`Each bar is one ${U}${U === "event" ? " (strokes gained per round there)" : ""} (green = gained strokes, red = lost). The gold line is the rolling average of the last ${isDP ? 5 : 20} ${U}s: when it rises, the player is playing better.${CMP ? ` The vertical dashed line separates the ${FR}s.` : ""}`, W, 8)) { d.text(l, M, y + 6, { size: 8, color: P.grey }); y += 10; }
+    for (const l of wrap(`Each bar is one ${U}${U === "event" ? " (strokes gained per round there)" : ""} (green = gained strokes, red = lost). The gold line is the rolling average of the last ${formN(isDP)} ${U}s: when it rises, the player is playing better.${CMP ? ` The vertical dashed line separates the ${FR}s.` : ""}`, W, 8)) { d.text(l, M, y + 6, { size: 8, color: P.grey }); y += 10; }
     y -= 10;
     y += 14;
     formChart(a.cats.length === CATEGORIES.length ? "SG: Total" : `SG: Total \u00b7 ${a.cats.map((k) => CAT_NAME[k]).join(", ")}`, fs.map((q) => q.value), fs); // (no best / worst dots)
@@ -1020,9 +1022,9 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
         // the big number, as large as fits
         let size = sq ? 16 : 24; while (size > 12 && textWidth(t.big, size, true) > tw * 0.5) size -= 1;
         d.text(t.big, x + 16, ty + (sq ? 31 : 50), { size, bold: true, color: "#ffffff" });
-        String(sq && t.textShort ? t.textShort : t.text).split("\n").flatMap((p0) => wrap(p0, tw * 0.54, sq ? 6.8 : 7.8)).slice(0, sq ? 2 : 3) /* (update 584: a line break where it says so) */.forEach((l, j) => d.text(l, x + 16, ty + (sq ? 41 : 64) + j * (sq ? 8 : 9.5), { size: sq ? 6.8 : 7.8, color: "#a1a1a6" }));
+        String(sq && t.textShort ? t.textShort : t.text).split("\n").flatMap((p0) => wrap(p0, t.viz ? tw * 0.6 - 26 : tw - 32, sq ? 6.8 : 7.8)) /* (update 1324: clear of the picture on the right) */.slice(0, sq ? 2 : 3) /* (update 584: a line break where it says so) */.forEach((l, j) => d.text(l, x + 16, ty + (sq ? 41 : 64) + j * (sq ? 8 : 9.5), { size: sq ? 6.8 : 7.8, color: "#a1a1a6" }));
         // a small picture on the right
-        const vx = x + tw * 0.6, vw = tw * 0.4 - 18, vy = ty + (sq ? 11 : 30) + (bigH ? 9 : 0); // (update 584: under the bigger heading)
+        const vx = x + tw * 0.6, vw = tw * 0.4 - 18, vy = ty + (sq ? (/^(pair|swing|steadyVsTour)$/.test(t.viz) ? 19 : 11) : 30) + (bigH ? 9 : 0); // (update 1324: the shorter cards: the two-bar pictures under the heading, not on it) // (update 584: under the bigger heading)
         if (t.viz === "yBars") {
           // (update 694) a bar a season, in its colour
           const rh = Math.min(16, 44 / t.v.length), lw0 = Math.min(vw * 0.5, Math.max(...t.v.map((q) => textWidth(q.label, 7, true))) + 6);
@@ -1346,13 +1348,14 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     d.text("Additional Stats", M, y, { size: 17, bold: true, color: P.ink }); y += 14; // (update 651: was Basic Stats)
     d.text(`Ranks are out of the ${a.players ?? 1} ${a.players === 1 ? "player" : "players"} compared (at least ${a.minRounds ?? 1} ${a.minRounds === 1 ? "round" : "rounds"} of strokes gained${a.tour ? `, ${a.tour}` : ""}); someone with no value for a stat counts below everyone who has one.`, M, y + 4, { size: 7.5, color: P.grey });
     y += 6;
+    const ordR = (r) => String(r).replace(/\d+/, (m) => { const n = Number(m), t = n % 100; return `${n}${t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`; });
     const better = (b, x, ref) => (b.def.higher == null || ref == null || Math.abs(x - ref) < 1e-9 ? null : b.def.higher ? x > ref : x < ref);
     const tint = (b) => { const g = better(b, b.value, b.fieldAvg); return g == null ? P.ink : g ? P.up : P.down; };
     const head = (title) => { y += 13; d.rect(M, y - 6.5, 3, 8, { fill: P.gold }); cap(title, M + 9, y, P.gold, "left", 6.6); y += 6; };
     const pillAt = (b, xr, yy, size = 5.6) => {
       if (!b.rank) return 0;
       // by rank: top 10 bright green, 11-50 green, 51-100 yellow, 101-150 orange, past 150 red
-      const T = `${b.rank} / ${b.of}`, w = textWidth(T, size, true) + size * 1.8, h = size * 1.85;
+      const T = ordR(b.rank), w = textWidth(T, size, true) + size * 1.8, h = size * 1.85; // (update 1324: "5th": the heading says out of how many)
       const [fill, ink] = rankColors(b.rank);
       d.roundRect(xr - w, yy - h * 0.76, w, h, h / 2, { fill });
       d.text(T, xr - w / 2, yy - 0.6, { size, bold: true, color: ink, align: "center" });
@@ -1383,7 +1386,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       if (k === "putts") return `${fmtN(n)} rds`;
       return `${fmtN(n)} shots`;
     };
-    const pillW = (b, ps) => (b.rank ? textWidth(`${b.rank} / ${b.of}`, ps, true) + ps * 1.8 : 0);
+    const pillW = (b, ps) => (b.rank ? textWidth(ordR(b.rank), ps, true) + ps * 1.8 : 0);
     const valueW = (b, z) => { const k = (z - 9) / 5, ps = 5.6 + 1.6 * k; return 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + 8 + pillW(b, ps) + 8; };
     const layout = (colHeads, rows) => {
       const z0 = VS ?? 14;
@@ -1521,7 +1524,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     // (update 517) each kind: its name, the event chart (the key names the models), then the table, each model shown by its
     // colour; sized so two kinds fit a page, the columns spread over the page's width so nothing runs off it
     const CH = { plotH: 117, /* (update 563: half as tall again, 78 → 117) */ dates: true, gap: 8, pad: 12,
-      roll: a.unit === "event" ? { by: "event", n: 5 } : { by: "round", n: 20 } }; // (update 666: the rolling-average line, as long as the Trend)
+      roll: a.unit === "event" ? { by: "event", n: formN(true) } : { by: "round", n: formN(false) } }; // (update 1324: 12 rounds, as Round by round) // (update 666: the rolling-average line, as long as the Trend)
     // (update 567) two kinds a page at most (one when two don't fit at the smallest chart): the page split into equal halves,
     // the dividing line in the middle, each kind's chart grown so its chart and table fill its half (one alone: the page)
     const CHmin = { ...CH, plotH: 78 };
