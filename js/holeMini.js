@@ -7,6 +7,11 @@ import { readFor } from "./calRead.js";
 
 const TONE = { good: "#a3e635", ok: "#ffd60a", bad: "#ff453a", layup: "#bf5af2" };
 const NAME = { tee: { good: "Aim", bad: "Avoid" }, miss: { good: "Best miss", ok: "2nd best miss", bad: "Worst miss" }, layup: { good: "Lay-up spot" } };
+// (update 1323) a target in a few words, from Cal's tip: "Aim for the right of the fairway around 290 yds off the tee (4.02, 30 samples)." → "Right of the fairway around 290 yds off the tee"
+const brief = (t) => { let x = String(t || "").replace(/^(Approach|Surprise): /, "").replace(/\s*\([^)]*\)/g, "")
+    .replace(/^(Aim for|Stay out of|If you miss the green, miss|Worst:|Second best:|Laying up,|Off the tee,)\s*/i, "").split(/[:;.](\s|$)/)[0].trim();
+  if (x.length > 60) x = `${x.slice(0, 58).replace(/\s+\S*$/, "")}\u2026`;
+  return x ? x[0].toUpperCase() + x.slice(1) : ""; };
 const pinPick = new Map(); // course|hole → the pin picked
 const imgMemo = new Map();
 
@@ -97,7 +102,7 @@ export async function holeMini({ course, n, par, shot = 1, width = 160 }) {
       g.fillStyle = col + "22"; g.fill();
       g.setLineDash([5 / sc, 4 / sc]); g.lineWidth = 3.5 / sc; g.strokeStyle = "rgba(0,0,0,0.45)"; g.stroke();
       g.lineWidth = 1.75 / sc; g.strokeStyle = col; g.stroke();
-      const nm = NAME[it.k]?.[tone] || (it.h && it.h !== "Surprise" ? it.h : null); if (nm && !seen.has(nm)) seen.set(nm, it.k === "layup" ? "layup" : tone || "ok");
+      const nm = NAME[it.k]?.[tone] || (it.h && it.h !== "Surprise" ? it.h : null); if (nm && !seen.has(nm)) seen.set(nm, { tone: it.k === "layup" ? "layup" : tone || "ok", what: brief(it.t) });
     }
     g.restore();
     // the tee and the pin, the same size whatever the scale
@@ -110,7 +115,7 @@ export async function holeMini({ course, n, par, shot = 1, width = 160 }) {
     mount(box, [cv,
       sel || (pid ? el("p", { class: "hole-mini-pinname" }, pinLabel(meta, n, pid)) : null),
       seen.size ? el("div", { class: "hole-mini-key" }, [
-        ...[...seen].map(([nm, tone]) => el("span", {}, [el("i", { class: `hm-ring t-${tone}` }), nm]))]) : null,
+        ...[...seen].map(([nm, { tone, what }]) => el("span", {}, [el("i", { class: `hm-ring t-${tone}` }), el("span", { class: "hm-txt" }, [el("b", {}, nm), what ? el("small", {}, what) : null])]))]) : null,
       why ? el("p", { class: "hole-mini-why" }, why) : null]);
   };
   draw();

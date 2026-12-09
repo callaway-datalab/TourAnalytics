@@ -6001,3 +6001,14 @@ html[data-theme] .ra.has-mini { max-width: 680px; }
   .ra-holewrap.has-mini { display: block; }
   .hole-mini-box { position: static; max-width: none; width: 220px; margin: 16px auto 0; }
 }
+.hole-mini-key > span { align-items: flex-start; }
+.hole-mini-key .hm-ring { margin-top: 2px; }
+.hole-mini-key .hm-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
+.hole-mini-key .hm-txt b { font-weight: 600; }
+.hole-mini-key .hm-txt small { font-size: 0.95em; opacity: 0.7; line-height: 1.25; }
+/* (update 1323) a saved scorecard: the name wraps beside Delete, never under it */
+html[data-theme] .rd-saved-list li { display: flex; align-items: center; gap: 0.75rem; }
+html[data-theme] button.rd-saved-what { flex: 1 1 0; min-width: 0; width: auto; overflow: hidden; white-space: normal; display: flex; flex-direction: column; }
+html[data-theme] button.rd-saved-what strong { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+html[data-theme] button.rd-saved-what > span { white-space: normal; }
+html[data-theme] .rd-saved-act, html[data-theme] .rd-saved-list li > .rd-saved-del { flex: 0 0 auto; }
