@@ -6110,3 +6110,9 @@ html[data-theme] .pm-sc-ax { font-size: 10.5px; fill: var(--pm-mute); font-varia
 
 /* (update 1332) Skill importance: a range with too few of the player's shots shows a dash, not +0.00 */
 .td-sk-bar span.td-sk-none { color: var(--td-mute, #8e8e93); font-weight: 600; }
+/* (update 1333) Approach stats by distance (Player Stats): on phones the stat, lie and break chips become dropdown pills */
+.pm-pills.smx-ddrow { display: none !important; }
+@media (max-width: 640px) {
+  .pm-pills.smx-ddrow { display: flex !important; flex-wrap: wrap; gap: 8px; margin: 12px 0 6px; }
+  :is(.smx-chips, .smx-lies):has(~ .smx-ddrow) { display: none !important; }
+}

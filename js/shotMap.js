@@ -6,6 +6,7 @@
 //
 // sides: [{ name, tag, col, rounds }], rounds with .shots (cat, lie, dist, sg, w) and .obs (k, cat, lie, dist, v, w).
 import { el, mount } from "./ui.js";
+import { pmSel } from "./sgPremium.js"; // (update 1333: the dropdown pills on phones)
 import { statDef, fmtStat } from "./sg.js";
 
 const PARTS = [["OTT", "Off the tee"], ["APP", "Approach"], ["ARG", "Around the green"], ["PUTT", "Putting"]];
@@ -209,6 +210,11 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       mount(box, [
         el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats · ${short(stat)}`) /* (update 1273: no "Shot map") */, el("h2", { class: "smx-h" }, `From ${lieTxt}, by distance`)]),
         segEl(), chipsEl(), lieChips, brkChips,
+        /* (update 1333) phones: the stat, lie and break as dropdown pills (as the year pill), in place of the rows of chips */
+        el("div", { class: "pm-pills smx-ddrow" }, [
+          pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); }),
+          cols.length > 1 ? pmSel("Lie", "smx-dd", cols.map((x) => [x, lName(x)]), l, (v) => { state.lie = v; draw(); }) : null,
+          brkOn ? pmSel("Break", "smx-dd", ["*", ...bs].map((x) => [x, brkName(x)]), B, (v) => { state.brk = v; draw(); }) : null].filter(Boolean)),
         el("div", { class: "smx-bars" }, [
           el("div", { class: "smx-bh" }, [el("span", {}, unit || "Distance"), el("span", { class: "num" }, short(stat)), el("span", { class: "smx-bhs" }, [el("span", {}), el("span", {}, "Avg Tour Player"), el("span", {}, "Best on Tour")]) /* (update 1274) */, el("span", { class: "num" }, "Rank")]),
           ...dRows.map(rowEl)]),

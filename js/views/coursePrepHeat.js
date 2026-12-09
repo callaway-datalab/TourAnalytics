@@ -25,7 +25,8 @@ export async function drawHeat(ctx, course) {
   const back = el("button", { type: "button", class: "link" }, `← ${course.name}`);
   back.addEventListener("click", () => ctx.go({ name: "prepMenu", course }));
   const body = el("div", {}, el("p", { class: "muted ta-loading" }, "Loading the zones…"));
-  let prof = null; // (update 594) the player picked: their driving and best approach range, for Cal's Read
+  let prof = null, stockOnly = null; // (update 1333: stockOnly, "Me" from the bag alone)
+  // (update 594) the player picked: their driving and best approach range, for Cal's Read
   let who = null, ix = null, mineHere = null, trails = null, ready = false; // (trails: the player picked: their rounds here, shot by shot)
   // (update 536) a player picked while the page is still being set up waits for it: loading them straight away reached
   // parts of the page not made yet ("Cannot access 'trails' before initialization") and the page failed
@@ -827,7 +828,8 @@ export async function drawHeat(ctx, course) {
     // (update 480) Player view with no past shots: say why (not in this course's shot data, or not on this hole)
     if (isP() && who && !mine.length && data.shots) {
       const nP = Object.keys(meta.players || {}).length, inData = !!meta.players?.[who.key];
-      lines.push(el("p", { class: "muted small sh-hl-none" }, inData ? `No past shots for ${who.label} on this hole.` : `No shots for ${who.label} in this course\u2019s shot data${nP ? ` (it has ${nP} players, matched by playerID)` : ""}.`));
+      const stockNote = stockOnly ? (stockOnly.drive?.stock ? ` Cal\u2019s targets use your stock yardages.` : ` Add a stock Driver yardage in What\u2019s in the Bag to fit Cal\u2019s tee targets to you.`) : "";
+      lines.push(el("p", { class: "muted small sh-hl-none" }, inData ? `No past shots for ${who.label} on this hole.${stockNote}` : stockOnly ? `No past shots for you in this course\u2019s data yet.${stockNote}` : `No shots for ${who.label} in this course\u2019s shot data${nP ? ` (it has ${nP} players, matched by playerID)` : ""}.`));
     }
     const shown = lines.filter(Boolean);
     mount(hist, shown.length ? [...shown, histKey()] : null);
@@ -1200,16 +1202,20 @@ export async function drawHeat(ctx, course) {
     pop.hidden = false; tapAt = null; dot.hidden = true;
     requestAnimationFrame(() => placePop(px, py));
   }
+  const stockTxt = () => !stockOnly ? "" : stockOnly.drive?.stock ? ` Cal\u2019s targets use your stock yardages from What\u2019s in the Bag (Driver ${stockOnly.drive.stock} yds).` : " Cal\u2019s targets use your stock yardages from What\u2019s in the Bag (add a Driver yardage there to fit the tee shot to you).";
   async function loadWho() {
-    ix = null; mineHere = null; trails = null; prof = null;
+    ix = null; mineHere = null; trails = null; prof = null; stockOnly = null;
     if (!who) { whoLine.textContent = ""; paint(); return; }
     const me = who; whoLine.textContent = `Loading ${who.label}’s stats…`; paint();
     // (update 479) their own shots here first (they don't need a stats file)
     trails = await playerTrails(meta, me.key).catch(() => null);
     if (who !== me) return;
+    /* (update 1333) you: Cal's targets from your stock yardages (What's in the Bag) straight away, rounds or not */
+    stockOnly = await driveFor(null, me, null).catch(() => null); if (who !== me) return;
+    prof = stockOnly;
     paint();
     try {
-      const d = await playerData(me.key);
+      const d = await Promise.race([playerData(me.key), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 20000))]);
       if (who !== me) return;
       // (update 539) their level from the last 12 months only (none in that time: their latest 12 months of rounds)
       const dayMs = (rd) => Date.parse(String(rd.date || "").slice(0, 10)) || 0, YEAR = 365.25 * 864e5;
@@ -1217,14 +1223,14 @@ export async function drawHeat(ctx, course) {
       const lvlRounds = d.rounds.filter((rd) => dayMs(rd) >= (latest >= recentFrom ? recentFrom : latest - YEAR));
       ix = lvlRounds.length ? skillIndex(lvlRounds) : null;
       prof = await playerProfile(lvlRounds, ix, me.label).catch(() => null); if (who !== me) return; // (update 594)
-      prof = await driveFor(prof, me, d).catch(() => prof); if (who !== me) return; /* (update 1276) "Me": the stock Driver too; the field's usual drive */
+      prof = (await driveFor(prof, me, d).catch(() => prof)) || stockOnly; if (who !== me) return; /* (update 1276) "Me": the stock Driver too; the field's usual drive */
       mineHere = d.rounds.filter((rd) => sameCourse(rd.course, course.name));
       const sgR = mineHere.length ? mineHere.reduce((t, rd) => t + rd.shots.reduce((u, s) => u + s.sg, 0), 0) / mineHere.length : null;
       const link = el("button", { type: "button", class: "link" }, "Course History ›"); link.addEventListener("click", () => ctx.go({ name: "prepHistory", course }));
       // (update 461) one flat list (a list inside it is what made this say it couldn't load their stats)
-      mount(whoLine, !d.rounds.length ? `No stats file for ${me.label} yet, so the zones show the field.` : [`Player view: the zones weighted by ${me.label}’s strokes gained from each distance and lie over ${latest >= recentFrom ? "the last 12 months" : "their latest 12 months of rounds"} (${lvlRounds.length} ${lvlRounds.length === 1 ? "round" : "rounds"}). `,
+      mount(whoLine, !d.rounds.length ? `No stats file for ${me.label} yet, so the zones show the field.${stockTxt()}` : [`Player view: the zones weighted by ${me.label}’s strokes gained from each distance and lie over ${latest >= recentFrom ? "the last 12 months" : "their latest 12 months of rounds"} (${lvlRounds.length} ${lvlRounds.length === 1 ? "round" : "rounds"}). `,
         ...(mineHere.length ? [`${mineHere.length} ${mineHere.length === 1 ? "round" : "rounds"} here (${sgR >= 0 ? "+" : "−"}${Math.abs(sgR).toFixed(2)} per round). `, link] : [`No rounds here in the stats yet.`])]);
-    } catch (err) { console.error(err); whoLine.textContent = "Couldn’t load their stats, so the zones show the field."; }
+    } catch (err) { console.error(err); whoLine.textContent = `Couldn’t load their stats, so the zones show the field.${stockTxt()}`; }
     paint();
   }
   ready = true;

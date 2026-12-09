@@ -113,6 +113,9 @@ export async function playerProfileFrom(rounds, label) {
 // highlight when it's good, never what picks the spot.
 const appAt = (yds, P) => yds == null ? null : (P.app || []).find((b) => yds >= b.lo && yds < b.hi + (b.hi === b.lo ? 1 : 0)) || null;
 const goodAt = (yds, P) => { const b = appAt(yds, P); return b && b.sg > 0 ? b : null; };
+/* (update 1333) the stock club nearest a leave distance (within 12 yds), from What's in the Bag */
+const clubAt = (yds, P) => { if (yds == null || !P?.clubs?.length) return null; const c = [...P.clubs].sort((a, b) => Math.abs(a.yards - yds) - Math.abs(b.yards - yds))[0]; return Math.abs(c.yards - yds) <= 12 ? c : null; };
+const leaveTxt = (yds, P) => { const b = goodAt(yds, P), c = clubAt(yds, P); return `; leaves about ${Math.round(yds)} yds${c ? ` (your ${c.name}, stock ${c.yards})` : ""}${b ? `, ${gainTxt(b, P)}` : ""}.`; };
 const gainTxt = (b, P) => `${b === P.best ? "your best approach range: " : "a good distance for you: "}you gain ${b.sg.toFixed(2)} a shot from ${b.lo}-${b.hi} yds (${b.n} shots)`;
 /* (update 1276) driving distance where they play it: the field's tee shots on a hole against how far that field normally drives
    (a downhill hole where everyone goes 50 yds past their usual: their range moves 50 yds on too) */
@@ -141,8 +144,12 @@ export function withStock(P, stock, label) {
 export async function driveFor(P, who, d) {
   const st = (typeof window !== "undefined" && window.__authState) || {}, uid = st.user?.uid, own = st.profile?.clientKey, mine = !!who && (who.key === own || who.key === `a_${uid}`);
   let out = P;
-  if (mine && uid) { try { const { getBag } = await import("./bag.js"); const drv = (await getBag(uid)).find((c) => c.cat === "Driver" && (c.type === "Driver" || !c.type) && Number(c.yards) > 0) || (await getBag(uid)).find((c) => c.cat === "Driver" && Number(c.yards) > 0);
-    if (drv) out = withStock(P, Number(drv.yards), who.label); } catch { /* no bag */ } }
+  if (mine && uid) { try { const { getBag, clubLabel } = await import("./bag.js"), bag = await getBag(uid); const drv = bag.find((c) => c.cat === "Driver" && (c.type === "Driver" || !c.type) && Number(c.yards) > 0) || bag.find((c) => c.cat === "Driver" && Number(c.yards) > 0);
+    if (drv) out = withStock(P, Number(drv.yards), who.label);
+    /* (update 1333) every stock yardage in the bag: the club a spot leaves you, with no rounds needed */
+    const clubs = bag.filter((c) => c.cat !== "Driver" && c.cat !== "Putter" && Number(c.yards) > 0).map((c) => ({ name: clubLabel(c), yards: Number(c.yards) })).sort((a, b) => b.yards - a.yards);
+    if (clubs.length) out = { ...(out || { label: who.label, first: String(who.label || "You").split(" ").at(-1), best: null, app: [] }), clubs };
+  } catch { /* no bag */ } }
   if (out) out = { ...out, fieldDrive: fieldDriveNorm(d?.field) || null };
   return out;
 }
@@ -168,7 +175,7 @@ export function playerAim(read, P) {
     const range = `your driving distance here, ${lo}-${hi} yds${shiftTxt}${P.drive.stock ? `, from your stock Driver ${P.drive.stock} yds${P.drive.n ? " and your rounds" : ""}` : ""}`;
     const ai = items.findIndex((it) => it.k === "tee" && (it.h === "Aim" || /^Aim for/.test(it.t)));
     if (aim) { let t = `Aim for ${aim.z} around ${aim.len} yds off the tee (${f2(aim.avg)}, ${nOnly(aim.n)}). Within ${range}`;
-      if (aim.left != null) { const b = goodAt(aim.left, P); t += `; leaves about ${Math.round(aim.left)} yds${b ? `, ${gainTxt(b, P)}` : ""}.`; } else t += ".";
+      t += aim.left != null ? leaveTxt(aim.left, P) : ".";
       const mine = { k: "tee", h: "Aim", t, at: aim.at ? [aim.at] : [], mine: true }; if (ai >= 0) items[ai] = mine; else items.unshift(mine); }
     else { const mine = { k: "tee", h: "Aim", t: `No fairway spot here with enough samples is within ${range}.`, mine: true }; if (ai >= 0) items[ai] = mine; else items.unshift(mine); }
     const vi = items.findIndex((it) => it.k === "tee" && (it.h === "Avoid" || /^Stay out/.test(it.t)));
@@ -180,7 +187,7 @@ export function playerAim(read, P) {
     if (ok.length) {
       const pick = [...ok].sort((a, b) => a.avg - b.avg || b.n - a.n)[0];
       let t = `Aim for ${pick.z} around ${pick.len} yds off the tee (${f2(pick.avg)}, ${nOnly(pick.n)}). Within your reach here (about ${P.drive.typical + shift}, up to ${P.drive.reach + shift}${shiftTxt})`;
-      if (pick.left != null) { const b = goodAt(pick.left, P); t += `; leaves about ${Math.round(pick.left)} yds${b ? `, ${gainTxt(b, P)}` : ""}.`; } else t += ".";
+      t += pick.left != null ? leaveTxt(pick.left, P) : ".";
       const i = items.findIndex((it) => it.k === "tee" && (it.h === "Aim" || /^Aim for/.test(it.t)));
       const mine = { k: "tee", h: "Aim", t, at: pick.at ? [pick.at] : [], mine: true };
       if (i >= 0) items[i] = mine; else items.unshift(mine);
