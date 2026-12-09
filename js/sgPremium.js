@@ -832,21 +832,21 @@ export function eliteBlock(S, mine, slicedField, f) {
   /* (update 1276) each column shaded least (red) to most (green) among the rows beside it */
   const grad = (vs) => { const f = vs.filter((v) => v != null && Number.isFinite(v)), lo = Math.min(...f), hi = Math.max(...f); return (v) => (v == null || !f.length ? null : `--h:${Math.round(hi - lo < 1e-9 ? 60 : ((v - lo) / (hi - lo)) * 120)}`); };
   const diffEl = (a, b, bold = false, g = null) => { const d = a != null && b != null ? a - b : null; return el("span", { class: `num pm-el-diff pm-el-g${bold ? " b" : ""}`, style: g ? g(d) : null }, sgTxt(d)); };
-  const cA = grad(rows.map((x) => x.a)), cB = grad(rows.map((x) => x.b)), cD = grad(rows.map((x) => (x.a != null && x.b != null ? x.a - x.b : null)));
+  const cD = grad(rows.map((x) => (x.a != null && x.b != null ? x.a - x.b : null)));
   const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"), el("span", { class: "h num" }, "Diff"), /* (update 1274) elite minus rest */
     ...rows.flatMap((x) => {
       const A = byDist(elite, x.k), B = byDist(rest, x.k), ds = [...new Set([...A.keys(), ...B.keys()])].sort((p, q) => lead(p) - lead(q) || String(p).localeCompare(String(q)));
       const sub = ds.length ? el("div", { class: `pm-el-subs${st.elOpen[x.k] ? " open" : ""}` }, (() => { const V = ds.map((d) => { const a = elite.length ? (A.get(d) || 0) / elite.length : null, b = rest.length ? (B.get(d) || 0) / rest.length : null; return { d, a, b, df: a != null && b != null ? a - b : null }; });
-        const gA = grad(V.map((v) => v.a)), gB = grad(V.map((v) => v.b)), gD = grad(V.map((v) => v.df));
+        const gD = grad(V.map((v) => v.df));
         return V.flatMap(({ d, a, b }) => { /* (update 1276) a distance opens the same Details pop-up as + Practice */
           const lb = el("button", { type: "button", class: "pm-el-d pm-el-dl" }, String(d).replace("-", "–"));
           lb.addEventListener("click", () => dropDetailPop(S, { c: x.k, d, r: b ?? 0, b: a ?? 0, g: (a ?? 0) - (b ?? 0) }, whereOf({ c: x.k, d }), rest, elite, { back: "Close", wl: `rest ${rest.length}`, kl: `elite ${elite.length}`, foot: `Elite ${elite.length}: the ${many} in Elite ${many}. Rest ${rest.length}: the others. Stats are averaged over attempts.` }));
-          return [lb, el("span", { class: "num pm-el-g", style: gA(a) }, sgTxt(a)), el("span", { class: "num pm-el-g", style: gB(b) }, sgTxt(b)), diffEl(a, b, false, gD)]; }); })()) : null;
+          return [lb, el("span", { class: "num" }, sgTxt(a)), el("span", { class: "num" }, sgTxt(b)) /* (update 1329: only Diff coloured) */, diffEl(a, b, false, gD)]; }); })()) : null;
       const name = ds.length ? el("button", { type: "button", class: "pm-el-tog", "aria-expanded": String(!!st.elOpen[x.k]) }, [el("span", { class: "pm-el-car", "aria-hidden": "true" }, "▸"), catLabel(S, x.k)]) : catLabel(S, x.k);
       if (sub) name.addEventListener("click", () => { st.elOpen[x.k] = !st.elOpen[x.k]; sub.classList.toggle("open", !!st.elOpen[x.k]); name.setAttribute("aria-expanded", String(!!st.elOpen[x.k])); });
-      return [el("span", {}, name), el("span", { class: "num b pm-el-g", style: cA(x.a) }, sgTxt(x.a)), el("span", { class: "num pm-el-g", style: cB(x.b) }, sgTxt(x.b)), diffEl(x.a, x.b, true, cD), sub]; })]) : null;
+      return [el("span", {}, name), el("span", { class: "num b" }, sgTxt(x.a)), el("span", { class: "num" }, sgTxt(x.b)), diffEl(x.a, x.b, true, cD), sub]; })]) : null;
   return el("section", { class: "pm-block pm-elite" }, [head(`ELITE ${many.toUpperCase()}`, null), big, addP, tbl,
-    howBox([`A #${lvl} level: ${sgTxt(best)} strokes per round or better, the season average of the #${lvl} player in this selection${sel ? ` (the rank picked in Drop the worst ${many})` : ""}.`, `Elite: their best ${elite.length} ${many} by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the ${many} Drop the worst ${many} keeps. Rest: the other ${rest.length}. Each row is their average in each part of the game across those ${many}; Diff is Elite minus Rest. Each column is shaded from its lowest (red) to its highest (green). Tap a distance for its details.`])]);
+    howBox([`A #${lvl} level: ${sgTxt(best)} strokes per round or better, the season average of the #${lvl} player in this selection${sel ? ` (the rank picked in Drop the worst ${many})` : ""}.`, `Elite: their best ${elite.length} ${many} by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the ${many} Drop the worst ${many} keeps. Rest: the other ${rest.length}. Each row is their average in each part of the game across those ${many}; Diff is Elite minus Rest. Diff is shaded from its lowest (red) to its highest (green). Tap a distance for its details.`])]);
 }
 
 // ---- (update 1255) Shot map: distance against lie, one stat at a time; a cell opens every stat from there ----
@@ -970,13 +970,21 @@ export function steadyBlock(S, slicedField) {
   const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, `Swing of ±${me.y.toFixed(2)} per round against the top 100's typical ±${my.toFixed(2)}. Tap a dot.`);
   const nm = (o) => (o.p.label || o.p.name || "").split(/\s+/).at(-1);
   let pick = null; /* (update 1181) the tapped dot: white with a black ring, drawn on top */
-  const chart = sized("pm-sc", (W) => {
-    const H = Math.round(Math.min(230, Math.max(170, W * 0.55))), L = 8, Rt = 8, T = 18, B = H - 18;
-    const xs = shown.map((o) => o.x), ys = shown.map((o) => o.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  /* (update 1329) the chart fills the card's height (as tall as the card beside it), with values on both axes */
+  const chart = el("div", { class: "pm-sc pm-sc-fill" });
+  const drawSc = (W, Hbox) => {
+    const H = Math.round(Math.max(200, Hbox || Math.min(230, W * 0.55))), L = 40, Rt = 10, T = 22, B = H - 34;
+    const xs = shown.map((o) => o.x), ys = shown.map((o) => o.y);
+    const nice = (lo, hi, n) => { const raw = (hi - lo || 1) / n, m = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 2.5, 5, 10].map((k) => k * m).find((k) => k >= raw) || raw; return st; };
+    const sx = nice(Math.min(...xs), Math.max(...xs), Math.max(3, Math.round(W / 110))), sy = nice(Math.min(...ys), Math.max(...ys), Math.max(3, Math.round(H / 60)));
+    const x0 = Math.floor(Math.min(...xs) / sx) * sx, x1 = Math.ceil(Math.max(...xs) / sx) * sx, y0 = Math.floor(Math.min(...ys) / sy) * sy, y1 = Math.ceil(Math.max(...ys) / sy) * sy;
     const X = (v) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - Rt), Y = (v) => T + ((v - y0) / (y1 - y0 || 1)) * (B - T);
     const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
-    s.append(sv("line", { x1: X(mx), x2: X(mx), y1: T - 6, y2: B, class: "pm-sc-q" }), sv("line", { x1: L, x2: W - Rt, y1: Y(my), y2: Y(my), class: "pm-sc-q" }),
-      sv("text", { x: L, y: 10, class: "pm-roll-t" }, "↑ Steadier"), sv("text", { x: W - Rt, y: H - 2, "text-anchor": "end", class: "pm-roll-t" }, "Better average →"));
+    const dp = (st) => (st >= 1 ? 0 : st >= 0.1 ? 1 : 2);
+    for (let v = x0; v <= x1 + 1e-9; v += sx) { const xx = X(v); s.append(sv("line", { x1: xx, x2: xx, y1: T, y2: B, class: "pm-sc-grid" }), sv("text", { x: xx, y: B + 14, "text-anchor": "middle", class: "pm-sc-ax" }, `${v > 1e-9 ? "+" : v < -1e-9 ? "\u2212" : ""}${Math.abs(v).toFixed(dp(sx))}`)); }
+    for (let v = y0; v <= y1 + 1e-9; v += sy) { const yy = Y(v); s.append(sv("line", { x1: L, x2: W - Rt, y1: yy, y2: yy, class: "pm-sc-grid" }), sv("text", { x: L - 6, y: yy + 3.5, "text-anchor": "end", class: "pm-sc-ax" }, `\u00b1${v.toFixed(dp(sy))}`)); }
+    s.append(sv("line", { x1: X(mx), x2: X(mx), y1: T, y2: B, class: "pm-sc-q" }), sv("line", { x1: L, x2: W - Rt, y1: Y(my), y2: Y(my), class: "pm-sc-q" }),
+      sv("text", { x: L, y: 12, class: "pm-roll-t" }, "\u2191 Steadier (round-to-round swing)"), sv("text", { x: W - Rt, y: H - 2, "text-anchor": "end", class: "pm-roll-t" }, "Better average (SG per round) \u2192"));
     const hits = [];
     shown.filter((o) => o !== me).forEach((o) => { const c = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 4, class: "pm-sc-d" }), h = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 12, fill: "transparent", class: "pm-hit" });
       h.addEventListener("click", () => { pick = o; mount(info, [el("b", {}, o.p.label || ""), `: ${sgTxt(o.x)} per round, swing ±${o.y.toFixed(2)}`]); chart.redraw(); }); s.append(c); hits.push(h); });
@@ -986,7 +994,9 @@ export function steadyBlock(S, slicedField) {
     const mh = sv("circle", { cx, cy, r: 14, fill: "transparent", class: "pm-hit" });
     mh.addEventListener("click", () => { pick = me; mount(info, [el("b", {}, me.p.label || ""), `: ${sgTxt(me.x)} per round, swing \u00b1${me.y.toFixed(2)} (the top 100's typical \u00b1${my.toFixed(2)})`]); chart.redraw(); });
     s.append(sv("circle", { cx, cy, r: 6.5, class: `pm-sc-me${pick === me ? " on" : ""}` }), sv("text", { x: right ? cx - 10 : cx + 10, y: cy + 4, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, nm(me)), ...hits, mh);
-    return s; });
+    return s; };
+  { const go = () => { const W = Math.round(chart.clientWidth || 300); if (W > 40) chart.replaceChildren(drawSc(W, chart.clientHeight)); };
+    chart.redraw = go; watchSize(chart, [chart], go); requestAnimationFrame(go); }
   return el("section", { class: "pm-block pm-steady" }, [head(`ABILITY vs CONSISTENCY (SG: ${cat ? NAME[cat] || cat : "Total"})`, null) /* (update 1326: which strokes gained) */, el("p", { class: "pm-sc-line" }, ["vs Top 100", el("br"), `(avg ability: ${sgTxt(avg(top.map((o) => o.x)))} SG/Rnd & avg consistency: \u00b1${avg(top.map((o) => o.y)).toFixed(2)} SG/Rnd)`]), /* (update 1198: the averages on a line of their own) */ /* (update 1194: the axes\u2019 averages) */ chart, info,
     howBox([`Each dot is one of the 100 best players by average in this selection${inTop ? "" : `, plus ${S.me.label || "this player"}`}, with 8 or more rounds.`, "Across: strokes gained per round. Up: steadier (a smaller round-to-round swing, the standard deviation of their rounds). The lines are the top 100's middle values."])]);
 }

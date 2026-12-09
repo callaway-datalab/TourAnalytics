@@ -6096,3 +6096,10 @@ html[data-theme] .td.cx .cx-v2 .cx-chip.all { border-color: var(--td-gold); }
 html[data-theme] .td.cx .cx-v2 .cx-add:disabled { opacity: .45; cursor: default; }
 html[data-theme] .td.cx .cx-all1 { border: 0; background: none; padding: 0 2px 0 6px; font-size: 11.5px; font-weight: 800; color: var(--td-gold); cursor: pointer; white-space: nowrap; }
 @media (max-width: 640px) { html[data-theme] .td.cx .cx-v2 .cx-every-h { display: none; } }
+
+/* (update 1329) Ability vs Consistency: the chart fills the card (as tall as the card beside it), values on both axes */
+html[data-theme] .pm-steady { display: flex; flex-direction: column; }
+html[data-theme] .pm-steady > .pm-sc-fill { flex: 1 1 auto; position: relative; min-height: 220px; }
+html[data-theme] .pm-steady > .pm-sc-fill > svg { position: absolute; inset: 0; }
+html[data-theme] .pm-sc-grid { stroke: var(--bx-rule); stroke-width: 0.6; }
+html[data-theme] .pm-sc-ax { font-size: 10.5px; fill: var(--pm-mute); font-variant-numeric: tabular-nums; }
