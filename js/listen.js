@@ -97,6 +97,8 @@ export function listener({ onText = () => {}, onBlocked = () => {}, onPause = ()
     let r = rec();
     // (the last session still winding down: carry on in it, from here; one gone quiet for 3 s is dropped for a new one)
     if (running && Date.now() - lastEvt < 3000 && !stopping) { skip = count; return; }
+    // (update 1307) the last try was cut off ("aborted") before hearing a word: that recogniser is stuck, so a new one this time
+    if (!running && !stopping && R && diag.error === "aborted" && !diag.speech) { R = null; r = rec(); }
     if (running || stopping) { const old = R; R = null; running = false; stopping = false; try { old?.abort(); } catch { /* */ } r = rec(); } // (update 684: dropped quietly)
     Object.assign(diag, { asked: 1, started: 0, audio: 0, sound: 0, speech: 0, error: "", ended: 0 }); lastEvt = Date.now();
     skip = 0; running = true; // (counted as running from the call: a tap's stop must reach it even before it has begun)
