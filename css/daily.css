@@ -6125,3 +6125,7 @@ html[data-theme] .pm-sc-ax { font-size: 10.5px; fill: var(--pm-mute); font-varia
   html[data-theme] .smx .smx-seg > .smx-sb { flex: 1 1 auto; min-width: 0; padding: 7px 4px; font-size: 11px; letter-spacing: 0; white-space: nowrap; margin: 0 1px; }
 }
 @media (max-width: 360px) { html[data-theme] .smx .smx-seg > .smx-sb { font-size: 10px; padding: 6px 3px; } }
+/* (update 1338) Compare: the key's fixed copy (shown only when the pinned key has scrolled away) */
+html[data-theme] .td.cx.cx-lgfix { position: fixed; z-index: 40; margin: 0; padding: 0; background: none; }
+html[data-theme] .td.cx.cx-lgfix[hidden] { display: none; }
+html[data-theme] .td.cx.cx-lgfix .cx-legend { position: static; margin: 0; }

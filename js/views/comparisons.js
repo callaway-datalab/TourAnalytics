@@ -1465,15 +1465,30 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
   function setTop() { let b = 0; const seen = new Set();
     for (const y of [2, 20, 40, 64]) for (const x0 of document.elementsFromPoint(innerWidth / 2, y)) { let n = x0;
       while (n && n !== document.body && n !== document.documentElement) { if (seen.has(n)) break; seen.add(n); const p = getComputedStyle(n).position;
-        if ((p === "fixed" || p === "sticky") && !root.contains(n)) { const r = n.getBoundingClientRect(); if (r.top < 80 && r.height < 200) b = Math.max(b, r.bottom); break; }
+        if ((p === "fixed" || p === "sticky") && !root.contains(n) && !n.classList?.contains("cx-lgfix")) { const r = n.getBoundingClientRect(); if (r.top < 80 && r.height < 200) b = Math.max(b, r.bottom); break; }
         n = n.parentElement; } }
-    root.style.setProperty("--cx-top", `${Math.max(0, Math.round(b))}px`); }
+    /* (update 1338) the site's top bar itself (sticky under the phone's status bar): where it sits once it's stuck */
+    const rail = document.querySelector(".rail"); if (rail && !root.contains(rail)) { const cs = getComputedStyle(rail);
+      if (cs.position === "fixed" || cs.position === "sticky") { const r = rail.getBoundingClientRect(), stuck = cs.position === "sticky" ? Math.max(r.top, parseFloat(cs.top) || 0) : r.top; if (r.height < 200) b = Math.max(b, stuck + r.height); } }
+    const v = `${Math.max(0, Math.round(b))}px`; if (root.style.getPropertyValue("--cx-top") !== v) root.style.setProperty("--cx-top", v); }
   addEventListener("resize", () => { if (root.isConnected) setTop(); });
+  /* (update 1338) and again on scrolling (the bar can settle after the page draws) */
+  let topRaf = 0; addEventListener("scroll", () => { if (!root.isConnected || topRaf) return; topRaf = requestAnimationFrame(() => { topRaf = 0; setTop(); }); }, { passive: true });
   /* (update 1254) the key: each side's letter and name, one line, pinned at the top so A and B are always in sight */
   function legend(E) {
     const box = el("div", { class: "cx-legend", role: "button", tabindex: "0", "aria-label": "Who is who: tap for the full names" }, E.map((e) => el("span", { class: "cx-lg", style: `--c:${e.col}`, title: e.name }, [el("b", {}, e.tag), el("span", {}, e.name)])));
     const open = () => pop("Who is who", el("div", { class: "td cx" }, el("div", { class: "cx-out cx-lgpop" }, E.map((e) => el("p", { class: "cx-lg", style: `--c:${e.col}` }, [el("b", {}, e.tag), el("span", {}, e.name)])))), "Key");
     box.addEventListener("click", open); box.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
+    /* (update 1338) a copy fixed to the top of the screen, shown only when the key itself has scrolled away (where the page
+       around it stops it staying pinned): so A, B... are always in sight while the results are on screen */
+    const copy = box.cloneNode(true); copy.removeAttribute("tabindex"); copy.setAttribute("aria-hidden", "true"); copy.addEventListener("click", open);
+    const fl = el("div", { class: "td cx cx-lgfix", hidden: true }, copy); document.body.appendChild(fl);
+    const place = () => { if (!box.isConnected) { fl.remove(); removeEventListener("scroll", onS); removeEventListener("resize", onS); return; }
+      const top = parseFloat(root.style.getPropertyValue("--cx-top")) || 0, r = box.getBoundingClientRect(), out = box.closest(".cx-out")?.getBoundingClientRect();
+      const show = r.top < top - 2 && !!out && out.bottom > top + r.height + 40;
+      fl.hidden = !show; if (show) { fl.style.top = `${top}px`; fl.style.left = `${Math.round(r.left)}px`; fl.style.width = `${Math.round(r.width)}px`; } };
+    let raf = 0; const onS = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; place(); }); };
+    addEventListener("scroll", onS, { passive: true }); addEventListener("resize", onS); requestAnimationFrame(place);
     return box;
   }
   /* ---------------- drawing ---------------- */
