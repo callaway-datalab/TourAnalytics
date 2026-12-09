@@ -832,6 +832,14 @@ function renderRound(main, params, flash, previewClient) {
   const blankStroke = () => ({ startLie: "", startDist: "", endLie: "", endDist: "" });
 
   // Each shot starts where the one before it finished (unless it was changed by hand).
+  // (update 1309) a shot nothing's been filled in on (a suggested club doesn't count)
+  const blankOf = (x) => !x.endLie && (x.endDist === "" || x.endDist == null) && (!x.club || x.clubAuto) && !x.manualStart;
+  // (update 1309) a hole that isn't holed always has an empty next shot to fill in (after Remove last shot too)
+  function ensureNext() {
+    if (!strokes.length) { const h = hole(); strokes = [{ ...blankStroke(), open: true, startLie: "Tee box", startDist: h.yards ?? "" }]; chain(); return; }
+    const last = strokes.at(-1);
+    if (last.endLie !== "Holed" && isComplete(last) && last.open === false) { strokes.push({ ...blankStroke(), open: true }); chain(); }
+  }
   function chain() {
     for (let i = 1; i < strokes.length; i++) {
       const prev = strokes[i - 1], s = strokes[i];
@@ -1042,6 +1050,7 @@ function renderRound(main, params, flash, previewClient) {
       ]);
       return;
     }
+    if (!ro) ensureNext();
     const hs = holeScore(strokes);
     const anchorEl = anchor !== null ? holeBox.querySelector(`[data-i="${anchor}"]`) : null;
     const before = anchorEl ? anchorEl.getBoundingClientRect().top : null;
@@ -1069,7 +1078,11 @@ function renderRound(main, params, flash, previewClient) {
       })(),
       ro ? null : el("div", { class: "shot-tools" }, [
         /* (update 1239: no Add a shot: Next shot on the last shot makes the next one) */
-        strokes.length > 1 ? (() => { const b = el("button", { type: "button", class: "link danger" }, "Remove last shot"); b.addEventListener("click", () => { strokes.pop(); changed(); }); return b; })() : null,
+        /* (update 1309) removes the last shot played (not the empty one waiting for the next); an empty next shot comes back */
+        strokes.some((x, i) => i > 0 && !blankOf(x)) ? (() => { const b = el("button", { type: "button", class: "link danger" }, "Remove last shot"); b.addEventListener("click", () => {
+          while (strokes.length > 1 && blankOf(strokes.at(-1))) strokes.pop();
+          if (strokes.length > 1) strokes.pop();
+          changed(); }); return b; })() : null,
         resetHoleBtn(), // (update 1233: here, with the other hole tools)
       ]),
     ]);
@@ -1202,6 +1215,7 @@ function renderRound(main, params, flash, previewClient) {
   }
   function startListening() {
     if (!SpeechRec || listening) return;
+    try { window.dispatchEvent(new CustomEvent("mic-claim", { detail: "entry" })); } catch { /* */ } // (update 1309: Cal lets go of the microphone)
     const rec = new SpeechRec();
     rec.lang = navigator.language || "en-US"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
     const before = voiceText ? `${voiceText.trim().replace(/[.!?]?$/, ".")} ` : "";
@@ -1223,7 +1237,14 @@ function renderRound(main, params, flash, previewClient) {
     try { rec.start(); listening = rec; } catch { listening = null; }
     if (voiceOpen) drawHole();
   }
-  function stopListening() { try { listening?.stop(); } catch { /* already stopped */ } listening = null; }
+  function stopListening() { const r = listening; listening = null; try { r?.stop(); } catch { /* already stopped */ }
+    // (update 1309) one that never says it ended would keep the microphone from Cal: let go of it for good
+    if (r) setTimeout(() => { try { r.onend = r.onerror = r.onresult = null; r.abort(); } catch { /* */ } }, 1500); }
+  // (update 1309) Cal is about to listen: Voice input here lets go of the microphone first (it was cutting Cal off)
+  const onMicClaim = (e) => { if (window.__calShotPage !== calTok) { window.removeEventListener("mic-claim", onMicClaim); return; }
+    if (e.detail !== "cal" || !listening) return; const r = listening; listening = null;
+    try { r.onend = r.onerror = r.onresult = null; r.abort(); } catch { /* */ } if (voiceOpen) drawHole(); };
+  window.addEventListener("mic-claim", onMicClaim);
   // (update 644) a shot said to Cal ("I just hit a 5 iron to the green, 25 ft left"): the next shot on the hole you're on
   async function takeCalShot() {
     let p = null; try { p = JSON.parse(sessionStorage.getItem("cal.shot") || "null"); } catch { /* */ }

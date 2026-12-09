@@ -20,7 +20,18 @@ export function golfFix(text) {
     .replace(/\bpotted\b/gi, "putted").replace(/\bpots\b/gi, "putts").replace(/\bpot\b/gi, "putt")
     .replace(/\b(the|a|my|that|this|first|second|third|1st|2nd|3rd|last|lag|tap|short|long|birdie|par|bogey|eagle|for|one|two|three|1|2|3)([\s-]+)put(s?)\b/gi, "$1$2putt$3")
     .replace(/\bput(s?)(?=\s+(?:from|for|of|left|missed|lipped|burned|short|long|past)\b)/gi, "putt$1")
-    .replace(/\bputting it\b/gi, "putting it");
+    .replace(/\bputting it\b/gi, "putting it")
+    // (update 1309) what speech recognition often hears instead: "I missed the butt by 3 feet", "pudding", "tea shot"
+    .replace(/\bbutt(s|ed|ing)?\b/gi, (m, e) => `putt${e ? e.toLowerCase() : ""}`)
+    .replace(/\b(the|a|my|that|this|first|second|lag|tap|short|birdie|par|bogey|eagle)\s+(but|bud|puck|pup)\b/gi, "$1 putt")
+    .replace(/\b(missed|made|holed|sank|lipped out) (but|bud|put|pot)\b/gi, "$1 putt")
+    .replace(/\bpudding\b/gi, "putting")
+    .replace(/\btea (box|shot|ball)\b/gi, "tee $1").replace(/\boff the tea\b/gi, "off the tee")
+    .replace(/\bfair ?way's\b/gi, "fairway").replace(/\bfair way\b/gi, "fairway").replace(/\bfairly\b(?=\s*(?:,|\.|$|\s(?:with|and|then|\d)))/gi, "fairway")
+    .replace(/\b(\d+|a few|couple of)\s+(feat|feed|fee)\b/gi, "$1 feet")
+    .replace(/\bin the whole\b/gi, "in the hole").replace(/\b(hold|hole) (it|out)\b/gi, "holed $2")
+    .replace(/\bbunk her\b/gi, "bunker").replace(/\bdry ver\b/gi, "driver")
+    .replace(/\b(\d{1,2}) (irony|irons|eye ron|i earn|i run)\b/gi, "$1 iron");
 }
 
 /** How golf-like a heard phrase is (to pick the best of the recognizer's guesses). */

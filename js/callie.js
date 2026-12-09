@@ -985,9 +985,11 @@ export async function openCallie() {
    as the next shot on the hole you're on. The round page does the adding (the same as its own Voice input). */
 const SHOT_TALK = /\b(i|just|then)\s+(just\s+)?(hit|holed|made|missed|chipped|pitched|putted|drove|teed off|laid up|punched|bladed|topped|sank|duffed|lagged|tapped in)\b|^\s*(hit|holed|made|missed|chipped|putted|sank|drove)\b|\b(\d{1,2}|a|my)\s?-?(iron|wood|hybrid|wedge|i)\b.{0,40}\b(to|into|on|in|onto|over|short of)\s+(the\s+)?(green|fairway|rough|bunker|sand|trap|water|trees|fringe|hole)\b|\bdriver\b.{0,30}\b(fairway|rough|bunker|trees|water)\b/i;
 export async function shotFromTalk(text) {
-  if (!SHOT_TALK.test(text) || /\?\s*$/.test(text) || /^\s*(how|what|who|which|when|where|why|is|are|does|do|did|can|should)\b/i.test(text)) return null;
+  // (update 1309) what was misheard ("I missed the butt by 3 feet") is fixed before deciding it's a shot
   const { parseShots, golfFix } = await import("./voiceShots.js");
-  const r = parseShots(golfFix(text), { bag: [] });
+  text = golfFix(text);
+  if (!SHOT_TALK.test(text) || /\?\s*$/.test(text) || /^\s*(how|what|who|which|when|where|why|is|are|does|do|did|can|should)\b/i.test(text)) return null;
+  const r = parseShots(text, { bag: [] });
   if (!r.shots.length || !r.shots.some((x) => x.endLie)) return null;
   const { getState } = await import("./auth.js"), st = getState();
   const { myEntryKey } = await import("./views/dataEntry.js"), { watchMyRounds } = await import("./rounds.js");

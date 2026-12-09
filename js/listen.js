@@ -34,6 +34,11 @@ export async function warmMic() {
 }
 const logMiss = (ms) => import("./perf.js").then((m) => m.bootLog(`voice: heard nothing after ${ms} ms (${whyNothing()})`)).catch(() => {});
 let startedAt = 0;
+// (update 1309) a recogniser that was told to stop but never said it ended still holds the microphone, and the next one
+// is cut off at once ("it was interrupted"): it's aborted and let go (its events no longer answer)
+function release() { const old = R; R = null; running = false; stopping = false; count = 0; skip = 0; try { old?.abort(); } catch { /* */ } }
+// (update 1309) one microphone for the page: Data Entry's own Voice input and Cal's each let the other go before starting
+if (typeof window !== "undefined") window.addEventListener?.("mic-claim", (e) => { if (e.detail !== "cal" && (running || stopping)) { owner = null; release(); } });
 function rec() {
   if (R) return R;
   // (update 684) each recogniser answers only while it's the current one: an old one being dropped (aborted) used to
@@ -42,7 +47,8 @@ function rec() {
   me.lang = navigator.language || "en-US"; me.continuous = true; me.interimResults = true; me.maxAlternatives = 1;
   const cur = () => R === me;
   me.onstart = () => { if (!cur()) return; running = true; mark("started"); };
-  me.onaudiostart = () => { if (cur()) { mark("audio"); owner?._live?.(); } }; // (update 1308: the microphone is really on) me.onsoundstart = () => { if (cur()) mark("sound"); }; me.onspeechstart = () => { if (cur()) mark("speech"); };
+  me.onaudiostart = () => { if (cur()) { mark("audio"); owner?._live?.(); } }; // (update 1308: the microphone is really on)
+  me.onsoundstart = () => { if (cur()) mark("sound"); }; me.onspeechstart = () => { if (cur()) mark("speech"); };
   me.onresult = (e) => { if (!cur()) return; count = e.results.length; lastEvt = Date.now(); owner?._live?.(); owner?._result(e); };
   me.onerror = (e) => { if (!cur()) return; mark("error", e.error || "unknown"); owner?._error(e); };
   me.onend = () => { if (!cur()) return; if (!diag.speech && startedAt) logMiss(Date.now() - startedAt); mark("ended"); running = false; stopping = false; count = 0; skip = 0; const o = owner; o?._end(); };
@@ -86,16 +92,17 @@ export function listener({ onText = () => {}, onBlocked = () => {}, onPause = ()
     },
     async stop() {
       const was = active; active = false;
-      if (owner === self && running) { stopping = true; try { R.stop(); } catch { /* */ } await Promise.race([ended, new Promise((res) => setTimeout(res, 1500))]); }
+      if (owner === self && running) { stopping = true; try { R.stop(); } catch { /* */ } await Promise.race([ended, new Promise((res) => setTimeout(res, 1500))]); if (running || stopping) release(); }
       if (owner === self) owner = null;
       return was || done || fin || tmp ? text() : "";
     },
-    cancel() { active = false; if (owner === self) { owner = null; try { if (running) { stopping = true; R.stop(); } } catch { /* */ } } },
+    cancel() { active = false; if (owner === self) { owner = null; try { if (running) { stopping = true; const me = R; R.stop(); setTimeout(() => { if (R === me && (running || stopping)) release(); }, 1500); } } catch { /* */ } } },
   };
   const begin = () => {
     // (update 1305) Cal's spoken answer stopped first: while the phone was still speaking (or holding its audio for it) the
     // next question heard nothing ("I didn't catch that" from the second question on). Done here, straight from the touch.
     try { if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) window.speechSynthesis.cancel(); } catch { /* */ }
+    try { window.dispatchEvent(new CustomEvent("mic-claim", { detail: "cal" })); } catch { /* */ } // (update 1309: Data Entry's Voice input lets go)
     fin = ""; tmp = ""; began = Date.now(); heard = false;
     ended = new Promise((res) => { endRes = res; });
     const used = !!R; let r = rec(); // (update 1308: used: one from an earlier question)
