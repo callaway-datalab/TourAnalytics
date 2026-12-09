@@ -265,7 +265,7 @@ var ALIASES = {
   lie: ["lie", "startlie"],
   dogleg: ["dogleg"],
   pin: ["pinlocation", "pin", "pinposition"],
-  puttBreak: ["putttotalbreak", "puttbreak", "break"],
+  puttBreak: ["putttotalbreak", "puttbreak", "break", "greenbreak"],
   missDir: ["fwymissdirection", "missdirection", "fairwaymiss"],
   hitFwy: ["hitfwy", "fairwayhit", "hitfairway"],
   dispersion: ["dispersionleave", "lateralleave", "leftright"],
@@ -290,6 +290,12 @@ var ALIASES = {
   ballModel: ["ballmodel", "ball", "balltype"]
 };
 var GEAR = /* @__PURE__ */ new Map();
+var gearInfo = (v) => GEAR.get(v) || (() => {
+  const [kind, ...r] = String(v).split("|");
+  const name = r.join("|");
+  const sp = name.indexOf(" ");
+  return { kind, brand: sp > 0 ? name.slice(0, sp) : name, model: sp > 0 ? name.slice(sp + 1) : "" };
+})();
 function clubGroup(name) {
   const s = String(name).toLowerCase().replace(/\s+/g, "");
   if (/driver|^1w$/.test(s)) return "Driver";
@@ -343,7 +349,7 @@ var STAT_TYPES = {
   owgr: ["owgr", "worldranking"]
 };
 var STAT_DEFS = {
-  sg: { label: "Strokes Gained", higher: true, dp: 2, help: "Strokes gained against the baseline, per round." },
+  sg: { label: "Strokes Gained", higher: true, dp: 2, help: "Per round." },
   scoring: { label: "Scoring Avg", higher: false, dp: 2, help: "Strokes per 18 holes. Lower is better." },
   par3: { label: "Par 3 Scoring Avg", higher: false, dp: 2, help: "Average score on par 3s. Lower is better." },
   par4: { label: "Par 4 Scoring Avg", higher: false, dp: 2, help: "Average score on par 4s. Lower is better." },
@@ -396,6 +402,10 @@ var looseStatKey = (q) => {
   const par = q.match(/par([345])s?(?!\d)/);
   if (par && /scor|avg|average|perf|strokes/.test(q) && !/gir|greens?inreg|birdie|bogey|eagle|par(or|orbetter)/.test(q)) return `par${par[1]}`;
   if ((/^gir/.test(q) || /gir(pct|percent|percentage)?$/.test(q) || /greens?inreg/.test(q)) && !/par3(?!\d)/.test(q)) return "gir";
+  if (!/rank|pos(ition)?$/.test(q)) {
+    if (/drivingdist|drivedist|distanceofdrive|^avgdrive|^drivedistance|^drivingdistance/.test(q)) return "drive";
+    if (/drivingacc|fairways?hit|hitfairways?|fairways?(pct|percent|percentage)|fwy(hit|pct|percent)/.test(q)) return "fwy";
+  }
   if (/proxim|^prox|dist(ance)?to(the)?(pin|hole|cup)|(feet|ft)(from|to)(the)?(pin|hole|cup)/.test(q) && !/pct|percent|rank/.test(q)) return "prox";
   return null;
 };
@@ -458,24 +468,24 @@ var birthOfRounds = (rounds) => {
   for (const rd of rounds || []) if (rd.birth) return rd.birth;
   return null;
 };
-function prepare(rows, idx) {
+function prepare(rows, idx, key = null) {
   const get = (r, f) => idx[f] === void 0 ? null : r[idx[f]];
   const shotCols = ["onGreen", "proximity", "upDown", "holeOut", "hitFwy", "missDir", "driveDist"].some((f) => idx[f] !== void 0);
   const rounds = /* @__PURE__ */ new Map();
   const roundOf = (r) => {
     const date = get(r, "date") ?? "", event = get(r, "event") ?? "", rnd = get(r, "round") ?? "";
-    const key = idx.round !== void 0 && !isNull(rnd) && isNaN(Number(rnd)) ? String(rnd) : `${date}|${event}|${isNull(rnd) ? "" : rnd}`;
-    if (!rounds.has(key)) {
+    const key2 = idx.round !== void 0 && !isNull(rnd) && isNaN(Number(rnd)) ? String(rnd) : `${date}|${event}|${isNull(rnd) ? "" : rnd}`;
+    if (!rounds.has(key2)) {
       const d = new Date(date);
       const year = get(r, "year") ?? (isNaN(d) ? "" : d.getFullYear());
       const tour = idx.tour !== void 0 && !isNull(get(r, "tour")) ? String(get(r, "tour")) : "";
       const course = idx.course !== void 0 && !isNull(get(r, "course")) ? String(get(r, "course")).trim() : "";
       const noRound = idx.round !== void 0 && isNull(rnd);
-      rounds.set(key, { key, date: String(date), event: String(event), roundNo: noRound || isNaN(Number(rnd)) ? "" : String(Number(rnd)), year: String(year ?? ""), tour, ...course ? { course } : {}, shots: [], ...noRound ? { eventLevel: true } : {} });
+      rounds.set(key2, { key: key2, date: String(date), event: String(event), roundNo: noRound || isNaN(Number(rnd)) ? "" : String(Number(rnd)), year: String(year ?? ""), tour, ...course ? { course } : {}, shots: [], ...noRound ? { eventLevel: true } : {} });
       const bd = idx.birth !== void 0 ? birthOf(get(r, "birth")) : null;
-      if (bd) rounds.get(key).birth = bd;
+      if (bd) rounds.get(key2).birth = bd;
     }
-    return rounds.get(key);
+    return rounds.get(key2);
   };
   const known = (v) => v == null || isNull(v) || /^(unknown|unk|n\/a|-+|\?)$/i.test(String(v).trim()) || String(v).trim() === "" ? null : String(v).trim();
   const equip = (r) => {
@@ -488,6 +498,11 @@ function prepare(rows, idx) {
     if (gear && !GEAR.has(gear)) GEAR.set(gear, { kind: clubCat || "Other", brand, model });
     if (ball && !GEAR.has(`Ball|${ball}`)) GEAR.set(`Ball|${ball}`, { kind: "Ball", brand: bb, model: bm });
     return { club, clubCat, gear, ball };
+  };
+  const brkOf = (r, cat) => {
+    if (idx.puttBreak === void 0 || cat !== "PUTT") return null;
+    const v = get(r, "puttBreak");
+    return v == null || isNull(v) || String(v).trim() === "" ? null : String(v).trim();
   };
   const hasEquip = ["club", "clubType", "clubBrand", "clubModel", "ballBrand", "ballModel"].some((f) => idx[f] !== void 0);
   for (const r of rows) {
@@ -505,15 +520,17 @@ function prepare(rows, idx) {
         const lie2 = get(r, "lie"), dist2 = get(r, "distanceRange");
         const rd2 = roundOf(r);
         const eq2 = hasEquip ? equip(r) : null;
+        const oc = catMemo(get(r, "category")), ob = brkOf(r, oc);
         (rd2.obs ||= []).push({
           k: statKey,
-          cat: catMemo(get(r, "category")),
+          cat: oc,
           lie: isNull(lie2) ? null : String(lie2),
           dist: isNull(dist2) ? null : String(dist2),
+          ...ob ? { brk: ob } : {},
           v,
           w: aw !== null && aw > 0 ? aw : 1,
           file: true,
-          ...eq2?.gear ? { gear: eq2.gear } : {},
+          ...eq2?.gear ? { gear: eq2.gear } : eq2?.clubCat ? { gk: eq2.clubCat } : {},
           ...eq2?.ball ? { ball: eq2.ball } : {}
         });
         continue;
@@ -526,7 +543,8 @@ function prepare(rows, idx) {
     if (!cat || sg === null || w === null || w <= 0) continue;
     const lie = get(r, "lie"), dist = get(r, "distanceRange");
     const eq = hasEquip ? equip(r) : { club: null, clubCat: null, gear: null, ball: null };
-    const shot = { cat, sg, w, r, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...eq, ...idx.hole !== void 0 ? { hole: num(get(r, "hole")) } : {} };
+    const sb = brkOf(r, cat);
+    const shot = { cat, sg, w, r, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...sb ? { brk: sb } : {}, ...eq, ...idx.hole !== void 0 ? { hole: num(get(r, "hole")) } : {} };
     const rd = roundOf(r);
     rd.shots.push(shot);
     if (shotCols) shotObs(rd, shot, r, idx);
@@ -547,12 +565,115 @@ function prepare(rows, idx) {
     if (o.file && fracKeys.has(k) && !over.has(k)) o.v *= 100;
   }
   if (idx.date !== void 0) list.sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
+  if (hasEquip) fillModels(list);
+  if (key) applyProductEdits(key, list);
   return list;
+}
+var PEDITS = /* @__PURE__ */ new Map();
+function applyProductEdits(key, rounds) {
+  const eds = PEDITS.get(key);
+  if (!eds?.length || !rounds?.length) return;
+  const yOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4));
+  const byEv = /* @__PURE__ */ new Map();
+  for (const e of eds) {
+    if (e.type === "rename") continue;
+    const k = `${e.event}|${e.year}`;
+    (byEv.get(k) || byEv.set(k, []).get(k)).push(e);
+  }
+  const rs = /* @__PURE__ */ new Map();
+  for (const rd of rounds) {
+    const k = `${rd.event}|${yOf(rd)}`;
+    if (byEv.has(k)) (rs.get(k) || rs.set(k, []).get(k)).push(rd);
+  }
+  for (const [k, list] of rs) for (const e of byEv.get(k)) {
+    const ball = e.pk === "Balls", kinds = e.kinds || [];
+    const val = (x) => ball ? x.ball ? `Ball|${x.ball}` : null : x.gear || null;
+    const put = (x) => {
+      if (ball) x.ball = String(e.to).replace(/^Ball\|/, "");
+      else x.gear = e.to;
+    };
+    const kindOf = (x, isObs) => {
+      const v = val(x);
+      return v ? gearInfo(v).kind : isObs ? null : x.clubCat || null;
+    };
+    const hit = e.from != null && list.some((rd) => rd.shots.some((x) => val(x) === e.from));
+    const fromKind = e.from ? gearInfo(e.from).kind : null;
+    const match = (x, isObs) => {
+      if (e.from == null) return !val(x) && !isObs && (ball || kinds.includes(x.clubCat));
+      if (hit) return val(x) === e.from;
+      const kd = kindOf(x, isObs);
+      return ball ? !!val(x) : kd != null && kd === fromKind;
+    };
+    for (const rd of list) {
+      for (const x of rd.shots) if (match(x, false)) put(x);
+      for (const o of rd.obs || []) if (val(o) != null && match(o, true)) put(o);
+    }
+  }
+  for (const e of eds) {
+    if (e.type !== "rename" || !e.from || !e.to) continue;
+    const ball = /^Ball\|/.test(e.from);
+    for (const rd of rounds) for (const x of [...rd.shots || [], ...rd.obs || []]) {
+      if (ball) {
+        if (x.ball && `Ball|${x.ball}` === e.from) x.ball = String(e.to).replace(/^Ball\|/, "");
+      } else if (x.gear === e.from) x.gear = e.to;
+    }
+  }
+}
+function fillModels(list) {
+  const yearOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4));
+  const events = [], byKey = /* @__PURE__ */ new Map();
+  for (const rd of list) {
+    const k = `${rd.event}|${yearOf(rd)}`, t = Date.parse(rd.date) || 0;
+    let e = byKey.get(k);
+    if (!e) {
+      e = { year: yearOf(rd), rounds: [], t };
+      byKey.set(k, e);
+      events.push(e);
+    }
+    e.rounds.push(rd);
+    if (t && (!e.t || t < e.t)) e.t = t;
+  }
+  events.sort((a, b) => a.t - b.t);
+  const kindOf = (o) => o.gk || (o.cat === "OTT" ? /non[\s-]*driver/i.test(String(o.dist || "")) ? "Non-Driver" : /driver/i.test(String(o.dist || "")) ? "Driver" : null : o.cat === "PUTT" ? "Putter" : null);
+  if (!events.some((e) => e.rounds.some((rd) => rd.shots.some((s) => !s.gear && s.clubCat) || (rd.obs || []).some((o) => !o.gear && kindOf(o))))) return;
+  for (const e of events) {
+    const m = /* @__PURE__ */ new Map();
+    for (const rd of e.rounds) for (const s of rd.shots) if (s.gear && s.clubCat) {
+      const c = m.get(s.clubCat) || m.set(s.clubCat, /* @__PURE__ */ new Map()).get(s.clubCat);
+      c.set(s.gear, (c.get(s.gear) || 0) + (s.w || 1));
+    }
+    e.models = new Map([...m].map(([k, c]) => [k, [...c].sort((a, b) => b[1] - a[1])[0][0]]));
+  }
+  events.forEach((e, i) => {
+    const memo2 = /* @__PURE__ */ new Map();
+    const pick = (cat) => {
+      if (memo2.has(cat)) return memo2.get(cat);
+      let g = e.models.get(cat) || null;
+      for (let j = i - 1; !g && j >= 0; j--) if (events[j].year === e.year) g = events[j].models.get(cat) || null;
+      for (let j = i + 1; !g && j < events.length; j++) if (events[j].year === e.year) g = events[j].models.get(cat) || null;
+      memo2.set(cat, g);
+      return g;
+    };
+    for (const rd of e.rounds) {
+      for (const s of rd.shots) if (!s.gear && s.clubCat) {
+        const g = pick(s.clubCat);
+        if (g) s.gear = g;
+      }
+      for (const o of rd.obs || []) if (!o.gear) {
+        const k = kindOf(o);
+        if (k) {
+          const g = pick(k);
+          if (g) o.gear = g;
+        }
+        if (o.gk) delete o.gk;
+      }
+    }
+  });
 }
 function shotObs(rd, s, r, idx) {
   const col = (f) => idx[f] === void 0 ? null : r[idx[f]];
   const add = (k, v) => {
-    if (v !== null && v !== void 0 && Number.isFinite(v)) (rd.obs ||= []).push({ k, cat: s.cat, lie: s.lie, dist: s.dist, v, w: s.w, ...s.gear ? { gear: s.gear } : {}, ...s.ball ? { ball: s.ball } : {} });
+    if (v !== null && v !== void 0 && Number.isFinite(v)) (rd.obs ||= []).push({ k, cat: s.cat, lie: s.lie, dist: s.dist, ...s.brk ? { brk: s.brk } : {}, v, w: s.w, ...s.gear ? { gear: s.gear } : s.clubCat ? { gk: s.clubCat } : {}, ...s.ball ? { ball: s.ball } : {} });
   };
   const holed = truthy(col("holeOut")) === true;
   if (s.cat === "APP" || s.cat === "ARG") {
@@ -627,19 +748,19 @@ function yearBuilder(year) {
     b.set(a);
     return b;
   };
-  let sI = new Uint32Array(7 * 4096), sF = new Float32Array(2 * 4096), oI = new Uint32Array(6 * 1024), oF = new Float32Array(2 * 1024), nS = 0, nO = 0;
+  let sI = new Uint32Array(8 * 4096), sF = new Float32Array(2 * 4096), oI = new Uint32Array(7 * 1024), oF = new Float32Array(2 * 1024), nS = 0, nO = 0, anyBrk = false;
   const hp = [];
   return {
     add(p, rounds) {
       const rs = [];
       for (const rd of rounds) {
         const ns = rd.shots.length, obs = rd.obs || [], no = obs.length;
-        sI = grow(sI, (nS + ns) * 7);
+        sI = grow(sI, (nS + ns) * 8);
         sF = grow(sF, (nS + ns) * 2);
-        oI = grow(oI, (nO + no) * 6);
+        oI = grow(oI, (nO + no) * 7);
         oF = grow(oF, (nO + no) * 2);
         for (const x of rd.shots) {
-          const b = nS * 7;
+          const b = nS * 8;
           sI[b] = id(x.cat);
           sI[b + 1] = id(x.lie);
           sI[b + 2] = id(x.dist);
@@ -647,18 +768,22 @@ function yearBuilder(year) {
           sI[b + 4] = id(x.clubCat);
           sI[b + 5] = id(x.gear);
           sI[b + 6] = id(x.ball);
+          sI[b + 7] = id(x.brk);
+          if (x.brk) anyBrk = true;
           sF[nS * 2] = x.sg;
           sF[nS * 2 + 1] = x.w;
           nS++;
         }
         for (const o of obs) {
-          const b = nO * 6;
+          const b = nO * 7;
           oI[b] = id(o.k);
           oI[b + 1] = id(o.cat);
           oI[b + 2] = id(o.lie);
           oI[b + 3] = id(o.dist);
           oI[b + 4] = id(o.gear);
           oI[b + 5] = id(o.ball);
+          oI[b + 6] = id(o.brk);
+          if (o.brk) anyBrk = true;
           oF[nO * 2] = o.v;
           oF[nO * 2 + 1] = o.w;
           nO++;
@@ -670,8 +795,14 @@ function yearBuilder(year) {
     },
     finish() {
       const wide = dict.length > 65535, I = wide ? Uint32Array : Uint16Array;
-      const header = new TextEncoder().encode(JSON.stringify({ v: 2, year, wide, nS, nO, dict, players: hp }));
-      const parts = [I.from(sI.subarray(0, nS * 7)), sF.subarray(0, nS * 2), I.from(oI.subarray(0, nO * 6)), oF.subarray(0, nO * 2)];
+      const header = new TextEncoder().encode(JSON.stringify({ v: anyBrk ? 3 : 2, year, wide, nS, nO, dict, players: hp }));
+      const cols = (a, n, w) => {
+        if (anyBrk) return I.from(a.subarray(0, n * w));
+        const out2 = new I(n * (w - 1));
+        for (let i = 0; i < n; i++) for (let c = 0; c < w - 1; c++) out2[i * (w - 1) + c] = a[i * w + c];
+        return out2;
+      };
+      const parts = [cols(sI, nS, 8), sF.subarray(0, nS * 2), cols(oI, nO, 7), oF.subarray(0, nO * 2)];
       const pad4 = (n) => n + 3 & ~3;
       let size = pad4(8 + header.length);
       for (const t of parts) size = pad4(size + t.byteLength);
@@ -703,315 +834,6 @@ function detailBuilder() {
       return [...years].map(([year, b]) => ({ year, bytes: b.finish() }));
     }
   };
-}
-function mergeDetailYears(list) {
-  if (list.length === 1) return list[0];
-  let b = null;
-  for (const bytes of list) {
-    const ps = decodeFieldDetail(bytes);
-    for (const p of ps) {
-      b ||= yearBuilder(p.rounds[0]?.year ?? "");
-      b.add(p, p.rounds);
-    }
-  }
-  return (b || yearBuilder("")).finish();
-}
-var r4 = (x) => Math.round(x * 1e4) / 1e4;
-var own = (o, k, v) => Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true });
-var ShotV = class {
-  constructor(t, i) {
-    this.t = t;
-    this.i = i;
-  }
-  get cat() {
-    return this.t.d[this.t.I[this.i * this.t.N]];
-  }
-  set cat(v) {
-    own(this, "cat", v);
-  }
-  get lie() {
-    return this.t.d[this.t.I[this.i * this.t.N + 1]];
-  }
-  set lie(v) {
-    own(this, "lie", v);
-  }
-  get dist() {
-    return this.t.d[this.t.I[this.i * this.t.N + 2]];
-  }
-  set dist(v) {
-    own(this, "dist", v);
-  }
-  get club() {
-    return this.t.clubs ? this.t.d[this.t.I[this.i * this.t.N + 3]] : void 0;
-  }
-  set club(v) {
-    own(this, "club", v);
-  }
-  get clubCat() {
-    return this.t.clubs ? this.t.d[this.t.I[this.i * this.t.N + 4]] : void 0;
-  }
-  set clubCat(v) {
-    own(this, "clubCat", v);
-  }
-  get gear() {
-    const x = this.t.N === 7 ? this.t.I[this.i * 7 + 5] : 0;
-    return x ? this.t.d[x] : void 0;
-  }
-  set gear(v) {
-    own(this, "gear", v);
-  }
-  get ball() {
-    const x = this.t.N === 7 ? this.t.I[this.i * 7 + 6] : 0;
-    return x ? this.t.d[x] : void 0;
-  }
-  set ball(v) {
-    own(this, "ball", v);
-  }
-  get sg() {
-    return r4(this.t.F[this.i * 2]);
-  }
-  set sg(v) {
-    own(this, "sg", v);
-  }
-  get w() {
-    return r4(this.t.F[this.i * 2 + 1]);
-  }
-  set w(v) {
-    own(this, "w", v);
-  }
-  toJSON() {
-    return { cat: this.cat, sg: this.sg, w: this.w, lie: this.lie, dist: this.dist, club: this.club, clubCat: this.clubCat, gear: this.gear, ball: this.ball };
-  }
-};
-var ObsV = class {
-  constructor(t, i) {
-    this.t = t;
-    this.i = i;
-  }
-  get k() {
-    return this.t.d[this.t.I[this.i * this.t.N]];
-  }
-  set k(v) {
-    own(this, "k", v);
-  }
-  get cat() {
-    return this.t.d[this.t.I[this.i * this.t.N + 1]];
-  }
-  set cat(v) {
-    own(this, "cat", v);
-  }
-  get lie() {
-    return this.t.d[this.t.I[this.i * this.t.N + 2]];
-  }
-  set lie(v) {
-    own(this, "lie", v);
-  }
-  get dist() {
-    return this.t.d[this.t.I[this.i * this.t.N + 3]];
-  }
-  set dist(v) {
-    own(this, "dist", v);
-  }
-  get gear() {
-    const x = this.t.N === 6 ? this.t.I[this.i * 6 + 4] : 0;
-    return x ? this.t.d[x] : void 0;
-  }
-  set gear(v) {
-    own(this, "gear", v);
-  }
-  get ball() {
-    const x = this.t.N === 6 ? this.t.I[this.i * 6 + 5] : 0;
-    return x ? this.t.d[x] : void 0;
-  }
-  set ball(v) {
-    own(this, "ball", v);
-  }
-  get v() {
-    return r4(this.t.F[this.i * 2]);
-  }
-  set v(x) {
-    own(this, "v", x);
-  }
-  get w() {
-    return r4(this.t.F[this.i * 2 + 1]);
-  }
-  set w(x) {
-    own(this, "w", x);
-  }
-  toJSON() {
-    return { k: this.k, cat: this.cat, lie: this.lie, dist: this.dist, gear: this.gear, ball: this.ball, v: this.v, w: this.w };
-  }
-};
-var StatV = class extends ObsV {
-  get sg() {
-    return 0;
-  }
-  set sg(v) {
-    own(this, "sg", v);
-  }
-  get club() {
-    return null;
-  }
-  set club(v) {
-    own(this, "club", v);
-  }
-  get clubCat() {
-    return null;
-  }
-  set clubCat(v) {
-    own(this, "clubCat", v);
-  }
-  toJSON() {
-    return { cat: this.cat, lie: this.lie, dist: this.dist, v: this.v, w: this.w, sg: 0, club: null, clubCat: null, gear: this.gear, ball: this.ball };
-  }
-};
-var ColList = class _ColList {
-  constructor(t, View, start, n, idx = null) {
-    this.t = t;
-    this.View = View;
-    this.start = start;
-    this.n = n;
-    this.idx = idx;
-  }
-  get length() {
-    return this.n;
-  }
-  pos(j) {
-    return this.idx ? this.idx[j] : this.start + j;
-  }
-  at(j) {
-    if (j < 0) j += this.n;
-    return j >= 0 && j < this.n ? new this.View(this.t, this.pos(j)) : void 0;
-  }
-  [Symbol.iterator]() {
-    let j = 0;
-    const me = this;
-    return { next: () => j < me.n ? { value: new me.View(me.t, me.pos(j++)), done: false } : { value: void 0, done: true }, [Symbol.iterator]() {
-      return this;
-    } };
-  }
-  forEach(f) {
-    for (let j = 0; j < this.n; j++) f(new this.View(this.t, this.pos(j)), j, this);
-  }
-  map(f) {
-    const out = new Array(this.n);
-    for (let j = 0; j < this.n; j++) out[j] = f(new this.View(this.t, this.pos(j)), j, this);
-    return out;
-  }
-  flatMap(f) {
-    return this.map(f).flat();
-  }
-  filter(f) {
-    const keep = new Uint32Array(this.n);
-    let m = 0;
-    for (let j = 0; j < this.n; j++) {
-      const p = this.pos(j);
-      if (f(new this.View(this.t, p), j, this)) keep[m++] = p;
-    }
-    return new _ColList(this.t, this.View, 0, m, keep.slice(0, m));
-  }
-  reduce(f, init) {
-    let j = 0, acc = init;
-    if (arguments.length < 2) {
-      if (!this.n) throw new TypeError("Reduce of empty list with no initial value");
-      acc = new this.View(this.t, this.pos(0));
-      j = 1;
-    }
-    for (; j < this.n; j++) acc = f(acc, new this.View(this.t, this.pos(j)), j, this);
-    return acc;
-  }
-  some(f) {
-    for (let j = 0; j < this.n; j++) if (f(new this.View(this.t, this.pos(j)), j, this)) return true;
-    return false;
-  }
-  every(f) {
-    for (let j = 0; j < this.n; j++) if (!f(new this.View(this.t, this.pos(j)), j, this)) return false;
-    return true;
-  }
-  find(f) {
-    for (let j = 0; j < this.n; j++) {
-      const v = new this.View(this.t, this.pos(j));
-      if (f(v, j, this)) return v;
-    }
-    return void 0;
-  }
-  findIndex(f) {
-    for (let j = 0; j < this.n; j++) if (f(new this.View(this.t, this.pos(j)), j, this)) return j;
-    return -1;
-  }
-  slice(a = 0, b = this.n) {
-    if (a < 0) a += this.n;
-    if (b < 0) b += this.n;
-    a = Math.max(0, Math.min(this.n, a));
-    b = Math.max(a, Math.min(this.n, b));
-    const idx = new Uint32Array(b - a);
-    for (let j = a; j < b; j++) idx[j - a] = this.pos(j);
-    return new _ColList(this.t, this.View, 0, b - a, idx);
-  }
-  concat(...more) {
-    return [...this, ...more.flatMap((x) => x && typeof x[Symbol.iterator] === "function" && typeof x !== "string" ? [...x] : [x])];
-  }
-  sort(f) {
-    return [...this].sort(f);
-  }
-  toArray() {
-    return [...this];
-  }
-  /** (stats only) this round's entries of one stat, as shots, without making an object for each */
-  asStat(key) {
-    if (this.View !== ObsV) return null;
-    const keep = new Uint32Array(this.n);
-    let m = 0;
-    const { d, I, N } = this.t;
-    for (let j = 0; j < this.n; j++) {
-      const p = this.pos(j);
-      if (d[I[p * N]] === key) keep[m++] = p;
-    }
-    return new _ColList(this.t, StatV, 0, m, keep.slice(0, m));
-  }
-  toJSON() {
-    return this.toArray();
-  }
-};
-function decodeFieldDetail(bytes) {
-  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (new TextDecoder().decode(u8.subarray(0, 4)) !== MAGIC) throw new Error("Not a field detail file");
-  const hl = new DataView(u8.buffer, u8.byteOffset).getUint32(4, true);
-  const h = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl)));
-  if (h.v !== 1 && h.v !== 2) throw new Error("Unknown field detail version");
-  const SN = h.v === 2 ? 7 : 5, ON = h.v === 2 ? 6 : 4;
-  const pad4 = (n) => n + 3 & ~3;
-  const buf = u8.byteOffset % 4 === 0 ? u8.buffer : u8.slice().buffer, base = u8.byteOffset % 4 === 0 ? u8.byteOffset : 0;
-  const I = h.wide ? Uint32Array : Uint16Array, isz = h.wide ? 4 : 2;
-  let off = pad4(8 + hl);
-  const take = (T, n, sz) => {
-    const t = new T(buf, base + off, n).slice();
-    off = pad4(off + n * sz);
-    return t;
-  };
-  const sI = take(I, h.nS * SN, isz), sF = take(Float32Array, h.nS * 2, 4), oI = take(I, h.nO * ON, isz), oF = take(Float32Array, h.nO * 2, 4);
-  const d = h.dict;
-  let clubs = false;
-  for (let i = 0; i < h.nS && !clubs; i++) if (sI[i * SN + 3] || SN === 7 && (sI[i * SN + 5] || sI[i * SN + 6])) clubs = true;
-  const st = { d, I: sI, F: sF, N: SN, clubs }, ot = { d, I: oI, F: oF, N: ON };
-  const year = String(h.year ?? "");
-  let a = 0, b = 0;
-  return h.players.map(([key, name, rounds]) => ({
-    key,
-    name,
-    rounds: rounds.map(([rk, di, ei, roundNo, ti, ev, ns, no, ci]) => {
-      const shots = new ColList(st, ShotV, a, ns), obs = new ColList(ot, ObsV, b, no);
-      const has = /* @__PURE__ */ new Set();
-      for (let i = 0; i < no; i++) has.add(d[oI[(b + i) * ON]]);
-      if (ns) has.add("sg");
-      a += ns;
-      b += no;
-      const date = d[di] ?? "", event = d[ei] ?? "";
-      const rd = { key: rk ?? `${date}|${event}|${roundNo}`, date, event, roundNo, year, tour: d[ti] ?? "", ...ci && d[ci] ? { course: d[ci] } : {}, shots, obs, ...ev ? { eventLevel: true } : {} };
-      rd.has = has;
-      return rd;
-    })
-  }));
 }
 async function pipe(bytes, stream) {
   const out = new Response(new Blob([bytes]).stream().pipeThrough(stream));

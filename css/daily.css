@@ -6012,3 +6012,6 @@ html[data-theme] button.rd-saved-what { flex: 1 1 0; min-width: 0; width: auto; 
 html[data-theme] button.rd-saved-what strong { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
 html[data-theme] button.rd-saved-what > span { white-space: normal; }
 html[data-theme] .rd-saved-act, html[data-theme] .rd-saved-list li > .rd-saved-del { flex: 0 0 auto; }
+/* (update 1325) Putting's Break buttons: a small label before them */
+html[data-theme] .smx .smx-brks { align-items: center; }
+html[data-theme] .smx .smx-brk-l { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; margin-right: 2px; }

@@ -11,6 +11,7 @@
  * File layout: "TAD1", header length (u32), header JSON, then the packed arrays (each 4-byte aligned):
  *   shots: cat, lie, dist, club, clubCat, gear, ball (dictionary indexes) + sg, w (float32)
  *   obs:   k, cat, lie, dist, gear, ball (dictionary indexes) + v, w (float32)
+ * (update 1325, version 3: one more index on each, a putt's break; written only when the year has breaks)
  * (update 243, version 2: each shot's and stat's equipment, the club model and the ball, so the club and ball
  *  breakdowns work from the detail too. Version 1 files, without them, still read.)
  * Index 0 in the dictionary is "no value" (null).
@@ -33,34 +34,10 @@ export function encodeFieldDetail(players) {
   return [...years].map(([year, byP]) => ({ year, bytes: encodeYear([...byP.values()]) }));
 }
 
-function encodeYear(players) {
-  const dict = [null], at = new Map([[null, 0]]);
-  const id = (s) => { const k = s === undefined || s === null ? null : String(s); if (!at.has(k)) { at.set(k, dict.length); dict.push(k); } return at.get(k); };
-  let nS = 0, nO = 0;
-  for (const p of players) for (const rd of p.rounds) { nS += rd.shots.length; nO += (rd.obs || []).length; }
-  const sI = new Uint32Array(nS * 7), sF = new Float32Array(nS * 2), oI = new Uint32Array(nO * 6), oF = new Float32Array(nO * 2);
-  let a = 0, b = 0;
-  const hp = players.map((p) => [p.key, p.name, p.rounds.map((rd) => {
-    for (const s of rd.shots) { sI.set([id(s.cat), id(s.lie), id(s.dist), id(s.club), id(s.clubCat), id(s.gear), id(s.ball)], a * 7); sF[a * 2] = s.sg; sF[a * 2 + 1] = s.w; a++; }
-    for (const o of rd.obs || []) { oI.set([id(o.k), id(o.cat), id(o.lie), id(o.dist), id(o.gear), id(o.ball)], b * 6); oF[b * 2] = o.v; oF[b * 2 + 1] = o.w; b++; }
-    const plain = rd.key === `${rd.date}|${rd.event}|${rd.roundNo}`;
-    // [key (null when it's date|event|round), date, event, round, tour, event-level, shots, obs, course (update 160)]
-    return [plain ? null : rd.key, id(rd.date), id(rd.event), rd.roundNo, id(rd.tour), rd.eventLevel ? 1 : 0, rd.shots.length, (rd.obs || []).length, id(rd.course || null)];
-  })]);
-  // the indexes fit in 16 bits unless the dictionary is huge
-  const wide = dict.length > 65535, I = wide ? Uint32Array : Uint16Array;
-  const header = new TextEncoder().encode(JSON.stringify({ v: 2, year: players[0]?.rounds[0]?.year ?? "", wide, nS, nO, dict, players: hp }));
-  const parts = [I.from(sI), sF, I.from(oI), oF];
-  const pad4 = (n) => (n + 3) & ~3;
-  let size = pad4(8 + header.length);
-  for (const t of parts) size = pad4(size + t.byteLength);
-  const out = new Uint8Array(size);
-  out.set(new TextEncoder().encode(MAGIC), 0);
-  new DataView(out.buffer).setUint32(4, header.length, true);
-  out.set(header, 8);
-  let off = pad4(8 + header.length);
-  for (const t of parts) { out.set(new Uint8Array(t.buffer, t.byteOffset, t.byteLength), off); off = pad4(off + t.byteLength); }
-  return out;
+function encodeYear(players) { // (update 1325: through the builder, so both write the same files)
+  const b = yearBuilder(players[0]?.rounds[0]?.year ?? "");
+  for (const p of players) b.add(p, p.rounds);
+  return b.finish();
 }
 
 /* (update 403) The same files, built a player at a time: each player's rounds go straight into packed number arrays, so
@@ -71,16 +48,17 @@ function yearBuilder(year) {
   const dict = [null], at = new Map([[null, 0]]);
   const id = (s) => { const k = s === undefined || s === null ? null : String(s); let i = at.get(k); if (i === undefined) { i = dict.length; at.set(k, i); dict.push(k); } return i; };
   const grow = (a, need) => { if (need <= a.length) return a; const b = new a.constructor(Math.max(need, a.length * 2)); b.set(a); return b; };
-  let sI = new Uint32Array(7 * 4096), sF = new Float32Array(2 * 4096), oI = new Uint32Array(6 * 1024), oF = new Float32Array(2 * 1024), nS = 0, nO = 0;
+  // (update 1325) a putt's break as one more column (version 3); a year with no breaks is written as version 2, as before
+  let sI = new Uint32Array(8 * 4096), sF = new Float32Array(2 * 4096), oI = new Uint32Array(7 * 1024), oF = new Float32Array(2 * 1024), nS = 0, nO = 0, anyBrk = false;
   const hp = [];
   return {
     add(p, rounds) {
       const rs = [];
       for (const rd of rounds) {
         const ns = rd.shots.length, obs = rd.obs || [], no = obs.length;
-        sI = grow(sI, (nS + ns) * 7); sF = grow(sF, (nS + ns) * 2); oI = grow(oI, (nO + no) * 6); oF = grow(oF, (nO + no) * 2);
-        for (const x of rd.shots) { const b = nS * 7; sI[b] = id(x.cat); sI[b + 1] = id(x.lie); sI[b + 2] = id(x.dist); sI[b + 3] = id(x.club); sI[b + 4] = id(x.clubCat); sI[b + 5] = id(x.gear); sI[b + 6] = id(x.ball); sF[nS * 2] = x.sg; sF[nS * 2 + 1] = x.w; nS++; }
-        for (const o of obs) { const b = nO * 6; oI[b] = id(o.k); oI[b + 1] = id(o.cat); oI[b + 2] = id(o.lie); oI[b + 3] = id(o.dist); oI[b + 4] = id(o.gear); oI[b + 5] = id(o.ball); oF[nO * 2] = o.v; oF[nO * 2 + 1] = o.w; nO++; }
+        sI = grow(sI, (nS + ns) * 8); sF = grow(sF, (nS + ns) * 2); oI = grow(oI, (nO + no) * 7); oF = grow(oF, (nO + no) * 2);
+        for (const x of rd.shots) { const b = nS * 8; sI[b] = id(x.cat); sI[b + 1] = id(x.lie); sI[b + 2] = id(x.dist); sI[b + 3] = id(x.club); sI[b + 4] = id(x.clubCat); sI[b + 5] = id(x.gear); sI[b + 6] = id(x.ball); sI[b + 7] = id(x.brk); if (x.brk) anyBrk = true; sF[nS * 2] = x.sg; sF[nS * 2 + 1] = x.w; nS++; }
+        for (const o of obs) { const b = nO * 7; oI[b] = id(o.k); oI[b + 1] = id(o.cat); oI[b + 2] = id(o.lie); oI[b + 3] = id(o.dist); oI[b + 4] = id(o.gear); oI[b + 5] = id(o.ball); oI[b + 6] = id(o.brk); if (o.brk) anyBrk = true; oF[nO * 2] = o.v; oF[nO * 2 + 1] = o.w; nO++; }
         const plain = rd.key === `${rd.date}|${rd.event}|${rd.roundNo}`;
         rs.push([plain ? null : rd.key, id(rd.date), id(rd.event), rd.roundNo, id(rd.tour), rd.eventLevel ? 1 : 0, ns, no, id(rd.course || null)]);
       }
@@ -88,8 +66,10 @@ function yearBuilder(year) {
     },
     finish() {
       const wide = dict.length > 65535, I = wide ? Uint32Array : Uint16Array;
-      const header = new TextEncoder().encode(JSON.stringify({ v: 2, year, wide, nS, nO, dict, players: hp }));
-      const parts = [I.from(sI.subarray(0, nS * 7)), sF.subarray(0, nS * 2), I.from(oI.subarray(0, nO * 6)), oF.subarray(0, nO * 2)];
+      const header = new TextEncoder().encode(JSON.stringify({ v: anyBrk ? 3 : 2, year, wide, nS, nO, dict, players: hp }));
+      // (no breaks: each entry's last column left out, the version 2 layout)
+      const cols = (a, n, w) => { if (anyBrk) return I.from(a.subarray(0, n * w)); const out = new I(n * (w - 1)); for (let i = 0; i < n; i++) for (let c = 0; c < w - 1; c++) out[i * (w - 1) + c] = a[i * w + c]; return out; };
+      const parts = [cols(sI, nS, 8), sF.subarray(0, nS * 2), cols(oI, nO, 7), oF.subarray(0, nO * 2)];
       const pad4 = (n) => (n + 3) & ~3;
       let size = pad4(8 + header.length);
       for (const t of parts) size = pad4(size + t.byteLength);
@@ -142,11 +122,12 @@ class ShotV {
   get dist() { return this.t.d[this.t.I[this.i * this.t.N + 2]]; } set dist(v) { own(this, "dist", v); }
   get club() { return this.t.clubs ? this.t.d[this.t.I[this.i * this.t.N + 3]] : undefined; } set club(v) { own(this, "club", v); }
   get clubCat() { return this.t.clubs ? this.t.d[this.t.I[this.i * this.t.N + 4]] : undefined; } set clubCat(v) { own(this, "clubCat", v); }
-  get gear() { const x = this.t.N === 7 ? this.t.I[this.i * 7 + 5] : 0; return x ? this.t.d[x] : undefined; } set gear(v) { const x = dictAt(this.t, v); if (x != null && this.t.N === 7) this.t.I[this.i * 7 + 5] = x; else own(this, "gear", v); } // (update 709: a filled-in model kept in the columns)
-  get ball() { const x = this.t.N === 7 ? this.t.I[this.i * 7 + 6] : 0; return x ? this.t.d[x] : undefined; } set ball(v) { const x = dictAt(this.t, v); if (x != null && this.t.N === 7) this.t.I[this.i * 7 + 6] = x; else own(this, "ball", v); }
+  get gear() { const x = this.t.N >= 7 ? this.t.I[this.i * this.t.N + 5] : 0; return x ? this.t.d[x] : undefined; } set gear(v) { const x = dictAt(this.t, v); if (x != null && this.t.N >= 7) this.t.I[this.i * this.t.N + 5] = x; else own(this, "gear", v); } // (update 709: a filled-in model kept in the columns)
+  get ball() { const x = this.t.N >= 7 ? this.t.I[this.i * this.t.N + 6] : 0; return x ? this.t.d[x] : undefined; } set ball(v) { const x = dictAt(this.t, v); if (x != null && this.t.N >= 7) this.t.I[this.i * this.t.N + 6] = x; else own(this, "ball", v); }
+  get brk() { const x = this.t.N === 8 ? this.t.I[this.i * 8 + 7] : 0; return x ? this.t.d[x] : undefined; } set brk(v) { own(this, "brk", v); } // (update 1325)
   get sg() { return r4(this.t.F[this.i * 2]); } set sg(v) { own(this, "sg", v); }
   get w() { return r4(this.t.F[this.i * 2 + 1]); } set w(v) { own(this, "w", v); }
-  toJSON() { return { cat: this.cat, sg: this.sg, w: this.w, lie: this.lie, dist: this.dist, club: this.club, clubCat: this.clubCat, gear: this.gear, ball: this.ball }; }
+  toJSON() { return { cat: this.cat, sg: this.sg, w: this.w, lie: this.lie, dist: this.dist, club: this.club, clubCat: this.clubCat, gear: this.gear, ball: this.ball, brk: this.brk }; }
 }
 class ObsV {
   constructor(t, i) { this.t = t; this.i = i; }
@@ -154,18 +135,19 @@ class ObsV {
   get cat() { return this.t.d[this.t.I[this.i * this.t.N + 1]]; } set cat(v) { own(this, "cat", v); }
   get lie() { return this.t.d[this.t.I[this.i * this.t.N + 2]]; } set lie(v) { own(this, "lie", v); }
   get dist() { return this.t.d[this.t.I[this.i * this.t.N + 3]]; } set dist(v) { own(this, "dist", v); }
-  get gear() { const x = this.t.N === 6 ? this.t.I[this.i * 6 + 4] : 0; return x ? this.t.d[x] : undefined; } set gear(v) { const x = dictAt(this.t, v); if (x != null && this.t.N === 6) this.t.I[this.i * 6 + 4] = x; else own(this, "gear", v); }
-  get ball() { const x = this.t.N === 6 ? this.t.I[this.i * 6 + 5] : 0; return x ? this.t.d[x] : undefined; } set ball(v) { const x = dictAt(this.t, v); if (x != null && this.t.N === 6) this.t.I[this.i * 6 + 5] = x; else own(this, "ball", v); }
+  get gear() { const x = this.t.N >= 6 ? this.t.I[this.i * this.t.N + 4] : 0; return x ? this.t.d[x] : undefined; } set gear(v) { const x = dictAt(this.t, v); if (x != null && this.t.N >= 6) this.t.I[this.i * this.t.N + 4] = x; else own(this, "gear", v); }
+  get ball() { const x = this.t.N >= 6 ? this.t.I[this.i * this.t.N + 5] : 0; return x ? this.t.d[x] : undefined; } set ball(v) { const x = dictAt(this.t, v); if (x != null && this.t.N >= 6) this.t.I[this.i * this.t.N + 5] = x; else own(this, "ball", v); }
+  get brk() { const x = this.t.N === 7 ? this.t.I[this.i * 7 + 6] : 0; return x ? this.t.d[x] : undefined; } set brk(v) { own(this, "brk", v); } // (update 1325)
   get v() { return r4(this.t.F[this.i * 2]); } set v(x) { own(this, "v", x); }
   get w() { return r4(this.t.F[this.i * 2 + 1]); } set w(x) { own(this, "w", x); }
-  toJSON() { return { k: this.k, cat: this.cat, lie: this.lie, dist: this.dist, gear: this.gear, ball: this.ball, v: this.v, w: this.w }; }
+  toJSON() { return { k: this.k, cat: this.cat, lie: this.lie, dist: this.dist, gear: this.gear, ball: this.ball, brk: this.brk, v: this.v, w: this.w }; }
 }
 /** One stat's entries read as shots (what statRounds() makes: no strokes gained, no club). */
 class StatV extends ObsV {
   get sg() { return 0; } set sg(v) { own(this, "sg", v); }
   get club() { return null; } set club(v) { own(this, "club", v); }
   get clubCat() { return null; } set clubCat(v) { own(this, "clubCat", v); }
-  toJSON() { return { cat: this.cat, lie: this.lie, dist: this.dist, v: this.v, w: this.w, sg: 0, club: null, clubCat: null, gear: this.gear, ball: this.ball }; }
+  toJSON() { return { cat: this.cat, lie: this.lie, dist: this.dist, v: this.v, w: this.w, sg: 0, club: null, clubCat: null, gear: this.gear, ball: this.ball, brk: this.brk }; }
 }
 /** A round's shots (or stats) over the columns: a start and a count, or (after a filter) a list of positions. */
 export class ColList {
@@ -213,8 +195,8 @@ export function decodeFieldDetail(bytes) {
   if (new TextDecoder().decode(u8.subarray(0, 4)) !== MAGIC) throw new Error("Not a field detail file");
   const hl = new DataView(u8.buffer, u8.byteOffset).getUint32(4, true);
   const h = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl)));
-  if (h.v !== 1 && h.v !== 2) throw new Error("Unknown field detail version");
-  const SN = h.v === 2 ? 7 : 5, ON = h.v === 2 ? 6 : 4; // (version 2: a shot's and a stat's gear and ball too)
+  if (h.v !== 1 && h.v !== 2 && h.v !== 3) throw new Error("Unknown field detail version");
+  const SN = h.v === 3 ? 8 : h.v === 2 ? 7 : 5, ON = h.v === 3 ? 7 : h.v === 2 ? 6 : 4; // (version 2: a shot's and a stat's gear and ball too; 3 (update 1325): a putt's break)
   const pad4 = (n) => (n + 3) & ~3;
   // (copied to a fresh buffer when the file's arrays don't sit on 4-byte boundaries in memory)
   const buf = u8.byteOffset % 4 === 0 ? u8.buffer : u8.slice().buffer, base = u8.byteOffset % 4 === 0 ? u8.byteOffset : 0;
@@ -225,7 +207,7 @@ export function decodeFieldDetail(bytes) {
   const sI = take(I, h.nS * SN, isz), sF = take(Float32Array, h.nS * 2, 4), oI = take(I, h.nO * ON, isz), oF = take(Float32Array, h.nO * 2, 4);
   const d = h.dict;
   let clubs = false;
-  for (let i = 0; i < h.nS && !clubs; i++) if (sI[i * SN + 3] || (SN === 7 && (sI[i * SN + 5] || sI[i * SN + 6]))) clubs = true;
+  for (let i = 0; i < h.nS && !clubs; i++) if (sI[i * SN + 3] || (SN >= 7 && (sI[i * SN + 5] || sI[i * SN + 6]))) clubs = true;
   const at = new Map(d.map((x, i) => [x, i])); // (update 709: a value's place in the dictionary, to write a filled-in model)
   const st = { d, I: sI, F: sF, N: SN, clubs, at }, ot = { d, I: oI, F: oF, N: ON, at };
   const year = String(h.year ?? "");
@@ -245,7 +227,7 @@ export function decodeFieldDetail(bytes) {
     }),
   }));
   // (update 709) a club model left empty: filled from the same event or the nearest one that season (as prepare() does)
-  if (SN === 7 && clubs) for (const p of out) { try { fillModels(p.rounds); applyProductEdits(p.key, p.rounds); } catch (err) { console.error(err); } }
+  if (SN >= 7 && clubs) for (const p of out) { try { fillModels(p.rounds); applyProductEdits(p.key, p.rounds); } catch (err) { console.error(err); } }
   return out;
 }
 

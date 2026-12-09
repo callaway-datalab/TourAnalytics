@@ -18,15 +18,20 @@ const ONE_LIE = new Set(["OTT", "PUTT"]); // (update 1263) one lie each, so no "
 const LIE_ORDER = ["tee box", "fairway", "first cut", "rough", "primary rough", "intermediate rough", "bunker", "fairway bunker", "greenside bunker", "fringe", "green", "recovery", "native area", "other"];
 const lead = (s) => { const m = /(\d+(?:\.\d+)?)/.exec(String(s)); const v = m ? Number(m[1]) : 9999; const t = String(s).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
 const lieKey = (l) => (l == null || l === "" ? null : String(l).trim());
+// (update 1325) a putt's breaks in order: uphill, flat, downhill (then anything else), each left to right, straight, right to left
+const brkSort = (a, b) => { const sl = (x) => { const t = String(x).toLowerCase(); return /up/.test(t) ? 0 : /flat|level/.test(t) ? 1 : /down/.test(t) ? 2 : 3; }, dr = (x) => { const t = String(x).toLowerCase().replace(/[^a-z0-9]/g, ""); return /l2r|lefttoright|lr$/.test(t) ? 0 : /straight|str/.test(t) ? 1 : /r2l|righttoleft|rl$/.test(t) ? 2 : 3; };
+  return sl(a) - sl(b) || dr(a) - dr(b) || String(a).localeCompare(String(b)); };
+const brkName = (b) => (b === "*" ? "All breaks" : String(b).replace(/[-_]+/g, " \u00b7 ").replace(/\bL2R\b/i, "L to R").replace(/\bR2L\b/i, "R to L"));
 const lieRank = (l) => { const i = LIE_ORDER.indexOf(String(l).toLowerCase()); return i < 0 ? 99 : i; };
-const state = { part: null, stat: null, lie: null };
+const state = { part: null, stat: null, lie: null, brk: "*" }; // (update 1325) brk: a putt's break, or "*" for every break
 
 /* (update 1263) a side's shots / observations for one part and stat, kept, so ranking against the field stays quick */
 const LISTS = new WeakMap();
-function listOf(rounds, part, stat) {
+function listOf(rounds, part, stat, b = "*") {
   let m = LISTS.get(rounds); if (!m) LISTS.set(rounds, (m = new Map()));
-  const key = `${part}|${fromShots(stat) ? SG : stat}`; if (m.has(key)) return m.get(key);
+  const key = `${part}|${fromShots(stat) ? SG : stat}|${b}`; if (m.has(key)) return m.get(key);
   const list = [];
+  if (b !== "*") { for (const x of listOf(rounds, part, stat)) if (x.brk === b) list.push(x); m.set(key, list); return list; } // (update 1325: one break)
   if (fromShots(stat)) { for (const rd of rounds) for (const x of rd.shots || []) if (x.cat === part && x.dist) list.push(x); }
   else for (const rd of rounds) for (const o of rd.obs || []) if (o.k === stat && o.cat === part && o.v != null && Number.isFinite(o.v)) list.push(o);
   m.set(key, list); return list;
@@ -35,11 +40,11 @@ const NRD = new WeakMap();
 const roundsWithShots = (rounds) => { if (!NRD.has(rounds)) NRD.set(rounds, rounds.filter((rd) => rd.shots?.length).length); return NRD.get(rounds); };
 
 /** what a stat is worth in a cell: { v, w } (weighted), or null */
-function cellOf(side, part, stat, d, l) {
+function cellOf(side, part, stat, d, l, b = "*") { // (update 1325) b: one break of a putt, or "*"
   // d / l: a value, or "*" for all of them
   if (fromShots(stat)) {
     let sg = 0, w = 0;
-    for (const x of listOf(side.rounds, part, stat)) {
+    for (const x of listOf(side.rounds, part, stat, b)) {
       if (d !== "*" && x.dist !== d) continue;
       if (l !== "*" && lieKey(x.lie) !== l) continue;
       sg += x.sg || 0; w += x.w || 1;
@@ -48,7 +53,7 @@ function cellOf(side, part, stat, d, l) {
     if (stat === ATT || stat === SGR) { const n = roundsWithShots(side.rounds); return n ? { v: (stat === ATT ? w : sg) / n, w } : null; }
     return { v: sg / w, w };
   }
-  const list = listOf(side.rounds, part, stat);
+  const list = listOf(side.rounds, part, stat, b);
   const pool = (xs) => { let s = 0, w = 0; for (const o of xs) { s += o.v * (o.w || 1); w += o.w || 1; } return w ? { v: s / w, w } : null; };
   // a file's own "every lie" / "every distance" rows when it has them, else the rows pooled
   const pick = (xs, wholeTest) => { const whole = xs.filter(wholeTest); return pool(whole.length ? whole : xs.filter((o) => !wholeTest(o))); };
@@ -60,12 +65,12 @@ function cellOf(side, part, stat, d, l) {
 
 /** the distances and lies a part has for a stat (any side) */
 function axes(sides, part, stat) {
-  const ds = new Set(), ls = new Set();
+  const ds = new Set(), ls = new Set(), bs = new Set();
   for (const s of sides) for (const rd of s.rounds) {
-    if (fromShots(stat)) { for (const x of rd.shots || []) if (x.cat === part && x.dist) { ds.add(x.dist); const l = lieKey(x.lie); if (l) ls.add(l); } }
-    else for (const o of rd.obs || []) if (o.k === stat && o.cat === part) { if (o.dist) ds.add(o.dist); const l = lieKey(o.lie); if (l) ls.add(l); }
+    if (fromShots(stat)) { for (const x of rd.shots || []) if (x.cat === part && x.dist) { ds.add(x.dist); const l = lieKey(x.lie); if (l) ls.add(l); if (x.brk) bs.add(x.brk); } }
+    else for (const o of rd.obs || []) if (o.k === stat && o.cat === part) { if (o.dist) ds.add(o.dist); const l = lieKey(o.lie); if (l) ls.add(l); if (o.brk) bs.add(o.brk); }
   }
-  return { ds: [...ds].sort((a, b) => lead(a) - lead(b) || a.localeCompare(b)), ls: [...ls].sort((a, b) => lieRank(a) - lieRank(b) || a.localeCompare(b)) };
+  return { ds: [...ds].sort((a, b) => lead(a) - lead(b) || a.localeCompare(b)), ls: [...ls].sort((a, b) => lieRank(a) - lieRank(b) || a.localeCompare(b)), bs: [...bs].sort(brkSort) };
 }
 
 /** the stats a part has at a distance or a lie (strokes gained first) */
@@ -94,20 +99,24 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     if (!parts.some(([c]) => c === state.part)) state.part = parts.find(([c]) => c === "APP")?.[0] || parts[0][0];
     const part = state.part, stats = statsFor(sides, part);
     if (!stats.includes(state.stat)) state.stat = stats[0]; /* (update 1268) strokes gained a shot first (Approach is the first part shown) */
-    const stat = state.stat, def = defOf(stat), { ds, ls } = axes(sides, part, stat);
+    const stat = state.stat, def = defOf(stat), { ds, ls, bs } = axes(sides, part, stat);
+    // (update 1325) Putting, one break at a time (Player Stats): the Break buttons under the lie's
+    const brkOn = flip && part === "PUTT" && bs.length > 0;
+    const B = brkOn && bs.includes(state.brk) ? state.brk : "*";
+    const brkChips = brkOn ? el("div", { class: "smx-lies smx-brks", role: "group", "aria-label": "Break" }, [el("span", { class: "smx-brk-l" }, "Break"), ...["*", ...bs].map((x) => { const b = el("button", { type: "button", class: `smx-lie${x === B ? " on" : ""}`, "aria-pressed": String(x === B) }, brkName(x)); b.addEventListener("click", () => { state.brk = x; draw(); }); return b; })]) : null;
     const cols = ONE_LIE.has(part) && ls.length ? ls : ["*", ...ls], rows = stat === "goodLag" && ds.length ? ds : ["*", ...ds]; /* (update 1267) Good lag %: no "All" distance */
     /* (update 1263) one side with a field to rank against: under each value their rank among the players with MIN+ shots
        there (Attempts/Rnd: most attempts first); else the number of shots as before */
     const field = !two && rankField?.length && ordinal ? rankField.map((rounds) => ({ rounds })) : null;
     const rankK = (k, c, d, l) => {
       const hi = k === ATT ? true : defOf(k).higher; if (!field || hi == null || !c || c.w < MIN) return null;
-      const others = []; for (const p of field) { const o = cellOf(p, part, k, d, l); if (o && o.w >= MIN) others.push(o.v); }
+      const others = []; for (const p of field) { const o = cellOf(p, part, k, d, l, B); if (o && o.w >= MIN) others.push(o.v); }
       if (others.length < 10) return null;
       return { r: others.filter((y) => (hi === false ? y < c.v - 1e-12 : y > c.v + 1e-12)).length + 1, of: others.length + 1 };
     };
     const rankOf = (c, d, l) => rankK(stat, c, d, l);
     // every cell's numbers, each side
-    const C = rows.map((d) => cols.map((l) => sides.map((s) => cellOf(s, part, stat, d, l))));
+    const C = rows.map((d) => cols.map((l) => sides.map((s) => cellOf(s, part, stat, d, l, B))));
     // the colour scale: strokes gained around 0 (the tour baseline); anything else from its lowest to its highest here
     const vs = C.flat(2).filter((c) => c && c.w >= MIN).map((c) => c.v);
     const lo = Math.min(...vs), hi = Math.max(...vs), amp = Math.max(1e-9, ...vs.map(Math.abs));
@@ -151,7 +160,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     const detail = (d, l) => {
       const dl = d === "*" ? "All distances" : d, ll = l === "*" ? "all lies" : l;
       const rkTag = (k, c, dd, lx) => { const rk = rankK(k, c, dd, lx); return el("small", { class: "smx-prk" }, rk ? `${ordinal(rk.r)} of ${rk.of}` : c.w < MIN ? `under ${MIN} shots` : ""); };
-      const rowsD = statsFor(sides, part).map((k) => ({ k, cs: sides.map((s) => cellOf(s, part, k, d, l)), base: sides.map((s) => (l === "*" ? null : cellOf(s, part, k, d, "*"))) })).filter((r) => r.cs.some(Boolean));
+      const rowsD = statsFor(sides, part).map((k) => ({ k, cs: sides.map((s) => cellOf(s, part, k, d, l, B)), base: sides.map((s) => (l === "*" ? null : cellOf(s, part, k, d, "*", B))) })).filter((r) => r.cs.some(Boolean));
       const head = el("tr", {}, [el("th", {}, ""), ...sides.map((s) => el("th", { style: `--c:${s.col}`, title: s.name }, two ? [el("span", { class: "smx-tag" }, s.tag), many ? null : ` ${s.name}`] : "Here")), ...(l !== "*" && !two && !ONE_LIE.has(part) ? [el("th", {}, "All lies")] : [])]);
       const body = rowsD.map((r) => { const dd = defOf(r.k); let win = null;
         if (two && dd.higher != null) { const ok = r.cs.map((c, i) => ({ c, i })).filter((x) => x.c && x.c.w >= MIN); if (ok.length >= 2) { ok.sort((x, y) => (dd.higher === false ? x.c.v - y.c.v : y.c.v - x.c.v)); if (Math.abs(ok[0].c.v - ok[1].c.v) > 1e-9) win = ok[0].i; } }
@@ -160,7 +169,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           ...r.cs.map((c, i) => el("td", { class: win === i ? "w" : "", style: two ? `--c:${sides[i].col}` : "" }, c ? [fmtOf(r.k, c.v), field ? rkTag(r.k, c, d, l) : el("small", {}, ` (${Math.round(c.w)})`)] : "—")),
           ...(l !== "*" && !two && !ONE_LIE.has(part) ? [el("td", { class: "muted" }, r.base[0] ? [fmtOf(r.k, r.base[0].v), field ? rkTag(r.k, r.base[0], d, "*") : null] : "—")] : [])]); });
       const pname = PARTS.find(([c]) => c === part)[1];
-      popup(`${pname} · ${dl} · ${ll}`, el("div", { class: "smx-pop" }, [
+      popup(`${pname} · ${dl} · ${ll}${B !== "*" ? ` · ${brkName(B)}` : ""}`, el("div", { class: "smx-pop" }, [
         many ? el("p", { class: "smx-pkey" }, sides.map((s) => el("span", { style: `color:${s.col}` }, [el("span", { class: "smx-tag", style: `--c:${s.col}` }, s.tag), ` ${s.name}`]))) : null,
         el("table", { class: "smx-pt" }, [el("thead", {}, head), el("tbody", {}, body)]),
         el("p", { class: "smx-note" }, `${field ? `Under each number: the rank among players with ${MIN}+ shots there.` : "Shots or attempts in brackets."}${l !== "*" && !two && !ONE_LIE.has(part) ? " All lies: the same distance from every lie, to see what this lie costs." : ""} Strokes gained a shot is against the tour baseline (0 = tour average).`)]), "Shot map");
@@ -185,10 +194,10 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     if (flip && field && def.higher != null && ds.length) {
       if (!cols.includes(state.lie)) state.lie = cols[0];
       const l = state.lie, dRows = ds;
-      const lieTxt = l === "*" ? "every lie" : `the ${l.toLowerCase()}`;
+      const lieTxt = `${l === "*" ? "every lie" : `the ${l.toLowerCase()}`}${B !== "*" ? ` (${brkName(B)})` : ""}`;
       const lieChips = cols.length > 1 ? el("div", { class: "smx-lies", role: "group", "aria-label": "Lie" }, cols.map((x) => { const b = el("button", { type: "button", class: `smx-lie${x === l ? " on" : ""}`, "aria-pressed": String(x === l) }, lName(x)); b.addEventListener("click", () => { state.lie = x; draw(); }); return b; })) : null;
       const rowEl = (d) => {
-        const c = cellOf(sides[0], part, stat, d, l), rk = c ? rankK(stat, c, d, l) : null;
+        const c = cellOf(sides[0], part, stat, d, l, B), rk = c ? rankK(stat, c, d, l) : null;
         const p = rk && rk.of > 1 ? 1 - (rk.r - 1) / (rk.of - 1) : null, h = p == null ? null : hue(p);
         const b = el("button", { type: "button", class: `smx-br${p == null ? " few" : ""}`, "aria-label": `${dName(d)}${unit ? ` ${unit}` : ""}, ${c ? fmtOf(stat, c.v) : "no shots"}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` }, [
           el("span", { class: "smx-bd" }, dName(d)),
@@ -199,7 +208,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         return b; };
       mount(box, [
         el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats · ${short(stat)}`) /* (update 1273: no "Shot map") */, el("h2", { class: "smx-h" }, `From ${lieTxt}, by distance`)]),
-        segEl(), chipsEl(), lieChips,
+        segEl(), chipsEl(), lieChips, brkChips,
         el("div", { class: "smx-bars" }, [
           el("div", { class: "smx-bh" }, [el("span", {}, unit || "Distance"), el("span", { class: "num" }, short(stat)), el("span", { class: "smx-bhs" }, [el("span", {}), el("span", {}, "Avg Tour Player"), el("span", {}, "Best on Tour")]) /* (update 1274) */, el("span", { class: "num" }, "Rank")]),
           ...dRows.map(rowEl)]),
@@ -211,6 +220,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, kick), el("h2", { class: "smx-h" }, title)]),
       el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; })),
       el("div", { class: "smx-chips", role: "group", "aria-label": "Stat" }, stats.map((k) => { const b = el("button", { type: "button", class: `smx-chip${k === stat ? " on" : ""}`, "aria-pressed": String(k === stat) }, short(k)); b.addEventListener("click", () => { state.stat = k; draw(); }); return b; })),
+      brkChips,
       two ? el("div", { class: "smx-key" }, sides.map((s, i) => el("span", { class: many ? "" : i ? "b" : "a", style: many ? `color:${s.col}` : null }, [el("span", { class: "smx-tag", style: `--c:${s.col}` }, s.tag), ` ${s.name}`])))
         : field && stat === ATT ? el("div", { class: "smx-key one qty" }, [el("span", {}, "Fewer"), el("i"), el("span", {}, "More")])
         : def.higher == null ? null : el("div", { class: "smx-key one" }, [el("span", {}, field ? "Bottom of field" : "Worse"), el("i"), el("span", {}, field ? "Top" : "Better")]),

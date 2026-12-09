@@ -33,7 +33,7 @@ const ALIASES = {
   lie: ["lie", "startlie"],
   dogleg: ["dogleg"],
   pin: ["pinlocation", "pin", "pinposition"],
-  puttBreak: ["putttotalbreak", "puttbreak", "break"],
+  puttBreak: ["putttotalbreak", "puttbreak", "break", "greenbreak"],
   missDir: ["fwymissdirection", "missdirection", "fairwaymiss"],
   hitFwy: ["hitfwy", "fairwayhit", "hitfairway"],
   dispersion: ["dispersionleave", "lateralleave", "leftright"],
@@ -310,6 +310,8 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
     if (ball && !GEAR.has(`Ball|${ball}`)) GEAR.set(`Ball|${ball}`, { kind: "Ball", brand: bb, model: bm });
     return { club, clubCat, gear, ball };
   };
+  // (update 1325) a putt's break ("Uphill-R2L"), from the puttBreak column: kept on putting rows only
+  const brkOf = (r, cat) => { if (idx.puttBreak === undefined || cat !== "PUTT") return null; const v = get(r, "puttBreak"); return v == null || isNull(v) || String(v).trim() === "" ? null : String(v).trim(); };
   const hasEquip = ["club", "clubType", "clubBrand", "clubModel", "ballBrand", "ballModel"].some((f) => idx[f] !== undefined);
   for (const r of rows) {
     // the stats file: a round stat (driving distance, hit fwy % …) is kept on its round
@@ -325,7 +327,8 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
         const lie = get(r, "lie"), dist = get(r, "distanceRange");
         const rd = roundOf(r);
         const eq = hasEquip ? equip(r) : null;
-        (rd.obs ||= []).push({ k: statKey, cat: catMemo(get(r, "category")), lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist),
+        const oc = catMemo(get(r, "category")), ob = brkOf(r, oc);
+        (rd.obs ||= []).push({ k: statKey, cat: oc, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...(ob ? { brk: ob } : {}),
           v, w: aw !== null && aw > 0 ? aw : 1, file: true, ...(eq?.gear ? { gear: eq.gear } : eq?.clubCat ? { gk: eq.clubCat } : {}), ...(eq?.ball ? { ball: eq.ball } : {}) });
         continue;
       }
@@ -338,7 +341,8 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
     if (!cat || sg === null || w === null || w <= 0) continue;
     const lie = get(r, "lie"), dist = get(r, "distanceRange");
     const eq = hasEquip ? equip(r) : { club: null, clubCat: null, gear: null, ball: null };
-    const shot = { cat, sg, w, r, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...eq, ...(idx.hole !== undefined ? { hole: num(get(r, "hole")) } : {}) }; // (update 514: the hole, for 3-putts by putter)
+    const sb = brkOf(r, cat);
+    const shot = { cat, sg, w, r, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...(sb ? { brk: sb } : {}), ...eq, ...(idx.hole !== undefined ? { hole: num(get(r, "hole")) } : {}) }; // (update 514: the hole, for 3-putts by putter)
     const rd = roundOf(r);
     rd.shots.push(shot);
     if (shotCols) shotObs(rd, shot, r, idx);
@@ -434,7 +438,7 @@ export function fillModels(list) {
 /** Shot-by-shot files: the per-shot columns (hit green, proximity, up & down, holed, fairway, drive) as stats. */
 function shotObs(rd, s, r, idx) {
   const col = (f) => (idx[f] === undefined ? null : r[idx[f]]);
-  const add = (k, v) => { if (v !== null && v !== undefined && Number.isFinite(v)) (rd.obs ||= []).push({ k, cat: s.cat, lie: s.lie, dist: s.dist, v, w: s.w, ...(s.gear ? { gear: s.gear } : s.clubCat ? { gk: s.clubCat } : {}), ...(s.ball ? { ball: s.ball } : {}) }); };
+  const add = (k, v) => { if (v !== null && v !== undefined && Number.isFinite(v)) (rd.obs ||= []).push({ k, cat: s.cat, lie: s.lie, dist: s.dist, ...(s.brk ? { brk: s.brk } : {}), v, w: s.w, ...(s.gear ? { gear: s.gear } : s.clubCat ? { gk: s.clubCat } : {}), ...(s.ball ? { ball: s.ball } : {}) }); };
   const holed = truthy(col("holeOut")) === true;
   if (s.cat === "APP" || s.cat === "ARG") {
     const g = truthy(col("onGreen")); if (g !== null) add("hitGreen", g || holed ? 100 : 0);
