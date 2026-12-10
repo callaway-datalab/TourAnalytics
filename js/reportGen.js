@@ -207,7 +207,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   // with only one model (one driver all year, one ball) is shown too (update 551).
   let productTable = null;
   if (byProduct) {
-    const STATS = { OTT: [["drive", "Driving Distance"], ["ballSpeed", "Ball Speed"], ["fwy", "Fairway %"], ["backSpin", "Back Spin"], ["launchAngle", "Launch Angle"], ["sideAngle", "Side Angle"], ["apex", "Apex"]], /* (update 1352: the launch numbers) */ APP: [["hitGreen", "Hit Green %"], ["prox", "Proximity"]], PUTT: [["make", "Made Putt %"], ["goodLag", "Good Lag %"]] };
+    const STATS = { OTT: [["drive", "Driving Distance"], ["ballSpeed", "Ball Speed"], ["fwy", "Fairway %"], ["backSpin", "Back Spin"], ["launchAngle", "Launch Angle"], ["sideAngle", "Side Angle"], ["apex", "Apex"], ["__missTend", "Miss Tendency"]], /* (update 1352: the launch numbers; 1353: the missed fairways, left / right) */ APP: [["hitGreen", "Hit Green %"], ["prox", "Proximity"]], PUTT: [["make", "Made Putt %"], ["goodLag", "Good Lag %"]] };
     const KINDS = [["Driver", "Drivers", STATS.OTT], ["Non-Driver", "Non-Driver Woods", STATS.OTT], ["Fairway Wood", "Fairway Woods", STATS.APP], ["Hybrid", "Hybrids", STATS.APP], ["Iron", "Irons", STATS.APP],
       ["Wedge", "Wedges", STATS.APP], ["Putter", "Putters", STATS.PUTT], ["Ball", "Balls", []]]; // (update 522: a ball: strokes gained in each part of the game instead)
     // (update 522) the strokes gained shown for each kind: its own part of the game (a ball: the total, then each part)
@@ -217,7 +217,10 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     const m = new Map();
     for (const rd of mine) {
       for (const s of rd.shots) for (const v of ofShot(s)) { const g = m.get(v) || m.set(v, { value: v, info: gearInfo(v), sg: 0, byCat: {}, shots: 0, rounds: new Set(), obs: {} }).get(v); g.sg += s.sg; g.byCat[s.cat] = (g.byCat[s.cat] || 0) + s.sg; g.shots += s.w || 1; g.rounds.add(rd.key); }
-      for (const o of rd.obs || []) for (const v of ofShot(o)) { const g = m.get(v); if (!g) continue; const x = g.obs[o.k] ||= { s: 0, w: 0 }; x.s += o.v * o.w; x.w += o.w; }
+      for (const o of rd.obs || []) for (const v of ofShot(o)) { const g = m.get(v); if (!g) continue; const x = g.obs[o.k] ||= { s: 0, w: 0 }; x.s += o.v * o.w; x.w += o.w;
+        /* (update 1353) missed fairways left and right (the data's OTT Left / Right Miss counts) with this club */
+        const mk = /^x:/.test(o.k) && /miss/.test(o.k) && !/foul/.test(o.k) ? (/left/.test(o.k) ? "L" : /right/.test(o.k) ? "R" : null) : null;
+        if (mk && Number.isFinite(o.v)) { g.miss ||= { L: 0, R: 0 }; g.miss[mk] += o.v; } }
     }
     const known = new Set(KINDS.map(([k]) => k));
     const kinds = [...KINDS, ...[...new Set([...m.values()].map((g) => g.info.kind))].filter((k) => !known.has(k)).map((k) => [k, k, []])];
@@ -225,7 +228,9 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       const sgCols = SGC[kind] || [["SG / Rd", null]];
       const rows = [...m.values()].filter((g) => g.info.kind === kind).map((g) => { const n = Math.max(1, g.rounds.size), sgs = sgCols.map(([, c]) => (c ? (g.byCat[c] || 0) : g.sg) / n);
         return { label: `${g.info.brand} ${g.info.model}`.trim(), kind, rounds: g.rounds.size, shots: g.shots, perRound: sgs[0], sgs,
-          stats: stats.map(([k]) => (g.obs[k]?.w ? { v: g.obs[k].s / g.obs[k].w, def: statDef(k) } : null)) }; })
+          stats: stats.map(([k]) => (k === "__missTend" ? (g.miss && g.miss.L + g.miss.R > 0 ? (() => { const pl = Math.round((100 * g.miss.L) / (g.miss.L + g.miss.R));
+            return { v: pl, txt: `${pl}%L / ${100 - pl}%R`, def: { key: "__missTend", label: "Miss Tendency", higher: null } }; })() : null)
+            : g.obs[k]?.w ? { v: g.obs[k].s / g.obs[k].w, def: statDef(k) } : null)) }; })
         .sort((a, b) => b.perRound - a.perRound || b.rounds - a.rounds); // (update 521: best strokes gained per round first; 522: in its own part of the game)
       // (update 515) every event, coloured by the model used most in it: strokes gained per round with this kind's shots
       const vals = [...m.values()].filter((g) => g.info.kind === kind).sort((a, b) => b.rounds.size - a.rounds.size || b.sg - a.sg).map((g) => g.value);
@@ -1662,9 +1667,11 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
         d.rect(M + 2, y - 8, 9, 9, { fill: colorOf.get(r.label) || P.grey });
         d.text(`${r.rounds}${few ? " *" : ""}`, xr(0), y, { size: 9, color: few ? P.down : P.grey, align: "right" });
         // (update 518) each number on a colour from best (green) to worst (red) down its column
-        const cell = (t, i, k, bold) => { const c = shade(i, k); if (c) d.roundRect(xr(i) - colW + 10, y - 9.5, colW - 6, 13, 3, { fill: c }); d.text(t, xr(i) - 3, y, { size: 9, bold, color: c ? P.ink : col, align: "right" }); };
+        const cell = (t, i, k, bold) => { const c = shade(i, k); if (c) d.roundRect(xr(i) - colW + 10, y - 9.5, colW - 6, 13, 3, { fill: c });
+          let z = 9; while (z > 6 && textWidth(t, z, bold) > colW - 12) z -= 0.25; // (update 1353: smaller where a column is narrow, so nothing runs into the next)
+          d.text(t, xr(i) - 3, y, { size: z, bold, color: c ? P.ink : col, align: "right" }); };
         sgN.forEach((_, j) => cell(fmt2(r.sgs ? r.sgs[j] : r.perRound), 1 + j, rows.indexOf(r), true));
-        keepS.forEach((si, i) => { const x = r.stats[si]; cell(x ? fmtStat(x.def, x.v) : "\u2014", 1 + nS + i, rows.indexOf(r), false); });
+        keepS.forEach((si, i) => { const x = r.stats[si]; cell(x ? x.txt ?? fmtStat(x.def, x.v) : "\u2014", 1 + nS + i, rows.indexOf(r), false); });
         d.line(M, y + 4.5, M + W, y + 4.5, { color: P.hair, width: 0.4 });
       }
       y += 20; // (update 567: the next kind starts at its own half of the page)
