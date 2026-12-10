@@ -380,8 +380,6 @@ function drawDesign(ctx, course, C, hi, route) {
   next.addEventListener("click", () => { keep(); drawDesign(ctx, course, C, hi + 1, route); window.scrollTo(0, 0); });
   const prevH = [...C.holes.slice(0, hi)].reverse().find((x) => x.par >= 4), prev = el("button", { type: "button", class: "sp-ghost" }, prevH ? `← Hole ${prevH.h}` : "← Plans");
   prev.addEventListener("click", () => { keep(); if (prevH) drawDesign(ctx, course, C, C.holes.indexOf(prevH), route); else drawStart(ctx, course); });
-  const planned = C.holes.slice(0, hi).filter((x) => x.par >= 4).map((x) => { const m = mine[x.h], p = m?.pid === x.pid && m.pts?.length === calPoints(x).length ? m.pts.map(([a, b]) => ({ x: a, y: b })) : calPoints(x), ss = shotsOf(x, p);
-    return el("div", { class: "sp-prow" }, [el("strong", {}, String(x.h)), el("span", {}, ss.slice(0, -1).map((s) => s.d).join(" · ")), el("span", { class: "sp-blue" }, `${ss.at(-1).d} yds`)]); });
   const nPlan = C.holes.filter((x) => x.par >= 4), at = nPlan.indexOf(H);
   mount(ctx.body, [el("div", { class: "sp-top" }, [crumb(ctx, course, "Plans", () => { keep(); drawStart(ctx, course); }), el("span", { class: "sp-mut" }, `${P.name} · hole ${at + 1} of ${nPlan.length} to plan`)]),
     el("div", { class: "sp-steps" }, nPlan.map((x, k) => el("i", { class: k < at ? "done" : k === at ? "on" : "" }))),
@@ -389,7 +387,7 @@ function drawDesign(ctx, course, C, hi, route) {
       el("div", { class: "sp-picwrap" }, [el("p", { class: "sp-holeh" }, [el("strong", {}, `Hole ${H.h}`), ` · Par ${H.par} · ${H.yards} yds`]), pic.node,
         el("p", { class: "sp-mut" }, `Press, hold and drag the dot${pts.length > 1 ? "s (the tee shot, then the second)" : ""}. The dashed outline${H.par >= 5 && H.cal.lay ? "s are" : " is"} Cal’s.`)]),
       el("div", { class: "sp-side" }, [out, calCard(H) /* (update 1369) */,
-        planned.length ? el("div", { class: "sp-card" }, [el("h3", { class: "sp-h3" }, "Planned so far"), ...planned]) : null,
+        /* (update 1371) no "Planned so far" */
         el("div", { class: "sp-btns" }, [prev, useCal, next])]),
     ])]);
 }
