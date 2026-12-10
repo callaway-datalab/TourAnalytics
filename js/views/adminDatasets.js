@@ -83,12 +83,29 @@ export async function render(main, { flash }) {
     el("div", {}, submit),
   ]);
 
+  /* (update 1345; moved here from User Access in 1346) the budget pause: once the month's budget is reached, downloads (the lie / distance detail) stop; the admin can
+     switch them on for one page load at a time */
+  const billBox = el("div", { class: "ua-bill" });
+  async function loadBill() {
+    const { billingRaw, unpauseOnce, pauseAgain } = await import("../fieldStore.js"), d = await billingRaw();
+    let armed = false; try { armed = sessionStorage.getItem("ta:unpause1") === "armed"; } catch { /* */ }
+    const money = (v) => (Number.isFinite(Number(v)) ? `$${Number(v).toFixed(2)}` : "");
+    const spend = d.cost != null && d.budget != null ? ` (${money(d.cost)} of the ${money(d.budget)} budget)` : "";
+    const btn = (label, fn) => { const b = el("button", { type: "button", class: "btn small" }, label); b.addEventListener("click", async () => { b.disabled = true; try { await fn(); } catch (err) { console.error(err); } loadBill(); }); return b; };
+    if (d.paused === true) mount(billBox, [el("p", { class: "ua-bill-t" }, [el("strong", {}, "Downloads paused"), `: the month\u2019s budget was reached${spend}. Players see their round totals, without the lie and distance detail.`]),
+      btn("Unpause for one reload", unpauseOnce)]);
+    else if (d.oneShot) mount(billBox, [el("p", { class: "ua-bill-t" }, [el("strong", {}, armed ? "Unpaused for your next load" : "Unpaused for one load"), armed ? ": reload, or open the page you need. The reload after that pauses downloads again." : ": in use. The next reload pauses downloads again."]),
+      armed ? btn("Pause again", pauseAgain) : null]);
+    else mount(billBox, null);
+  }
+  loadBill().catch((err) => console.warn("billing", err));
   mount(main, [
     subNav([["#/admin/clients", "USERS"], ["#/admin/datasets", "UPLOAD DATA"]], "#/admin/datasets"),
     el("p", { class: "muted intro" }, "Upload one file that covers many people. Each person only sees the rows that belong to them."),
     el("section", {}, [el("h2", {}, "Upload a data file"), form]),
     importsBox,
     el("section", {}, [el("h2", {}, "Uploaded files"), listBox]),
+    billBox,
     heatBox, // (update 456) Strategy Maps
   ]);
 
