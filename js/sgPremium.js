@@ -998,21 +998,28 @@ export function bestWorstBlock(S, mine) {
     const e = ev.get(k) || ev.set(k, { key: k, name: evN(rd.event), course: rd.course || null, rs: [], yrs: new Set(), last: null }).get(k); e.rs.push(rd); e.yrs.add(yrOf(rd)); if (!e.course && rd.course) e.course = rd.course;
     const yk = `${rd.event}|${yrOf(rd)}`; if (!e.last || yrOf(rd) > e.last.split("|").at(-1)) e.last = yk; }
   const rows = [...ev.values()].map((e) => ({ ...e, tot: S.metric(e.rs) })).filter((e) => e.tot != null && Number.isFinite(e.tot)).sort((a, b) => b.tot - a.tot);
-  const full = (e) => e.rs.length >= 2 || e.rs.some((r) => r.eventLevel), counted = rows.filter(full); if (counted.length < 4) return null;
-  const k3 = Math.min(3, Math.floor(counted.length / 2)), top = counted.slice(0, k3), bot = counted.slice(-k3), all = !!S.st.bwAll;
+  const full = (e) => e.rs.length >= 2 || e.rs.some((r) => r.eventLevel), counted0 = rows.filter(full); if (counted0.length < 4) return null;
+  const k3 = Math.min(3, Math.floor(counted0.length / 2)), all = !!S.st.bwAll;
+  /* (update 1356) sorted by any strokes-gained column (a tap on its heading): the best and worst by that column; the
+     Details comparison stays on the total (which part of the game drives the good weeks) */
+  const pcs0 = pickedCats(S).length > 1 ? pickedCats(S) : [], sk = pcs0.includes(S.st.bwSort) ? S.st.bwSort : null;
+  const valOf = (r) => (sk ? S.perRoundOf(r.rs, sk) : r.tot), okV = (v) => v != null && Number.isFinite(v);
+  if (sk) rows.sort((a, b) => (okV(valOf(b)) ? valOf(b) : -Infinity) - (okV(valOf(a)) ? valOf(a) : -Infinity) || b.tot - a.tot);
+  const counted = rows.filter((r) => full(r) && okV(valOf(r))), top = counted.slice(0, k3), bot = counted.length >= 2 * k3 ? counted.slice(-k3) : [];
+  const topT = counted0.slice(0, k3), botT = counted0.slice(-k3);
   const list = all ? rows : [...top, ...bot];
   const yrsT = (e) => { const y = [...e.yrs].sort(); return y.length === 1 ? y[0] : `${y[0]}–${y.at(-1).slice(2)}`; };
   /* (update 1169) a tap opens the tournament in a pop-up: Tournament Results' own view of it (the latest year; the others a tap away) */
   const open = (r) => { const ks = [...new Set(r.rs.map((rd) => `${rd.event}|${yrOf(rd)}`))].sort((a, b) => b.split("|").at(-1).localeCompare(a.split("|").at(-1))); evPopup(S, ks.length ? ks : [r.last || r.key], r.name); };
   const finT = (f) => (!f ? "—" : f === "Won" ? "WIN" : f);
   /* (update 1276) on a computer: each part of the game's strokes gained a round, after the total */
-  const CAB = { OTT: "OTT", APP: "APP", ARG: "ARG", PUTT: "PUTT" }, pcs = pickedCats(S).length > 1 ? pickedCats(S) : [];
+  const CAB = { OTT: "OTT", APP: "APP", ARG: "ARG", PUTT: "PUTT" }, pcs = pcs0;
   const tr = (r) => { const f = officialBest(S, r), row = el("tr", { class: `pm-bw-r${top.includes(r) ? " top" : bot.includes(r) ? " bot" : ""}`, tabindex: "0", title: `Open ${r.name}` }, [
-    el("td", { class: `num b ${r.tot >= 0 ? "gain" : "loss"}` }, sgTxt(r.tot)), ...pcs.map((k) => { const v = S.perRoundOf(r.rs, k); return el("td", { class: `pm-bw-c pm-bw-k num ${v == null ? "" : Math.round(v * 100) >= 0 ? "gain" : "loss"}` }, sgTxt(v)); }), el("td", { class: "pm-bw-n" }, [el("b", {}, r.name), el("small", {}, [r.course, yrsT(r)].filter(Boolean).join(" · "))]),
+    el("td", { class: `num b ${r.tot >= 0 ? "gain" : "loss"}` }, sgTxt(r.tot)), ...pcs.map((k) => { const v = S.perRoundOf(r.rs, k); return el("td", { class: `${k === sk ? "" : "pm-bw-c "}pm-bw-k num ${v == null ? "" : Math.round(v * 100) >= 0 ? "gain" : "loss"}` }, sgTxt(v)); }), el("td", { class: "pm-bw-n" }, [el("b", {}, r.name), el("small", {}, [r.course, yrsT(r)].filter(Boolean).join(" · "))]),
     el("td", { class: "pm-bw-c" }, r.course || "—"), el("td", { class: "pm-bw-c num" }, yrsT(r)), el("td", { class: "num" }, String(r.rs.length)), el("td", { class: `num pm-bw-f${f === "Won" ? " win" : f === "MC" ? " mc" : ""}` }, finT(f))]);
     row.addEventListener("click", () => open(r)); row.addEventListener("keydown", (e) => { if (e.key === "Enter") open(r); }); return row; };
   const body = all ? list.map(tr) : [...top.map(tr), el("tr", { class: "pm-bw-gap" }, el("td", { colspan: String(6 + pcs.length) }, "⋯")), ...bot.map(tr)];
-  const cmp = pickedCats(S).length < 2 ? [] : pickedCats(S).map((k) => { const a = avg(top.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0, b = avg(bot.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0; return { k, a, b, d: a - b }; }).sort((x, y) => y.d - x.d);
+  const cmp = pickedCats(S).length < 2 ? [] : pickedCats(S).map((k) => { const a = avg(topT.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0, b = avg(botT.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0; return { k, a, b, d: a - b }; }).sort((x, y) => y.d - x.d);
   const lead = (() => { const c = cmp[0];
     return c ? el("p", { class: "pm-sc-line" }, [el("b", {}, `${NAME[c.k]} drives the good weeks`), `: ${sgTxt(c.d)} per round better in the best ${k3} than the worst ${k3}.`]) : null; })();
   /* (update 1209) why: each part of the game, the worst weeks (hollow) to the best (filled), biggest difference first */
@@ -1026,7 +1033,7 @@ export function bestWorstBlock(S, mine) {
           el("div", { class: "pm-cat-sub num" }, `Worst ${k3} ${sgTxt(c.b)} → best ${k3} ${sgTxt(c.a)}`)]); }))]); })() : null;
   /* (update 1179) how that line is worked out: each part of the game in the best weeks against the worst */
   const how = cmp.length ? el("details", { class: "pm-how" }, [el("summary", {}, "How this was worked out"),
-    el("p", {}, `For each part of the game: the average of its strokes gained per round in each of the best ${k3} tournaments (by SG a round, below), against the same for the worst ${k3}. The part with the biggest difference drives the good weeks.`),
+    el("p", {}, `For each part of the game: the average of its strokes gained per round in each of the best ${k3} tournaments (by SG a round), against the same for the worst ${k3}. The part with the biggest difference drives the good weeks.`),
     el("p", {}, `Each tournament counts the same (an average of its rounds), so a 4-round week doesn't outweigh a missed cut. Weeks with one round on record aren't in the best or worst.`)]) : null;
   const btn = el("button", { type: "button", class: "pm-link pm-ks-all" }, all ? `Show only the best and worst ${k3}` : `Show all ${rows.length} tournaments`); btn.addEventListener("click", () => { S.st.bwAll = !all; S.draw(); });
   /* (update 1233) the tournaments first; under them the one line on what drives the good weeks, and the part-by-part
@@ -1035,8 +1042,13 @@ export function bestWorstBlock(S, mine) {
   det?.addEventListener("click", () => bwPopup(`Best ${k3} against worst ${k3}`, [lead?.cloneNode(true), why, how].filter(Boolean)));
   const leadRow = lead ? el("div", { class: "pm-bw-lead" }, [lead, det]) : null;
   return el("section", { class: "pm-block pm-bw" }, [head("BEST & WORST TOURNAMENTS", null),
-    el("div", { class: "pm-bw-scroll" }, el("table", { class: "pm-bw-t" }, [el("thead", {}, el("tr", {}, [["SG a round", "num"], ...pcs.map((k) => [CAB[k] || k, "pm-bw-c pm-bw-k num"]), ["Tournament", ""], ["Course", "pm-bw-c"], ["Years", "pm-bw-c num"], ["Rounds", "num"], ["Finish", "num"]].map(([t, c]) => el("th", { class: c }, t)))), el("tbody", {}, body)])),
-    btn, leadRow, el("p", { class: "pm-foot" }, "Tap a tournament for its scores, how it played out and the leaderboard. Weeks with one round on record are listed but not counted in the best or worst.")]);
+    el("div", { class: "pm-bw-scroll" }, el("table", { class: "pm-bw-t" }, [el("thead", {}, el("tr", {}, [["SG a round", "num", "*"], ...pcs.map((k) => [CAB[k] || k, `${k === sk ? "" : "pm-bw-c "}pm-bw-k num`, k]), /* (the column sorted by shows on a phone too) */ ["Tournament", ""], ["Course", "pm-bw-c"], ["Years", "pm-bw-c num"], ["Rounds", "num"], ["Finish", "num"]].map(([t, c, sv]) => {
+      if (!sv || !pcs.length) return el("th", { class: c }, t);
+      const on = (sv === "*" ? null : sv) === sk, b = el("button", { type: "button", class: `pm-bw-sort${on ? " on" : ""}`, "aria-pressed": String(on), title: `Sort by ${sv === "*" ? "SG a round" : NAME[sv] || t}` }, t);
+      b.addEventListener("click", (e) => { e.stopPropagation(); S.st.bwSort = sv === "*" ? null : sv; S.draw(); });
+      return el("th", { class: c, "aria-sort": on ? "descending" : "none" }, b); }))), el("tbody", {}, body)])),
+    pcs.length ? el("div", { class: "pm-pills pm-bw-sortdd" }, [pmSel("Sort by", "pm-bw-dd", [["*", "Sort: SG a round"], ...pcs.map((k) => [k, `Sort: ${NAME[k]}`])], sk || "*", (v) => { S.st.bwSort = v === "*" ? null : v; S.draw(); })]) : null, /* (update 1356: on a phone, where the part-of-the-game headings aren't shown) */
+    btn, leadRow, el("p", { class: "pm-foot" }, `${pcs.length ? `Sorted by ${sk ? `${NAME[sk] || sk} strokes gained a round` : "SG a round"}: tap a strokes-gained heading to sort by it. ` : ""}Tap a tournament for its scores, how it played out and the leaderboard. Weeks with one round on record are listed but not counted in the best or worst.`)]);
 }
 // (update 1233) Best & worst tournaments' Details: each part of the game, worst weeks to best, over the page (the tournament pop-up's frame)
 function bwPopup(title, content) {

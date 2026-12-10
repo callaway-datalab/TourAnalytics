@@ -6170,3 +6170,10 @@ html[data-theme] .smx-pop .smx-mtxt { margin: 8px 0 0; font-size: 13px; color: v
 .ua-bill:empty { display: none; }
 .ua-bill { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(212, 180, 131, 0.45); background: rgba(212, 180, 131, 0.08); }
 .ua-bill-t { margin: 0; flex: 1 1 320px; font-size: 0.9rem; }
+/* (update 1356) Best & worst tournaments: sort by any strokes-gained column (a tap on its heading; a dropdown on a phone) */
+html[data-theme] .pm-bw-sort { all: unset; cursor: pointer; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; }
+html[data-theme] .pm-bw-sort:hover { text-decoration: underline; text-underline-offset: 3px; }
+html[data-theme] .pm-bw-sort.on { color: var(--bx-gold, #e3b866); }
+html[data-theme] .pm-bw-sort:focus-visible { outline: 2px solid var(--bx-gold, #e3b866); outline-offset: 2px; border-radius: 3px; }
+html[data-theme] .pm-pills.pm-bw-sortdd { display: flex !important; margin: 10px 0 4px !important; }
+@media (min-width: 720px) { html[data-theme] .pm-pills.pm-bw-sortdd { display: none !important; } }
