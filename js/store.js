@@ -7,6 +7,7 @@ import {
   updatePassword, reauthenticateWithCredential, EmailAuthProvider, updateProfile, verifyBeforeUpdateEmail,
 } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
 import { auth, db } from "./firebase-init.js";
+import { getDev, putDev, devKey } from "./devCache.js";
 import {
   chunkRows, chunkRowsZ, readChunk, parseChunk, splitString, DOC_CHUNK_CHARS, UserError, ANALYST_ROLE, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, readableSize, makeCode, isTeamKey, normRole, teamKey, norm, rosterByEmail, sameAccess,
 } from "./data.js";
@@ -533,9 +534,11 @@ export async function publishFieldStats(datasetId, summary, sourceUploadedAt) {
   const old = await getDoc(ref);
   // (update 406) the new pieces under new names, then the pointer to them, then the old ones go: someone reading while
   // it's written gets the old rankings or the new, never half of each (which read as no rankings at all)
-  const pieces = splitString(JSON.stringify(summary), DOC_CHUNK_CHARS), prefix = `${Date.now()}_`;
-  await commitInChunks(pieces.map((data, i) => sized((b) => b.set(doc(ref, "chunks", `${prefix}${i}`), { data }), data.length)));
-  await setDoc(ref, { chunkCount: pieces.length, chunkPrefix: prefix, sourceUploadedAt: sourceUploadedAt ?? null, publishedAt: serverTimestamp(), format: 3 });
+  // (update 1349) gzipped (about a tenth of the size; every page load used to download it whole, and Firestore charges for that)
+  const z = await gzipText(JSON.stringify(summary)), prefix = `${Date.now()}_`, pieces = [];
+  for (let o = 0; o < z.length; o += STATS_Z) pieces.push(z.subarray(o, o + STATS_Z));
+  await commitInChunks(pieces.map((p, i) => sized((b) => b.set(doc(ref, "chunks", `${prefix}${i}`), { z: Bytes.fromUint8Array(p) }), p.length + 200)));
+  await setDoc(ref, { chunkCount: pieces.length, chunkPrefix: prefix, gz: true, sourceUploadedAt: sourceUploadedAt ?? null, publishedAt: serverTimestamp(), format: 3 }, { merge: true });
   const op = old.exists() ? old.data().chunkPrefix || "" : null;
   if (op !== null) for (let i = 0; i < (old.data().chunkCount || 0); i++) await deleteDoc(doc(ref, "chunks", `${op}${i}`)).catch(() => {});
 }
@@ -550,13 +553,19 @@ export async function fieldStatsSource(datasetId) {
 /** The published field stats for a data file, or null. */
 // (update 312) read once per upload while the app is open (it's loaded up front, then every page reuses it)
 const statsMemo = new Map(); // datasetId → { ver, promise }
+const STATS_Z = 900000; // (update 1349) gzipped bytes a piece
+const streamText = async (u8, tr) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(tr)).arrayBuffer());
+const gzipText = (s) => streamText(new TextEncoder().encode(s), new CompressionStream("gzip"));
 export async function getFieldStats(datasetId) {
   const snap = await getDoc(doc(db, "fieldStats", datasetId));
   if (!snap.exists()) return null;
-  const ver = `${snap.data().sourceUploadedAt?.toMillis?.() ?? snap.data().sourceUploadedAt ?? ""}|${snap.data().chunkCount}`;
+  const ver = `${snap.data().sourceUploadedAt?.toMillis?.() ?? snap.data().sourceUploadedAt ?? ""}|${snap.data().chunkPrefix || ""}|${snap.data().chunkCount}`;
   const m = statsMemo.get(datasetId);
   if (m && m.ver === ver) return m.promise;
-  const promise = readFieldStats(datasetId, snap);
+  // (update 1349) this device's copy when it has this version; otherwise downloaded once and kept
+  const dk = devKey(`stats|${datasetId}`, ver);
+  const promise = getDev(dk).then((hit) => hit ? { ...hit, sourceUploadedAt: snap.data().sourceUploadedAt }
+    : readFieldStats(datasetId, snap).then((r) => { if (r) { const { sourceUploadedAt: _s, ...keep } = r; putDev(dk, `stats|${datasetId}`, keep); } return r; }));
   statsMemo.set(datasetId, { ver, promise });
   promise.then((r) => { if (!r) statsMemo.delete(datasetId); }, () => statsMemo.delete(datasetId));
   return promise;
@@ -564,8 +573,15 @@ export async function getFieldStats(datasetId) {
 async function readFieldStats(datasetId, snap) {
   const pre = snap.data().chunkPrefix || ""; // (update 406)
   const pieces = await Promise.all(Array.from({ length: snap.data().chunkCount }, (_, i) => getDoc(doc(db, "fieldStats", datasetId, "chunks", `${pre}${i}`))));
-  try { return { ...JSON.parse(pieces.map((p) => p.data().data).join("")), sourceUploadedAt: snap.data().sourceUploadedAt }; }
-  catch { return null; }
+  try {
+    let text;
+    if (pieces.some((p) => p.data()?.z != null)) { // (update 1349: gzipped)
+      const parts = pieces.map((p) => { const z = p.data()?.z; return z?.toUint8Array ? z.toUint8Array() : z instanceof Uint8Array ? z : new Uint8Array(0); });
+      const all = new Uint8Array(parts.reduce((t, p) => t + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+      text = new TextDecoder().decode(await streamText(all, new DecompressionStream("gzip")));
+    } else text = pieces.map((p) => p.data().data).join("");
+    return { ...JSON.parse(text), sourceUploadedAt: snap.data().sourceUploadedAt };
+  } catch { return null; }
 }
 
 export async function deleteDataset(datasetId) {

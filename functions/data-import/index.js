@@ -7,7 +7,6 @@ import { gunzipSync, gzipSync } from "node:zlib";
 // ../../js/data.js
 var UserError = class extends Error {
 };
-var DOC_CHUNK_CHARS = 6e5;
 var MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 var MAX_DOC_BYTES = 25 * 1024 * 1024;
 var norm = (v) => String(v ?? "").trim().toLowerCase();
@@ -231,11 +230,6 @@ async function chunkRowsZ(rows) {
   await emit(run);
   if (!out.length) out.push(await gzipText(packRows([])));
   return out;
-}
-function splitString(str, size) {
-  const out = [];
-  for (let i = 0; i < str.length; i += size) out.push(str.slice(i, i + size));
-  return out.length ? out : [""];
 }
 
 // ../../js/sg.js
@@ -1136,9 +1130,10 @@ async function saveDataset(name, description, dataset) {
 async function publishFieldStats(datasetId, summary, sourceUploadedAt) {
   const ref = db.doc(`fieldStats/${datasetId}`);
   const old = await ref.get();
-  const pieces = splitString(JSON.stringify(summary), DOC_CHUNK_CHARS), prefix = `${Date.now()}_`;
-  await commitInChunks(pieces.map((data, i) => sized((b) => b.set(ref.collection("chunks").doc(`${prefix}${i}`), { data }), data.length)));
-  await ref.set({ chunkCount: pieces.length, chunkPrefix: prefix, sourceUploadedAt: sourceUploadedAt ?? null, publishedAt: FieldValue.serverTimestamp(), format: 3 }, { merge: true });
+  const z = gzipSync(JSON.stringify(summary)), prefix = `${Date.now()}_`, pieces = [];
+  for (let o = 0; o < z.length; o += 9e5) pieces.push(z.subarray(o, o + 9e5));
+  await commitInChunks(pieces.map((p, i) => sized((b) => b.set(ref.collection("chunks").doc(`${prefix}${i}`), { z: Buffer.from(p) }), p.length + 200)));
+  await ref.set({ chunkCount: pieces.length, chunkPrefix: prefix, gz: true, sourceUploadedAt: sourceUploadedAt ?? null, publishedAt: FieldValue.serverTimestamp(), format: 3 }, { merge: true });
   const op = old.exists ? old.data().chunkPrefix || "" : null;
   if (op !== null) for (let i = 0; i < (old.data().chunkCount || 0); i++) await ref.collection("chunks").doc(`${op}${i}`).delete().catch(() => {
   });

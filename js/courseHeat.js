@@ -13,6 +13,7 @@
  */
 import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp, Bytes } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
+import { getDev, putDev, devKey } from "./devCache.js";
 
 import { courseKey, sameCourse } from "./sg.js";
 
@@ -63,7 +64,11 @@ import("./memory.js").then((m) => m.onFree("maps", "course maps", () => { dataMe
 /** The course's zones: { holes: { "1": { par, yards, pins: { id: { x, y, rows: [...] } } } } } */
 export async function heatData(meta) {
   const k = `${meta.id}|${meta.dataAt?.toMillis?.() ?? meta.dataAt ?? ""}`;
-  if (!dataMemo.has(k)) dataMemo.set(k, readChunks(meta.id, "data", meta.dataChunks || 0).then((s) => (s ? JSON.parse(s) : { holes: {} })));
+  // (update 1349) the device's copy of this version when it has one (the text, kept as downloaded)
+  const dk = devKey(`map|${meta.id}`, `${k}|${meta.dataChunks || 0}`);
+  if (!dataMemo.has(k)) dataMemo.set(k, getDev(dk).then((hit) => hit != null ? hit
+    : readChunks(meta.id, "data", meta.dataChunks || 0).then((s) => { if (s) putDev(dk, `map|${meta.id}`, s); return s; }))
+    .then((s) => (s ? JSON.parse(s) : { holes: {} })));
   return dataMemo.get(k);
 }
 /** (update 1017, shared in 1279) where a hole is played, in the picture's own pixels: { x0, y0, w, h }, or null for all of it.
@@ -101,8 +106,12 @@ export async function heatImage(meta, hole) {
   const h = meta.holes?.[String(hole)];
   if (!h?.chunks) return null;
   const k = `${meta.id}|${hole}|${meta.imgAt?.toMillis?.() ?? ""}`;
-  if (!imgMemo.has(k)) imgMemo.set(k, readChunks(meta.id, `h${hole}`, h.chunks).then(async (b64) => {
-    let blob = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: h.type || "image/webp" });
+  // (update 1349) the picture kept on the device too (a hole picture is a few MB, downloaded on every visit before)
+  const dk = devKey(`img|${meta.id}|${hole}`, `${k}|${h.chunks}`);
+  if (!imgMemo.has(k)) imgMemo.set(k, getDev(dk).then((hit) => hit instanceof Blob ? hit : readChunks(meta.id, `h${hole}`, h.chunks).then((b64) => {
+    const b = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: h.type || "image/webp" }); putDev(dk, `img|${meta.id}|${hole}`, b); return b;
+  })).then(async (blob0) => {
+    let blob = blob0;
     // (update 532) a phone: a big hole image made smaller once (at most 1800 pixels across), so it isn't held in memory
     // at full size; everything on the map is placed by the image's own size (meta), so nothing moves
     if (LOW_MEM && h.w && h.h && Math.max(h.w, h.h) > 1800 && typeof createImageBitmap === "function") {

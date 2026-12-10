@@ -294,11 +294,13 @@ async function publishFieldStats(datasetId, summary, sourceUploadedAt) {
   const ref = db.doc(`fieldStats/${datasetId}`);
   const old = await ref.get();
   // (update 406) new pieces under new names, then the pointer, then the old ones go (readers never get half of each)
-  const pieces = splitString(JSON.stringify(summary), DOC_CHUNK_CHARS), prefix = `${Date.now()}_`;
-  await commitInChunks(pieces.map((data, i) => sized((b) => b.set(ref.collection("chunks").doc(`${prefix}${i}`), { data }), data.length)));
+  // (update 1349) gzipped, in pieces of 900,000 bytes (every page load downloads it, and Firestore charges by the byte)
+  const z = gzipSync(JSON.stringify(summary)), prefix = `${Date.now()}_`, pieces = [];
+  for (let o = 0; o < z.length; o += 900000) pieces.push(z.subarray(o, o + 900000));
+  await commitInChunks(pieces.map((p, i) => sized((b) => b.set(ref.collection("chunks").doc(`${prefix}${i}`), { z: Buffer.from(p) }), p.length + 200)));
   // (update 967) merged: the lie / distance detail already saved stays until the new one is in (a rebuild that stopped while
   // building it had wiped it, so the site said "rebuild the rankings" for ever)
-  await ref.set({ chunkCount: pieces.length, chunkPrefix: prefix, sourceUploadedAt: sourceUploadedAt ?? null, publishedAt: FieldValue.serverTimestamp(), format: 3 }, { merge: true });
+  await ref.set({ chunkCount: pieces.length, chunkPrefix: prefix, gz: true, sourceUploadedAt: sourceUploadedAt ?? null, publishedAt: FieldValue.serverTimestamp(), format: 3 }, { merge: true });
   const op = old.exists ? old.data().chunkPrefix || "" : null;
   if (op !== null) for (let i = 0; i < (old.data().chunkCount || 0); i++) await ref.collection("chunks").doc(`${op}${i}`).delete().catch(() => {});
 }
