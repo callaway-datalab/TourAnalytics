@@ -848,7 +848,7 @@ export async function render(main, { previewClient } = {}) {
     const c = first(BAD, left()) || first(GOOD, left()); if (c) out.push(c);
     for (const x of left()) { if (out.length >= 3) break; out.push(x); }
     return out.slice(0, 3); };
-  const courseGroups = (list, shown = []) => el("div", { class: "td-cgroups" }, [["talk", "Talking Points"], ["player", "Player Outlook"], ["skill", "Skill Importance"], ["hole", "Hole Strategy"]].map(([g, t]) => { const xs = pick3(g, list.filter((h) => cgOf(h) === g)); shown.push(...xs); void courseShuf;
+  const courseGroups = (list, shown = []) => el("div", { class: "td-cgroups" }, [["hole", "Hole Strategy"]].map(([g, t]) => { /* (update 1363) Hole Strategy only: the rest is the Course Insights Summary */ const xs = pick3(g, list.filter((h) => cgOf(h) === g)); shown.push(...xs); void courseShuf;
     return xs.length ? el("div", { class: "td-cgroup" }, [el("p", { class: "td-kick td-tg-h" }, t), el("div", { class: "td-cols" }, xs.map(column))]) : null; }));
   const wire = (h) => { const d = dress(h); return tap(el("div", { class: "td-wire-i" }, [el("b", {}, d.hl), el("p", {}, d.num ? `${d.num} ${d.cap}` : d.deck)]), h); };
   // (update 740) a different paper every day: each story's place moves a little with the date (the evergreen ones, about a
@@ -1090,7 +1090,7 @@ export async function render(main, { previewClient } = {}) {
   }
   function drawFresh(sorted) {
     mount(frontTop, typesCard()); /* (update 1212: the player types on top here too) */ mount(frontBox, []); mount(ovTop, []); ovTop.dataset.sig = "";
-    const crs = sorted.filter((h) => SEC_OF[h.kind] === "course" && !h.k && cgOf(h) !== "player"), trs = sorted.filter((h) => SEC_OF[h.kind] === "tour");
+    const crs = sorted.filter((h) => SEC_OF[h.kind] === "course" && !h.k && cgOf(h) === "hole") /* (update 1363) */, trs = sorted.filter((h) => SEC_OF[h.kind] === "tour");
     const sec = (id, title, sub, content, extra = null) => el("section", { class: "td-sec full", id: `td-${id}`, "data-sec": id }, [el("div", { class: "td-sh" }, [el("h2", {}, title), extra, sub ? el("span", {}, sub) : null]), content]);
     const chg = (() => { const b = el("button", { type: "button", class: "td-shuf td-chg" }, "Change event"); b.addEventListener("click", () => changeEvent().catch((e) => console.warn(e))); return b; })();
     const secs = [freshPlayers(), crs.length ? sec("course", "Next Event Course Strategy", upSub(), courseGroups(crs), chg) : null, trs.length ? sec("tour", "Around the Tour", "Briefs", tourGroups(trs)) : null].filter(Boolean);
@@ -1189,7 +1189,7 @@ export async function render(main, { previewClient } = {}) {
     const buildSecs = (ids, rest, subj, sfx = "") => { const many = !sfx && picked.size !== 1 && keys.length > 1, secs = [], pairRest = new Map();
     for (const id of ids) { const sk = `${id}${sfx}`;
       if (["spot", "focus", "rank", "bestwk"].includes(id)) { const s0 = newSec(id, subj, sfx); if (s0) secs.push(s0); continue; } // (update 837)
-      let mine = rest.filter((h) => SEC_OF[h.kind] === id); if (!mine.length) continue;
+      let mine = rest.filter((h) => SEC_OF[h.kind] === id && (id !== "course" || cgOf(h) === "hole")); /* (update 1363: Hole Strategy only) */ if (!mine.length) continue;
       // (update 801) every section's shuffle: the stories not shown last time first, the ones shown after them (turned
       // round by the number of presses), so each press changes the section
       if (secShuf[sk] && id !== "fact") { const seen = secSeen[sk] || new Set(), fresh = mine.filter((h) => !seen.has(h.id)).sort((a, b) => hash(`${a.id}|${secShuf[sk]}`) - hash(`${b.id}|${secShuf[sk]}`)), old = mine.filter((h) => seen.has(h.id)), r0 = old.length ? secShuf[sk] % old.length : 0;

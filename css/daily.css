@@ -6204,3 +6204,15 @@ html[data-theme] .smx .smx-bu { font-size: 13px; color: var(--pm-soft, #c7c7cc);
 /* (update 1360) Elite rounds' Diff: light red (smallest) to dark red (biggest) */
 html[data-theme] .pm-el-t .pm-el-g[style*="--t"] { color: hsl(0 78% calc(84% - var(--t) * 34%)); }
 html[data-theme="light"] .pm-el-t .pm-el-g[style*="--t"] { color: hsl(0 72% calc(62% - var(--t) * 34%)); }
+/* (update 1363) Course Insights › Summary */
+.ci-sum .ci-sum-g { margin: 0 0 12px; }
+.ci-sum .ci-sum-g:last-of-type { margin-bottom: 4px; }
+.ci-sum .ci-sum-g > h3 { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted, #8e8e93); margin: 0 0 6px; }
+.ci-sum .ci-sum-l { margin: 0; padding-left: 18px; }
+.ci-sum .ci-sum-l > li { margin: 0 0 8px; line-height: 1.35; }
+.ci-sum .ci-sum-l > li::marker { color: #d4b483; }
+.ci-sum .ci-sum-l > li > b { display: block; margin-bottom: 2px; }
+.ci-sum .ci-sum-l ul { margin: 0; padding-left: 16px; list-style: disc; }
+.ci-sum .ci-sum-l ul li { font-size: 0.88rem; color: var(--muted, #aeaeb2); margin: 1px 0; }
+html[data-theme="light"] .ci-sum .ci-sum-l > li::marker { color: #855f25; }
+html[data-theme="light"] .ci-sum .ci-sum-l ul li { color: #4a535e; }

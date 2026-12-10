@@ -92,7 +92,7 @@ export async function drawInsights(ctx, course) {
       /* (update 1200) the new page: scores to beat, where the scoring is, hole by hole, the strategy score, then the player here
          (or, with no player, how it's won and the field against the Top 10); cards edge to edge, no gaps */
       const pinName = (h, p) => pinLabel(meta, h, p);
-      mount(body, [note, safe("Scores", () => scoresCard(I)), safe("Where the scoring is", () => parCard(I)),
+      mount(body, [note, safe("Summary", () => summarySec(I, H, S, me && mine ? me : null, course, meta)) /* (update 1363) */, safe("Scores", () => scoresCard(I)), safe("Where the scoring is", () => parCard(I)),
         safe("Hole by hole", () => holesCard(I, H, { me: me && mine ? me : null, mine, toMap, pinName })),
         /* (update 1361) no Strategy score */
         histSec, histSec ? null : fitSec, ...(histSec ? [] : vt)].filter(Boolean));
@@ -110,6 +110,18 @@ export async function drawInsights(ctx, course) {
   }
   ready = true;
   await draw();
+}
+
+/** (update 1363) the Summary: Home's Talking Points, Player Outlook and Skill Importance as bullet points (each card's headline,
+ * then its numbers under it); Hole Strategy stays on Home */
+export function summarySec(I, H, S, who, course, meta) {
+  const G = courseStrategy({ I, H, S, who, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) });
+  const notes = [];
+  const item = (x) => el("li", {}, [el("b", {}, x.title), el("ul", {}, x.lines.filter((l) => { if (/^Index:/.test(l)) { notes.push(l); return false; } return true; }).map((l) => el("li", {}, l)))]);
+  const grp = (id, t, empty) => (G[id]?.length || empty ? el("div", { class: "ci-sum-g" }, [el("h3", {}, t), G[id]?.length ? el("ul", { class: "ci-sum-l" }, G[id].map(item)) : el("p", { class: "muted small" }, empty)]) : null);
+  const kids = [grp("talk", "Talking Points"), grp("player", "Player Outlook", who ? null : "Pick a player above to see how the course plays for them."), grp("skill", "Skill Importance")].filter(Boolean);
+  if (!G.talk.length && !G.skill.length && !G.player.length) return null;
+  return sec("SUMMARY", kids, notes.length ? [...new Set(notes)].join(" ") : null, "ci-sum");
 }
 
 /** (update 1066) Home's Course Strategy for this course: Talking Points, Player Outlook, Skill Importance, Hole Strategy */
