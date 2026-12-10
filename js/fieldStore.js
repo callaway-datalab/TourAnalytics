@@ -106,7 +106,7 @@ export async function detailSource(datasetId) {
 
 /** Pack every player's rounds and save them, one file per year. players: [{ key, name, rounds }]. */
 export async function publishFieldDetail(datasetId, players, sourceUploadedAt) {
-  if ((await billingState()).paused) return { skipped: "paused" };
+  /* (update 1346) saved even while downloads are paused: saving isn't downloading */
   const { m, s } = await storage();
   // (update 538) a file a tour and season, as the cloud writes them
   const byTour = new Map();

@@ -1188,8 +1188,6 @@ function tourDetail() {
   };
 }
 async function publishFieldDetail(bucket, datasetId, files, sourceUploadedAt) {
-  const billing = await db.doc("config/billing").get();
-  if (billing.exists && billing.data().paused === true) return { skipped: "paused" };
   let bytes = 0;
   const tours = {}, sizes = {}, parts = {}, paths = /* @__PURE__ */ new Set();
   for (const f of files) {

@@ -342,8 +342,8 @@ function tourDetail() {
 }
 
 async function publishFieldDetail(bucket, datasetId, files, sourceUploadedAt) {
-  const billing = await db.doc("config/billing").get();
-  if (billing.exists && billing.data().paused === true) return { skipped: "paused" };
+  /* (update 1346) saved even while downloads are paused (the budget): saving isn't downloading, and the storage rules
+     already keep everyone else from reading it until downloads are back on */
   let bytes = 0;
   const tours = {}, sizes = {}, parts = {}, paths = new Set();
   // (update 967) a season can be in parts (a big rebuild's): the first at the usual name, the rest .p1, .p2 …; the site reads them all
