@@ -81,7 +81,7 @@ export function catBlock(S, f) {
 
 // ---- Key Stats: the traditional stats (not strokes gained), each with its percentile and rank ----
 const KEYS = ["scoring", "birdiesRd", "bogeysRd", "drive", "fwy", "gir", "ud", "putts"];
-const KEY_NAME = { scoring: "Scoring avg", birdiesRd: "Birdies / rd", bogeysRd: "Bogeys / rd", drive: "Driving dist.", fwy: "Fairways", gir: "Greens (GIR)", ud: "Up & down", putts: "Putts / rd" };
+const KEY_NAME = { scoring: "Scoring Avg", birdiesRd: "Birdies / Round", bogeysRd: "Bogeys / Round", drive: "Driving Distance", fwy: "Hit Fairway %", gir: "GIR %", ud: "Up & Down %", putts: "Putts / Round" }; // (update 1354: named as the other stats are)
 const memo = new WeakMap();
 function statOf(rounds, k) {
   let m = memo.get(rounds); if (!m) memo.set(rounds, (m = new Map()));
