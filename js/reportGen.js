@@ -26,6 +26,7 @@ const STEADY = 0.05; // a change smaller than ±0.05 strokes per round counts as
 // always 2 decimals (the Detail list)
 const fmt2 = (v) => (v == null || !Number.isFinite(v) ? "\u2014" : `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(2)}`);
 // (tiny numbers get a third decimal, so nothing shows as "−0.00")
+const WHOLE_1366 = new Set(["drive", "ballSpeed", "apex", "fwy"]); // (update 1366) By Product: whole numbers
 const fmtSG = (v, dp = 2) => (v == null || !Number.isFinite(v) ? "\u2014" : `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(v !== 0 && Math.abs(v) < 0.5 * 10 ** -dp ? dp + 1 : dp)}`);
 const day = (d) => { const t = typeof d === "number" ? d : Date.parse(d); return Number.isFinite(t) ? t : null; }; // (a date, or a time in ms)
 const fmtDate = (d) => { const t = day(d); return t == null ? String(d || "") : new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
@@ -229,7 +230,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       const rows = [...m.values()].filter((g) => g.info.kind === kind).map((g) => { const n = Math.max(1, g.rounds.size), sgs = sgCols.map(([, c]) => (c ? (g.byCat[c] || 0) : g.sg) / n);
         return { label: `${g.info.brand} ${g.info.model}`.trim(), kind, rounds: g.rounds.size, shots: g.shots, perRound: sgs[0], sgs,
           stats: stats.map(([k]) => (k === "__missTend" ? (g.miss && g.miss.L + g.miss.R > 0 ? (() => { const pl = Math.round((100 * g.miss.L) / (g.miss.L + g.miss.R));
-            return { v: pl, txt: `${pl}%L / ${100 - pl}%R`, def: { key: "__missTend", label: "Miss Tendency", higher: null } }; })() : null)
+            return { v: pl, txt: `${pl}%L/${100 - pl}%R`, def: { key: "__missTend", label: "Miss Tendency", higher: null } }; })() : null)
             : g.obs[k]?.w ? { v: g.obs[k].s / g.obs[k].w, def: statDef(k) } : null)) }; })
         .sort((a, b) => b.perRound - a.perRound || b.rounds - a.rounds); // (update 521: best strokes gained per round first; 522: in its own part of the game)
       // (update 515) every event, coloured by the model used most in it: strokes gained per round with this kind's shots
@@ -1632,7 +1633,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       const colorOf = new Map((sec.legend || []).map((L) => [L.name, L.color]));
       const sgN = sec.sgNames || ["SG / Rd"], nS = sgN.length; // (update 522: named for its part of the game)
       const heads = ["Rounds", ...sgN, ...keepS.map((i) => sec.statNames[i])];
-      const sw = 22, colW = (W - sw) / heads.length, xr = (i) => M + sw + colW * (i + 1) - 4; // (right edge of each column)
+      const sw = 22, wts = heads.map((h) => (h === "Miss Tendency" ? 1.35 : 1)) /* (update 1366: Miss Tendency wider, so it is full size) */, unit = (W - sw) / wts.reduce((t, v) => t + v, 0), cw = (i) => unit * wts[i], xr = (i) => M + sw + unit * wts.slice(0, i + 1).reduce((t, v) => t + v, 0) - 4; // (right edge of each column)
       // a column's values, best to worst: SG higher is better; a stat by its own definition (lower better for proximity)
       const colVals = [...sgN.map((_, j) => rows.map((r) => (r.sgs ? r.sgs[j] : r.perRound))), ...keepS.map((si) => rows.map((r) => r.stats[si]?.v ?? null))];
       const higher = [...sgN.map(() => true), ...keepS.map((si) => rows.map((r) => r.stats[si]?.def).find(Boolean)?.higher ?? null)];
@@ -1653,10 +1654,10 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       };
       y += 10;
       /* (update 1352) a heading too wide for its column goes on two lines (then smaller), instead of being cut short */
-      const fitsH = (t, z) => textWidth(t.toUpperCase(), z, true) + (1.4 * z / 6.5) * t.length <= colW - 8;
-      const headLines = heads.map((h) => { if (fitsH(h, 6.5)) return { ls: [h], z: 6.5 };
+      const fitsH = (t, z, i) => textWidth(t.toUpperCase(), z, true) + (1.4 * z / 6.5) * t.length <= cw(i) - 8;
+      const headLines = heads.map((h, hi) => { const fitsI = (t, z) => fitsH(t, z, hi); if (fitsI(h, 6.5)) return { ls: [h], z: 6.5 };
         const w = h.split(" "); let best = null; for (let j = 1; j < w.length; j++) { const ls = [w.slice(0, j).join(" "), w.slice(j).join(" ")], m = Math.max(...ls.map((l) => l.length)); if (!best || m < best.m) best = { ls, m }; }
-        const ls = best ? best.ls : [h]; let z = 6.5; while (z > 5 && !ls.every((l) => fitsH(l, z))) z -= 0.25; return { ls, z }; });
+        const ls = best ? best.ls : [h]; let z = 6.5; while (z > 5 && !ls.every((l) => fitsI(l, z))) z -= 0.25; return { ls, z }; });
       const twoL = headLines.some((x) => x.ls.length > 1);
       if (twoL) y += 7;
       headLines.forEach(({ ls, z }, i) => ls.forEach((l, j) => cap(l, xr(i), y - (ls.length - 1 - j) * 7.5, P.soft, "right", z)));
@@ -1667,11 +1668,11 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
         d.rect(M + 2, y - 8, 9, 9, { fill: colorOf.get(r.label) || P.grey });
         d.text(`${r.rounds}${few ? " *" : ""}`, xr(0), y, { size: 9, color: few ? P.down : P.grey, align: "right" });
         // (update 518) each number on a colour from best (green) to worst (red) down its column
-        const cell = (t, i, k, bold) => { const c = shade(i, k); if (c) d.roundRect(xr(i) - colW + 10, y - 9.5, colW - 6, 13, 3, { fill: c });
-          let z = 9; while (z > 6 && textWidth(t, z, bold) > colW - 12) z -= 0.25; // (update 1353: smaller where a column is narrow, so nothing runs into the next)
+        const cell = (t, i, k, bold) => { const c = shade(i, k); if (c) d.roundRect(xr(i) - cw(i) + 10, y - 9.5, cw(i) - 6, 13, 3, { fill: c });
+          let z = 9; while (z > 6 && textWidth(t, z, bold) > cw(i) - 12) z -= 0.25; // (update 1353: smaller where a column is narrow, so nothing runs into the next)
           d.text(t, xr(i) - 3, y, { size: z, bold, color: c ? P.ink : col, align: "right" }); };
         sgN.forEach((_, j) => cell(fmt2(r.sgs ? r.sgs[j] : r.perRound), 1 + j, rows.indexOf(r), true));
-        keepS.forEach((si, i) => { const x = r.stats[si]; cell(x ? x.txt ?? fmtStat(x.def, x.v) : "\u2014", 1 + nS + i, rows.indexOf(r), false); });
+        keepS.forEach((si, i) => { const x = r.stats[si]; cell(x ? x.txt ?? (WHOLE_1366.has(x.def?.key) ? (x.def.pct ? `${Math.round(x.v)}%` : fmtStat({ ...x.def, dp: 0 }, x.v)) : fmtStat(x.def, x.v)) : "\u2014", 1 + nS + i, rows.indexOf(r), false); });
         d.line(M, y + 4.5, M + W, y + 4.5, { color: P.hair, width: 0.4 });
       }
       y += 20; // (update 567: the next kind starts at its own half of the page)
