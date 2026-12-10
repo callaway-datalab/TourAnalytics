@@ -95,13 +95,13 @@ function statsFor(sides, part) {
     for (const o of rd.obs || []) if (o.cat === part && (o.dist || lieKey(o.lie)) && o.k !== "sg") { const k = kOf(o.k); if (k === "foulL" || k === "foulR") any.foul = true; else if (!MISS_KEYS.has(k)) ks.add(o.k); }
   }
   if (any.foul && any.sg) ks.add(FOUL); /* (update 1342) the misses themselves: in a distance's pop-up */
-  const order = ["hitGreen", "pinHigh", "onLine", "prox", "fwy", FOUL, "drive", "ballSpeed", "ud", "make", "goodLag", "threePutt"];
+  const order = ["hitGreen", "pinHigh", "onLine", "prox", "fwy", FOUL, "drive", "ballSpeed", "backSpin", "launchAngle", "sideAngle", "apex", "ud", "make", "goodLag", "threePutt"];
   return [...(any.sg ? [SGR, SG] /* (update 1336: SG/Round first) */ : []), ...[...ks].sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) || a.localeCompare(b))];  /* (update 1267) no Attempts/Rnd button */
 }
 const defOf = (k) => (k === FOUL ? { key: FOUL, label: "Foul ball %", higher: false, dp: 1, pct: true, help: "Foul balls (big misses and out of bounds, left and right) out of every tee shot." } : k === SG ? { key: SG, label: "SG a shot", higher: true, dp: 3 } : k === SGR ? { key: SGR, label: "SG a round", higher: true, dp: 2 } : k === ATT ? { key: ATT, label: "Attempts / round", higher: null, dp: 1 } : statDef(k));
 const fmtOf = (k, v) => (v == null ? "—" : k === FOUL ? `${v.toFixed(1)}%` : k === ATT ? v.toFixed(1) : k === SGR ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : k === SG ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}` : fmtStat(defOf(k), v));
 /* (update 1335) labels with their unit: SG/Shot, Make %, Proximity (ft), Distance (yds), Ball speed (mph) */
-const short = (k) => ({ [SG]: "SG/Shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green %", pinHigh: "Pin high %", onLine: "On line %", prox: "Proximity (ft)", fwy: "Fairway %", [FOUL]: "Foul ball %", drive: "Distance (yds)", ballSpeed: "Ball speed (mph)", ud: "Up & down %", make: "Make %", goodLag: "Good lag %", threePutt: "3-putt" }[k] || defOf(k).label);
+const short = (k) => ({ [SG]: "SG/Shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green %", pinHigh: "Pin high %", onLine: "On line %", prox: "Proximity (ft)", fwy: "Fairway %", [FOUL]: "Foul ball %", drive: "Distance (yds)", ballSpeed: "Ball speed (mph)", backSpin: "Back spin (rpm)", launchAngle: "Launch angle (\u00b0)", sideAngle: "Side angle (\u00b0)", apex: "Apex (ft)", ud: "Up & down %", make: "Make %", goodLag: "Good lag %", threePutt: "3-putt" }[k] || defOf(k).label);
 
 /** the Shot Map. opts: { sides, popup (title, body, kick), kick, title } */
 /** (update 1276) the shot map's sums for other pages (Comparisons' Distance by distance) */
@@ -112,7 +112,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
   const parts = PARTS.filter(([c]) => statsFor(sides, c).length);
   if (!parts.length) return null;
   const draw = () => {
-    if (!parts.some(([c]) => c === state.part)) state.part = parts.find(([c]) => c === "APP")?.[0] || parts[0][0];
+    if (!parts.some(([c]) => c === state.part)) state.part = parts.find(([c]) => c === "OTT")?.[0] || parts[0][0]; /* (update 1352: Off the tee first) */
     const part = state.part, stats = statsFor(sides, part);
     if (!stats.includes(state.stat)) state.stat = stats.includes(SGR) ? SGR : stats[0]; /* (update 1335: SG/Round first) */ /* (update 1268) strokes gained a shot first (Approach is the first part shown) */
     const stat = state.stat, def = defOf(stat), { ds, ls, bs } = axes(sides, part, stat);

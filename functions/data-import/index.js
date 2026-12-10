@@ -316,6 +316,11 @@ var STAT_TYPES = {
   drive: ["drivingdistance", "drivedistance", "avgdrivingdistance", "driving", "drivingdistanceyds"],
   ballSpeed: ["ballspeed", "ballspeedmph", "driverballspeed", "avgballspeed", "ballspeeddriver"],
   // (update 402)
+  // (update 1352) launch numbers off the tee
+  backSpin: ["backspin", "backspinrpm", "spinrate", "spin", "spinrpm", "avgbackspin"],
+  launchAngle: ["launchangle", "launch", "launchangledeg", "verticallaunch", "vla", "avglaunchangle"],
+  sideAngle: ["sideangle", "sideangledeg", "horizontallaunch", "launchdirection", "hla", "sidelaunch"],
+  apex: ["apex", "apexheight", "maxheight", "apexft", "apexyds", "avgapex"],
   fwy: ["hitfwy", "hitfairway", "fairwayshit", "fairwayhit", "fwy", "fwyhit", "drivingaccuracy", "fairways"],
   gir: ["gir", "greensinregulation", "hitgir", "girpct"],
   hitGreen: ["hitgreen", "greenshit", "hitgreenpct"],
@@ -363,6 +368,11 @@ var STAT_DEFS = {
   drive: { label: "Driving Distance", unit: " yds", dp: 1, higher: true, help: "Average tee shot distance in yards." },
   ballSpeed: { label: "Ball Speed", unit: " mph", dp: 1, higher: true, help: "Average ball speed on tee shots with the driver, in mph. Faster is better." },
   // (update 402)
+  // (update 1352) off the tee, from the launch monitor numbers in the data; none is better or worse on its own
+  backSpin: { label: "Back Spin", unit: " rpm", dp: 0, higher: null, help: "Average back spin on tee shots, in rpm." },
+  launchAngle: { label: "Launch Angle", unit: "\xB0", dp: 1, higher: null, help: "Average launch angle on tee shots, in degrees up from the ground." },
+  sideAngle: { label: "Side Angle", unit: "\xB0", dp: 1, higher: null, help: "Average side angle on tee shots, in degrees (left of the target negative, right positive, as the data records it)." },
+  apex: { label: "Apex", unit: " ft", dp: 1, higher: null, help: "Average apex (the highest point of the ball's flight) on tee shots, in feet." },
   hitGreen: { label: "Hit Green %", pct: true, higher: true, help: "Approach and around-the-green shots that finished on the green (or in the hole)." },
   pinHigh: { label: "Pin-High %", pct: true, higher: true, help: "Shots that finished pin high: within 10 ft short or long of the hole." },
   onLine: { label: "On-Line %", pct: true, higher: true, help: "Shots that finished on line: within 10 ft left or right of the hole." },
@@ -399,6 +409,10 @@ var looseStatKey = (q) => {
   if (!/rank|pos(ition)?$/.test(q)) {
     if (/drivingdist|drivedist|distanceofdrive|^avgdrive|^drivedistance|^drivingdistance/.test(q)) return "drive";
     if (/drivingacc|fairways?hit|hitfairways?|fairways?(pct|percent|percentage)|fwy(hit|pct|percent)/.test(q)) return "fwy";
+    if (/backspin|spinrate/.test(q)) return "backSpin";
+    if (/sideangle|sidelaunch|horizontallaunch|launchdirection/.test(q)) return "sideAngle";
+    if (/launchangle|verticallaunch/.test(q)) return "launchAngle";
+    if (/^apex|apexheight|maxheight/.test(q)) return "apex";
   }
   if (/proxim|^prox|dist(ance)?to(the)?(pin|hole|cup)|(feet|ft)(from|to)(the)?(pin|hole|cup)/.test(q) && !/pct|percent|rank/.test(q)) return "prox";
   return null;

@@ -207,7 +207,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   // with only one model (one driver all year, one ball) is shown too (update 551).
   let productTable = null;
   if (byProduct) {
-    const STATS = { OTT: [["drive", "Driving Distance"], ["ballSpeed", "Ball Speed"], ["fwy", "Fairway %"]], APP: [["hitGreen", "Hit Green %"], ["prox", "Proximity"]], PUTT: [["make", "Made Putt %"], ["goodLag", "Good Lag %"]] };
+    const STATS = { OTT: [["drive", "Driving Distance"], ["ballSpeed", "Ball Speed"], ["fwy", "Fairway %"], ["backSpin", "Back Spin"], ["launchAngle", "Launch Angle"], ["sideAngle", "Side Angle"], ["apex", "Apex"]], /* (update 1352: the launch numbers) */ APP: [["hitGreen", "Hit Green %"], ["prox", "Proximity"]], PUTT: [["make", "Made Putt %"], ["goodLag", "Good Lag %"]] };
     const KINDS = [["Driver", "Drivers", STATS.OTT], ["Non-Driver", "Non-Driver Woods", STATS.OTT], ["Fairway Wood", "Fairway Woods", STATS.APP], ["Hybrid", "Hybrids", STATS.APP], ["Iron", "Irons", STATS.APP],
       ["Wedge", "Wedges", STATS.APP], ["Putter", "Putters", STATS.PUTT], ["Ball", "Balls", []]]; // (update 522: a ball: strokes gained in each part of the game instead)
     // (update 522) the strokes gained shown for each kind: its own part of the game (a ball: the total, then each part)
@@ -413,6 +413,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     const cells = UD_BANDS.map(([band, lo, hi]) => UD_LIES.map((lie) => entryFor("prox", (o) => { const d = distOf(o.dist); return !!d && o.cat !== "PUTT" && o.cat !== "OTT" && d.yds >= lo && d.yds < hi && lieOf(o.lie) === lie; }, `Proximity \u00b7 ${band} \u00b7 ${lie}`)));
     if (cells.flat().some(Boolean)) udGrid = { bands: UD_BANDS.map(([b]) => b), lies: UD_LIES, cells, stat: "prox", title: "Short game \u00b7 Proximity" };
   }
+  const LAUNCH = ["backSpin", "launchAngle", "sideAngle", "apex"]; // (update 1352)
   // Off-the-Tee: Driving Distance and Hit Fairway %, Driver and Non-Driver (the data's tee-shot "distance")
   // ("Tee Shot (Driver)", "Driver" -> Driver; "Tee Shot (Non-Driver)", "Non-Driver" -> Non-Driver). Both in the data:
   // two columns; otherwise one, with no heading.
@@ -423,7 +424,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   const teeRows = ["Driver", "Non-Driver", "Non-Driver Woods", "Non-Driver Irons"].filter((kd) => teeKinds.has(kd));
   const teeSplit = teeKinds.has("Driver") && teeRows.length > 1;
   // (GIR % goes here too; a stat the data doesn't split by club shows on an "All" row, with everyone's overall value)
-  const teeGrid = ["drive", "ballSpeed", "fwy", "gir"].filter((k) => present.includes(k)).map((k) => {
+  const teeGrid = ["drive", "ballSpeed", "fwy", "gir", ...LAUNCH].filter((k) => present.includes(k)).map((k) => { // (update 1352: + the launch numbers, a second row of the grid)
     // (update 633) GIR % by club: its rows aren't marked as tee shots in the data (the Stats page reads them by their
     // Driver / Non-Driver distance alone), so for GIR the club is enough
     const split = teeSplit ? teeRows.map((kind) => entryFor(k, (o) => (k === "gir" || o.cat === "OTT") && kindOf(o.dist) === kind, `${statDef(k).label} \u00b7 ${kind}`)) : [];
@@ -472,6 +473,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   });
   for (const k of present) {
     if (missOf(k)) continue; // (update 1351: foul balls and misses are in Off-the-Tee)
+    if (LAUNCH.includes(k)) continue; // (update 1352: in the Off-the-Tee grid)
     if (k === "goodLag" || k === "drive" || k === "ballSpeed" || k === "fwy" || k === "par3" || k === "par4" || k === "par5") continue; // (Good Lag isn't shown; the tee stats are a grid)
     if (k === "make") {
       // Made Putt %: each putting distance in the data (0-3 ft, 3-5 ft …), in a grid on the page
@@ -1323,7 +1325,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       for (const g of aa.grid || []) { if (g.missing) continue; if (g.overall) add("Approach by distance", g.def.label, g.overall); else g.cells.forEach((b, i) => add("Approach by distance", `${g.def.label} \u00b7 ${(aa.bands || [])[i] || ""}`, b)); }
       if (aa.udGrid) aa.udGrid.bands.forEach((band, r) => aa.udGrid.lies.forEach((lie, c) => add(aa.udGrid.title || "Short game \u00b7 Up & Down %", `${band} \u00b7 ${lie}`, aa.udGrid.cells[r]?.[c])));
       if (aa.puttGrid) aa.puttGrid.labels.forEach((lab, c) => add("Putting - Make %", `Make % \u00b7 ${lab}`, aa.puttGrid.cells[c]));
-      const shown = new Set([...Object.keys(SHORT2), "drive", "ballSpeed", "fwy", "gir", "hitGreen", "prox", "pinHigh", "onLine", "goodLag"]);
+      const shown = new Set([...Object.keys(SHORT2), "drive", "ballSpeed", "fwy", "gir", "hitGreen", "prox", "pinHigh", "onLine", "goodLag", "backSpin", "launchAngle", "sideAngle", "apex"]);
       for (const b of (aa.basics || []).filter((x) => !shown.has(x.key) && !/^x:.*(foul|miss).*(left|right)|^x:.*(left|right).*(foul|miss)/.test(x.key) && !(aa.udGrid && x.key === "ud") && !(aa.puttGrid && x.key === "make"))) add("Other", b.def.label, b);
       return out;
     };
@@ -1426,7 +1428,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       if (b.def.pct) return `${fmtN((b.value / 100) * n)} of ${fmtN(n)}`;
       if (k === "scoring") return `${fmtN(n)} rds`;
       if (/^par[345]$/.test(k)) return `${fmtN(n)} holes`;
-      if (k === "drive" || k === "ballSpeed") return `${fmtN(n)} drives`;
+      if (k === "drive" || k === "ballSpeed" || ["backSpin", "launchAngle", "sideAngle", "apex"].includes(k)) return `${fmtN(n)} drives`;
       if (k === "putts") return `${fmtN(n)} rds`;
       return `${fmtN(n)} shots`;
     };
@@ -1535,11 +1537,13 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     if (a.teeGrid?.length) {
       // (update 631) split by club: the Driver and Non-Driver rows only (no "All" row); (632) every column kept (GIR %
       // shows a dash until the data has it by club)
-      const cols = [...a.teeGrid, ...(a.foulGrid || [])]; // (update 1351: Foul Balls Left / Right, a round, after the tee stats)
+      const L4 = ["backSpin", "launchAngle", "sideAngle", "apex"];
       const kinds = a.teeRows || ["Driver", "Non-Driver"];
-      const rows = a.teeSplit ? kinds.map((kind, r) => ({ name: kind, cells: cols.map((g) => g.cells[r] || null) }))
-        : [{ name: "", cells: cols.map((g) => g.all) }];
-      if (cols.length) section("Off-the-Tee", cols.map((g) => (g.key === "gir" ? "GIR % (Par 4/5)" : g.def.label)), rows);
+      const rowsOf = (cols) => (a.teeSplit ? kinds.map((kind, r) => ({ name: kind, cells: cols.map((g) => g.cells[r] || null) })) : [{ name: "", cells: cols.map((g) => g.all) }]);
+      const cols = [...a.teeGrid.filter((g) => !L4.includes(g.key)), ...(a.foulGrid || [])]; // (update 1351: Foul Balls Left / Right, a round, after the tee stats)
+      const cols2 = a.teeGrid.filter((g) => L4.includes(g.key)); // (update 1352) the launch numbers: a second grid, right under it
+      if (cols.length) section("Off-the-Tee", cols.map((g) => (g.key === "gir" ? "GIR % (Par 4/5)" : g.def.label)), rowsOf(cols));
+      if (cols2.length) section(cols.length ? null : "Off-the-Tee", cols2.map((g) => g.def.label), rowsOf(cols2));
     } else if (a.foulGrid?.length) section("Off-the-Tee", a.foulGrid.map((g) => g.def.label), [{ name: "", cells: a.foulGrid.map((g) => g.all) }]);
     // (update 627) the PGA and Korn Ferry: an Off-the-Tee section always (a line saying so when the file has no driving
     // distance or fairway stats)
@@ -1553,7 +1557,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     // Putting: Made Putt % at each distance
     if (a.puttGrid) section("Putting - Make %", a.puttGrid.labels, a.puttGrid.rows || [{ name: "", cells: a.puttGrid.cells }], a.puttGrid.rows ? "Putt Break" : null);
     // anything else (Scrambling, Putts / Round …): one row, a column per stat
-    const shown = new Set([...Object.keys(SHORT), "drive", "ballSpeed", "fwy", "gir", "hitGreen", "prox", "pinHigh", "onLine", "goodLag"]);
+    const shown = new Set([...Object.keys(SHORT), "drive", "ballSpeed", "fwy", "gir", "hitGreen", "prox", "pinHigh", "onLine", "goodLag", "backSpin", "launchAngle", "sideAngle", "apex"]);
     const other = a.basics.filter((b) => !shown.has(b.key) && !(a.udGrid && b.key === "ud") && !(a.puttGrid && b.key === "make"));
     section("Other", other.map((b) => b.def.label), other.length ? [{ name: "", cells: other }] : []);
     const appr = queued.find(([t]) => t === "Approach by distance");
@@ -1567,7 +1571,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     let teeCards = null;
     if (chartRoom) { const qi = queued.findIndex((q) => q[0] === "Off-the-Tee"); const tq = qi >= 0 ? queued[qi] : null;
       if (tq && tq[2].length === 1 && tq[2][0].cells.filter(Boolean).length >= 1) { teeCards = tq[2][0].cells.filter(Boolean); queued.splice(qi, 1);
-        const mq = queued.find((q) => q[1] === MISSBAR); if (mq) mq[0] = "Off-the-Tee"; } } // (update 1351: the miss bar keeps its heading)
+        if (queued[qi] && queued[qi][0] === null) queued[qi][0] = "Off-the-Tee"; } } // (update 1351; 1352: what followed it keeps the heading)
     /* (update 1326) everything on one page: tighter rows, then smaller numbers, until it fits */
     { const fits = () => queued.reduce((t, q) => t + heightOf(q), 0) + chartRoom <= H - 60 - y;
       while (!fits() && ROWPAD > 15) ROWPAD -= 1;
@@ -1603,7 +1607,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     // (update 567) two kinds a page at most (one when two don't fit at the smallest chart): the page split into equal halves,
     // the dividing line in the middle, each kind's chart grown so its chart and table fill its half (one alone: the page)
     const CHmin = { ...CH, plotH: 78 };
-    const hAt = (sec, ch) => { const rows = Math.min(10, sec.rows.length), chH = sec.events?.length ? eventBarsHeight(W, sec.events, sec.legend, ch) : 0; return 10 + chH + 14 + rows * 14 + 8; };
+    const hAt = (sec, ch) => { const rows = Math.min(10, sec.rows.length), chH = sec.events?.length ? eventBarsHeight(W, sec.events, sec.legend, ch) : 0; return 10 + chH + 21 /* (update 1352: room for a two-line heading) */ + rows * 14 + 8; };
     const plan = []; { let yy = y, pg = 0;
       a.productTable.forEach((sec, i) => { const h = hAt(sec, CHmin), onPg = plan.filter((q) => q.pg === pg).length; if (i && (onPg >= 2 || yy + h > H - 50)) { pg++; yy = 46; } plan.push({ pg }); yy += h + 20; }); }
     let pageTop = y;
@@ -1643,7 +1647,14 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
         return t >= 0.5 ? mix("#f4f4f6", "#bfe8cc", (t - 0.5) * 2) : mix("#f4c7c3", "#f4f4f6", t * 2);
       };
       y += 10;
-      heads.forEach((h, i) => { let t = h; while (textWidth(t.toUpperCase(), 6.5, true) + 1.4 * t.length > colW - 8 && t.length > 4) t = `${t.slice(0, -2)}\u2026`; cap(t, xr(i), y, P.soft, "right", 6.5); });
+      /* (update 1352) a heading too wide for its column goes on two lines (then smaller), instead of being cut short */
+      const fitsH = (t, z) => textWidth(t.toUpperCase(), z, true) + (1.4 * z / 6.5) * t.length <= colW - 8;
+      const headLines = heads.map((h) => { if (fitsH(h, 6.5)) return { ls: [h], z: 6.5 };
+        const w = h.split(" "); let best = null; for (let j = 1; j < w.length; j++) { const ls = [w.slice(0, j).join(" "), w.slice(j).join(" ")], m = Math.max(...ls.map((l) => l.length)); if (!best || m < best.m) best = { ls, m }; }
+        const ls = best ? best.ls : [h]; let z = 6.5; while (z > 5 && !ls.every((l) => fitsH(l, z))) z -= 0.25; return { ls, z }; });
+      const twoL = headLines.some((x) => x.ls.length > 1);
+      if (twoL) y += 7;
+      headLines.forEach(({ ls, z }, i) => ls.forEach((l, j) => cap(l, xr(i), y - (ls.length - 1 - j) * 7.5, P.soft, "right", z)));
       y += 4;
       for (const r of rows) {
         y += 14;
