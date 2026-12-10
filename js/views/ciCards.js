@@ -31,8 +31,16 @@ const card = (cls, kick, title, kids) => el("section", { class: `ci7 ${cls}` }, 
 const note = (t) => el("p", { class: "ci7-note" }, t);
 const how = (t) => el("details", { class: "ci7-how" }, [el("summary", {}, "How it’s worked out"), el("p", {}, t)]);
 /** a scoring-mix bar: eagle+, birdie, par, bogey, double+ (shares 0-1) */
-const mixBar = (e, b, g, d2 = 0) => { const par = Math.max(0, 1 - b - g), /* (update 1289: b is birdie+, eagles in it; they were taken off twice) */ w = (v) => `${(Math.max(0, v) * 100).toFixed(1)}%`;
-  return el("span", { class: "ci7-mb", "aria-hidden": "true" }, [el("i", { class: "e", style: `width:${w(e)}` }), el("i", { class: "b", style: `width:${w(b - e)}` }), el("i", { class: "p", style: `width:${w(par)}` }), el("i", { class: "g", style: `width:${w(g - d2)}` }), el("i", { class: "d", style: `width:${w(d2)}` })]); };
+/* (update 1368) a hover on a bar: each score's share (one tip for the page, by the cursor) */
+const pc1 = (v) => { const x = Math.max(0, v) * 100; return x > 0 && x < 1 ? "<1%" : `${Math.round(x)}%`; };
+export const mixTip = (e, b, g, d2 = 0) => [e > 0 ? `Eagle+ ${pc1(e)}` : null, `Birdie ${pc1(b - e)}`, `Par ${pc1(1 - b - g)}`, d2 > 0 ? `Bogey ${pc1(g - d2)}` : `Bogey+ ${pc1(g)}`, d2 > 0 ? `Double+ ${pc1(d2)}` : null].filter(Boolean).join("  ·  ");
+let tipEl = null;
+const tipOn = () => { if (tipEl || typeof document === "undefined") return; tipEl = document.createElement("div"); tipEl.className = "ci7-tip"; tipEl.hidden = true; document.body.append(tipEl);
+  const at = (ev) => { const t = ev.target.closest?.("[data-mixtip]"); if (!t) { tipEl.hidden = true; return; } tipEl.textContent = t.dataset.mixtip; tipEl.hidden = false;
+    const w = tipEl.offsetWidth, x = Math.min(window.innerWidth - w - 8, Math.max(8, ev.clientX - w / 2)); tipEl.style.left = `${x}px`; tipEl.style.top = `${Math.max(8, ev.clientY - tipEl.offsetHeight - 12)}px`; };
+  document.addEventListener("mousemove", at, { passive: true }); document.addEventListener("scroll", () => { tipEl.hidden = true; }, { passive: true, capture: true }); };
+const mixBar = (e, b, g, d2 = 0) => { const par = Math.max(0, 1 - b - g), /* (update 1289: b is birdie+, eagles in it; they were taken off twice) */ w = (v) => `${(Math.max(0, v) * 100).toFixed(1)}%`; tipOn();
+  return el("span", { class: "ci7-mb", "aria-hidden": "true", "data-mixtip": mixTip(e, b, g, d2) }, [el("i", { class: "e", style: `width:${w(e)}` }), el("i", { class: "b", style: `width:${w(b - e)}` }), el("i", { class: "p", style: `width:${w(par)}` }), el("i", { class: "g", style: `width:${w(g - d2)}` }), el("i", { class: "d", style: `width:${w(d2)}` })]); };
 
 /* ---------------- 1. the scores to beat ---------------- */
 export function scoresCard(I) {
@@ -75,7 +83,7 @@ export function holesCard(I, H, { me = null, mine = null, toMap = null, pinName 
   const box = el("section", { class: "ci7 ci7-holes" });
   const legend = el("div", { class: "ci7-lg" }, [["e", "Eagle+"], ["b", "Birdie"], ["p", "Par"], ["g", "Bogey"], ["d", "Double+"]].map(([k, l]) => el("span", {}, [el("i", { class: k }), l])));
   const draw = () => {
-    const groups = [["att", "Attack", "birdie+ beats bogey+ by 10+"], ["mid", "Play it straight", "within 10 either way"], ["hold", "Hold back", "bogey+ beats birdie+ by 10+"]];
+    const groups = [["att", "Attack", "birdie+ beats bogey+ by 10%+"], ["mid", "Play it straight", "within 10% either way"], ["hold", "Hold back", "bogey+ beats birdie+ by 10%+"]];
     const kids = [el("p", { class: "ci7-kick" }, "Hole by hole"), el("h2", { class: "ci7-h" }, C.title), legend, note("Number: birdie+ % minus bogey+ %, the field’s · tap a hole")];
     for (const [g, name, what] of groups) {
       const xs = C.holes.filter((o) => o.grp === g).sort((a, b) => b.f - a.f); if (!xs.length) continue;
@@ -85,7 +93,7 @@ export function holesCard(I, H, { me = null, mine = null, toMap = null, pinName 
         const row = el("button", { type: "button", class: `ci7-row${open ? " open" : ""}${o.blow ? " blow" : ""}`, style: `--c:${GC[g]}`, "aria-expanded": String(open) }, [
           el("span", { class: "ci7-hn" }, [`No. ${o.h}`, el("small", {}, `P${o.par}`)]),
           el("span", { class: "ci7-mid" }, [mixBar(o.e, o.b, o.g, o.d2), el("span", { class: "ci7-call" }, [o.call.t, o.call.vt ? ` · ${o.call.vt}` : ""])]),
-          el("strong", { class: "ci7-ix num", style: `color:${GC[g]}` }, `${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)}`),
+          el("strong", { class: "ci7-ix num", style: `color:${GC[g]}` }, `${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)}%`),
           el("span", { class: "ci7-car", "aria-hidden": "true" }, open ? "▾" : "▸")]);
         row.addEventListener("click", () => showHole(o.h));
         kids.push(row);
@@ -95,19 +103,20 @@ export function holesCard(I, H, { me = null, mine = null, toMap = null, pinName 
   };
   const GN = { att: "Attack", mid: "Play it straight", hold: "Hold back" };
   const showHole = (h) => { const o = C.holes.find((x) => x.h === h); if (!o) return; const g = o.grp;
-    ciPopup(`No. ${o.h} · Par ${o.par}`, "Hole by hole", [el("p", { class: "ci7-gh", style: `color:${GC[g]}` }, [GN[g] || "", el("span", {}, `${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)} · ${o.call.t}${o.call.vt ? ` · ${o.call.vt}` : ""}`)]), legend.cloneNode(true), holeDetail(I, o, g, { me, mine, toMap })]); };
+    ciPopup(`No. ${o.h} · Par ${o.par}`, "Hole by hole", [el("p", { class: "ci7-gh", style: `color:${GC[g]}` }, [GN[g] || "", el("span", {}, `${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)}% · ${o.call.t}${o.call.vt ? ` · ${o.call.vt}` : ""}`)]), legend.cloneNode(true), holeDetail(I, o, g, { me, mine, toMap })]); };
   draw(); lastDraw = draw; holePop = showHole;
   return box;
 }
 function holeDetail(I, o, g, { me, mine, toMap }) {
-  const mixRow = (label, s, n) => { if (!s?.n) return null; const nn = s.n, e = (s.e || 0) / nn, b = ((s.e || 0) + (s.b || 0)) / nn, gg = (s.g || 0) / nn, v = s.sum / nn;
-    return el("div", { class: "ci7-mix" }, [el("span", {}, [label, el("small", {}, `${n ?? nn} ${(n ?? nn) === 1 ? "rd" : "rds"}`)]), mixBar(e, b, gg), el("b", { class: `num ${v > 0.005 ? "neg" : v < -0.005 ? "pos" : ""}` }, (o.par + v).toFixed(2))]); };
+  const DB = I.holes?.[o.h]?.dbl; /* (update 1368) doubles or worse in the pop-up too: the field's [0], the Top 10's [2], a player's counted from their plays */
+  const mixRow = (label, s, dd, n) => { if (!s?.n) return null; const nn = s.n, e = (s.e || 0) / nn, b = ((s.e || 0) + (s.b || 0)) / nn, gg = (s.g || 0) / nn, v = s.sum / nn, d2 = Math.min(gg, Math.max(0, (s.d ?? dd ?? 0) / nn));
+    return el("div", { class: "ci7-mix" }, [el("span", {}, [label, el("small", {}, `${n ?? nn} ${(n ?? nn) === 1 ? "rd" : "rds"}`)]), mixBar(e, b, gg, d2), el("b", { class: `num ${v > 0.005 ? "neg" : v < -0.005 ? "pos" : ""}` }, (o.par + v).toFixed(2))]); };
   const facts = (o.chips || []).map(([l, v, c]) => el("span", { class: "ci7-chip" }, [l, " ", el("b", { class: c || null }, v)])); /* (update 1200: the fairway, the green, going for it) */
   if (o.blow) facts.unshift(el("span", { class: "ci7-chip warn" }, ["⚠ Doubles ", el("b", {}, pct(o.d2))]));
   const map = toMap ? el("button", { type: "button", class: "ci7-btn" }, "Open in Strategy Maps →") : null;
   if (map) map.addEventListener("click", () => { document.querySelector(".ip-popwrap")?.remove(); toMap(o.h); });
   return el("div", { class: "ci7-det", style: `--c:${GC[g]}` }, [
-    me && o.me?.n ? mixRow(lastOf(me.label), o.me) : null, mixRow("Field", o.field), mixRow("Top 10", o.top),
+    me && o.me?.n ? mixRow(lastOf(me.label), o.me) : null, mixRow("Field", o.field, DB?.[0]), mixRow("Top 10", o.top, DB?.[2]),
     facts.length ? el("div", { class: "ci7-chips" }, facts) : null,
     shotTable(I, o, me, mine), map]);
 }

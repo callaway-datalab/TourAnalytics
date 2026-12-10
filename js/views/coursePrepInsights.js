@@ -94,6 +94,7 @@ export async function drawInsights(ctx, course) {
       const pinName = (h, p) => pinLabel(meta, h, p);
       mount(body, [note, safe("Summary", () => summarySec(I, H, S, me && mine ? me : null, course, meta)) /* (update 1363) */, safe("Scores", () => scoresCard(I)), safe("Where the scoring is", () => parCard(I)),
         safe("Hole by hole", () => holesCard(I, H, { me: me && mine ? me : null, mine, toMap, pinName })),
+        safe("Skill importance", () => skillSec(I, H, S, me && mine ? me : null, course, meta)) /* (update 1368) */,
         /* (update 1361) no Strategy score */
         histSec, histSec ? null : fitSec, ...(histSec ? [] : vt)].filter(Boolean));
       /* (update 1030) the categories open and close in place (the field file the Avg Winner columns needed isn't loaded any more:
@@ -116,12 +117,40 @@ export async function drawInsights(ctx, course) {
  * then its numbers under it); Hole Strategy stays on Home */
 export function summarySec(I, H, S, who, course, meta) {
   const G = courseStrategy({ I, H, S, who, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) });
+  G.talk = G.talk.filter((x) => x.kick !== "Talking point"); /* (update 1368: "… is an approach play week" repeats Skill Importance) */
   const notes = [];
   const item = (x) => el("li", {}, [el("b", {}, x.title), el("ul", {}, x.lines.filter((l) => { if (/^Index:/.test(l)) { notes.push(l); return false; } return true; }).map((l) => el("li", {}, l)))]);
   const grp = (id, t, empty) => (G[id]?.length || empty ? el("div", { class: "ci-sum-g" }, [el("h3", {}, t), G[id]?.length ? el("ul", { class: "ci-sum-l" }, G[id].map(item)) : el("p", { class: "muted small" }, empty)]) : null);
   const kids = [grp("talk", "Talking Points"), grp("player", "Player Outlook", who ? null : "Pick a player above to see how the course plays for them."), grp("skill", "Skill Importance")].filter(Boolean);
   if (!G.talk.length && !G.skill.length && !G.player.length) return null;
   return sec("SUMMARY", kids, notes.length ? [...new Set(notes)].join(" ") : null, "ci-sum");
+}
+
+/** (update 1368) Skill Importance as the old home page drew it: each part of the game, then the deciding parts by distance;
+ * two bars a row (the player or the rest of the field, and the Top 10) from a centre line, and the difference */
+export function skillSec(I, H, S, who, course, meta) {
+  const G = courseStrategy({ I, H, S, who, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) });
+  const parts = G.talk.find((x) => x.kick === "Talking point")?.chart, decide = G.skill[0]?.title.split(": ").at(-1) || null;
+  const charts = [parts ? skillChart(parts, "Each part of the game · strokes gained per round", decide) : null,
+    ...G.skill.map((x) => (x.chart ? skillChart(x.chart, `${x.title.split(": ").at(-1)} by distance · strokes gained per round`) : null))].filter(Boolean);
+  if (!charts.length) return null;
+  return sec("SKILL IMPORTANCE", el("div", { class: "ci-skw" }, charts), `Strokes gained per round at ${course.name}, against this course’s own field. Diff.: ${who ? who.label : "the rest of the field"} against the Top 10 (minus: behind, plus: ahead).`, "ci-sk");
+}
+function skillChart(c, kick, key = null) {
+  const rows = (c.rows || []).filter((r) => r.a != null || r.b != null); if (!rows.length) return null;
+  const f3 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
+  const absV = rows.flatMap((r) => [Math.abs(r.a ?? 0), Math.abs(r.b ?? 0)]).sort((p, q) => q - p);
+  const mx = Math.max(0.001, absV[1] && absV[0] > absV[1] * 2.5 ? absV[1] * 1.3 : absV[0] || 0);
+  const bar = (v, cls) => { if (v == null) return el("div", { class: `td-sk-bar ${cls}` }, [el("span", { class: "td-sk-none" }, "—")]); const w = Math.min(50, (Math.abs(v) / mx) * 50);
+    return el("div", { class: `td-sk-bar ${cls}` }, [el("i", { class: v >= 0 ? "pos" : "neg", style: `width:${w.toFixed(1)}%;${v >= 0 ? "left:50%" : `left:${(50 - w).toFixed(1)}%`}` }), el("span", { class: v >= 0 ? "up" : "down" }, f3(v))]); };
+  const dvOf = (r) => (r.a != null && r.b != null ? r.b - r.a : null), mxD = Math.max(0.001, ...rows.map((r) => Math.abs(dvOf(r) ?? 0)));
+  return el("div", { class: "td-chart td-skill ci-skc" }, [el("div", { class: "td-kick mute" }, kick),
+    el("div", { class: "td-sk-rows" }, [el("div", { class: "td-sk-row td-sk-hd" }, [el("span", {}, ""), el("span", {}, ""), el("span", { class: "td-sk-d" }, "Diff.")]),
+      ...rows.map((r) => { const dv = dvOf(r), t0 = dv == null ? 0 : 0.12 + 0.68 * (Math.abs(dv) / mxD);
+        return el("div", { class: `td-sk-row${key && r.k === key ? " key" : ""}` }, [el("span", { class: "td-sk-l" }, [r.k, key && r.k === key ? el("small", { class: "td-sk-tag" }, "decides it") : null]),
+          el("div", {}, [bar(r.b, "me"), bar(r.a, "top")]),
+          el("span", { class: "td-sk-d" }, dv == null ? "" : el("b", { class: "td-sk-dv", style: `background:rgba(${dv >= 0 ? "48,209,88" : "255,69,58"},${t0.toFixed(2)})` }, f3(dv)))]); })]),
+    el("div", { class: "td-legend" }, [el("span", { class: "gray" }, c.lb || "Rest of the field"), el("span", { class: "gold" }, c.la || "Top 10")])]);
 }
 
 /** (update 1066) Home's Course Strategy for this course: Talking Points, Player Outlook, Skill Importance, Hole Strategy */
@@ -138,7 +167,7 @@ export function subject(I, mine, key) {
   const sc = () => ({ n: 0, sum: 0, e: 0, b: 0, p: 0, g: 0 });
   if (!mine) return { holes: Object.fromEntries(Object.entries(I.holes).map(([h, X]) => [h, X.field])), top: Object.fromEntries(Object.entries(I.holes).map(([h, X]) => [h, X.top])), sg: I.sg.field, rounds: I.sg.fieldRounds, topSg: I.sg.top, topRounds: I.sg.topRounds, attempts: I.attempts, field: true };
   const holes = {}, top = {}, sgS = {}, sgMeTop = {}, rs = new Set(), rsTop = new Set(), att = {}, topSet = new Set(I.top || []);
-  for (const h of Object.keys(I.holes)) { holes[h] = sc(); top[h] = { ...I.holes[h].top }; }
+  for (const h of Object.keys(I.holes)) { holes[h] = { ...sc(), d: 0 }; top[h] = { ...I.holes[h].top, ...(I.holes[h].dbl?.[2] != null ? { d: I.holes[h].dbl[2] } : {}) }; } /* (update 1368: doubles or worse counted) */
   const k5 = (s) => (s <= -2 ? "e" : s === -1 ? "b" : s === 0 ? "p" : "g");
   for (const t of mine) {
     const X = I.holes[t.h]; if (!X) continue;
@@ -148,8 +177,8 @@ export function subject(I, mine, key) {
     for (const [b, v] of Object.entries(one)) { sgS[b] = (sgS[b] || 0) + v; if (wasTop) sgMeTop[b] = (sgMeTop[b] || 0) + v; }
     rs.add(`${t.y}|${t.r}`); if (wasTop) rsTop.add(`${t.y}|${t.r}`);
     if (t.s == null) continue;
-    const o = holes[t.h]; o.n++; o.sum += t.s; o[k5(t.s)]++;
-    if (wasTop) { const T = top[t.h]; T.n--; T.sum -= t.s; T[k5(t.s)]--; }
+    const o = holes[t.h]; o.n++; o.sum += t.s; o[k5(t.s)]++; if (t.s >= 2) o.d++;
+    if (wasTop) { const T = top[t.h]; T.n--; T.sum -= t.s; T[k5(t.s)]--; if (t.s >= 2 && T.d != null) T.d--; }
   }
   const topSg = {}; for (const b of new Set([...Object.keys(I.sg.top), ...Object.keys(sgMeTop)])) topSg[b] = (I.sg.top[b] || 0) - (sgMeTop[b] || 0);
   const cp = I.sg?.cat?.p?.[key]; /* (update 1078) their strokes gained by part of the game, as saved at Rebuild maps (Home reads the same) */

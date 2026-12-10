@@ -6216,3 +6216,16 @@ html[data-theme="light"] .pm-el-t .pm-el-g[style*="--t"] { color: hsl(0 72% calc
 .ci-sum .ci-sum-l ul li { font-size: 0.88rem; color: var(--muted, #aeaeb2); margin: 1px 0; }
 html[data-theme="light"] .ci-sum .ci-sum-l > li::marker { color: #855f25; }
 html[data-theme="light"] .ci-sum .ci-sum-l ul li { color: #4a535e; }
+/* (update 1368) Course Insights › Skill Importance: the home page's skill charts */
+.ci-skw { --td-ink: #f2efe8; --td-soft: #b9b4a9; --td-mute: #85817a; --td-rule: #2b2a27; --td-rule2: #3d3b36; --td-gold: #d4b483; --td-up: #30d158; --td-down: #ff453a;
+  --td-sans: var(--font-body, Inter, system-ui, sans-serif); display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px 22px; color: var(--td-ink); }
+html[data-theme="light"] .ci-skw { --td-ink: #16171a; --td-soft: #2a2c30; --td-mute: #4b4e55; --td-rule: #dcdee2; --td-rule2: #b8bcc3; --td-gold: #805e2a; --td-up: #197c31; --td-down: #a20900; }
+.ci-skw .ci-skc { margin: 0; }
+.ci-skw .td-sk-row.key .td-sk-l { color: var(--td-ink); }
+@media (max-width: 560px) { .ci-skw { grid-template-columns: minmax(0, 1fr); } }
+/* (update 1368) a scoring bar's hover: each score's share */
+html[data-theme] .ci7-mb[data-mixtip] { box-sizing: content-box; border-block: 6px solid transparent; margin-block: -6px; background-clip: padding-box; }
+.ci7-tip { position: fixed; z-index: 10000; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: #1c1c1f; color: #f2efe8; font: 700 12px var(--font-body, Inter, system-ui, sans-serif); white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.45); border: 1px solid #3a3a40; }
+html[data-theme="light"] .ci7-tip { background: #ffffff; color: #16171a; border-color: #d3d8df; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+@media (hover: none) { .ci7-tip { display: none; } }
+.ci-skw .td-legend .gray::before { background: #4da3ff; } .ci-skw .td-legend .gold::before { background: #f0b440; } html[data-theme="light"] .ci-skw .td-legend .gray::before { background: #195ec5; }
