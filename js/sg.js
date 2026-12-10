@@ -199,6 +199,7 @@ export function fmtStat(def, v) {
   if (def.key === "sg") return fmtSG(v);
   if (def.pct) return `${(Math.round(v * 10) / 10 || 0).toFixed(1)}%`;
   const dp = def.dp ?? 1, r = Math.round(v * 10 ** dp) / 10 ** dp || 0;
+  if (Math.abs(r) >= 1000) return `${r.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}${def.unit || ""}`; // (update 1358: 3,048 rpm)
   return `${r.toFixed(dp)}${def.unit || ""}`;
 }
 /** The stats present in some rounds (prepared or from the field summary), in dropdown order. */

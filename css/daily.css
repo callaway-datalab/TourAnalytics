@@ -6187,3 +6187,17 @@ html[data-theme] .smx .smx-chips { flex-wrap: wrap; overflow-x: visible; }
 }
 html[data-theme] .smx.smx-split .smx-bars > .smx-bh, html[data-theme] .smx.smx-split .smx-bars > .smx-br { grid-template-columns: 124px 64px minmax(80px, 1fr) 84px; }
 @media (max-width: 560px) { html[data-theme] .smx.smx-split .smx-bars > .smx-bh, html[data-theme] .smx.smx-split .smx-bars > .smx-br { grid-template-columns: 96px 50px minmax(40px, 1fr) 56px; } }
+/* (update 1358) a stat with no better or worse (back spin, launch, side angle, apex): the tour's average instead of a rank */
+html[data-theme] .smx .smx-c small.smx-ta { color: var(--pm-soft, #c7c7cc); font-weight: 600; opacity: 0.85; }
+html[data-theme] .smx .smx-bu { font-size: 13px; color: var(--pm-soft, #c7c7cc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) { html[data-theme] .smx .smx-bu { font-size: 11.5px; } }
+@media (max-width: 560px) {
+  /* (update 1358) phones: the value beside the distance, the tour's average on a line under them */
+  html[data-theme] .smx .smx-bars > .smx-br.smx-br-u { grid-template-columns: max(62px, var(--smx-c1, 62px)) minmax(0, 1fr); row-gap: 2px; padding-top: 8px; padding-bottom: 8px; }
+  html[data-theme] .smx .smx-br.smx-br-u .smx-bv { white-space: nowrap; }
+  html[data-theme] .smx .smx-br.smx-br-u .smx-bu { grid-column: 1 / -1; white-space: normal; }
+  html[data-theme] .smx .smx-br.smx-br-u .smx-bk:empty { display: none; }
+  html[data-theme] .smx .smx-br.smx-br-u .smx-bk { grid-column: 1 / -1; text-align: left; }
+  html[data-theme] .smx .smx-bars > .smx-bh.smx-bh-u { grid-template-columns: max(62px, var(--smx-c1, 62px)) minmax(0, 1fr); }
+  html[data-theme] .smx .smx-bh.smx-bh-u > :nth-child(n+3) { display: none; }
+}
