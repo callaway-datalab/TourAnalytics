@@ -15,6 +15,12 @@ const SG = "__sg";
 const ATT = "__att"; // (update 1263) attempts a round from each distance and lie
 const SGR = "__sgr"; // (update 1265) strokes gained a round from each distance and lie
 const fromShots = (k) => k === SG || k === ATT || k === SGR;
+/* (update 1342) off the tee: Foul Ball Left / Right and OTT Left / Right Miss, counts in the stats file (stat types the app
+   keeps under their own names: "x:foulballleft"…); Foul ball % is the foul balls over the drives (the tee shots' attempts) */
+const FOUL = "__foul";
+const MISS_KEYS = new Set(["foulL", "foulR", "missL", "missR"]);
+const kOf = (k) => { const q = String(k || ""); if (!q.startsWith("x:")) return q; const t = q.slice(2), side = /left/.test(t) ? "L" : /right/.test(t) ? "R" : "";
+  return side && /foul/.test(t) ? `foul${side}` : side && /miss/.test(t) ? `miss${side}` : q; };
 const ONE_LIE = new Set(["OTT", "PUTT"]); // (update 1263) one lie each, so no "All lies" column (it only repeated it)
 const LIE_ORDER = ["tee box", "fairway", "first cut", "rough", "primary rough", "intermediate rough", "bunker", "fairway bunker", "greenside bunker", "fringe", "green", "recovery", "native area", "other"];
 const lead = (s) => { const m = /(\d+(?:\.\d+)?)/.exec(String(s)); const v = m ? Number(m[1]) : 9999; const t = String(s).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
@@ -34,7 +40,7 @@ function listOf(rounds, part, stat, b = "*") {
   const list = [];
   if (b !== "*") { for (const x of listOf(rounds, part, stat)) if (x.brk === b) list.push(x); m.set(key, list); return list; } // (update 1325: one break)
   if (fromShots(stat)) { for (const rd of rounds) for (const x of rd.shots || []) if (x.cat === part && x.dist) list.push(x); }
-  else for (const rd of rounds) for (const o of rd.obs || []) if (o.k === stat && o.cat === part && o.v != null && Number.isFinite(o.v)) list.push(o);
+  else for (const rd of rounds) for (const o of rd.obs || []) { const k = kOf(o.k); if ((stat === FOUL ? k === "foulL" || k === "foulR" : k === stat) && o.cat === part && o.v != null && Number.isFinite(o.v)) list.push(o); }
   m.set(key, list); return list;
 }
 const NRD = new WeakMap();
@@ -54,6 +60,10 @@ function cellOf(side, part, stat, d, l, b = "*") { // (update 1325) b: one break
     if (stat === ATT || stat === SGR) { const n = roundsWithShots(side.rounds); return n ? { v: (stat === ATT ? w : sg) / n, w } : null; }
     return { v: sg / w, w };
   }
+  if (stat === FOUL) { /* (update 1342) foul balls ÷ drives, there */
+    const inC = (x) => (d === "*" || x.dist === d) && (l === "*" || lieKey(x.lie) === l || lieKey(x.lie) == null);
+    let n = 0, dr = 0; for (const o of listOf(side.rounds, part, FOUL)) if (inC(o)) n += o.v; for (const x of listOf(side.rounds, part, SG)) if (inC(x)) dr += x.w || 1;
+    return dr && listOf(side.rounds, part, FOUL).length ? { v: (100 * n) / dr, w: dr, n } : null; }
   const list = listOf(side.rounds, part, stat, b);
   const pool = (xs) => { let s = 0, w = 0; for (const o of xs) { s += o.v * (o.w || 1); w += o.w || 1; } return w ? { v: s / w, w } : null; };
   // a file's own "every lie" / "every distance" rows when it has them, else the rows pooled
@@ -66,10 +76,11 @@ function cellOf(side, part, stat, d, l, b = "*") { // (update 1325) b: one break
 
 /** the distances and lies a part has for a stat (any side) */
 function axes(sides, part, stat) {
+  if (stat === FOUL) return axes(sides, part, SG);
   const ds = new Set(), ls = new Set(), bs = new Set();
   for (const s of sides) for (const rd of s.rounds) {
     if (fromShots(stat)) { for (const x of rd.shots || []) if (x.cat === part && x.dist) { ds.add(x.dist); const l = lieKey(x.lie); if (l) ls.add(l); if (x.brk) bs.add(x.brk); } }
-    else for (const o of rd.obs || []) if (o.k === stat && o.cat === part) { if (o.dist) ds.add(o.dist); const l = lieKey(o.lie); if (l) ls.add(l); if (o.brk) bs.add(o.brk); }
+    else for (const o of rd.obs || []) if (kOf(o.k) === stat && o.cat === part) { if (o.dist) ds.add(o.dist); const l = lieKey(o.lie); if (l) ls.add(l); if (o.brk) bs.add(o.brk); }
   }
   return { ds: [...ds].sort((a, b) => lead(a) - lead(b) || a.localeCompare(b)), ls: [...ls].sort((a, b) => lieRank(a) - lieRank(b) || a.localeCompare(b)), bs: [...bs].sort(brkSort) };
 }
@@ -79,15 +90,16 @@ function statsFor(sides, part) {
   const ks = new Set(), any = { sg: false };
   for (const s of sides) for (const rd of s.rounds) {
     for (const x of rd.shots || []) if (x.cat === part && x.dist) any.sg = true;
-    for (const o of rd.obs || []) if (o.cat === part && (o.dist || lieKey(o.lie)) && o.k !== "sg") ks.add(o.k);
+    for (const o of rd.obs || []) if (o.cat === part && (o.dist || lieKey(o.lie)) && o.k !== "sg") { const k = kOf(o.k); if (k === "foulL" || k === "foulR") any.foul = true; else if (!MISS_KEYS.has(k)) ks.add(o.k); }
   }
-  const order = ["hitGreen", "pinHigh", "onLine", "prox", "fwy", "drive", "ballSpeed", "ud", "make", "goodLag", "threePutt"];
+  if (any.foul && any.sg) ks.add(FOUL); /* (update 1342) the misses themselves: in a distance's pop-up */
+  const order = ["hitGreen", "pinHigh", "onLine", "prox", "fwy", FOUL, "drive", "ballSpeed", "ud", "make", "goodLag", "threePutt"];
   return [...(any.sg ? [SGR, SG] /* (update 1336: SG/Round first) */ : []), ...[...ks].sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) || a.localeCompare(b))];  /* (update 1267) no Attempts/Rnd button */
 }
-const defOf = (k) => (k === SG ? { key: SG, label: "SG a shot", higher: true, dp: 3 } : k === SGR ? { key: SGR, label: "SG a round", higher: true, dp: 2 } : k === ATT ? { key: ATT, label: "Attempts / round", higher: null, dp: 1 } : statDef(k));
-const fmtOf = (k, v) => (v == null ? "—" : k === ATT ? v.toFixed(1) : k === SGR ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : k === SG ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}` : fmtStat(defOf(k), v));
+const defOf = (k) => (k === FOUL ? { key: FOUL, label: "Foul ball %", higher: false, dp: 1, pct: true, help: "Foul balls (big misses and out of bounds, left and right) out of every tee shot." } : k === SG ? { key: SG, label: "SG a shot", higher: true, dp: 3 } : k === SGR ? { key: SGR, label: "SG a round", higher: true, dp: 2 } : k === ATT ? { key: ATT, label: "Attempts / round", higher: null, dp: 1 } : statDef(k));
+const fmtOf = (k, v) => (v == null ? "—" : k === FOUL ? `${v.toFixed(1)}%` : k === ATT ? v.toFixed(1) : k === SGR ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : k === SG ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}` : fmtStat(defOf(k), v));
 /* (update 1335) labels with their unit: SG/Shot, Make %, Proximity (ft), Distance (yds), Ball speed (mph) */
-const short = (k) => ({ [SG]: "SG/Shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green %", pinHigh: "Pin high %", onLine: "On line %", prox: "Proximity (ft)", fwy: "Fairway %", drive: "Distance (yds)", ballSpeed: "Ball speed (mph)", ud: "Up & down %", make: "Make %", goodLag: "Good lag %", threePutt: "3-putt" }[k] || defOf(k).label);
+const short = (k) => ({ [SG]: "SG/Shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green %", pinHigh: "Pin high %", onLine: "On line %", prox: "Proximity (ft)", fwy: "Fairway %", [FOUL]: "Foul ball %", drive: "Distance (yds)", ballSpeed: "Ball speed (mph)", ud: "Up & down %", make: "Make %", goodLag: "Good lag %", threePutt: "3-putt" }[k] || defOf(k).label);
 
 /** the Shot Map. opts: { sides, popup (title, body, kick), kick, title } */
 /** (update 1276) the shot map's sums for other pages (Comparisons' Distance by distance) */
@@ -159,6 +171,25 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       btn.addEventListener("click", () => detail(d, l));
       return btn;
     };
+    /* (update 1342) off the tee: the missed fairways split left and right (one 100% bar, the tour's split marked) and the
+       foul balls each way, from this distance */
+    const sumK = (rounds, key, d) => { let t = 0, any = false; for (const rd of rounds) for (const o of rd.obs || []) if (o.cat === part && kOf(o.k) === key && (d === "*" || o.dist === d) && Number.isFinite(o.v)) { t += o.v; any = true; } return any ? t : null; };
+    const missBlock = (d) => {
+      const R = sides[0].rounds, L = sumK(R, "missL", d), Rt = sumK(R, "missR", d), fL = sumK(R, "foulL", d), fR = sumK(R, "foulR", d);
+      if (L == null && Rt == null && fL == null && fR == null) return null;
+      const tot = (L || 0) + (Rt || 0), pL = tot ? (100 * (L || 0)) / tot : null;
+      let fl = 0, ft = 0; for (const p of field || []) { const a = sumK(p.rounds, "missL", d), b = sumK(p.rounds, "missR", d); if (a != null || b != null) { fl += a || 0; ft += (a || 0) + (b || 0); } }
+      const tourL = ft >= 20 ? (100 * fl) / ft : null, drives = cellOf(sides[0], part, FOUL, d, "*");
+      const pc = (v) => `${Math.round(v)}%`, cnt = (n) => `${Math.round(n)}`;
+      const foulN = (fL || 0) + (fR || 0);
+      return el("div", { class: "smx-miss" }, [
+        el("p", { class: "smx-miss-h" }, "Missed fairways"),
+        pL == null ? el("p", { class: "smx-note" }, "No missed fairways recorded from here.") : el("div", { class: "smx-mbar" }, [
+          el("i", { class: "l", style: `width:${pL}%` }, pL >= 12 ? `${pc(pL)}` : ""), el("i", { class: "r", style: `width:${100 - pL}%` }, 100 - pL >= 12 ? `${pc(100 - pL)}` : ""),
+          tourL != null ? el("b", { style: `left:${tourL}%`, title: `Tour: ${pc(tourL)} left` }) : null]),
+        pL == null ? null : el("div", { class: "smx-mkey" }, [el("span", { class: "l" }, `Left miss ${pc(pL)} (${cnt(L || 0)})`), el("span", { class: "r" }, `Right miss ${pc(100 - pL)} (${cnt(Rt || 0)})`)]),
+        el("p", { class: "smx-mtxt" }, `Foul balls: ${cnt(fL || 0)} left, ${cnt(fR || 0)} right${drives?.w ? ` (${cnt(foulN)} of ${cnt(drives.w)} tee shots, ${(100 * foulN / drives.w).toFixed(1)}%)` : ""}.${tourL != null ? ` The tour misses ${pc(tourL)} left, ${pc(100 - tourL)} right (the mark on the bar).` : ""}`)]);
+    };
     const detail = (d, l) => {
       const dl = d === "*" ? "All distances" : d, ll = l === "*" ? "all lies" : l;
       const rkTag = (k, c, dd, lx) => { const rk = rankK(k, c, dd, lx); return el("small", { class: "smx-prk" }, rk ? `${ordinal(rk.r)} of ${rk.of}` : c.w < MIN ? `under ${MIN} shots` : ""); };
@@ -171,7 +202,8 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           ...r.cs.map((c, i) => el("td", { class: win === i ? "w" : "", style: two ? `--c:${sides[i].col}` : "" }, c ? [fmtOf(r.k, c.v), field ? rkTag(r.k, c, d, l) : el("small", {}, ` (${Math.round(c.w)})`)] : "—")),
           ...(l !== "*" && !two && !ONE_LIE.has(part) ? [el("td", { class: "muted" }, r.base[0] ? [fmtOf(r.k, r.base[0].v), field ? rkTag(r.k, r.base[0], d, "*") : null] : "—")] : [])]); });
       const pname = PARTS.find(([c]) => c === part)[1];
-      popup(`${pname} · ${dl} · ${ll}${B !== "*" ? ` · ${brkName(B)}` : ""}`, el("div", { class: "smx-pop" }, [
+      popup(`${pname} · ${dl}${l === "*" && ONE_LIE.has(part) ? "" : ` · ${ll}`}${B !== "*" ? ` · ${brkName(B)}` : ""}`, el("div", { class: "smx-pop" }, [
+        part === "OTT" && !two ? missBlock(d) : null,
         many ? el("p", { class: "smx-pkey" }, sides.map((s) => el("span", { style: `color:${s.col}` }, [el("span", { class: "smx-tag", style: `--c:${s.col}` }, s.tag), ` ${s.name}`]))) : null,
         el("table", { class: "smx-pt" }, [el("thead", {}, head), el("tbody", {}, body)]),
         el("p", { class: "smx-note" }, `${field ? `Under each number: the rank among players with ${MIN}+ shots there.` : "Shots or attempts in brackets."}${l !== "*" && !two && !ONE_LIE.has(part) ? " All lies: the same distance from every lie, to see what this lie costs." : ""} Strokes gained a shot is against the tour baseline (0 = tour average).`)]), "Shot map");

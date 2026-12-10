@@ -6141,3 +6141,14 @@ html[data-theme] .smx.smx-split .smx-bd { white-space: normal; line-height: 1.2;
   html[data-theme] .smx.smx-split .smx-bh, html[data-theme] .smx.smx-split .smx-br { grid-template-columns: 96px 50px minmax(40px, 1fr) 56px; column-gap: 8px; padding: 0 8px; }
   html[data-theme] .smx.smx-split .smx-bd { font-size: 12.5px; }
 }
+/* (update 1342) off the tee pop-up: the missed fairways, left against right */
+html[data-theme] .smx-pop .smx-miss { margin: 0 0 14px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 6%, transparent); }
+html[data-theme] .smx-pop .smx-miss-h { margin: 0 0 8px; font: 800 11px var(--font-body, inherit); letter-spacing: 0.06em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); }
+html[data-theme] .smx-pop .smx-mbar { position: relative; display: flex; height: 22px; border-radius: 7px; overflow: visible; }
+html[data-theme] .smx-pop .smx-mbar i { display: grid; place-items: center; font: 800 11.5px var(--font-body, inherit); font-style: normal; color: #111; }
+html[data-theme] .smx-pop .smx-mbar i.l { background: #6aa9e9; border-radius: 7px 0 0 7px; }
+html[data-theme] .smx-pop .smx-mbar i.r { background: #e9a46a; border-radius: 0 7px 7px 0; }
+html[data-theme] .smx-pop .smx-mbar b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink, #f5f5f7); }
+html[data-theme] .smx-pop .smx-mkey { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 0; font-size: 13px; font-weight: 700; }
+html[data-theme] .smx-pop .smx-mkey .l { color: #8cbcf0; } html[data-theme] .smx-pop .smx-mkey .r { color: #f0b98c; }
+html[data-theme] .smx-pop .smx-mtxt { margin: 8px 0 0; font-size: 13px; color: var(--pm-soft, #c7c7cc); }
