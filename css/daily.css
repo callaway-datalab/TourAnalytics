@@ -6241,3 +6241,11 @@ html[data-theme] .sp-plan-go { font-weight: 800; white-space: nowrap; }
 html[data-theme] .sp-plan-x { all: unset; box-sizing: border-box; cursor: pointer; width: 48px; display: grid; place-items: center; font-size: 22px; line-height: 1; color: var(--sx-mut); border-left: 1px solid var(--sx-line); }
 html[data-theme] .sp-plan-x:hover, html[data-theme] .sp-plan-x:focus-visible { color: #ff453a; background: color-mix(in srgb, #ff453a 12%, transparent); }
 @media (max-width: 560px) { html[data-theme] .sp-plan-o { grid-template-columns: minmax(0, 1fr) auto; } html[data-theme] .sp-plan-o > .sp-mut { grid-column: 1; grid-row: 2; } html[data-theme] .sp-plan-go { grid-row: 1 / span 2; grid-column: 2; } }
+/* (update 1372) Simulate Round: a club for each shot */
+html[data-theme] .sp-clubs { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sx-line); display: flex; flex-direction: column; gap: 6px; }
+html[data-theme] .sp-clubs .sp-h3 { margin: 0 0 2px; }
+html[data-theme] .sp-clubrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+html[data-theme] .sp-clubone { margin: 6px 0 4px; }
+html[data-theme] .sp-clubone > span { color: var(--sx-mut); font-weight: 700; font-size: 13px; }
+html[data-theme] .sp-club { min-width: 0; max-width: 62%; padding: 7px 10px; border-radius: 10px; background: var(--sx-card2); color: inherit; border: 1px solid var(--sx-line); font: 600 13px var(--font-body, inherit); }
+html[data-theme] .sp-clubone .sp-club { max-width: none; flex: 0 1 auto; }

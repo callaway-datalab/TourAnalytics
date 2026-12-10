@@ -91,7 +91,70 @@ function shotsOf(H, pts) {
 }
 function planOf(C, route) {
   const P = isPlan(route) ? getPlan(C.heat.meta.id, route) : null, mine = P?.holes || null;
-  return (P ? setUpOf(C, P) : C.holes).map((H) => { const m = mine?.[H.h]; const pts = m && m.pid === H.pid && m.pts?.length === calPoints(H).length ? m.pts.map(([x, y]) => ({ x, y })) : calPoints(H); return { H, pts, shots: shotsOf(H, pts) }; });
+  return (P ? setUpOf(C, P) : C.holes).map((H) => { /* (update 1372: each shot's club) */ const m = mine?.[H.h]; const pts = m && m.pid === H.pid && m.pts?.length === calPoints(H).length ? m.pts.map(([x, y]) => ({ x, y })) : calPoints(H); return { H, pts, shots: dress(C, P, H, shotsOf(H, pts)) }; });
+}
+
+/* ---------------------------------------- (update 1372) the club for each shot ----------------------------------------
+   The player's clubs (What's in the Bag; else the clubs in their shot data; else a standard set), each with a distance: the
+   bag's stock yardage, else the average distance it was hit from in their rounds (approaches from 50 yds or more, 4+ shots),
+   else a standard gapping scaled to their driver. A shot gets the club nearest its distance (a par 4 or 5's tee shot the
+   driver when it reaches); a club picked for a shot is kept in the plan, per hole. */
+const STD = [["Driver", 300], ["3w", 265], ["5w", 245], ["3H", 232], ["4i", 220], ["5i", 208], ["6i", 196], ["7i", 184], ["8i", 172], ["9i", 160], ["PW", 147], ["50° wedge", 134], ["54° wedge", 120], ["58° wedge", 104]];
+const STD_Y = new Map([...STD, ["2w", 275], ["4w", 255], ["7w", 230], ["9w", 218], ["2H", 240], ["4H", 222], ["5H", 212], ["6H", 200], ["7H", 190], ["1i", 245], ["2i", 236], ["3i", 228], ["AW", 136],
+  ...[44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64].map((l) => [`${l}° wedge`, Math.round(150 - (l - 44) * 3.6)]), ["Wedge", 110], ["Non-Driver", 255]]);
+const WOODISH = new Set(["Driver", "Non-Driver", "Fairway Wood", "Hybrid"]);
+const midOf = (t) => { const x = String(t || ""); let m = /(\d+)\s*[-–]\s*(\d+)/.exec(x); if (m) return (Number(m[1]) + Number(m[2])) / 2; m = /^<\s*(\d+)/.exec(x); if (m) return Number(m[1]) * 0.8; m = /^>\s*(\d+)|(\d+)\s*\+/.exec(x); if (m) return Number(m[1] || m[2]) + 10; return null; };
+const BOOKS = new Map();
+async function bookOf(who, prof) {
+  const k = who?.key || ""; if (BOOKS.has(k)) return BOOKS.get(k);
+  const B = await (async () => {
+    const { clubLabel, clubRank, bagOwnerOf, getBag } = await import("../bag.js"), { witbClub } = await import("../witbData.js");
+    const scale = prof?.drive?.stock ? prof.drive.stock / 300 : prof?.drive?.typical ? prof.drive.typical / 290 : 1;
+    let bag = [];
+    if (who) { try { const uid = await bagOwnerOf(who.key); if (uid) bag = (await getBag(uid)).filter((c) => c.cat && c.type && c.cat !== "Putter"); } catch { /* no bag */ } }
+    // the player's own distances with each club, from their rounds
+    const seen = new Map();
+    if (who) { try { const d = await playerData(who.key);
+      for (const rd of d.rounds || []) for (const sh of rd.shots || []) { if (!sh.club) continue; const kind = sh.gear ? String(sh.gear).split("|")[0] : null, w = witbClub(sh.club, kind); if (!w || w.cat === "Putter") continue;
+        const lab = clubLabel(w), o = seen.get(lab) || seen.set(lab, { label: lab, cat: w.cat, s: 0, n: 0, all: 0 }).get(lab), x = sh.cat === "APP" || sh.cat === "ARG" ? midOf(sh.dist) : null, ww = sh.w || 1;
+        o.all += ww; if (x != null && x >= 50) { o.s += x * ww; o.n += ww; } } } catch { /* no rounds */ } }
+    const list = (bag.length ? bag.map((c) => ({ label: clubLabel(c), cat: c.cat, yards: Number(c.yards) || null, model: [c.brand, c.model].filter(Boolean).join(" ") }))
+      : seen.size ? [...seen.values()].filter((o) => o.all >= 5).map((o) => ({ label: o.label, cat: o.cat, yards: null }))
+      : STD.map(([l]) => ({ label: l, cat: l === "Driver" ? "Driver" : /w$/.test(l) ? "Fairway Wood" : /H$/.test(l) ? "Hybrid" : /wedge/.test(l) ? "Wedge" : "Iron", yards: null })))
+      .filter((c, i, a) => c.label && a.findIndex((x) => x.label === c.label) === i);
+    for (const c of list) { const o = seen.get(c.label);
+      if (c.yards) c.src = "bag"; else if (c.cat === "Driver" && prof?.drive?.typical) { c.yards = prof.drive.typical; c.src = "data"; }
+      else if (o && o.n >= 4) { c.yards = Math.round(o.s / o.n); c.src = "data"; }
+      else { const y = STD_Y.get(c.label); if (y) { c.yards = Math.round(y * scale); c.src = "est"; } } }
+    return list.filter((c) => c.yards).sort((a, b) => clubRank(a.label) - clubRank(b.label) || b.yards - a.yards);
+  })().catch((err) => { console.warn("sim clubs", err); return []; });
+  BOOKS.set(k, B); return B;
+}
+/** the suggested club for a shot */
+function suggest(book, s) {
+  if (!book?.length) return null;
+  const dr = book.find((c) => c.cat === "Driver");
+  if (s.k === "tee" && s.par >= 4 && dr && s.d >= dr.yards - 25) return dr;
+  const xs = book.filter((c) => c.cat !== "Driver" || (s.k === "tee" && s.par >= 4)); if (!xs.length) return dr || null;
+  return xs.reduce((a, b) => (Math.abs(b.yards - s.d) < Math.abs(a.yards - s.d) ? b : a));
+}
+/** a hole's shots with their clubs: the one picked for the shot in the plan, else the suggestion */
+function dress(C, P, H, shots) {
+  const book = C.book || [], picks = P?.clubs?.[H.h] || {};
+  for (const s of shots) { const sg = suggest(book, s), pk = picks[s.i], c = pk ? book.find((x) => x.label === pk) || { label: pk, cat: null } : sg;
+    s.sug = sg?.label || null; s.picked = !!pk; if (c) { s.club = c.label; s.wood = c.cat ? WOODISH.has(c.cat) : s.wood; } }
+  return shots;
+}
+const clubNote = (C) => { const b = C.book || [], src = new Set(b.map((c) => c.src));
+  return `Suggested from ${[src.has("bag") ? "the stock yardages in What\u2019s in the Bag" : null, src.has("data") ? "how far each club is hit in the rounds on record" : null, src.has("est") ? "a standard gapping for the rest (est.)" : null].filter(Boolean).join(", ")}. Change any shot\u2019s club for this hole.`; };
+/** a club menu for one shot of a hole in a plan: the suggestion first; a pick is kept in the plan */
+function clubSelect(C, route, H, s, onChange, P0 = null) { /* P0: the plan open on the page (kept in step) */
+  const book = C.book || []; if (!book.length || !isPlan(route)) return null;
+  const sel = el("select", { class: "sp-club", "aria-label": `Club for the ${KIND[s.k] ? KIND[s.k].toLowerCase() : "shot"}` }, [
+    el("option", { value: "" }, `Suggested · ${s.sug || "—"}`), ...book.map((c) => el("option", { value: c.label, selected: s.picked && s.club === c.label }, `${c.label} · ${c.yards} yds${c.src === "est" ? " (est.)" : ""}`))]);
+  sel.addEventListener("change", () => { const id = C.heat.meta.id, P = P0 || getPlan(id, route); if (!P) return; P.clubs ||= {}; const m = (P.clubs[H.h] ||= {});
+    if (sel.value) m[s.i] = sel.value; else delete m[s.i]; if (!Object.keys(m).length) delete P.clubs[H.h]; putPlan(id, P); onChange?.(); });
+  return sel;
 }
 
 /* ---------------------------------------- the lie map: the fairway, hazards, the green ---------------------------------------- */
@@ -196,7 +259,7 @@ export async function drawStart(ctx, course) {
   if (!ctx.spPick) { try { ctx.spPick = await pickWho(ctx, (p) => { ctx.spWho = p; drawStart(ctx, course); }); if (ctx.spWho === undefined) ctx.spWho = ctx.spPick.who || null; } catch { ctx.spPick = { who: null, node: null }; } }
   const who = ctx.spWho || null, prof = who ? await profOf(who) : null;
   const ck = `${course.name}|${who?.key || ""}`; ctx.spC ||= new Map();
-  const C = ctx.spC.get(ck) || await courseOf(course, prof); if (C) ctx.spC.set(ck, C);
+  const C = ctx.spC.get(ck) || await courseOf(course, prof); if (C) { ctx.spC.set(ck, C); C.book ||= await bookOf(who, prof); } /* (update 1372: the clubs) */
   const dr = prof?.drive;
   mount(whoBox, [ctx.spPick?.node || null, el("p", { class: "sp-mut sp-whol" }, !who ? "The field\u2019s targets. Pick a player to set the tee targets from their driving distance."
     : !dr ? `No driving distances for ${who.label} yet${C ? "" : ""}, so the tee targets are the field\u2019s.`
@@ -314,6 +377,9 @@ function drawHole(ctx, course, C, route, list, i) {
       el("div", { class: "sp-picwrap" }, [el("p", { class: "sp-holeh" }, [el("strong", {}, `Hole ${H.h}`), ` · Par ${H.par} · ${H.yards} yds${H.pinName ? ` · ${H.pinName} pin` : ""}`]), pic.node]),
       el("div", { class: "sp-side" }, [
         el("div", { class: "sp-card" }, [el("p", { class: "sx-kick" }, `${KIND[cur.k]}${cur.club ? ` · ${cur.club}` : ""}`), el("h2", { class: "sp-shot" }, title),
+          (() => { const sel = clubSelect(C, route, H, cur, () => { /* (update 1372) a club picked here: this hole's shots again, in place in the list */
+            const fresh = planOf(C, route).find((p) => p.H.h === s.h)?.shots || []; for (let j = 0; j < list.length; j++) if (list[j].h === s.h) { const f = fresh.find((x) => x.i === list[j].i); if (f) list[j] = f; }
+            drawHole(ctx, course, C, route, list, i); }); return sel ? el("label", { class: "sp-clubrow sp-clubone" }, [el("span", {}, "Club"), sel]) : null; })(),
           cal ? el("p", { class: "sp-tip" }, [el("strong", {}, `${headOf(cal.it)}. `), samples(cal.it.t)]) : el("p", { class: "sp-mut" }, cur.k === "approach" ? "Aim for the middle of the green." : "No Cal tip for this shot.")]),
         info,
         el("div", { class: "sp-btns" }, [back, next]),
@@ -343,7 +409,8 @@ function drawDesign(ctx, course, C, hi, route) {
   if (hi >= C.holes.length) { P.complete = true; putPlan(id, P); return drawOrder(ctx, course, C, route); }
   const H = C.holes[hi], calPts = calPoints(H);
   let pts = (mine[H.h]?.pid === H.pid && mine[H.h].pts?.length === calPts.length ? mine[H.h].pts.map(([x, y]) => ({ x, y })) : calPts.map((p) => ({ ...p })));
-  let shots = shotsOf(H, pts);
+  const dr = () => dress(C, P, H, shotsOf(H, pts)); /* (update 1372: with their clubs) */
+  let shots = dr();
   const pic = holePic(C.heat, H, shots, { drag: true });
   const out = el("div", { class: "sp-card sp-read" });
   const calApp = shotsOf(H, calPts).at(-1).d;
@@ -363,19 +430,22 @@ function drawDesign(ctx, course, C, hi, route) {
       H.range && Math.abs(H.range.shift) >= 5 ? el("p", { class: "sp-mut" }, `The field drives it ${Math.abs(H.range.shift)} yds ${H.range.shift > 0 ? "farther" : "shorter"} here than usual, so the range moves with it.`) : null,
       H.range && (shots[0].d > H.range.hi + 5) ? el("p", { class: "sp-warn" }, "Past their usual drive here.") : null,
       lies.includes("water") ? el("p", { class: "sp-warn" }, "In the water: a penalty and a drop. Aim somewhere dry.") : lies.includes("bunker") ? el("p", { class: "sp-mut" }, "In a bunker: the next shot comes out of sand.") : null,
+      /* (update 1372) each shot's club: the suggestion, or yours for this hole */
+      (C.book || []).length ? el("div", { class: "sp-clubs" }, [el("h3", { class: "sp-h3" }, "Clubs"), ...shots.map((sh) => el("div", { class: "sp-clubrow" }, [el("span", {}, [el("strong", {}, KIND[sh.k]), ` · ${sh.d} yds`]),
+        clubSelect(C, route, H, sh, () => { shots = dr(); pic.place(shots); read(); }, P)])), el("p", { class: "sp-mut" }, clubNote(C))]) : null,
     ]);
   };
   read();
   // drag: the dot nearest where you press, then follow the finger
   let act = -1;
   const toImg = (e) => { const p = pic.svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = (pic.grp || pic.svg).getScreenCTM(); /* (update 1264) the turned group's, so the point comes back in image coordinates */ return m ? p.matrixTransform(m.inverse()) : null; };
-  const move = (e) => { const q = toImg(e); if (!q || act < 0) return; pts[act] = { x: q.x, y: q.y }; shots = shotsOf(H, pts); pic.place(shots); read(); };
+  const move = (e) => { const q = toImg(e); if (!q || act < 0) return; pts[act] = { x: q.x, y: q.y }; shots = dr(); pic.place(shots); read(); };
   pic.svg.addEventListener("pointerdown", (e) => { const q = toImg(e); if (!q) return; act = pts.reduce((b, p, k) => (Math.hypot(p.x - q.x, p.y - q.y) < Math.hypot(pts[b].x - q.x, pts[b].y - q.y) ? k : b), 0); try { pic.svg.setPointerCapture(e.pointerId); } catch { /* */ } move(e); e.preventDefault(); });
   pic.svg.addEventListener("pointermove", (e) => { if (act >= 0) move(e); });
   const up = () => { act = -1; };
   pic.svg.addEventListener("pointerup", up); pic.svg.addEventListener("pointercancel", up);
   const keep = () => { mine[H.h] = { pid: H.pid, pts: pts.map((p) => [R(p.x), R(p.y)]) }; putPlan(id, P); };
-  const useCal = el("button", { type: "button", class: "sp-ghost" }, "Use Cal’s"); useCal.addEventListener("click", () => { pts = calPts.map((p) => ({ ...p })); shots = shotsOf(H, pts); pic.place(shots); read(); });
+  const useCal = el("button", { type: "button", class: "sp-ghost" }, "Use Cal’s"); useCal.addEventListener("click", () => { pts = calPts.map((p) => ({ ...p })); shots = dr(); pic.place(shots); read(); });
   const nextH = C.holes.slice(hi + 1).find((x) => x.par >= 4), next = el("button", { type: "button", class: "sx-go sp-next sp-bluebtn" }, nextH ? `Use this · hole ${nextH.h} →` : "Use this · see your round →");
   next.addEventListener("click", () => { keep(); drawDesign(ctx, course, C, hi + 1, route); window.scrollTo(0, 0); });
   const prevH = [...C.holes.slice(0, hi)].reverse().find((x) => x.par >= 4), prev = el("button", { type: "button", class: "sp-ghost" }, prevH ? `← Hole ${prevH.h}` : "← Plans");
