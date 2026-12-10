@@ -3269,7 +3269,7 @@ html[data-theme="light"] .agp { --agp-b: #1fa955; --agp-p: #d5d8dd; --agp-g: #f2
 .agp-gh span { font-weight: 600; font-size: 0.72rem; letter-spacing: 0; text-transform: none; color: var(--agp-mute); }
 .agp-g.att .agp-gh { color: var(--agp-b); } .agp-g.mid .agp-gh { color: #e8b850; } .agp-g.hold .agp-gh { color: var(--agp-d); }
 html[data-theme="light"] .agp-g.mid .agp-gh { color: #9a6a12; }
-.agp-row { display: grid; grid-template-columns: 4.8rem minmax(0, 1fr) 2.4rem; align-items: center; gap: 8px; min-height: 26px; padding: 2px 0 2px 8px; border-left: 4px solid var(--c); font-size: 0.82rem; color: var(--agp-ink); }
+.agp-row { display: grid; grid-template-columns: 4.8rem minmax(0, 1fr) 2.9rem; align-items: center; gap: 8px; min-height: 26px; padding: 2px 0 2px 8px; border-left: 4px solid var(--c); font-size: 0.82rem; color: var(--agp-ink); }
 .agp-row[role="button"] { cursor: pointer; } .agp-row[role="button"]:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
 .agp-h { font-weight: 800; white-space: nowrap; } .agp-h small { color: var(--agp-mute); font-weight: 600; } .agp-w { color: #ffb020; font-weight: 400; }
 .agp-mb { display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: var(--agp-p); } .agp-mb i { display: block; height: 100%; }

@@ -714,7 +714,7 @@ export async function render(main, { previewClient } = {}) {
       ]); // (update 869: no legend: the heading says what the bars are)
       return attBox; }
     // (update 866) each hole's aggressiveness index (birdie-or-better % less bogey-or-worse %); (update 867) the field's, a card of its own
-    if (x.agg?.rows?.length) { const G = x.agg, mxA = Math.max(0.2, ...G.rows.map((o) => Math.abs(o.f))), pcA = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.round(Math.abs(v) * 100)}`, pc0 = (v) => `${Math.round(v * 100)}%`;
+    if (x.agg?.rows?.length) { const G = x.agg, mxA = Math.max(0.2, ...G.rows.map((o) => Math.abs(o.f))), pcA = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.round(Math.abs(v) * 100)}%`, pc0 = (v) => `${Math.round(v * 100)}%`;
       // (update 868) each hole: its index as a bar (birdie or better % minus bogey or worse %), the two percentages, and a ⚠ on the blow-up holes
       const mxP = Math.max(0.01, ...G.rows.map((o) => o.f)), mxN = Math.max(0.01, ...G.rows.map((o) => -o.f));
       const diffBar = (v) => { const f = v >= 0 ? v / mxP : -v / mxN, cl = v >= 0.005 ? "up" : v <= -0.005 ? "down" : "", len = `calc((50% - 2.7rem) * ${Math.min(1, f).toFixed(3)})`; /* (update 1122) zero in the middle: a positive grows right from it, a negative left */
@@ -2186,7 +2186,7 @@ export async function render(main, { previewClient } = {}) {
           // the player's own where they've played it (2+ plays)
           // (update 867: the field's only, and a card of its own)
           const HA = (R0.holesR || []).slice().sort((a, b) => a.h - b.h);
-          if (HA.length >= 9) { const rowsA = HA.map((o) => ({ h: o.h, par: o.par, f: o.b - o.g, b: o.b, e: o.e, g: o.g, d2: o.d2 || 0 })), byA = [...rowsA].sort((a, b) => b.f - a.f), hi = byA[0], lo = byA.at(-1), pcA = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.round(Math.abs(v) * 100)}`;
+          if (HA.length >= 9) { const rowsA = HA.map((o) => ({ h: o.h, par: o.par, f: o.b - o.g, b: o.b, e: o.e, g: o.g, d2: o.d2 || 0 })), byA = [...rowsA].sort((a, b) => b.f - a.f), hi = byA[0], lo = byA.at(-1), pcA = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.round(Math.abs(v) * 100)}%`;
             // (update 868) the blow-up holes: the most doubles or worse (6% of plays or more), up to 3
             const blow = [...rowsA].filter((o) => o.d2 >= 0.06).sort((a, b) => b.d2 - a.d2).slice(0, 3); for (const o of blow) o.blow = true; const pc0 = (v) => `${Math.round(v * 100)}%`;
             // (update 897) the par 3s, 4s and 5s as groups: when one kind of hole is clearly where the scoring is (its average index

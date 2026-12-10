@@ -4,8 +4,8 @@
 // and its index. As an HTML string, so Home, Course Prep and the course report (on screen and printed) all share it.
 // rows: [{ h, par, b, g, d2?, blow? }], b / g / d2 as shares (0.25 = 25%)
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const ix = (v) => `${v >= 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}`;
-export const AGG_GROUPS = [["att", "Attack", "birdie+ beats bogey+ by 10 or more", (f) => f >= 0.1], ["mid", "Play it straight", "within 10 either way", (f) => f > -0.1 && f < 0.1], ["hold", "Hold back", "bogey+ beats birdie+ by 10 or more", (f) => f <= -0.1]];
+const ix = (v) => `${v >= 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}%`; /* (update 1364: a %) */
+export const AGG_GROUPS = [["att", "Attack", "birdie+ beats bogey+ by 10% or more", (f) => f >= 0.1], ["mid", "Play it straight", "within 10% either way", (f) => f > -0.1 && f < 0.1], ["hold", "Hold back", "bogey+ beats birdie+ by 10% or more", (f) => f <= -0.1]];
 /** red → amber → green by the index, against the biggest on the course */
 const colOf = (mx) => (v) => { const t = Math.max(-1, Math.min(1, v / (mx || 1))), mix = (a, b, u) => a.map((x, i) => Math.round(x + (b[i] - x) * u)), R = [255, 69, 58], Y = [232, 184, 80], G = [48, 209, 88]; return `rgb(${(t < 0 ? mix(Y, R, -t) : mix(Y, G, t)).join(",")})`; };
 export function aggPlanHTML(rows0, { kick = "", tap = false } = {}) { /* (update 1144: no "Game plan" heading) */
@@ -26,7 +26,7 @@ export const AGG_PRINT_CSS = `.agp-kick{font-size:8px;letter-spacing:.1em;text-t
 .agp-lg{display:flex;gap:10px;font-size:8px;color:#4a535e;margin:0 0 3px}.agp-lg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:-1px}
 .agp-gh{font-size:9px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;margin:4px 0 1px}.agp-gh span{font-weight:600;letter-spacing:0;text-transform:none;color:#6b7480;margin-left:5px}
 .agp-g.att .agp-gh{color:#1e8a4c}.agp-g.mid .agp-gh{color:#a07c3b}.agp-g.hold .agp-gh{color:#c8372d}
-.agp-row{display:grid;grid-template-columns:58px 1fr 30px;gap:6px;align-items:center;font-size:9px;padding:1px 0 1px 5px;border-left:3px solid var(--c)}
+.agp-row{display:grid;grid-template-columns:58px 1fr 36px;gap:6px;align-items:center;font-size:9px;padding:1px 0 1px 5px;border-left:3px solid var(--c)}
 .agp-h{font-weight:800;white-space:nowrap}.agp-h small{color:#6b7480;font-weight:600}.agp-w{color:#d93025}
 .agp-mb{display:flex;height:8px;border-radius:2px;overflow:hidden;background:#eef0f2}.agp-mb i{display:block;height:100%}
 .agp-mb .b,.agp-lg .b{background:#2fbf71}.agp-mb .e,.agp-lg .e{background:#0f6b38}.agp-mb .p,.agp-lg .p{background:#cfd4da}.agp-mb .g,.agp-lg .g{background:#f0a07a}.agp-mb .d,.agp-lg .d{background:#d93025}

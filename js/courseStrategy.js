@@ -19,7 +19,7 @@ export function catOf(b) {
 }
 const p2 = (v) => (Math.abs(v) < 0.005 ? "0.00" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
 const pc = (v) => `${Math.round(v * 100)}%`;
-const idxS = (v) => `${v >= 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}`;
+const idxS = (v) => `${v >= 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}%`; /* (update 1364) */
 const ydsOf = (b) => { const m = /(\d+)/.exec(String(b)); return m ? Number(m[1]) : 0; };
 
 export function courseStrategy({ I, H, S, who, course, pinName = null }) {
