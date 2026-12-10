@@ -271,7 +271,7 @@ export function resultsView(S, rounds, field) {
             return card("Final groupings", String(g.length), `Finished tournaments where he was in the top 2 going into the final round (no more than 1 player ahead of him; ties count, so a tie for 2nd counts for each). He won ${g.filter((x) => x.won).length} of them.`, "", "fg"); })(),
           card("54-hole leads", lds.length ? `${lds.filter((c) => c.won).length} of ${lds.length}` : "0", lds.length ? `Leading or tied going into the final round ${lds.length} time${lds.length === 1 ? "" : "s"}; won ${lds.filter((c) => c.won).length}.` : "Never led or shared the lead going into a final round.", "", "leads"),
           card("Wins from behind", String(wb.length), wb.length ? `Wins when he wasn't leading going into the final round; the furthest back: ${Math.max(...wb.map((w) => w.back))} shots.` : "No wins from behind the lead going into the final round.", "", "behind"),
-          o.label && staffNow() ? card("Type", o.label.t, (M0.CLUTCH_TYPES || []).find((x) => x[1] === o.label.t)?.[2] || o.label.why, o.label.k === "fader" ? "neg" : "pos", "type") : null,
+          /* (update 1365) no Type card */
           card("Clutch", f(o.clutch), o.contN ? `How much better (+) or worse (−) than his usual round he plays on weekend holes in contention, per 18 holes, over ${o.contH} holes; pulled toward 0 for a small sample.` : "Not in contention on a weekend hole yet, so no Clutch number.", (o.clutch ?? 0) >= 0.005 ? "pos" : (o.clutch ?? 0) <= -0.005 ? "neg" : "", "clutch") /* (update 1180: last) */].filter(Boolean)), detBox,
           null /* (update 1241: no line of text under the cards) */]); showDet(); } } catch (e2) { console.warn("clutch", e2); }
   })();
