@@ -101,7 +101,7 @@ function statsFor(sides, part) {
 const defOf = (k) => (k === FOUL ? { key: FOUL, label: "Foul ball %", higher: false, dp: 1, pct: true, help: "Foul balls (big misses and out of bounds, left and right) out of every tee shot." } : k === SG ? { key: SG, label: "SG a shot", higher: true, dp: 3 } : k === SGR ? { key: SGR, label: "SG a round", higher: true, dp: 2 } : k === ATT ? { key: ATT, label: "Attempts / round", higher: null, dp: 1 } : statDef(k));
 const fmtOf = (k, v) => (v == null ? "—" : k === FOUL ? `${v.toFixed(1)}%` : k === ATT ? v.toFixed(1) : k === SGR ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}` : k === SG ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}` : fmtStat(defOf(k), v));
 /* (update 1335) labels with their unit: SG/Shot, Make %, Proximity (ft), Distance (yds), Ball speed (mph) */
-const short = (k) => ({ [SG]: "SG/Shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green %", pinHigh: "Pin high %", onLine: "On line %", prox: "Proximity (ft)", fwy: "Fairway %", [FOUL]: "Foul ball %", drive: "Distance (yds)", ballSpeed: "Ball speed (mph)", backSpin: "Back spin (rpm)", launchAngle: "Launch angle (\u00b0)", sideAngle: "Side angle (\u00b0)", apex: "Apex (ft)", ud: "Up & down %", make: "Make %", goodLag: "Good lag %", threePutt: "3-putt" }[k] || defOf(k).label);
+const short = (k) => ({ [SG]: "SG/Shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd", hitGreen: "Hit green %", pinHigh: "Pin high %", onLine: "On line %", prox: "Proximity", fwy: "Fairway %", [FOUL]: "Foul ball %", drive: "Distance", ballSpeed: "Ball speed", backSpin: "Back spin", launchAngle: "Launch angle", sideAngle: "Side angle", apex: "Apex", /* (update 1357: no units, so the chips fit on one line; the values carry them) */ ud: "Up & down %", make: "Make %", goodLag: "Good lag %", threePutt: "3-putt" }[k] || defOf(k).label);
 
 /** the Shot Map. opts: { sides, popup (title, body, kick), kick, title } */
 /** (update 1276) the shot map's sums for other pages (Comparisons' Distance by distance) */
@@ -247,6 +247,10 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           el("div", { class: "smx-bars" }, [head(byBrk ? "Break" : "Lie"), ...rowsP]),
           el("p", { class: "smx-note" }, `${short(stat)} from ${dl}, ${byBrk ? "each break" : "each lie"} against the field (the bar: how far up the field they rank there, among the players with ${MIN}+ shots; the grey mark is the average tour player). Faded: fewer than ${MIN} shots, not ranked.`)]), "Shot map");
       };
+      /* (update 1357) the distance column as wide as its longest name (Non-Driver Wood on one line), once it's on the page */
+      const fitFirst = (bars) => { let n = 0; const go = () => { if (!bars.isConnected || !bars.offsetWidth) { if (n++ < 60) requestAnimationFrame(go); return; }
+        const w = Math.max(...[...bars.querySelectorAll(".smx-bd")].map((x) => Math.ceil(x.scrollWidth)), 0); if (w) bars.style.setProperty("--smx-c1", `${w + 2}px`); };
+        requestAnimationFrame(go); return bars; };
       const rowEl = (d) => { const c = cellOf(sides[0], part, stat, d, l), rk = c ? rankK(stat, c, d, l) : null, b = bar(dName(d), c, rk, `${dName(d)}${unit ? ` ${unit}` : ""}`);
         if (c && (byBrk || byLie)) b.addEventListener("click", () => split(d)); else if (c) b.addEventListener("click", () => detail(d, l)); else b.disabled = true;
         return b; };
@@ -255,7 +259,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         segEl(), chipsEl(),
         /* (update 1333) phones: the stat as a dropdown pill (as the year pill), in place of the row of chips */
         el("div", { class: "pm-pills smx-ddrow" }, [pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); })]),
-        el("div", { class: "smx-bars" }, [head(unit || "Distance"), ...dRows.map(rowEl)]),
+        fitFirst(el("div", { class: "smx-bars" }, [head(unit || "Distance"), ...dRows.map(rowEl)])),
         el("p", { class: "smx-note" }, `${def.label === "SG a shot" ? "Strokes gained a shot (0 = tour average)" : stat === SGR ? "Strokes gained a round from there (0 = tour average)" : def.label}. The bar is how far up the field they rank from that distance, among the players with ${MIN}+ shots there (the grey mark is the average tour player, the far end the best on tour). Faded: fewer than ${MIN} shots, not ranked. ${byBrk || byLie ? `Tap a distance to split it by ${splitW}.` : "Tap a distance for every stat from there."}`),
       ]);
       return;
