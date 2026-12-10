@@ -444,7 +444,9 @@ function vsTop(H, S, name, first, openHole) {
   /* (update 1204) as the Stats page's Getting better or worse: the Top 10 a hollow dot, the player a filled one; most lost first */
   void part; void all;
   const nm = S.field ? "Field" : first;
-  const tp = (v, par) => (par ? v - par : v); /* score to par, so every hole shares one scale (even par marked) */
+  /* (update 1362) the holes' averages are already to par (each score is kept as strokes over or under par): par was taken off
+     twice, so every dot sat 3 to 5 strokes left of where it belonged */
+  const tp = (v) => v;
   const hD = dblRows([...holes].sort((p, q) => p.v - q.v).map((x) => ({ k: `Hole ${x.h}${x.par ? ` · par ${x.par}` : ""}`, me: tp(x.a, x.par), top: tp(x.t, x.par), onTap: () => openHole(x.h) })), { who: nm, low: true, zero: holes.every((x) => x.par), fmt: (v) => (Math.abs(v) < 0.005 ? "E" : sgn(v)) });
   const sD = dblRows([...dists].sort((p, q) => p.v - q.v).map((x) => ({ k: x.b, me: x.me, top: x.tp })), { who: nm });
   return [sec("AGAINST THE TOP 10 HERE", [el("div", { class: "ci2-pair2 ci-dpair" }, [hD ? el("div", { class: "ci2-vcol" }, [el("h3", { class: "ci2-sub" }, "Holes \u00b7 average score to par"), hD]) : null, sD ? el("div", { class: "ci2-vcol" }, [el("h3", { class: "ci2-sub" }, "Skills \u00b7 strokes gained a round"), sD]) : null])],
