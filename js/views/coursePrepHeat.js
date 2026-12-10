@@ -113,7 +113,7 @@ export async function drawHeat(ctx, course) {
     popup(`Hole ${n} · ${pinTxt}`, el("div", { class: "ci7 ci7-inpop" }, tbl ? [tbl] : [el("p", { class: "ci7-note" }, ctx.state?.isAdmin ? "Shows once this course’s maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps)." : "Not ready for this course yet.")]), "Where the shots were played from");
     document.querySelector(".ip-popwrap")?.classList.add("ci7-popw");
   });
-  mount(body, el("section", { class: "panel sh-panel" }, [holeBar, el("div", { class: "sh-ctl" }, [pinBar, fromBtn]), yrBox, head, hist, stratBox, shotRow, teeBox, udBox, calKey, stageWrap, legend, trKey, keys, el("div", { class: "sh-nav" }, [prev, next])]));
+  mount(body, el("section", { class: "panel sh-panel" }, [holeBar, el("div", { class: "sh-ctl" }, [pinBar, fromBtn]), yrBox, head, hist, /* (update 1344) Cal’s Way, folded small on the right of the Shot 1 / 2 switch and the circles’ key (open: full width under them) */ el("div", { class: "sh-calrow" }, [el("div", { class: "sh-calrow-l" }, [shotRow, calKey]), stratBox]), teeBox, udBox, stageWrap, legend, trKey, keys, el("div", { class: "sh-nav" }, [prev, next])]));
 
   let Z = null, par = 4, size = { w: 0, h: 0 }, pinNow = null, imgFor = null, rot = false;
   // a wide hole on a phone: turned upright, tee at the bottom (as the Course Maps are)

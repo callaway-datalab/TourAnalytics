@@ -6152,3 +6152,17 @@ html[data-theme] .smx-pop .smx-mbar b { position: absolute; top: -4px; bottom: -
 html[data-theme] .smx-pop .smx-mkey { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 0; font-size: 13px; font-weight: 700; }
 html[data-theme] .smx-pop .smx-mkey .l { color: #8cbcf0; } html[data-theme] .smx-pop .smx-mkey .r { color: #f0b98c; }
 html[data-theme] .smx-pop .smx-mtxt { margin: 8px 0 0; font-size: 13px; color: var(--pm-soft, #c7c7cc); }
+/* (update 1344) Strategy Maps: Cal's Way on the same lines as the Shot 1 / 2 switch and Aim / Avoid key, on the right, folded small;
+   opened, it takes the full width under them */
+.sh-calrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: start; }
+.sh-calrow-l { grid-column: 1; grid-row: 1; min-width: 0; }
+.sh-calrow > .sh-strat { grid-column: 2; grid-row: 1; margin: 0 0 8px; justify-self: end; max-width: 320px; }
+.sh-calrow > .sh-strat:has(.cal-read:not(.folded)) { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; max-width: none; margin: 4px 0 12px; }
+.sh-calrow .cal-read.folded { padding: 6px 10px; border-radius: 12px; }
+.sh-calrow .cal-read.folded .cal-read-h { margin: 0; gap: 8px; }
+.sh-calrow .cal-read.folded .cal-read-ava { width: 26px !important; height: 26px !important; }
+.sh-calrow .cal-read.folded .cal-read-ava svg { width: 18px !important; height: 18px !important; }
+.sh-calrow .cal-read.folded .cal-read-t strong { font-size: 0.85rem !important; line-height: 1.15; }
+.sh-calrow .cal-read.folded .cal-read-t span { font-size: 0.66rem !important; }
+.sh-calrow .cal-read.folded .cal-read-sw { padding: 4px 9px !important; font-size: 0.62rem !important; margin-left: 10px; }
+@media (max-width: 520px) { .sh-calrow .cal-read.folded .cal-read-t span { display: none; } .sh-calrow .cal-read.folded .cal-read-sw { margin-left: 6px; } }
