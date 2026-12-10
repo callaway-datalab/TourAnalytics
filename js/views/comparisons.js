@@ -278,6 +278,8 @@ export async function render(main) {
     const single = ["last", "prev", "lastEv", "prevEv", "best", "worst", "stretch", "rest"];
     if (kindOf(c.t) === "recent") s.chips = s.chips.filter((x) => kindOf(x.t) !== "recent");
     else if (single.includes(c.t)) s.chips = s.chips.filter((x) => x.t !== c.t);
+    /* (update 1343) a filter put on every box takes the place of the same filter in each box (it then shows once, above them) */
+    if (c.all) s.chips = s.chips.filter((x) => !(x.t === c.t && JSON.stringify(x.v) === JSON.stringify(c.v)));
     if (!s.chips.some((x) => x.t === c.t && JSON.stringify(x.v) === JSON.stringify(c.v))) s.chips = [...s.chips, c];
     const order = KINDS.map(([k]) => k);
     s.chips.sort((a, b) => order.indexOf(kindOf(a.t)) - order.indexOf(kindOf(b.t)));
@@ -607,7 +609,7 @@ export async function render(main) {
   function modeBar() {
     const seg = (list, cur, fn, lab) => el("div", { class: "cx-seg cx-mode", role: "group", "aria-label": lab }, list.map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${cur === v ? " on" : ""}`, "aria-pressed": String(cur === v), onclick: () => fn(v) }, l)));
     return el("div", { class: "cx-modes" }, [
-      seg([["pvp", "Player vs player"], ["self", "Player vs self"], ["prod", "Product vs product"]], S.mode, setMode, "What to compare"),
+      seg([["self", "Player vs self"], ["pvp", "Player vs player"], ["prod", "Product vs product"]] /* (update 1343: Player vs self first) */, S.mode, setMode, "What to compare"),
     ]);
   }
   function oneBox() {
