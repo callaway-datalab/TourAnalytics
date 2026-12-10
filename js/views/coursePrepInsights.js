@@ -12,7 +12,7 @@ import { playerTrails, trailSG, bucketOf, ATT_B, skillsOf } from "../courseShots
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
 import { stratHtml } from "../courseReportPages.js";
 import { aggPlanHTML } from "../aggPlan.js"; // (update 1134)
-import { scoresCard, parCard, holesCard, stratCard, openHoleCard, playerCard, dblRows } from "./ciCards.js"; // (update 1200: the new page)
+import { scoresCard, parCard, holesCard, openHoleCard, playerCard, dblRows } from "./ciCards.js"; // (update 1200: the new page)
 // (update 951) a phone: the field's lie / distance detail (about 30 MB unpacked) isn't loaded here on top of the course maps; it ran
 // the phone out of memory and iPhone reloaded the page. Only the winners' distances column, which needs it, is left out.
 const PHONE_951 = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
@@ -94,7 +94,7 @@ export async function drawInsights(ctx, course) {
       const pinName = (h, p) => pinLabel(meta, h, p);
       mount(body, [note, safe("Scores", () => scoresCard(I)), safe("Where the scoring is", () => parCard(I)),
         safe("Hole by hole", () => holesCard(I, H, { me: me && mine ? me : null, mine, toMap, pinName })),
-        safe("Strategy score", () => stratCard(I, meta, data, { me: me || null, admin: !!ctx.state?.isAdmin })),
+        /* (update 1361) no Strategy score */
         histSec, histSec ? null : fitSec, ...(histSec ? [] : vt)].filter(Boolean));
       /* (update 1030) the categories open and close in place (the field file the Avg Winner columns needed isn't loaded any more:
          those columns are gone). Before, the open/close only worked once that file had loaded, so never on a phone. */
