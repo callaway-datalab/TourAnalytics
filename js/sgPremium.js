@@ -817,8 +817,8 @@ export function eliteBlock(S, mine, slicedField, f) {
   const lead = (d) => { const m = /(\d+(?:\.\d+)?)/.exec(String(d)), v = m ? Number(m[1]) : 9999, t = String(d).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
   const byDist = (R, k) => { const m = new Map(); for (const rd of R) for (const x of rd.shots || []) if (x.cat === k && x.dist) m.set(x.dist, (m.get(x.dist) || 0) + (x.sg || 0)); return m; };
   const st = S.st; if (!st.elOpen || typeof st.elOpen !== "object") st.elOpen = {};
-  /* (update 1276) each column shaded least (red) to most (green) among the rows beside it */
-  const grad = (vs) => { const f = vs.filter((v) => v != null && Number.isFinite(v)), lo = Math.min(...f), hi = Math.max(...f); return (v) => (v == null || !f.length ? null : `--h:${Math.round(hi - lo < 1e-9 ? 60 : ((v - lo) / (hi - lo)) * 120)}`); };
+  /* (update 1276; 1360) the Diff column shaded light red (the smallest difference) to dark red (the biggest) among the rows beside it */
+  const grad = (vs) => { const f = vs.filter((v) => v != null && Number.isFinite(v)), lo = Math.min(...f), hi = Math.max(...f); return (v) => (v == null || !f.length ? null : `--t:${(hi - lo < 1e-9 ? 0.5 : (v - lo) / (hi - lo)).toFixed(3)}`); };
   const diffEl = (a, b, bold = false, g = null) => { const d = a != null && b != null ? a - b : null; return el("span", { class: `num pm-el-diff pm-el-g${bold ? " b" : ""}`, style: g ? g(d) : null }, sgTxt(d)); };
   const cD = grad(rows.map((x) => (x.a != null && x.b != null ? x.a - x.b : null)));
   const tbl = rows.length ? el("div", { class: "pm-el-t" }, [el("span", { class: "h" }, "Per round"), el("span", { class: "h num gold" }, "Elite"), el("span", { class: "h num" }, "Rest"), el("span", { class: "h num" }, "Diff"), /* (update 1274) elite minus rest */
