@@ -156,7 +156,7 @@ export const STAT_DEFS = {
   par5: { label: "Par 5 Scoring Avg", higher: false, dp: 2, help: "Average score on par 5s. Lower is better." },
   eagles: { label: "Eagles / Round", higher: true, dp: 2, help: "Eagles (or better) per round." },
   birdiesRd: { label: "Birdies / Round", higher: true, dp: 2, help: "Birdies per round." },
-  parsRd: { label: "Pars / Round", higher: null, dp: 2, help: "Pars per round. Not marked better or worse (fewer pars can mean more birdies)." },
+  parsRd: { label: "Pars / Round", higher: true, dp: 2, help: "Pars per round. Higher is better." }, // (update 1355: ranked, more is better)
   bogeysRd: { label: "Bogeys / Round", higher: false, dp: 2, help: "Bogeys per round. Lower is better." },
   dblBogeysRd: { label: "Double Bogeys / Round", higher: false, dp: 2, help: "Double bogeys (or worse, as the data file counts them) per round. Lower is better." },
   birdie: { label: "Birdie %", pct: true, higher: true, help: "Holes played in birdie or better." },
