@@ -6166,3 +6166,7 @@ html[data-theme] .smx-pop .smx-mtxt { margin: 8px 0 0; font-size: 13px; color: v
 .sh-calrow .cal-read.folded .cal-read-t span { font-size: 0.66rem !important; }
 .sh-calrow .cal-read.folded .cal-read-sw { padding: 4px 9px !important; font-size: 0.62rem !important; margin-left: 10px; }
 @media (max-width: 520px) { .sh-calrow .cal-read.folded .cal-read-t span { display: none; } .sh-calrow .cal-read.folded .cal-read-sw { margin-left: 6px; } }
+/* (update 1345) User Access: the budget pause, and Unpause for one reload */
+.ua-bill:empty { display: none; }
+.ua-bill { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(212, 180, 131, 0.45); background: rgba(212, 180, 131, 0.08); }
+.ua-bill-t { margin: 0; flex: 1 1 320px; font-size: 0.9rem; }

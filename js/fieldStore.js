@@ -10,7 +10,7 @@
  *
  * Each device keeps the files it downloaded (IndexedDB), so a file is fetched once per upload, not per visit.
  */
-import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, serverTimestamp, deleteField } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { app, db } from "./firebase-init.js";
 import { encodeFieldDetail, decodeFieldDetail, mergeYears, gzip, gunzip } from "./fieldDetail.js";
 import { bootLog } from "./perf.js"; // (update 535: start-up steps, for the Performance readout)
@@ -59,14 +59,40 @@ export async function billingState() {
       const p = new Date(d.period); if (!isNaN(p)) { const next = new Date(p); next.setUTCMonth(next.getUTCMonth() + 1);
         if (Date.now() >= next.getTime() + 12 * 3600 * 1000) { try { await setDoc(doc(db, "config", "billing"), { paused: false, resumedPeriod: d.period, resumedAt: serverTimestamp(), autoResumed: true }, { merge: true }); return { ...d, paused: false }; } catch { /* (not an admin) */ } } }
     }
+    /* (update 1345) unpaused for one load (User Access): this page load is the one (it downloads as normal, for as long as it's
+       open); any later load (a reload, another tab or device, or 2 hours on) switches the pause back on */
+    if (d.oneShot && d.paused !== true) {
+      if (shotThisLoad === null) { let v = null; try { v = sessionStorage.getItem(SHOT_KEY); } catch { /* */ } shotThisLoad = v === "armed"; if (shotThisLoad) try { sessionStorage.setItem(SHOT_KEY, "used"); } catch { /* */ } }
+      const at = d.oneShot.at?.toMillis?.() ?? 0, stale = at && Date.now() - at > 2 * 3600 * 1000;
+      if (shotThisLoad && !stale) return { ...d, paused: false, oneShot: true };
+      repause ||= setDoc(doc(db, "config", "billing"), { paused: true, oneShot: deleteField() }, { merge: true }).catch(() => {}); /* (only the admin can write it; anyone else just stays paused) */
+      return { ...d, paused: true };
+    }
     return { ...d, paused: d.paused === true };
   } catch { return { paused: false }; }
+}
+const SHOT_KEY = "ta:unpause1";
+let shotThisLoad = null, repause = null;
+/** (update 1345) The pause as stored, without using up an unpause-for-one-load (for User Access). */
+export async function billingRaw() {
+  try { const s = await getDoc(doc(db, "config", "billing")); return s.exists() ? s.data() : {}; } catch { return {}; }
+}
+/** (update 1345) Admin, while paused: downloads on for the next page load only (this tab); the load after it pauses again.
+ *  The budget function's month (resumedPeriod) isn't touched, so its next alert can pause again too. */
+export async function unpauseOnce() {
+  await setDoc(doc(db, "config", "billing"), { paused: false, oneShot: { at: serverTimestamp() } }, { merge: true });
+  try { sessionStorage.setItem(SHOT_KEY, "armed"); } catch { /* */ }
+}
+/** (update 1345) Admin: undo an unpause-for-one-load that hasn't been used. */
+export async function pauseAgain() {
+  await setDoc(doc(db, "config", "billing"), { paused: true, oneShot: deleteField() }, { merge: true });
+  try { sessionStorage.removeItem(SHOT_KEY); } catch { /* */ }
 }
 
 /** Admin: switch downloads back on. (The budget function won't pause again in the same budget month.) */
 export async function resumeDownloads() {
   const st = await billingState();
-  await setDoc(doc(db, "config", "billing"), { paused: false, resumedPeriod: st.period ?? null, resumedAt: serverTimestamp() }, { merge: true });
+  await setDoc(doc(db, "config", "billing"), { paused: false, resumedPeriod: st.period ?? null, resumedAt: serverTimestamp(), oneShot: deleteField() }, { merge: true });
 }
 
 /* ---------------- publish (admin, on a computer) ---------------- */

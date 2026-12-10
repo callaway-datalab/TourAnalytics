@@ -238,6 +238,22 @@ export async function render(main, { flash }) {
   }).catch(() => {});
 
   // Storage: how much of the free plan's database space is used, and roughly how much more fits.
+  /* (update 1345) the budget pause: once the month's budget is reached, downloads (the lie / distance detail) stop; the admin can
+     switch them on for one page load at a time */
+  const billBox = el("div", { class: "ua-bill" });
+  async function loadBill() {
+    const { billingRaw, unpauseOnce, pauseAgain } = await import("../fieldStore.js"), d = await billingRaw();
+    let armed = false; try { armed = sessionStorage.getItem("ta:unpause1") === "armed"; } catch { /* */ }
+    const money = (v) => (Number.isFinite(Number(v)) ? `$${Number(v).toFixed(2)}` : "");
+    const spend = d.cost != null && d.budget != null ? ` (${money(d.cost)} of the ${money(d.budget)} budget)` : "";
+    const btn = (label, fn) => { const b = el("button", { type: "button", class: "btn small" }, label); b.addEventListener("click", async () => { b.disabled = true; try { await fn(); } catch (err) { console.error(err); } loadBill(); }); return b; };
+    if (d.paused === true) mount(billBox, [el("p", { class: "ua-bill-t" }, [el("strong", {}, "Downloads paused"), `: the month\u2019s budget was reached${spend}. Players see their round totals, without the lie and distance detail.`]),
+      btn("Unpause for one reload", unpauseOnce)]);
+    else if (d.oneShot) mount(billBox, [el("p", { class: "ua-bill-t" }, [el("strong", {}, armed ? "Unpaused for your next load" : "Unpaused for one load"), armed ? ": reload, or open the page you need. The reload after that pauses downloads again." : ": in use. The next reload pauses downloads again."]),
+      armed ? btn("Pause again", pauseAgain) : null]);
+    else mount(billBox, null);
+  }
+  loadBill().catch((err) => console.warn("billing", err));
   const storageBox = el("div", { class: "storage" }, el("p", { class: "muted small" }, "Working out storage\u2026"));
   const mb = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(b >= 100 * 1024 ** 2 ? 0 : 1)} MB` : `${Math.max(0, Math.round(b / 1024))} KB`);
   const loadStorage = () => storageEstimate().then((st) => {
@@ -885,7 +901,7 @@ export async function render(main, { flash }) {
   main.classList.add("ua-page"); // (update 290: smaller tables here)
   mount(main, [
     subNav([["#/admin/clients", "USERS"], ["#/admin/datasets", "UPLOAD DATA"]], "#/admin/clients"), // (Upload Data lives here)
-    el("section", { class: "glance-section" }, [el("div", { class: "glance-head" }, [el("h2", {}, "At a glance"), resetBtn, resetNote]), statsBox, weekBox, usageBox, storageBox]),
+    el("section", { class: "glance-section" }, [el("div", { class: "glance-head" }, [el("h2", {}, "At a glance"), resetBtn, resetNote]), billBox, statsBox, weekBox, usageBox, storageBox]),
     el("section", {}, [
       el("h2", {}, "Access codes"),
       el("div", { class: "code-tools" }, [
