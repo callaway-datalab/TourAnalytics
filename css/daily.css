@@ -6229,3 +6229,15 @@ html[data-theme] .ci7-mb[data-mixtip] { box-sizing: content-box; border-block: 6
 html[data-theme="light"] .ci7-tip { background: #ffffff; color: #16171a; border-color: #d3d8df; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
 @media (hover: none) { .ci7-tip { display: none; } }
 .ci-skw .td-legend .gray::before { background: #4da3ff; } .ci-skw .td-legend .gold::before { background: #f0b440; } html[data-theme="light"] .ci-skw .td-legend .gray::before { background: #195ec5; }
+/* (update 1369) Simulate Round: New plan and the plans kept on this device */
+html[data-theme] .sp-plans-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+html[data-theme] .sp-plans-h .sp-h2 { margin: 0; }
+html[data-theme] .sp-new { width: auto; padding: 10px 18px; }
+html[data-theme] .sp-plans { display: flex; flex-direction: column; gap: 8px; }
+html[data-theme] .sp-plan { display: flex; align-items: stretch; border-radius: 14px; background: var(--sx-card2); border: 1px solid var(--sx-line); overflow: hidden; }
+html[data-theme] .sp-plan-o { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 14px 16px; font-size: 14px; }
+html[data-theme] .sp-plan-o:hover, html[data-theme] .sp-plan-o:focus-visible { background: color-mix(in srgb, var(--sx-line) 40%, transparent); }
+html[data-theme] .sp-plan-go { font-weight: 800; white-space: nowrap; }
+html[data-theme] .sp-plan-x { all: unset; box-sizing: border-box; cursor: pointer; width: 48px; display: grid; place-items: center; font-size: 22px; line-height: 1; color: var(--sx-mut); border-left: 1px solid var(--sx-line); }
+html[data-theme] .sp-plan-x:hover, html[data-theme] .sp-plan-x:focus-visible { color: #ff453a; background: color-mix(in srgb, #ff453a 12%, transparent); }
+@media (max-width: 560px) { html[data-theme] .sp-plan-o { grid-template-columns: minmax(0, 1fr) auto; } html[data-theme] .sp-plan-o > .sp-mut { grid-column: 1; grid-row: 2; } html[data-theme] .sp-plan-go { grid-row: 1 / span 2; grid-column: 2; } }
