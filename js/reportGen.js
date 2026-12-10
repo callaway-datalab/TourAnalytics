@@ -208,7 +208,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   // with only one model (one driver all year, one ball) is shown too (update 551).
   let productTable = null;
   if (byProduct) {
-    const STATS = { OTT: [["drive", "Driving Distance"], ["ballSpeed", "Ball Speed"], ["fwy", "Fairway %"], ["backSpin", "Back Spin"], ["launchAngle", "Launch Angle"], ["sideAngle", "Side Angle"], ["apex", "Apex"], ["__missTend", "Miss Tendency"]], /* (update 1352: the launch numbers; 1353: the missed fairways, left / right) */ APP: [["hitGreen", "Hit Green %"], ["prox", "Proximity"]], PUTT: [["make", "Made Putt %"], ["goodLag", "Good Lag %"]] };
+    const STATS = { OTT: [["drive", "Driving Distance"], ["fwy", "Fairway %"], ["ballSpeed", "Ball Speed"], /* (update 1370: Fairway % before Ball Speed) */ ["backSpin", "Back Spin"], ["launchAngle", "Launch Angle"], ["sideAngle", "Side Angle"], ["apex", "Apex"], ["__missTend", "Miss Tendency"]], /* (update 1352: the launch numbers; 1353: the missed fairways, left / right) */ APP: [["hitGreen", "Hit Green %"], ["prox", "Proximity"]], PUTT: [["make", "Made Putt %"], ["goodLag", "Good Lag %"]] };
     const KINDS = [["Driver", "Drivers", STATS.OTT], ["Non-Driver", "Non-Driver Woods", STATS.OTT], ["Fairway Wood", "Fairway Woods", STATS.APP], ["Hybrid", "Hybrids", STATS.APP], ["Iron", "Irons", STATS.APP],
       ["Wedge", "Wedges", STATS.APP], ["Putter", "Putters", STATS.PUTT], ["Ball", "Balls", []]]; // (update 522: a ball: strokes gained in each part of the game instead)
     // (update 522) the strokes gained shown for each kind: its own part of the game (a ball: the total, then each part)
@@ -237,8 +237,8 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       const vals = [...m.values()].filter((g) => g.info.kind === kind).sort((a, b) => b.rounds.size - a.rounds.size || b.sg - a.sg).map((g) => g.value);
       const colorOf = new Map(vals.map((v, i) => [v, PROD_COLORS[i % PROD_COLORS.length]]));
       const items = vals.map((v) => ({ key: v, name: `${gearInfo(v).brand} ${gearInfo(v).model}`.trim(), color: colorOf.get(v),
-        rounds: mine.map((rd) => { let sg = 0, n = 0; for (const x of rd.shots) if (ofShot(x).includes(v)) { sg += x.sg; n += x.w || 1; } return n ? { event: rd.event, year: rd.year, date: rd.date, sg, shots: n } : null; }).filter(Boolean) }));
-      return { cat: kind, name, statNames: stats.map(([, l]) => l), sgNames: sgCols.map(([l]) => l), rows, events: eventBarsOf(items), legend: items.map((it) => ({ name: it.name, color: it.color })) };
+        rounds: mine.map((rd) => { let sg = 0, n = 0; for (const x of rd.shots) if (ofShot(x).includes(v)) { sg += x.sg; n += x.w || 1; } return n ? { event: rd.event, year: rd.year, date: rd.date, sg, shots: n, rk: rd.key, roundNo: rd.roundNo } : null; }).filter(Boolean) }));
+      return { cat: kind, name, statNames: stats.map(([, l]) => l), sgNames: sgCols.map(([l]) => l), rows, events: eventBarsOf(items, { byRound: true }) /* (update 1370: every round) */, legend: items.map((it) => ({ name: it.name, color: it.color })) };
     }).filter((sec) => sec.rows.length); // (update 551: every kind used, one model too)
     if (!productTable.length) productTable = null;
   }
@@ -1480,7 +1480,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           /* (update 1186) the value and its rank together, centred in the cell; what it's from centred under them */
           const vt = fmtStat(b.def, b.value), ps0 = 5.6 + 1.6 * k, gw = textWidth(vt, vs, true) + (b.rank ? 8 + pillW(b, ps0) : 0), mid = cx + cellW / 2 - 3, gx = Math.max(cx + 2, mid - gw / 2);
           d.text(vt, gx, ry + 4 + vs * 0.85, { size: vs, bold: true, color: P.ink }); // (colour is for the ranks)
-          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.min(5, ROWPAD - 12), { size: z, color: P.soft, align: "center" }); } }
+          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.max(1, Math.min(5, ROWPAD - 12)), { size: z, color: P.soft, align: "center" }); } }
           pillAt(b, gx + gw, ry + 4 + vs * 0.8, ps0);
           // (update 678: no "Avg" under the value: the player's own numbers only)
           // (update 571) where they sit in the field: worst on the left, best on the right; the tick is the field's average
@@ -1508,7 +1508,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     // (title null: a second grid of the section above, right under it)
     /* (update 1351) the missed fairways as in the Stats page's tee pop-up: one 100% bar, left (blue) and right (orange), the
        tour's split marked, the counts under it, and the foul balls each way */
-    const MISSBAR = "__missbar", MISS_H = 46;
+    const MISSBAR = "__missbar", MISS_H = 46; let TIGHT = false; /* (update 1370) */
     const missBar = (m) => {
       const x = M, w = W, pc = (v) => `${Math.round(v)}%`, n = (v) => String(Math.round(v));
       d.roundRect(x, y, w, MISS_H, 8, { fill: P.mist });
@@ -1543,7 +1543,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     if (a.teeGrid?.length) {
       // (update 631) split by club: the Driver and Non-Driver rows only (no "All" row); (632) every column kept (GIR %
       // shows a dash until the data has it by club)
-      const L4 = ["backSpin", "launchAngle", "sideAngle", "apex"];
+      const L4 = ["ballSpeed", "backSpin", "launchAngle", "sideAngle", "apex"]; /* (update 1370: Ball Speed with the launch numbers) */
       const kinds = a.teeRows || ["Driver", "Non-Driver"];
       const rowsOf = (cols) => (a.teeSplit ? kinds.map((kind, r) => ({ name: kind, cells: cols.map((g) => g.cells[r] || null) })) : [{ name: "", cells: cols.map((g) => g.all) }]);
       const cols = [...a.teeGrid.filter((g) => !L4.includes(g.key)), ...(a.foulGrid || [])]; // (update 1351: Foul Balls Left / Right, a round, after the tee stats)
@@ -1568,7 +1568,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     section("Other", other.map((b) => b.def.label), other.length ? [{ name: "", cells: other }] : []);
     const appr = queued.find(([t]) => t === "Approach by distance");
     VS = appr ? layout(appr[1], appr[2]).vs : null;
-    const heightOf = ([title, heads, rows]) => (title === null ? 6 : 19) + (heads === MISSBAR ? MISS_H : layout(heads, rows).gh);
+    const heightOf = ([title, heads, rows]) => (title === null ? (TIGHT ? 4 : 6) : TIGHT ? 15 : 19) + (heads === MISSBAR ? MISS_H : layout(heads, rows).gh);
     // (update 571) under half the page: the wide layout, and the charts below
     WIDE = queued.reduce((t, q) => t + heightOf(q), 0) < (H - 60 - y) * 0.45;
     // (update 572) no Scoring Avg chart (the SG Form chart shows the same); the Off-the-Tee row (one row: not split Driver /
@@ -1582,15 +1582,19 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     { const fits = () => queued.reduce((t, q) => t + heightOf(q), 0) + chartRoom <= H - 60 - y;
       while (!fits() && ROWPAD > 15) ROWPAD -= 1;
       while (!fits() && (VS ?? 14) > 10) VS = (VS ?? 14) - 0.5;
-      while (!fits() && ROWPAD > 14) ROWPAD -= 1; }
+      while (!fits() && ROWPAD > 12) ROWPAD -= 1;
+      /* (update 1370) still over: smaller again (numbers to 8 pt, rows tight, the section gaps and the miss bar too) */
+      while (!fits() && VS > 8) VS -= 0.5;
+      while (!fits() && ROWPAD > 10) ROWPAD -= 1;
+      if (!fits()) TIGHT = true; }
     const total = queued.reduce((t, q) => t + heightOf(q), 0) + chartRoom, room = H - 60 - y - total;
     // (the first section sits close under the title: a fifth of the usual gap)
     const gaps = queued.filter((q) => q[0] !== null).length;
     const extra = 0.8 * (gaps ? Math.max(0, Math.min(40, room / Math.max(1, gaps - 0.8))) : 0); // (20% less than filling the page)
     queued.forEach((q, i) => {
       need(heightOf(q));
-      if (q[0] === null) y += 6; // (the section's second grid)
-      else { y += i === 0 ? extra * 0.2 : extra; head(q[0]); }
+      if (q[0] === null) y += TIGHT ? 4 : 6; // (the section's second grid)
+      else { y += i === 0 ? extra * 0.2 : extra; if (TIGHT) y -= 4; head(q[0]); }
       if (q[1] === MISSBAR) missBar(q[2]); else gridBox(q[1], q[2], q[3]);
     });
     if (chartRoom) drawBasicCharts(charts, Math.max(170, Math.min(440, H - 60 - y - 40) * 0.5), { tee: teeCards, pillAt }); // (update 573: half as tall as the room left)
@@ -1660,17 +1664,18 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
         const ls = best ? best.ls : [h]; let z = 6.5; while (z > 5 && !ls.every((l) => fitsI(l, z))) z -= 0.25; return { ls, z }; });
       const twoL = headLines.some((x) => x.ls.length > 1);
       if (twoL) y += 7;
-      headLines.forEach(({ ls, z }, i) => ls.forEach((l, j) => cap(l, xr(i), y - (ls.length - 1 - j) * 7.5, P.soft, "right", z)));
+      const cxr = (i) => xr(i) - cw(i) / 2 + 7; /* (update 1370) every heading and value centred in its column (on its shaded box) */
+      headLines.forEach(({ ls, z }, i) => ls.forEach((l, j) => cap(l, cxr(i), y - (ls.length - 1 - j) * 7.5, P.soft, "center", z)));
       y += 4;
       for (const r of rows) {
         y += 14;
         const few = r.rounds < FEW, col = few ? P.grey : P.ink;
         d.rect(M + 2, y - 8, 9, 9, { fill: colorOf.get(r.label) || P.grey });
-        d.text(`${r.rounds}${few ? " *" : ""}`, xr(0), y, { size: 9, color: few ? P.down : P.grey, align: "right" });
+        d.text(`${r.rounds}${few ? " *" : ""}`, cxr(0), y, { size: 9, color: few ? P.down : P.grey, align: "center" });
         // (update 518) each number on a colour from best (green) to worst (red) down its column
         const cell = (t, i, k, bold) => { const c = shade(i, k); if (c) d.roundRect(xr(i) - cw(i) + 10, y - 9.5, cw(i) - 6, 13, 3, { fill: c });
           let z = 9; while (z > 6 && textWidth(t, z, bold) > cw(i) - 12) z -= 0.25; // (update 1353: smaller where a column is narrow, so nothing runs into the next)
-          d.text(t, xr(i) - 3, y, { size: z, bold, color: c ? P.ink : col, align: "right" }); };
+          d.text(t, cxr(i), y, { size: z, bold, color: c ? P.ink : col, align: "center" }); };
         sgN.forEach((_, j) => cell(fmt2(r.sgs ? r.sgs[j] : r.perRound), 1 + j, rows.indexOf(r), true));
         keepS.forEach((si, i) => { const x = r.stats[si]; cell(x ? x.txt ?? (WHOLE_1366.has(x.def?.key) ? (x.def.pct ? `${Math.round(x.v)}%` : fmtStat({ ...x.def, dp: 0 }, x.v)) : fmtStat(x.def, x.v)) : "\u2014", 1 + nS + i, rows.indexOf(r), false); });
         d.line(M, y + 4.5, M + W, y + 4.5, { color: P.hair, width: 0.4 });

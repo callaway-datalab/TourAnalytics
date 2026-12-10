@@ -8,19 +8,19 @@ const f2 = (v) => `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}`;
  * most in it (by shots). items: [{ key, name, color, rounds: [{ event, year, date, sg, shots }] }] (sg: that round's
  * strokes gained with these products; shots: how many). Returns [{ label, date, v, color, key }] oldest first.
  */
-export function eventBarsOf(items) {
+export function eventBarsOf(items, { byRound = false } = {}) { /* (update 1370) byRound: a bar for every round, not every event */
   const evs = new Map();
   for (const it of items) for (const rd of it.rounds) {
     const d = String(rd.date || ""), yr = String(rd.year || d.slice(0, 4) || "");
-    const k = `${rd.event || d}|${yr}`;
-    const e = evs.get(k) || evs.set(k, { event: rd.event || d, yr, date: d, sg: 0, n: 0, by: new Map(), rs: [] }).get(k);
+    const k = byRound && rd.rk != null ? `r|${rd.rk}` : `${rd.event || d}|${yr}`;
+    const e = evs.get(k) || evs.set(k, { event: rd.event || d, yr, date: d, rn: Number(rd.roundNo) || 0, sg: 0, n: 0, by: new Map(), rs: [] }).get(k);
     e.sg += rd.sg; e.n++; e.rs.push({ d, sg: rd.sg }); if (d > e.date) e.date = d;
     e.by.set(it.key, (e.by.get(it.key) || 0) + (rd.shots || 1));
   }
   const color = new Map(items.map((it) => [it.key, it.color]));
-  return [...evs.values()].filter((e) => e.n).sort((a, b) => a.date.localeCompare(b.date)).map((e) => {
+  return [...evs.values()].filter((e) => e.n).sort((a, b) => a.date.localeCompare(b.date) || a.rn - b.rn).map((e) => {
     const top = [...e.by].sort((a, b) => b[1] - a[1])[0]?.[0];
-    return { label: `${e.event}${e.yr ? ` '${e.yr.slice(-2)}` : ""}`, yr: e.yr, date: e.date, v: e.sg / e.n, color: color.get(top) || "#8e8e93", key: top,
+    return { label: `${e.event}${e.yr ? ` '${e.yr.slice(-2)}` : ""}${byRound && e.rn ? ` R${e.rn}` : ""}`, yr: e.yr, date: e.date, v: e.sg / e.n, color: color.get(top) || "#8e8e93", key: top,
       sg: e.sg, n: e.n, rs: e.rs.sort((a, b) => a.d.localeCompare(b.d)).map((r) => r.sg) }; // (update 666: each round's, for the rolling line)
   });
 }
