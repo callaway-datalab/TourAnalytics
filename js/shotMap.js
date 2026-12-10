@@ -23,7 +23,9 @@ const kOf = (k) => { const q = String(k || ""); if (!q.startsWith("x:")) return 
   return side && /foul/.test(t) ? `foul${side}` : side && /miss/.test(t) ? `miss${side}` : q; };
 const ONE_LIE = new Set(["OTT", "PUTT"]); // (update 1263) one lie each, so no "All lies" column (it only repeated it)
 const LIE_ORDER = ["tee box", "fairway", "first cut", "rough", "primary rough", "intermediate rough", "bunker", "fairway bunker", "greenside bunker", "fringe", "green", "recovery", "native area", "other"];
-const lead = (s) => { const m = /(\d+(?:\.\d+)?)/.exec(String(s)); const v = m ? Number(m[1]) : 9999; const t = String(s).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
+/* (update 1351) tee shots by club: Driver, then Non-Driver Woods, then Non-Driver Irons (an older file's plain Non-Driver after the Driver) */
+const teeRank = (t) => { const q = String(t).toLowerCase().replace(/[^a-z]/g, ""); return !/driver/.test(q) || /\d/.test(String(t)) ? null : q.includes("nondriver") ? (q.includes("wood") ? 1 : q.includes("iron") ? 2 : 1.5) : 0; };
+const lead = (s) => { const tr = teeRank(s); if (tr != null) return 20000 + tr; const m = /(\d+(?:\.\d+)?)/.exec(String(s)); const v = m ? Number(m[1]) : 9999; const t = String(s).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
 const lieKey = (l) => (l == null || l === "" ? null : String(l).trim());
 // (update 1325) a putt's breaks in order: uphill, flat, downhill (then anything else), each left to right, straight, right to left
 const brkSort = (a, b) => { const sl = (x) => { const t = String(x).toLowerCase(); return /up/.test(t) ? 0 : /flat|level/.test(t) ? 1 : /down/.test(t) ? 2 : 3; }, dr = (x) => { const t = String(x).toLowerCase().replace(/[^a-z0-9]/g, ""); return /l2r|lefttoright|lr$/.test(t) ? 0 : /straight|str/.test(t) ? 1 : /r2l|righttoleft|rl$/.test(t) ? 2 : 3; };
