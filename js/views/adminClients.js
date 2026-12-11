@@ -402,6 +402,7 @@ export async function render(main, { flash }) {
 
   const drawFields = () => {
     const type = typeSel.value;
+    addonDefaults(); /* (update 1422) */
     if (type === "player") {
       fields = {
         id: el("input", { type: "search", placeholder: "Start typing a name\u2026", required: true, autocomplete: "off" }),
@@ -434,18 +435,32 @@ export async function render(main, { flash }) {
   typeSel.addEventListener("change", drawFields);
 
   const fakeBox = el("input", { type: "checkbox", "aria-label": "Fake user" });
-  const calBox = el("input", { type: "checkbox", "aria-label": "Enable Cal" }); // (update 281)
+  /* (update 1422) the add-ons, each ticked to start by the user type picked (Player: Cal, Questions; Coach / Caddie: and Coaching;
+     Analyst: everything; Employee: Stat Evaluations, Equipment; Other: none) */
+  const ADDONS = [
+    ["cal", "Enable Cal", "Let them ask Cal, the AI assistant (each question costs a little).", setCalAccess],
+    ["questions", "Questions", "Let them ask you and the analysts questions on Chat & support (everyone can report an issue or request a feature).", setQuestionsAccess],
+    ["coach", "Allow coaching", "Let them send practice plans (drills and goals from Stats) to the players they work with.", setCoachAccess],
+    ["evals", "Stat Evaluations", "Rankings and Comparisons.", setEvalsAccess],
+    ["scout", "Scouting", "Stats \u203a Scouting.", setScoutAccess],
+    ["equip", "Equipment", "Stats \u203a Equipment.", setEquipAccess],
+  ];
+  const ADDON_DEFAULTS = { player: ["cal", "questions"], coach: ["cal", "questions", "coach"], caddy: ["cal", "questions", "coach"], analyst: ["cal", "questions", "coach", "evals", "scout", "equip"], employee: ["evals", "equip"], other: [] };
+  const addonBox = Object.fromEntries(ADDONS.map(([k, l]) => [k, el("input", { type: "checkbox", "aria-label": l })]));
+  const addonDefaults = () => { const on = ADDON_DEFAULTS[typeSel.value] || []; for (const [k] of ADDONS) addonBox[k].checked = on.includes(k); };
   // (update 305) may they message Callaway Analyst (on unless unticked)
   const caBox = el("input", { type: "checkbox", checked: true, "aria-label": "Allow messaging Callaway Analyst" });
   const caAfter = async (code) => { if (caBox.checked || !code) { caBox.checked = true; return; } try { await setAnalystAccess(code, false); } catch { flash("Made the code, but couldn\u2019t turn off Callaway Analyst for it. Republish the Firestore rules from update 305, then untick Analyst on its row.", "error"); } caBox.checked = true; };
   // (update 371) Allow coaching: they can send practice plans to their players (off unless ticked)
-  const coachBox = el("input", { type: "checkbox", "aria-label": "Allow coaching" });
-  const coachAfter = async (code) => { if (!coachBox.checked || !code) return; try { await setCoachAccess(code, true); } catch { flash("Made the code, but couldn\u2019t turn on coaching for it. Republish the Firestore rules from update 371, then tick Coaching on its row.", "error"); } coachBox.checked = false; };
   // (update 377) Player chat: message the players they have access to without being friends first (off unless ticked)
   const pcBox = el("input", { type: "checkbox", "aria-label": "Allow player chat" });
   const pcAfter = async (code) => { if (!code) return; const on = pcBox.checked; pcBox.checked = false; if (typeSel.value === "player") return;
     try { await setPlayerChatAccess(code, on); } catch { flash("Made the code, but couldn\u2019t set Player Chat for it. Set it on its row.", "error"); } };
-  const calAfter = async (code) => { /* (update 892: no Analyst Chat / Player Chat boxes: chat & support is open to everyone, player chat keeps its default) */ await coachAfter(code); if (!calBox.checked || !code) return; try { await setCalAccess(code, true); } catch { flash("Made the code, but couldn\u2019t turn Cal on for it. Republish the Firestore rules from update 281, then tick Cal on its row.", "error"); } calBox.checked = false; };
+  const calAfter = async (code) => { /* (update 1422) every add-on ticked, then the boxes back to the type's defaults */
+    if (!code) return; const failed = [];
+    for (const [k, l, , set] of ADDONS) if (addonBox[k].checked) { try { await set(code, true); } catch { failed.push(l); } }
+    if (failed.length) flash(`Made the code, but couldn\u2019t turn on ${failed.join(", ")} for it. Tick ${failed.length > 1 ? "them" : "it"} on its row.`, "error");
+    addonDefaults(); };
   fakeBox.addEventListener("change", () => { createBtn.textContent = fakeBox.checked ? "Create fake user" : "Create code"; });
   async function makeFake(code, name) {
     const { createFakeUser } = await import("../fakeUsers.js");
@@ -510,10 +525,8 @@ export async function render(main, { flash }) {
     el("div", { class: "inline-form" }, [el("label", { class: "type-pick" }, ["User Type", typeSel])]),
     fieldsBox,
     // (update 170) a fake user: the code is used straight away by a test account you can act as
-    el("label", { class: "fake-row cal-row" }, [calBox, el("span", {}, [el("strong", {}, "Enable Cal"), el("span", { class: "muted small fake-hint" }, "Let them ask Cal, the AI assistant (each question costs a little). You can change it later on their row.")])]),
-    /* (update 892: removed) */
-    /* (update 892: removed) */
-    el("label", { class: "fake-row cal-row" }, [coachBox, el("span", {}, [el("strong", {}, "Allow coaching"), el("span", { class: "muted small fake-hint" }, "Let them send practice plans (drills and goals from Stats) to the players they work with. For coaches, caddies and players; most employees and analysts don\u2019t need it. You can change it later on their row.")])]),
+    el("p", { class: "muted small addon-h" }, "Access (ticked for this user type; you can change any of it later on their row)"),
+    ...ADDONS.map(([k, l, hint]) => el("label", { class: "fake-row cal-row" }, [addonBox[k], el("span", {}, [el("strong", {}, l), el("span", { class: "muted small fake-hint" }, hint)])])),
     el("label", { class: "fake-row" }, [fakeBox, el("span", {}, [el("strong", {}, "Fake user"), el("span", { class: "muted small fake-hint" }, "Make a test account with this access now, and act as it (nobody else gets the code).")])]),
     el("div", {}, createBtn),
   ]);
@@ -842,7 +855,7 @@ export async function render(main, { flash }) {
 
     if (!rows.length) { mount(invitesBox, el("p", { class: "empty" }, "No codes match.")); return; }
     mount(invitesBox, el("div", { class: "table-scroll five-rows codes-rows" }, el("table", { class: "plain" }, [
-      el("thead", {}, el("tr", {}, ["Code", "Name", "Email", "User Type", "Team of", "Status", "Cal", "Questions", "Analyst", "Coaching", "Stat Evaluations", "Scouting", "Equipment", "Sign-ins", "Last sign-in", "Account created", ""].map((h) => el("th", {}, h)))), /* (update 849: Account created) */
+      el("thead", {}, el("tr", {}, ["Code", "Name", "Email", "User Type", "Team of", "Status", "Cal", "Questions", "Coaching", "Stat Evaluations", "Scouting", "Equipment", "Sign-ins", "Last sign-in", "Account created", ""].map((h) => el("th", {}, h)))), /* (update 849: Account created) */
       el("tbody", {}, rows.flatMap(({ inv, user, grants, typeLabels, email, status, teamOf, teamOfMake }) => { const tr = el("tr", { class: "code-row" }, [
         el("td", {}, el("code", {}, formatCode(inv.code))),
         el("td", {}, [
@@ -853,7 +866,7 @@ export async function render(main, { flash }) {
         el("td", {}, el("span", { class: "type-tags" }, [...typeLabels.map(([cls, l]) => el("span", { class: `tag type-${cls}` }, l)), user && fakeMap.has(user.uid) ? el("span", { class: "tag type-fake", title: "A test account you made" }, "Fake") : null])),
         el("td", {}, teamOf),
         el("td", {}, status),
-        el("td", { class: "cal-cell" }, calToggle(inv, user)), el("td", { class: "cal-cell" }, questionsToggle(inv, user)), el("td", { class: "cal-cell" }, staffToggle(inv, user)), el("td", { class: "cal-cell" }, coachToggle(inv, user)), el("td", { class: "cal-cell" }, evalsToggle(inv, user)), el("td", { class: "cal-cell" }, scoutToggle(inv, user)), el("td", { class: "cal-cell" }, equipToggle(inv, user)),
+        el("td", { class: "cal-cell" }, calToggle(inv, user)), el("td", { class: "cal-cell" }, questionsToggle(inv, user)), el("td", { class: "cal-cell" }, coachToggle(inv, user)), el("td", { class: "cal-cell" }, evalsToggle(inv, user)), el("td", { class: "cal-cell" }, scoutToggle(inv, user)), el("td", { class: "cal-cell" }, equipToggle(inv, user)),
         el("td", { class: "num" }, user ? num(signSince ? signSince.get(user.uid) || 0 : user.signInCount || 0) : el("span", { class: "muted" }, "\u2014")), /* (update 842: since the reset) */
         el("td", { class: "nowrap" }, user?.lastSignInAt ? formatWhen(user.lastSignInAt) : el("span", { class: "muted" }, user ? "Not yet" : "\u2014")),
         el("td", { class: "nowrap" }, (user?.createdAt || inv.usedAt) ? formatWhen(user?.createdAt || inv.usedAt) : el("span", { class: "muted" }, "\u2014")), /* (update 849) */
@@ -863,7 +876,7 @@ export async function render(main, { flash }) {
       const line = (k, v) => el("div", { class: "cd-line" }, [el("span", { class: "cd-k" }, k), el("span", { class: "cd-v" }, v)]);
       const more = el("tr", { class: "code-more", hidden: true }, el("td", { colspan: "11" }, el("div", { class: "cd-grid" }, [
         line("Code", el("code", {}, formatCode(inv.code))), line("Email", email || "\u2014"), line("Team of", teamOfMake()),
-        line("Cal", calToggle(inv, user)), line("Questions", questionsToggle(inv, user)), line("Analyst", staffToggle(inv, user)), line("Coaching", coachToggle(inv, user)), line("Stat Evaluations", evalsToggle(inv, user)), line("Scouting", scoutToggle(inv, user)), line("Equipment", equipToggle(inv, user)), line("Sign-ins", user ? num(user.signInCount || 0) : "\u2014"),
+        line("Cal", calToggle(inv, user)), line("Questions", questionsToggle(inv, user)), line("Coaching", coachToggle(inv, user)), line("Stat Evaluations", evalsToggle(inv, user)), line("Scouting", scoutToggle(inv, user)), line("Equipment", equipToggle(inv, user)), line("Sign-ins", user ? num(user.signInCount || 0) : "\u2014"),
         line("Last sign-in", user?.lastSignInAt ? formatWhen(user.lastSignInAt) : user ? "Not yet" : "\u2014"),
         line("Account created", (user?.createdAt || inv.usedAt) ? formatWhen(user?.createdAt || inv.usedAt) : "\u2014"), /* (update 849) */
         el("div", { class: "cd-actions" }, codeActions(inv, user, grants)),
