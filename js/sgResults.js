@@ -9,6 +9,7 @@
 import * as TP from "./tourPick.js"; // (update 1124: the top bar's tour)
 import { el, mount } from "./ui.js";
 import { fmtSG } from "./sg.js";
+import { tieAt } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { currentPlayer } from "./current.js"; // (update 1048)
 
 const CATS = [["OTT", "Off-the-Tee"], ["APP", "Approach"], ["ARG", "Around-the-Green"], ["PUTT", "Putting"]];
@@ -69,7 +70,7 @@ async function courseWeek(meta, ev) {
         const cat = q.lie === "green" ? "PUTT" : q.st === 1 && (T.par || 4) >= 4 ? "OTT" : q.d != null && q.d <= 30 ? "ARG" : "APP"; q.sg = sg; q.cat = cat;
         P.tot += sg; P.cat[cat] += sg; const bd = band(cat, q); if (bd) { const k = `${cat}|${bd}`, o = P.band.get(k) || P.band.set(k, [0, 0]).get(k); o[0] += sg; o[1]++; q.band = bd; }
         shots.push({ pk: T.pk, sg, T, q }); }); }
-    shots.sort((a, b) => b.sg - a.sg); shots.forEach((s, i) => { s.q.rank = i + 1; });
+    shots.sort((a, b) => b.sg - a.sg); shots.forEach((s, i) => { s.q.rank = tieAt(shots, i, (y) => y.sg, fmtSG); }); // (update 1398: ties as shown)
     return { trails, players, shots, nShots: shots.length };
   })();
   weekMemo.set(mk, p); p.catch(() => weekMemo.delete(mk)); while (weekMemo.size > 2) weekMemo.delete(weekMemo.keys().next().value); /* (update 1047: only the week open; 2 for a two-course week) */
@@ -83,10 +84,10 @@ async function weekOf(metas, ev) {
   ws.forEach((w, i) => { for (const [k, t] of w.trails) trails.set(`${i}|${k}`, t); shots.push(...w.shots);
     for (const p of w.players.values()) { const o = players.get(p.pk); if (!o) { players.set(p.pk, { ...p, rds: new Set(p.rds), cat: { ...p.cat }, band: new Map([...p.band].map(([k, v]) => [k, [...v]])) }); continue; }
       p.rds.forEach((r) => o.rds.add(r)); o.tot += p.tot; for (const c in p.cat) o.cat[c] += p.cat[c]; for (const [k, v] of p.band) { const b = o.band.get(k) || o.band.set(k, [0, 0]).get(k); b[0] += v[0]; b[1] += v[1]; } } });
-  shots.sort((a, b) => b.sg - a.sg); shots.forEach((x, i) => { x.q.rank = i + 1; });
+  shots.sort((a, b) => b.sg - a.sg); shots.forEach((x, i) => { x.q.rank = tieAt(shots, i, (y) => y.sg, fmtSG); }); // (update 1398: ties as shown)
   return { trails, players, shots, nShots: shots.length };
 }
-const rankIn = (vals, key, higher = true) => { const s = [...vals].sort((a, b) => (higher ? b[1] - a[1] : a[1] - b[1])); const i = s.findIndex((x) => x[0] === key); return i < 0 ? null : { r: i + 1, n: s.length, lead: s[0] }; };
+const rankIn = (vals, key, higher = true) => { const s = [...vals].sort((a, b) => (higher ? b[1] - a[1] : a[1] - b[1])); const i = s.findIndex((x) => x[0] === key); return i < 0 ? null : { r: tieAt(s, i, (x) => x[1]), n: s.length, lead: s[0] }; }; // (update 1398: ties as shown)
 
 /** rounds: the player's rounds on the tour picked (every year); field: every player's rounds there (the stats-file fallback). */
 export function resultsView(S, rounds, field) {
@@ -295,7 +296,7 @@ export function resultsView(S, rounds, field) {
     wkP.then(({ W }) => {
       const C = o.C, pk = W ? ([...W.players.values()].find((p) => nameKey(p.name) === nameKey(o.name) || (o.key && p.pk === o.key))?.pk || null) : null;
       const myT = pk ? [...W.trails.values()].filter((t) => t.pk === pk) : [];
-      if (pk && !myT.some((t) => t.qs.some((q) => q.myRank))) W.shots.filter((x) => x.pk === pk).forEach((x, i) => { x.q.myRank = i + 1; });
+      if (pk && !myT.some((t) => t.qs.some((q) => q.myRank))) { const mineS = W.shots.filter((x) => x.pk === pk); mineS.forEach((x, i) => { x.q.myRank = tieAt(mineS, i, (y) => y.sg, fmtSG); }); }
       const nOwn = pk ? W.shots.filter((x) => x.pk === pk).length : 0;
       const cR = C && o.pid ? Object.keys(C.rounds || {}).filter((k) => Array.isArray(C.rounds[k]?.[o.pid]) && C.rounds[k][o.pid].some((v) => v > 0)) : [];
       const rIds = [...new Set([...cR.map(String), ...myT.map((t) => String(t.rd))])].sort((a, b) => Number(a) - Number(b));
@@ -388,7 +389,7 @@ export function resultsView(S, rounds, field) {
       note = `Official PGA Tour leaderboard${B.final ? "" : " (not final)"}.${S ? " Each round's score from the official scorecards." : " Round-by-round scores appear once the live feed has saved this event's scorecards."}`;
     } else if (sgOf.size) {
       head = ["SG rank", "Player", "SG per round", "Rounds"];
-      rows = [...sgOf.values()].sort((a, b) => b.sg - a.sg).map((o, i) => ({ me: isMe(o.label, o.key), id: `k${o.key || nameKey(o.label)}`, name: o.label, pid: null, key: o.key, tds: [el("td", {}, String(i + 1)), el("td", {}, o.label), el("td", { class: `num ${o.sg >= 0 ? "pos" : "neg"}` }, fmtSG(o.sg)), el("td", { class: "num" }, String(o.n))] }));
+      rows = [...sgOf.values()].sort((a, b) => b.sg - a.sg).map((o, i, arr) => ({ me: isMe(o.label, o.key), id: `k${o.key || nameKey(o.label)}`, name: o.label, pid: null, key: o.key, tds: [el("td", {}, String(tieAt(arr, i, (y) => y.sg, fmtSG))), el("td", {}, o.label), el("td", { class: `num ${o.sg >= 0 ? "pos" : "neg"}` }, fmtSG(o.sg)), el("td", { class: "num" }, String(o.n))] }));
       note = `${why || "The official leaderboard isn't in for this event"}, so this is the stats file's field ranked by strokes gained per round.`; // (update 844: which it is)
     } else { mount(lbBox, [el("p", { class: "fx-eyebrow" }, "Leaderboard"), el("p", { class: "muted small" }, "No leaderboard for this event yet."), me ? cardFor({ name: String(me.label || "").replace(/\s*\([^)]*\)\s*$/, ""), key: me.key, pid: null, C: null, me: true }) : null]); return; }
     let all = false; const TOP = 10;
@@ -435,7 +436,7 @@ export function resultsView(S, rounds, field) {
     const rk = (f) => (P ? rankIn(field0.map((p) => [p.pk, perRd(p, f)]), pk) : null);
     const best = P ? W.shots.find((s) => s.pk === pk) : null;
     // (update 763) each of the player's shots ranked among their own (1 to however many they hit), and in the field
-    const myShots = P ? W.shots.filter((x) => x.pk === pk) : [], myN = myShots.length; myShots.forEach((x, i) => { x.q.myRank = i + 1; }); void myN;
+    const myShots = P ? W.shots.filter((x) => x.pk === pk) : [], myN = myShots.length; myShots.forEach((x, i) => { x.q.myRank = tieAt(myShots, i, (y) => y.sg, fmtSG); }); // (update 1398) void myN;
     const CATL = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green", PUTT: "Putting" }, dTxt = (q) => (q.d != null ? `${Math.round(q.d)} ${q.lie === "green" ? "ft" : "yds"}` : "—");
     // a pop-up of shots, best first: the player's own, or every shot in the field (theirs marked); opens at the one tapped
     function openShots(mode, focus) {
@@ -457,7 +458,7 @@ export function resultsView(S, rounds, field) {
         const ph = matchMedia("(max-width: 600px)").matches, CATS3 = { OTT: "Tee shot", APP: "Approach", ARG: "Short game", PUTT: "Putt" }, lastN = (n) => String(n || "").trim().split(/\s+/).slice(-1)[0];
         if (ph) {
           const rows = list.map((x, i) => { const q = x.q, mine = x.pk === pk, [eL, eD] = endOf(x), tr = el("tr", { class: [f && mine ? "mine" : null, q === focus ? "target" : null, mine ? "tr-tap" : null].filter(Boolean).join(" ") || null },
-            [el("td", { class: "num" }, String(i + 1)), f ? el("td", { class: "tr-sh-who" }, lastN(x.T.name)) : null,
+            [el("td", { class: "num" }, String(tieAt(list, i, (y) => y.sg, fmtSG))), f ? el("td", { class: "tr-sh-who" }, lastN(x.T.name)) : null,
               el("td", { class: "tr-sh-what" }, [el("b", {}, `R${x.T.rd} · No. ${x.T.h}`), el("small", {}, CATS3[q.cat] || CATL[q.cat] || "")]),
               el("td", { class: "tr-sh-what" }, [el("span", {}, `${cap(q.lie)} ${dTxt(q)}`), el("small", {}, eL === "Holed" ? "→ holed" : `→ ${eL}${eD !== "—" ? ` ${eD}` : ""}`)]),
               el("td", { class: `num strong ${cls(x.sg)}` }, fmtSG(x.sg)), f ? null : el("td", { class: "num muted" }, ord(q.rank))]); if (q === focus) target = tr; return tr; });
@@ -468,7 +469,7 @@ export function resultsView(S, rounds, field) {
           return;
         }
         const rows = list.map((x, i) => { const q = x.q, mine = x.pk === pk, [eL, eD] = endOf(x), tr = el("tr", { class: [f && mine ? "mine" : null, q === focus ? "target" : null, mine ? "tr-tap" : null].filter(Boolean).join(" ") || null, title: mine ? `Open hole ${x.T.h}, round ${x.T.rd}` : null }, [
-          el("td", { class: "num" }, String(i + 1)), f ? el("td", {}, x.T.name) : null, el("td", {}, `R${x.T.rd}`), el("td", {}, String(x.T.h)), el("td", {}, CATL[q.cat] || ""), el("td", {}, cap(q.lie)), el("td", {}, dTxt(q)), el("td", {}, eL), el("td", {}, eD),
+          el("td", { class: "num" }, String(tieAt(list, i, (y) => y.sg, fmtSG))), f ? el("td", {}, x.T.name) : null, el("td", {}, `R${x.T.rd}`), el("td", {}, String(x.T.h)), el("td", {}, CATL[q.cat] || ""), el("td", {}, cap(q.lie)), el("td", {}, dTxt(q)), el("td", {}, eL), el("td", {}, eD),
           el("td", { class: `num ${cls(x.sg)}` }, fmtSG(x.sg)), el("td", { class: "num muted" }, f ? (mine ? `${ord(q.myRank)} of ${myN} of theirs` : "") : `${ord(q.rank)} of ${W.nShots.toLocaleString()}`)]); if (q === focus) target = tr; return tr; });
         mount(holder, el("table", { class: "tr-shots" }, [el("thead", {}, el("tr", {}, ["Rank", f ? "Player" : null, "Round", "Hole", "Category", "Start lie", "Start distance", "End lie", "End distance", "SG", f ? "Their rank" : "In the field"].filter(Boolean).map((x0, i) => el("th", { class: i === 0 || /SG|rank|field/i.test(x0) ? "num" : null }, x0)))), el("tbody", {}, rows)]));
         rows.forEach((tr, i) => { const x = list[i]; if (x.pk !== pk) return; tr.addEventListener("click", () => openHole(x)); });

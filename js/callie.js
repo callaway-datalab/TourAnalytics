@@ -6,6 +6,7 @@
 //   intent "player":  one to three players' numbers, by season, event, round, part of the game, distance, lie or club
 //   intent "field":   who leads (or trails) a tour in strokes gained or a stat, over a period, with enough rounds
 //   intent "compare": set up in Compare (the plan goes with it, so there's no second AI call)
+import { tieAt } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { el, mount, icon, analystAllowed, siteLinks, statsViewHref, learnedHeadings, goToSection } from "./ui.js";
 import { getState } from "./auth.js";
 import { effectiveTeam } from "./preview.js";
@@ -13,6 +14,10 @@ import { teamLabels, plainName } from "./names.js";
 import { readAsk, productGroups, matchEvents } from "./compareAsk.js";
 import { isStrategyQ, isPinReply, isStratReply, clearStratAsk, resetStrategy, answerStrategy, readCard, spoken, STRAT_Q } from "./calRead.js"; // (update 589) Cal's Read: the hole strategy
 import { CATEGORIES, statRounds, statAgg, statDef, fmtStat, distLead } from "./sg.js";
+
+/* (update 1398) a place in a best-first list with ties as shown: from the top, or (order "worst") from the bottom */
+const placeIn = (all, at, shown, worst = false) => (at < 0 ? null : worst ? tieAt([...all].reverse(), all.length - 1 - at, (x) => x.v, shown) : tieAt(all, at, (x) => x.v, shown));
+
 // (update 313) a player, or a caddie / coach with just one player: the greeting talks about "your data"
 const oneData = () => { const st = getState(); return !st.isAdmin && (!st.isTeam || Object.keys(st.teamAccess || {}).length === 1); };
 
@@ -349,12 +354,12 @@ async function answerField(plan) {
   // where the players they named stand
   const named = plan.players.map((nm) => { const k = sq(nm); return f.rows.find((r) => sq(r.name) === k || sq(r.name).endsWith(k)); }).filter(Boolean);
   for (const r of named) { // (placed best-first, whichever way the list runs)
-    const at = all.findIndex((x) => x.key === r.key), place = plan.order === "worst" ? all.length - at : at + 1;
+    const at = all.findIndex((x) => x.key === r.key), place = placeIn(all, at, (v) => fmtM(m, v), plan.order === "worst");
     lines.push(at >= 0 ? `${r.name}: ${fmtM(m, r.v)} (${plural(r.n, "round")}), ranks ${ordinal(place)} of ${all.length}.` : `${r.name}: ${fmtM(m, r.v)} over ${plural(r.n, "round")}, under the ${minR}-round minimum, so not ranked.`);
   }
   return {
     text: lines.join("\n\n"),
-    table: { head: ["#", "Player", m.label, "Rounds"], num: [0, 2, 3], rows: top.map((r, i) => [String(i + 1), r.name, fmtM(m, r.v), String(r.n)]), mark: new Set(named.map((r) => top.findIndex((x) => x.key === r.key)).filter((i) => i >= 0)) },
+    table: { head: ["#", "Player", m.label, "Rounds"], num: [0, 2, 3], rows: top.map((r, i) => [String(placeIn(all, all.indexOf(r), (v) => fmtM(m, v), plan.order === "worst") ?? i + 1), r.name, fmtM(m, r.v), String(r.n)]), mark: new Set(named.map((r) => top.findIndex((x) => x.key === r.key)).filter((i) => i >= 0)) },
     note: `Players with ${minR}+ rounds ${label}${tour ? ` on ${tour}` : ""} (${all.length} qualify). ${m.sg ? "Strokes gained per round." : m.def?.help || ""}`,
   };
 }
@@ -373,11 +378,11 @@ function answerFieldNarrowed(plan, m, f) {
     : `**${lead.name}** has ${plan.order === "worst" ? "the lowest" : "the best"} ${what} ${tour ? `on ${tour} ` : ""}${label}: **${fmtM(m, lead.v)}** (${Math.round(lead.w)} attempts).`];
   if (top.length > 1) lines.push(`Then ${top.slice(1, 4).map((r) => `${r.name} ${fmtM(m, r.v)}`).join(", ")}.`);
   const named = plan.players.map((nm) => { const k = sq(nm); return f.rows.find((r) => sq(r.name) === k || sq(r.name).endsWith(k)); }).filter(Boolean);
-  for (const r of named) { const at = all.findIndex((x) => x.key === r.key), place = plan.order === "worst" ? all.length - at : at + 1; lines.push(at >= 0 ? `${r.name}: ${fmtM(m, r.v)}, ranks ${ordinal(place)} of ${all.length}.` : `${r.name}: ${fmtM(m, r.v)} over ${plural(r.n, "round")}, under the ${minR}-round minimum, so not ranked.`); }
+  for (const r of named) { const at = all.findIndex((x) => x.key === r.key), place = placeIn(all, at, (v) => fmtM(m, v), plan.order === "worst"); lines.push(at >= 0 ? `${r.name}: ${fmtM(m, r.v)}, ranks ${ordinal(place)} of ${all.length}.` : `${r.name}: ${fmtM(m, r.v)} over ${plural(r.n, "round")}, under the ${minR}-round minimum, so not ranked.`); }
   return {
     text: lines.join("\n\n"),
-    table: m.sg ? { head: ["#", "Player", `SG per round, ${nar.short}`, `SG a ${shotWord}`, `${shotWord[0].toUpperCase()}${shotWord.slice(1)}s`, "Rounds"], num: [0, 2, 3, 4, 5], rows: top.map((r, i) => [String(i + 1), r.name, fmtM(m, r.v), f3(r.per), String(r.w), String(r.n)]), mark: new Set(named.map((r) => top.findIndex((x) => x.key === r.key)).filter((i) => i >= 0)) }
-      : { head: ["#", "Player", `${m.label}, ${nar.short}`, "Attempts", "Rounds"], num: [0, 2, 3, 4], rows: top.map((r, i) => [String(i + 1), r.name, fmtM(m, r.v), String(Math.round(r.w || 0)), String(r.n)]) },
+    table: m.sg ? { head: ["#", "Player", `SG per round, ${nar.short}`, `SG a ${shotWord}`, `${shotWord[0].toUpperCase()}${shotWord.slice(1)}s`, "Rounds"], num: [0, 2, 3, 4, 5], rows: top.map((r, i) => [String(placeIn(all, all.indexOf(r), (v) => fmtM(m, v), plan.order === "worst") ?? i + 1), r.name, fmtM(m, r.v), f3(r.per), String(r.w), String(r.n)]), mark: new Set(named.map((r) => top.findIndex((x) => x.key === r.key)).filter((i) => i >= 0)) }
+      : { head: ["#", "Player", `${m.label}, ${nar.short}`, "Attempts", "Rounds"], num: [0, 2, 3, 4], rows: top.map((r, i) => [String(placeIn(all, all.indexOf(r), (v) => fmtM(m, v), plan.order === "worst") ?? i + 1), r.name, fmtM(m, r.v), String(Math.round(r.w || 0)), String(r.n)]) },
     note: `${nar.partName} shots ${nar.label}, ${label}${tour ? ` on ${tour}` : ""}: players with ${minR}+ rounds (${all.length} qualify). SG per round: those shots\u2019 strokes gained, spread over every round played.`,
   };
 }
@@ -495,8 +500,8 @@ async function onePlayer(plan, p, rounds, bd) {
   try {
     const f = await fieldTable({ ...plan, tour: mainTour, order: "best", players: [] }, m);
     const at = f.all ? f.all.findIndex((r) => r.key === p.key) : -1;
-    if (at >= 0) lines.push(`That ranks **${ordinal(at + 1)} of ${f.all.length}** on ${f.tour || "the tour"} ${f.label} (players with ${f.minR}+ rounds).`);
-    if (f.all?.length) { const top = f.all.slice(0, 5); table = { head: ["#", "Player", nar ? `${what} / rd` : m.label, "Rounds"], num: [0, 2, 3], rows: [...top.map((r, i) => [String(i + 1), r.name, fmtM(m, r.v), String(r.n)]), ...(at >= 5 ? [[String(at + 1), f.all[at].name, fmtM(m, f.all[at].v), String(f.all[at].n)]] : [])], mark: new Set([at < 5 ? at : 5]) }; }
+    if (at >= 0) lines.push(`That ranks **${ordinal(placeIn(f.all, at, (v) => fmtM(m, v)))} of ${f.all.length}** on ${f.tour || "the tour"} ${f.label} (players with ${f.minR}+ rounds).`);
+    if (f.all?.length) { const top = f.all.slice(0, 5); table = { head: ["#", "Player", nar ? `${what} / rd` : m.label, "Rounds"], num: [0, 2, 3], rows: [...top.map((r, i) => [String(placeIn(f.all, f.all.indexOf(r), (v) => fmtM(m, v)) ?? i + 1), r.name, fmtM(m, r.v), String(r.n)]), ...(at >= 5 ? [[String(placeIn(f.all, at, (v) => fmtM(m, v))), f.all[at].name, fmtM(m, f.all[at].v), String(f.all[at].n)]] : [])], mark: new Set([at < 5 ? at : 5]) }; }
   } catch { /* the field isn't there: just their numbers */ }
   return { text: lines.join("\n\n"), table };
 }

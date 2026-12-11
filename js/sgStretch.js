@@ -1,5 +1,6 @@
 // (sgDashboard split) Best stretches and Elite Round Share: the ladder, the stretch popup and the profile line.
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
+import { tieRank } from "./rankTie.js"; // (update 1398: ties as shown)
 import { CATEGORIES, LEVELS, MIX_CAUSE, bucketsOf, distLead, el, gearInfo, gearList, groupSplit, kv, mixLead, mixWords, sgn2, splitOf } from "./sgShared.js";
 import { bar0 } from "./miniCharts.js"; // (update 760: bars square at zero)
 
@@ -67,7 +68,7 @@ export function peakNeeded(S) {
   if (!seq.length || !others.length) { S.st.peakMsg = "Not enough rounds or players in this selection."; S.draw(); return; }
   const pre = [0]; for (const t of seq) pre.push(pre.at(-1) + t);
   const bestAvg = (n) => { let best = -Infinity; for (let i = n; i < pre.length; i++) best = Math.max(best, pre[i] - pre[i - n]); return best / n; };
-  const rankOf = (v) => 1 + others.filter((x) => x > v + 1e-12).length;
+  const rankOf = (v) => tieRank(others, v); // (update 1398)
   const who = S.me?.label || "The player";
   for (const target of [1, 10, 25, 50]) {
     for (let n = seq.length; n >= 1; n--) {
@@ -106,7 +107,7 @@ export function ladderRows(S, mine, cat) {
   if (!seq.length || !others.length) return null;
   const pre = [0]; for (const x of seq) pre.push(pre.at(-1) + x.t);
   const best = (n) => { let b = -Infinity, at = 0; for (let i = n; i < pre.length; i++) { const v = pre[i] - pre[i - n]; if (v > b) { b = v; at = i - n; } } return { avg: b / n, at }; };
-  const rankOf = (v) => 1 + others.filter((x) => x > v + 1e-12).length;
+  const rankOf = (v) => tieRank(others, v); // (update 1398)
   const seasonRank = rankOf(pre.at(-1) / seq.length);
   const memo = new Map(); const bestM = (n) => (memo.has(n) ? memo.get(n) : (memo.set(n, best(n)), memo.get(n)));
   // (update 334) Elite Round Share for each mark: the most of their best rounds (any order) that together still reach it

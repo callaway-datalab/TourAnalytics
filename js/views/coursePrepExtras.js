@@ -4,6 +4,7 @@
  *   A real course:  Course Maps (PDFs uploaded for that course), Course History (the player's numbers at that course,
  *                   from the stats file's Course column) or Simulate Round (the course prep round).
  */
+import { tieAt } from "../rankTie.js"; // (update 1398)
 import { el, mount, formatWhen, openTabNow } from "../ui.js";
 import { reportCategory } from "../data.js";
 import { effectiveTeam } from "../preview.js";
@@ -289,7 +290,7 @@ export function historyBody(course, who, { rounds, field, ds }, ui = { open: new
   // the field at this course (players with 2 or more rounds here), from the shared summary
   const fieldHere = field.map((p) => ({ p, rs: p.rounds.filter((rd) => sameCourse(rd.course, course.name)) })).filter((x) => x.rs.length >= 2 || x.p.key === who.key);
   const ranked = fieldHere.map((x) => ({ key: x.p.key, v: x.p.key === who.key ? mine : perRound(x.rs), rs: x.rs })).sort((a, b) => b.v - a.v);
-  const rank = ranked.findIndex((x) => x.key === who.key) + 1;
+  const rank = tieAt(ranked, ranked.findIndex((x) => x.key === who.key), (x) => x.v) ?? 0; // (update 1398: ties as shown)
   const others = ranked.filter((x) => x.key !== who.key);
   const fieldAvg = (cat) => (others.length ? others.reduce((t, x) => t + perRound(x.rs, cat), 0) / others.length : null);
   const events = new Map();

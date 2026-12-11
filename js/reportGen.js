@@ -10,6 +10,7 @@
 // (PORTAL_CONFIG.insightsUrl, see functions/insights), its written summary is added too.
 import { minFor as siteMinFor } from "./minRounds.js"; // (update 1260)
 import { el, mount } from "./ui.js";
+import { tieRank } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { getState } from "./auth.js";
 import { watchClientDatasets, getDatasetRows, getFieldStats, uploadDocument, logReportRun } from "./store.js";
 import { detectColumns, isShotData, prepare, summaryPlayers, sliceTotals, sgBy, CATEGORIES, shortDate, defaultMinRounds, statRounds, statAgg, statDef, playedRd, fmtStat, statsIn, gearInfo, formWord } from "./sg.js";
@@ -456,7 +457,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     if (!missKeys.some((k) => missOf(k) === which)) return null;
     const m = missSum(myAll, which, keep); if (!m.n) return null;
     const vals = othersAll.map((p) => missSum(p.rounds, which, keep)).filter((x) => x.n).map((x) => x.t / x.n), rate = m.t / m.n;
-    const rank = vals.length ? 1 + vals.filter((v) => v < rate - 1e-9).length : null; // (ranked by a round, so fewer rounds isn't "better")
+    const rank = vals.length ? tieRank(vals, rate, { higher: false, shown: (y) => (y * m.n).toFixed(1) }) : null; // (ranked by a round, so fewer rounds isn't "better"; update 1398: ties as shown, the total the page prints)
     // (update 1373) the value shown is the total, not a round's
     return { key: which, def: { key: which, label, higher: false, dp: 0 }, value: m.t, rate, total: m.t, rounds: m.n, rank, of: rank ? everyone.length : null, fieldAvg: vals.length ? mean(vals) * m.n : null /* (update 1382: the tour's rate over as many rounds) */ };
   };

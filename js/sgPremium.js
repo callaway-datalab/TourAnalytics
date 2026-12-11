@@ -1,5 +1,6 @@
 // (update 1160) The new Player Stats blocks: strokes gained by category, Key Stats, Getting better or worse,
 // and Gap to a rank. Each function takes S first: the Stats page's state and helpers (see sgDashboard.js).
+import { tieRank, tieAt, shown2 } from "./rankTie.js"; // (update 1398)
 import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor, gearInfo } from "./sgShared.js";
 import { officialBest, EDIT, canEditProducts, prodTable, productEditPanel } from "./sgDetail.js"; // (update 1167; 1181: the product table and Edit)
 import { statDef, fmtStat } from "./sg.js";
@@ -103,7 +104,7 @@ export function keyStats(S, f) {
   const st = S.st; if (!st.ksOpen || typeof st.ksOpen !== "object") st.ksOpen = {};
   const rowOf = (b, x) => { const v = x.values[0]; if (v == null || !Number.isFinite(v)) return null;
     const others = x.values.slice(1).filter((y) => y != null && Number.isFinite(y)); let rank = null, of = others.length + 1;
-    if (x.def.higher != null && others.length >= 10) rank = others.filter((y) => (x.def.higher === false ? y < v - 1e-12 : y > v + 1e-12)).length + 1;
+    if (x.def.higher != null && others.length >= 10) rank = tieRank(others, v, { higher: x.def.higher !== false, shown: (y) => fmtStat(x.def, y) }); // (update 1398: ties as shown)
     const pb = pctBetter(rank, of), name = x.dist ? x.dist : b.cat === "ROUND" ? KEY_NAME[x.key] || x.def.label : x.def.label;
     return el("div", { class: `pm-ks${x.dist ? " sub" : ""}` }, [el("span", { class: "pm-ks-name" }, name), el("span", { class: "pm-ks-v num" }, fmtStat(x.def, v)),
       /* (update 1175) the bar the full width; the rank right above the end of its filled part */
@@ -225,10 +226,10 @@ export function whatIfBlock(S, f) {
   reset.addEventListener("click", () => { st.wi = { key: S.me.key }; S.draw(); });
   function paint() {
     let add = 0; for (const k of ks) { const d = Number(st.wi[k]) || 0; add += d; outs[k].textContent = Math.abs(d) < 0.001 ? sgTxt(cur[k]) : `${sgTxt(cur[k])} → ${sgTxt(cur[k] + d)}`; outs[k].className = `num pm-wi-v ${d > 0.001 ? "gain" : d < -0.001 ? "loss" : ""}`; }
-    const nt = now + add, nr = others.filter((x) => x.v > nt).length + 1;
+    const nt = now + add, nr = tieRank(others.map((x) => x.v), nt); // (update 1398: ties as shown)
     const list = [...others.map((x) => ({ ...x, l: labelOf.get(x.key) })), { key: "__wi", v: nt, l: `${lastName(S)}, what if` }].sort((a, b) => b.v - a.v);
     const i = list.findIndex((x) => x.key === "__wi"), lo = Math.max(0, Math.min(i - 2, list.length - 5));
-    const rows = list.slice(lo, lo + 5).map((x, j) => el("div", { class: `pm-lb${x.key === "__wi" ? " on" : ""}` }, [el("span", { class: "num" }, `#${lo + j + 1}`), el("span", {}, x.l), el("span", { class: "num" }, sgTxt(x.v))]));
+    const rows = list.slice(lo, lo + 5).map((x, j) => el("div", { class: `pm-lb${x.key === "__wi" ? " on" : ""}` }, [el("span", { class: "num" }, `#${tieAt(list, lo + j, (y) => y.v)}`), el("span", {}, x.l), el("span", { class: "num" }, sgTxt(x.v))]));
     const nowRow = el("div", { class: "pm-lb was" }, [el("span", { class: "num" }, `#${tr.rank}`), el("span", {}, `${lastName(S)}, now`), el("span", { class: "num" }, sgTxt(now))]);
     const ups = ks.filter((k) => (Number(st.wi[k]) || 0) > 0.001);
     const tgD = ups.flatMap((k) => STAT_FOR[k].map((sk) => { const m = statOf(mine, sk), b = fit(k, sk); if (m == null || b == null) return null; const def = statDef(sk);

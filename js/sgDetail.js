@@ -1,5 +1,6 @@
 // (sgDashboard split) The category detail: stat blocks, trends, rankings, SG Trends by Product, SG by Club.
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
+import { tieAt, tieRanks } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { LEAVE_SCALE, catName, el, fmtSG, gearInfo, gearList, getState, groupObs, infoTip, leaveHistogram, leavePoints, localDay, missSplit, nf1, shortDate, sliceTotals, statAgg, trend } from "./sgShared.js";
 import { saveMin } from "./minRounds.js"; // (update 1260)
 import { formN, pctColor, pctOfRank } from "./defs.js"; // (update 814: the shared form window)
@@ -114,7 +115,7 @@ export function statSummary(S, mine, slicedField) {
     const last = r.vals[r.vals.length - 1];
     lines.push(`${r.of} players${what ? ` (${what})` : ""}. ${S.def.higher === false ? "Lowest" : "Highest"}: ${nameOf(r.leader.key)} (${S.fmtV(r.leader.v)})${r.of > 1 ? `; ${S.def.higher === false ? "highest" : "lowest"}: ${nameOf(last.key)} (${S.fmtV(last.v)})` : ""}. Average: ${S.fmtV(avg)}.`);
     /* (update 1112) the player picked in the header: where they stand */
-    { const pk = S.picked, i = pk ? r.vals.findIndex((x) => x.key === pk.key) : -1; if (i >= 0) lines.push(`${pk.label}: ${S.ordinal(i + 1)} of ${r.of} (${S.fmtV(r.vals[i].v)}).`); }
+    { const pk = S.picked, i = pk ? r.vals.findIndex((x) => x.key === pk.key) : -1; if (i >= 0) lines.push(`${pk.label}: ${S.ordinal(tieAt(r.vals, i, (x) => x.v, (v) => S.fmtV(v)))} of ${r.of} (${S.fmtV(r.vals[i].v)}).`); } // (update 1398: ties as shown)
   }
   if (!lines.length) return null;
   return el("section", { class: "panel sg-summary" }, [el("h3", {}, "Summary"), ...lines.map((t) => el("p", {}, t))]);
@@ -571,7 +572,7 @@ export function bestWorstBox(S, mine) {
   const open = (r) => { try { sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st: { resKey: r.last || r.key, resRound: null, resHole: null } })); location.hash = "#/historical"; window.scrollTo({ top: 0 }); return; } catch { /* */ }
     S.st.view2 = "results"; S.st.resKey = r.last || r.key; S.st.resRound = null; S.st.resHole = null; S.draw(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   // (update 825) sorted by any column (a tap on its heading; again to flip); the number before each name stays its rank by total
-  rows.forEach((r, i) => { r.rank = i + 1; r.fin = officialBest(S, r); });
+  tieRanks(rows, (r) => r.tot); rows.forEach((r) => { r.fin = officialBest(S, r); }); // (update 1398: ties as shown)
   const finN = (f) => (!f ? 9999 : f === "Won" ? 1 : f === "Missed cut" || f === "MC" ? 900 : /\d/.test(f) ? Number(/\d+/.exec(f)[0]) : 950); // ("T5" is 5; "Withdrew", "DQ" after a missed cut)
   const SORT = { name: (r) => r.name.toLowerCase(), course: (r) => String(r.course || "~").toLowerCase(), years: (r) => [...r.yrs].sort().at(-1), fin: (r) => finN(r.fin), rds: (r) => r.rs.length, tot: (r) => r.tot, ...Object.fromEntries(CATS.map(([c]) => [c, (r) => r.c[c]])) };
   const DEF_DIR = { name: 1, course: 1, years: -1, fin: 1, rds: -1, tot: -1, OTT: -1, APP: -1, ARG: -1, PUTT: -1 };

@@ -2,11 +2,12 @@
 //   Leaderboards: the whole field (Tour Events only); tapping a name opens that player in Player Stats.
 //   Player Stats: starts with just the player search; pick a player for their stats (Tour Events,
 //   Entered Rounds or Practice). Players see the same dashboard on their own My Stats page (see sgDashboard.js).
+import { tieRank } from "../rankTie.js"; // (update 1398)
 import { internalHash, hashViewOf } from "../pageUrls.js"; // (update 1004)
 import { el, mount, num, subNav, relocateSectionNav } from "../ui.js";
 import { adminAllClients, watchAdminDatasets, publishFieldStats, fieldStatsSource, getFieldStats } from "../store.js";
 import { loadDatasetPlayers, loadErrorText, reloadPlayerRows, isLiteDevice, setBigData } from "../fieldCache.js";
-import { publishFieldDetail, detailSource, getFieldDetail, billingState, resumeDownloads, activeTour } from "../fieldStore.js";
+import { publishFieldDetail, detailSource, getFieldDetail, billingState, unpauseOnce, activeTour } from "../fieldStore.js";
 import { playerPicker } from "../playerPicker.js";
 import { detectColumns, isShotData, prepare, buildFieldSummary, summaryPlayers } from "../sg.js";
 import { sgDashboard } from "../sgDashboard.js";
@@ -400,9 +401,9 @@ export async function render(main, { flash, routeId }) {
     const notes = [pendingNote, note]; pendingNote = "";
     status.textContent = notes.filter(Boolean).join(" ");
     if (paused) {
-      // (the budget function switched downloads off; the admin can switch them back on)
-      const btn = el("button", { type: "button", class: "link" }, "Resume");
-      btn.addEventListener("click", async () => { btn.disabled = true; await resumeDownloads().catch(() => {}); detailWhy.clear(); refresh(); });
+      // (the budget function switched downloads off; (update 1348) the admin can switch them on for one reload)
+      const btn = el("button", { type: "button", class: "link" }, "Unpause for one reload");
+      btn.addEventListener("click", async () => { btn.disabled = true; try { await unpauseOnce(); } catch (err) { console.error(err); btn.disabled = false; } });
       status.append(" ", btn);
     }
     const me = meFrom();
@@ -529,7 +530,7 @@ export async function render(main, { flash, routeId }) {
       mount(tableBox, el("div", { class: "table-scroll rank-scroll" }, el("table", { class: "plain rankings" }, [
         el("thead", {}, el("tr", {}, [el("th", { class: "num" }, "Rank"), el("th", {}, "Player"), el("th", { class: "num" }, `Average ${statSel.selectedOptions[0]?.textContent || ""}`), el("th", { class: "num" }, "Rows")])),
         el("tbody", {}, rows.map((r, i) => el("tr", { class: r.key === player?.key ? "me" : null }, [
-          el("td", { class: "num" }, r.value === null ? "\u2014" : String(i + 1)), el("td", {}, r.label),
+          el("td", { class: "num" }, r.value === null ? "\u2014" : String(tieRank(rows.map((q) => q.value), r.value, { shown: (v) => nf1.format(v) }))), el("td", {}, r.label), /* (update 1398: ties as shown) */
           el("td", { class: "num" }, r.value === null ? "\u2014" : nf1.format(r.value)), el("td", { class: "num" }, num(r.n)),
         ]))),
       ])));

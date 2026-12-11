@@ -1,3 +1,4 @@
+import { tieRank } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 // standard normal CDF (Abramowitz–Stegun 7.1.26)
 const ncdf = (z) => { const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2); return z >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y); };
 /*
@@ -324,7 +325,7 @@ function learn(D, { tour = null } = {}) {
   const typicalN = (() => { const ns = rankedIn(last, rawT).map(([, s]) => s.n).sort((a, b) => a - b); return ns.length ? ns[Math.floor(ns.length * 0.5)] : 60; })();
   // (update 413) this season's rank so far on the tour picked, as the Stats page ranks it (raw, the rankings rule)
   const nowRanked = rankedIn(last, rawT).map(([p, s0]) => [p, s0.cats.reduce((a, b) => a + b, 0)]);
-  const nowRank = (p) => { const s0 = rawT.get(p * NY + last); if (!s0) return null; const v = s0.cats.reduce((a, b) => a + b, 0); const others = nowRanked.filter(([q]) => q !== p); return { rank: 1 + others.filter(([, x]) => x > v).length, of: others.length + 1, ranked: nowRanked.some(([q]) => q === p) }; };
+  const nowRank = (p) => { const s0 = rawT.get(p * NY + last); if (!s0) return null; const v = s0.cats.reduce((a, b) => a + b, 0); const others = nowRanked.filter(([q]) => q !== p); return { rank: tieRank(others.map(([, x]) => x), v), of: others.length + 1, ranked: nowRanked.some(([q]) => q === p) }; };
 
   /* ---------------- 4b. signals: what might say a player will keep rising or falling ---------------- */
   // (update 433) each is worked out from the seasons up to the cut, then tested on seasons the model hadn't seen: only
@@ -599,7 +600,7 @@ function learn(D, { tour = null } = {}) {
   // a player's latest season on any tour, credited for the strength of its fields, ranked among the tour picked's players
   const adjAll = seasonStats(M.F.adj, last, false), tgtTotals = rankedIn(last, adjT).map(([, s0]) => s0.cats.reduce((a, b) => a + b, 0)).sort((a, b) => b - a);
   const eqNow = (key) => { const p = pIndex.get(key); if (p == null) return null; const s0 = adjAll.get(p * NY + last); if (!s0 || s0.n < 10 || !tgtTotals.length) return null; const v = s0.cats.reduce((a, b) => a + b, 0);
-    return { rank: 1 + tgtTotals.filter((x) => x > v).length, of: tgtTotals.length, total: v, n: s0.n }; };
+    return { rank: tieRank(tgtTotals, v), of: tgtTotals.length, total: v, n: s0.n }; }; // (update 1398: ties as shown)
   return {
     trajOf, eqNow, tourGap: M.F.tourGap.map((x) => ({ ...x, ...(tourLinks.get(x.tour) || {}) })),
     target, years: yrs, lastYear, params, ageOk, agePlayers: params.age.players, err, outOfSample, sig2Tot, typicalN,

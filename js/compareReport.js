@@ -3,6 +3,7 @@
 // selection (its strokes gained, best and worst rounds, and a bar for each part of the game), the verdict and the
 // short version in plain English, highlight cards, then the visuals (where the strokes come from, round by round
 // spread) and the full table side by side. The AI summary, when the service is set up, is the short version.
+import { tieRank } from "./rankTie.js"; // (update 1398)
 import { PdfDoc, wrap, textWidth } from "./pdfLite.js";
 import { drawEventBars, eventBarsHeight } from "./pdfCharts.js";
 
@@ -125,7 +126,8 @@ export function buildComparePdf(r) {
     const zx = x0 + nameW + (anyNeg && anyPos ? bw / 2 : anyNeg ? bw : 0), half = anyNeg && anyPos ? bw / 2 : bw;
     list.forEach((s, i) => {
       const yy = top0 + 16 + i * rowH;
-      d.text(String(i + 1), x0, yy, { size: 7.5, bold: true, color: i === 0 ? P.goldLight : "#8e8e93" });
+      const rk0 = tieRank(ranked.map((q) => q.sg.TOTAL ?? -99), s.sg.TOTAL ?? -99); // (update 1398: ties as shown)
+      d.text(String(rk0), x0, yy, { size: 7.5, bold: true, color: rk0 === 1 ? P.goldLight : "#8e8e93" });
       d.dot(x0 + 13, yy - 2.6, 3, s.color);
       d.text(wrap(s.name, nameW - 22, 7.5, true)[0], x0 + 20, yy, { size: 7.5, bold: true, color: "#e5e5ea" });
       d.roundRect(x0 + nameW, yy - 7, bw, 8, 4, { fill: "#20262a" });

@@ -9,6 +9,7 @@
  * it's on hand (distances, for ranks by distance), and the forecast model (js/forecast.js). Plain HTML that opens in
  * a new tab, laid out in landscape pages to print or save as a PDF.
  */
+import { tieRank, shown2 } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { statDef, fmtStat } from "./sg.js";
 
 const CATS = ["OTT", "APP", "ARG", "PUTT"];
@@ -86,7 +87,7 @@ function buildTables(field, target, keys) {
         if (v[m] == null) continue;
         const higher = m === "fwy" || m === "drive" || m === "ballSpeed" || !TEE_STATS.includes(m) ? true : statDef(m).higher !== false;
         const others = qv.filter(([k, x]) => k !== key && x[m] != null);
-        rk[m] = 1 + others.filter(([, x]) => (higher ? x[m] > v[m] : x[m] < v[m])).length;
+        rk[m] = tieRank(others.map(([, x]) => x[m]), v[m], { higher, shown: TEE_STATS.includes(m) ? (y) => fmtStat(statDef(m), y) : shown2 }); // (update 1398: ties as shown)
         of[m] = others.length + 1;
       }
       out.set(key, { n: s.n, v, rk, of, ranked: s.n >= minR });
@@ -123,7 +124,7 @@ function fieldCheck(T, keys) {
   const poolW = [], poolS = [];
   // the same players in both lists (those with enough rounds in each half), so the two ranks compare like with like
   for (const k of T.per.keys()) { const r = split(k); if (r.weak.n >= MIN && r.strong.n >= MIN) { poolW.push([k, r.weak.tot / r.weak.n]); poolS.push([k, r.strong.tot / r.strong.n]); } }
-  const rankIn = (pool, k, v) => { const others = pool.filter(([q]) => q !== k); const rank = 1 + others.filter(([, x]) => x > v).length, of = others.length + 1; return { rank, of, top: rank / of }; };
+  const rankIn = (pool, k, v) => { const others = pool.filter(([q]) => q !== k); const rank = tieRank(others.map(([, x]) => x), v), of = others.length + 1; return { rank, of, top: rank / of }; }; // (update 1398)
   const rows = keys.map((k) => {
     const r = split(k);
     r.weak.rk = r.weak.n ? rankIn(poolW, k, r.weak.tot / r.weak.n) : null; r.strong.rk = r.strong.n ? rankIn(poolS, k, r.strong.tot / r.strong.n) : null;
@@ -151,7 +152,7 @@ function distanceEdges(key, own, detail, target, from12) {
     const all = detail.map((p) => [p.key, tally(p.rounds)]).filter(([, t]) => t.n);
     const minR = minRoundsOf(Math.max(0, ...all.map(([, t]) => t.n)));
     const q = all.filter(([k, t]) => t.n >= minR && k !== key);
-    ranks = (id, v) => { const others = q.map(([, t]) => t.by.get(id)).filter((a) => a && a.w >= 8).map((a) => a); return others.length >= 20 ? { rk: 1 + q.filter(([, t]) => { const a = t.by.get(id); return a && a.w >= 8 && a.sg / t.n > v; }).length, of: others.length + 1 } : null; };
+    ranks = (id, v) => { const others = q.map(([, t]) => t.by.get(id)).filter((a) => a && a.w >= 8).map((a) => a); return others.length >= 20 ? { rk: tieRank(q.map(([, t]) => { const a = t.by.get(id); return a && a.w >= 8 ? a.sg / t.n : null; }), v), of: others.length + 1 } : null; };
   }
   const list = [...mine.by].filter(([, a]) => a.w >= 8).map(([id, a]) => { const [cat, dist] = id.split("|"); const v = a.sg / mine.n; return { cat, dist, v, att: a.w, ...(ranks ? { r: ranks(id, v) } : {}) }; });
   if (list.length < 2) return null;

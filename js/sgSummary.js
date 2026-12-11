@@ -1,5 +1,6 @@
 // (sgDashboard split) The summary: the category cards, the summary box, the stretch / form boards and the tour blocks.
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
+import { tieAt } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { CATEGORIES, SUMMARY, applyFilters, el, fmtSG, infoTip, mount, rank, sgColor, sgPerRound } from "./sgShared.js";
 import { scatterSvg } from "./miniCharts.js"; // (update 750)
 import { formWord } from "./sg.js"; // (update 670)
@@ -110,7 +111,7 @@ export function summaryBox(S, mine, slicedField) {
       if (spread.length) lines.push(`Biggest gap between players: ${spread[0].l}, from ${nameOf(spread[0].hi.key)} (${fmtSG(spread[0].hi.v)}) to ${nameOf(spread[0].lo.key)} (${fmtSG(spread[0].lo.v)}) per round.`);
     }
     /* (update 1112) the player picked in the header: where they stand (no "pick a player" with one picked) */
-    { const pk = S.picked, i = pk ? r.vals.findIndex((x) => x.key === pk.key) : -1; if (i >= 0) lines.push(`${pk.label}: ${S.ordinal(i + 1)} of ${r.of} (${fmtSG(r.vals[i].v)} per round).`); }
+    { const pk = S.picked, i = pk ? r.vals.findIndex((x) => x.key === pk.key) : -1; if (i >= 0) lines.push(`${pk.label}: ${S.ordinal(tieAt(r.vals, i, (x) => x.v))} of ${r.of} (${fmtSG(r.vals[i].v)} per round).`); } // (update 1398)
   }
   if (!lines.length) return null;
   return el("section", { class: "panel sg-summary" }, [el("h3", {}, "Summary"), ...lines.map((t) => el("p", {}, t))]);
@@ -339,5 +340,5 @@ export function steadyBox(S, slicedField) {
   const ord = (n) => `${n}${["th", "st", "nd", "rd"][((n % 100) - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th"}`;
   const nmK = cats.find(([c]) => c === k)[1];
   const sv = scatterSvg(pts.map((o) => ({ x: o.x, y: o.y, label: o.p.label, hot: o === mine })), { xLab: `Strokes gained per round${k === "TOTAL" ? "" : ` · ${nmK}`}`, yLab: "Round-to-round swing", fmtX: fmtSG, fmtY: (v) => `±${v.toFixed(2)}` });
-  return box([el("p", { class: "small sv-line" }, [el("strong", {}, `${ord(i + 1)} steadiest of ${pts.length}`), ` · a swing of ±${mine.y.toFixed(2)} per round against the field's typical ±${typ.toFixed(2)}, averaging ${fmtSG(mine.x)}`]), sv ? el("div", { class: "mc-wrap sv-wrap" }, sv) : null]);
+  return box([el("p", { class: "small sv-line" }, [el("strong", {}, `${ord(tieAt(bySd, i, (o) => o.y))} steadiest of ${pts.length}`), ` · a swing of ±${mine.y.toFixed(2)} per round against the field's typical ±${typ.toFixed(2)}, averaging ${fmtSG(mine.x)}`]), sv ? el("div", { class: "mc-wrap sv-wrap" }, sv) : null]);
 }

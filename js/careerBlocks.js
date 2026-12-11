@@ -2,6 +2,7 @@
 // bottom of the Stats page (they were on Comparisons until now). Tapping a row opens Comparisons with it.
 //   careerBlocks(rounds, { key, source, ui }) → a list of page sections (or [] when there's too little to say)
 //   ui: an object kept between redraws (which grouping tab is open).
+import { tieRank } from "./rankTie.js"; // (update 1398)
 import { el } from "./ui.js";
 import { fmtSG } from "./sg.js";
 import { trajectory, conditions, DIMENSIONS, fmtSigned, SG_ROWS, sgRounds } from "./compareData.js";
@@ -134,7 +135,7 @@ function conditionsBlock(rs, go, ui, redraw) {
     const pick = pickOf(x);
     const w = Math.abs(x.vsAll) / max * 50;
     const row = el(pick ? "button" : "div", { type: pick ? "button" : null, class: `cmp-cond${pick ? " cmp-tap" : ""}`, title: pick ? "Look at it in Compare" : null }, [
-      el("span", { class: "cmp-cond-rank" }, String(j + 1)),
+      el("span", { class: "cmp-cond-rank" }, String(tieRank(list.map((q) => q.vsAll), x.vsAll) ?? j + 1)), /* (update 1398: ties as shown) */
       el("span", { class: "cmp-cond-l" }, [x.label, el("span", { class: "muted" }, ` · ${x.n} rds`)]),
       el("span", { class: "cmp-cond-bar" }, [el("span", { class: "mid" }), el("span", { class: `b ${x.vsAll >= 0 ? "pos" : "neg"}`, style: x.vsAll >= 0 ? `left:50%;width:${w}%` : `right:50%;width:${w}%` })]),
       el("strong", { class: `cmp-cond-v ${tone(x.v)}` }, fmtSG(x.v)),

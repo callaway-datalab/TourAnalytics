@@ -1,3 +1,4 @@
+import { tieRanks } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 // Strokes-gained analysis for shot-level data (one row per shot), used by Data → Analyze.
 // Column names are matched loosely (case, spaces and underscores ignored) so files from different
 // sources work without renaming. Anything missing just hides the charts that need it.
@@ -812,7 +813,7 @@ export const defaultMinRounds = (mostRounds) => Math.max(1, Math.floor((Math.max
 
 /** Rank players by a value (higher first). Returns [{ key, label, value, rank }]. */
 export function rank(entries) {
-  return [...entries].sort((a, b) => b.value - a.value).map((e, i) => ({ ...e, rank: i + 1 }));
+  return tieRanks([...entries].sort((a, b) => b.value - a.value).map((e) => ({ ...e })), (e) => e.value); // (update 1398: ties as shown)
 }
 
 /** Grade colors from worst to best, by percentile 0..1 (1 = best): a refined red → amber → green ramp. */

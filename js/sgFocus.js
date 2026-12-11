@@ -3,6 +3,7 @@
 // worth (per round, and on the season rank), a drill for each; whether the practice they've added is working (strokes
 // gained there since they added it); and what to keep doing. Full stats is one tap away (the switch above it).
 // Takes S first, like the other Stats page sections (see sgDashboard.js).
+import { tieRank } from "./rankTie.js"; // (update 1398: ties as shown)
 import { radarSvg, groupBars } from "./miniCharts.js"; // (update 751)
 import { radar, radarKey, catVals, yearSplit, trendArrow } from "./radarChart.js"; // (update 611; 613: the arrow)
 import { el, mount, infoTip, CATEGORIES, distLead, drillFor, drillLine, practiceOpen, isMine, getState, planEditor, PLAN_ADDED, syncPlan, goalStatsFor, statDef, LEVELS } from "./sgShared.js";
@@ -90,7 +91,7 @@ export function focusView(S, mine, slicedField, f = {}, everyYear = null) {
   const seasonV = tot(all), recentV = tot(recent);
   // the season rank: where a value would sit among everyone else's averages over the same selection
   const others = S.rankedField(slicedField).filter((p) => p.key !== me.key).map((p) => tot(p.rounds)).filter(Number.isFinite);
-  const rankOf = (v) => 1 + others.filter((x) => x > v + 1e-12).length, of = others.length + 1;
+  const rankOf = (v) => tieRank(others, v) /* (update 1398) */, of = others.length + 1;
   const ranked = others.length > 0;
   const whose = isMine(me.key) ? "your" : `${me.label}’s`, you = isMine(me.key) ? "you" : (me.label || "they").split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1);
 

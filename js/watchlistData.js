@@ -3,6 +3,7 @@
 //   · their 3 best and 3 worst distances (strokes gained a shot, ranked when the field's lie / distance detail is here)
 //   · any other metrics picked, with ranks and trends
 //   · badges and alerts: big moves, hot streaks and slumps, form landmarks, best rounds, wins and milestones
+import { tieAt, shown2 } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { distLead, CATEGORIES, applyFilters, statRounds, statAgg, statDef, statsIn, fmtStat, fmtSG, defaultMinRounds, gearList, gearLabel, gearInfo, formWord } from "./sg.js";
 import { formN } from "./defs.js"; // (update 814: the shared form window)
 import { officialFinish } from "./official.js"; // (update 834: the PGA Tour's official finishes, when they're in)
@@ -75,12 +76,12 @@ const rangeLabel = (k, cat, dist) => `${ONE_CAT[k] === cat ? "" : `${CAT_SHORT[c
 const mainTour = (rounds) => { const m = new Map(); for (const r of rounds) m.set(r.tour || "", (m.get(r.tour || "") || 0) + 1); return [...m].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ""; };
 
 /** Rank of key among values (Map key → number); higher is better unless told otherwise. */
-function rankOf(values, key, higher = true) {
+function rankOf(values, key, higher = true, shown = shown2) { // (update 1398: shown: the value as the page prints it)
   const list = [...values].filter(([, v]) => v != null && Number.isFinite(v)).sort((a, b) => (higher ? b[1] - a[1] : a[1] - b[1]));
   const i = list.findIndex(([k]) => k === key);
   if (i < 0) return { rank: null, of: list.length };
   const v = list[i][1];
-  const tie = list.findIndex(([, x]) => Math.abs(x - v) < 1e-9); // (ties share the better rank)
+  const tie = list.findIndex(([, x]) => shown(x) === shown(v)); // (ties share the better rank; update 1398: as shown)
   const sumAll = list.reduce((t, [, x]) => t + x, 0);
   // (update 226) avgO: everyone else's average (for "Relative to Tour Avg")
   return { rank: tie + 1, of: list.length, avg: mean(list.map(([, x]) => x)), avgO: list.length > 1 ? (sumAll - v) / (list.length - 1) : null };
@@ -256,7 +257,7 @@ export function playerCard(key, { field, detail = null, own = null, label = "", 
       if (!field.some((x) => x.k === key) && card.latest.sg != null) field.push({ k: key, v: card.latest.sg });
       field.sort((a, b) => b.v - a.v);
       const i = field.findIndex((x) => x.k === key);
-      if (i >= 0 && field.length >= 10) Object.assign(card.latest, { pos: i + 1, tie: field.filter((x) => Math.abs(x.v - field[i].v) < 1e-9).length > 1, of: field.length });
+      if (i >= 0 && field.length >= 10) Object.assign(card.latest, { pos: tieAt(field, i, (x) => x.v), tie: field.filter((x) => shown2(x.v) === shown2(field[i].v)).length > 1, of: field.length }); // (update 1398: ties as shown)
     }
     const rs = mine.map((rd) => perRound([rd])), sign = Math.sign(rs.at(-1) || 0);
     let run = 0; for (let i = rs.length - 1; i >= 0 && sign !== 0 && Math.sign(rs[i]) === sign; i--) run++;
@@ -314,7 +315,7 @@ export function playerCard(key, { field, detail = null, own = null, label = "", 
   const events = eventsOf(fieldF.filter((p) => p.rounds.length).map((p) => ({ key: p.key, rounds: p.rounds }))); // (update 775: everyone at the tournament)
   // (update 834) the official finish where the PGA Tour's results have it (a missed cut: no place), else by strokes gained as before
   const finishes = events.map((e) => { const i = e.ranked.findIndex((x) => x.key === key), of = label && e.event ? officialFinish(e.event, String(e.year || String(e.end || "").slice(0, 4)), label, mineAll.at(-1)?.tour) : null;
-    return { e, i: of ? (of.num == null ? 99 : of.num - 1) : i }; }).filter((x) => x.i >= 0);
+    return { e, i: of ? (of.num == null ? 99 : of.num - 1) : i >= 0 ? tieAt(e.ranked, i, (x) => x.v) - 1 : i, v: i >= 0 ? v : null }; }).filter((x) => x.i >= 0); // (update 1398: a place by strokes gained shares ties; v: their own value)
   const wins = finishes.filter((x) => x.i === 0), top10 = finishes.filter((x) => x.i < 10);
 
   // ---- the metrics picked ----
@@ -352,7 +353,7 @@ export function playerCard(key, { field, detail = null, own = null, label = "", 
       const pool = cd ? (detailOk?.length ? detailOk.map((p) => ({ key: p.key, rounds: p.key === key ? minePeriod : applyFilters(sgOnly(p.rounds), f) })) : [{ key, rounds: minePeriod }]) : ranked;
       const myRs = cd ? [...minePeriod].sort(byDate) : mine;
       const vals = new Map(pool.filter((p) => p.rounds.length >= 8 || p.key === key).map((p) => [p.key, swing(p.rounds)]));
-      v = vals.get(key); r = cd && !detail?.length ? { rank: null, of: 0 } : rankOf(vals, key, false); higher = false; fmt = (x) => (x == null ? "—" : `±${x.toFixed(cd ? 3 : 2)}`);
+      v = vals.get(key); r = cd && !detail?.length ? { rank: null, of: 0 } : rankOf(vals, key, false, (x) => x.toFixed(cd ? 3 : 2)); higher = false; fmt = (x) => (x == null ? "—" : `±${x.toFixed(cd ? 3 : 2)}`);
       trend = trendOf(myRs, swing);
       // (a swing needs several rounds: the bars are each round's strokes gained, the table the swing either side)
       const perRd = (rs) => (rs.length ? rs.reduce((t, rd) => t + rdVal(rd), 0) / rs.length : null), sdLab = metricLabel(id).replace("Steadiness · ", "");
@@ -371,8 +372,8 @@ export function playerCard(key, { field, detail = null, own = null, label = "", 
       v = counts.get(key) || 0; r = v ? rankOf(new Map([...counts].filter(([, n]) => n > 0)), key) : { rank: null, of: 0 }; fmt = (x) => String(x ?? 0); // (no rank for none)
       const winsOnly = id === "res:wins";
       info = () => ({ sub: `Strokes gained per round at each tournament they finished (${winsOnly ? "wins" : "top 10s"} highlighted), among the players who played every round.`,
-        blocks: [{ kind: "bars", fmt: "sg", items: finishes.map(({ e, i }) => ({ label: dateShort(e.end), sub: `${e.event} \u00b7 ${ordinal(i + 1)}`, v: e.ranked[i].v, on: winsOnly ? i === 0 : i < 10 })) },
-          { kind: "table", cols: [["Date"], ["Tournament"], ["Finish", "num"], ["SG / round", "num"]], rows: [...(winsOnly ? wins : top10)].reverse().map(({ e, i }) => ({ cells: [dateShort(e.end), e.event, ordinal(i + 1), { sg: e.ranked[i].v }] })) }] });
+        blocks: [{ kind: "bars", fmt: "sg", items: finishes.map(({ e, i, v }) => ({ label: dateShort(e.end), sub: `${e.event} \u00b7 ${ordinal(i + 1)}`, v: v, on: winsOnly ? i === 0 : i < 10 })) },
+          { kind: "table", cols: [["Date"], ["Tournament"], ["Finish", "num"], ["SG / round", "num"]], rows: [...(winsOnly ? wins : top10)].reverse().map(({ e, i, v }) => ({ cells: [dateShort(e.end), e.event, ordinal(i + 1), { sg: v }] })) }] });
     } else if (id === "res:rounds") { v = mine.length; r = rankOf(new Map(fieldF.map((p) => [p.key, p.rounds.length])), key); fmt = (x) => String(x ?? 0); }
     else if (id.startsWith("stat:") && parseStatId(id).cat) {
       // (update 172) a stat at one distance: ranked against the field's lie / distance detail (when it's here)
@@ -383,7 +384,7 @@ export function playerCard(key, { field, detail = null, own = null, label = "", 
       const myS = statAll(srcAll).sort(byDate);
       const vals = new Map((detailOk || []).filter((p) => p.key !== key).map((p) => { const a = agg(statAll(p.rounds)); return [p.key, a.w >= MIN_ATT ? a.value : null]; }));
       vals.set(key, agg(myS).value);
-      v = vals.get(key); r = detail?.length ? rankOf(vals, key, higher) : { rank: null, of: 0 }; fmt = (x) => fmtStat(def, x);
+      v = vals.get(key); r = detail?.length ? rankOf(vals, key, higher, (x) => fmtStat(def, x)) : { rank: null, of: 0 }; fmt = (x) => fmtStat(def, x);
       trend = trendOf(myS, (rs) => agg(rs).value);
       if (def.higher == null) higher = null;
       const hb = higher, lab = metricLabel(id);
@@ -429,8 +430,8 @@ export function playerCard(key, { field, detail = null, own = null, label = "", 
   const rdItem = (rd, on = false) => ({ label: dateShort(rd.date), sub: [rd.event, rd.roundNo ? `R${rd.roundNo}` : ""].filter(Boolean).join(" · "), v: sgOf(rd), on });
   const roundsTable = (rds) => ({ kind: "table", cols: [["Date"], ["Tournament"], ["SG", "num"]], rows: [...rds].reverse().map((rd) => ({ cells: [dateShort(rd.date), [rd.event || "\u2014", rd.roundNo ? ` R${rd.roundNo}` : ""].join(""), { sg: sgOf(rd) }] })) });
   const leaders = (vals, n = 10) => { const list = [...vals].filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]); const top = list.slice(0, n); const i = list.findIndex(([k]) => k === key);
-    const rows = top.map(([k, v], j) => ({ me: k === key, cells: [ordinal(j + 1), nm(k), String(ranked.find((p) => p.key === k)?.rounds.length ?? ""), { sg: v }] }));
-    if (i >= n) rows.push({ gap: true }, { me: true, cells: [ordinal(i + 1), nm(key), String(mine.length), { sg: list[i][1] }] });
+    const rows = top.map(([k, v], j) => ({ me: k === key, cells: [ordinal(tieAt(list, j, (x) => x[1])), nm(k), String(ranked.find((p) => p.key === k)?.rounds.length ?? ""), { sg: v }] }));
+    if (i >= n) rows.push({ gap: true }, { me: true, cells: [ordinal(tieAt(list, i, (x) => x[1])), nm(key), String(mine.length), { sg: list[i][1] }] });
     return rows; };
   const lastRound = mine.at(-1);
   // (update 584) the DP World Tour: these badges by event (each event one entry, at its strokes gained per round): Hot / Slump
@@ -502,15 +503,15 @@ const fch = fRecent ?? total.trend?.ch ?? 0; // (update 375) coloured and pointe
   const margin = (e) => (e.ranked.length > 1 ? e.ranked[0].v - e.ranked[1].v : null);
   if (wins.length && lastEvent && wins.at(-1).e === lastEvent) add({ kind: "win", icon: "🏆", tone: "gold", text: `Led ${lastEvent.event}`, alert: true, sev: 5 }, () => ({
     sub: `${lastEvent.event}, ${dateShort(lastEvent.end)}: strokes gained per round among the players who played ${evRounds(lastEvent) > 1 ? `all ${evRounds(lastEvent)} rounds` : "it"}.${margin(lastEvent) != null ? ` ${fmtSG(margin(lastEvent))} per round ahead of 2nd.` : ""}`,
-    blocks: [{ kind: "table", cols: [["Pos"], ["Player"], ["SG / round", "num"]], rows: lastEvent.ranked.slice(0, 10).map((x, j) => ({ me: x.key === key, cells: [ordinal(j + 1), nm(x.key), { sg: x.v }] })) }] }));
+    blocks: [{ kind: "table", cols: [["Pos"], ["Player"], ["SG / round", "num"]], rows: lastEvent.ranked.slice(0, 10).map((x, j) => ({ me: x.key === key, cells: [ordinal(tieAt(lastEvent.ranked, j, (y) => y.v)), nm(x.key), { sg: x.v }] })) }] }));
   if (wins.length >= 2) add({ kind: "wins", icon: "🏆", tone: "gold", text: `${wins.length} wins` }, () => ({
     sub: "Strokes gained per round at each tournament they finished (wins highlighted): the best among the players who played every round.",
-    blocks: [{ kind: "bars", fmt: "sg", items: finishes.map(({ e, i }) => ({ label: dateShort(e.end), sub: `${e.event} \u00b7 ${ordinal(i + 1)}`, v: e.ranked[i].v, on: i === 0 })) }, // (update 181: like the top 10s)
+    blocks: [{ kind: "bars", fmt: "sg", items: finishes.map(({ e, i, v }) => ({ label: dateShort(e.end), sub: `${e.event} \u00b7 ${ordinal(i + 1)}`, v: v, on: i === 0 })) }, // (update 181: like the top 10s)
       { kind: "table", title: "The wins", cols: [["Date"], ["Tournament"], ["SG / round", "num"], ["Ahead of 2nd", "num"]], rows: [...wins].reverse().map(({ e }) => ({ cells: [dateShort(e.end), e.event, { sg: e.ranked[0].v }, { sg: margin(e) }] })) }] }));
   if (top10.length >= 5) add({ kind: "top10", icon: "🎯", tone: "gold", text: `${top10.length} top 10s` }, () => ({
     sub: "Finish: their place by strokes gained per round among the players who played every round.",
-    blocks: [{ kind: "bars", fmt: "sg", items: finishes.map(({ e, i }) => ({ label: dateShort(e.end), sub: `${e.event} · ${ordinal(i + 1)}`, v: e.ranked[i].v, on: i < 10 })) },
-      { kind: "table", title: "The top 10s", cols: [["Date"], ["Tournament"], ["Finish", "num"], ["SG / round", "num"]], rows: [...top10].reverse().map(({ e, i }) => ({ cells: [dateShort(e.end), e.event, ordinal(i + 1), { sg: e.ranked[i].v }] })) }] }));
+    blocks: [{ kind: "bars", fmt: "sg", items: finishes.map(({ e, i, v }) => ({ label: dateShort(e.end), sub: `${e.event} · ${ordinal(i + 1)}`, v: v, on: i < 10 })) },
+      { kind: "table", title: "The top 10s", cols: [["Date"], ["Tournament"], ["Finish", "num"], ["SG / round", "num"]], rows: [...top10].reverse().map(({ e, i, v }) => ({ cells: [dateShort(e.end), e.event, ordinal(i + 1), { sg: v }] })) }] }));
   // (update 168: no badges for rounds played)
   // ranks: the top 10, number 1 in a category, and big climbs (against where they stood 10 rounds ago)
   const totalInfo = () => ({ sub: `SG: Total per round${tour ? ` on the ${tour}` : ""}, among players with ${minR} or more rounds in this period.`,

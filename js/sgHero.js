@@ -3,6 +3,8 @@
 import { CATEGORIES, applyFilters, el, fmtSG, fmtStat, getState, infoTip, mount, shortDate } from "./sgShared.js";
 import { formWord, formMeaning } from "./sg.js"; // (update 670; 671: the meaning)
 import { formN } from "./defs.js"; // (update 814: the shared form window)
+import { tieAt, shown2 } from "./rankTie.js"; // (update 1398: ties as shown)
+const shwOf = (S) => (v) => { try { return S.isSG?.() ? shown2(v) : S.fmtV(v); } catch { return shown2(v); } };
 
 export function heroBox(S, mine, slicedField, f, lite = false) { /* (update 1184) lite: kept hidden under the new hero, so no rank history or chart is built */
   const foot = el("p", { class: "hero-foot" }, S.updatedTxt());
@@ -134,7 +136,7 @@ export function heroBox(S, mine, slicedField, f, lite = false) { /* (update 1184
           let weekRk = null;
           const weekRank = (k) => {
             if (!S.showRanks) return null;
-            if (!weekRk) { weekRk = new Map(); for (const e of S.eventsOf(slicedField.filter((p) => p.rounds.length)) /* (update 775: every player at the tournament, not just those with the season's min. rounds) */) { const mineE = [...e.by].find(([p]) => p.key === S.me.key); if (!mineE) continue; const i = e.ranked.findIndex((x) => x.p.key === S.me.key); weekRk.set(`${e.event}|${S.yearOf(mineE[1][0])}`, i < 0 ? null : { rank: i + 1, of: e.ranked.length }); } }
+            if (!weekRk) { weekRk = new Map(); for (const e of S.eventsOf(slicedField.filter((p) => p.rounds.length)) /* (update 775: every player at the tournament, not just those with the season's min. rounds) */) { const mineE = [...e.by].find(([p]) => p.key === S.me.key); if (!mineE) continue; const i = e.ranked.findIndex((x) => x.p.key === S.me.key); weekRk.set(`${e.event}|${S.yearOf(mineE[1][0])}`, i < 0 ? null : { rank: tieAt(e.ranked, i, (x) => x.v, shwOf(S)), of: e.ranked.length }); } }
             return weekRk.get(k) || null;
           };
           const scrub = el("div", { class: "hc-scrub", hidden: true }, [el("i", { class: "hc-line" }), el("i", { class: "hc-dot" }), el("div", { class: "hc-tip" })]);
@@ -199,7 +201,7 @@ export function heroBox(S, mine, slicedField, f, lite = false) { /* (update 1184
   const minR = S.minRoundsFor(slicedField.filter((p) => p.rounds.length));
   const ranked = S.rankedField(slicedField).map((p) => ({ p, v: S.metric(p.rounds), n: p.rounds.length })).filter((x) => x.v != null).sort(S.byBest);
   const minBox = S.minRoundsBox(slicedField.filter((p) => p.rounds.length));
-  const shown = ranked.map((x, i) => ({ ...x, i })); // everyone; the list scrolls
+  const shown = ranked.map((x, i) => ({ ...x, i, rk: tieAt(ranked, i, (y) => y.v, shwOf(S)) })); // everyone; the list scrolls (update 1398: rk, ties as shown)
   const max = Math.max(...shown.map((x) => Math.abs(x.v)), 0.01);
   const posMax = Math.max(...shown.filter((x) => x.v >= 0).map((x) => x.v), 0.01), negMax = Math.max(...shown.filter((x) => x.v < 0).map((x) => -x.v), 0.01);
   // another stat: one blue bar, its length from the lowest value to the highest (so the differences show)
@@ -212,7 +214,7 @@ export function heroBox(S, mine, slicedField, f, lite = false) { /* (update 1184
     S.tourButtons(true),
     ranked.length ? null : el("p", { class: "muted small" }, `No one has ${S.sgEligible ? `${minR} strokes-gained ${minR === 1 ? "round" : "rounds"}` : S.rw(minR)} in this selection.`),
     el("div", { class: `hero-board${sg ? "" : " stat-board"}`, tabindex: "0", "aria-label": `Leaderboard: ${ranked.length} players (scroll for more)` }, shown.map((x) => el("div", { class: "hb-row" }, [
-      el("span", { class: "hb-rank" }, S.showRanks ? String(x.i + 1) : ""),
+      el("span", { class: "hb-rank" }, S.showRanks ? String(x.rk) : ""),
       S.pickable(x.p.key) ? (() => { const b = el("button", { type: "button", class: "hb-name hb-link", title: `Open ${x.p.label}` }, S.starred(x.p.key, x.p.label)); b.addEventListener("click", () => S.opts.onPick(x.p.key)); return b; })() : el("span", { class: "hb-name", title: x.p.label }, S.starred(x.p.key, x.p.label)),
       // a value that shows as +0.00 is yellow (neither gained nor lost, to two places)
       el("span", { class: "hb-bar" }, el("span", { class: sg ? S.signCls(x.v) : "", style: !sg ? blueBar(x.v) : S.isZero(x.v) ? "width:4%;background:#ffd60a" : S.htmlBarStyle(x.v, Math.abs(x.v) / max, Math.abs(x.v) / (x.v >= 0 ? posMax : negMax)) })),
@@ -367,8 +369,8 @@ export function myFinishes(S, slicedField) {
     const allV = [...e.by].map(([p, rs]) => ({ p, v: S.metric(rs) })).filter((x) => x.v != null).sort(S.byBest), si = allV.findIndex((x) => x.p.key === S.me.key);
     const i = e.ranked.findIndex((x) => x.p.key === S.me.key), of = O && who ? O.officialFinish(e.event, e.year, who, mine[0]?.tour) : null;
     const v = i >= 0 ? e.ranked[i].v : S.metric(mine);
-    if (of) return { e, rank: of.num, of: of.of || e.ranked.length, official: of.text, sgRank: si >= 0 ? si + 1 : null, sgOf: allV.length, v };
-    return i < 0 ? { e, rank: null, of: e.ranked.length, official: null, sgRank: si >= 0 ? si + 1 : null, sgOf: allV.length, v, short: true } : { e, rank: i + 1, of: e.ranked.length, sgRank: si >= 0 ? si + 1 : null, sgOf: allV.length, v };
+    if (of) return { e, rank: of.num, of: of.of || e.ranked.length, official: of.text, sgRank: si >= 0 ? tieAt(allV, si, (x) => x.v, shwOf(S)) : null, sgOf: allV.length, v };
+    return i < 0 ? { e, rank: null, of: e.ranked.length, official: null, sgRank: si >= 0 ? tieAt(allV, si, (x) => x.v, shwOf(S)) : null, sgOf: allV.length, v, short: true } : { e, rank: tieAt(e.ranked, i, (x) => x.v, shwOf(S)), of: e.ranked.length, sgRank: si >= 0 ? tieAt(allV, si, (x) => x.v, shwOf(S)) : null, sgOf: allV.length, v };
   }).filter(Boolean).reverse();
 }
 export async function finishesPopup(S, list, what, all = []) {
@@ -427,7 +429,7 @@ export function tournamentsPopup(S, ordered, slicedField = [], eyebrow = null) {
       if (v != null) vals.push(v);
     }
     if (!vals.length) return el("td", { class: "num ht-win" }, "\u2014");
-    const r = 1 + vals.filter((v) => S.better(v, mineV) && Math.abs(v - mineV) > 1e-9).length;
+    const shw = shwOf(S), r = 1 + vals.filter((v) => S.better(v, mineV) && shw(v) !== shw(mineV)).length; // (update 1398)
     return el("td", { class: `num ht-win ${r === 1 ? "ht-won" : ""}` }, [String(r), el("span", { class: "ht-of" }, ` of ${vals.length + 1}`)]);
   };
   const events = new Set(ordered.map((rd) => `${rd.event}|${S.yearOf(rd)}`)).size;
@@ -450,7 +452,7 @@ export function eventsPopup(S, ordered, slicedField, now, view = "rolling") {
     const mineE = [...e.by].find(([p]) => p.key === S.me.key);
     if (!mineE) continue;
     const i = e.ranked.findIndex((x) => x.p.key === S.me.key);
-    fin.set(`${e.event}|${S.yearOf(mineE[1][0])}`, i < 0 ? null : { rank: i + 1, of: e.ranked.length });
+    fin.set(`${e.event}|${S.yearOf(mineE[1][0])}`, i < 0 ? null : { rank: tieAt(e.ranked, i, (x) => x.v, shwOf(S)), of: e.ranked.length });
   }
   const groups = new Map();
   for (const rd of ordered) { const k = `${rd.event}|${S.yearOf(rd)}`; (groups.get(k) || groups.set(k, { event: rd.event, rs: [] }).get(k)).rs.push(rd); }
@@ -570,7 +572,7 @@ export function rankHistory(S, ordered, slicedField, now, { all = false } = {}) 
     });
     vals.sort(S.byBest);
     const i = vals.findIndex((x) => x.key === S.me.key);
-    if (i >= 0) out.push(early ? { date: d, rank: null, of: null, avg: vals[i].v, early: true } : { date: d, rank: i + 1, of: vals.length, avg: vals[i].v }); // (avg: their rolling average, update 174)
+    if (i >= 0) out.push(early ? { date: d, rank: null, of: null, avg: vals[i].v, early: true } : { date: d, rank: tieAt(vals, i, (x) => x.v, shwOf(S)), of: vals.length, avg: vals[i].v }); // (avg: their rolling average, update 174)
   }
   if (out.length && now?.rank && !out.at(-1).early) Object.assign(out[out.length - 1], { rank: now.rank, of: now.of }); // (the same as the pill)
   return out;

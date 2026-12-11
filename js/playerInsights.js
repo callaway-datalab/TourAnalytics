@@ -8,6 +8,7 @@
 //   courseProfile(meta, rows)      the course's top 10 against the rest, by the data's ranges (a shot), attempts per round
 //   fitFor(prof, course, name)     a player's projected strokes gained per round there, and their gap to the top 10
 import * as DEF from "./defs.js";
+import { tieRank, tieAt, shown2 } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { expectModel, shotSG } from "./courseExp.js";
 
 export const CATS = ["OTT", "APP", "ARG", "PUTT"];
@@ -70,7 +71,7 @@ export function profile(rounds, { year, tour = null, field = [], key = null } = 
     // part with it (8+ rounds to be ranked): how many they've tried, and where the one in the bag now ranks among them
     const tried = new Map(); for (const r of rs) { /* (update 826: the season on the page, as everything else here) */ const per = new Map(); for (const sh of r.shots || []) { const v = valOf(sh, kind); if (v) per.set(v, (per.get(v) || 0) + (!c || sh.cat === c ? sh.sg || 0 : 0)); } for (const [v, x] of per) { const o = tried.get(v) || tried.set(v, { sg: 0, n: 0 }).get(v); o.sg += x; o.n++; } }
     const rankable = [...tried].map(([v, o]) => [v, o.sg / o.n]) /* (update 836: every model ranked; under 4 rounds marked * where shown) */.sort((a, b) => b[1] - a[1]), rk = rankable.findIndex(([v]) => v === cur);
-    gear.push({ kind, model: modelOf(cur), tried: tried.size, few: (tried.get(cur)?.n || 0) < 4, rank: rk >= 0 ? rk + 1 : null, ranked: rankable.length, cat: c || "TOTAL", rd: rds.length ? rds.reduce((t, r) => t + (r.shots || []).reduce((u, s) => u + (uses(s) && (!c || s.cat === c) ? s.sg || 0 : 0), 0), 0) / rds.length : null, n: rds.length, isNew: j > 0 && i - j <= 8, was: j > 0 ? modelOf(top[j - 1]) : null }); }
+    gear.push({ kind, model: modelOf(cur), tried: tried.size, few: (tried.get(cur)?.n || 0) < 4, rank: rk >= 0 ? tieAt(rankable, rk, (x) => x[1]) : null /* (update 1398: ties as shown) */, ranked: rankable.length, cat: c || "TOTAL", rd: rds.length ? rds.reduce((t, r) => t + (r.shots || []).reduce((u, s) => u + (uses(s) && (!c || s.cat === c) ? s.sg || 0 : 0), 0), 0) / rds.length : null, n: rds.length, isNew: j > 0 && i - j <= 8, was: j > 0 ? modelOf(top[j - 1]) : null }); }
   const tours = [...new Set(rounds.map((r) => r.tour).filter(Boolean))];
   return { rs, all, n: rs.length, ev: evs.length, evs, tot: avg(rs, tot), cat, ranks, form, ranges, leaks, strengths, gear, tours };
 }
@@ -201,12 +202,13 @@ function weeksHistory(field, key, pred, tour) {
     const all = [...m].map(([k, rs]) => ({ k, sum: rs.reduce((t, r) => t + tot(r), 0), n: rs.length })), most = Math.max(...all.map((x) => x.n));
     // full weeks first (everyone who played every round), by strokes gained; then the rest
     all.sort((a, b) => (b.n === most) - (a.n === most) || b.sum - a.sum); const i = all.findIndex((x) => x.k === key), me = all[i];
-    const pos = me.n === most ? 1 + all.filter((x) => x.n === most && x.sum > me.sum + 1e-9).length : null;
-    const tied = me.n === most && all.filter((x) => x.n === most && Math.abs(x.sum - me.sum) < 1e-9).length > 1;
+    const full = all.filter((x) => x.n === most).map((x) => x.sum / x.n), mineR = me.sum / me.n; // (update 1398: ties as shown, per round)
+    const pos = me.n === most ? tieRank(full, mineR) : null;
+    const tied = me.n === most && full.filter((y) => shown2(y) === shown2(mineR)).length > 1;
     out.push({ yr, ev, course: mine.find((r) => r.course)?.course || null, rounds: mine.length, sg: me.sum / mine.length, cat: Object.fromEntries(CATS.map((c) => [c, mine.reduce((t, r) => t + inCat(r, c), 0) / mine.length])),
       pos, tied, of: all.length, cut: me.n < most && most >= 3, eventLevel: mine.some((r) => r.eventLevel),
       // (update 834) everyone that week by strokes gained per round, for a player with fewer rounds (no official place)
-      sgPos: 1 + all.filter((x) => x.sum / x.n > me.sum / me.n + 1e-9).length, sgTied: all.filter((x) => Math.abs(x.sum / x.n - me.sum / me.n) < 1e-9).length > 1 }); }
+      sgPos: tieRank(all.map((x) => x.sum / x.n), mineR), sgTied: all.filter((x) => shown2(x.sum / x.n) === shown2(mineR)).length > 1 }); }
   return out.sort((a, b) => b.yr.localeCompare(a.yr) || a.ev.localeCompare(b.ev));
 }
 

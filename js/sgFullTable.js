@@ -1,5 +1,6 @@
 // (sgDashboard split) The full stats table (and, inside it, Hypothetical rankings / improvements).
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
+import { tieRank } from "./rankTie.js"; // (update 1398)
 import { lastName } from "./current.js"; // (update 842)
 import { CATEGORIES, LEVELS, PLAN_ADDED, applyFilters, distLead, drillFor, el, fmtSG, fmtStat, getState, infoTip, isMine, mount, planEditor, practiceOpen, sgn2, statBlocksCmp, statDef } from "./sgShared.js";
 import { formN } from "./defs.js"; // (update 814: the shared form window)
@@ -313,7 +314,7 @@ export function fullStatTable(S, mine, cat, slicedField = [], mode = "table") {
     const base = parts.filter((p) => recent.has(p.key));
     const other = (recent.get(totKey) ?? 0) - base.reduce((t, p) => t + (recent.get(p.key) ?? 0), 0); // (shots outside the parts listed)
     const total = base.reduce((t, p) => t + valOf(p.key), 0) + other;
-    const rankIn = (maps, k, v) => { const vs = maps.map((m) => m.get(k)).filter((x) => x != null && Number.isFinite(x)); return { rank: 1 + vs.filter((x) => x > v + 1e-12).length, of: vs.length + 1 }; };
+    const rankIn = (maps, k, v) => { const vs = maps.map((m) => m.get(k)).filter((x) => x != null && Number.isFinite(x)); return { rank: tieRank(vs, v), of: vs.length + 1 }; }; // (update 1398: ties as shown)
     const step = cat ? 0.02 : 0.05, kidStep = 0.02;
     const bump = (k, d) => { const cur = S.st.hypoAdj && S.st.hypoAdj.cat === (cat || "") ? { ...S.st.hypoAdj.d } : {}; cur[k] = Math.round(((cur[k] || 0) + d) * 1000) / 1000; if (Math.abs(cur[k]) < 1e-9) delete cur[k]; S.st.hypoAdj = { cat: cat || "", d: cur }; S.draw(); };
     // (update 419) or type the value itself: the change becomes whatever gets it there
