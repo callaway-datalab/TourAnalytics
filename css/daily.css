@@ -675,6 +675,8 @@ html[data-theme="light"] .td-bars .td-bar.m-f, html[data-theme="light"] .td-lege
 /* (update 829) Chat & support */
 .sp { max-width: 980px; margin: 0 auto; }
 .sp-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.sp-cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* (update 1421) no Ask a question */
+@media (max-width: 640px) { .sp-cards.two { grid-template-columns: 1fr; } }
 .sp-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 16px; border-radius: 14px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); cursor: pointer; font: inherit; }
 .sp-card strong { font-size: 1rem; } .sp-card:hover, .sp-card.on { border-color: var(--gold); }
 .sp-ico { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; margin-bottom: 4px; }

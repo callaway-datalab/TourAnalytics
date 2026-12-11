@@ -336,14 +336,13 @@ async function render() {
     else if (pv) window.__taEvals = false;
     else if (window.__taEvalsFor !== state.user?.uid) { window.__taEvalsFor = state.user?.uid;
       window.__taEvals = state.profile?.inviteCode ? await within(import("./store.js").then((m) => m.myEvalsAccess(state.profile.inviteCode)), 5000, false) : false; } }
-  // (update 1419) Chat (Chat & support with Callaway's analysts): the "Chat" tick on User Access, on unless turned off; the
-  // admin and the analysts always (they answer it)
+  // (update 1421) Questions: may they ask Callaway's analysts a question on Chat & support (the "Questions" tick on User
+  // Access, off unless turned on); everyone can report an issue or request a feature. The admin and the analysts always.
   { const pv = !!(previewClient || getPreviewTeam());
-    if ((state.isAdmin && !pv) || window.__taStaff || state.profile?.kind === "analyst") window.__taChat = true;
-    else if (pv) window.__taChat = true;
-    else if (window.__taChatFor !== state.user?.uid) { window.__taChatFor = state.user?.uid;
-      window.__taChat = state.profile?.inviteCode ? await within(import("./store.js").then((m) => m.myChatAccess(state.profile.inviteCode)), 5000, true) : true; } }
-  if (window.__taChat === false && ["questions", "question-new", "thread"].includes(routeId)) { navigate(homeFor(state)); return; }
+    if ((state.isAdmin && !pv) || window.__taStaff || state.profile?.kind === "analyst") window.__taQuestions = true;
+    else if (pv) window.__taQuestions = false;
+    else if (window.__taQuestionsFor !== state.user?.uid) { window.__taQuestionsFor = state.user?.uid;
+      window.__taQuestions = state.profile?.inviteCode ? await within(import("./store.js").then((m) => m.myQuestionsAccess(state.profile.inviteCode)), 5000, false) : false; } }
   /* without it: Rankings and Comparisons (old links, bookmarks, buttons on other pages) open Player Stats instead */
   if (!window.__taEvals) {
     const q0 = new URLSearchParams(innerRaw.split("?")[1] || ""), v0 = q0.get("view");

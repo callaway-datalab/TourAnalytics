@@ -40,7 +40,8 @@ export async function render(main, { flash = () => {} } = {}) {
   }
   async function send(topic, text, files = []) {
     const t = TOPICS.find((x) => x.k === topic);
-    const roomId = topic ? roomOf(topic) : lastRoom || roomOf("question");
+    let roomId = topic ? roomOf(topic) : lastRoom || roomOf(qOk ? "question" : "issue");
+    if (!qOk && roomId === roomOf("question")) roomId = roomOf("issue"); /* (update 1421) no questions: a reply goes with the issues */
     await ensureRoom(roomId, topic || roomTopic(roomId));
     const attachments = files.length ? await uploadChatFiles(roomId, files, uid) : [];
     const text1 = text || attachments.map((a) => `\u{1F4CE} ${a.name}`).join(", ");
@@ -50,6 +51,8 @@ export async function render(main, { flash = () => {} } = {}) {
   }
 
   // ---- the three ways in, and the box to write in ----
+  /* (update 1421) Ask a question only with Questions ticked on User Access; everyone can report an issue or request a feature */
+  const qOk = !!window.__taQuestions, topics = TOPICS.filter((t) => t.k !== "question" || qOk);
   let topic = null;
   const box = el("textarea", { rows: 5, maxLength: 1900, class: "sp-text", "aria-label": "Your message" });
   const msg = el("p", { class: "muted small sp-msg", role: "status" });
@@ -58,7 +61,7 @@ export async function render(main, { flash = () => {} } = {}) {
   const composeT = el("h3", {});
   const pick = attachPicker(), pickR = attachPicker();
   const compose = el("section", { class: "panel sp-compose", hidden: true }, [composeT, box, pick.node, msg, el("div", { class: "sp-btns" }, [cancelB, sendB])]);
-  const cards = el("div", { class: "sp-cards" }, TOPICS.map((t) => { const b = el("button", { type: "button", class: `sp-card sp-${t.k}` }, [el("span", { class: "sp-ico", "aria-hidden": "true" }, t.icon), el("strong", {}, t.title), el("span", { class: "muted small" }, t.sub)]);
+  const cards = el("div", { class: `sp-cards${topics.length === 2 ? " two" : ""}` }, topics.map((t) => { const b = el("button", { type: "button", class: `sp-card sp-${t.k}` }, [el("span", { class: "sp-ico", "aria-hidden": "true" }, t.icon), el("strong", {}, t.title), el("span", { class: "muted small" }, t.sub)]);
     b.addEventListener("click", () => { topic = t.k; composeT.textContent = t.title; box.placeholder = t.ph; compose.hidden = false; cards.querySelectorAll(".sp-card").forEach((x) => x.classList.toggle("on", x === b)); msg.textContent = ""; box.focus(); }); return b; }));
   cancelB.addEventListener("click", () => { compose.hidden = true; topic = null; box.value = ""; cards.querySelectorAll(".sp-card").forEach((x) => x.classList.remove("on")); });
   sendB.addEventListener("click", async () => {
@@ -82,7 +85,7 @@ export async function render(main, { flash = () => {} } = {}) {
     const all = [...byRoom].flatMap(([id, xs]) => xs.map((m) => ({ ...m, room: id, topic: m.topic || roomTopic(id) || undefined }))).sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
     const lastM = all.at(-1); lastRoom = lastM ? (lastM.room === caId || lastM.room === issueId ? roomOf(lastM.topic || "question") : lastM.room) : null;
     { const t = TOPICS.find((x) => x.k === roomTopic(lastRoom || "")); replyTo.textContent = t ? `Replying to your latest: ${t.tag}` : ""; }
-    if (!all.length) { mount(list, el("li", { class: "sp-empty muted" }, "Nothing here yet. Pick one of the three above to get in touch: Callaway's analysts and the admin will reply here.")); return; }
+    if (!all.length) { mount(list, el("li", { class: "sp-empty muted" }, `Nothing here yet. Pick one of the ${topics.length === 3 ? "three" : "two"} above to get in touch: Callaway's analysts and the admin will reply here.`)); return; }
     mount(list, all.map((m) => { const mine = m.uid === uid, t = TOPICS.find((x) => x.k === m.topic) || (/^\[(Issue|Question|Feature request)\]/.exec(m.body || "") ? TOPICS.find((x) => m.body.startsWith(`[${x.tag}]`)) : null);
       const body = String(m.body || "").replace(/^\[(Issue|Question|Feature request)\]\s*/, "");
       return el("li", { class: `sp-m${mine ? " mine" : ""}` }, [el("div", { class: "sp-who" }, [el("strong", {}, mine ? "You" : "Callaway Analyst"), t ? el("span", { class: `sp-tag sp-${t.k}` }, t.tag) : null, el("span", { class: "muted small" }, formatWhen(m.createdAt))]), el("p", {}, m.fileOnly ? "" : body), m.attachments?.length ? attachmentLinks(m.room, m.attachments, flash, (att) => getChatFileUrl(m.room, att)) : null]); }));

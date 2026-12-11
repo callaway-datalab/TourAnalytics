@@ -1130,7 +1130,7 @@ export function markThreadReadByUser(threadId) {
    Keyed by the code, so it can be set before they sign up and follows them after.
    (update 305) the same doc says whether they may message Callaway Analyst: { analyst } (missing = yes). */
 export function watchCalAccess(cb) {
-  return onSnapshot(collection(db, "calAccess"), (snap) => cb(new Map(snap.docs.map((d) => [d.id, { on: !!d.data().on, analyst: d.data().analyst !== false, coach: !!d.data().coach, scout: !!d.data().scout, equip: !!d.data().equip, evals: !!d.data().evals /* (update 1418) */ /* (update 1049) */, staff: !!d.data().staff /* (update 891) */, playerChat: d.data().playerChat ?? null }]))), () => cb(new Map()));
+  return onSnapshot(collection(db, "calAccess"), (snap) => cb(new Map(snap.docs.map((d) => [d.id, { on: !!d.data().on, analyst: d.data().analyst !== false, coach: !!d.data().coach, scout: !!d.data().scout, equip: !!d.data().equip, evals: !!d.data().evals /* (update 1418) */, questions: !!d.data().questions /* (update 1421) */ /* (update 1049) */, staff: !!d.data().staff /* (update 891) */, playerChat: d.data().playerChat ?? null }]))), () => cb(new Map()));
 }
 export async function setCalAccess(code, on) {
   await setDoc(doc(db, "calAccess", code), { on: !!on, updatedAt: serverTimestamp() }, { merge: true });
@@ -1177,10 +1177,13 @@ export async function myEvalsAccess(inviteCode) {
   if (!inviteCode) return false;
   try { const s = await getDoc(doc(db, "calAccess", inviteCode)); return !!(s.exists() && s.data().evals); } catch { return false; }
 }
-/** (update 1419) Chat: may they open Chat & support (the Callaway Analyst conversation): the "analyst" tick, on unless turned off */
-export async function myChatAccess(inviteCode) {
-  if (!inviteCode) return true;
-  try { const s = await getDoc(doc(db, "calAccess", inviteCode)); return !s.exists() || s.data().analyst !== false; } catch { return true; }
+/** (update 1421) Questions: may they ask Callaway's analysts questions on Chat & support (off unless turned on) */
+export async function setQuestionsAccess(code, on) {
+  await setDoc(doc(db, "calAccess", code), { questions: !!on, updatedAt: serverTimestamp() }, { merge: true });
+}
+export async function myQuestionsAccess(inviteCode) {
+  if (!inviteCode) return false;
+  try { const s = await getDoc(doc(db, "calAccess", inviteCode)); return !!(s.exists() && s.data().questions); } catch { return false; }
 }
 export async function myEquipAccess(inviteCode) {
   if (!inviteCode) return false;
