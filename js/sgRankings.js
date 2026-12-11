@@ -24,7 +24,7 @@ const GROUPS = [
   ["putting", "Putting", [["putts", "Putts / round"], ["threePutt", "3-putt avoidance"], ["make", "Made putt %"], ["goodLag", "Good lag %"]]],
 ];
 const KNOWN = new Set(GROUPS.flatMap(([, , xs]) => xs.map(([id]) => id)));
-/* (update 1403) the data's own count columns: the tee misses left / right go under Driving; the foul-ball columns are in
+/* (update 1403) the data's own count columns (1406: the tee misses left / right aren't listed either); the foul-ball columns are in
    Foul Balls; the other misses aren't listed */
 const isFoulX = (k) => /^x:.*foul/.test(String(k));
 const isOtherMiss = (k) => /^x:.*(other.*miss|miss.*other)/.test(String(k));
@@ -127,9 +127,8 @@ export function rankingsPage(S, slicedField, opt = null) {
   const yrs = (st.year || []).map(String), yrTxt = !yrs.length ? "All seasons" : yrs.length <= 2 ? yrs.join(", ") : `${yrs.length} seasons`;
 
   /* ---------- the header: groups, the group's stats, Pick a stat, Min. rounds, the histogram ---------- */
-  const teeMiss = S.statList.filter((k) => teeMissSide(k)).sort((a, b) => teeMissSide(a).localeCompare(teeMissSide(b)));
   const extra = S.statList.filter((k) => k !== "sg" && !KNOWN.has(k) && !teeMissSide(k) && !isFoulX(k) && !isOtherMiss(k)); /* stats this page has no group for (OWGR, the file's own) */
-  const groups = [...GROUPS.map(([g, l, xs]) => [g, l, [...xs.filter(([i]) => has(S, i)), ...(g === "driving" ? teeMiss.map((k) => [k, teeMissLabel(k)]) : [])]]), ["more", "More", extra.map((k) => [k, statDef(k).label])]].filter(([, , xs]) => xs.length);
+  const groups = [...GROUPS.map(([g, l, xs]) => [g, l, [...xs.filter(([i]) => has(S, i))]] /* (update 1406: no OTT Miss Left / Right) */), ["more", "More", extra.map((k) => [k, statDef(k).label])]].filter(([, , xs]) => xs.length);
   const grpOf = (x) => groups.find(([, , xs]) => xs.some(([i]) => i === x))?.[0] || (x.startsWith("sg:") ? "sg" : "more");
   const gOn = grpOf(id) === "more" && !extra.includes(id) ? "sg" : grpOf(id);
   const grpRow = el("div", { class: "rk-grp", role: "tablist", "aria-label": "Group of stats" }, groups.map(([g, l, xs]) => {

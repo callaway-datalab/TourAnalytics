@@ -512,7 +512,7 @@ export function statRounds(rounds, key) {
   /* (update 1403) Foul Balls: every foul-ball count in the round (left and right), off the tee or for the whole round */
   if (key === FOUL_BALLS) {
     const out = []; for (const rd of rounds) { const ks = rd.has ? [...rd.has].filter(isFoulKey) : []; if (!ks.length) continue;
-      out.push({ ...rd, shots: ks.flatMap((k) => statRoundOf(rd, k).shots).filter((o) => o.cat == null || o.cat === "OTT") }); }
+      out.push({ ...rd, shots: ks.flatMap((k) => [...statRoundOf(rd, k).shots]).filter((o) => o.cat == null || o.cat === "OTT") }); }
     m.set(key, out); return out;
   }
   // (update 1375) a count a round (eagles, birdies, pars, bogeys, doubles): every round played counts, one without it as 0
