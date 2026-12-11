@@ -3,7 +3,7 @@
  * page's state, draw() and the small helpers every section shares.
  */
 import { internalHash, hashViewOf, showPretty } from "./pageUrls.js"; // (update 1004)
-import { productEditsOf, FOUL_BALLS, isFoulKey } from "./sg.js";
+import { productEditsOf, FOUL_BALLS, isFoulKey, foulRate } from "./sg.js";
 import { savedMin, minDefault as siteMinDefault } from "./minRounds.js"; // (update 1260)
 import { careerBlocks, statBlocksCmp, getState, drillFor, drillLine, practiceOpen, goalStatsFor, isMine, favoriteKeys, el, mount, loadScript, infoTip, CATEGORIES, applyFilters, roundFilter, filterOptions, sliceTotals, sgPerRound, sgBy, trend, statTable, statTableFull, shortDate, missSplit, leavePoints, leaveHistogram, rank, gradeColor, sgColor, fmtSG, defaultMinRounds, statRounds, statAgg, statDef, fmtStat, statsIn, groupObs, gearInfo, gearLabel, gearList, distLead, localDay, LEVELS, PLAN_ADDED, PLAN_SEEN, bucketsOf, groupSplit, kv, sgn2, splitOf, sumSplit, mixWords, mixLead, MIX_CAUSE, CHART_JS, SPANS, SUMMARY, BREAKDOWNS, LEAVE_SCALE, nf1, catName, peakNote, planEditor } from "./sgShared.js";
 import * as sgFilters from "./sgFilters.js";
@@ -732,7 +732,7 @@ export function sgDashboard(container, opts) {
     if (isSG()) return perRoundOf(rounds, cat);
     if (!rounds || !rounds.length) return null;
     const rs = cat ? rounds.map((rd) => ({ ...rd, shots: rd.shots.filter((o) => o.cat === cat) })) : rounds;
-    if (def.total) { let t = 0, any = false; for (const rd of rs) for (const o of rd.shots) if (Number.isFinite(o.v)) { t += o.v; any = true; } return any ? t : null; } /* (update 1403) a total (Foul Balls) */
+    if (statKey === FOUL_BALLS) return foulRate(rs).pct; /* (update 1407) Foul Ball %: foul balls over tee shots */
     return statAgg(rs, !!cat || narrowedNow()).value;
   };
   // "Steady" form: within 0.05 strokes gained, half a point for a percentage, or 0.5% of the value otherwise

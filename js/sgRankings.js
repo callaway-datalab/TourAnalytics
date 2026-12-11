@@ -4,7 +4,7 @@
 // & streakiest, in the field, biggest movers, your players, best single rounds and elite rounds.
 // Takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
 import { CATEGORIES, el, fmtSG, favoriteKeys, filterOptions } from "./sgShared.js";
-import { statDef } from "./sg.js";
+import { statDef, foulRate, FOUL_BALLS } from "./sg.js";
 import { formUnits } from "./sgHero.js";
 import { formN, pctColor, pctOfRank } from "./defs.js";
 import { formBoard, stretchBoard } from "./sgSummary.js";
@@ -18,7 +18,7 @@ const GROUPS = [
   ["sg", "Strokes gained", [["sg:", "Total"], ["sg:OTT", "Off the tee"], ["sg:APP", "Approach"], ["sg:ARG", "Around the green"], ["sg:PUTT", "Putting"], ["sg:T2G", "Tee to green"]]],
   ["scoring", "Scoring", [["scoring", "Scoring avg"], ["birdiesRd", "Birdies / round"], ["bogey", "Bogey avoidance"], ["par3", "Par 3s"], ["par4", "Par 4s"], ["par5", "Par 5s"], ["eagles", "Eagles / round"], ["bogeysRd", "Bogeys / round"], ["dblBogeysRd", "Doubles / round"], ["birdie", "Birdie %"], ["parOrBetter", "Par or better %"], ["parsRd", "Pars / round"]]],
   /* (update 1403) GIR %, the launch numbers, Foul Balls and the left / right misses are Driving */
-  ["driving", "Driving", [["drive", "Distance"], ["fwy", "Fairways %"], ["gir", "GIR % (Par 4/5)"], ["ballSpeed", "Ball speed"], ["clubSpeed", "Club speed"], ["backSpin", "Back spin"], ["launchAngle", "Launch angle"], ["sideAngle", "Side angle"], ["apex", "Apex"], ["foulBalls", "Foul Balls"]]],
+  ["driving", "Driving", [["drive", "Distance"], ["fwy", "Fairways %"], ["gir", "GIR % (Par 4/5)"], ["ballSpeed", "Ball speed"], ["clubSpeed", "Club speed"], ["backSpin", "Back spin"], ["launchAngle", "Launch angle"], ["sideAngle", "Side angle"], ["apex", "Apex"], ["foulBalls", "Foul Ball %"]]],
   ["approach", "Approach", [["prox", "Proximity"], ["hitGreen", "Hit green %"], ["pinHigh", "Pin-high %"], ["onLine", "On-line %"]]],
   ["short", "Short game", [["scramble", "Scrambling %"], ["ud", "Up & down %"]]],
   ["putting", "Putting", [["putts", "Putts / round"], ["threePutt", "3-putt avoidance"], ["make", "Made putt %"], ["goodLag", "Good lag %"]]],
@@ -67,7 +67,7 @@ function pick(S, id) {
 }
 /* (update 1399) the stats with a Distance pill (SG: Off the tee, SG: Approach, the approach stats) and those with a Lie pill too */
 const APP_STATS = new Set(["sg:APP", "prox", "hitGreen", "pinHigh", "onLine"]);
-const TEE_STATS = new Set(["sg:OTT", "gir"]); /* (update 1400) GIR % goes with off the tee: the tee shot's distance (Driver / Non-Driver Wood / Non-Driver Iron), no lie */
+const TEE_STATS = new Set(["sg:OTT", ...GROUPS.find(([g]) => g === "driving")[2].map(([i]) => i)]); /* (update 1407) every Driving stat: the tee shot's distance */ /* (update 1400) GIR % goes with off the tee: the tee shot's distance (Driver / Non-Driver Wood / Non-Driver Iron), no lie */
 const DIST_STATS = new Set([...TEE_STATS, ...APP_STATS]);
 /** The Distance and Lie pills for the stat on screen: what its shots in this selection have, one pick each (or all). */
 const teeOrd = (d) => { const t = String(d).toLowerCase().replace(/[\s-]+/g, ""); return t === "driver" ? 0 : /^nondriverwood/.test(t) ? 1 : /^nondriveriron/.test(t) ? 2 : 3; };
@@ -75,11 +75,14 @@ function shotPills(S, id, opt) {
   const st = S.st, sel = pmSel, out = [];
   if (!DIST_STATS.has(id)) return out;
   const base = S.facet?.picked || [];
-  const all = S.catsAvail.map(([k]) => k);
-  const cats = id.startsWith("sg:") ? [id.slice(3)] : id === "gir" && all.includes("OTT") ? ["OTT"] : all;
   const sig = JSON.stringify([S.statKey, st.year, st.tour, st.event, st.course, st.roundNo, st.span]);
-  const dOpts = cats.flatMap((c) => S.optsOnce(`rkdist|${sig}|${c}`, () => filterOptions(base, c)).dist.map((d) => [`${c}|${d}`, d]))
-    .map((o, i) => [o, i]).sort((x, y) => teeOrd(x[0][1]) - teeOrd(y[0][1]) || x[1] - y[1]).map(([o]) => o); /* (update 1400) Driver, Non-Driver Wood, Non-Driver Iron */
+  let dOpts;
+  if (id.startsWith("sg:")) { const c = id.slice(3); dOpts = S.optsOnce(`rkdist|${sig}|${c}`, () => filterOptions(base, c)).dist.map((d) => [`${c}|${d}`, d]); }
+  else { /* (update 1407) the other stats: their distances whatever category their rows carry ("|Driver" narrows every row); for the
+            Driving stats only the tee shots' (Driver / Non-Driver Wood / Non-Driver Iron) when there are any */
+    dOpts = S.optsOnce(`rkdist|${sig}|*`, () => filterOptions(base, null)).dist.map((d) => [`|${d}`, d]);
+    if (TEE_STATS.has(id) && dOpts.some(([, d]) => teeOrd(d) < 3)) dOpts = dOpts.filter(([, d]) => teeOrd(d) < 3); }
+  dOpts = dOpts.map((o, i) => [o, i]).sort((x, y) => teeOrd(x[0][1]) - teeOrd(y[0][1]) || x[1] - y[1]).map(([o]) => o); /* (update 1400) Driver, Non-Driver Wood, Non-Driver Iron */
   if (dOpts.length) {
     const on = st.dist.filter((d) => dOpts.some(([v]) => v === d)), cur = on.join("+");
     const list = [["", "All distances"], ...dOpts, ...(on.length > 1 ? [[cur, on.map((d) => d.split("|").slice(1).join("|")).join(" + ")]] : [])];
@@ -96,7 +99,6 @@ function shotPills(S, id, opt) {
 /** The words for a stat's units, after its values (the values themselves carry %, yds, ft, mph). */
 function unitWords(S) {
   if (S.isSG()) return "strokes per round";
-  if (S.def.total) return "total"; /* (update 1403) Foul Balls */
   const k = S.statKey;
   if (["scoring", "par3", "par4", "par5"].includes(k)) return "strokes";
   if (k === "putts") return "putts per round";
@@ -111,7 +113,7 @@ export function rankingsPage(S, slicedField, opt = null) {
   /* (update 1203) the Elite boards' rows: their own rank, value text and line under the name */
   let eRows = []; if (elite) { try { eRows = (id === "form1" ? formBoard(S, slicedField, true) : stretchBoard(S, slicedField, true)) || []; } catch { eRows = []; } }
   const R = elite ? eRows.filter((x) => x.rank).map((x) => ({ p: x.p, v: x.bar, rank: x.rank, txt: x.txt, sub: x.sub }))
-    : P.map((p) => ({ p, v: S.metric(p.rounds) })).filter((x) => x.v != null && Number.isFinite(x.v)).sort(S.byBest).map((x, i) => ({ ...x, rank: i + 1 }));
+    : P.map((p) => ({ p, v: S.metric(p.rounds), ...(S.statKey === FOUL_BALLS ? { sub: (() => { const n = Math.round(foulRate(p.rounds).n); return `${n} foul ball${n === 1 ? "" : "s"}`; })() } : {}) })).filter((x) => x.v != null && Number.isFinite(x.v)).sort(S.byBest).map((x, i) => ({ ...x, rank: i + 1 }));
   const n = R.length, pctOf = (rank) => pctOfRank(rank, n);
   const colOf = (rank) => (dirKnown ? pctColor(pctOf(rank)) : "var(--bx-band)");
   const pk = S.picked?.key || null, mine = R.find((x) => x.p.key === pk) || null;
