@@ -146,13 +146,13 @@ export async function clearInviteExpiry(invites) {
 /** A code for a coach, caddy or other team member made by hand (not from the roster file). It's tied
  *  to their email and carries the players they work with. Marked kind "team" so roster uploads leave
  *  it (and the account made from it) alone. */
-export async function createTeamAccess({ name, email, role, playerKeys, labels }) {
+export async function createTeamAccess({ name, email, role, playerKeys, labels, note = "" }) { /* (update 1423) note: an Other with no players keeps their role here */
   const code = makeCode();
   const r = normRole(role);
   await setDoc(doc(db, "invites", code), {
     // No email: anyone with the code can sign up (like a player code). The name is only a label
     // until they do; their account then shows the name and email they signed up with.
-    clientKey: teamKey(), clientLabel: name || "", note: "", ...(email ? { email: norm(email) } : {}), kind: "team",
+    clientKey: teamKey(), clientLabel: name || "", note: note || "", ...(email ? { email: norm(email) } : {}), kind: "team",
     access: Object.fromEntries(playerKeys.map((k) => [k, { role: r, label: labels.get(k) || k.replace(/^c_/, "") }])),
     createdAt: serverTimestamp(), expiresAt: null, usedBy: null, usedAt: null, revoked: false,
   });
@@ -217,7 +217,7 @@ export async function editAccess(inv, user, { type, name, email, role, player, p
     common = { clientKey: key, kind: employee ? "employee" : analyst ? "analyst" : "team", access, allPlayers: analyst ? !!allPlayers : deleteField() };
   }
   const invFields = { ...common, ...(type === "player" ? {} : { clientLabel: name || "" }), email: em || deleteField(),
-    note: type === "analyst" ? "Callaway Access" : type === "employee" ? "Employee" : type === "player" ? (["Callaway Access", "From team roster", "Employee"].includes(inv.note) ? "" : inv.note || "") : "" };
+    note: type === "analyst" ? "Callaway Access" : type === "employee" ? "Employee" : type === "player" ? (["Callaway Access", "From team roster", "Employee"].includes(inv.note) ? "" : inv.note || "") : type === "other" && !playerKeys.length ? role || "" /* (update 1423) */ : "" };
   await updateDoc(doc(db, "invites", inv.code), invFields);
   if (user) {
     const userFields = { ...common, ...(name ? { name } : {}), ...(em ? { email: em } : {}) };

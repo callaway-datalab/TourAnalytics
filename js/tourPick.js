@@ -24,8 +24,10 @@ export function setPlayerTours(key, list) {
 }
 /** the tours the top bar offers (All is added when there are two or more): the picked player's, once known; else every tour */
 // (update 1232) a player picked who isn't in the data at all (and has no entered rounds): none, so the menu offers just All
-export const tourOptions = () => { const k = currentPlayer()?.key; if (!k || fieldPage) return opts;
-  if (pTours[k]?.length) return pTours[k]; if (!lookup) return opts; return lookup(k) || []; };
+/* (update 1423) Practice (the rounds entered in Enter New Round) is offered to everyone, last */
+const withPractice = (xs) => [...(xs || []).filter((t) => t !== "Practice"), "Practice"];
+export const tourOptions = () => { const k = currentPlayer()?.key; if (!k || fieldPage) return withPractice(opts);
+  if (pTours[k]?.length) return withPractice(pTours[k]); if (!lookup) return withPractice(opts); return withPractice(lookup(k) || []); };
 /** (update 1231) the field summary loaded with the app: any player's tours, before a page has their rounds */
 let lookup = null;
 export function setTourLookup(summary) {

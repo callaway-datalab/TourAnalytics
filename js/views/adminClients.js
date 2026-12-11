@@ -422,7 +422,8 @@ export async function render(main, { flash }) {
       players: type === "analyst" ? { node: el("p", { class: "muted small all-note" }, "Analysts see all players, including players added later."), value: () => ({ allPlayers: true, playerKeys: [] }) }
         // Employee (update 166): "All players" (ticked to start), or untick it and search for the players they see
         : type === "employee" ? playerPicker([], { allowAll: true, all: true })
-        : playerPicker([], { allowAll: false, selectAll: type === "other" }),
+        : type === "other" ? (() => { const pk = playerPicker([], { allowAll: false, selectAll: true }); return { ...pk, node: el("div", {}, [pk.node, el("p", { class: "muted small all-note" }, "Leave this empty for someone who only sees their own data (a junior or college player, say): their own rounds, WITB, practice and Player Stats.")]) }; })() /* (update 1423) */
+        : playerPicker([], { allowAll: false }),
       // Other: what they do (Physio, Trainer, Swing coach…)
       role: type === "other" ? el("input", { maxLength: 30, placeholder: "e.g. Physio, Trainer, Swing coach", autocomplete: "off" }) : null,
     };
@@ -505,10 +506,10 @@ export async function render(main, { flash }) {
           const name = fields.name.value.trim();
           const { allPlayers, playerKeys } = fields.players.value();
           if (type === "other" && !fields.role.value.trim()) { flash("Enter their role (e.g. Physio).", "error"); fields.role.focus(); return; }
-          if (!allPlayers && !playerKeys.length) { flash("Add at least one player they work with.", "error"); return; }
+          if (!allPlayers && !playerKeys.length && type !== "other") { flash("Add at least one player they work with.", "error"); return; } /* (update 1423) Other: none = only their own data */
           const code = type === "analyst" || type === "employee"
             ? await createAnalystAccess({ name, playerKeys, allPlayers, labels: clientsCache.labels, days: 0, kind: type })
-            : await createTeamAccess({ name, role: type === "other" ? fields.role.value.trim() : type, playerKeys, labels: clientsCache.labels });
+            : await createTeamAccess({ name, role: type === "other" ? fields.role.value.trim() : type, playerKeys, labels: clientsCache.labels, ...(type === "other" && !playerKeys.length ? { note: fields.role.value.trim() } : {}) });
           await calAfter(code);
           if (fakeBox.checked) await makeFake(code, name || `Test ${USER_TYPES.find(([v]) => v === type)?.[1].toLowerCase() || "user"}`);
           else flash(`Access code${name ? ` for ${name}` : ""}: ${formatCode(code)}. Send it with the sign-up link; whoever signs up with it gets this access.`, "ok");
@@ -565,7 +566,8 @@ export async function render(main, { flash }) {
     const emailIn = el("input", { type: "email", maxLength: 120, value: user?.email || inv.email || "", placeholder: user ? "" : "Optional", autocomplete: "off" });
     const curKey = isPlayer ? (user?.clientKey ?? inv.clientKey) : null;
     const playerIn = el("input", { type: "search", value: curKey ? (clientsCache.labels.get(curKey) || inv.clientLabel || "") : "", placeholder: "Start typing a name\u2026", autocomplete: "off" });
-    const roleIn = el("input", { maxLength: 30, value: curType === "other" ? roles[0] || "" : "", placeholder: "e.g. Physio, Trainer, Swing coach", autocomplete: "off" });
+    const roleIn = el("input", { maxLength: 30, value: curType === "other" ? roles[0] || "" : "", placeholder: "e.g. Physio, Junior, College player", autocomplete: "off" });
+    if (curType === "other" && !roleIn.value && !grants.length && inv.note) roleIn.value = inv.note; /* (update 1423) own data only: the role in the note */
     const teamBox = el("div");
     let picker = null;
     const drawType = () => {
@@ -598,7 +600,7 @@ export async function render(main, { flash }) {
         } else {
           if (type === "other" && !v.role) { flash("Enter their role (e.g. Physio).", "error"); roleIn.focus(); return; }
           Object.assign(v, picker.value());
-          if (!v.allPlayers && !v.playerKeys.length) { flash("Add at least one player they work with.", "error"); return; }
+          if (!v.allPlayers && !v.playerKeys.length && type !== "other") { flash("Add at least one player they work with.", "error"); return; } /* (update 1423) */
         }
         if ((type === "player") !== isPlayer && !confirmAction(type === "player"
           ? `Make ${who} a player? They'll see that player's data instead of the players they work with now.`
@@ -831,7 +833,7 @@ export async function render(main, { flash }) {
       else {
         types = roles.map((r) => (r === "coach" || r === "caddy" ? r : "other"));
         if (!types.length) types = ["other"];
-        typeLabels = roles.length ? roles.map((r) => [r === "coach" || r === "caddy" ? r : "other", roleLabel(r)]) : [["other", "Team member"]];
+        typeLabels = roles.length ? roles.map((r) => [r === "coach" || r === "caddy" ? r : "other", roleLabel(r)]) : [["other", inv.note && !["Callaway Access", "Employee", "From team roster", "Fake user"].includes(inv.note) ? inv.note : "Team member"]]; /* (update 1423: own data only, the role from the note) */
       }
       const note = typeLabels.map(([, l]) => l).join(" ");
       const email = user?.email || inv.email || "";
@@ -843,7 +845,7 @@ export async function render(main, { flash }) {
 
       const teamOfMake = () => !isTeamKey(inv.clientKey) ? el("span", { class: "muted" }, "\u2014")
         : (inv.kind === "analyst" || inv.kind === "employee") && (user?.allPlayers ?? inv.allPlayers) ? linkButton("All players", () => showPlayers(user?.name || inv.clientLabel || "This person", grants))
-        : grants.length === 0 ? el("span", { class: "muted" }, "\u2014")
+        : grants.length === 0 ? el("span", { class: "muted" }, inv.kind === "team" ? "Own data only" : "\u2014") /* (update 1423) */
         : grants.length === 1 ? grants[0].label
         : linkButton(`${grants.length} players`, () => showPlayers(user?.name || inv.clientLabel || "This person", grants));
       const teamOf = teamOfMake(); // (update 290: made again for the phone's opened row)

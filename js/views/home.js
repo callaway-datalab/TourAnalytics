@@ -36,6 +36,8 @@ export async function render(main, { previewClient } = {}) {
   const admin = state.isAdmin && !team.preview && !previewClient;
   const teamKeys = team.isTeam ? Object.keys(team.teamAccess) : [];
   const selfKey = !admin && !team.isTeam ? previewClient?.key || state.profile?.clientKey || null : null;
+  /* (update 1423) a team member with no players (a junior or college player): Home is only their own game (the rounds they enter) */
+  const ownOnly = !admin && team.isTeam && !teamKeys.length;
   // (update 863) a coach or caddie with one player: Home is always that player (as a player's own Home is theirs); with
   // several: those players only (their favorites, set for them)
   const lockKey = !admin && team.isTeam && teamKeys.length === 1 ? teamKeys[0] : null;
@@ -83,7 +85,9 @@ export async function render(main, { previewClient } = {}) {
   // "All" (picked by hand) every tour together. null until the data's in, then the tour the players have the most rounds on.
   const ALL = "__all";
   let tourPick = null, tourTouched = false; /* (update 841: a tour tapped on Home stays picked) */ const picked = new Set(); // (update 740) the players picked at the top (none: all of them); several at once
-  const tourOf = (rd) => rd.tour || "", onTour = (rd) => !tourPick || tourPick === ALL || tourOf(rd) === tourPick;
+  /* (update 1423) rounds entered by hand (Enter New Round) count only with Practice picked in the top bar; Practice is every one of them */
+  const PRAC = "Practice", isEnt = (rd) => rd?.tfilter != null;
+  const tourOf = (rd) => rd.tour || "", onTour = (rd) => (tourPick === PRAC ? isEnt(rd) : !isEnt(rd) && (!tourPick || tourPick === ALL || tourOf(rd) === tourPick));
   const tourName = (t) => (t === ALL ? "All tours" : t || "No tour");
   const tmemo = new Map();
   // (update 738) Home is about this season: the latest season on the tour picked (course history the only exception)
@@ -1054,7 +1058,7 @@ export async function render(main, { previewClient } = {}) {
   // ---- (update 863) a new account: no favorites and no players of your own (a coach's players count) ----
   // The page: the players on each tour, ranked, to search and star (Pick your players), the next event's Course Strategy
   // and Around the Tour. Starring one keeps you here; "See your Tour Report" switches to your favorites.
-  const isFresh = () => staff && !selfKey && !keys.filter((k) => k !== ownKey).length && !picked.size && !(team.isTeam && teamKeys.length);
+  const isFresh = () => staff && !selfKey && !ownOnly && !keys.filter((k) => k !== ownKey).length && !picked.size && !(team.isTeam && teamKeys.length);
   let freshQ = "", freshAdded = new Set();
   /* (update 1212) one favorite star everywhere on Home (Pick your players, the player types' lists, Your favorites): it adds or
      removes the player from your favorites, then the parts of the page that list them are drawn again */
@@ -1137,7 +1141,9 @@ export async function render(main, { previewClient } = {}) {
   }
   function drawFeed(items) { lastItems = items;
     const seen = new Set(), sorted = items.filter((x) => x && !seen.has(x.id) && seen.add(x.id)).map((x) => ({ ...x, score: x.kind === "Fact" ? x.score : x.score + jit(x.id, x.ever ? 1.6 : 0.6) })) /* (update 791: facts keep their shuffled order) */.sort((a, b) => b.score - a.score);
-    if (isFresh()) { drawFresh(sorted); return; } // (update 863) no favorites, no players of your own: Around the Tour, the next event and the players to pick from
+    if (isFresh()) { drawFresh(sorted); return; }
+    if (selfKey && tourPick === PRAC) { mount(secNav, []); mount(frontTop, []); mount(frontBox, []); mount(feed, ownAll.length ? myGame() : el("p", { class: "muted td-own-empty" }, "No rounds entered yet. Enter one under Play \u203a Enter New Round and it shows here, with Practice picked.")); return; } /* (update 1423) a tour player, Practice picked: their entered rounds only */ // (update 863) no favorites, no players of your own: Around the Tour, the next event and the players to pick from
+    if (!sorted.length && ownOnly && !ownAll.length) { mount(secNav, []); mount(frontTop, []); mount(frontBox, []); mount(feed, el("p", { class: "muted td-own-empty" }, "Your Home fills in once you enter a round (Play \u203a Enter New Round): your scores, strokes gained and stories from your own game.")); return; } /* (update 1423) */
     if (!sorted.length && solo() && ownKey && picked.has(ownKey) && ownAll.length) { mount(secNav, []); mount(frontTop, []); mount(frontBox, []); mount(feed, myGame()); return; } // (update 863: your rounds, before there's any story)
     if (!sorted.length) { mount(secNav, []); mount(frontTop, []); mount(frontBox, []); mount(feed, el("p", { class: "td-wait" }, staff && !keys.length ? "Add players to your favorites (the + beside a player's name on Stats › Overview) and their stories will run here every day." : tourPick && tourPick !== ALL ? `Nothing new on the ${tourName(tourPick)} today. Try another tour, or All.` : "Stories will run here once rounds are in.")); return; }
     // the front page: the lead, and the next three (from other sections where there are some)
@@ -2521,6 +2527,8 @@ export async function render(main, { previewClient } = {}) {
     if (ownKey) { try { const { loadSource } = await import("../reportGen.js"); const d = await loadSource("entered", ownKey, myName || "Me").catch(() => null), rs = (d?.me?.rounds || []).filter((r) => r.shots?.length);
       ownAll = (d?.me?.rounds || []).filter((r) => r.shots?.length || r.basic?.holes); if (ownAll.length && !labels.has(ownKey)) labels.set(ownKey, myName || "Me"); /* (update 863: even part of one round) */
       if (rs.length) { ownP = { key: ownKey, name: myName || "Me", rounds: rs, own: true }; labels.set(ownKey, myName || "Me"); gearData.set(ownKey, rs); gearP.set(ownKey, Promise.resolve()); if (!keys.includes(ownKey)) keys = [ownKey, ...keys]; } } catch (e) { console.warn("own rounds", e); } }
+    if (selfKey) { try { const { loadSource } = await import("../reportGen.js"); const d = await loadSource("entered", selfKey, myName || "Me").catch(() => null); ownAll = (d?.me?.rounds || []).filter((r) => r.shots?.length || r.basic?.holes); } catch (e) { console.warn("entered rounds", e); } } /* (update 1423) for Practice */
+    if (ownOnly && ownKey) { if (!keys.includes(ownKey)) keys = [ownKey]; picked.add(ownKey); focus = ownKey; } /* (update 1423) */
     if (homeGone()) return; hT("entered rounds"); await nextP; hT("next event"); await heatP; if (homeGone()) return; hT("courses"); /* (update 736: the courses, for Course Insights & Strategy) */
     refresh();
     loadUpCourse().catch(() => {}); /* (update 737) */

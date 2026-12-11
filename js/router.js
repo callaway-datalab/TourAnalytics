@@ -348,6 +348,8 @@ async function render() {
     const q0 = new URLSearchParams(innerRaw.split("?")[1] || ""), v0 = q0.get("view");
     if ((routeId === "leaderboards" && v0 !== "results") || routeId === "comparisons" || (v0 === "compare" && ["dashboard", "dataset", "player-stats", "admin-player-stats"].includes(routeId))) { navigate(bases().stats); return; }
   }
+  // (update 1423) a team member with no players sees only their own data: no tour leaderboards or Live
+  if (team.isTeam && !Object.keys(team.teamAccess || {}).length && ["leaderboards", "live"].includes(routeId)) { navigate(homeFor(state)); return; }
   // (update 522) Course Prep is open to everyone too
   if (routeId === "team") {
     const keys = teamKeys();

@@ -166,7 +166,7 @@ const sectionsFor = (kind) => {
   ];
   return [
     { id: "data", label: "Stats", icon: "data", items: dataItems }, // (update 827: was Analyze)
-    { id: "follow", label: "Results", icon: "rank", items: followItems }, /* (update 1119: was Leaderboards) */ // (update 827: was Follow)
+    ...(kind === "team" && teamCount() === 0 ? [] /* (update 1423) only their own data (a junior or college player): no tour leaderboards */ : [{ id: "follow", label: "Results", icon: "rank", items: followItems }]), /* (update 1119: was Leaderboards) */ // (update 827: was Follow)
     { id: "plan", label: "Play", icon: "flag", items: planItems },
   ];
 };
