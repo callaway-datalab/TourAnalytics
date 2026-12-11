@@ -197,7 +197,10 @@ export function rankingsPage(S, slicedField, opt = null) {
   const box = el("div", { class: `rk-rows${st.rkAll ? " rk-scroll" : ""}`, tabindex: st.rkAll ? "0" : null, "aria-label": st.rkAll ? `All ${n} players (scroll for more)` : null }, rows);
   if (st.rkAll && st.rkH) box.style.maxHeight = `${st.rkH}px`;
   const showAll = el("button", { type: "button", class: "rk-more", "aria-expanded": st.rkAll ? "true" : "false" }, st.rkAll ? "Show fewer" : `Show all ${n} players`);
-  showAll.addEventListener("click", () => { if (!st.rkAll) st.rkH = Math.max(240, box.offsetHeight); st.rkAll = !st.rkAll; S.draw(); });
+  showAll.addEventListener("click", () => { if (!st.rkAll) st.rkH = Math.max(240, box.offsetHeight); st.rkAll = !st.rkAll; st.rkJump = st.rkAll; S.draw(); });
+  /* (update 1401) Show all: the list opens scrolled to the player picked (in the middle of the box) */
+  if (st.rkAll && st.rkJump) { st.rkJump = false; if (mine) requestAnimationFrame(() => requestAnimationFrame(() => { const r = box.querySelector(".rk-row.me"); if (!r || !box.isConnected) return;
+    const br = box.getBoundingClientRect(), rr = r.getBoundingClientRect(); box.scrollTop = Math.max(0, box.scrollTop + (rr.top - br.top) - (box.clientHeight - rr.height) / 2); })); }
   const solo = !!S.opts?.rkSolo;
   const list = el("section", { class: `pm-block rk-list${solo ? " rk-full" : " rk-half"}` }, [kick("The rankings"), note(`${n} players${elite ? "" : ` with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}`}${uw && !elite ? ` \u00b7 ${uw}` : ""}${ldTxt && !elite ? ` \u00b7 ${ldTxt}` : ""}`), box, n > idxs.length || st.rkAll ? showAll : null]);
   const full = null; /* (update 1202: no second table) */
