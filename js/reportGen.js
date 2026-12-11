@@ -634,7 +634,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const units = []; if (a.rollByEvent) { const at = new Map(); for (const q of ser) { const k = `${q.event}|${q.year}`; if (!at.has(k)) { at.set(k, []); units.push(at.get(k)); } at.get(k).push(q); } } else for (const q of ser) units.push([q]);
     const N = a.rollByEvent ? 3 : 12, n = units.length >= N + 3 ? N : Math.max(2, Math.min(N, Math.floor(units.length / 2)));
     const vals = []; for (let i = n - 1; i < units.length; i++) { const w = units.slice(i - n + 1, i + 1).flat(); vals.push(mean(w.map((q) => q.value))); }
-    const b10 = a.overall.top10, season = a.overall.value, x0 = M + W * 0.47, w = W * 0.53 + 12, top = logo ? 62 : 50, ht = logo ? 112 : 124; /* (update 1187: its title level with Performance Report) */ /* (update 1186) bigger, the right half of the hero, no box behind it */
+    const b10 = a.overall.top10, season = a.overall.value, x0 = M + W * 0.47, w = W * 0.53 + 12, top = logo ? 62 : 50, ht = logo ? 140 : 152; /* (update 1380: taller, down to the pills: no empty space under it) */ /* (update 1187: its title level with Performance Report) */ /* (update 1186) bigger, the right half of the hero, no box behind it */
     const all = [...vals, ...(b10 != null ? [b10] : []), ...(season != null ? [season] : [])];
     const lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2, Y = (v) => top + ((hi - v) / (hi - lo || 1)) * ht, L = 16, pw = w - 12 - L;
     cap(`SG: Total \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0 + 16, top - 10, "#8e8e93", "left", 6.5);
@@ -647,7 +647,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     d.polyline(pts, { color: P.goldLight, width: 1.8 });
     d.dot(...pts[pts.length - 1], 3, P.goldLight);
     /* (update 1378) the first and last dates under the chart, as the Stats page's */
-    { const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], mon = (q) => { const t = Date.parse(q); if (!Number.isFinite(t)) return ""; const dt = new Date(t); return `${MO[dt.getUTCMonth()]} ${dt.getUTCDate()}, ${dt.getUTCFullYear()}`; }; /* (update 1379: the dates, not just the months) */
+    { const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], mon = (q) => { const t = Date.parse(q); if (!Number.isFinite(t)) return ""; const dt = new Date(t); return `${MO[dt.getUTCMonth()]} ${dt.getUTCDate()}`; }; /* (update 1379: the dates, not just the months; 1380: no year) */
       const d0 = mon(String(units[n - 1]?.at(-1)?.date || "")), d1 = mon(String(units.at(-1)?.at(-1)?.date || ""));
       if (d0) d.text(d0, x0 + L, top + ht + 8, { size: 5.5, color: "#8e8e93" }); if (d1) d.text(d1, x0 + L + pw, top + ht + 8, { size: 5.5, color: "#8e8e93", align: "right" }); }
     d.text(`Green: top 10 pace${b10 != null ? ` (${b10 >= 0 ? "+" : "\u2212"}${Math.abs(b10).toFixed(2)})` : ""} \u00b7 red: below 0 \u00b7 dashed: season avg`, x0 + 16, top + ht + 20, { size: 7, color: "#8e8e93" });
