@@ -1099,11 +1099,10 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           const mine = t.v.now ?? 0, best = t.v.bestV, mx = Math.max(Math.abs(mine), Math.abs(best), 0.01);
           const tx = vx + 32, tw = vw - 66, mid = tx + tw / 2; // (update 1388: room for "The Rest")
           d.line(mid, vy + 2, mid, vy + 31, { color: "#5f6368", width: 0.6, dash: [2, 1.5] });
-          for (const [j, v, lab, col] of [[0, best, "Peak", P.goldLight], [1, mine, "The Rest", "#8e8e93"]]) {
+          for (const [j, v, lab, col] of [[0, best, `Peak ${t.v.win}`, P.goldLight], [1, mine, "The Rest", "#8e8e93"]]) {
             const yy = vy + 6 + j * 16, len = Math.max(3, (tw / 2) * Math.abs(v) / mx);
             d.text(lab, vx, yy + 6, { size: 7, bold: true, color: col });
-            d.roundRect(v >= 0 ? mid : mid - len, yy, len, 7, 3.5, { fill: col });
-            d.rect(v >= 0 ? mid : mid - Math.min(4, len), yy, Math.min(4, len), 7, { fill: col }); // (update 560: square where it meets zero)
+            d.bar(v >= 0 ? mid : mid - len, yy, len, 7, 3.5, v >= 0 ? "right" : "left", { fill: col }); // (update 1389: one shape, square at zero, so it never shows as two pieces)
             d.text(fmtSG(v), vx + vw, yy + 6.5, { size: 7.5, bold: true, color: col, align: "right" });
           }
         } else if (t.viz === "steadyVsTour") {
