@@ -18,7 +18,7 @@ const GROUPS = [
   ["sg", "Strokes gained", [["sg:", "Total"], ["sg:OTT", "Off the tee"], ["sg:APP", "Approach"], ["sg:ARG", "Around the green"], ["sg:PUTT", "Putting"], ["sg:T2G", "Tee to green"]]],
   ["scoring", "Scoring", [["scoring", "Scoring avg"], ["birdiesRd", "Birdies / round"], ["bogey", "Bogey avoidance"], ["par3", "Par 3s"], ["par4", "Par 4s"], ["par5", "Par 5s"], ["eagles", "Eagles / round"], ["bogeysRd", "Bogeys / round"], ["dblBogeysRd", "Doubles / round"], ["birdie", "Birdie %"], ["parOrBetter", "Par or better %"], ["parsRd", "Pars / round"]]],
   /* (update 1403) GIR %, the launch numbers, Foul Balls and the left / right misses are Driving */
-  ["driving", "Driving", [["drive", "Distance"], ["fwy", "Fairways %"], ["gir", "GIR %"], ["ballSpeed", "Ball speed"], ["clubSpeed", "Club speed"], ["backSpin", "Back spin"], ["launchAngle", "Launch angle"], ["sideAngle", "Side angle"], ["apex", "Apex"], ["foulBalls", "Foul Balls"]]],
+  ["driving", "Driving", [["drive", "Distance"], ["fwy", "Fairways %"], ["gir", "GIR % (Par 4/5)"], ["ballSpeed", "Ball speed"], ["clubSpeed", "Club speed"], ["backSpin", "Back spin"], ["launchAngle", "Launch angle"], ["sideAngle", "Side angle"], ["apex", "Apex"], ["foulBalls", "Foul Balls"]]],
   ["approach", "Approach", [["prox", "Proximity"], ["hitGreen", "Hit green %"], ["pinHigh", "Pin-high %"], ["onLine", "On-line %"]]],
   ["short", "Short game", [["scramble", "Scrambling %"], ["ud", "Up & down %"]]],
   ["putting", "Putting", [["putts", "Putts / round"], ["threePutt", "3-putt avoidance"], ["make", "Made putt %"], ["goodLag", "Good lag %"]]],

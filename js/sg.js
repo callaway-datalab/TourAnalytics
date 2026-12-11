@@ -163,7 +163,7 @@ export const STAT_DEFS = {
   birdie: { label: "Birdie %", pct: true, higher: true, help: "Holes played in birdie or better." },
   parOrBetter: { label: "Par or Better %", pct: true, higher: true, help: "Holes played in par or better." },
   bogey: { label: "Bogey Avoidance", pct: true, higher: false, help: "Holes with bogey or worse, as a percentage (the PGA TOUR measure). Lower is better." },
-  gir: { label: "GIR %", pct: true, higher: true, help: "Greens hit in regulation." },
+  gir: { label: "GIR % (Par 4/5)", pct: true, higher: true, help: "Greens hit in regulation." },
   scramble: { label: "Scrambling %", pct: true, higher: true, help: "Missed the green in regulation and still made par or better." },
   putts: { label: "Putts / Round", higher: false, dp: 2, help: "Putts per 18 holes. Lower is better." },
   fwy: { label: "Hit Fairway %", pct: true, higher: true, help: "Tee shots on par 4s and 5s that finished in the fairway." },
