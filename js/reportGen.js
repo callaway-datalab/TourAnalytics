@@ -1490,7 +1490,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           /* (update 1186) the value and its rank together, centred in the cell; what it's from centred under them */
           const vt = fmtStat(b.def, b.value), ps0 = 5.6 + 1.6 * k, gw = textWidth(vt, vs, true) + (b.rank ? 8 + pillW(b, ps0) : 0), mid = cx + cellW / 2 - 3, gx = Math.max(cx + 2, mid - gw / 2);
           d.text(vt, gx, ry + 4 + vs * 0.85, { size: vs, bold: true, color: P.ink }); // (colour is for the ranks)
-          { const ct = avgOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.max(1 + Math.max(0, vs - 10) * 0.5, Math.min(5, ROWPAD - 12)) /* (update 1373: more room under bigger numbers) */, { size: z, italic: true, color: P.soft, align: "center" }); } }
+          { const ct = avgOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.max(1 + Math.max(0, vs - 10) * 0.5, Math.min(5, ROWPAD - 12)) /* (update 1373: more room under bigger numbers) */ + 1.5 /* (update 1390: a little more air between the value and the tour average) */, { size: z, italic: true, color: P.soft, align: "center" }); } }
           pillAt(b, gx + gw, ry + 4 + vs * 0.8, ps0);
           // (update 678: no "Avg" under the value: the player's own numbers only)
           // (update 571) where they sit in the field: worst on the left, best on the right; the tick is the field's average
