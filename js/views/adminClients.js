@@ -12,8 +12,9 @@ import {
 import { clientKey, formatCode, isTeamKey, roleLabel, ANALYST_ROLE } from "../data.js";
 
 // (update 895) no Analyst user type: an analyst is an Employee with Analyst ticked (its own column)
-const USER_TYPES = [["player", "Player"], ["coach", "Coach"], ["caddy", "Caddie"], ["employee", "Employee"], ["other", "Other"]];
-const CODE_FILTERS = [["player", "Player"], ["coach", "Coach"], ["caddy", "Caddie"], ["employee", "Employee"], ["other", "Other"]];
+// (update 1420) Analyst is a user type again: every player (or the ones picked), and answers Chat & support (no tick needed)
+const USER_TYPES = [["player", "Player"], ["coach", "Coach"], ["caddy", "Caddie"], ["employee", "Employee"], ["analyst", "Analyst"], ["other", "Other"]];
+const CODE_FILTERS = [["player", "Player"], ["coach", "Coach"], ["caddy", "Caddie"], ["employee", "Employee"], ["analyst", "Analyst"], ["other", "Other"]];
 
 
 /* (update 1142) Up to 8 matching players under a search box as you type (2+ letters). This replaces a <datalist> of
@@ -543,7 +544,7 @@ export async function render(main, { flash }) {
   function editPerson(inv, user, grants) {
     const isPlayer = !isTeamKey(user?.clientKey ?? inv.clientKey);
     const roles = [...new Set(grants.map((g) => g.role))];
-    const curType = isPlayer ? "player" : inv.kind === "employee" || user?.kind === "employee" || inv.kind === "analyst" || user?.kind === "analyst" ? "employee"
+    const curType = isPlayer ? "player" : (user?.kind ?? inv.kind) === "analyst" ? "analyst" : inv.kind === "employee" || user?.kind === "employee" ? "employee"
       : roles[0] === "coach" || roles[0] === "caddy" ? roles[0] : "other";
     const who = user?.name || (isPlayer ? clientsCache.labels.get(inv.clientKey) : inv.clientLabel) || "this person";
     const typeSel = el("select", {}, USER_TYPES.map(([v, l]) => el("option", { value: v, selected: v === curType }, l)));
@@ -592,7 +593,7 @@ export async function render(main, { flash }) {
         save.disabled = true;
         try {
           await editAccess(inv, user, v);
-          if (v.type !== "employee" && calCache.get(inv.code)?.staff) await setStaffAccess(inv.code, false).catch(() => {}); // (update 895: only an Employee can be an analyst)
+          if (v.type !== "employee" && v.type !== "analyst" && calCache.get(inv.code)?.staff) await setStaffAccess(inv.code, false).catch(() => {}); // (update 895: only an Employee can be an analyst)
           dialog.close(); flash(`Saved ${v.name || who}.`, "ok"); refreshClients();
         } catch (err) {
           flash(err?.code === "permission-denied" ? "The database refused that change. Republish the Firestore rules from update 150 (Firebase \u2192 Firestore \u2192 Rules), then try again." : "Couldn't save that change. Try again.", "error");
@@ -719,6 +720,7 @@ export async function render(main, { flash }) {
   // greyed out for every other user type
   function staffToggle(inv, user) {
     const gone = inv.revoked || (inv.usedBy && !user), kind = user?.kind || inv.kind, emp = kind === "employee" || kind === "analyst";
+    if (kind === "analyst") return el("span", { class: "muted ac-greyed", title: "Analysts always answer Chat & support" }, el("input", { type: "checkbox", checked: true, disabled: true, "aria-label": "Analyst (by user type)" })); /* (update 1420) */
     const box = el("input", { type: "checkbox", checked: emp && !!calCache.get(inv.code)?.staff, disabled: !!gone || !emp, "aria-label": `Analyst for ${user?.name || inv.clientLabel || formatCode(inv.code)}`, title: emp ? "Let them answer Chat & support and chat with the admin and analysts" : "Only Employees can be analysts" });
     box.addEventListener("change", async () => {
       box.disabled = true;
@@ -798,6 +800,7 @@ export async function render(main, { flash }) {
       // User type: one tag per type (a team member can be e.g. a coach for one player, caddy for another).
       let types, typeLabels;
       if (!isTeamKey(inv.clientKey)) { types = ["player"]; typeLabels = [["player", "Player"]]; }
+      else if ((user?.kind ?? inv.kind) === "analyst") { types = ["analyst"]; typeLabels = [["analyst", "Analyst"]]; } /* (update 1420) */
       else if (inv.kind === "employee" || inv.kind === "analyst") { types = ["employee"]; typeLabels = [["employee", "Employee"]]; }
       else {
         types = roles.map((r) => (r === "coach" || r === "caddy" ? r : "other"));
@@ -918,7 +921,8 @@ export async function render(main, { flash }) {
   });
   const unUsers = watchUsers((users) => { usersCache = users; renderInvites(); refreshClients(); migrateOnce(); });
   // (update 895) the old Analyst user type: each becomes an Employee with Analyst ticked (once, when both lists are in)
-  let migrated = false; function migrateOnce() { if (migrated || !usersCache?.length || !invitesCache?.length) return; if (![...usersCache, ...invitesCache].some((x) => x.kind === "analyst")) { migrated = true; return; }
+  // (update 1420) no longer: Analyst is a user type again
+  let migrated = true; function migrateOnce() { if (migrated || !usersCache?.length || !invitesCache?.length) return; if (![...usersCache, ...invitesCache].some((x) => x.kind === "analyst")) { migrated = true; return; }
     migrated = true; migrateAnalysts(usersCache, invitesCache).then((n) => { if (n) flash("Analysts are now Employees with Analyst ticked.", "ok"); }).catch(() => {}); }
   // (update 170) the fake users, to tag them and offer Act as
   import("../fakeUsers.js").then((m) => { unFake = m.watchFakeUsers((map) => { fakeMap = map; renderInvites(); }); }).catch(() => {});
