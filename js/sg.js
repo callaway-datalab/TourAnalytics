@@ -174,6 +174,7 @@ export const STAT_DEFS = {
   launchAngle: { label: "Launch Angle", unit: "\u00b0", dp: 1, higher: null, help: "Average launch angle on tee shots, in degrees up from the ground." },
   sideAngle: { label: "Side Angle", unit: "\u00b0", dp: 1, higher: null, help: "Average side angle on tee shots, in degrees (left of the target negative, right positive, as the data records it)." },
   apex: { label: "Apex", unit: " ft", dp: 1, higher: null, help: "Average apex (the highest point of the ball's flight) on tee shots, in feet." },
+  foulBalls: { label: "Foul Balls", higher: false, dp: 0, total: true, help: "Foul balls off the tee, left and right together: the total. Fewer is better." }, // (update 1403: the data's Foul Ball Left / Right counts, as one)
   hitGreen: { label: "Hit Green %", pct: true, higher: true, help: "Approach and around-the-green shots that finished on the green (or in the hole)." },
   pinHigh: { label: "Pin-High %", pct: true, higher: true, help: "Shots that finished pin high: within 10 ft short or long of the hole." },
   onLine: { label: "On-Line %", pct: true, higher: true, help: "Shots that finished on line: within 10 ft left or right of the hole." },
@@ -483,6 +484,9 @@ function shotObs(rd, s, r, idx) {
  */
 const statMemo = new WeakMap();
 /** (update 1375) the stats counted a round: a round played counts toward them even with no value for one */
+/* (update 1403) the data's foul-ball counts ("x:foulballleft", "x:foulballsright" …) and the one stat made of them */
+export const FOUL_BALLS = "foulBalls";
+export const isFoulKey = (k) => /^x:.*foul.*(left|right)|^x:.*(left|right).*foul/.test(String(k));
 export const ROUND_COUNTS = new Set(["eagles", "birdiesRd", "parsRd", "bogeysRd", "dblBogeysRd"]);
 /** (update 1375) a round played: one with a score */
 export const playedRd = (rd) => !!rd?.has?.has?.("scoring");
@@ -496,6 +500,12 @@ export function statRounds(rounds, key) {
   if (!m) { m = new Map(); statMemo.set(rounds, m); }
   if (m.has(key)) return m.get(key);
   const has = (rd) => (rd.has ? rd.has.has(key) : key === "sg" && rd.shots?.length > 0);
+  /* (update 1403) Foul Balls: every foul-ball count in the round (left and right), off the tee or for the whole round */
+  if (key === FOUL_BALLS) {
+    const out = []; for (const rd of rounds) { const ks = rd.has ? [...rd.has].filter(isFoulKey) : []; if (!ks.length) continue;
+      out.push({ ...rd, shots: ks.flatMap((k) => statRoundOf(rd, k).shots).filter((o) => o.cat == null || o.cat === "OTT") }); }
+    m.set(key, out); return out;
+  }
   // (update 1375) a count a round (eagles, birdies, pars, bogeys, doubles): every round played counts, one without it as 0
   // (it was only the rounds that had it, so a round missing from that column didn't count as a round)
   if (ROUND_COUNTS.has(key)) {

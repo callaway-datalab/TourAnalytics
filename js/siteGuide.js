@@ -43,7 +43,7 @@ export const FEATURES = [
     keys: "comps comparables similar players potential ceiling grade grades rating ratings 0-100 percentile odds tier projection breakout fast risers riser scouting scout sign signing career trajectory trend improving year over year end of year rank rolling rank rising star prospect owgr world ranking development" },
   { name: "What's in the Bag", where: "Play › What's in the Bag", view: "bag", what: "every club and ball on record, what's in the bag now and how each has done",
     keys: "witb bag clubs equipment driver irons wedges putter ball setup what are they using" },
-  { name: "Practice & Goals", where: "Play › Practice & Goals", view: "practice", what: "recommended practice from the player's leaks, drills and goals",
+  { name: "Practice & Goals", where: "Play › Practice & Goals", view: "practice", what: "recommended practice from the player's opportunities, drills and goals",
     keys: "practice drills goals improve work on training plan what should i practice" },
   { name: "Course Prep", where: "Play › Course Prep", href: "#/course-prep", what: "pick a course for Course Insights & History (scores to beat, shots you'll face, hole by hole, a player's history there) and Strategy Maps (Cal's targets, where to miss, past shots)",
     keys: "course insights course history strategy maps hole strategy targets where to aim where to miss pins hole by hole scores to beat course prep shots you'll face heat map past shots" },

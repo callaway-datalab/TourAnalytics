@@ -155,7 +155,7 @@ function mixView(ctx, course, heat, body, field, prof, who) {
   };
   const preset = (label, list) => { const b = el("button", { type: "button", class: "sx-chip" }, label); b.addEventListener("click", () => { sel.clear(); for (const x of list) sel.add(x); ST.sel = [...sel]; drawRows(); drawGo(); }); return b; };
   const presets = el("div", { class: "sx-chips" }, [
-    preset(M.hasP ? "Biggest leaks" : "Most common", M.ranked.slice(0, 3).map((r) => r.b)),
+    preset(M.hasP ? "Biggest opportunities" : "Most common", M.ranked.slice(0, 3).map((r) => r.b)),
     preset("Approach", L.GROUPS[1][1]), preset("Short game", L.GROUPS[2][1]), preset("Putting", L.GROUPS[3][1]), preset("Everything", L.BINS), preset("Clear", []),
   ]);
   const seg = (opts, cur, set) => el("div", { class: "sx-seg" }, opts.map(([v, t]) => { const b = el("button", { type: "button", class: v === cur() ? "on" : "", "aria-pressed": String(v === cur()) }, t); b.addEventListener("click", () => { set(v); drawGo(); }); return b; }));

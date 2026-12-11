@@ -17,12 +17,19 @@ const CAT_SHORT = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green"
 const GROUPS = [
   ["sg", "Strokes gained", [["sg:", "Total"], ["sg:OTT", "Off the tee"], ["sg:APP", "Approach"], ["sg:ARG", "Around the green"], ["sg:PUTT", "Putting"], ["sg:T2G", "Tee to green"]]],
   ["scoring", "Scoring", [["scoring", "Scoring avg"], ["birdiesRd", "Birdies / round"], ["bogey", "Bogey avoidance"], ["par3", "Par 3s"], ["par4", "Par 4s"], ["par5", "Par 5s"], ["eagles", "Eagles / round"], ["bogeysRd", "Bogeys / round"], ["dblBogeysRd", "Doubles / round"], ["birdie", "Birdie %"], ["parOrBetter", "Par or better %"], ["parsRd", "Pars / round"]]],
-  ["driving", "Driving", [["drive", "Distance"], ["fwy", "Fairways %"], ["ballSpeed", "Ball speed"], ["clubSpeed", "Club speed"]]],
-  ["approach", "Approach", [["gir", "GIR %"], ["prox", "Proximity"], ["hitGreen", "Hit green %"], ["pinHigh", "Pin-high %"], ["onLine", "On-line %"]]],
+  /* (update 1403) GIR %, the launch numbers, Foul Balls and the left / right misses are Driving */
+  ["driving", "Driving", [["drive", "Distance"], ["fwy", "Fairways %"], ["gir", "GIR %"], ["ballSpeed", "Ball speed"], ["clubSpeed", "Club speed"], ["backSpin", "Back spin"], ["launchAngle", "Launch angle"], ["sideAngle", "Side angle"], ["apex", "Apex"], ["foulBalls", "Foul Balls"]]],
+  ["approach", "Approach", [["prox", "Proximity"], ["hitGreen", "Hit green %"], ["pinHigh", "Pin-high %"], ["onLine", "On-line %"]]],
   ["short", "Short game", [["scramble", "Scrambling %"], ["ud", "Up & down %"]]],
   ["putting", "Putting", [["putts", "Putts / round"], ["threePutt", "3-putt avoidance"], ["make", "Made putt %"], ["goodLag", "Good lag %"]]],
 ];
 const KNOWN = new Set(GROUPS.flatMap(([, , xs]) => xs.map(([id]) => id)));
+/* (update 1403) the data's own count columns: the tee misses left / right go under Driving; the foul-ball columns are in
+   Foul Balls; the other misses aren't listed */
+const isFoulX = (k) => /^x:.*foul/.test(String(k));
+const isOtherMiss = (k) => /^x:.*(other.*miss|miss.*other)/.test(String(k));
+const teeMissSide = (k) => { const q = String(k); return /^x:/.test(q) && /miss/.test(q) && !isFoulX(q) && !isOtherMiss(q) ? (/left/.test(q) ? "Left" : /right/.test(q) ? "Right" : null) : null; };
+const teeMissLabel = (k) => `OTT Miss ${teeMissSide(k)}`;
 
 /** The stat on screen, as an id from GROUPS ("sg:" + categories for strokes gained). */
 function curId(S) {
@@ -41,6 +48,7 @@ function titleOf(S, id) {
   if (id === "sg:T2G") return "SG: Tee to green per round";
   if (id === "sg:multi") return `SG: ${(S.st.cats || []).map((k) => CAT_SHORT[k] || k).join(" + ")} per round`;
   if (id.startsWith("sg:")) return `SG: ${CAT_SHORT[id.slice(3)] || id.slice(3)} per round`;
+  if (teeMissSide(id)) return teeMissLabel(id);
   return statDef(id).label;
 }
 /** Can this id be shown with the data loaded? */
@@ -88,6 +96,7 @@ function shotPills(S, id, opt) {
 /** The words for a stat's units, after its values (the values themselves carry %, yds, ft, mph). */
 function unitWords(S) {
   if (S.isSG()) return "strokes per round";
+  if (S.def.total) return "total"; /* (update 1403) Foul Balls */
   const k = S.statKey;
   if (["scoring", "par3", "par4", "par5"].includes(k)) return "strokes";
   if (k === "putts") return "putts per round";
@@ -118,9 +127,10 @@ export function rankingsPage(S, slicedField, opt = null) {
   const yrs = (st.year || []).map(String), yrTxt = !yrs.length ? "All seasons" : yrs.length <= 2 ? yrs.join(", ") : `${yrs.length} seasons`;
 
   /* ---------- the header: groups, the group's stats, Pick a stat, Min. rounds, the histogram ---------- */
-  const grpOf = (x) => GROUPS.find(([, , xs]) => xs.some(([i]) => i === x))?.[0] || (x.startsWith("sg:") ? "sg" : "more");
-  const extra = S.statList.filter((k) => k !== "sg" && !KNOWN.has(k)); /* stats this page has no group for (OWGR, the file's own) */
-  const groups = [...GROUPS.map(([g, l, xs]) => [g, l, xs.filter(([i]) => has(S, i))]), ["more", "More", extra.map((k) => [k, statDef(k).label])]].filter(([, , xs]) => xs.length);
+  const teeMiss = S.statList.filter((k) => teeMissSide(k)).sort((a, b) => teeMissSide(a).localeCompare(teeMissSide(b)));
+  const extra = S.statList.filter((k) => k !== "sg" && !KNOWN.has(k) && !teeMissSide(k) && !isFoulX(k) && !isOtherMiss(k)); /* stats this page has no group for (OWGR, the file's own) */
+  const groups = [...GROUPS.map(([g, l, xs]) => [g, l, [...xs.filter(([i]) => has(S, i)), ...(g === "driving" ? teeMiss.map((k) => [k, teeMissLabel(k)]) : [])]]), ["more", "More", extra.map((k) => [k, statDef(k).label])]].filter(([, , xs]) => xs.length);
+  const grpOf = (x) => groups.find(([, , xs]) => xs.some(([i]) => i === x))?.[0] || (x.startsWith("sg:") ? "sg" : "more");
   const gOn = grpOf(id) === "more" && !extra.includes(id) ? "sg" : grpOf(id);
   const grpRow = el("div", { class: "rk-grp", role: "tablist", "aria-label": "Group of stats" }, groups.map(([g, l, xs]) => {
     const b = el("button", { type: "button", role: "tab", class: `rk-grp-b${g === gOn ? " on" : ""}`, "aria-selected": g === gOn ? "true" : "false" }, l);
