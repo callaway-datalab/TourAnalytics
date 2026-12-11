@@ -321,7 +321,9 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
     // (update 1391) a non-driver tee shot with an iron (by its club type, else the tee-shot distance "Non-Driver Irons"):
     // its own kind, so a fairway wood's strokes gained never takes in the irons off the tee
     const ndIron = (t) => /non[\s-]*driver/i.test(t) && /iron/i.test(t);
-    const clubCat = src ? (/non[\s-]*driver/i.test(src) ? (ndIron(src) || (!/wood|hybrid/i.test(src) && ndIron(String(get(r, "distanceRange") ?? ""))) ? "Non-Driver Iron" : "Non-Driver") : clubMemo(src)) : null;
+    // (the shot's own tee-shot distance decides first: a file can name the non-driver club type by its wood on every row)
+    const dRange = String(get(r, "distanceRange") ?? ""), dSays = /non[\s-]*driver/i.test(dRange) ? (/iron/i.test(dRange) ? "iron" : /wood|hybrid/i.test(dRange) ? "wood" : null) : null;
+    const clubCat = src ? (/non[\s-]*driver/i.test(src) ? ((dSays ? dSays === "iron" : ndIron(src)) ? "Non-Driver Iron" : "Non-Driver") : clubMemo(src)) : null;
     const brand = known(get(r, "clubBrand")), model = known(get(r, "clubModel"));
     const bb = known(get(r, "ballBrand")), bm = known(get(r, "ballModel"));
     const gear = brand && model ? `${clubCat || "Other"}|${brand} ${model}` : null, ball = bb && bm ? `${bb} ${bm}` : null;
