@@ -262,7 +262,9 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       };
       /* (update 1357) the distance column as wide as its longest name (Non-Driver Wood on one line), once it's on the page */
       const fitFirst = (bars) => { let n = 0; const go = () => { if (!bars.isConnected || !bars.offsetWidth) { if (n++ < 60) requestAnimationFrame(go); return; }
-        const w = Math.max(...[...bars.querySelectorAll(".smx-bd")].map((x) => Math.ceil(x.scrollWidth)), 0); if (w) bars.style.setProperty("--smx-c1", `${w + 2}px`); };
+        const w = Math.max(...[...bars.querySelectorAll(".smx-bd")].map((x) => Math.ceil(x.scrollWidth)), 0); if (w) bars.style.setProperty("--smx-c1", `${w + 2}px`);
+        /* (update 1415) the rank column as wide as its widest entry (the rank alone now), the bars take the rest */
+        const k = Math.max(...[...bars.querySelectorAll(".smx-br .smx-bk, .smx-bh > :last-child")].map((x) => { x.style.whiteSpace = "nowrap"; const r = document.createRange(); r.selectNodeContents(x); return Math.ceil(r.getBoundingClientRect().width); }), 0); if (k) bars.style.setProperty("--smx-c4", `${Math.max(36, k + 2)}px`); };
         requestAnimationFrame(go); return bars; };
       const rowEl = (d) => { const c = cellOf(sides[0], part, stat, d, l), rk = c ? rankK(stat, c, d, l) : null, b = bar(dName(d), c, rk, `${dName(d)}${unit ? ` ${unit}` : ""}`, unranked ? tourAvg(stat, d, l) : null);
         /* (update 1359) a pop-up only when it has something the page doesn't: the launch numbers, or off the tee's misses */

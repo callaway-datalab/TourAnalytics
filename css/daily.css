@@ -6180,11 +6180,11 @@ html[data-theme] .pm-pills.pm-bw-sortdd { display: flex !important; margin: 10px
 @media (min-width: 720px) { html[data-theme] .pm-pills.pm-bw-sortdd { display: none !important; } }
 /* (update 1357) From every distance: the distance names on one line (the column as wide as the longest, set by the page);
    the stat chips wrap onto a second line rather than scrolling sideways */
-html[data-theme] .smx .smx-bars > .smx-bh, html[data-theme] .smx .smx-bars > .smx-br { grid-template-columns: max(76px, var(--smx-c1, 76px)) 76px minmax(0, 1fr) 104px; }
+html[data-theme] .smx .smx-bars > .smx-bh, html[data-theme] .smx .smx-bars > .smx-br { grid-template-columns: max(76px, var(--smx-c1, 76px)) 76px minmax(0, 1fr) var(--smx-c4, 104px); }
 html[data-theme] .smx .smx-bars .smx-bd { white-space: nowrap; }
 html[data-theme] .smx .smx-chips { flex-wrap: wrap; overflow-x: visible; }
 @media (max-width: 560px) {
-  html[data-theme] .smx .smx-bars > .smx-bh, html[data-theme] .smx .smx-bars > .smx-br { grid-template-columns: max(62px, var(--smx-c1, 62px)) 58px minmax(0, 1fr) 58px; }
+  html[data-theme] .smx .smx-bars > .smx-bh, html[data-theme] .smx .smx-bars > .smx-br { grid-template-columns: max(62px, var(--smx-c1, 62px)) 58px minmax(0, 1fr) var(--smx-c4, 58px); }
 }
 html[data-theme] .smx.smx-split .smx-bars > .smx-bh, html[data-theme] .smx.smx-split .smx-bars > .smx-br { grid-template-columns: 124px 64px minmax(80px, 1fr) 84px; }
 @media (max-width: 560px) { html[data-theme] .smx.smx-split .smx-bars > .smx-bh, html[data-theme] .smx.smx-split .smx-bars > .smx-br { grid-template-columns: 96px 50px minmax(40px, 1fr) 56px; } }
