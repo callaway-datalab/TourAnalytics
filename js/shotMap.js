@@ -201,7 +201,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     const detail = (d, l) => {
       const dl = d === "*" ? "All distances" : d, ll = l === "*" ? "all lies" : l;
       const rkTag = (k, c, dd, lx) => { const rk = rankK(k, c, dd, lx), ta = !rk && field && defOf(k).higher == null && c.w >= MIN ? tourAvg(k, dd, lx) : null;
-        return el("small", { class: "smx-prk" }, rk ? `${ordinal(rk.r)} of ${rk.of}` : ta != null ? `Tour ${fmtOf(k, ta)}` : c.w < MIN ? `under ${MIN} shots` : ""); };
+        return el("small", { class: "smx-prk" }, rk ? ordinal(rk.r) : ta != null ? `Tour ${fmtOf(k, ta)}` : c.w < MIN ? `under ${MIN} shots` : ""); };
       /* (update 1359) the Stats page: only what has no chip of its own (the launch numbers); the chips' stats are on the page already */
       const rowsD = statsFor(sides, part).filter((k) => !flip || POP_ONLY.has(k)).map((k) => ({ k, cs: sides.map((s) => cellOf(s, part, k, d, l, B)), base: sides.map((s) => (l === "*" ? null : cellOf(s, part, k, d, "*", B))) })).filter((r) => r.cs.some(Boolean));
       const head = el("tr", {}, [el("th", {}, ""), ...sides.map((s) => el("th", { style: `--c:${s.col}`, title: s.name }, two ? [el("span", { class: "smx-tag" }, s.tag), many ? null : ` ${s.name}`] : "")), ...(l !== "*" && !two && !ONE_LIE.has(part) ? [el("th", {}, "All lies")] : [])]);
@@ -249,7 +249,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           el("span", { class: "smx-bd" }, label),
           el("span", { class: "smx-bv num", style: h == null ? null : `color:hsl(${h} 80% 68%)` }, c ? fmtOf(stat, c.v) : "\u2014"),
           el("span", { class: "smx-bt" }, [el("i", { style: p == null ? "width:0" : `width:${Math.max(2, Math.round(p * 100))}%;background:hsl(${h} 62% 46%)` }), el("b")]),
-          el("span", { class: "smx-bk num" }, rk ? `${ordinal(rk.r)} of ${rk.of}` : c ? (c.w < MIN ? `under ${MIN} shots` : "not ranked") : "no shots")]); };
+          el("span", { class: "smx-bk num" }, rk ? ordinal(rk.r) /* (update 1414: the rank alone) */ : c ? (c.w < MIN ? `under ${MIN} shots` : "not ranked") : "no shots")]); };
       const head = (first) => el("div", { class: `smx-bh${unranked ? " smx-bh-u" : ""}` }, [el("span", {}, first), el("span", { class: "num" }, short(stat)), unranked ? el("span", {}, "Against the tour") : el("span", { class: "smx-bhs" }, [el("span", {}), el("span", {}, "Avg Tour Player"), el("span", {}, "Best on Tour")]) /* (update 1274) */, el("span", { class: "num" }, unranked ? "" : "Rank")]);
       const byBrk = brkOn, byLie = !byBrk && ls.length > 1 && !ONE_LIE.has(part), splitW = byBrk ? "break" : "lie";
       const split = (d) => {
