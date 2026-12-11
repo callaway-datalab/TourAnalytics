@@ -6260,3 +6260,6 @@ html[data-theme] .sh-from-row > .sh-from-btn { min-height: 34px; padding: 0 14px
   .sh-calrow > .sh-strat, .sh-calrow > .sh-strat:has(.cal-read:not(.folded)) { grid-column: 1; grid-row: 2; justify-self: stretch; max-width: none; min-width: 0; }
   .sh-calkey { gap: 6px 12px; font-size: 0.74rem; }
 }
+/* (update 1376) the Season Form chart's month ticks */
+html[data-theme] .pm-roll-tick { stroke: var(--pm-mute); stroke-width: 1.25; }
+html[data-theme] .pm-roll-t.pm-roll-m { font-weight: 500; opacity: 0.85; }

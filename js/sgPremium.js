@@ -631,6 +631,13 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
     s.append(sv("line", { x1: cx, x2: cx, y1: T, y2: B, class: "pm-roll-x" }), sv("circle", { cx, cy, r: 5, class: "pm-roll-dot" }));
     /* (update 1179) no "now" label at the line's end (the info button has it) */
     s.append(sv("text", { x: L, y: H - 3, class: "pm-roll-t" }, mon(pts[0].d)), sv("text", { x: W - Rt, y: H - 3, "text-anchor": "end", class: "pm-roll-t" }, mon(pts.at(-1).d)));
+    /* (update 1376) a tick where each month starts (between its first round and the one before), its month under it when there's room */
+    { const ym = (d) => String(d || "").slice(0, 7), mo = (d) => { const t = Date.parse(d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", timeZone: "UTC" }) : ""; };
+      const ends = [[L, L + mon(pts[0].d).length * 5.6 + 6], [W - Rt - mon(pts.at(-1).d).length * 5.6 - 6, W - Rt]], used = [...ends];
+      for (let i = 1; i < pts.length; i++) { if (!ym(pts[i].d) || ym(pts[i].d) === ym(pts[i - 1].d)) continue;
+        const tx = (x(i - 1) + x(i)) / 2; s.append(sv("line", { x1: tx, x2: tx, y1: B - 3, y2: B + 5, class: "pm-roll-tick" }));
+        const t = mo(pts[i].d), hw = t.length * 2.8 + 3; if (used.some(([a0, a1]) => tx + hw > a0 && tx - hw < a1)) continue;
+        used.push([tx - hw, tx + hw]); s.append(sv("text", { x: tx, y: H - 3, "text-anchor": "middle", class: "pm-roll-t pm-roll-m" }, t)); } }
     box.replaceChildren(s);
   };
   watchSize(box, [box], () => draw()); requestAnimationFrame(draw);
