@@ -44,6 +44,12 @@ const pathOfT = (datasetId, tour, year) => `fieldDetail/${datasetId}/${tourSlug(
 const LS_TOUR = "ta.tour";
 export function setActiveTour(t) { try { if (t == null) localStorage.removeItem(LS_TOUR); else localStorage.setItem(LS_TOUR, String(t)); } catch { /* */ } }
 export function activeTour() { try { return localStorage.getItem(LS_TOUR); } catch { return null; } }
+/* (update 1410) the newest season by itself may be bigger (12 MB at most): a season grows as it's played, and 2026 went past 5 MB
+   in December, which took lie and distance off phones. Guarded: before such a season is read the phone notes it; if the page
+   dies reading it (out of memory) the next load sees the note and stays with by-category ranks for that file */
+const PHONE_SEASON_MAX = 12 * 1048576, BIG_TRY = "ta.detailBigTry", BIG_FAIL = "ta.detailBigFail";
+try { const t = localStorage.getItem(BIG_TRY); if (t) { localStorage.setItem(BIG_FAIL, t); localStorage.removeItem(BIG_TRY); } } catch { /* */ }
+const bigFailed = (sig) => { try { return localStorage.getItem(BIG_FAIL) === sig; } catch { return false; } };
 const PHONE_PACKED_MAX = 5 * 1048576; // (a phone: at most this much packed detail, about 40 MB once unpacked; update 542: 5 MB, as 2025 alone (4.2 MB) loaded fine)
 
 /* ---------------- budget pause ---------------- */
@@ -62,6 +68,7 @@ export async function billingState() {
     /* (update 1345) unpaused for one load (User Access): this page load is the one (it downloads as normal, for as long as it's
        open); any later load (a reload, another tab or device, or 2 hours on) switches the pause back on */
     if (d.oneShot && d.paused !== true) {
+      if (leaving) return { ...d, paused: true }; /* (update 1348) the unpause is for the reload that's coming, not this load */
       if (shotThisLoad === null) { let v = null; try { v = sessionStorage.getItem(SHOT_KEY); } catch { /* */ } shotThisLoad = v === "armed"; if (shotThisLoad) try { sessionStorage.setItem(SHOT_KEY, "used"); } catch { /* */ } }
       const at = d.oneShot.at?.toMillis?.() ?? 0, stale = at && Date.now() - at > 2 * 3600 * 1000;
       if (shotThisLoad && !stale) return { ...d, paused: false, oneShot: true };
@@ -72,28 +79,22 @@ export async function billingState() {
   } catch { return { paused: false }; }
 }
 const SHOT_KEY = "ta:unpause1";
-let shotThisLoad = null, repause = null;
+let shotThisLoad = null, repause = null, leaving = false;
 /** (update 1345) The pause as stored, without using up an unpause-for-one-load (for User Access). */
 export async function billingRaw() {
   try { const s = await getDoc(doc(db, "config", "billing")); return s.exists() ? s.data() : {}; } catch { return {}; }
 }
-/** (update 1345) Admin, while paused: downloads on for the next page load only (this tab); the load after it pauses again.
- *  The budget function's month (resumedPeriod) isn't touched, so its next alert can pause again too. */
+/** (update 1345; 1348) Admin, while paused: downloads on for one page load, then this page reloads into it; the load after it
+ *  pauses again. The budget function's month (resumedPeriod) isn't touched, so its next alert can pause again too. */
 export async function unpauseOnce() {
-  await setDoc(doc(db, "config", "billing"), { paused: false, oneShot: { at: serverTimestamp() } }, { merge: true });
-  try { sessionStorage.setItem(SHOT_KEY, "armed"); } catch { /* */ }
+  leaving = true;
+  try {
+    await setDoc(doc(db, "config", "billing"), { paused: false, oneShot: { at: serverTimestamp() } }, { merge: true });
+    try { sessionStorage.setItem(SHOT_KEY, "armed"); } catch { /* */ }
+  } catch (err) { leaving = false; throw err; }
+  location.reload();
 }
-/** (update 1345) Admin: undo an unpause-for-one-load that hasn't been used. */
-export async function pauseAgain() {
-  await setDoc(doc(db, "config", "billing"), { paused: true, oneShot: deleteField() }, { merge: true });
-  try { sessionStorage.removeItem(SHOT_KEY); } catch { /* */ }
-}
-
-/** Admin: switch downloads back on. (The budget function won't pause again in the same budget month.) */
-export async function resumeDownloads() {
-  const st = await billingState();
-  await setDoc(doc(db, "config", "billing"), { paused: false, resumedPeriod: st.period ?? null, resumedAt: serverTimestamp(), oneShot: deleteField() }, { merge: true });
-}
+/* (update 1348) no Pause again, and no Resume for the rest of the month: the unpause is only ever one reload at a time */
 
 /* ---------------- publish (admin, on a computer) ---------------- */
 
@@ -188,6 +189,7 @@ export async function getFieldDetail(datasetId, uploadedAt, { onProgress = null,
     const phone = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
     const byYear = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
     let want; // [{ tour, year, path, size }]
+    let bigSig = null; // (update 1410) a season over the phone limit being tried
     if (d.tours && Object.keys(d.tours).length) {
       const tourList = Object.keys(d.tours);
       const sizeOfT = (t) => (d.tours[t] || []).reduce((n, y) => n + (d.sizes?.[`${t}|${y ?? ""}`] || 0), 0);
@@ -198,7 +200,11 @@ export async function getFieldDetail(datasetId, uploadedAt, { onProgress = null,
         // the newest seasons first, while they fit
         const keep = [], newest = [...want].sort((a, b) => byYear(b.year, a.year));
         let tot = 0; for (const f of newest) { if (tot + f.size > PHONE_PACKED_MAX) break; keep.push(f); tot += f.size; }
-        if (!keep.length) { const mb = (Math.min(...want.map((f) => f.size)) / 1048576).toFixed(1); bootLog(`detail skipped on this phone (${pick || "every tour"}: too big)`); return { players: null, why: "phone", reason: `tooBig|${pick || ""}|${mb}` }; }
+        if (!keep.length && newest.length) { /* (update 1410) the newest season alone, up to 12 MB, unless it crashed this phone before */
+          const f = newest[0], sig = `${datasetId}|${f.path}|${d.sourceUploadedAt}`;
+          if (f.size <= PHONE_SEASON_MAX && !bigFailed(sig)) { keep.push(f); bigSig = sig; }
+          else { const mb = (f.size / 1048576).toFixed(1); bootLog(`detail skipped on this phone (${pick || "every tour"}: ${mb} MB${bigFailed(sig) ? ", ran out of memory before" : ""})`); return { players: null, why: "phone", reason: `tooBig|${pick || ""}|${mb}|${bigFailed(sig) ? "crashed" : ""}` }; }
+        }
         want = keep;
       }
       // (update 566) the seasons asked for (the Stats page's years), or the newest few: a computer loading every season of a
@@ -221,6 +227,7 @@ export async function getFieldDetail(datasetId, uploadedAt, { onProgress = null,
     const mk = `${datasetId}|${d.sourceUploadedAt}|${want.map((f) => f.path).join(",")}`;
     if (shared.key !== mk || !shared.promise) {
       shared.key = mk; shared.result = null; // (the previous copy, if any, is let go)
+      if (bigSig) try { localStorage.setItem(BIG_TRY, bigSig); } catch { /* */ } /* (update 1410) cleared once it's read (or if it can't be) */
       shared.promise = (async () => {
         const lists = [];
         let paused = null;
@@ -248,9 +255,11 @@ export async function getFieldDetail(datasetId, uploadedAt, { onProgress = null,
         const out = { players: mergeYears(lists), why: null, tour: tourOf, // (update 538: which tour; null: every tour)
           // (update 543) a phone's partial load: only some tours or seasons (each player's rounds there are only those)
           years: [...new Set(want.map((f) => String(f.year)))], partial: partialLoad };
+        try { if (localStorage.getItem(BIG_TRY)) localStorage.removeItem(BIG_TRY); } catch { /* */ } /* (update 1410) read: it fits */
         shared.result = out; // (update 325: for the admin's Performance readout)
         return out;
       })();
+      shared.promise.finally(() => { try { localStorage.removeItem(BIG_TRY); } catch { /* */ } }).catch(() => {}); /* (only a page that dies mid-read leaves it set) */
       shared.promise.then((r) => { if (!r.players && shared.key === mk) { shared.key = null; shared.promise = null; } }, () => { if (shared.key === mk) { shared.key = null; shared.promise = null; } });
     } else onProgress?.(want.length, want.length);
     return await shared.promise;
