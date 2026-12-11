@@ -73,14 +73,14 @@ export class PdfDoc {
     return this;
   }
   /** Text with its baseline at y. align: left | right | center (x is the anchor); spacing: extra points between letters. */
-  text(str, x, y, { size = 10, bold = false, color = "#111111", align = "left", spacing = 0, rotate = 0 } = {}) {
+  text(str, x, y, { size = 10, bold = false, italic = false, color = "#111111", align = "left", spacing = 0, rotate = 0 } = {}) { // (update 1384: italic, Helvetica-Oblique: the same widths)
     // (update 696) "→" drawn as a real little arrow (the standard fonts have none), in the room "->" would take
     if (!rotate && String(str).includes("\u2192")) {
       const parts = String(str).split("\u2192"), tw = (t) => { const b0 = toWinAnsi(t); return b0.reduce((q, c) => q + charW(c, bold), 0) * size / 1000 + spacing * b0.length; };
       const aw = tw("->"), total = parts.reduce((q, t) => q + tw(t), 0) + aw * (parts.length - 1) - spacing;
       let cx = align === "right" ? x - total : align === "center" ? x - total / 2 : x;
       parts.forEach((t, i) => {
-        if (t) { this.text(t, cx, y, { size, bold, color, spacing }); cx += tw(t); }
+        if (t) { this.text(t, cx, y, { size, bold, italic, color, spacing }); cx += tw(t); }
         if (i < parts.length - 1) {
           const ay = y - size * 0.32, x0 = cx + aw * 0.12, x1 = cx + aw * 0.86, hw = size * 0.2, lw = size * (bold ? 0.085 : 0.065);
           this.line(x0, ay, x1 - lw, ay, { color, width: lw });
@@ -97,11 +97,11 @@ export class PdfDoc {
       // (update 515) turned rotate degrees anticlockwise about the anchor (align: which end of the text sits on it)
       const a = (rotate * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a), off = align === "right" ? w : align === "center" ? w / 2 : 0;
       const X0 = x - off * c, Y0 = this.H - y - off * sn;
-      this.ops.push(`BT /${bold ? "F2" : "F1"} ${num(size)} Tf ${num(spacing)} Tc ${rgb(color).map(num).join(" ")} rg ${num(c)} ${num(sn)} ${num(-sn)} ${num(c)} ${num(X0)} ${num(Y0)} Tm (${esc}) Tj ET`);
+      this.ops.push(`BT /${bold ? "F2" : italic ? "F3" : "F1"} ${num(size)} Tf ${num(spacing)} Tc ${rgb(color).map(num).join(" ")} rg ${num(c)} ${num(sn)} ${num(-sn)} ${num(c)} ${num(X0)} ${num(Y0)} Tm (${esc}) Tj ET`);
       return w;
     }
     const X = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
-    this.ops.push(`BT /${bold ? "F2" : "F1"} ${num(size)} Tf ${num(spacing)} Tc ${rgb(color).map(num).join(" ")} rg ${num(X)} ${num(this.H - y)} Td (${esc}) Tj ET`);
+    this.ops.push(`BT /${bold ? "F2" : italic ? "F3" : "F1"} ${num(size)} Tf ${num(spacing)} Tc ${rgb(color).map(num).join(" ")} rg ${num(X)} ${num(this.H - y)} Td (${esc}) Tj ET`);
     return w;
   }
   /** A rectangle with rounded corners (radius r). */
@@ -183,13 +183,14 @@ export class PdfDoc {
     add(null); add(null);
     add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>"); // 5: F3 (update 1384)
     const imgNums = this.images.map((im) => add({ stream: im.bytes, dict: `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>` }));
     const xobj = imgNums.length ? `/XObject << ${imgNums.map((n, i) => `/Im${i} ${n} 0 R`).join(" ")} >>` : "";
     const pageNums = [];
     for (const ops of this.pages) {
       const content = latin1(ops.join("\n"));
       const c = add({ stream: content, dict: `<< /Length ${content.length} >>` });
-      pageNums.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${xobj} >> /Contents ${c} 0 R >>`));
+      pageNums.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> ${xobj} >> /Contents ${c} 0 R >>`));
     }
     objs[0] = "<< /Type /Catalog /Pages 2 0 R >>";
     objs[1] = `<< /Type /Pages /Kids [${pageNums.map((n) => `${n} 0 R`).join(" ")}] /Count ${pageNums.length} >>`;

@@ -1402,7 +1402,9 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     cap("Detail", M + 9, y, P.gold); y += 23;
     d.text("Additional Stats", M, y, { size: 17, bold: true, color: P.ink }); y += 14; // (update 651: was Basic Stats)
     d.text(`Ranks are out of the ${a.players ?? 1} ${a.players === 1 ? "player" : "players"} compared (at least ${a.minRounds ?? 1} ${a.minRounds === 1 ? "round" : "rounds"} of strokes gained${a.tour ? `, ${a.tour}` : ""}); someone with no value for a stat counts below everyone who has one.`, M, y + 4, { size: 7.5, color: P.grey });
-    y += 6;
+    /* (update 1384) what the italic number under each value is */
+    d.text("The number in italics under each value is the tour average: the average of those same players (for foul balls, the tour’s rate over as many rounds).", M, y + 14, { size: 7.5, italic: true, color: P.grey });
+    y += 16;
     const ordR = (r) => String(r).replace(/\d+/, (m) => { const n = Number(m), t = n % 100; return `${n}${t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`; });
     const better = (b, x, ref) => (b.def.higher == null || ref == null || Math.abs(x - ref) < 1e-9 ? null : b.def.higher ? x > ref : x < ref);
     const tint = (b) => { const g = better(b, b.value, b.fieldAvg); return g == null ? P.ink : g ? P.up : P.down; };
@@ -1445,7 +1447,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     };
     /* (update 1382) under each value the tour's average (the players compared), not what it's from */
     const avgOf = (b) => { if (b.fieldAvg == null || !Number.isFinite(b.fieldAvg)) return "";
-      return `Tour Avg: ${b.key === "foulL" || b.key === "foulR" ? b.fieldAvg.toFixed(1) : fmtStat(b.def, b.fieldAvg)}`; };
+      return b.key === "foulL" || b.key === "foulR" ? b.fieldAvg.toFixed(1) : fmtStat(b.def, b.fieldAvg); }; /* (update 1384: just the number, in italics; the page's note says what it is) */
     void cntOf;
     const pillW = (b, ps) => (b.rank ? textWidth(ordR(b.rank), ps, true) + ps * 1.8 : 0);
     const valueW = (b, z) => { const k = (z - 9) / 5, ps = 5.6 + 1.6 * k; return 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + 8 + pillW(b, ps) + 8; };
@@ -1489,7 +1491,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           /* (update 1186) the value and its rank together, centred in the cell; what it's from centred under them */
           const vt = fmtStat(b.def, b.value), ps0 = 5.6 + 1.6 * k, gw = textWidth(vt, vs, true) + (b.rank ? 8 + pillW(b, ps0) : 0), mid = cx + cellW / 2 - 3, gx = Math.max(cx + 2, mid - gw / 2);
           d.text(vt, gx, ry + 4 + vs * 0.85, { size: vs, bold: true, color: P.ink }); // (colour is for the ranks)
-          { const ct = avgOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.max(1 + Math.max(0, vs - 10) * 0.5, Math.min(5, ROWPAD - 12)) /* (update 1373: more room under bigger numbers) */, { size: z, color: P.soft, align: "center" }); } }
+          { const ct = avgOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.max(1 + Math.max(0, vs - 10) * 0.5, Math.min(5, ROWPAD - 12)) /* (update 1373: more room under bigger numbers) */, { size: z, italic: true, color: P.soft, align: "center" }); } }
           pillAt(b, gx + gw, ry + 4 + vs * 0.8, ps0);
           // (update 678: no "Avg" under the value: the player's own numbers only)
           // (update 571) where they sit in the field: worst on the left, best on the right; the tick is the field's average
