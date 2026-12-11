@@ -86,9 +86,11 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   const perRound = (rounds, cat) => sliceTotals(cat ? rounds.map((rd) => ({ ...rd, shots: rd.shots.filter((s) => s.cat === cat) })) : rounds).sgPerRound;
 
   // overall and by category, with ranks
+  const sg2 = (v) => (Math.round(v * 100) / 100).toFixed(2); // (update 1396) a strokes-gained value as shown: two places
   const rankOf = (cat) => {
     const vals = everyone.map((p) => ({ key: p.key, v: perRound(p.rounds, cat) })).filter((x) => x.v != null && Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
-    const i = vals.findIndex((x) => x.key === me.key);
+    let i = vals.findIndex((x) => x.key === me.key);
+    while (i > 0 && sg2(vals[i - 1].v) === sg2(vals[i].v)) i--; // (update 1396: the same shown value shares a rank)
     const fieldVals = vals.filter((x) => x.key !== me.key).map((x) => x.v);
     return { rank: i >= 0 && vals.length > 1 ? i + 1 : null, of: vals.length, fieldAvg: mean(fieldVals), best: vals[0] || null, low: vals[vals.length - 1] || null, top10: vals.length >= 10 ? vals[9].v : null }; /* (update 1185: top10, the #10 player's number: the hero chart's green zone) */
   };
@@ -114,7 +116,8 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       const vals = [];
       sorted.forEach((p, i) => { const n = counts[i]; if (!n || (n < need && p.key !== me.key)) return; vals.push({ key: p.key, v: cum[i][n - 1] / n }); });
       vals.sort((a, b) => b.v - a.v);
-      const i = vals.findIndex((x) => x.key === me.key);
+      let i = vals.findIndex((x) => x.key === me.key);
+      while (i > 0 && sg2(vals[i - 1].v) === sg2(vals[i].v)) i--; // (update 1396)
       if (i >= 0 && vals.length > 1) out.push({ date: d, rank: i + 1, of: vals.length });
     }
     if (out.length && overall.rank) Object.assign(out[out.length - 1], { rank: overall.rank, of: overall.of }); // (update 664: ends at their current rank)
@@ -185,7 +188,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       const vals = othersSk.map((m) => m.get(key)).filter((x) => x && x.shots >= 3).map((x) => x.perRound);
       const all = [...vals, g.perRound].sort((p, q) => q - p);
       groups.push({ repeat, cat: k, key, word: "", label: key.includes("|") ? key.split("|").join(", from the ") : key, title: skillLabel(k, key), withLie: key.includes("|"),
-        perRound: g.perRound, shots: g.shots, fieldAvg: mean(vals), rank: vals.length ? all.indexOf(g.perRound) + 1 : null, of: vals.length ? all.length : null,
+        perRound: g.perRound, shots: g.shots, fieldAvg: mean(vals), rank: vals.length ? 1 + all.filter((y) => sg2(y) !== sg2(g.perRound) && y > g.perRound).length : null, /* (update 1396: ties share) */ of: vals.length ? all.length : null,
         top10: vals.length >= 5 ? [...vals].sort((p, q) => q - p)[Math.floor(0.1 * (vals.length - 1))] : null }); // (update 650: the Tour's best 10% mark)
     }
   }
@@ -365,7 +368,8 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     const better = (x, y) => (def.higher === false ? x < y : x > y);
     const all = [...vals, value];
     // (nobody else has it, e.g. a player's own report has no one else's distances: no rank)
-    const rank = def.higher == null || !vals.length ? null : 1 + vals.filter((v) => better(v, value)).length;
+    const shownK = (v) => fmtStat(def, v); // (update 1396: the same shown value shares a rank)
+    const rank = def.higher == null || !vals.length ? null : 1 + vals.filter((v) => better(v, value) && shownK(v) !== shownK(value)).length;
     // the last 10 rounds (or events) against the 10 before, pooled
     const n = Math.min(12, Math.floor(mineK.length / 2)); /* (update 734: Form everywhere: 12 rounds; the DP World Tour 3 events) */
     const last = n >= 2 ? statAgg(mineK.slice(-n), !!keep).value : null, prev = n >= 2 ? statAgg(mineK.slice(-2 * n, -n), !!keep).value : null;
