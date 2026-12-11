@@ -312,6 +312,7 @@ function accountMenu(state) {
     el("a", { class: "menu-item", href: "#/account", role: "menuitem" }, "Profile"),
     state.isAdmin && !window.__previewClient && !getPreviewTeam() ? el("a", { class: "menu-item", href: "#/admin/clients", role: "menuitem" }, "User Access") : null, // (update 832: from the top bar)
     state.isAdmin || state.profile?.kind === "analyst" || window.__taStaff ? el("a", { class: "menu-item menu-bulk", href: "#/bulk-reports", role: "menuitem" }, "Bulk Reports") : null, // (update 740)
+    state.isAdmin && !window.__previewClient && !getPreviewTeam() ? el("a", { class: "menu-item menu-recap", href: "#/year-end-recap", role: "menuitem" }, "Year-End Recap") : null, // (update 1387: the admin only)
     // (update 829) Chat & support: report an issue, ask a question, request a feature (the unread count beside it)
     el("a", { class: "menu-item menu-chat", href: state.isAdmin ? "#/admin/questions" : "#/questions", role: "menuitem" }, [state.isAdmin || state.profile?.kind === "analyst" || window.__taStaff ? "Chat" : "Chat & support", el("span", { class: "badge", dataset: { unreadBadge: "1" }, hidden: unreadCount < 1 }, String(unreadCount))]),
     state.isAdmin ? el("button", { class: "menu-item menu-perf", type: "button", role: "menuitem", onClick: () => { setOpen(false); import("./perf.js").then((m) => m.togglePerf()); } }, "Performance") : null, // (update 325)
