@@ -13,11 +13,11 @@ import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
 import { pmSel } from "../sgPremium.js"; // (update 1232: the season and tournament pills, as on Stats)
 import { bootLog } from "../perf.js"; /* (update 1114) the steps after the shot detail is read, for the Performance readout (a phone reloaded there) */
 
-const KINDS = [["Driver", "Driver"], ["Fairway Wood", "Fairway"], ["Hybrid", "Hybrid"], ["Non-Driver", "Non-Driver"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putter"], ["Ball", "Ball"]];
+const KINDS = [["Driver", "Driver"], ["Fairway Wood", "Fairway"], ["Hybrid", "Hybrid"], ["Non-Driver", "Non-Driver"], ["Non-Driver Iron", "Non-Dr. Irons"] /* (update 1391) */, ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putter"], ["Ball", "Ball"]];
 const PAGES = [["count", "Product Count"], ["changes", "Product Changes"], ["entry", "Entry List"]];
 const LS = "ta.equip";
 // (1051) the stats shown for each type of product (only those in the data): driving yds and fairways, greens and proximity, up & downs, putts made
-const KSTATS = { Driver: ["drive", "fwy"], "Non-Driver": ["drive", "fwy"], "Fairway Wood": ["drive", "fwy", "hitGreen", "prox"], Hybrid: ["hitGreen", "prox"], Iron: ["hitGreen", "prox"], Wedge: ["hitGreen", "prox", "ud"], Putter: ["make"], Ball: ["drive", "fwy"] };
+const KSTATS = { Driver: ["drive", "fwy"], "Non-Driver": ["drive", "fwy"], "Non-Driver Iron": ["drive", "fwy"], "Fairway Wood": ["drive", "fwy", "hitGreen", "prox"], Hybrid: ["hitGreen", "prox"], Iron: ["hitGreen", "prox"], Wedge: ["hitGreen", "prox", "ud"], Putter: ["make"], Ball: ["drive", "fwy"] };
 const STAT_KEYS = new Set(Object.values(KSTATS).flat());
 const phone = () => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } };
 const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0)}%`);

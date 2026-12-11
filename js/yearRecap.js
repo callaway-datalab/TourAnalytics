@@ -120,8 +120,8 @@ export function buildRecap(data, { year, tour = null }) {
 }
 
 /* ------------------------------------------------ equipment changes ------------------------------------------------ */
-const KIND_CAT = { Driver: "OTT", "Non-Driver": "OTT", "Fairway Wood": "APP", Hybrid: "APP", Iron: "APP", Wedge: "ARG", Putter: "PUTT", Ball: null };
-const KIND_STATS = { Driver: ["ballSpeed", "launchAngle", "backSpin", "apex", "drive", "fwy"], "Non-Driver": ["ballSpeed", "launchAngle", "backSpin", "drive", "fwy"],
+const KIND_CAT = { Driver: "OTT", "Non-Driver": "OTT", "Non-Driver Iron": "OTT", "Fairway Wood": "APP", Hybrid: "APP", Iron: "APP", Wedge: "ARG", Putter: "PUTT", Ball: null };
+const KIND_STATS = { Driver: ["ballSpeed", "launchAngle", "backSpin", "apex", "drive", "fwy"], "Non-Driver": ["ballSpeed", "launchAngle", "backSpin", "drive", "fwy"], "Non-Driver Iron": ["ballSpeed", "launchAngle", "backSpin", "drive", "fwy"],
   "Fairway Wood": ["hitGreen", "prox"], Hybrid: ["hitGreen", "prox"], Iron: ["hitGreen", "prox"], Wedge: ["hitGreen", "prox", "ud"], Putter: ["make", "goodLag", "threePutt"], Ball: ["ballSpeed", "backSpin", "drive"] };
 /** Every time the player put a new model in the bag this season: the model used most at each event, kind by kind (an event
  *  with another model between two events with the same one is left as it was); a switch counts when the old model had 2 rounds

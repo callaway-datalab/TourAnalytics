@@ -209,10 +209,10 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   let productTable = null;
   if (byProduct) {
     const STATS = { OTT: [["drive", "Driving Distance"], ["fwy", "Fairway %"], ["ballSpeed", "Ball Speed"], /* (update 1370: Fairway % before Ball Speed) */ ["backSpin", "Back Spin"], ["launchAngle", "Launch Angle"], ["sideAngle", "Side Angle"], ["apex", "Apex"], ["__missTend", "Miss Tendency"]], /* (update 1352: the launch numbers; 1353: the missed fairways, left / right) */ APP: [["hitGreen", "Hit Green %"], ["prox", "Proximity"]], PUTT: [["make", "Made Putt %"], ["goodLag", "Good Lag %"]] };
-    const KINDS = [["Driver", "Drivers", STATS.OTT], ["Non-Driver", "Non-Driver Woods", STATS.OTT], ["Fairway Wood", "Fairway Woods", STATS.APP], ["Hybrid", "Hybrids", STATS.APP], ["Iron", "Irons", STATS.APP],
+    const KINDS = [["Driver", "Drivers", STATS.OTT], ["Non-Driver", "Non-Driver Woods", STATS.OTT], ["Non-Driver Iron", "Non-Driver Irons", STATS.OTT] /* (update 1391: their own section) */, ["Fairway Wood", "Fairway Woods", STATS.APP], ["Hybrid", "Hybrids", STATS.APP], ["Iron", "Irons", STATS.APP],
       ["Wedge", "Wedges", STATS.APP], ["Putter", "Putters", STATS.PUTT], ["Ball", "Balls", []]]; // (update 522: a ball: strokes gained in each part of the game instead)
     // (update 522) the strokes gained shown for each kind: its own part of the game (a ball: the total, then each part)
-    const SGC = { Driver: [["SG OTT / Rd", "OTT"]], "Non-Driver": [["SG OTT / Rd", "OTT"]], "Fairway Wood": [["SG APP / Rd", "APP"]], Hybrid: [["SG APP / Rd", "APP"]], Iron: [["SG APP / Rd", "APP"]],
+    const SGC = { Driver: [["SG OTT / Rd", "OTT"]], "Non-Driver": [["SG OTT / Rd", "OTT"]], "Non-Driver Iron": [["SG OTT / Rd", "OTT"]], "Fairway Wood": [["SG APP / Rd", "APP"]], Hybrid: [["SG APP / Rd", "APP"]], Iron: [["SG APP / Rd", "APP"]],
       Wedge: [["SG ARG / Rd", "ARG"]], Putter: [["SG PUTT / Rd", "PUTT"]], Ball: [["SG Total / Rd", null], ["SG OTT / Rd", "OTT"], ["SG APP / Rd", "APP"], ["SG ARG / Rd", "ARG"], ["SG PUTT / Rd", "PUTT"]] };
     const ofShot = (s) => [s.gear, s.ball ? `Ball|${s.ball}` : null].filter(Boolean);
     const m = new Map();

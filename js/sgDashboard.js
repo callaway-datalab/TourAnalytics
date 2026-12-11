@@ -813,7 +813,7 @@ export function sgDashboard(container, opts) {
   /* (update 299) SG Trends with Show Product: one kind of product (pills; one always picked), each bar coloured by the
      model used most in it, a legend on top, the products in the tap-up. Off-the-Tee's Driver / Non-Driver / Irons
      are its Tee Shot (Driver) / (Wood) / (Iron) shots. */
-  const PROD_KINDS = { Driver: ["Driver"], "Non-Driver": ["Non-Driver", "Fairway Wood", "Hybrid"], Irons: ["Iron"], Wedges: ["Wedge"], Putters: ["Putter"], Balls: ["Ball"] };
+  const PROD_KINDS = { Driver: ["Driver"], "Non-Driver": ["Non-Driver", "Non-Driver Iron", "Fairway Wood", "Hybrid"], Irons: ["Iron"], Wedges: ["Wedge"], Putters: ["Putter"], Balls: ["Ball"] };
   const PROD_FOR = { "": ["Driver", "Non-Driver", "Irons", "Wedges", "Putters", "Balls"], PUTT: ["Putters", "Balls"], OTT: ["Driver", "Non-Driver", "Irons", "Balls"],
     APP: ["Non-Driver", "Irons", "Wedges", "Balls"], ARG: ["Wedges", "Irons", "Balls"] };
   const PROD_COLORS = ["#d4b483", "#2f9bff", "#30d158", "#ff9f0a", "#bf5af2", "#ff453a", "#64d2ff", "#ffd60a", "#ac8e68", "#5e5ce6", "#ff6482", "#a2845e"];

@@ -61,7 +61,7 @@ const ALIASES = {
 // (update 210) every product seen in the data: "Driver|Callaway Elyte" (or "Ball|Titleist Pro V1") -> { kind, brand, model }
 const GEAR = new Map();
 export const gearInfo = (v) => GEAR.get(v) || (() => { const [kind, ...r] = String(v).split("|"); const name = r.join("|"); const sp = name.indexOf(" "); return { kind, brand: sp > 0 ? name.slice(0, sp) : name, model: sp > 0 ? name.slice(sp + 1) : "" }; })();
-const KIND_SHORT = { Driver: "Driver", "Non-Driver": "Non-Driver", "Fairway Wood": "Fairway", Hybrid: "Hybrid", Iron: "Irons", Wedge: "Wedges", Putter: "Putter", Ball: "Ball", Other: "Club" };
+const KIND_SHORT = { Driver: "Driver", "Non-Driver": "Non-Driver", "Non-Driver Iron": "Non-Driver Irons", "Fairway Wood": "Fairway", Hybrid: "Hybrid", Iron: "Irons", Wedge: "Wedges", Putter: "Putter", Ball: "Ball", Other: "Club" };
 /** "Callaway Elyte (Driver)" */
 export const gearLabel = (v) => { const g = gearInfo(v); return `${g.brand} ${g.model}`.trim() + ` (${KIND_SHORT[g.kind] || g.kind})`; };
 /** The products (club models and balls) on some shots: [{ value, label, kind, brand, model, shots, rounds }] */
@@ -318,7 +318,10 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
   const equip = (r) => {
     const type = known(get(r, "clubType")), club = known(get(r, "club")) ?? type;
     const src = type || club;
-    const clubCat = src ? (/non[\s-]*driver/i.test(src) ? "Non-Driver" : clubMemo(src)) : null;
+    // (update 1391) a non-driver tee shot with an iron (by its club type, else the tee-shot distance "Non-Driver Irons"):
+    // its own kind, so a fairway wood's strokes gained never takes in the irons off the tee
+    const ndIron = (t) => /non[\s-]*driver/i.test(t) && /iron/i.test(t);
+    const clubCat = src ? (/non[\s-]*driver/i.test(src) ? (ndIron(src) || (!/wood|hybrid/i.test(src) && ndIron(String(get(r, "distanceRange") ?? ""))) ? "Non-Driver Iron" : "Non-Driver") : clubMemo(src)) : null;
     const brand = known(get(r, "clubBrand")), model = known(get(r, "clubModel"));
     const bb = known(get(r, "ballBrand")), bm = known(get(r, "ballModel"));
     const gear = brand && model ? `${clubCat || "Other"}|${brand} ${model}` : null, ball = bb && bm ? `${bb} ${bm}` : null;
@@ -428,7 +431,7 @@ export function fillModels(list) {
   }
   events.sort((a, b) => a.t - b.t);
   // a stat's kind of club: kept when it was read (gk), else from its part of the game (tee shots: Driver / Non-Driver; putts)
-  const kindOf = (o) => o.gk || (o.cat === "OTT" ? (/non[\s-]*driver/i.test(String(o.dist || "")) ? "Non-Driver" : /driver/i.test(String(o.dist || "")) ? "Driver" : null) : o.cat === "PUTT" ? "Putter" : null);
+  const kindOf = (o) => o.gk || (o.cat === "OTT" ? (/non[\s-]*driver/i.test(String(o.dist || "")) ? (/iron/i.test(String(o.dist || "")) ? "Non-Driver Iron" : "Non-Driver") /* (update 1391) */ : /driver/i.test(String(o.dist || "")) ? "Driver" : null) : o.cat === "PUTT" ? "Putter" : null);
   if (!events.some((e) => e.rounds.some((rd) => rd.shots.some((s) => !s.gear && s.clubCat) || (rd.obs || []).some((o) => !o.gear && kindOf(o))))) return;
   for (const e of events) {
     const m = new Map();
