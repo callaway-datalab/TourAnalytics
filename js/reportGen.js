@@ -644,17 +644,13 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     if (b10 != null) d.line(x0 + L, Y(b10), x0 + L + pw, Y(b10), { color: "#30d158", width: 0.6 });
     if (season != null) d.line(x0 + L, Y(season), x0 + L + pw, Y(season), { color: "#e5e5ea", width: 0.8, dash: [3, 2] });
     const pts = vals.map((v, i) => [x0 + L + (i / Math.max(1, vals.length - 1)) * pw, Y(v)]);
-    /* (update 1376) a tick on the bottom edge where each month starts, its month under it when there's room */
-    { const ds = []; for (let i = n - 1; i < units.length; i++) ds.push(String(units[i].at(-1)?.date || ""));
-      const ym = (q) => q.slice(0, 7), mo = (q) => { const t = Date.parse(q); return Number.isFinite(t) ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][new Date(t).getUTCMonth()] : ""; };
-      const by = top + ht, used = []; d.line(x0 + L, by, x0 + L + pw, by, { color: "#3a3a3c", width: 0.5 });
-      for (let i = 1; i < ds.length && i < pts.length; i++) { if (!ym(ds[i]) || ym(ds[i]) === ym(ds[i - 1])) continue;
-        const tx = (pts[i - 1][0] + pts[i][0]) / 2; d.line(tx, by, tx, by + 3, { color: "#8e8e93", width: 0.6 });
-        const t = mo(ds[i]), hw = textWidth(t, 5.5, false) / 2 + 2; if (used.some(([a0, a1]) => tx + hw > a0 && tx - hw < a1)) continue;
-        used.push([tx - hw, tx + hw]); d.text(t, tx, by + 9, { size: 5.5, color: "#8e8e93", align: "center" }); } }
     d.polyline(pts, { color: P.goldLight, width: 1.8 });
     d.dot(...pts[pts.length - 1], 3, P.goldLight);
-    d.text(`Green: top 10 pace${b10 != null ? ` (${b10 >= 0 ? "+" : "\u2212"}${Math.abs(b10).toFixed(2)})` : ""} \u00b7 red: below 0 \u00b7 dashed: season avg`, x0 + 16, top + ht + 21 /* (update 1376: under the month labels) */, { size: 7, color: "#8e8e93" });
+    /* (update 1378) the first and last dates under the chart, as the Stats page's */
+    { const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], mon = (q) => { const t = Date.parse(q); if (!Number.isFinite(t)) return ""; const dt = new Date(t); return `${MO[dt.getUTCMonth()]} ${String(dt.getUTCFullYear()).slice(2)}`; };
+      const d0 = mon(String(units[n - 1]?.at(-1)?.date || "")), d1 = mon(String(units.at(-1)?.at(-1)?.date || ""));
+      if (d0) d.text(d0, x0 + L, top + ht + 8, { size: 5.5, color: "#8e8e93" }); if (d1) d.text(d1, x0 + L + pw, top + ht + 8, { size: 5.5, color: "#8e8e93", align: "right" }); }
+    d.text(`Green: top 10 pace${b10 != null ? ` (${b10 >= 0 ? "+" : "\u2212"}${Math.abs(b10).toFixed(2)})` : ""} \u00b7 red: below 0 \u00b7 dashed: season avg`, x0 + 16, top + ht + 20, { size: 7, color: "#8e8e93" });
   } else if (a.series.length >= 3) {
     const vals = ma(a.series.map((q) => q.value)), x0 = M + W * 0.62, w = W * 0.38, top = 104, ht = 74;
     const lo = Math.min(...vals, 0), hi = Math.max(...vals, 0), Y = (v) => top + ht - ((v - lo) / (hi - lo || 1)) * ht;
