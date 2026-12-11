@@ -454,7 +454,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     const vals = othersAll.map((p) => missSum(p.rounds, which, keep)).filter((x) => x.n).map((x) => x.t / x.n), rate = m.t / m.n;
     const rank = vals.length ? 1 + vals.filter((v) => v < rate - 1e-9).length : null; // (ranked by a round, so fewer rounds isn't "better")
     // (update 1373) the value shown is the total, not a round's
-    return { key: which, def: { key: which, label, higher: false, dp: 0 }, value: m.t, rate, total: m.t, rounds: m.n, rank, of: rank ? everyone.length : null, fieldAvg: null };
+    return { key: which, def: { key: which, label, higher: false, dp: 0 }, value: m.t, rate, total: m.t, rounds: m.n, rank, of: rank ? everyone.length : null, fieldAvg: vals.length ? mean(vals) * m.n : null /* (update 1382: the tour's rate over as many rounds) */ };
   };
   const foulCols = [["foulL", "Foul Balls Left"], ["foulR", "Foul Balls Right"]].filter(([w]) => missKeys.some((k) => missOf(k) === w));
   const foulGrid = foulCols.map(([w, lab]) => {
@@ -1443,6 +1443,10 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       if (k === "putts") return `${fmtN(n)} rds`;
       return `${fmtN(n)} shots`;
     };
+    /* (update 1382) under each value the tour's average (the players compared), not what it's from */
+    const avgOf = (b) => { if (b.fieldAvg == null || !Number.isFinite(b.fieldAvg)) return "";
+      return `Tour Avg: ${b.key === "foulL" || b.key === "foulR" ? b.fieldAvg.toFixed(1) : fmtStat(b.def, b.fieldAvg)}`; };
+    void cntOf;
     const pillW = (b, ps) => (b.rank ? textWidth(ordR(b.rank), ps, true) + ps * 1.8 : 0);
     const valueW = (b, z) => { const k = (z - 9) / 5, ps = 5.6 + 1.6 * k; return 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + 8 + pillW(b, ps) + 8; };
     const layout = (colHeads, rows) => {
@@ -1485,7 +1489,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           /* (update 1186) the value and its rank together, centred in the cell; what it's from centred under them */
           const vt = fmtStat(b.def, b.value), ps0 = 5.6 + 1.6 * k, gw = textWidth(vt, vs, true) + (b.rank ? 8 + pillW(b, ps0) : 0), mid = cx + cellW / 2 - 3, gx = Math.max(cx + 2, mid - gw / 2);
           d.text(vt, gx, ry + 4 + vs * 0.85, { size: vs, bold: true, color: P.ink }); // (colour is for the ranks)
-          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.max(1 + Math.max(0, vs - 10) * 0.5, Math.min(5, ROWPAD - 12)) /* (update 1373: more room under bigger numbers) */, { size: z, color: P.soft, align: "center" }); } }
+          { const ct = avgOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.max(1 + Math.max(0, vs - 10) * 0.5, Math.min(5, ROWPAD - 12)) /* (update 1373: more room under bigger numbers) */, { size: z, color: P.soft, align: "center" }); } }
           pillAt(b, gx + gw, ry + 4 + vs * 0.8, ps0);
           // (update 678: no "Avg" under the value: the player's own numbers only)
           // (update 571) where they sit in the field: worst on the left, best on the right; the tick is the field's average
