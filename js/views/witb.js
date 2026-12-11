@@ -298,7 +298,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       if (twin) flash(`Merged with your other ${clubLabel(twin)} (${clubMake(twin)}).`, "info");
     });
     cancelB.addEventListener("click", () => { if (fresh.size) { library = library.filter((x) => !fresh.has(x.id)); fresh.clear(); } editing = null; draw(); }); /* (update 1431) */
-    return el("tr", { class: "club-edit" }, el("td", { colspan: "6" }, el("div", { class: "club-add club-edit-form" }, [ecat, etype, eb, em, ey, es, ef, ew, en, el("div", { class: "edit-actions" }, [saveB, cancelB])])));
+    return el("tr", { class: "club-edit" }, el("td", { colspan: "6" }, el("div", { class: "club-add club-edit-form" }, [ecat, etype, eb, em, ey, es, ef, ew, en, origEl(tourMatch(c).map((t) => t.gear), "p") /* (update 1432) */, el("div", { class: "edit-actions" }, [saveB, cancelB])])));
   }
 
   /* ---------- (update 842) Edit: fix a product's spelling (the stats data's: every event; the list's: that club) and add notes ---------- */
@@ -358,6 +358,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   // rounds and strokes gained per round, from the shot data) and its own (rounds entered and strokes gained per attempt).
   // A club from the stats data that isn't in the list shows too (tap it to put it in the bag, or + to add it to the list).
   const nrm = (x) => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
+  /* (update 1432) the names the stats file had for a club that's been renamed (by the player, their team or the admin) */
+  const origNames = (gears) => { if (!peMod || !dataKey) return []; const eds = (peMod.productEditsOf(dataKey) || []).filter((e) => e.type === "rename" && e.from && e.to && e.from !== e.to), out = new Set();
+    const walk = (g, d) => { if (d > 12) return; for (const e of eds) if (e.to === g) { if (eds.some((x) => x.to === e.from)) walk(e.from, d + 1); else out.add(String(e.from).split("|").slice(1).join("|")); } };
+    for (const g of new Set(gears.filter(Boolean))) walk(g, 0); return [...out].filter(Boolean); };
+  const origEl = (gears, tag = "span") => { const xs = origNames(gears); return xs.length ? el(tag, { class: `club-note witb-orig${tag === "p" ? " muted small" : ""}` }, `Stats file: ${xs.join(", ")}`) : null; };
   /* (update 1430) the stats data's club renamed at every event; the same name as another of its clubs: the two become one */
   const renameGear = async (gears, name) => { const pe = peMod || await import("../productEdits.js"), kd = (g) => String(g || "").split("|")[0];
     const renames = [...new Set(gears.filter(Boolean))].map((g) => ({ from: g, to: `${kd(g)}|${name}`, kind: kd(g) })).filter((r) => r.from !== r.to); if (!renames.length) return;
@@ -382,13 +387,13 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       if (xs.length > 1) openSets.add(clubMake(xs[0]).toLowerCase()); editing = xs[0].id; draw(); setTimeout(() => listBox.querySelector(".club-edit")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
     add?.addEventListener("click", (e) => { e.stopPropagation(); editV(); });
     const tr = el("tr", { class: `club-row witb-virt${inSet ? " in-set" : ""}`, ...(!canAdd ? {} : { tabindex: "0", role: "button", title: "From the stats data. Tap to put it in the bag." }) }, [
-      el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, [t.label, t.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null]), el("span", { class: "mobile-make" }, `${t.brand} ${t.model}`.trim()), el("span", { class: "club-note" }, "From the stats data") /* (update 1430) */, dataNote(t.gear)]),
+      el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, [t.label, t.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null]), el("span", { class: "mobile-make" }, `${t.brand} ${t.model}`.trim()), el("span", { class: "club-note" }, "From the stats data") /* (update 1430) */, origEl(parts.map((x) => x.gear)) /* (update 1432) */, dataNote(t.gear)]),
       el("td", { class: "c-make" }, `${t.brand} ${t.model}`.trim() || "\u2014"), ...tourCells(tAgg(t.members || [t])), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, add)]);
     const go = () => { const xs = addAll(); if (xs.length === 1) toggle(xs[0]); else if (xs.length) { inBag = [...new Set([...inBag, ...xs.map((x) => x.id)])].slice(0, MAX_CLUBS); draw(); save(); } };
     /* (update 1100) a tap opens the club's pop-up; Put in Bag there adds it to the list and the bag */
     const pop = () => clubPop({ kicker: viewing ? `${viewing}\u2019s bag` : "My bag", title: t.label, make: `${t.brand} ${t.model}`.trim(), inBag: false,
       tiles: [["Tour seasons", t.seasons || "\u2014"], ["Tour rounds", String(t.rounds)], ["Tour SG / round", sgF(t.sg), t.sg == null ? "" : t.sg >= 0 ? "pos" : "neg"]], evs: mergeEvs(parts), evNote: "No tournaments on record.",
-      extra: canAdd ? [(() => { const ed = el("button", { type: "button", class: "btn ghost small" }, "Edit"); ed.addEventListener("click", (e) => { e.target.closest(".ip-popwrap")?.querySelector(".ip-pop-x")?.click(); editV(); }); return el("div", { class: "cp-btns witb-pop-btns" }, [ed]); })()] : null, /* (update 1431) */
+      extra: [origEl(parts.map((x) => x.gear), "p"), canAdd ? (() => { const ed = el("button", { type: "button", class: "btn ghost small" }, "Edit"); ed.addEventListener("click", (e) => { e.target.closest(".ip-popwrap")?.querySelector(".ip-pop-x")?.click(); editV(); }); return el("div", { class: "cp-btns witb-pop-btns" }, [ed]); })() : null].filter(Boolean), /* (update 1431) (update 1432: and the stats file's name) */
       action: canAdd ? async (put) => { if (put) go(); } : null });
     tr.setAttribute("tabindex", "0"); tr.setAttribute("role", "button");
     tr.addEventListener("click", pop); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pop(); } });
@@ -414,7 +419,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       title: "Tap for this club\u2019s numbers" }, [
       el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, [clubLabel(c), on ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null]),
         make ? el("span", { class: "mobile-make" }, [make, starEl ? " " : null, starEl ? starEl.cloneNode(true) : null]) : null, // brand / model under the name on phones
-        tourMatch(c).length || c.note === STATS_NOTE ? el("span", { class: "club-note" }, STATS_NOTE) : null, noteOf(c) ? el("span", { class: "club-note witb-unote" }, noteOf(c)) : null]), /* (update 1431) */
+        tourMatch(c).length || c.note === STATS_NOTE ? el("span", { class: "club-note" }, STATS_NOTE) : null, origEl(tourMatch(c).map((t) => t.gear)) /* (update 1432) */, noteOf(c) ? el("span", { class: "club-note witb-unote" }, noteOf(c)) : null]), /* (update 1431) */
       el("td", { class: "c-make" }, make ? [make, starEl ? " " : null, starEl, dataNote(tAgg(tourMatch(c))?.gear)] : el("span", { class: "muted" }, "\u2014")),
       ...tourCells(tAgg(tourMatch(c))), /* (update 842) */
       el("td", { class: "num c-rounds" }, String(use.used)),
@@ -430,7 +435,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     clubPop({ kicker: viewing ? `${viewing}\u2019s bag` : "My bag", title: clubLabel(c), make: clubMake(c), inBag: on,
       tiles: [["Own rounds", String(use?.used ?? 0)], ["Own SG / attempt", use?.avg == null ? "\u2014" : sgF(use.avg, 3), use?.avg == null ? "" : use.avg >= 0 ? "pos" : "neg"],
         ...(a ? [["Tour seasons", a.seasons || "\u2014"], ["Tour rounds", String(a.rounds)], ["Tour SG / round", sgF(a.sg), a.sg == null ? "" : a.sg >= 0 ? "pos" : "neg"]] : [])],
-      extra: [readOnly ? null : (() => { /* (update 1119) Edit and Remove from list, here now (the table matches the player's bag) */
+      extra: [origEl(tm.map((t) => t.gear), "p") /* (update 1432) */, readOnly ? null : (() => { /* (update 1119) Edit and Remove from list, here now (the table matches the player's bag) */
         const shut = (e) => e.target.closest(".ip-popwrap")?.querySelector(".ip-pop-x")?.click();
         const ed = el("button", { type: "button", class: "btn ghost small" }, "Edit"), rm = el("button", { type: "button", class: "btn ghost small" }, "Remove");
         ed.addEventListener("click", (e) => { shut(e); editing = c.id; draw(); setTimeout(() => listBox.querySelector(".club-edit")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); });
