@@ -1147,7 +1147,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
   const upTo = (k) => { const t = String(k || "").split("|")[0], nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number); if (!nums.length) return null; return /^\s*>/.test(t) ? Infinity : Math.max(...nums); };
   const argNear = (g) => g.cat === "ARG" && upTo(g.key) != null && upTo(g.key) <= 30;
   const byDist = a.groups.filter((g) => (argNear(g) ? g.withLie : !g.withLie));
-  // (update 650) "Skill by Skill": four headline tiles (net per round, biggest weapon, biggest leak, quickest win); every
+  // (update 650) "Skill by Skill": four headline tiles (net per round, biggest weapon, biggest opportunity, quickest win); every
   // skill as a bar from a centre line (gains right, losses left) grouped by area of the game with each area's total,
   // a dashed mark at the Tour's best 10% and a rank pill; then up to four plain-English insights written from the
   // numbers. Sized to fit one page whatever the number of skills.
@@ -1185,8 +1185,8 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       [a.overall?.rank ? `Rank ${a.overall.rank} of ${a.overall.of}` : "", a.netTrend != null && Math.abs(a.netTrend) >= 0.01 ? `${a.netTrend >= 0 ? "up" : "down"} ${Math.abs(a.netTrend).toFixed(2)} on the ${a.halves?.n || ""} ${a.halves?.unit || "rounds"} before`.replace(/\s+/g, " ") : ""].filter(Boolean).join(" · "), true);
     if (best && best.perRound > 0) tile(1, "Biggest weapon", sg(best.perRound), P.up, `${full(best)}${best.rank ? ` · rank ${best.rank}` : ""}`);
     else tile(1, "Biggest weapon", "—", P.soft, "No skill gaining yet");
-    if (worst && worst.perRound < 0) tile(2, "Biggest leak", sg(worst.perRound), P.down, `${full(worst)}${worst.rank ? ` · rank ${worst.rank}` : ""}`);
-    else tile(2, "Biggest leak", "—", P.soft, "Nothing losing strokes");
+    if (worst && worst.perRound < 0) tile(2, "Biggest Opportunity", sg(worst.perRound), P.down, `${full(worst)}${worst.rank ? ` · rank ${worst.rank}` : ""}`);
+    else tile(2, "Biggest Opportunity", "—", P.soft, "Nothing losing strokes");
     }
     y = ty + th + 6;
 
