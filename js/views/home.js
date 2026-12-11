@@ -933,7 +933,7 @@ export async function render(main, { previewClient } = {}) {
   const rngCard = (k, o, good) => { const h = o.r ? distStory(k, o, good ? "Strength" : "Room to improve") : { id: `ds-${o.q}-${k}`, k, kind: "Spotlight", kick: CATN[o.c], title: rngName(o.c, o.d), detail: `${sg2(o.v)} strokes gained per round (${Math.round(o.shots)} shots) in ${seasonYr()}`, to: "Stats · Player Stats", run: () => toStats(k, { view2: "full", year: yA(seasonYr()), span: 0 }, null, null) };
     return tap(el("article", { class: "td-col td-rng" }, [/* (update 1084: no category tag; the title names it) */ el("h3", {}, o.c === "OTT" ? `Off the tee: ${o.d}` : `${CATN[o.c]} from ${o.d}`),
       o.r ? el("div", { class: `td-big ${good ? "up" : "down"}` }, `#${o.r}`) : el("div", { class: `td-big ${cls(o.v)}` }, sg2(o.v)),
-      el("p", {}, o.r ? `of ${o.n} on tour · ${sg2(o.v)} per round (${Math.round(o.shots)} shots)` : `strokes gained per round (${Math.round(o.shots)} shots)`) /* (update 1085: no "Leaderboards · Rankings" link; the card still opens it) */]), h); };
+      el("p", {}, o.r ? `${sg2(o.v)} per round (${Math.round(o.shots)} shots)` /* (update 1416: no "of N on tour") */ : `strokes gained per round (${Math.round(o.shots)} shots)`) /* (update 1085: no "Leaderboards · Rankings" link; the card still opens it) */]), h); };
   const chev = () => el("span", { class: "td-rk-chev", "aria-hidden": "true" }, "▸");
   // (update 842) one part of the game open at a time: the rest of the table greys out until it's closed
   // (update 845) each column's colours scaled to the rows in view only: the open part of the game and its distances, else
