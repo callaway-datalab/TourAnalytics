@@ -6413,3 +6413,17 @@ html[data-theme] .yr-page table.yr-t .it { color: #5E5A52; }
 /* (update 1408) Player Stats › the rankings pop-up: no second title and gold edge inside it (the pop-up's own header says it), no padding around the table */
 html[data-theme] .rank-pop { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
 html[data-theme] .rank-pop > h3 { display: none !important; }
+
+/* (update 1409) Equipment › Overview: the brands and the models / players side by side on a computer, both as tall as the brands
+   panel (never taller than the screen): the brand list and the table scroll inside */
+.eq-duo { display: grid; gap: 10px; min-width: 0; }
+@media (min-width: 1000px) {
+  .eq-duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .eq-duo > .eq-panel { display: flex; flex-direction: column; min-height: 0; max-height: var(--eq-h, none); box-sizing: border-box; }
+  .eq-duo > .eq-tpanel { height: var(--eq-h, auto); }
+  .eq-duo > .eq-bpanel > .eq-brands { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .eq-duo > .eq-tpanel > .eq-tbox { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .eq-duo > .eq-tpanel > .eq-tbox > .tr-lb-wrap { overflow: visible; } /* (the box scrolls both ways, so the headings stay on top) */
+  .eq-duo > .eq-tpanel > .eq-tbox thead th { position: sticky; top: 0; z-index: 1; background: var(--bx-card, #18181b); }
+  html[data-theme] .eq-page .eq-duo .tr-sc-cards.eq-kpis, .eq-page .eq-duo .tr-sc-cards.eq-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 6px; } /* (the five numbers on one row) */
+}

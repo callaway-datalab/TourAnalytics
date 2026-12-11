@@ -250,13 +250,32 @@ export function equipTab(box, me = null) {
     if (!["models", "players"].includes(ST.cview)) ST.cview = "models";
     const tBox = el("div", { class: "eq-tbox" }, ST.cview === "players" ? uTable() : mTable());
     const viewSeg = seg([["models", `Models · ${models.length}`], ["players", `Players · ${users.length}`]], ST.cview, (k) => { ST.cview = k; save(); draw(); }, "Show", "eq-cview");
-    return el("div", { class: "eq-page" }, [
-      el("section", { class: "panel eq-panel" }, [el("p", { class: "muted small eq-sub" }, `${nP} player${nP === 1 ? "" : "s"} with a ${kindT.toLowerCase()} on record ${evE ? `at ${evE.name}` : ST.year === "all" ? "" : `in ${ST.year}`}`),
+    const duo = el("div", { class: "eq-duo" }); /* (update 1409) the brands and the models / players side by side, both on screen */
+    const page = el("div", { class: "eq-page" }, [
+      el("section", { class: "panel eq-panel eq-bpanel" }, [el("p", { class: "muted small eq-sub" }, `${nP} player${nP === 1 ? "" : "s"} with a ${kindT.toLowerCase()} on record ${evE ? `at ${evE.name}` : ST.year === "all" ? "" : `in ${ST.year}`}`),
         el("div", { class: "tr-sc-cards eq-kpis" }, [tile("Players", String(nP), "with this product on record"), tile(`${ST.brand} active`, String(o.active.size), evE ? "in play at this tournament" : "in play at their latest event"),
           tile("Market share", pct(o.active.size / nP), "of the players' active products"), tile("Retention", pct(o.active.size / o.users.size), `${o.active.size} of the ${o.users.size} who used ${ST.brand}`), tile("Tried", String(o.users.size - o.active.size), "used it, now in something else")]),
         el("p", { class: "eq-h" }, "Brands · active players, tap one"), brandPick(brands.map(([b, x]) => [b, x.active.size, x.active.size / nP]), (b) => { ST.brand = b; save(); draw(); })]),
-      el("section", { class: "panel eq-panel" }, [el("div", { class: "eq-tbar" }, [viewSeg, el("span", { class: "muted small" }, ST.cview === "players" ? `${ST.brand} · tap a player for all their models` : `${ST.brand} · tap a model for its players`)]), tBox]),
+      el("section", { class: "panel eq-panel eq-tpanel" }, [el("div", { class: "eq-tbar" }, [viewSeg, el("span", { class: "muted small" }, ST.cview === "players" ? `${ST.brand} · tap a player for all their models` : `${ST.brand} · tap a model for its players`)]), tBox]),
       el("p", { class: "muted small eq-note" }, `Active: the ${kindT.toLowerCase()} on most of their shots at their latest event in the season picked (with a tournament picked: at that tournament). Tried: they used it at another event but have something else in play now. Retention: active ÷ everyone who used it. Market Share: active ÷ every player with a ${kindT.toLowerCase()} on record. Brand Share: active ÷ every active ${ST.brand} player. Events: player-events with it. Tap a column's header to sort by it. From the stats file's equipment on every shot.`)]);
+    { const [b1, b2] = page.children; duo.append(b1, b2); } page.prepend(duo); fitDuo(duo);
+    return page;
+  }
+
+  /* (update 1409) on a computer the two panels side by side, as tall as the brands panel but never taller than the screen under the
+     top bar: the brands list and the models / players table scroll inside them */
+  function fitDuo(duo) {
+    const fit = () => {
+      if (!duo.isConnected) { removeEventListener("resize", fit); return; }
+      duo.style.removeProperty("--eq-h");
+      if (!matchMedia("(min-width: 1000px)").matches) return;
+      const bp = duo.querySelector(".eq-bpanel"); if (!bp) return;
+      const natural = bp.offsetHeight;
+      const rail = document.querySelector(".rail"), top = rail && /sticky|fixed/.test(getComputedStyle(rail).position) ? rail.getBoundingClientRect().bottom : 0;
+      const room = Math.max(320, Math.round(innerHeight - Math.max(0, top) - 24));
+      duo.style.setProperty("--eq-h", `${Math.min(natural, room)}px`);
+    };
+    requestAnimationFrame(fit); addEventListener("resize", fit);
   }
 
   // ---- Product Changes ----
