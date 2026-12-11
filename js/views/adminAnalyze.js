@@ -371,7 +371,9 @@ export async function render(main, { flash, routeId }) {
     if (!detailHere()) return; // (update 951: a phone, on a page that doesn't use it)
     lastDetailKey = dk;
     if (!detailCache.has(dk)) {
-      if (detailWhy.get(dk) !== undefined) return; // (already loading: that call puts it in)
+      if (detailWhy.get(dk) === null) { holdOn(); return; } // (already loading: that call puts it in) (update 1412: held till then)
+      if (detailWhy.get(dk) !== undefined) return;
+      holdOn(); /* (update 1412) any load of the detail (first draw, another tour or season): the page waits, never half-filled */
       await loadDetailLite(ds, dk, tour, years, true);
       if (!detailCache.has(dk)) { if (lastDetailKey === dk && fileId === ds.id && source === "tour" && detailWhy.get(dk)) refresh(); return; } // (none to use: the page redrawn once, with the reason)
     }
