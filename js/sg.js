@@ -187,6 +187,15 @@ export const STAT_DEFS = {
 };
 const STAT_ORDER = Object.keys(STAT_DEFS);
 const xLabels = new Map(); // "x:<squashed>" -> the stat type as written in the file, for stats we don't know
+/* (update 1404) A percentage written as a fraction (0.62) is made 62. Per group (a player's stat on one tour): when at least
+   more than half of its non-zero values are 1 or under, it's written as fractions, and each value of 1 or under is ×100. (It needed
+   every value at 1 or under, so a single row above 1, one already written as a percentage, left all of that player's
+   others as fractions: Pin-High 0.3% beside the field's 21%.) items: [{ g: group, x }]; get / set read and write a value. */
+export function fixFractions(items, get, set) {
+  const n = new Map();
+  for (const { g, x } of items) { const v = get(x); if (!Number.isFinite(v) || v === 0) continue; const c = n.get(g) || [0, 0]; c[0]++; if (Math.abs(v) <= 1.0001) c[1]++; n.set(g, c); }
+  for (const { g, x } of items) { const c = n.get(g); if (!c || c[1] * 2 <= c[0]) continue; const v = get(x); if (Number.isFinite(v) && v !== 0 && Math.abs(v) <= 1.0001) set(x, v * 100); }
+}
 /** A stat's definition (a stat type we don't know gets its name from the file, with no better / worse). */
 export function statDef(key) {
   if (STAT_DEFS[key]) return { key, ...STAT_DEFS[key] };
@@ -379,9 +388,9 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
   // A percentage written as a fraction (0.62) shows as 62%: per stat, when none of this player's values is above 1.
   // (update 546) per stat and tour: one tour's file can write Hit Fairway % as 0.62 and another's as 62, and a player
   // with both kept their fractions as they were (0.62%)
-  const fracKeys = new Set(), over = new Set(), fk = (rd, o) => `${o.k}\u0001${rd.tour || ""}`;
-  for (const rd of list) for (const o of rd.obs) if (o.file && statDef(o.k).pct) { fracKeys.add(fk(rd, o)); if (Math.abs(o.v) > 1.0001) over.add(fk(rd, o)); }
-  if (fracKeys.size) for (const rd of list) for (const o of rd.obs) { const k = fk(rd, o); if (o.file && fracKeys.has(k) && !over.has(k)) o.v *= 100; }
+  /* (update 1404) most of them, not all: see fixFractions() */
+  const fItems = []; for (const rd of list) for (const o of rd.obs) if (o.file && statDef(o.k).pct) fItems.push({ g: `${o.k}\u0001${rd.tour || ""}`, x: o });
+  if (fItems.length) fixFractions(fItems, (o) => o.v, (o, v) => { o.v = v; });
   if (idx.date !== undefined) list.sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
   if (hasEquip) fillModels(list);
   if (key) applyProductEdits(key, list);

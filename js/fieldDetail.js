@@ -17,7 +17,7 @@
  * Index 0 in the dictionary is "no value" (null).
  */
 
-import { fillModels, applyProductEdits } from "./sg.js";
+import { fillModels, applyProductEdits, fixFractions, statDef } from "./sg.js";
 
 const MAGIC = "TAD1";
 
@@ -226,6 +226,19 @@ export function decodeFieldDetail(bytes) {
       return rd;
     }),
   }));
+  /* (update 1404) files built before 1404 kept a player's percentage as fractions (0.3%) when one of their values was above 1:
+     where the field writes that stat as percentages (its typical non-zero value above 1.5), such a player's are put right here */
+  try {
+    const pctK = new Map(), isPct = (k) => { if (!pctK.has(k)) pctK.set(k, !!(k && statDef(k).pct)); return pctK.get(k); };
+    const per = [], fieldV = new Map(); let ob = 0;
+    for (const p of out) for (const rd of p.rounds) { const n = rd.obs.length;
+      for (let i = ob; i < ob + n; i++) { const k = d[oI[i * ON]]; if (!isPct(k)) continue; const v = oF[i * 2];
+        per.push({ g: `${p.key}\u0001${k}\u0001${rd.tour}`, k, x: i }); if (v) (fieldV.get(k) || fieldV.set(k, []).get(k)).push(Math.abs(v)); }
+      ob += n; }
+    const pctField = new Set([...fieldV].filter(([, vs]) => { vs.sort((x, y) => x - y); return vs[Math.floor(vs.length / 2)] > 1.5; }).map(([k]) => k));
+    const items = per.filter((it) => pctField.has(it.k));
+    if (items.length) fixFractions(items, (i) => oF[i * 2], (i, v) => { oF[i * 2] = v; });
+  } catch (err) { console.error(err); }
   // (update 709) a club model left empty: filled from the same event or the nearest one that season (as prepare() does)
   if (SN >= 7 && clubs) for (const p of out) { try { fillModels(p.rounds); applyProductEdits(p.key, p.rounds); } catch (err) { console.error(err); } }
   return out;
