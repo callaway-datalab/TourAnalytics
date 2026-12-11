@@ -230,7 +230,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       const rows = [...m.values()].filter((g) => g.info.kind === kind).map((g) => { const n = Math.max(1, g.rounds.size), sgs = sgCols.map(([, c]) => (c ? (g.byCat[c] || 0) : g.sg) / n);
         return { label: `${g.info.brand} ${g.info.model}`.trim(), kind, rounds: g.rounds.size, shots: g.shots, perRound: sgs[0], sgs,
           stats: stats.map(([k]) => (k === "__missTend" ? (g.miss && g.miss.L + g.miss.R > 0 ? (() => { const pl = Math.round((100 * g.miss.L) / (g.miss.L + g.miss.R));
-            return { v: pl, txt: `${pl}%L/${100 - pl}%R`, def: { key: "__missTend", label: "Miss Tendency", higher: null } }; })() : null)
+            return { v: pl, txt: `${pl}%/${100 - pl}%` /* (update 1373: no L / R) */, def: { key: "__missTend", label: "Miss Tendency", higher: null } }; })() : null)
             : g.obs[k]?.w ? { v: g.obs[k].s / g.obs[k].w, def: statDef(k) } : null)) }; })
         .sort((a, b) => b.perRound - a.perRound || b.rounds - a.rounds); // (update 521: best strokes gained per round first; 522: in its own part of the game)
       // (update 515) every event, coloured by the model used most in it: strokes gained per round with this kind's shots
@@ -451,14 +451,15 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   const foulEntry = (which, keep, label) => {
     if (!missKeys.some((k) => missOf(k) === which)) return null;
     const m = missSum(myAll, which, keep); if (!m.n) return null;
-    const vals = othersAll.map((p) => missSum(p.rounds, which, keep)).filter((x) => x.n).map((x) => x.t / x.n), value = m.t / m.n;
-    const rank = vals.length ? 1 + vals.filter((v) => v < value - 1e-9).length : null;
-    return { key: which, def: { key: which, label, higher: false, dp: 2 }, value, total: m.t, rounds: m.n, rank, of: rank ? everyone.length : null, fieldAvg: mean(vals) };
+    const vals = othersAll.map((p) => missSum(p.rounds, which, keep)).filter((x) => x.n).map((x) => x.t / x.n), rate = m.t / m.n;
+    const rank = vals.length ? 1 + vals.filter((v) => v < rate - 1e-9).length : null; // (ranked by a round, so fewer rounds isn't "better")
+    // (update 1373) the value shown is the total, not a round's
+    return { key: which, def: { key: which, label, higher: false, dp: 0 }, value: m.t, rate, total: m.t, rounds: m.n, rank, of: rank ? everyone.length : null, fieldAvg: null };
   };
   const foulCols = [["foulL", "Foul Balls Left"], ["foulR", "Foul Balls Right"]].filter(([w]) => missKeys.some((k) => missOf(k) === w));
   const foulGrid = foulCols.map(([w, lab]) => {
     const split = teeSplit ? teeRows.map((kind) => foulEntry(w, (o) => kindOf(o.dist) === kind, `${lab} · ${kind}`)) : [];
-    return { key: w, def: { key: w, label: lab, higher: false, dp: 2 }, cells: split.some(Boolean) ? split : split.map(() => null), all: foulEntry(w, null, lab) };
+    return { key: w, def: { key: w, label: lab, higher: false, dp: 0 }, cells: split.some(Boolean) ? split : split.map(() => null), all: foulEntry(w, null, lab) };
   });
   const missSplit = (() => {
     if (!missKeys.some((k) => /^miss/.test(missOf(k)))) return null;
@@ -1428,7 +1429,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const fmtN = (x) => Math.round(x).toLocaleString("en-US");
     const cntOf = (b) => {
       const n = Math.round(b.att || 0), k = b.key;
-      if (k === "foulL" || k === "foulR") return b.rounds ? `${fmtN(b.total)} in ${fmtN(b.rounds)} rds` : ""; // (update 1351)
+      if (k === "foulL" || k === "foulR") return b.rounds ? `in ${fmtN(b.rounds)} rds` : ""; // (update 1351; 1373: the total is the value)
       if (NOUN[k]) { const rr = n || b.rounds || 0; return rr ? `${fmtN(b.value * rr)} ${NOUN[k]} in ${fmtN(rr)} rds` : ""; }
       if (!n) return "";
       if (b.def.pct) return `${fmtN((b.value / 100) * n)} of ${fmtN(n)}`;
@@ -1453,19 +1454,19 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
       const fitsAt = (z) => { const k = (z - 9) / 5, ps = 5.6 + 1.6 * k;
         return rows.every((r) => (r.cells || []).every((b) => !b || 4 + 2 * k + textWidth(fmtStat(b.def, b.value), z, true) + 8 + pillW(b, ps) + 8 <= cellW)); };
       let vs = VS ?? 14; while (vs > 8 && !fitsAt(vs)) vs -= 0.5; // (the page's size; smaller only if this grid can't fit it)
-      const rowH = Math.round(Math.max(9, vs) + ROWPAD), top = colHeads.every((h) => !h) ? 3 : 16; // (update 627: room for the field bar, every tour)
+      const rowH = Math.round(Math.max(9, vs) + ROWPAD), top = colHeads.every((h) => !h) ? 3 : 12; // (update 627: room for the field bar, every tour; 1373: 12, not 16: less air under the headings)
       return { nameW, pad, w, cellW, vs, rowH, top, gh: top + rows.length * rowH + 3 };
     };
     const gridBox = (colHeads, rows, nameHead = null) => {
       const { nameW: NW, pad, w, cellW, vs, rowH: RH, top, gh } = layout(colHeads, rows), x = M;
       const NAME_W = NW + pad, ROW_H = RH, k = (vs - 9) / 5; // (k: 0 for the smallest cells, 1 for the roomiest)
       d.roundRect(x, y, w, gh, 8, { fill: P.mist });
-      if (nameHead && NW) cap(nameHead.toUpperCase(), x + 9, y + 11, P.soft, "left", 5.6); // (update 1326: the name column's heading)
+      if (nameHead && NW) cap(nameHead.toUpperCase(), x + 9, y + 10, P.soft, "left", 5.6); // (update 1326: the name column's heading)
       colHeads.forEach((lab, c) => {
         if (!lab) return;
         let t = lab.toUpperCase(), z = 5.6;
         while (z > 4.4 && textWidth(t, z, true) + 1.1 * t.length > cellW - 6) z -= 0.2;
-        cap(t, x + NAME_W + cellW * (c + 0.5) - 3, y + 11, P.soft, "center", z);
+        cap(t, x + NAME_W + cellW * (c + 0.5) - 3, y + 10, P.soft, "center", z);
       });
       for (let c = NW ? 0 : 1; c < colHeads.length; c++) { const lx = x + NAME_W + cellW * c - 3; d.line(lx, y + 4, lx, y + gh - 4, { color: "#d9d9de", width: 0.6 }); }
       rows.forEach((r, i) => {
@@ -1480,7 +1481,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           /* (update 1186) the value and its rank together, centred in the cell; what it's from centred under them */
           const vt = fmtStat(b.def, b.value), ps0 = 5.6 + 1.6 * k, gw = textWidth(vt, vs, true) + (b.rank ? 8 + pillW(b, ps0) : 0), mid = cx + cellW / 2 - 3, gx = Math.max(cx + 2, mid - gw / 2);
           d.text(vt, gx, ry + 4 + vs * 0.85, { size: vs, bold: true, color: P.ink }); // (colour is for the ranks)
-          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.max(1, Math.min(5, ROWPAD - 12)), { size: z, color: P.soft, align: "center" }); } }
+          { const ct = cntOf(b); if (ct) { const mw = cellW - 14 - 2 * k; let z = 6.2 + 0.8 * k; while (z > 4.6 && textWidth(ct, z, false) > mw) z -= 0.2; d.text(ct, mid, ry + 4 + vs * 0.85 + z + Math.max(1 + Math.max(0, vs - 10) * 0.5, Math.min(5, ROWPAD - 12)) /* (update 1373: more room under bigger numbers) */, { size: z, color: P.soft, align: "center" }); } }
           pillAt(b, gx + gw, ry + 4 + vs * 0.8, ps0);
           // (update 678: no "Avg" under the value: the player's own numbers only)
           // (update 571) where they sit in the field: worst on the left, best on the right; the tick is the field's average
@@ -1580,7 +1581,8 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
         if (queued[qi] && queued[qi][0] === null) queued[qi][0] = "Off-the-Tee"; } } // (update 1351; 1352: what followed it keeps the heading)
     /* (update 1326) everything on one page: tighter rows, then smaller numbers, until it fits */
     { const fits = () => queued.reduce((t, q) => t + heightOf(q), 0) + chartRoom <= H - 60 - y;
-      while (!fits() && ROWPAD > 15) ROWPAD -= 1;
+      while (!fits() && ROWPAD > 13) ROWPAD -= 1; // (update 1373: rows tighter before the numbers get smaller)
+      if (VS != null && VS > 12 && ROWPAD < 24) VS = 12; /* (update 1373) at most 12 pt once it had to shrink: bigger crowded the counts under the numbers */
       while (!fits() && (VS ?? 14) > 10) VS = (VS ?? 14) - 0.5;
       while (!fits() && ROWPAD > 12) ROWPAD -= 1;
       /* (update 1370) still over: smaller again (numbers to 8 pt, rows tight, the section gaps and the miss bar too) */
