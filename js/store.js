@@ -1130,7 +1130,7 @@ export function markThreadReadByUser(threadId) {
    Keyed by the code, so it can be set before they sign up and follows them after.
    (update 305) the same doc says whether they may message Callaway Analyst: { analyst } (missing = yes). */
 export function watchCalAccess(cb) {
-  return onSnapshot(collection(db, "calAccess"), (snap) => cb(new Map(snap.docs.map((d) => [d.id, { on: !!d.data().on, analyst: d.data().analyst !== false, coach: !!d.data().coach, scout: !!d.data().scout, equip: !!d.data().equip /* (update 1049) */, staff: !!d.data().staff /* (update 891) */, playerChat: d.data().playerChat ?? null }]))), () => cb(new Map()));
+  return onSnapshot(collection(db, "calAccess"), (snap) => cb(new Map(snap.docs.map((d) => [d.id, { on: !!d.data().on, analyst: d.data().analyst !== false, coach: !!d.data().coach, scout: !!d.data().scout, equip: !!d.data().equip, evals: !!d.data().evals /* (update 1418) */ /* (update 1049) */, staff: !!d.data().staff /* (update 891) */, playerChat: d.data().playerChat ?? null }]))), () => cb(new Map()));
 }
 export async function setCalAccess(code, on) {
   await setDoc(doc(db, "calAccess", code), { on: !!on, updatedAt: serverTimestamp() }, { merge: true });
@@ -1168,6 +1168,14 @@ export async function setScoutAccess(code, on) {
 /** (update 1049) Equipment: may they open Stats › Equipment (off unless turned on; the admin always can). */
 export async function setEquipAccess(code, on) {
   await setDoc(doc(db, "calAccess", code), { equip: !!on, updatedAt: serverTimestamp() }, { merge: true });
+}
+/** (update 1418) Stat Evaluations: may they open Rankings and Comparisons (off unless turned on; the admin always can). */
+export async function setEvalsAccess(code, on) {
+  await setDoc(doc(db, "calAccess", code), { evals: !!on, updatedAt: serverTimestamp() }, { merge: true });
+}
+export async function myEvalsAccess(inviteCode) {
+  if (!inviteCode) return false;
+  try { const s = await getDoc(doc(db, "calAccess", inviteCode)); return !!(s.exists() && s.data().evals); } catch { return false; }
 }
 export async function myEquipAccess(inviteCode) {
   if (!inviteCode) return false;

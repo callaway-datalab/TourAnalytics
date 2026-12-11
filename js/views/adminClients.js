@@ -7,7 +7,7 @@ import {
   watchInvites, watchUsers, createInvite, revokeInvite, sendPasswordReset, removeUserAccess, adminAllClients,
   UserError, adminStats, editAccess, syncTeams, aiUsage, reportRunsList,
   refreshInvite, deleteInvite, storageEstimate, createAnalystAccess, setAnalystPlayers, syncAllPlayersAnalysts,
-  createTeamAccess, setTeamPlayers, clearInviteExpiry, syncAccessLabels, watchCalAccess, setCalAccess, setAnalystAccess, setCoachAccess, setScoutAccess, setEquipAccess, setStaffAccess, migrateAnalysts, setPlayerChatAccess,
+  createTeamAccess, setTeamPlayers, clearInviteExpiry, syncAccessLabels, watchCalAccess, setCalAccess, setAnalystAccess, setCoachAccess, setScoutAccess, setEquipAccess, setEvalsAccess, setStaffAccess, migrateAnalysts, setPlayerChatAccess,
 } from "../store.js";
 import { clientKey, formatCode, isTeamKey, roleLabel, ANALYST_ROLE } from "../data.js";
 
@@ -740,6 +740,18 @@ export async function render(main, { flash }) {
     });
     return box;
   }
+  // (update 1418) Stat Evaluations (Rankings and Comparisons) on or off for this person (their code); off unless turned on
+  function evalsToggle(inv, user) {
+    const gone = inv.revoked || (inv.usedBy && !user);
+    const box = el("input", { type: "checkbox", checked: !!calCache.get(inv.code)?.evals, disabled: !!gone, "aria-label": `Stat Evaluations for ${user?.name || inv.clientLabel || formatCode(inv.code)}`, title: "Let them open Rankings and Comparisons" });
+    box.addEventListener("change", async () => {
+      box.disabled = true;
+      try { await setEvalsAccess(inv.code, box.checked); const c = calCache.get(inv.code) || {}; calCache.set(inv.code, { ...c, evals: box.checked }); flash(box.checked ? "They can open Rankings and Comparisons (from their next visit)." : "Rankings and Comparisons are closed for them (from their next visit).", "ok"); }
+      catch (err) { box.checked = !box.checked; flash("Couldn\u2019t change that. Try again.", "error"); }
+      box.disabled = false;
+    });
+    return box;
+  }
   // (update 1049) Equipment on or off for this person (their code); off unless turned on
   function equipToggle(inv, user) {
     const gone = inv.revoked || (inv.usedBy && !user);
@@ -814,7 +826,7 @@ export async function render(main, { flash }) {
 
     if (!rows.length) { mount(invitesBox, el("p", { class: "empty" }, "No codes match.")); return; }
     mount(invitesBox, el("div", { class: "table-scroll five-rows codes-rows" }, el("table", { class: "plain" }, [
-      el("thead", {}, el("tr", {}, ["Code", "Name", "Email", "User Type", "Team of", "Status", "Cal", "Analyst", "Coaching", "Scouting", "Equipment", "Sign-ins", "Last sign-in", "Account created", ""].map((h) => el("th", {}, h)))), /* (update 849: Account created) */
+      el("thead", {}, el("tr", {}, ["Code", "Name", "Email", "User Type", "Team of", "Status", "Cal", "Analyst", "Coaching", "Stat Evaluations", "Scouting", "Equipment", "Sign-ins", "Last sign-in", "Account created", ""].map((h) => el("th", {}, h)))), /* (update 849: Account created) */
       el("tbody", {}, rows.flatMap(({ inv, user, grants, typeLabels, email, status, teamOf, teamOfMake }) => { const tr = el("tr", { class: "code-row" }, [
         el("td", {}, el("code", {}, formatCode(inv.code))),
         el("td", {}, [
@@ -825,7 +837,7 @@ export async function render(main, { flash }) {
         el("td", {}, el("span", { class: "type-tags" }, [...typeLabels.map(([cls, l]) => el("span", { class: `tag type-${cls}` }, l)), user && fakeMap.has(user.uid) ? el("span", { class: "tag type-fake", title: "A test account you made" }, "Fake") : null])),
         el("td", {}, teamOf),
         el("td", {}, status),
-        el("td", { class: "cal-cell" }, calToggle(inv, user)), el("td", { class: "cal-cell" }, staffToggle(inv, user)), el("td", { class: "cal-cell" }, coachToggle(inv, user)), el("td", { class: "cal-cell" }, scoutToggle(inv, user)), el("td", { class: "cal-cell" }, equipToggle(inv, user)),
+        el("td", { class: "cal-cell" }, calToggle(inv, user)), el("td", { class: "cal-cell" }, staffToggle(inv, user)), el("td", { class: "cal-cell" }, coachToggle(inv, user)), el("td", { class: "cal-cell" }, evalsToggle(inv, user)), el("td", { class: "cal-cell" }, scoutToggle(inv, user)), el("td", { class: "cal-cell" }, equipToggle(inv, user)),
         el("td", { class: "num" }, user ? num(signSince ? signSince.get(user.uid) || 0 : user.signInCount || 0) : el("span", { class: "muted" }, "\u2014")), /* (update 842: since the reset) */
         el("td", { class: "nowrap" }, user?.lastSignInAt ? formatWhen(user.lastSignInAt) : el("span", { class: "muted" }, user ? "Not yet" : "\u2014")),
         el("td", { class: "nowrap" }, (user?.createdAt || inv.usedAt) ? formatWhen(user?.createdAt || inv.usedAt) : el("span", { class: "muted" }, "\u2014")), /* (update 849) */
@@ -835,7 +847,7 @@ export async function render(main, { flash }) {
       const line = (k, v) => el("div", { class: "cd-line" }, [el("span", { class: "cd-k" }, k), el("span", { class: "cd-v" }, v)]);
       const more = el("tr", { class: "code-more", hidden: true }, el("td", { colspan: "11" }, el("div", { class: "cd-grid" }, [
         line("Code", el("code", {}, formatCode(inv.code))), line("Email", email || "\u2014"), line("Team of", teamOfMake()),
-        line("Cal", calToggle(inv, user)), line("Analyst", staffToggle(inv, user)), line("Coaching", coachToggle(inv, user)), line("Scouting", scoutToggle(inv, user)), line("Equipment", equipToggle(inv, user)), line("Sign-ins", user ? num(user.signInCount || 0) : "\u2014"),
+        line("Cal", calToggle(inv, user)), line("Analyst", staffToggle(inv, user)), line("Coaching", coachToggle(inv, user)), line("Stat Evaluations", evalsToggle(inv, user)), line("Scouting", scoutToggle(inv, user)), line("Equipment", equipToggle(inv, user)), line("Sign-ins", user ? num(user.signInCount || 0) : "\u2014"),
         line("Last sign-in", user?.lastSignInAt ? formatWhen(user.lastSignInAt) : user ? "Not yet" : "\u2014"),
         line("Account created", (user?.createdAt || inv.usedAt) ? formatWhen(user?.createdAt || inv.usedAt) : "\u2014"), /* (update 849) */
         el("div", { class: "cd-actions" }, codeActions(inv, user, grants)),

@@ -140,8 +140,8 @@ const sectionsFor = (kind) => {
     // (update 833) Stats' views are its row of pages (the tabs that were on the page): each opens Stats on that view
     // (update 930) Rankings (the old Leaderboards › Historical) right after Player Stats; Tournament Results moved to Leaderboards as Historical
     ...STATS_VIEWS.filter(([v]) => v === "full").map(statsItem),
-    ["Rankings", "#/rankings", admin ? ["admin-analyze"] : ["leaderboards"], { notView: "results" }],
-    ...STATS_VIEWS.filter(([v]) => v !== "full" && !PLAY_VIEWS.includes(v) && !FOLLOW_VIEWS.includes(v) && (v !== "scout" || window.__taScout) && (v !== "equip" || window.__taEquip)).map(statsItem), /* (update 891: Scouting only with access) */ // (update 858: What's in the Bag and Practice & Goals are under Play)
+    ...(window.__taEvals ? [["Rankings", "#/rankings", admin ? ["admin-analyze"] : ["leaderboards"], { notView: "results" }]] : []), /* (update 1418: Stat Evaluations) */
+    ...STATS_VIEWS.filter(([v]) => v !== "full" && !PLAY_VIEWS.includes(v) && !FOLLOW_VIEWS.includes(v) && (v !== "scout" || window.__taScout) && (v !== "equip" || window.__taEquip) && (v !== "compare" || window.__taEvals)).map(statsItem), /* (update 891: Scouting only with access) */ // (update 858: What's in the Bag and Practice & Goals are under Play)
     // (update 160) no Performance Reports page
     // (update 188) Comparisons: a player's rounds side by side (Live Feed moved up to the top bar)
     // (update 817) the Player Dossier (Overview), Course Fit and Practice & Goals are tabs on Stats now

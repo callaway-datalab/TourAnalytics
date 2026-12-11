@@ -4,7 +4,7 @@ import { teamLabels } from "./names.js";
 import { getUserProfile, getTeamRoster, fetchInvite } from "./store.js";
 import { whenReady, getState, subscribe } from "./auth.js";
 import { renderShell, sectionNav, flash, placeSubhead } from "./ui.js";
-import { toInternal, showPretty, setBases } from "./pageUrls.js"; // (update 1004)
+import { toInternal, showPretty, setBases, bases } from "./pageUrls.js"; // (update 1004)
 
 // [pattern, guard, loader, routeId] — routeId drives which nav item is "current".
 const ROUTES = [
@@ -330,6 +330,17 @@ async function render() {
     else if (pv) window.__taEquip = false;
     else if (window.__taEquipFor !== state.user?.uid) { window.__taEquipFor = state.user?.uid;
       window.__taEquip = state.profile?.inviteCode ? await within(import("./store.js").then((m) => m.myEquipAccess(state.profile.inviteCode)), 5000, false) : false; } }
+  // (update 1418) Stat Evaluations (Rankings and Comparisons): the same, with its own tick on User Access
+  { const pv = !!(previewClient || getPreviewTeam());
+    if (state.isAdmin && !pv) window.__taEvals = true;
+    else if (pv) window.__taEvals = false;
+    else if (window.__taEvalsFor !== state.user?.uid) { window.__taEvalsFor = state.user?.uid;
+      window.__taEvals = state.profile?.inviteCode ? await within(import("./store.js").then((m) => m.myEvalsAccess(state.profile.inviteCode)), 5000, false) : false; } }
+  /* without it: Rankings and Comparisons (old links, bookmarks, buttons on other pages) open Player Stats instead */
+  if (!window.__taEvals) {
+    const q0 = new URLSearchParams(innerRaw.split("?")[1] || ""), v0 = q0.get("view");
+    if ((routeId === "leaderboards" && v0 !== "results") || routeId === "comparisons" || (v0 === "compare" && ["dashboard", "dataset", "player-stats", "admin-player-stats"].includes(routeId))) { navigate(bases().stats); return; }
+  }
   // (update 522) Course Prep is open to everyone too
   if (routeId === "team") {
     const keys = teamKeys();
