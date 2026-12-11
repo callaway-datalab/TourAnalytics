@@ -26,7 +26,7 @@ export async function render(main, { previewClient, flash }) {
   const teamRole = previewClient?.role || null; // set when a coach, caddy, ... is viewing a player
 
   const tabs = el("nav", { class: "subnav small", "aria-label": "Data files" });
-  const box = el("div", { class: "embedded-dataset" });
+  const box = el("div", { class: "embedded-dataset" }, el("p", { class: "empty center ta-loading boot-wait" }, "Loading Data\u2026")); /* (update 1428) the Loading Data screen stays up until the stats are drawn */
   const roundsTableBox = el("div");
   const tourBox = el("div", {}, [tabs, box, roundsTableBox]);
   const enteredBox = el("div", { class: "embedded-dataset entered-box" });
@@ -96,50 +96,49 @@ export async function render(main, { previewClient, flash }) {
   drawSource();
 
   let current = null;       // id of the file on screen
-  let shownVersion = null;  // id + upload time, so a re-upload refreshes the view
+  let shownVersion = null, showGen = 0; /* (update 1428) showGen: only the latest draw goes on */  // id + upload time, so a re-upload refreshes the view
   let stopDataset = () => {};
   const dashState = {};
 
   const show = async (d) => {
     const version = `${d.id}|${d.uploadedAt?.toMillis?.() ?? ""}`;
     if (version === shownVersion) return;
-    shownVersion = version;
+    shownVersion = version; const tok = ++showGen, stale = () => shownVersion !== version || tok !== showGen;
     stopDataset(); stopDataset = () => {};
     const idx = detectColumns(d.columns || []);
     if (isShotData(idx)) {
-      mount(box, el("p", { class: "empty center ta-loading" }, "Loading\u2026"));
+      mount(box, el("p", { class: "empty center ta-loading boot-wait" }, "Loading Data\u2026")); /* (update 1428) the app's Loading Data screen waits for this */
       const [rows, summary] = await Promise.all([getDatasetRows(clientKey, d.id, d.chunkCount), getFieldStats(d.id).catch(() => null)]);
-      if (shownVersion !== version) return;
+      if (stale()) return;
       // Names without "(ID)": a coach keeps the ID only for their own players who share a name.
       const tl = previewClient?.role ? teamLabels(effectiveTeam(getState()).teamAccess) : new Map();
       const shown = (key, name) => tl.get(key) ?? plainName(name || key.replace(/^c_/, ""));
       const field = summaryPlayers(summary).map((p) => ({ ...p, label: shown(p.key, p.name) }));
       const label = field.find((p) => p.key === clientKey)?.label || shown(clientKey, d.playerName || previewClient?.label || d.clientLabel);
       const me = { key: clientKey, label, rounds: [...prepare(rows, idx, clientKey), ...enteredRs].sort((a, b) => String(a.date).localeCompare(String(b.date))) }; // (update 223: and the entered rounds)
-      const inner = el("div");
-      mount(box, inner);
-      const dash = sgDashboard(inner, { me, field: field.length ? field : [{ ...me, summaryOnly: true }], idx, mode: "player", teamRole, state: dashState, updatedAt: d.uploadedAt?.toMillis?.() ?? null, viewHost, lead: sourcePills, leadHome: sourceHome });
-      stopDataset = () => dash.destroy();
-      tourDashNow = dash;
       // The admin looking through a player's portal can read everyone's full data: load it, so the charts by
       // lie, distance and club get their comparison dashes and Rank filter too (players only have the summary).
       const st0 = getState();
       const adminFull = st0.isAdmin && previewClient && !previewClient.self && field.length;
       // Everyone else (players, team members, and the admin on a phone): the field's per-round lie / distance
       // detail from Cloud Storage, so ranks break down by lie and distance too. Kept on the device per upload.
+      // (update 1428) loaded before the page is drawn, so the distance ranks and bars are there from the start
+      let full = null;
       if (field.length && !(adminFull && !(await import("../fieldCache.js")).isLiteDevice())) {
-        const myVersion = version;
-        (async () => {
-          const { getFieldDetail } = await import("../fieldStore.js");
+        try { const { getFieldDetail, withSummary } = await import("../fieldStore.js");
           const res = await getFieldDetail(d.id, d.uploadedAt?.toMillis?.() ?? 0);
-          if (!res?.players || shownVersion !== myVersion) return;
-          const { withSummary } = await import("../fieldStore.js"); // (update 543: a phone's partial detail filled out from the summary)
-          const players = withSummary(field, res);
-          const full = players.map((p) => (p.key === clientKey ? { key: p.key, label, rounds: me.rounds } : { key: p.key, label: shown(p.key, p.name), rounds: p.rounds })).filter((p) => p.rounds.length);
-          if (!full.some((p) => p.key === clientKey)) full.push(me);
-          if (full.length >= 2) dash.update({ field: full });
-        })();
-      }
+          if (stale()) return;
+          if (res?.players) { const players = withSummary(field, res); // (update 543: a phone's partial detail filled out from the summary)
+            full = players.map((p) => (p.key === clientKey ? { key: p.key, label, rounds: me.rounds } : { key: p.key, label: shown(p.key, p.name), rounds: p.rounds })).filter((p) => p.rounds.length);
+            if (!full.some((p) => p.key === clientKey)) full.push(me);
+            if (full.length < 2) full = null; } }
+        catch (e) { console.warn("field detail", e); }
+        if (stale()) return; }
+      const inner = el("div");
+      mount(box, inner);
+      const dash = sgDashboard(inner, { me, field: full || (field.length ? field : [{ ...me, summaryOnly: true }]), idx, mode: "player", teamRole, state: dashState, updatedAt: d.uploadedAt?.toMillis?.() ?? null, viewHost, lead: sourcePills, leadHome: sourceHome });
+      stopDataset = () => dash.destroy();
+      tourDashNow = dash;
       if (adminFull) {
         const myVersion = version;
         (async () => {
