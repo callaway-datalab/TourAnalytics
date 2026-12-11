@@ -34,6 +34,7 @@ export async function render(main, { previewClient }) {
   // (update 931) Leaderboards › Historical (?view=results): every tournament, the winners, wins and top 10s; with a player
   // picked in the header, his Tournament Results instead (and the moment one is picked)
   if (hashViewOf() === "results") { /* (update 1004: read through the label addresses) */
+    if (!team.isTeam && myKey) { location.replace("#/dashboard?view=results"); return () => {}; } /* (update 1429) a player: Historical is their own tournament results (events, cuts, wins, top 10s, average finish), not every tournament's */
     const C = await import("../current.js");
     if (C.currentPlayer()?.key) { location.replace(`${C.statsHref()}?view=results`); return; }
     dashState.view2 = "results";
