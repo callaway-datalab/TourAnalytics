@@ -148,6 +148,7 @@ export async function render(main, { flash, routeId }) {
 
   async function refresh() {
     dash?.destroy(); dash = null; sourceHome.hidden = true;
+    { const ds0 = source === "tour" ? datasets.find((d) => d.id === fileId) : null; if (!(ds0 && isLiteDevice() && isShotData(detectColumns(ds0.columns || [])))) holdOff(); } /* (update 1412) only the phone's path waits on the detail */
     if (source === "entered") return refreshEntered();
     if (source === "practice") return refreshPractice();
     const ds = datasets.find((d) => d.id === fileId);
@@ -294,7 +295,7 @@ export async function render(main, { flash, routeId }) {
       if (token !== loadToken) return;
       return drawLite(ds, idx, list, "");
     }
-    status.textContent = "Loading players\u2026";
+    if (detailHere()) holdOn(); else status.textContent = "Loading players\u2026"; /* (update 1412) */
     const summary = await getFieldStats(ds.id).catch(() => null);
     if (token !== loadToken) return;
     const pk = `lite|${ds.id}|${uploaded}`;
@@ -333,6 +334,7 @@ export async function render(main, { flash, routeId }) {
       })()
       : "Couldn\u2019t load the lie and distance detail, so rankings don\u2019t break down by lie or distance.";
     drawLite(ds, idx, fieldPlayers, note, why === "paused");
+    if (why === undefined && ranked && detailHere()) holdOn(); /* (update 1412) */
     // (update 569) asked for once the dashboard has drawn and picked its tour and seasons (its first word on the tour asks
     // for it; this is the fallback): no load of the last-used tour's detail before switching to this player's
     if (why === undefined) setTimeout(() => { if (fileId !== ds.id || source !== "tour") return; const tt = dashState.tour?.[0] ?? activeTour() ?? null, k = detailKeyOf(ds, tt); if (!detailCache.has(k) && detailWhy.get(k) === undefined) applyDetail(ds, k, tt, yearsWanted()); }, 60);
@@ -356,7 +358,16 @@ export async function render(main, { flash, routeId }) {
   }
   // (update 569) the detail put into the dashboard already on screen (no blank page, no redraw from scratch): it came in,
   // or the tour or seasons changed. Loaded first if it isn't here yet.
+  /* (update 1412) a phone: the page held out of sight (built, so its charts measure right) with "Loading Data…" in its place
+     until the lie / distance detail is in or its reason known, so it never shows half-filled; at app start the Loading Data
+     screen stays up over it (router.js waits on .boot-wait) */
+  const holdOn = () => { body.style.visibility = "hidden"; status.textContent = "Loading Data\u2026"; status.classList.add("boot-wait", "ta-loading"); };
+  const holdOff = () => { body.style.visibility = ""; if (status.classList.contains("boot-wait")) { status.classList.remove("boot-wait", "ta-loading"); if (status.textContent === "Loading Data\u2026") status.textContent = ""; } };
   async function applyDetail(ds, dk, tour, years) {
+    try { return await applyDetail0(ds, dk, tour, years); }
+    finally { const k = lastDetailKey; if (!detailHere() || !k || detailCache.has(k) || detailWhy.get(k) != null) holdOff(); }
+  }
+  async function applyDetail0(ds, dk, tour, years) {
     if (!detailHere()) return; // (update 951: a phone, on a page that doesn't use it)
     lastDetailKey = dk;
     if (!detailCache.has(dk)) {
@@ -397,6 +408,7 @@ export async function render(main, { flash, routeId }) {
   }
 
   function drawLite(ds, idx, players, note, paused = false, opt = {}) {
+    holdOff();
     fieldPlayers = players;
     const notes = [pendingNote, note]; pendingNote = "";
     status.textContent = notes.filter(Boolean).join(" ");
@@ -547,6 +559,7 @@ export async function render(main, { flash, routeId }) {
     ? el("a", { href: `#/view-as/${encodeURIComponent(player.key)}?label=${encodeURIComponent(player.label)}` }, `See ${player.label}'s portal`)
     : null);
 
+  if (source === "tour" && isLiteDevice() && detailHere()) holdOn(); /* (update 1412) from the start, so the app's Loading Data screen waits too */
   const stopFiles = watchAdminDatasets((list) => {
     datasets = list; // newest first
     const sg = list.find((d) => isShotData(detectColumns(d.columns || [])));

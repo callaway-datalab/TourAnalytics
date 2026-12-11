@@ -119,10 +119,10 @@ function coverOff() {
  * the cover up until that line is replaced */
 function coverAfter(main) {
   if (!bootCover) return;
-  const wait = main.querySelector(".td-feed > .td-wait");
+  const wait = main.querySelector(".td-feed > .td-wait, .boot-wait"); /* (update 1412) and the Stats page on a phone, until its detail is in */
   if (!wait) { coverOff(); return; }
-  const mo = new MutationObserver(() => { if (!wait.isConnected) { mo.disconnect(); coverOff(); } });
-  mo.observe(main, { childList: true, subtree: true });
+  const mo = new MutationObserver(() => { if (!wait.isConnected || !wait.matches(".td-wait, .boot-wait")) { mo.disconnect(); coverOff(); } });
+  mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   setTimeout(() => mo.disconnect(), 25000);
 }
 /* (update 1228) Loading Data can't stick on weak signal: each try has 20 s. Still not in: one more try (the screen says
