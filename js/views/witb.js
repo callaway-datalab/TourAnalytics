@@ -286,9 +286,14 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     saveB.addEventListener("click", async () => {
       const next = { ...c, cat: ecat.value, type: etype.value, brand: eb.value.trim(), model: em.value.trim(), note: en.value.trim(),
         shaft: es.value.trim(), flex: ef.value, weight: ew.value ? String(Math.round(Number(ew.value))) : "", yards: ey.value ? String(Math.round(Number(ey.value))) : "" };
-      if (library.some((x) => x.id !== c.id && same(x, next))) { flash("You already have a club with exactly these details. Change something (even the note) to keep both.", "error"); return; }
-      library = library.map((x) => (x.id === c.id ? next : x));
+      /* (update 1430) a new name: the stats data's club of that name follows (every event); the same club and name as another in the list: the two merge */
+      const tm = tourMatch(c), renamed = nrm(clubMake(next)) !== nrm(clubMake(c)), twin = library.find((x) => x.id !== c.id && x.cat === next.cat && x.type === next.type && nrm(clubMake(x)) === nrm(clubMake(next)));
+      if (twin) { const keep = { ...twin }; for (const k of ["note", "shaft", "flex", "weight", "yards"]) if (!keep[k] && next[k]) keep[k] = next[k];
+        library = library.filter((x) => x.id !== c.id).map((x) => (x.id === twin.id ? keep : x)); if (inBag.includes(c.id)) inBag = [...new Set(inBag.map((id) => (id === c.id ? twin.id : id)))]; }
+      else library = library.map((x) => (x.id === c.id ? next : x));
       editing = null; draw(); await save();
+      if (renamed && tm.length && dataKey) { try { await renameGear(tm.map((t) => t.gear), clubMake(next)); flash("Saved. Reloading so every page uses the new name\u2026", "info"); location.reload(); return; } catch (err) { console.error(err); flash("Your list is saved, but the stats data's name couldn't be changed just now.", "error"); } }
+      if (twin) flash(`Merged with your other ${clubLabel(twin)} (${clubMake(twin)}).`, "info");
     });
     cancelB.addEventListener("click", () => { editing = null; draw(); });
     return el("tr", { class: "club-edit" }, el("td", { colspan: "6" }, el("div", { class: "club-add club-edit-form" }, [ecat, etype, eb, em, ey, es, ef, ew, en, el("div", { class: "edit-actions" }, [saveB, cancelB])])));
@@ -351,6 +356,10 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   // rounds and strokes gained per round, from the shot data) and its own (rounds entered and strokes gained per attempt).
   // A club from the stats data that isn't in the list shows too (tap it to put it in the bag, or + to add it to the list).
   const nrm = (x) => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
+  /* (update 1430) the stats data's club renamed at every event; the same name as another of its clubs: the two become one */
+  const renameGear = async (gears, name) => { const pe = peMod || await import("../productEdits.js"), kd = (g) => String(g || "").split("|")[0];
+    const renames = [...new Set(gears.filter(Boolean))].map((g) => ({ from: g, to: `${kd(g)}|${name}`, kind: kd(g) })).filter((r) => r.from !== r.to); if (!renames.length) return;
+    await pe.saveWitbEdits(dataKey, { renames }, dataName === "You" ? state.profile?.name || "" : dataName); };
   // (update 1285) a club and the stats data's: the same club, or the data's Non-Driver and a fairway wood / hybrid (edited from it)
   const ndSame = (c, t) => (c.cat === t.cat && c.type === t.type) || (t.cat === "Non-Driver" && ["Fairway Wood", "Hybrid"].includes(c.cat));
   const tourMatch = (c) => (tourT?.career || []).filter((t) => ndSame(c, t) && nrm(`${t.brand} ${t.model}`) === nrm(clubMake(c)));
@@ -364,17 +373,23 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   let peMod = null; import("../productEdits.js").then((m) => { peMod = m; if (loaded) draw(); }).catch(() => {});
   const materialize = (t) => { if (readOnly || !t.cat || !t.type) return null; const have = library.find((y) => y.cat === t.cat && y.type === t.type && nrm(clubMake(y)) === nrm(`${t.brand} ${t.model}`)); if (have) return have;
     const x = { id: newClubId(), cat: t.cat, type: t.type, brand: t.brand, model: t.model, note: "From the stats data" }; library = [...library, x]; return x; };
+  const canRename = () => !readOnly && !!dataKey; /* (dataKey: set further down) */
+  const renameBox = (t, parts) => { const was = `${t.brand} ${t.model}`.trim(), inp = el("input", { type: "text", class: "witb-e-name", value: was, maxLength: 90, "aria-label": "Brand and model" }), sv = el("button", { type: "button", class: "btn ghost small" }, "Save name"), m = el("p", { class: "muted small", role: "status" });
+    sv.addEventListener("click", async () => { const nn = inp.value.trim().replace(/\s+/g, " "); if (!nn || nrm(nn) === nrm(was)) return; sv.disabled = true; m.textContent = "Saving\u2026";
+      try { await renameGear(parts.map((x) => x.gear), nn); m.textContent = "Saved. Reloading so every page uses the new name\u2026"; location.reload(); } catch (err) { console.error(err); sv.disabled = false; m.textContent = "Couldn\u2019t save the new name just now."; } });
+    return el("div", { class: "witb-pop-edit" }, [el("p", { class: "muted small" }, "Edit the name (every event in the stats data). Give it the same name as another club and the two are merged."), el("div", { class: "cp-btns witb-pop-btns" }, [inp, sv]), m]); };
   const virtRow = (t, inSet = false) => {
     const parts = t.members || [t], canAdd = !readOnly && parts.every((m) => m.cat && m.type), addAll = () => parts.map(materialize).filter(Boolean); // (a set: each of its clubs)
     const add = canAdd ? el("button", { type: "button", class: "link club-edit-btn", title: "Add it to the list", "aria-label": `Add ${t.label} to the list` }, "+ Add") : null;
     add?.addEventListener("click", (e) => { e.stopPropagation(); if (addAll().length) { draw(); save(); } });
     const tr = el("tr", { class: `club-row witb-virt${inSet ? " in-set" : ""}`, ...(!canAdd ? {} : { tabindex: "0", role: "button", title: "From the stats data. Tap to put it in the bag." }) }, [
-      el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, [t.label, t.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null]), el("span", { class: "mobile-make" }, `${t.brand} ${t.model}`.trim()), dataNote(t.gear)]),
+      el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, [t.label, t.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null]), el("span", { class: "mobile-make" }, `${t.brand} ${t.model}`.trim()), el("span", { class: "club-note" }, "From the stats data") /* (update 1430) */, dataNote(t.gear)]),
       el("td", { class: "c-make" }, `${t.brand} ${t.model}`.trim() || "\u2014"), ...tourCells(tAgg(t.members || [t])), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, add)]);
     const go = () => { const xs = addAll(); if (xs.length === 1) toggle(xs[0]); else if (xs.length) { inBag = [...new Set([...inBag, ...xs.map((x) => x.id)])].slice(0, MAX_CLUBS); draw(); save(); } };
     /* (update 1100) a tap opens the club's pop-up; Put in Bag there adds it to the list and the bag */
     const pop = () => clubPop({ kicker: viewing ? `${viewing}\u2019s bag` : "My bag", title: t.label, make: `${t.brand} ${t.model}`.trim(), inBag: false,
       tiles: [["Tour seasons", t.seasons || "\u2014"], ["Tour rounds", String(t.rounds)], ["Tour SG / round", sgF(t.sg), t.sg == null ? "" : t.sg >= 0 ? "pos" : "neg"]], evs: mergeEvs(parts), evNote: "No tournaments on record.",
+      extra: canRename() && parts.every((x) => x.gear) ? [renameBox(t, parts)] : null, /* (update 1430) its name put right, from the stats data too */
       action: canAdd ? async (put) => { if (put) go(); } : null });
     tr.setAttribute("tabindex", "0"); tr.setAttribute("role", "button");
     tr.addEventListener("click", pop); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pop(); } });
