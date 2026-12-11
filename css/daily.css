@@ -6463,3 +6463,5 @@ html[data-theme] .rank-pop > h3 { display: none !important; }
   .eq-tpanel .eq-t th, .eq-tpanel .eq-t td { padding: 7px 3px !important; }
   .eq-tpanel .eq-t > thead th { font-size: 0.58rem !important; letter-spacing: 0; }
 }
+/* (update 1433) a player's header (no player chip): the Cal icon as far from the tour as from the menu */
+@media (min-width: 641px) { html[data-theme] .rail .tour-chip:has(+ .cur-chip[hidden]) { margin-right: 4px !important; } } /* (its -15px overlaps the player chip, which a player doesn't have) */
