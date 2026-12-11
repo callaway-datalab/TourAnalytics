@@ -89,7 +89,8 @@ export async function drawHeat(ctx, course) {
   const sayNoImg = (n, why) => { imgNote.hidden = !why; if (why) imgNote.textContent = why === "none" ? `No image for hole ${n} yet. ${ctx.state?.isAdmin && !effectiveTeam(ctx.state).preview ? `Upload this course\u2019s hole images on Upload Data \u2192 Strategy Maps (a folder named ${meta.courseNum || "with its courseNum"}).` : "It\u2019s on its way."}` : `Hole ${n}\u2019s image couldn\u2019t be loaded. Check your connection and open the hole again.`; };
   /* (update 1331) Cal's targets switched on but none for this shot (too few shots to circle): said on the map */
   const noTgt = el("div", { class: "sh-notgt", hidden: true, role: "status" });
-  const stageWrap = el("div", { class: "sh-stage-wrap", "data-own-taps": "" /* (update 1373: its taps move the circle; not "outside" its pop-up) */ }, [stage, pop, noTgt]); // (update 501: the popup can sit above or below the map)
+  const frame = el("div", { class: "sh-frame" }, stage); // (update 1383) the map's box the page's width, blank either side of a narrow hole
+  const stageWrap = el("div", { class: "sh-stage-wrap", "data-own-taps": "" /* (update 1373: its taps move the circle; not "outside" its pop-up) */ }, [frame, pop, noTgt]); // (update 501: the popup can sit above or below the map)
   const legend = el("div", { class: "sh-legend" });
   queueMicrotask(setHeat); /* (update 997: the button's state once everything's made) */
   const keys = el("div", { class: "sh-keys" });
@@ -773,14 +774,14 @@ export async function drawHeat(ctx, course) {
     const step = () => { if (me !== holdT || performance.now() > until || !stage.isConnected) return; const dy = stage.getBoundingClientRect().top - top0; if (Math.abs(dy) > 0.5) window.scrollBy(0, dy); requestAnimationFrame(step); };
     requestAnimationFrame(step); };
   window.addEventListener("touchstart", () => { holdT++; }, { passive: true, capture: true });
-  stage.addEventListener("touchstart", (e) => {
+  frame.addEventListener("touchstart", (e) => { /* (update 1383: the blank edges too) */
     if (e.target.closest(".sh-pop, .sh-zbar") || cdrag) return;
     const sr = stage.getBoundingClientRect(), t = e.touches;
     if (t.length === 2) tg = { pinch: true, d: dist2(t), z: zm.z, cx: (t[0].clientX + t[1].clientX) / 2 - sr.left, cy: (t[0].clientY + t[1].clientY) / 2 - sr.top, tx: zm.tx, ty: zm.ty };
     else if (t.length === 1) tg = { pinch: false, x: t[0].clientX, y: t[0].clientY, tx: zm.tx, ty: zm.ty, zoomed: zm.z > 1.001 };
     zm.moved = false;
   }, { passive: true });
-  stage.addEventListener("touchmove", (e) => {
+  frame.addEventListener("touchmove", (e) => { /* (update 1383: the blank edges too) */
     if (cdrag) { e.preventDefault(); return; } // (update 502: dragging the circle, not the page; 605: from near it too)
     if (!tg) return;
     const t = e.touches;
@@ -795,7 +796,7 @@ export async function drawHeat(ctx, course) {
       zm.tx = tg.tx + dx; zm.ty = tg.ty + dy; clampZoom(); applyZoom(false);
     }
   }, { passive: false });
-  stage.addEventListener("touchend", (e) => {
+  frame.addEventListener("touchend", (e) => { /* (update 1383: the blank edges too) */
     if (!tg) return;
     if (tg.pinch || tg.zoomed) { if (!e.touches.length) { if (zm.moved) drawAll(); tg = null; } return; }
     const c = e.changedTouches[0], dx = c.clientX - tg.x, dy = c.clientY - tg.y; tg = null;

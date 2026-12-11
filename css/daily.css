@@ -6279,3 +6279,6 @@ html[data-theme] .sh-panel > .sh-calkey { margin: 6px 0 2px; }
   .sh-calrow .cal-read.folded .cal-read-chev { width: auto; margin-left: 2px; }
 }
 @media (max-width: 640px) { .sh-calrow > .sh-strat:not(:has(.cal-read:not(.folded))) .cal-read.folded { width: max-content; max-width: 100%; } }
+/* (update 1383) Strategy Maps: the map's box as wide as everything else, the hole centred in it (blank either side) */
+.sh-frame { width: 100%; background: #0c0c0e; border-radius: 10px; overflow: hidden; line-height: 0; }
+.sh-frame > .sh-stage { border-radius: 0; line-height: normal; }
