@@ -12,7 +12,7 @@ import { minFor as siteMinFor } from "./minRounds.js"; // (update 1260)
 import { el, mount } from "./ui.js";
 import { getState } from "./auth.js";
 import { watchClientDatasets, getDatasetRows, getFieldStats, uploadDocument, logReportRun } from "./store.js";
-import { detectColumns, isShotData, prepare, summaryPlayers, sliceTotals, sgBy, CATEGORIES, shortDate, defaultMinRounds, statRounds, statAgg, statDef, fmtStat, statsIn, gearInfo, formWord } from "./sg.js";
+import { detectColumns, isShotData, prepare, summaryPlayers, sliceTotals, sgBy, CATEGORIES, shortDate, defaultMinRounds, statRounds, statAgg, statDef, playedRd, fmtStat, statsIn, gearInfo, formWord } from "./sg.js";
 import { watchPlayerRounds, getAllRounds } from "./rounds.js";
 import { roundToPrepared, enteredPlayers, ENTERED_IDX } from "./roundCalc.js";
 import { PdfDoc, wrap, textWidth } from "./pdfLite.js";
@@ -445,7 +445,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     return side && /foul/.test(t) ? `foul${side}` : side && /miss/.test(t) ? `miss${side}` : null; };
   const missKeys = present.filter((k) => missOf(k));
   const missSum = (rounds, which, keep = null) => { let t = 0;
-    const n = rounds.filter((rd) => missKeys.some((k) => rd.has?.has?.(k))).length; // (the rounds with these counts)
+    const n = rounds.filter((rd) => playedRd(rd) || missKeys.some((k) => rd.has?.has?.(k))).length; // (update 1375: every round played, not only those with these counts)
     for (const k of missKeys) if (missOf(k) === which) for (const rd of statRounds(rounds, k)) for (const o of rd.shots) if ((o.cat == null || o.cat === "OTT") && (!keep || keep(o)) && Number.isFinite(o.v)) t += o.v;
     return { t, n }; };
   const foulEntry = (which, keep, label) => {

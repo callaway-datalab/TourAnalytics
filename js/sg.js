@@ -476,12 +476,26 @@ function shotObs(rd, s, r, idx) {
  * (category, lie, distance, year, tournament and so on) work unchanged. Worked out once per rounds list and stat.
  */
 const statMemo = new WeakMap();
+/** (update 1375) the stats counted a round: a round played counts toward them even with no value for one */
+export const ROUND_COUNTS = new Set(["eagles", "birdiesRd", "parsRd", "bogeysRd", "dblBogeysRd"]);
+/** (update 1375) a round played: one with a score */
+export const playedRd = (rd) => !!rd?.has?.has?.("scoring");
+/** how many rounds a played round stands for (a whole tournament's row: its score's attempts) */
+const playedW = (rd) => { let w = 0; for (const o of rd.obs || []) if (o.k === "scoring" && o.cat == null && (o.dist == null || o.dist === "")) w += o.w || 1; return w || 1; };
+const statRoundOf = (rd, key) => ({ ...rd, shots: rd.obs.asStat?.(key)
+  || rd.obs.filter((o) => o.k === key).map((o) => ({ cat: o.cat, lie: o.lie, dist: o.dist, v: o.v, w: o.w, sg: 0, club: null, clubCat: null, gear: o.gear, ball: o.ball, ...(o.brk ? { brk: o.brk } : {}) })) });
 export function statRounds(rounds, key) {
   if (!rounds) return rounds;
   let m = statMemo.get(rounds);
   if (!m) { m = new Map(); statMemo.set(rounds, m); }
   if (m.has(key)) return m.get(key);
   const has = (rd) => (rd.has ? rd.has.has(key) : key === "sg" && rd.shots?.length > 0);
+  // (update 1375) a count a round (eagles, birdies, pars, bogeys, doubles): every round played counts, one without it as 0
+  // (it was only the rounds that had it, so a round missing from that column didn't count as a round)
+  if (ROUND_COUNTS.has(key)) {
+    const out = rounds.filter((rd) => has(rd) || playedRd(rd)).map((rd) => has(rd) ? statRoundOf(rd, key) : { ...rd, shots: [{ cat: null, lie: null, dist: null, v: 0, w: playedW(rd), sg: 0, club: null, clubCat: null, gear: null, ball: null }] });
+    m.set(key, out); return out;
+  }
   const out = key === "sg" ? rounds.filter(has)
     : rounds.filter(has).map((rd) => ({ ...rd, shots: rd.obs.asStat?.(key) // (update 327: the field detail's columns: a light list, no object per entry)
       || rd.obs.filter((o) => o.k === key).map((o) => ({ cat: o.cat, lie: o.lie, dist: o.dist, v: o.v, w: o.w, sg: 0, club: null, clubCat: null, gear: o.gear, ball: o.ball, ...(o.brk ? { brk: o.brk } : {}) })) }));
