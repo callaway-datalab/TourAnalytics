@@ -613,8 +613,10 @@ function rollChart(S, mine, slicedField, onTap, what = "SG: Total") {
   /* (update 1182) a desktop's hero: the chart as tall as the left column (the number, rank, pills and PDF), less the chart's title */
   const deskH = () => { try { if (!matchMedia("(min-width: 900px)").matches) return 0; const hero = box.closest(".pm-hero"); if (!hero) return 0;
     const ks = [...hero.children].filter((k) => !k.contains(box) && k.getClientRects().length); if (!ks.length) return 0;
-    const t = Math.min(...ks.map((k) => k.getBoundingClientRect().top)), b = Math.max(...ks.map((k) => k.getBoundingClientRect().bottom)), hd = box.parentElement?.querySelector(".pm-roll-head");
-    return Math.max(220, Math.round(b - t - (hd ? hd.offsetHeight + 8 : 30))); } catch { return 0; } };
+    const b = Math.max(...ks.map((k) => k.getBoundingClientRect().bottom));
+    /* (update 1408) to the left column's last line, from the chart's own top (it took the title off a guess, 6px over, and the
+       pinned-down PDF button's gap counted as the column's, so each redraw could only grow the card) */
+    return Math.max(220, Math.round(b - box.getBoundingClientRect().top)); } catch { return 0; } };
   const draw = () => {
     /* (update 1168) the old chart's footprint: 160px tall (180 on a wide screen); the band names in their own margin on the right */
     const W = Math.max(260, Math.round(box.clientWidth || 320)), H = deskH() || (W > 640 ? 180 : 160), L = 26, Rt = 6, T = 8, B = H - 18;

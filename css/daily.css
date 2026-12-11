@@ -5307,9 +5307,10 @@ html[data-theme] .pm-hero .pm-rk-ax { margin-top: 5px; }
 html[data-theme] .pm-hero > .pm-form { margin-top: 6px; }
 html[data-theme] .pm-hero > .pm-hero-chips { margin-top: 8px; }
 html[data-theme] .pm-hero > .pm-hero-foot { margin-top: 10px !important; }
+html[data-theme] .pm-hero > .pm-hero-foot > .hero-insights { margin-top: 0 !important; } /* (update 1408) its own 16px doubled the space over it: now the same above as below */
 @media (min-width: 900px) {
   html[data-theme] .pm-hero { grid-template-rows: auto auto auto auto 1fr; padding-top: 18px; padding-bottom: 16px; }
-  html[data-theme] .pm-hero > .pm-hero-foot { align-self: end; }
+  html[data-theme] .pm-hero > .pm-hero-foot { align-self: start; } /* (update 1408) right under the pills, not pinned to the bottom */
   html[data-theme] .pm-hero .pm-hero-v { font-size: 68px; }
 }
 /* (update 1249) Comparisons: the product picker in two steps (type, then brands that open to models), picks at the foot */
@@ -6408,3 +6409,7 @@ html[data-theme] .yr-page .yr-bar i.yr-dn { background: #9A2B1F; }
 html[data-theme] .yr-page .yr-card.dark .yr-up { color: #8FD4A4 !important; }
 html[data-theme] .yr-page .yr-card.dark .yr-dn { color: #F0A093 !important; }
 html[data-theme] .yr-page table.yr-t .it { color: #5E5A52; }
+
+/* (update 1408) Player Stats › the rankings pop-up: no second title and gold edge inside it (the pop-up's own header says it), no padding around the table */
+html[data-theme] .rank-pop { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+html[data-theme] .rank-pop > h3 { display: none !important; }
