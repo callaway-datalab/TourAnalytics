@@ -3,7 +3,7 @@
 // bottom; the full table behind a button), then the tour's stories for that stat: category leaders, hot & cold, steadiest
 // & streakiest, in the field, biggest movers, your players, best single rounds and elite rounds.
 // Takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
-import { CATEGORIES, el, fmtSG, favoriteKeys } from "./sgShared.js";
+import { CATEGORIES, el, fmtSG, favoriteKeys, filterOptions } from "./sgShared.js";
 import { statDef } from "./sg.js";
 import { formUnits } from "./sgHero.js";
 import { formN, pctColor, pctOfRank } from "./defs.js";
@@ -54,7 +54,32 @@ function pick(S, id) {
   else if (id.startsWith("sg:")) { st.statWanted = "sg"; st.cats = id === "sg:" ? [] : id === "sg:T2G" ? [...T2G] : [id.slice(3)]; }
   else { st.statWanted = id; st.cats = []; }
   st.rkAll = false; st.openFilter = null;
+  st.lie = []; st.dist = []; /* (update 1399) a distance or lie belongs to the stat it was picked on */
   S.draw();
+}
+/* (update 1399) the stats with a Distance pill (SG: Off the tee, SG: Approach, the approach stats) and those with a Lie pill too */
+const APP_STATS = new Set(["sg:APP", "gir", "prox", "hitGreen", "pinHigh", "onLine"]);
+const DIST_STATS = new Set(["sg:OTT", ...APP_STATS]);
+/** The Distance and Lie pills for the stat on screen: what its shots in this selection have, one pick each (or all). */
+function shotPills(S, id, opt) {
+  const st = S.st, sel = pmSel, out = [];
+  if (!DIST_STATS.has(id)) return out;
+  const base = S.facet?.picked || [];
+  const cats = id.startsWith("sg:") ? [id.slice(3)] : S.catsAvail.map(([k]) => k);
+  const sig = JSON.stringify([S.statKey, st.year, st.tour, st.event, st.course, st.roundNo, st.span]);
+  const dOpts = cats.flatMap((c) => S.optsOnce(`rkdist|${sig}|${c}`, () => filterOptions(base, c)).dist.map((d) => [`${c}|${d}`, d]));
+  if (dOpts.length) {
+    const on = st.dist.filter((d) => dOpts.some(([v]) => v === d)), cur = on.join("+");
+    const list = [["", "All distances"], ...dOpts, ...(on.length > 1 ? [[cur, on.map((d) => d.split("|").slice(1).join("|")).join(" + ")]] : [])];
+    out.push(sel("Distance", st.dist.length ? "on" : "", list, cur, (v) => { st.dist = v ? v.split("+") : []; st.rkAll = false; S.draw(); }));
+  }
+  const lies = APP_STATS.has(id) ? (opt?.lie || []) : [];
+  if (lies.length) {
+    const cur = st.lie.join("+");
+    const list = [["", "All lies"], ...lies.map((l) => [l, l]), ...(st.lie.length > 1 ? [[cur, st.lie.join(" + ")]] : [])];
+    out.push(sel("Lie", st.lie.length ? "on" : "", list, cur, (v) => { st.lie = v ? v.split("+") : []; st.rkAll = false; S.draw(); }));
+  }
+  return out;
 }
 /** The words for a stat's units, after its values (the values themselves carry %, yds, ft, mph). */
 function unitWords(S) {
@@ -109,7 +134,9 @@ export function rankingsPage(S, slicedField, opt = null) {
   const statNm2 = id === "form1" ? "Elite Round Share" : id === "stretch" ? "Elite Stretches" : statNm;
   const allBtn = el("button", { type: "button", class: "pm-pill pm-sel rk-statpill", "aria-haspopup": "dialog", "aria-label": `Stat: ${statNm2}. Pick a stat` }, [el("span", { class: "pm-sel-t" }, statNm2), el("span", { class: "pm-caret", "aria-hidden": "true" }, "\u25be")]);
   allBtn.addEventListener("click", () => statSheet(S, groups, id)); void grpRow; void tabRow; void pmSel;
-  const pills = pmPageHead(S, opt, allBtn); pills.classList.add("rk-pills");
+  const ld = elite ? [] : shotPills(S, id, opt); /* (update 1399) Distance / Lie, after the stat */
+  const pills = pmPageHead(S, opt, ld.length ? [allBtn, ...ld] : allBtn); pills.classList.add("rk-pills");
+  const ldTxt = [...st.dist.map((d) => d.split("|").slice(1).join("|")), ...st.lie].join(" · ");
   S.rkMinPlayers = slicedField.filter((p) => p.rounds.length); /* (update 1276) Min. rounds is in the Filters sheet now */
   const head = el("section", { class: "pm-block rk-head rk-full" }, [
     el("div", { class: "rk-top" }, [el("div", {}, [kick(`Rankings · ${yrTxt}`), el("h2", { class: "rk-title" }, titleOf(S, id))])]),
@@ -168,7 +195,7 @@ export function rankingsPage(S, slicedField, opt = null) {
   const showAll = el("button", { type: "button", class: "rk-more", "aria-expanded": st.rkAll ? "true" : "false" }, st.rkAll ? "Show fewer" : `Show all ${n} players`);
   showAll.addEventListener("click", () => { if (!st.rkAll) st.rkH = Math.max(240, box.offsetHeight); st.rkAll = !st.rkAll; S.draw(); });
   const solo = !!S.opts?.rkSolo;
-  const list = el("section", { class: `pm-block rk-list${solo ? " rk-full" : " rk-half"}` }, [kick("The rankings"), note(`${n} players${elite ? "" : ` with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}`}${uw && !elite ? ` \u00b7 ${uw}` : ""}`), box, n > idxs.length || st.rkAll ? showAll : null]);
+  const list = el("section", { class: `pm-block rk-list${solo ? " rk-full" : " rk-half"}` }, [kick("The rankings"), note(`${n} players${elite ? "" : ` with ${S.minRoundsFor(slicedField.filter((p) => p.rounds.length))}+ ${S.Unit().toLowerCase()}`}${uw && !elite ? ` \u00b7 ${uw}` : ""}${ldTxt && !elite ? ` \u00b7 ${ldTxt}` : ""}`), box, n > idxs.length || st.rkAll ? showAll : null]);
   const full = null; /* (update 1202: no second table) */
 
   const blocks = [pills, head, list, solo ? null : favBlock(), full];

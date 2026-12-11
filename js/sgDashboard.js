@@ -447,6 +447,7 @@ export function sgDashboard(container, opts) {
     st.lie = st.lie.filter((l) => opt.lie.includes(l));
     st.club = st.club.filter((c) => opt.club.includes(c));
     st.gear = st.gear.filter((c) => opt.gear.includes(c));
+    if (!opts.practice && !(opts.rankPage && !me) && (st.lie.length || st.dist.length)) { st.lie = []; st.dist = []; } /* (update 1399) a Rankings distance / lie stays there */
     const f = { months: Number(st.span), from: st.dateRange?.from, to: st.dateRange?.to, year: st.year, tour: st.tour[0] === ALL_TOURS ? [] : st.tour, event: st.event, course: st.course, roundNo: st.roundNo, cats: st.cats, lie: st.lie, dist: st.dist, club: st.club, gear: st.gear, ptype: st.ptype };
     // Rankings from the shared summary can't follow lie / distance / club.
     /* (update 1098) the field's shot detail in (2+ players with it): lie / distance / club / product apply, ranking the rounds

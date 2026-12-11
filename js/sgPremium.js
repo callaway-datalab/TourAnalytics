@@ -693,7 +693,7 @@ export function pmPageHead(S, opt = null, middle = null) {
   const yOpts = [...yrsAll.map((y) => [y, y]), ...(st.year.length > 1 ? [[yCur, [...st.year].sort().join(" + ")]] : []), ["", "All years"]];
   const yearSel = sel("Season", "on", yOpts, yCur, (v) => { st.year = v ? v.split("+") : []; st.yearKept = []; S.draw(); });
   const fb = el("button", { type: "button", class: "pm-pill ghost" }, "Filters"); fb.addEventListener("click", open);
-  return el("section", { class: "pm-page-head" }, [el("div", { class: "pm-pills" }, [yearSel, middle, fb].filter(Boolean))]);
+  return el("section", { class: "pm-page-head" }, [el("div", { class: "pm-pills" }, [yearSel, ...(Array.isArray(middle) ? middle : [middle]), fb].filter(Boolean))]); /* (update 1399: middle may be several pills) */
 }
 // ======================== (update 1163) The main card, as in the mock-up ========================
 // Built around the old card's own parts (its chart, and its rank, form, rounds and finishes pop-ups), moved in.

@@ -116,7 +116,7 @@ export function sessionOptions(S, rounds) {
   return [...kinds, ...games];
 }
 export function filterBar(S, opt, { bare = false } = {}) {
-  const noLD = !S.opts.practice; if (noLD && (S.st.lie?.length || S.st.dist?.length)) { S.st.lie = []; S.st.dist = []; queueMicrotask(() => S.draw()); } /* (update 1276) a lie or distance picked before stays off */
+  const noLD = !S.opts.practice, rkLD = !!(S.opts.rankPage && !S.me); /* (update 1399) Rankings: its own Distance / Lie pills keep theirs */ if (noLD && !rkLD && (S.st.lie?.length || S.st.dist?.length)) { S.st.lie = []; S.st.dist = []; queueMicrotask(() => S.draw()); } /* (update 1276) a lie or distance picked before stays off */
   const span = el("select", { "aria-label": "Span" }, SPANS.map(([v, l]) => el("option", { value: v, selected: String(S.st.span) === v }, l)));
   // (a span reaches back across years, so it shows every year: the year pills would cut it short)
   span.addEventListener("change", () => { S.st.span = Number(span.value); if (S.st.span > 0) { S.st.year = []; S.st.yearKept = []; } S.draw(); });
