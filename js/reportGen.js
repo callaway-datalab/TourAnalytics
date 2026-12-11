@@ -1097,9 +1097,9 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
         } else if (t.viz === "pair") {
           // (update 552) from a zero line in the middle: a gain to the right, a loss to the left
           const mine = t.v.now ?? 0, best = t.v.bestV, mx = Math.max(Math.abs(mine), Math.abs(best), 0.01);
-          const tx = vx + 24, tw = vw - 58, mid = tx + tw / 2;
+          const tx = vx + 32, tw = vw - 66, mid = tx + tw / 2; // (update 1388: room for "The Rest")
           d.line(mid, vy + 2, mid, vy + 31, { color: "#5f6368", width: 0.6, dash: [2, 1.5] });
-          for (const [j, v, lab, col] of [[0, mine, "Rest", "#8e8e93"], [1, best, "Peak", P.goldLight]]) {
+          for (const [j, v, lab, col] of [[0, best, "Peak", P.goldLight], [1, mine, "The Rest", "#8e8e93"]]) {
             const yy = vy + 6 + j * 16, len = Math.max(3, (tw / 2) * Math.abs(v) / mx);
             d.text(lab, vx, yy + 6, { size: 7, bold: true, color: col });
             d.roundRect(v >= 0 ? mid : mid - len, yy, len, 7, 3.5, { fill: col });

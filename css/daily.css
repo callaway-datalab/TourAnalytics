@@ -6401,3 +6401,10 @@ html[data-theme] .yr-page table.yr-t th::after, html[data-theme] .yr-page table.
   #yr-print .yr-page { break-after: page; page-break-after: always; transform: none; position: relative; }
   #yr-print .yr-page:last-child { break-after: auto; page-break-after: auto; }
 }
+/* (update 1388) the Year-End Recap: green better than the tour, red worse (own class names: the site's .neg is !important) */
+html[data-theme] .yr-page .yr-up, html[data-theme] .yr-page table.yr-t .yr-up { color: #1F6B3A !important; }
+html[data-theme] .yr-page .yr-dn, html[data-theme] .yr-page table.yr-t .yr-dn { color: #9A2B1F !important; }
+html[data-theme] .yr-page .yr-bar i.yr-dn { background: #9A2B1F; }
+html[data-theme] .yr-page .yr-card.dark .yr-up { color: #8FD4A4 !important; }
+html[data-theme] .yr-page .yr-card.dark .yr-dn { color: #F0A093 !important; }
+html[data-theme] .yr-page table.yr-t .it { color: #5E5A52; }
