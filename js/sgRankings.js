@@ -78,6 +78,10 @@ export function rankingsPage(S, slicedField, opt = null) {
   const colOf = (rank) => (dirKnown ? pctColor(pctOf(rank)) : "var(--bx-band)");
   const pk = S.picked?.key || null, mine = R.find((x) => x.p.key === pk) || null;
   const uw = unitWords(S), fv = (v) => (sg ? fmtSG(v) : S.fmtV(v));
+  /* (update 1393) players on the same shown value share a rank: "T4" for each (the list's order stays as it was) */
+  { const shown = (x) => (elite ? String(x.txt ?? x.v) : fv(x.v)), n0 = new Map();
+    R.forEach((x, i) => { const k = shown(x); x.tie = i && shown(R[i - 1]) === k ? R[i - 1].tie : x.rank; n0.set(x.tie, (n0.get(x.tie) || 0) + 1); });
+    R.forEach((x) => { x.rankTxt = n0.get(x.tie) > 1 ? `T${x.tie}` : String(x.tie); }); }
   const vCls = (v) => (sg ? S.signCls(v) : "");
   const nameOf = (p) => S.starred(p.key, p.label);
   const kick = (t, isNew = false) => el("p", { class: "pm-kick rk-kick" }, t); /* (isNew: kept for the call sites; no badge) */
@@ -135,19 +139,19 @@ export function rankingsPage(S, slicedField, opt = null) {
       const x = Math.max(2, Math.min(W - 2, ((sc(mine.v) - lo) / span) * W));
       svg.append(sv("line", { x1: x, x2: x, y1: 14, y2: base, stroke: "var(--ink)", "stroke-width": 1.5, "stroke-dasharray": "3 3" }));
       const anchor = x > W * 0.7 ? "end" : x < W * 0.3 ? "start" : "middle";
-      const tx = sv("text", { x: anchor === "end" ? x - 4 : anchor === "start" ? x + 4 : x, y: 10, "text-anchor": anchor, class: "rk-hist-me" }); tx.textContent = `${mine.p.label} #${mine.rank}`; svg.append(tx);
+      const tx = sv("text", { x: anchor === "end" ? x - 4 : anchor === "start" ? x + 4 : x, y: 10, "text-anchor": anchor, class: "rk-hist-me" }); tx.textContent = `${mine.p.label} #${mine.rankTxt}`; svg.append(tx);
     }
     const worst = R[n - 1].v, best = R[0].v;
     const ax = el("div", { class: "rk-ax" }, [el("span", { class: "num" }, fv(worst)), el("span", {}, `players by ${titleOf(S, id).replace(/ per round$/, "")}${uw ? ` · ${uw}` : ""}`), el("span", { class: "num" }, fv(best))]);
     const hiQ = R[Math.floor((n - 1) * 0.2)].v, loQ = R[Math.ceil((n - 1) * 0.8)].v;
     const lineTxt = [`Most of the tour (the middle 60% of ${n} players) sits between `, el("b", { class: "num" }, fv(loQ)), " and ", el("b", { class: "num" }, fv(hiQ)), uw ? ` ${uw}.` : "."];
-    if (mine) { const p0 = Math.round(pctOf(mine.rank)); const poss = /s$/i.test(mine.p.label) ? "’" : "’s"; /* (update 1214) "Name's +0.18 is better than 48% of eligible players." */ lineTxt.push(" ", el("b", {}, mine.p.label), `${poss} `, el("b", { class: "num" }, fv(mine.v)), dirKnown ? ` is better than ${p0}% of eligible players.` : ` is higher than ${p0}% of eligible players.`); }
+    if (mine) { const p0 = Math.round(pctOf(mine.tie ?? mine.rank)); const poss = /s$/i.test(mine.p.label) ? "’" : "’s"; /* (update 1214) "Name's +0.18 is better than 48% of eligible players." */ lineTxt.push(" ", el("b", {}, mine.p.label), `${poss} `, el("b", { class: "num" }, fv(mine.v)), dirKnown ? ` is better than ${p0}% of eligible players.` : ` is higher than ${p0}% of eligible players.`); }
     return el("div", { class: "rk-histbox" }, [svg, ax, el("p", { class: "rk-line" }, lineTxt)]);
   }
 
   /* ---------- the rankings: the top 5, the player picked and their neighbours ---------- */
   const rowEl = (x, sub = null) => el("div", { class: `rk-row${x.p.key === pk ? " me" : ""}` }, [
-    el("span", { class: "rk-rk num", style: `color:${colOf(x.rank)}` }, String(x.rank)),
+    el("span", { class: "rk-rk num", style: `color:${colOf(x.tie)}` }, x.rankTxt),
     el("span", { class: "rk-nm" }, [nameOf(x.p), (sub || x.sub) ? el("small", {}, sub || x.sub) : null]),
     el("span", { class: `rk-v num ${elite ? "" : vCls(x.v)}` }, elite ? x.txt : fv(x.v)),
   ]);
@@ -177,7 +181,7 @@ export function rankingsPage(S, slicedField, opt = null) {
       let fav = new Set(); try { fav = new Set(favoriteKeys()); } catch { /* */ }
       const mineF = R.filter((x) => fav.has(x.p.key)).slice(0, 12);
       return el("section", { class: "pm-block rk-yours rk-half" }, [kick("Your Favorites", true), note("Your favorite players in this ranking"),
-        ...(mineF.length ? mineF.map((x) => lr(null, x.p, `${fv(x.v)}${dirKnown ? ` · better than ${Math.round(pctOf(x.rank))}%` : ""}`, `#${x.rank}`, "", `color:${colOf(x.rank)}`))
+        ...(mineF.length ? mineF.map((x) => lr(null, x.p, `${fv(x.v)}${dirKnown ? ` · better than ${Math.round(pctOf(x.tie ?? x.rank))}%` : ""}`, `#${x.rankTxt ?? x.rank}`, "", `color:${colOf(x.tie ?? x.rank)}`))
           : [el("p", { class: "rk-note" }, fav.size ? "None of your Watchlist players are ranked in this selection." : "Star players (★) to add them to your Watchlist; they’ll show here.")])]);
   }
   /* ---------- the stories ---------- */
