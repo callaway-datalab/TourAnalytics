@@ -62,6 +62,7 @@ export function buildRecap(data, { year, tour = null }) {
   const mine = pick(data.me.rounds);
   const others = a.detail ? data.field.filter((p) => p.key !== data.me.key).map((p) => ({ key: p.key, rounds: pick(p.rounds) })).filter((p) => p.rounds.length >= a.minRounds) : [];
 
+  const sg2 = (v) => (Math.round(v * 100) / 100).toFixed(2); // (update 1397) a strokes-gained value as shown
   // strokes gained a round on the shots that pass keep: the player's, the other players' average and their rank (players with
   // at least 3 such shots, as the report's skills count them)
   const sgOn = (keep) => {
@@ -69,7 +70,7 @@ export function buildRecap(data, { year, tour = null }) {
     const me = of(mine);
     const vals = others.map((p) => of(p.rounds)).filter((x) => x.n >= 3 && x.per != null).map((x) => x.per);
     const all = [...vals, me.per].sort((p, q) => q - p);
-    return { value: me.per, shots: me.n, fieldAvg: vals.length ? mean(vals) : null, rank: vals.length && me.n ? all.indexOf(me.per) + 1 : null, of: vals.length ? all.length : null };
+    return { value: me.per, shots: me.n, fieldAvg: vals.length ? mean(vals) : null, rank: vals.length && me.n ? 1 + all.filter((y) => y > me.per && sg2(y) !== sg2(me.per)).length : null, /* (update 1397: the same shown value shares a rank) */ of: vals.length ? all.length : null };
   };
 
   // each category by the data's own distance buckets (every distance the player has, in order)
