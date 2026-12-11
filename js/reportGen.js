@@ -647,7 +647,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     d.polyline(pts, { color: P.goldLight, width: 1.8 });
     d.dot(...pts[pts.length - 1], 3, P.goldLight);
     /* (update 1378) the first and last dates under the chart, as the Stats page's */
-    { const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], mon = (q) => { const t = Date.parse(q); if (!Number.isFinite(t)) return ""; const dt = new Date(t); return `${MO[dt.getUTCMonth()]} ${String(dt.getUTCFullYear()).slice(2)}`; };
+    { const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], mon = (q) => { const t = Date.parse(q); if (!Number.isFinite(t)) return ""; const dt = new Date(t); return `${MO[dt.getUTCMonth()]} ${dt.getUTCDate()}, ${dt.getUTCFullYear()}`; }; /* (update 1379: the dates, not just the months) */
       const d0 = mon(String(units[n - 1]?.at(-1)?.date || "")), d1 = mon(String(units.at(-1)?.at(-1)?.date || ""));
       if (d0) d.text(d0, x0 + L, top + ht + 8, { size: 5.5, color: "#8e8e93" }); if (d1) d.text(d1, x0 + L + pw, top + ht + 8, { size: 5.5, color: "#8e8e93", align: "right" }); }
     d.text(`Green: top 10 pace${b10 != null ? ` (${b10 >= 0 ? "+" : "\u2212"}${Math.abs(b10).toFixed(2)})` : ""} \u00b7 red: below 0 \u00b7 dashed: season avg`, x0 + 16, top + ht + 20, { size: 7, color: "#8e8e93" });
