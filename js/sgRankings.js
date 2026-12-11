@@ -58,16 +58,20 @@ function pick(S, id) {
   S.draw();
 }
 /* (update 1399) the stats with a Distance pill (SG: Off the tee, SG: Approach, the approach stats) and those with a Lie pill too */
-const APP_STATS = new Set(["sg:APP", "gir", "prox", "hitGreen", "pinHigh", "onLine"]);
-const DIST_STATS = new Set(["sg:OTT", ...APP_STATS]);
+const APP_STATS = new Set(["sg:APP", "prox", "hitGreen", "pinHigh", "onLine"]);
+const TEE_STATS = new Set(["sg:OTT", "gir"]); /* (update 1400) GIR % goes with off the tee: the tee shot's distance (Driver / Non-Driver Wood / Non-Driver Iron), no lie */
+const DIST_STATS = new Set([...TEE_STATS, ...APP_STATS]);
 /** The Distance and Lie pills for the stat on screen: what its shots in this selection have, one pick each (or all). */
+const teeOrd = (d) => { const t = String(d).toLowerCase().replace(/[\s-]+/g, ""); return t === "driver" ? 0 : /^nondriverwood/.test(t) ? 1 : /^nondriveriron/.test(t) ? 2 : 3; };
 function shotPills(S, id, opt) {
   const st = S.st, sel = pmSel, out = [];
   if (!DIST_STATS.has(id)) return out;
   const base = S.facet?.picked || [];
-  const cats = id.startsWith("sg:") ? [id.slice(3)] : S.catsAvail.map(([k]) => k);
+  const all = S.catsAvail.map(([k]) => k);
+  const cats = id.startsWith("sg:") ? [id.slice(3)] : id === "gir" && all.includes("OTT") ? ["OTT"] : all;
   const sig = JSON.stringify([S.statKey, st.year, st.tour, st.event, st.course, st.roundNo, st.span]);
-  const dOpts = cats.flatMap((c) => S.optsOnce(`rkdist|${sig}|${c}`, () => filterOptions(base, c)).dist.map((d) => [`${c}|${d}`, d]));
+  const dOpts = cats.flatMap((c) => S.optsOnce(`rkdist|${sig}|${c}`, () => filterOptions(base, c)).dist.map((d) => [`${c}|${d}`, d]))
+    .map((o, i) => [o, i]).sort((x, y) => teeOrd(x[0][1]) - teeOrd(y[0][1]) || x[1] - y[1]).map(([o]) => o); /* (update 1400) Driver, Non-Driver Wood, Non-Driver Iron */
   if (dOpts.length) {
     const on = st.dist.filter((d) => dOpts.some(([v]) => v === d)), cur = on.join("+");
     const list = [["", "All distances"], ...dOpts, ...(on.length > 1 ? [[cur, on.map((d) => d.split("|").slice(1).join("|")).join(" + ")]] : [])];
