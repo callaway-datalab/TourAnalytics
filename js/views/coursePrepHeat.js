@@ -85,11 +85,11 @@ export async function drawHeat(ctx, course) {
   const zIn = el("button", { type: "button", class: "sh-zb", "aria-label": "Zoom in" }, "+"), zOut = el("button", { type: "button", class: "sh-zb", "aria-label": "Zoom out" }, "\u2212"), zFit = el("button", { type: "button", class: "sh-zb sh-zfit", "aria-label": "Whole hole", hidden: true }, "Fit");
   // (update 986) a hole with no picture (none uploaded, or it wouldn't load): said, not a blank box
   const imgNote = el("p", { class: "sh-noimg-note", hidden: true });
-  const stage = el("div", { class: "sh-stage" }, [zoomBox, dot, pastBtn, heatBtn, el("div", { class: "sh-zbar" }, [zIn, zOut, zFit]), imgNote]);
+  const stage = el("div", { class: "sh-stage" }, [zoomBox, dot, imgNote]); // (update 1385: its buttons on the frame, in its corners)
   const sayNoImg = (n, why) => { imgNote.hidden = !why; if (why) imgNote.textContent = why === "none" ? `No image for hole ${n} yet. ${ctx.state?.isAdmin && !effectiveTeam(ctx.state).preview ? `Upload this course\u2019s hole images on Upload Data \u2192 Strategy Maps (a folder named ${meta.courseNum || "with its courseNum"}).` : "It\u2019s on its way."}` : `Hole ${n}\u2019s image couldn\u2019t be loaded. Check your connection and open the hole again.`; };
   /* (update 1331) Cal's targets switched on but none for this shot (too few shots to circle): said on the map */
   const noTgt = el("div", { class: "sh-notgt", hidden: true, role: "status" });
-  const frame = el("div", { class: "sh-frame" }, stage); // (update 1383) the map's box the page's width, blank either side of a narrow hole
+  const frame = el("div", { class: "sh-frame" }, [stage, pastBtn, heatBtn, el("div", { class: "sh-zbar" }, [zIn, zOut, zFit])]); // (update 1383) the map's box the page's width, blank either side of a narrow hole
   const stageWrap = el("div", { class: "sh-stage-wrap", "data-own-taps": "" /* (update 1373: its taps move the circle; not "outside" its pop-up) */ }, [frame, pop, noTgt]); // (update 501: the popup can sit above or below the map)
   const legend = el("div", { class: "sh-legend" });
   queueMicrotask(setHeat); /* (update 997: the button's state once everything's made) */
@@ -426,7 +426,7 @@ export async function drawHeat(ctx, course) {
   function placeDot() {
     if (!tapAt || !size.w) { dot.hidden = true; return; }
     const [px, py] = screenOf(tapAt.x, tapAt.y), sr = stage.getBoundingClientRect();
-    const inside = px >= 0 && py >= 0 && px <= sr.width && py <= sr.height;
+    const fr = frame.getBoundingClientRect(), inside = px >= fr.left - sr.left && py >= 0 && px <= fr.right - sr.left && py <= sr.height; // (update 1385: the frame's width: the zoomed map spreads into it)
     dot.hidden = !inside || !!spot; dot.style.left = `${px}px`; dot.style.top = `${py}px`; // (update 500: a circle in its place)
     if (!pop.hidden) placePop(px, py);
   }
@@ -696,7 +696,10 @@ export async function drawHeat(ctx, course) {
   // when zoomed in; at the whole hole a sideways swipe still changes holes and an up-down one scrolls the page
   const zm = { z: 1, tx: 0, ty: 0, moved: false };
   let sharpT = null;
-  function clampZoom() { const w = stage.clientWidth, h = stage.clientHeight; zm.z = Math.max(1, Math.min(6, zm.z)); zm.tx = Math.min(0, Math.max(w - w * zm.z, zm.tx)); zm.ty = Math.min(0, Math.max(h - h * zm.z, zm.ty)); }
+  function clampZoom() { const w = stage.clientWidth, h = stage.clientHeight; zm.z = Math.max(1, Math.min(6, zm.z));
+    /* (update 1385) zoomed in, the map spreads into the frame's blank sides (the frame's width, not just the hole's) */
+    const o = Math.max(0, (frame.clientWidth - w) / 2), a0 = -o, a1 = w + o - w * zm.z;
+    zm.tx = zm.z <= 1.001 ? 0 : Math.min(Math.max(a0, a1), Math.max(Math.min(a0, a1), zm.tx)); zm.ty = Math.min(0, Math.max(h - h * zm.z, zm.ty)); }
   // (update 849) Show / Hide Past Shots in the top corner away from the green (the pin's side of the map), over the dark
   function placePast() { if (pastBtn.hidden || !pinNow || pinNow.x == null) return; try { const [px] = screenOf(pinNow.x, pinNow.y), w = stage.getBoundingClientRect().width; if (!w) return;
     const right = px < w / 2; pastBtn.style.left = right ? "auto" : "8px"; pastBtn.style.right = right ? "8px" : "auto"; } catch { /* */ } }
@@ -764,7 +767,7 @@ export async function drawHeat(ctx, course) {
     if (cdrag) { const mv = cdrag.moved; cdrag = null; if (mv) { setTimeout(() => { zm.moved = false; }, 0); swallow = true; setTimeout(() => { swallow = false; }, 400); } } // (update 605: not moved: the tap goes through)
     if (pdrag) { if (pdrag.moved && spot) { const [px, py] = screenOf(spot.x, spot.y); st.popOff = { dx: pop.offsetLeft - stage.offsetLeft - px, dy: pop.offsetTop - stage.offsetTop - py }; } pdrag = null; }
   });
-  // fingers: pinch to zoom, drag when zoomed, swipe for the next / previous hole when not
+  // fingers: two to zoom and move (update 1386: one finger no longer moves a zoomed map), one to swipe to the next / previous hole when not zoomed
   let tg = null;
   const dist2 = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   /* (update 1381) a swipe to the next hole leaves the page where it was: the map kept at the same place on the screen while
@@ -790,11 +793,7 @@ export async function drawHeat(ctx, course) {
       const sr = stage.getBoundingClientRect(), cx = (t[0].clientX + t[1].clientX) / 2 - sr.left, cy = (t[0].clientY + t[1].clientY) / 2 - sr.top;
       const nz = Math.max(1, Math.min(6, tg.z * dist2(t) / tg.d)), k = nz / tg.z;
       zm.z = nz; zm.tx = cx - (tg.cx - tg.tx) * k; zm.ty = cy - (tg.cy - tg.ty) * k; zm.moved = true; clampZoom(); applyZoom(false);
-    } else if (!tg.pinch && t.length === 1 && tg.zoomed) {
-      e.preventDefault();
-      const dx = t[0].clientX - tg.x, dy = t[0].clientY - tg.y; if (Math.abs(dx) + Math.abs(dy) > 6) zm.moved = true;
-      zm.tx = tg.tx + dx; zm.ty = tg.ty + dy; clampZoom(); applyZoom(false);
-    }
+    } // (update 1386) two fingers only zoom and move the map (pinch, and move both); one finger scrolls the page, taps, or swipes to the next hole
   }, { passive: false });
   frame.addEventListener("touchend", (e) => { /* (update 1383: the blank edges too) */
     if (!tg) return;

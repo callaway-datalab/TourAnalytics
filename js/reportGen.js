@@ -1403,7 +1403,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     d.text("Additional Stats", M, y, { size: 17, bold: true, color: P.ink }); y += 14; // (update 651: was Basic Stats)
     d.text(`Ranks are out of the ${a.players ?? 1} ${a.players === 1 ? "player" : "players"} compared (at least ${a.minRounds ?? 1} ${a.minRounds === 1 ? "round" : "rounds"} of strokes gained${a.tour ? `, ${a.tour}` : ""}); someone with no value for a stat counts below everyone who has one.`, M, y + 4, { size: 7.5, color: P.grey });
     /* (update 1384) what the italic number under each value is */
-    d.text("The number in italics under each value is the tour average: the average of those same players (for foul balls, the tour’s rate over as many rounds).", M, y + 14, { size: 7.5, italic: true, color: P.grey });
+    d.text("The number in italics under each value is the tour average", M, y + 14, { size: 7.5, italic: true, color: P.grey });
     y += 16;
     const ordR = (r) => String(r).replace(/\d+/, (m) => { const n = Number(m), t = n % 100; return `${n}${t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`; });
     const better = (b, x, ref) => (b.def.higher == null || ref == null || Math.abs(x - ref) < 1e-9 ? null : b.def.higher ? x > ref : x < ref);

@@ -6282,3 +6282,8 @@ html[data-theme] .sh-panel > .sh-calkey { margin: 6px 0 2px; }
 /* (update 1383) Strategy Maps: the map's box as wide as everything else, the hole centred in it (blank either side) */
 .sh-frame { width: 100%; background: #0c0c0e; border-radius: 10px; overflow: hidden; line-height: 0; }
 .sh-frame > .sh-stage { border-radius: 0; line-height: normal; }
+/* (update 1385) zoomed in, the map fills the frame: the hole's box doesn't clip it (the frame does) */
+.sh-frame > .sh-stage { overflow: visible; }
+.sh-frame { position: relative; } /* (update 1385: the map's buttons in its corners) */
+/* (update 1386) Strategy Maps: two fingers zoom and move the map; one finger always scrolls the page, even zoomed in */
+.sh-frame, .sh-frame .sh-stage, .sh-frame .sh-stage.zoomed { touch-action: pan-y; }
