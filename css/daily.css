@@ -6256,7 +6256,26 @@ html[data-theme] .sh-from-row > .sh-from-btn { min-height: 34px; padding: 0 14px
 .sh-calkey { flex-wrap: nowrap; white-space: nowrap; }
 @media (max-width: 640px) {
   html[data-theme] .sh-from-row > .sh-from-btn { width: 100%; }
-  .sh-calrow { grid-template-columns: minmax(0, 1fr); }
-  .sh-calrow > .sh-strat, .sh-calrow > .sh-strat:has(.cal-read:not(.folded)) { grid-column: 1; grid-row: 2; justify-self: stretch; max-width: none; min-width: 0; }
   .sh-calkey { gap: 6px 12px; font-size: 0.74rem; }
 }
+/* (update 1381) Strategy Maps on a phone: Cal's Way folded only as wide as it needs, on the Shot 1 / 2 row (open: full width under it) */
+@media (max-width: 640px) {
+  .sh-calrow { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
+  .sh-calrow > .sh-strat { justify-self: end; max-width: 100%; min-width: 0; margin: 0 0 10px; }
+  .sh-calrow > .sh-strat:has(.cal-read:not(.folded)) { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; max-width: none; margin: 0 0 12px; }
+  .sh-calrow .cal-read.folded { padding: 5px 8px; }
+  .sh-calrow .cal-read.folded .cal-read-h { gap: 6px; }
+  .sh-calrow .cal-read.folded .cal-read-sw { margin-left: 4px; padding: 4px 8px !important; letter-spacing: 0.06em; }
+  .sh-calrow .cal-read.folded .cal-read-t strong { white-space: nowrap; font-size: 0.8rem !important; }
+  .sh-calrow .cal-read.folded .cal-read-ava { width: 22px !important; height: 22px !important; }
+}
+html[data-theme] .sh-panel > .sh-calkey { margin: 6px 0 2px; }
+/* (update 1381) a past shot's pop-up on a phone: its lines wrap rather than run out of it */
+@media (max-width: 640px) { .sh-pop-trail .sh-tr-list li { white-space: normal; } }
+@media (max-width: 440px) { /* (update 1381) narrow phones: room for Cal's Way beside Shot 1 / 2 */
+  .sh-calrow { column-gap: 6px; }
+  .sh-calrow .cal-read.folded { padding: 5px 6px 5px 10px; }
+  .sh-calrow .cal-read.folded .cal-read-ava, .sh-calrow .cal-read.folded .cal-read-sw > i { display: none !important; }
+  .sh-calrow .cal-read.folded .cal-read-chev { width: auto; margin-left: 2px; }
+}
+@media (max-width: 640px) { .sh-calrow > .sh-strat:not(:has(.cal-read:not(.folded))) .cal-read.folded { width: max-content; max-width: 100%; } }

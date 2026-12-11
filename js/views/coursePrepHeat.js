@@ -113,7 +113,7 @@ export async function drawHeat(ctx, course) {
     popup(`Hole ${n} · ${pinTxt}`, el("div", { class: "ci7 ci7-inpop" }, tbl ? [tbl] : [el("p", { class: "ci7-note" }, ctx.state?.isAdmin ? "Shows once this course’s maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps)." : "Not ready for this course yet.")]), "Where the shots were played from");
     document.querySelector(".ip-popwrap")?.classList.add("ci7-popw");
   });
-  mount(body, el("section", { class: "panel sh-panel" }, [holeBar, el("div", { class: "sh-ctl" }, [pinBar]), yrBox, head, hist, /* (update 1344) Cal’s Way, folded small on the right of the Shot 1 / 2 switch and the circles’ key (open: full width under them) */ el("div", { class: "sh-calrow" }, [el("div", { class: "sh-calrow-l" }, [shotRow, calKey]), stratBox]), teeBox, udBox, stageWrap, el("div", { class: "sh-from-row" }, fromBtn) /* (update 1373: under the map) */, legend, trKey, keys, el("div", { class: "sh-nav" }, [prev, next])]));
+  mount(body, el("section", { class: "panel sh-panel" }, [holeBar, el("div", { class: "sh-ctl" }, [pinBar]), yrBox, head, hist, /* (update 1344) Cal’s Way, folded small on the right of the Shot 1 / 2 switch and the circles’ key (open: full width under them) */ el("div", { class: "sh-calrow" }, [el("div", { class: "sh-calrow-l" }, [shotRow]), stratBox]), teeBox, udBox, stageWrap, legend, calKey /* (update 1381: Aim / Avoid under the colours) */, el("div", { class: "sh-from-row" }, fromBtn) /* (update 1373: under the map; 1381: under the keys) */, trKey, keys, el("div", { class: "sh-nav" }, [prev, next])]));
 
   let Z = null, par = 4, size = { w: 0, h: 0 }, pinNow = null, imgFor = null, rot = false;
   // a wide hole on a phone: turned upright, tee at the bottom (as the Course Maps are)
@@ -210,7 +210,7 @@ export async function drawHeat(ctx, course) {
   const go = (d) => { const i = holeNums.indexOf(st.hole) + d; if (i >= 0 && i < holeNums.length) { st.hole = holeNums[i]; showHole(); } };
   function drawHoleBar() {
     mount(holeBar, holeNums.map((n) => { const b = el("button", { type: "button", role: "tab", class: `sh-hole${n === st.hole ? " on" : ""}`, "aria-selected": String(n === st.hole) }, String(n)); b.addEventListener("click", () => { if (st.hole !== n) { st.hole = n; showHole(); } }); return b; }));
-    holeBar.querySelector(".on")?.scrollIntoView?.({ block: "nearest", inline: "center" });
+    { const on = holeBar.querySelector(".on"); if (on) { const hr = holeBar.getBoundingClientRect(), br = on.getBoundingClientRect(); holeBar.scrollLeft += br.left - hr.left - (hr.width - br.width) / 2; } } // (update 1381: sideways only: scrollIntoView scrolled the page up to the hole buttons on every swipe)
   }
   async function showHole() {
     pop.hidden = true; hideDot(); resetZoom(false);
@@ -432,7 +432,7 @@ export async function drawHeat(ctx, course) {
   function placePop(px, py) {
     // (update 501) clear of the circle tapped: its radius on screen added to the gap
     const sr = stage.getBoundingClientRect(), rs = spot?.R ? (() => { const [a, b] = screenOf(spot.x, spot.y), [c, d] = screenOf(spot.x + spot.R, spot.y); return Math.hypot(c - a, d - b); })() : 0, gap = 16 + rs;
-    const pw = pop.classList.contains("sh-pop-spot") ? Math.min(360, window.innerWidth - 16) : Math.min(320, sr.width - 16); pop.style.width = `${pw}px`; // (update 504: the circle's popup as wide as the screen allows)
+    const pw = pop.classList.contains("sh-pop-spot") || pop.classList.contains("sh-pop-trail") /* (update 1381: a past shot's too: its lines ran out of a pop-up as narrow as the map) */ ? Math.min(360, window.innerWidth - 16) : Math.min(320, sr.width - 16); pop.style.width = `${pw}px`; // (update 504: the circle's popup as wide as the screen allows)
     const ph = pop.offsetHeight || 200;
     let left, top;
     if (sr.width - px - gap >= pw + 8 || px - gap >= pw + 8) { // beside it
@@ -766,6 +766,13 @@ export async function drawHeat(ctx, course) {
   // fingers: pinch to zoom, drag when zoomed, swipe for the next / previous hole when not
   let tg = null;
   const dist2 = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  /* (update 1381) a swipe to the next hole leaves the page where it was: the map kept at the same place on the screen while
+   * the hole's parts above it redraw (a different height), for a moment, until the finger touches the page again */
+  let holdT = 0;
+  const holdMap = () => { const top0 = stage.getBoundingClientRect().top, until = performance.now() + 1500, me = ++holdT;
+    const step = () => { if (me !== holdT || performance.now() > until || !stage.isConnected) return; const dy = stage.getBoundingClientRect().top - top0; if (Math.abs(dy) > 0.5) window.scrollBy(0, dy); requestAnimationFrame(step); };
+    requestAnimationFrame(step); };
+  window.addEventListener("touchstart", () => { holdT++; }, { passive: true, capture: true });
   stage.addEventListener("touchstart", (e) => {
     if (e.target.closest(".sh-pop, .sh-zbar") || cdrag) return;
     const sr = stage.getBoundingClientRect(), t = e.touches;
@@ -792,7 +799,7 @@ export async function drawHeat(ctx, course) {
     if (!tg) return;
     if (tg.pinch || tg.zoomed) { if (!e.touches.length) { if (zm.moved) drawAll(); tg = null; } return; }
     const c = e.changedTouches[0], dx = c.clientX - tg.x, dy = c.clientY - tg.y; tg = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { zm.moved = true; go(dx < 0 ? 1 : -1); }
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { zm.moved = true; holdMap(); go(dx < 0 ? 1 : -1); }
   });
 
   /* ---------------- (update 479) hole history and past shots ---------------- */
