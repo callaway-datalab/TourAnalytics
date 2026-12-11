@@ -34,7 +34,8 @@ export function setHasEntered(key, on) {
   try { localStorage.setItem(LSE, JSON.stringify(hasEnt)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } } // (the top bar's menu again)
 }
-const withPractice = (xs, k) => { const base = (xs || []).filter((t) => t !== "Practice"); return k && hasEnt[k] ? [...base, "Practice"] : base; };
+const withPractice = (xs, k) => { const base = (xs || []).filter((t) => t !== "Practice"), had = (xs || []).includes("Practice");
+  return (k && hasEnt[k]) || (had && !(k && hasEnt[k] === false)) ? [...base, "Practice"] : base; }; /* (update 1425) a page's own data with Practice in it keeps it */
 export const tourOptions = () => { const k = currentPlayer()?.key; if (!k || fieldPage) return withPractice(opts, fieldPage ? null : k || window.__taSelfKey || null); /* (no one picked: your own entered rounds) */
   if (pTours[k]?.length) return withPractice(pTours[k], k); if (!lookup) return withPractice(opts, k); return withPractice(lookup(k) || [], k); };
 /** (update 1231) the field summary loaded with the app: any player's tours, before a page has their rounds */

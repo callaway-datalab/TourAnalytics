@@ -86,7 +86,7 @@ export async function render(main, { previewClient } = {}) {
   const ALL = "__all";
   let tourPick = null, tourTouched = false; /* (update 841: a tour tapped on Home stays picked) */ const picked = new Set(); // (update 740) the players picked at the top (none: all of them); several at once
   /* (update 1423) rounds entered by hand (Enter New Round) count only with Practice picked in the top bar; Practice is every one of them */
-  const PRAC = "Practice", isEnt = (rd) => rd?.tfilter != null;
+  const PRAC = "Practice", isEnt = (rd) => !!rd?.entered || rd?.tfilter != null;
   const tourOf = (rd) => rd.tour || "", onTour = (rd) => (tourPick === PRAC ? isEnt(rd) : !isEnt(rd) && (!tourPick || tourPick === ALL || tourOf(rd) === tourPick));
   const tourName = (t) => (t === ALL ? "All tours" : t || "No tour");
   const tmemo = new Map();
