@@ -180,7 +180,9 @@ export async function render(main, { previewClient, flash }) {
       current = null; shownVersion = null; stopDataset(); stopDataset = () => {};
       mount(tabs, null); tabs.hidden = true;
       if (enteredRs.length) { showEnteredOnly(); return; }
-      const d0 = tourDashNow = emptyDash(box, teamRole ? "No data has been added for this player yet." : "No data has been added to your account yet. It will appear here as soon as it's uploaded.");
+      /* (update 1424) someone with only their own entered rounds (a junior or college player): it fills in from their rounds */
+      const ownOnly = !teamRole && /^t_/.test(String(clientKey || ""));
+      const d0 = tourDashNow = emptyDash(box, teamRole ? "No data has been added for this player yet." : ownOnly ? "Your stats fill in once you enter a round (Play \u203a Enter New Round): strokes gained, scoring and every stat from your own game." : "No data has been added to your account yet. It will appear here as soon as it's uploaded.");
       stopDataset = () => d0.destroy();
       if (lastSource === "tour") tourDashNow.update({});
       return;

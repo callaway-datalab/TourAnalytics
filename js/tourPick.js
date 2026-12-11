@@ -24,10 +24,19 @@ export function setPlayerTours(key, list) {
 }
 /** the tours the top bar offers (All is added when there are two or more): the picked player's, once known; else every tour */
 // (update 1232) a player picked who isn't in the data at all (and has no entered rounds): none, so the menu offers just All
-/* (update 1423) Practice (the rounds entered in Enter New Round) is offered to everyone, last */
-const withPractice = (xs) => [...(xs || []).filter((t) => t !== "Practice"), "Practice"];
-export const tourOptions = () => { const k = currentPlayer()?.key; if (!k || fieldPage) return withPractice(opts);
-  if (pTours[k]?.length) return withPractice(pTours[k]); if (!lookup) return withPractice(opts); return withPractice(lookup(k) || []); };
+/* (update 1424) Practice (the rounds entered in Enter New Round) is offered, last, once the player picked has entered a round
+   (rounds.js tells it, whenever a player's entered rounds are read or one is started); none entered: no Practice */
+const LSE = "ta.hasEntered";
+let hasEnt = {}; try { hasEnt = JSON.parse(localStorage.getItem(LSE) || "{}") || {}; } catch { hasEnt = {}; }
+export function setHasEntered(key, on) {
+  if (!key || hasEnt[key] === !!on) return;
+  hasEnt[key] = !!on; const ks = Object.keys(hasEnt); if (ks.length > 300) delete hasEnt[ks[0]];
+  try { localStorage.setItem(LSE, JSON.stringify(hasEnt)); } catch { /* */ }
+  for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } } // (the top bar's menu again)
+}
+const withPractice = (xs, k) => { const base = (xs || []).filter((t) => t !== "Practice"); return k && hasEnt[k] ? [...base, "Practice"] : base; };
+export const tourOptions = () => { const k = currentPlayer()?.key; if (!k || fieldPage) return withPractice(opts, fieldPage ? null : k || window.__taSelfKey || null); /* (no one picked: your own entered rounds) */
+  if (pTours[k]?.length) return withPractice(pTours[k], k); if (!lookup) return withPractice(opts, k); return withPractice(lookup(k) || [], k); };
 /** (update 1231) the field summary loaded with the app: any player's tours, before a page has their rounds */
 let lookup = null;
 export function setTourLookup(summary) {

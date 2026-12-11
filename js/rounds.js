@@ -92,6 +92,7 @@ if (typeof window !== "undefined") {
 
 export async function createRound({ playerKey, playerLabel, ownerUid, ownerName, date, course, location, tees, type, tournament, tour = "", holes, mode = "full", targets }) {
   const ref = doc(roundsOf(playerKey));
+  import("./tourPick.js").then((m) => m.setHasEntered(playerKey, true)).catch(() => {}); /* (update 1424) */
   const data = { ownerUid, ownerName: ownerName || "", playerKey, playerLabel, date, course, location: location || "", tees: tees || "", type: type || "", tournament: tournament || "", tour: tour || "",
     holes, shots: {}, quick: {}, mode, status: "in-progress", ...(typeof targets === "boolean" ? { targets } : {}) }; // (update 1326: Optimal Targets)
   const v = localChange(playerKey, ref.id, (d) => Object.assign(d, data));
@@ -157,6 +158,7 @@ export function watchPlayerRounds(playerKey, cb) {
     const list = listOf(s); list.forEach(localSync);
     // rounds started on this device that the server hasn't got yet
     const ids = new Set(list.map((r) => r.id));
+    { const n = list.length + localRounds(playerKey).filter((r) => !ids.has(r.id) && localGet(playerKey, r.id)?.dirty).length; import("./tourPick.js").then((m) => m.setHasEntered(playerKey, n > 0)).catch(() => {}); } /* (update 1424) Practice in the tour menu */
     cb([...list, ...localRounds(playerKey).filter((r) => !ids.has(r.id) && localGet(playerKey, r.id)?.dirty)].sort((a, b) => String(b.date).localeCompare(String(a.date))));
   }, () => { heard = true; clearTimeout(t); clearTimeout(t2); cb(localRounds(playerKey)); });
   return () => { clearTimeout(t); clearTimeout(t2); un(); };
