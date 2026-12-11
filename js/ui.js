@@ -314,7 +314,7 @@ function accountMenu(state) {
     state.isAdmin || state.profile?.kind === "analyst" || window.__taStaff ? el("a", { class: "menu-item menu-bulk", href: "#/bulk-reports", role: "menuitem" }, "Bulk Reports") : null, // (update 740)
     state.isAdmin && !window.__previewClient && !getPreviewTeam() ? el("a", { class: "menu-item menu-recap", href: "#/year-end-recap", role: "menuitem" }, "Year-End Recap") : null, // (update 1387: the admin only)
     // (update 829) Chat & support: report an issue, ask a question, request a feature (the unread count beside it)
-    el("a", { class: "menu-item menu-chat", href: state.isAdmin ? "#/admin/questions" : "#/questions", role: "menuitem" }, [state.isAdmin || state.profile?.kind === "analyst" || window.__taStaff ? "Chat" : "Chat & support", el("span", { class: "badge", dataset: { unreadBadge: "1" }, hidden: unreadCount < 1 }, String(unreadCount))]),
+    (window.__taChat !== false) && el("a", { class: "menu-item menu-chat", href: state.isAdmin ? "#/admin/questions" : "#/questions", role: "menuitem" }, [state.isAdmin || state.profile?.kind === "analyst" || window.__taStaff ? "Chat" : "Chat & support", el("span", { class: "badge", dataset: { unreadBadge: "1" }, hidden: unreadCount < 1 }, String(unreadCount))]),
     state.isAdmin ? el("button", { class: "menu-item menu-perf", type: "button", role: "menuitem", onClick: () => { setOpen(false); import("./perf.js").then((m) => m.togglePerf()); } }, "Performance") : null, // (update 325)
     themeItem(), // (update 731)
     el("button", { class: "menu-item menu-logout", type: "button", role: "menuitem", onClick: () => signOut() }, "Log out"),
@@ -572,7 +572,7 @@ export function renderShell(root, { previewClient, currentRoute }) {
     // (update 258) Callie (a robot: ask anything about a player's data), WITB (a golf bag) and Chat (a word bubble), then the Account menu
     callieButton(),
     el("a", { class: "hdr-icon witb-link", href: "#/witb", "aria-label": "WITB", title: "WITB", "aria-current": currentRoute === "witb" ? "page" : null }, [icon("bag")]),
-    el("a", { class: "ask-link hdr-icon", href: admin ? "#/admin/questions" : "#/questions", "aria-label": "Chat", title: "Chat", "aria-current": ["questions", "question-new", "thread", "admin-questions", "admin-thread"].includes(currentRoute) ? "page" : null }, [icon("bubble"), askBadge]),
+    (window.__taChat !== false) && el("a", { class: "ask-link hdr-icon", href: admin ? "#/admin/questions" : "#/questions", "aria-label": "Chat", title: "Chat", "aria-current": ["questions", "question-new", "thread", "admin-questions", "admin-thread"].includes(currentRoute) ? "page" : null }, [icon("bubble"), askBadge]),
     accountMenu(state),
   ];
 
@@ -580,7 +580,7 @@ export function renderShell(root, { previewClient, currentRoute }) {
   setPages(() => [["Home", "#/home", "", "home today daily report news"], ...(admin ? NAV.admin.map(([href, , label]) => [label, href, "Admin", "users codes access players"]) : []), ...secs.flatMap((sec) => sec.items.filter((it) => !it[3]?.off && !it[3]?.soon).map((it) => [it[0], it[1], sec.label, WORDS[it[0]] || ""])),
 ["Comparisons", "stats:compare", "Stats", "versus side by side products compare comparisons"], ["Course Edge", "stats:fit", "Course Prep", "course fit edge advantage suits which courses tournaments"],
     ["Custom Practice", "stats:practice:practice", "Stats · Practice & Goals", "practice drills sessions range"], ["Recommended Practice", "stats:practice:week", "Stats · Practice & Goals", "practice week plan drills next event"], ["Goals", "stats:practice:goals", "Stats · Practice & Goals", "targets"],
-    ["What's in the Bag", "stats:bag", "Stats", "witb clubs equipment gear bag"], ["Chat & support", state.isAdmin ? "#/admin/questions" : "#/questions", "", "report an issue question feature request help chat"], ["Profile", "#/account", "Account", "settings password"]]
+    ["What's in the Bag", "stats:bag", "Stats", "witb clubs equipment gear bag"], ...((window.__taChat !== false) ? [["Chat & support", state.isAdmin ? "#/admin/questions" : "#/questions", "", "report an issue question feature request help chat"]] : []), ["Profile", "#/account", "Account", "settings password"]]
     .map(([label, href, group, words]) => ({ label, href, group, words })));
   const searchBtn = el("button", { type: "button", class: "hdr-icon search-btn", "aria-label": "Search (Ctrl+K)", title: "Search players, pages, courses (Ctrl+K)" }, [icon("search")]);
   searchBtn.addEventListener("click", () => openPalette());
@@ -801,7 +801,7 @@ export function siteLinks() {
   if (admin) out.push({ label: "User Access", href: "#/admin/clients", section: "" }, { label: "Upload Data", href: "#/admin/datasets", section: "User Access" });
   out.push({ label: "Home", href: "#/home", section: "" });
   for (const sec of sectionsFor(kind)) for (const it of sec.items) if (!it[3]?.off) out.push({ label: it[0], href: it[1], section: sec.label });
-  out.push({ label: "WITB", href: "#/witb", section: "" }, { label: "Chat", href: admin ? "#/admin/questions" : "#/questions", section: "" }, { label: "Profile", href: "#/account", section: "" });
+  out.push({ label: "WITB", href: "#/witb", section: "" }, ...((window.__taChat !== false) ? [{ label: "Chat", href: admin ? "#/admin/questions" : "#/questions", section: "" }] : []), { label: "Profile", href: "#/account", section: "" });
   return out;
 }
 

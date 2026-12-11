@@ -1177,6 +1177,11 @@ export async function myEvalsAccess(inviteCode) {
   if (!inviteCode) return false;
   try { const s = await getDoc(doc(db, "calAccess", inviteCode)); return !!(s.exists() && s.data().evals); } catch { return false; }
 }
+/** (update 1419) Chat: may they open Chat & support (the Callaway Analyst conversation): the "analyst" tick, on unless turned off */
+export async function myChatAccess(inviteCode) {
+  if (!inviteCode) return true;
+  try { const s = await getDoc(doc(db, "calAccess", inviteCode)); return !s.exists() || s.data().analyst !== false; } catch { return true; }
+}
 export async function myEquipAccess(inviteCode) {
   if (!inviteCode) return false;
   try { const s = await getDoc(doc(db, "calAccess", inviteCode)); return !!(s.exists() && s.data().equip); } catch { return false; }

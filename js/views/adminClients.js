@@ -694,10 +694,10 @@ export async function render(main, { flash }) {
   function caToggle(inv, user) {
     const gone = inv.revoked || (inv.usedBy && !user);
     const cur = calCache.get(inv.code);
-    const box = el("input", { type: "checkbox", checked: cur ? cur.analyst : true, disabled: !!gone, "aria-label": `Callaway Analyst for ${user?.name || inv.clientLabel || formatCode(inv.code)}`, title: "Let them message Callaway Analyst" });
+    const box = el("input", { type: "checkbox", checked: cur ? cur.analyst : true, disabled: !!gone, "aria-label": `Chat for ${user?.name || inv.clientLabel || formatCode(inv.code)}`, title: "Let them open Chat & support (the Callaway Analyst chat)" }); /* (update 1419: the Chat column) */
     box.addEventListener("change", async () => {
       box.disabled = true;
-      try { await setAnalystAccess(inv.code, box.checked); flash(box.checked ? "They can message Callaway Analyst." : "They can no longer message Callaway Analyst.", "ok"); }
+      try { await setAnalystAccess(inv.code, box.checked); { const c = calCache.get(inv.code) || {}; calCache.set(inv.code, { ...c, analyst: box.checked }); } flash(box.checked ? "They can open Chat & support (from their next visit)." : "Chat & support is closed for them (from their next visit).", "ok"); }
       catch (err) { box.checked = !box.checked; flash(err?.code === "permission-denied" ? "The database refused: republish the Firestore rules from update 305, then try again." : "Couldn\u2019t change that. Try again.", "error"); }
       box.disabled = false;
     });
@@ -826,7 +826,7 @@ export async function render(main, { flash }) {
 
     if (!rows.length) { mount(invitesBox, el("p", { class: "empty" }, "No codes match.")); return; }
     mount(invitesBox, el("div", { class: "table-scroll five-rows codes-rows" }, el("table", { class: "plain" }, [
-      el("thead", {}, el("tr", {}, ["Code", "Name", "Email", "User Type", "Team of", "Status", "Cal", "Analyst", "Coaching", "Stat Evaluations", "Scouting", "Equipment", "Sign-ins", "Last sign-in", "Account created", ""].map((h) => el("th", {}, h)))), /* (update 849: Account created) */
+      el("thead", {}, el("tr", {}, ["Code", "Name", "Email", "User Type", "Team of", "Status", "Cal", "Chat", "Analyst", "Coaching", "Stat Evaluations", "Scouting", "Equipment", "Sign-ins", "Last sign-in", "Account created", ""].map((h) => el("th", {}, h)))), /* (update 849: Account created) */
       el("tbody", {}, rows.flatMap(({ inv, user, grants, typeLabels, email, status, teamOf, teamOfMake }) => { const tr = el("tr", { class: "code-row" }, [
         el("td", {}, el("code", {}, formatCode(inv.code))),
         el("td", {}, [
@@ -837,7 +837,7 @@ export async function render(main, { flash }) {
         el("td", {}, el("span", { class: "type-tags" }, [...typeLabels.map(([cls, l]) => el("span", { class: `tag type-${cls}` }, l)), user && fakeMap.has(user.uid) ? el("span", { class: "tag type-fake", title: "A test account you made" }, "Fake") : null])),
         el("td", {}, teamOf),
         el("td", {}, status),
-        el("td", { class: "cal-cell" }, calToggle(inv, user)), el("td", { class: "cal-cell" }, staffToggle(inv, user)), el("td", { class: "cal-cell" }, coachToggle(inv, user)), el("td", { class: "cal-cell" }, evalsToggle(inv, user)), el("td", { class: "cal-cell" }, scoutToggle(inv, user)), el("td", { class: "cal-cell" }, equipToggle(inv, user)),
+        el("td", { class: "cal-cell" }, calToggle(inv, user)), el("td", { class: "cal-cell" }, caToggle(inv, user)), el("td", { class: "cal-cell" }, staffToggle(inv, user)), el("td", { class: "cal-cell" }, coachToggle(inv, user)), el("td", { class: "cal-cell" }, evalsToggle(inv, user)), el("td", { class: "cal-cell" }, scoutToggle(inv, user)), el("td", { class: "cal-cell" }, equipToggle(inv, user)),
         el("td", { class: "num" }, user ? num(signSince ? signSince.get(user.uid) || 0 : user.signInCount || 0) : el("span", { class: "muted" }, "\u2014")), /* (update 842: since the reset) */
         el("td", { class: "nowrap" }, user?.lastSignInAt ? formatWhen(user.lastSignInAt) : el("span", { class: "muted" }, user ? "Not yet" : "\u2014")),
         el("td", { class: "nowrap" }, (user?.createdAt || inv.usedAt) ? formatWhen(user?.createdAt || inv.usedAt) : el("span", { class: "muted" }, "\u2014")), /* (update 849) */
@@ -847,7 +847,7 @@ export async function render(main, { flash }) {
       const line = (k, v) => el("div", { class: "cd-line" }, [el("span", { class: "cd-k" }, k), el("span", { class: "cd-v" }, v)]);
       const more = el("tr", { class: "code-more", hidden: true }, el("td", { colspan: "11" }, el("div", { class: "cd-grid" }, [
         line("Code", el("code", {}, formatCode(inv.code))), line("Email", email || "\u2014"), line("Team of", teamOfMake()),
-        line("Cal", calToggle(inv, user)), line("Analyst", staffToggle(inv, user)), line("Coaching", coachToggle(inv, user)), line("Stat Evaluations", evalsToggle(inv, user)), line("Scouting", scoutToggle(inv, user)), line("Equipment", equipToggle(inv, user)), line("Sign-ins", user ? num(user.signInCount || 0) : "\u2014"),
+        line("Cal", calToggle(inv, user)), line("Chat", caToggle(inv, user)), line("Analyst", staffToggle(inv, user)), line("Coaching", coachToggle(inv, user)), line("Stat Evaluations", evalsToggle(inv, user)), line("Scouting", scoutToggle(inv, user)), line("Equipment", equipToggle(inv, user)), line("Sign-ins", user ? num(user.signInCount || 0) : "\u2014"),
         line("Last sign-in", user?.lastSignInAt ? formatWhen(user.lastSignInAt) : user ? "Not yet" : "\u2014"),
         line("Account created", (user?.createdAt || inv.usedAt) ? formatWhen(user?.createdAt || inv.usedAt) : "\u2014"), /* (update 849) */
         el("div", { class: "cd-actions" }, codeActions(inv, user, grants)),
