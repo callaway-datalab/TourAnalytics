@@ -54,7 +54,9 @@ export function relSeg(S) {
 }
 export function rankAmong(S, slicedField, key, cat = null) {
   const vals = S.rankedField(slicedField).map((p) => ({ key: p.key, v: S.metric(p.rounds, cat) })).filter((x) => x.v != null).sort(S.byBest);
-  const i = vals.findIndex((x) => x.key === key);
+  let i = vals.findIndex((x) => x.key === key);
+  // (update 1395) the same shown value shares a rank (as the Rankings page): the first player on that value's place
+  if (i > 0) { const shown = (v) => { try { return S.isSG?.() ? fmtSG(v) : S.fmtV(v); } catch { return String(v); } }, k = shown(vals[i].v); while (i > 0 && shown(vals[i - 1].v) === k) i--; }
   return { rank: i >= 0 ? i + 1 : null, of: vals.length, leader: vals[0] || null, vals };
 }
 export function summaryBox(S, mine, slicedField) {

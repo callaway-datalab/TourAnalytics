@@ -226,6 +226,8 @@ export function rankingsBlock(S, slicedField, onMin = null) {
     const a = statAgg(p.rounds, S.narrowedNow());
     return { key: p.key, label: p.label, value: a.value, rounds: p.rounds.length, att: a.w };
   }).filter((r) => sg || r.value != null).map((r) => ({ ...r, v: r.value })).sort(S.byBest).map((r, i) => ({ ...r, rank: i + 1 }));
+  // (update 1395) the same shown value shares a rank (as the Rankings page)
+  { const shown = (v) => S.fmtV(v === -Infinity ? null : v); ranked.forEach((r, i) => { if (i && shown(r.value) === shown(ranked[i - 1].value)) r.rank = ranked[i - 1].rank; }); }
   const third = Math.max(1, Math.ceil(ranked.length / 3));
   // (update 226) relative: each player's value less the average of everyone else ranked
   const okVals = ranked.filter((r) => r.value != null && Number.isFinite(r.value));
