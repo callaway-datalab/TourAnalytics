@@ -399,6 +399,9 @@ window.addEventListener("hashchange", () => { for (const m of liveMenus()) m.set
     if (d.tagName !== "DIALOG" && [s0.t, e.target].some((t) => t && t !== d && d.contains(t) && t.closest?.(CTRL))) return;
     const r = p.getBoundingClientRect(); if (s0.x >= r.left && s0.x <= r.right && s0.y >= r.top && s0.y <= r.bottom) return;
     if (e.target.closest?.(".account, .account-menu")) return;
+    /* (update 1373) a tap in a part of the page that runs the pop-up itself (Strategy Maps: a tap on the map moves the circle and its
+     * pop-up there) isn't "outside": closing it there shut the new circle the moment it opened */
+    if ([s0.t, e.target].some((t) => t?.closest?.("[data-own-taps]")?.contains(d))) return;
     setTimeout(() => { if (!vis(d)) return; /* its own code closed it */
       const x = closeOf(d); if (x) { x.click(); return; }
       if (d.tagName === "DIALOG") { try { d.close(); } catch { /* */ } d.remove(); return; }

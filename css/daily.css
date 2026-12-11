@@ -6249,3 +6249,14 @@ html[data-theme] .sp-clubone { margin: 6px 0 4px; }
 html[data-theme] .sp-clubone > span { color: var(--sx-mut); font-weight: 700; font-size: 13px; }
 html[data-theme] .sp-club { min-width: 0; max-width: 62%; padding: 7px 10px; border-radius: 10px; background: var(--sx-card2); color: inherit; border: 1px solid var(--sx-line); font: 600 13px var(--font-body, inherit); }
 html[data-theme] .sp-clubone .sp-club { max-width: none; flex: 0 1 auto; }
+/* (update 1373) Strategy Maps: "Where the shots were played from" under the map; on a phone Cal's Way on its own row
+   under the Shot switch (it ran off the screen beside it), and Aim / Avoid on one line */
+html[data-theme] .sh-from-row { display: flex; justify-content: center; margin: 10px 0 4px; }
+html[data-theme] .sh-from-row > .sh-from-btn { min-height: 34px; padding: 0 14px; font-size: 12px; border-radius: 999px; white-space: nowrap; }
+.sh-calkey { flex-wrap: nowrap; white-space: nowrap; }
+@media (max-width: 640px) {
+  html[data-theme] .sh-from-row > .sh-from-btn { width: 100%; }
+  .sh-calrow { grid-template-columns: minmax(0, 1fr); }
+  .sh-calrow > .sh-strat, .sh-calrow > .sh-strat:has(.cal-read:not(.folded)) { grid-column: 1; grid-row: 2; justify-self: stretch; max-width: none; min-width: 0; }
+  .sh-calkey { gap: 6px 12px; font-size: 0.74rem; }
+}
