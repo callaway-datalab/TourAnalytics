@@ -78,10 +78,10 @@ export function rankingsPage(S, slicedField, opt = null) {
   const colOf = (rank) => (dirKnown ? pctColor(pctOf(rank)) : "var(--bx-band)");
   const pk = S.picked?.key || null, mine = R.find((x) => x.p.key === pk) || null;
   const uw = unitWords(S), fv = (v) => (sg ? fmtSG(v) : S.fmtV(v));
-  /* (update 1393) players on the same shown value share a rank: "T4" for each (the list's order stays as it was) */
+  /* (update 1393) players on the same shown value share a rank: 4 for each (the list's order stays as it was) */
   { const shown = (x) => (elite ? String(x.txt ?? x.v) : fv(x.v)), n0 = new Map();
     R.forEach((x, i) => { const k = shown(x); x.tie = i && shown(R[i - 1]) === k ? R[i - 1].tie : x.rank; n0.set(x.tie, (n0.get(x.tie) || 0) + 1); });
-    R.forEach((x) => { x.rankTxt = n0.get(x.tie) > 1 ? `T${x.tie}` : String(x.tie); }); }
+    R.forEach((x) => { x.rankTxt = String(x.tie); }); } // (update 1394: no "T", just the shared number)
   const vCls = (v) => (sg ? S.signCls(v) : "");
   const nameOf = (p) => S.starred(p.key, p.label);
   const kick = (t, isNew = false) => el("p", { class: "pm-kick rk-kick" }, t); /* (isNew: kept for the call sites; no badge) */
