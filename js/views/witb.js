@@ -174,7 +174,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   const type = el("select", { "aria-label": "Type", disabled: true }, el("option", { value: "" }, "Type\u2026"));
   const brand = el("input", { placeholder: "Brand", maxLength: 40, autocomplete: "off", "aria-label": "Brand" });
   const model = el("input", { placeholder: "Model", maxLength: 50, autocomplete: "off", "aria-label": "Model" });
-  const note = el("input", { placeholder: "Note", maxLength: 120, autocomplete: "off", "aria-label": "Note (optional)" });
+  const note = el("input", { placeholder: "Notes", maxLength: 300, autocomplete: "off", "aria-label": "Notes (optional)" });
   const shaftIn = el("input", { placeholder: "Shaft model", maxLength: 50, autocomplete: "off", "aria-label": "Shaft model" });
   const flexIn = el("select", { "aria-label": "Flex" }, [el("option", { value: "" }, "Flex"), ...FLEXES.map((f) => el("option", { value: f }, f))]);
   const weightIn = el("input", { type: "number", inputmode: "numeric", min: "20", max: "160", placeholder: "Weight (g)", "aria-label": "Shaft weight in grams" });
@@ -257,7 +257,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       } else {
         if (!cat.value || !type.value) { flash("Pick the club and its type.", "error"); return; }
         const c = { id: newClubId(), cat: cat.value, type: type.value, brand: b, model: m, note: n, ...shaftBits };
-        if (library.some((x) => same(x, c))) { flash(`${clubLabel(c)}${clubMake(c) ? ` \u00b7 ${clubMake(c)}` : ""} is already in your list with exactly the same details. Change something (even the note) to add another.`, "error"); return; }
+        if (library.some((x) => same(x, c))) { flash(`${clubLabel(c)}${clubMake(c) ? ` \u00b7 ${clubMake(c)}` : ""} is already here with exactly the same details. Change something (even the note) to add another.`, "error"); return; }
         library = [c, ...library];
         if (inBag.length < MAX_CLUBS) inBag = [...inBag, c.id]; // new clubs go straight in the bag (if there's room)
       }
@@ -269,6 +269,8 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
 
   /* ---------- editing a club ---------- */
   let editing = null; // id of the club being edited
+  const STATS_NOTE = "From the stats data", noteOf = (c) => (c?.note && c.note !== STATS_NOTE ? c.note : ""); /* (update 1431) where a club came from isn't a note */
+  const fresh = new Set(); /* (update 1431) clubs from the stats data opened for editing (taken back out on Cancel) */
   function editRow(c) {
     const ecat = el("select", { "aria-label": "Club" }, CLUB_CATS.filter((k) => k !== "Non-Driver" || c.cat === k).map((k) => el("option", { value: k, selected: c.cat === k }, k)));
     const etype = el("select", { "aria-label": "Type" });
@@ -276,7 +278,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     fill(); ecat.addEventListener("change", fill);
     const eb = el("input", { value: c.brand, placeholder: "Brand", maxLength: 40, "aria-label": "Brand" });
     const em = el("input", { value: c.model, placeholder: "Model", maxLength: 50, "aria-label": "Model" });
-    const en = el("input", { value: c.note, placeholder: "Note", maxLength: 120, "aria-label": "Note" });
+    const en = el("input", { value: noteOf(c), placeholder: "Notes", maxLength: 300, "aria-label": "Notes" }); /* (update 1431) */
     const es = el("input", { value: c.shaft || "", placeholder: "Shaft model", maxLength: 50, "aria-label": "Shaft model" });
     const ef = el("select", { "aria-label": "Flex" }, [el("option", { value: "" }, "Flex"), ...FLEXES.map((f) => el("option", { value: f, selected: c.flex === f }, f))]);
     const ew = el("input", { type: "number", inputmode: "numeric", min: "20", max: "160", value: c.weight || "", placeholder: "Weight (g)", "aria-label": "Shaft weight in grams" });
@@ -291,11 +293,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       if (twin) { const keep = { ...twin }; for (const k of ["note", "shaft", "flex", "weight", "yards"]) if (!keep[k] && next[k]) keep[k] = next[k];
         library = library.filter((x) => x.id !== c.id).map((x) => (x.id === twin.id ? keep : x)); if (inBag.includes(c.id)) inBag = [...new Set(inBag.map((id) => (id === c.id ? twin.id : id)))]; }
       else library = library.map((x) => (x.id === c.id ? next : x));
-      editing = null; draw(); await save();
-      if (renamed && tm.length && dataKey) { try { await renameGear(tm.map((t) => t.gear), clubMake(next)); flash("Saved. Reloading so every page uses the new name\u2026", "info"); location.reload(); return; } catch (err) { console.error(err); flash("Your list is saved, but the stats data's name couldn't be changed just now.", "error"); } }
+      fresh.clear(); editing = null; draw(); await save();
+      if (renamed && tm.length && dataKey) { try { await renameGear(tm.map((t) => t.gear), clubMake(next)); flash("Saved. Reloading so every page uses the new name\u2026", "info"); location.reload(); return; } catch (err) { console.error(err); flash("Saved, but the stats data's name couldn't be changed just now.", "error"); } }
       if (twin) flash(`Merged with your other ${clubLabel(twin)} (${clubMake(twin)}).`, "info");
     });
-    cancelB.addEventListener("click", () => { editing = null; draw(); });
+    cancelB.addEventListener("click", () => { if (fresh.size) { library = library.filter((x) => !fresh.has(x.id)); fresh.clear(); } editing = null; draw(); }); /* (update 1431) */
     return el("tr", { class: "club-edit" }, el("td", { colspan: "6" }, el("div", { class: "club-add club-edit-form" }, [ecat, etype, eb, em, ey, es, ef, ew, en, el("div", { class: "edit-actions" }, [saveB, cancelB])])));
   }
 
@@ -373,15 +375,12 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   let peMod = null; import("../productEdits.js").then((m) => { peMod = m; if (loaded) draw(); }).catch(() => {});
   const materialize = (t) => { if (readOnly || !t.cat || !t.type) return null; const have = library.find((y) => y.cat === t.cat && y.type === t.type && nrm(clubMake(y)) === nrm(`${t.brand} ${t.model}`)); if (have) return have;
     const x = { id: newClubId(), cat: t.cat, type: t.type, brand: t.brand, model: t.model, note: "From the stats data" }; library = [...library, x]; return x; };
-  const canRename = () => !readOnly && !!dataKey; /* (dataKey: set further down) */
-  const renameBox = (t, parts) => { const was = `${t.brand} ${t.model}`.trim(), inp = el("input", { type: "text", class: "witb-e-name", value: was, maxLength: 90, "aria-label": "Brand and model" }), sv = el("button", { type: "button", class: "btn ghost small" }, "Save name"), m = el("p", { class: "muted small", role: "status" });
-    sv.addEventListener("click", async () => { const nn = inp.value.trim().replace(/\s+/g, " "); if (!nn || nrm(nn) === nrm(was)) return; sv.disabled = true; m.textContent = "Saving\u2026";
-      try { await renameGear(parts.map((x) => x.gear), nn); m.textContent = "Saved. Reloading so every page uses the new name\u2026"; location.reload(); } catch (err) { console.error(err); sv.disabled = false; m.textContent = "Couldn\u2019t save the new name just now."; } });
-    return el("div", { class: "witb-pop-edit" }, [el("p", { class: "muted small" }, "Edit the name (every event in the stats data). Give it the same name as another club and the two are merged."), el("div", { class: "cp-btns witb-pop-btns" }, [inp, sv]), m]); };
   const virtRow = (t, inSet = false) => {
     const parts = t.members || [t], canAdd = !readOnly && parts.every((m) => m.cat && m.type), addAll = () => parts.map(materialize).filter(Boolean); // (a set: each of its clubs)
-    const add = canAdd ? el("button", { type: "button", class: "link club-edit-btn", title: "Add it to the list", "aria-label": `Add ${t.label} to the list` }, "+ Add") : null;
-    add?.addEventListener("click", (e) => { e.stopPropagation(); if (addAll().length) { draw(); save(); } });
+    const add = canAdd ? el("button", { type: "button", class: "link club-edit-btn", "aria-label": `Edit ${t.label}` }, "Edit") : null; /* (update 1431) every detail, as any club */
+    const editV = () => { const before = new Set(library.map((x) => x.id)), xs = addAll(); if (!xs.length) return; for (const x of xs) if (!before.has(x.id)) { fresh.add(x.id); x.note = ""; }
+      if (xs.length > 1) openSets.add(clubMake(xs[0]).toLowerCase()); editing = xs[0].id; draw(); setTimeout(() => listBox.querySelector(".club-edit")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
+    add?.addEventListener("click", (e) => { e.stopPropagation(); editV(); });
     const tr = el("tr", { class: `club-row witb-virt${inSet ? " in-set" : ""}`, ...(!canAdd ? {} : { tabindex: "0", role: "button", title: "From the stats data. Tap to put it in the bag." }) }, [
       el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, [t.label, t.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null]), el("span", { class: "mobile-make" }, `${t.brand} ${t.model}`.trim()), el("span", { class: "club-note" }, "From the stats data") /* (update 1430) */, dataNote(t.gear)]),
       el("td", { class: "c-make" }, `${t.brand} ${t.model}`.trim() || "\u2014"), ...tourCells(tAgg(t.members || [t])), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, add)]);
@@ -389,7 +388,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     /* (update 1100) a tap opens the club's pop-up; Put in Bag there adds it to the list and the bag */
     const pop = () => clubPop({ kicker: viewing ? `${viewing}\u2019s bag` : "My bag", title: t.label, make: `${t.brand} ${t.model}`.trim(), inBag: false,
       tiles: [["Tour seasons", t.seasons || "\u2014"], ["Tour rounds", String(t.rounds)], ["Tour SG / round", sgF(t.sg), t.sg == null ? "" : t.sg >= 0 ? "pos" : "neg"]], evs: mergeEvs(parts), evNote: "No tournaments on record.",
-      extra: canRename() && parts.every((x) => x.gear) ? [renameBox(t, parts)] : null, /* (update 1430) its name put right, from the stats data too */
+      extra: canAdd ? [(() => { const ed = el("button", { type: "button", class: "btn ghost small" }, "Edit"); ed.addEventListener("click", (e) => { e.target.closest(".ip-popwrap")?.querySelector(".ip-pop-x")?.click(); editV(); }); return el("div", { class: "cp-btns witb-pop-btns" }, [ed]); })()] : null, /* (update 1431) */
       action: canAdd ? async (put) => { if (put) go(); } : null });
     tr.setAttribute("tabindex", "0"); tr.setAttribute("role", "button");
     tr.addEventListener("click", pop); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pop(); } });
@@ -402,11 +401,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     if (editing === c.id) return editRow(c);
     const edit = el("button", { type: "button", class: "link club-edit-btn", "aria-label": `Edit ${clubLabel(c)}` }, "Edit");
     edit.addEventListener("click", (e) => { e.stopPropagation(); if (!readOnly) { editing = c.id; draw(); } });
-    const del = el("button", { type: "button", class: "entry-del", "aria-label": `Remove ${clubLabel(c)} from your list`, title: "Remove from list" }, "\u2715");
+    const del = el("button", { type: "button", class: "entry-del", "aria-label": `Remove ${clubLabel(c)}`, title: "Remove" }, "\u2715");
     del.addEventListener("click", (e) => {
       e.stopPropagation();
       if (readOnly) return;
-      if (!confirmAction(`Remove ${clubLabel(c)}${clubMake(c) ? ` \u00b7 ${clubMake(c)}` : ""} from your list? Shots already entered with it keep it.`)) return;
+      if (!confirmAction(`Remove ${clubLabel(c)}${clubMake(c) ? ` \u00b7 ${clubMake(c)}` : ""} from the clubs? Shots already entered with it keep it.`)) return;
       library = library.filter((x) => x.id !== c.id); inBag = inBag.filter((id) => id !== c.id); draw(); save();
     });
     const starEl = star ? el("span", { class: "club-star", title: `Best SG / Attempt of your ${c.cat === "Driver" || c.cat === "Putter" ? GROUP_NAMES[c.cat].toLowerCase() : clubLabel(c)}s`, "aria-label": "Best SG per attempt" }, "\u2605") : null;
@@ -415,7 +414,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       title: "Tap for this club\u2019s numbers" }, [
       el("td", { class: "c-club" }, [el("strong", { class: "c-lab" }, [clubLabel(c), on ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null]),
         make ? el("span", { class: "mobile-make" }, [make, starEl ? " " : null, starEl ? starEl.cloneNode(true) : null]) : null, // brand / model under the name on phones
-        c.note ? el("span", { class: "club-note" }, c.note) : null]),
+        tourMatch(c).length || c.note === STATS_NOTE ? el("span", { class: "club-note" }, STATS_NOTE) : null, noteOf(c) ? el("span", { class: "club-note witb-unote" }, noteOf(c)) : null]), /* (update 1431) */
       el("td", { class: "c-make" }, make ? [make, starEl ? " " : null, starEl, dataNote(tAgg(tourMatch(c))?.gear)] : el("span", { class: "muted" }, "\u2014")),
       ...tourCells(tAgg(tourMatch(c))), /* (update 842) */
       el("td", { class: "num c-rounds" }, String(use.used)),
@@ -433,11 +432,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
         ...(a ? [["Tour seasons", a.seasons || "\u2014"], ["Tour rounds", String(a.rounds)], ["Tour SG / round", sgF(a.sg), a.sg == null ? "" : a.sg >= 0 ? "pos" : "neg"]] : [])],
       extra: [readOnly ? null : (() => { /* (update 1119) Edit and Remove from list, here now (the table matches the player's bag) */
         const shut = (e) => e.target.closest(".ip-popwrap")?.querySelector(".ip-pop-x")?.click();
-        const ed = el("button", { type: "button", class: "btn ghost small" }, "Edit"), rm = el("button", { type: "button", class: "btn ghost small" }, "Remove from list");
+        const ed = el("button", { type: "button", class: "btn ghost small" }, "Edit"), rm = el("button", { type: "button", class: "btn ghost small" }, "Remove");
         ed.addEventListener("click", (e) => { shut(e); editing = c.id; draw(); setTimeout(() => listBox.querySelector(".club-edit")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); });
-        rm.addEventListener("click", (e) => { if (!confirmAction(`Remove ${clubLabel(c)}${clubMake(c) ? ` \u00b7 ${clubMake(c)}` : ""} from your list? Shots already entered with it keep it.`)) return; shut(e);
+        rm.addEventListener("click", (e) => { if (!confirmAction(`Remove ${clubLabel(c)}${clubMake(c) ? ` \u00b7 ${clubMake(c)}` : ""} from the clubs? Shots already entered with it keep it.`)) return; shut(e);
           library = library.filter((x) => x.id !== c.id); inBag = inBag.filter((id) => id !== c.id); draw(); save(); });
-        return el("div", { class: "cp-btns witb-pop-btns" }, [ed, rm]); })(), c.shaft || c.flex || c.weight || c.yards ? el("p", { class: "muted small" }, [c.shaft ? `Shaft: ${shaftText ? shaftText(c) : c.shaft}` : "", c.yards ? `${c.shaft ? " \u00b7 " : ""}Stock ${c.yards} yds` : ""].join("")) : null, c.note ? el("p", { class: "muted small" }, c.note) : null].filter(Boolean),
+        return el("div", { class: "cp-btns witb-pop-btns" }, [ed, rm]); })(), c.shaft || c.flex || c.weight || c.yards ? el("p", { class: "muted small" }, [c.shaft ? `Shaft: ${shaftText ? shaftText(c) : c.shaft}` : "", c.yards ? `${c.shaft ? " \u00b7 " : ""}Stock ${c.yards} yds` : ""].join("")) : null, noteOf(c) ? el("p", { class: "muted small" }, noteOf(c)) : null].filter(Boolean),
       evs: tm.length ? mergeEvs(tm) : null, evNote: "Not in the stats data's tournaments.",
       action: readOnly ? null : async (put) => { if (put !== inBag.includes(c.id)) toggle(c); } }); }
   function draw() {
@@ -484,10 +483,10 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
           sgCell(u.avg),
           el("td", { class: "actions" }, readOnly ? null : (() => {
             // the whole set at once (update 141)
-            const delSet = el("button", { type: "button", class: "entry-del", "aria-label": `Remove the whole ${range} set from your list`, title: "Remove the whole set" }, "\u2715");
+            const delSet = el("button", { type: "button", class: "entry-del", "aria-label": `Remove the whole ${range} set`, title: "Remove the whole set" }, "\u2715");
             delSet.addEventListener("click", (e) => {
               e.stopPropagation();
-              if (!confirmAction(`Remove the whole ${range} set${clubMake(set[0]) ? ` (${clubMake(set[0])})` : ""}, all ${set.length} clubs, from your list? Shots already entered with them keep them.`)) return;
+              if (!confirmAction(`Remove the whole ${range} set${clubMake(set[0]) ? ` (${clubMake(set[0])})` : ""}, all ${set.length} clubs? Shots already entered with them keep them.`)) return;
               const ids = new Set(set.map((x) => x.id));
               library = library.filter((x) => !ids.has(x.id)); inBag = inBag.filter((id) => !ids.has(id)); openSets.delete(k); keepOpenSets(); draw(); save();
             });
@@ -522,7 +521,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
         [el("strong", {}, clubLabel(c)), clubMake(c) ? el("span", {}, clubMake(c)) : null, readOnly ? null : el("span", { class: "bag-x", "aria-hidden": "true" }, "\u2715")]);
       if (!readOnly) b.addEventListener("click", () => toggle(c));
       return el("li", {}, b);
-    })) : el("p", { class: "muted" }, readOnly ? "Their bag is empty." : caddieFor ? "Their bag is empty. Tap clubs in the list above to put them in." : "Your bag is empty. Tap clubs in the list above to put them in."));
+    })) : el("p", { class: "muted" }, readOnly ? "Their bag is empty." : caddieFor ? "Their bag is empty. Tap clubs above to put them in." : "Your bag is empty. Tap clubs above to put them in."));
     bagTitle.textContent = `${viewing ? "Their" : "Your"} bag (${bag.length} of ${MAX_CLUBS})`;
   }
   const bagTitle = el("h3", {}, "Your bag");
@@ -537,10 +536,10 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     for (const c of T.career) { if (!c.cat || !c.type) continue; const x = { id: newClubId(), cat: c.cat, type: c.type, brand: c.brand, model: c.model, note: "From the stats data" };
       const have = library.find((y) => same(y, x)) || add.find((y) => same(y, x)); if (have) { if (c.inBag) bagNow.push(have.id); continue; }
       add.push(x); if (c.inBag) bagNow.push(x.id); }
-    if (!add.length && bagNow.every((id) => inBag.includes(id))) { if (!quiet) flash("Every club in the stats data is already in the list.", "info"); return false; }
+    if (!add.length && bagNow.every((id) => inBag.includes(id))) { if (!quiet) flash("Every club in the stats data is already here.", "info"); return false; }
     library = [...library, ...add]; inBag = [...new Set([...inBag, ...bagNow])].slice(0, MAX_CLUBS); draw(); save();
     const skipped = T.career.filter((c) => (!c.cat || !c.type) && c.kind !== "Non-Driver").length;
-    flash(`${add.length} clubs added to the list from the stats data, ${bagNow.length} of them in the bag${skipped ? ` (${skipped} couldn\u2019t be matched to a club)` : ""}.`, "info");
+    flash(`${add.length} clubs added from the stats data, ${bagNow.length} of them in the bag${skipped ? ` (${skipped} couldn\u2019t be matched to a club)` : ""}.`, "info");
     return true; };
   const tourBox = tourCard(dataKey, dataName, (T) => { tourT = T; draw(); /* (update 842: into the one table) */ if (T && !readOnly && !tourBox.querySelector(".witb-fill")) { const b = el("button", { type: "button", class: "btn ghost witb-fill" }, "Add the career to the list (and today\u2019s clubs to the bag)"); b.addEventListener("click", () => fillFrom(T, false)); tourBox.append(b); }
     if (T && !filled && loaded && !library.length) { filled = true; fillFrom(T, true); } });
