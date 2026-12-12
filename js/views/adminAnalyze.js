@@ -72,8 +72,8 @@ export async function render(main, { flash, routeId }) {
   const detailHere = () => { const v = viewNow(); return !NEVER_DETAIL.has(v) && (!PHONE || !NO_DETAIL.has(v)); };
   let liteDs = null;
   { const here0 = internalHash().split("?")[0]; const onV = () => setTimeout(() => { if (internalHash().split("?")[0] !== here0) { removeEventListener("ta-stats-view", onV); return; }
-      const ds = liteDs; if (!ds || !detailHere() || fileId !== ds.id || source !== "tour") return;
-      const tt = dashState.tour?.[0] ?? activeTour() ?? null, k = detailKeyOf(ds, tt); if (!detailCache.has(k) && detailWhy.get(k) === undefined) applyDetail(ds, k, tt, yearsWanted()); }, 80);
+      const ds = liteDs; if (!ds || !detailHere() || fileId !== ds.id || source !== "tour") { releaseHold(); return; } /* (update 1435) a tab without the detail: never left hidden */
+      const tt = dashState.tour?.[0] ?? activeTour() ?? null, k = detailKeyOf(ds, tt); if (!detailCache.has(k) && detailWhy.get(k) === undefined && tt !== "Practice") applyDetail(ds, k, tt, yearsWanted()); else releaseHold(); }, 80);
     addEventListener("ta-stats-view", onV); }
   let loadNote = "";    // (players whose rows didn't load)
   // (hidden while loading, so Tour Events / Entered Rounds don't flash outside the Filters panel; shown
@@ -335,10 +335,10 @@ export async function render(main, { flash, routeId }) {
       })()
       : "Couldn\u2019t load the lie and distance detail, so rankings don\u2019t break down by lie or distance.";
     drawLite(ds, idx, fieldPlayers, note, why === "paused");
-    if (why === undefined && ranked && detailHere()) holdOn(); /* (update 1412) */
+    if (why === undefined && ranked && detailHere() && (dashState.tour?.[0] ?? activeTour()) !== "Practice") holdOn(); /* (update 1412) */
     // (update 569) asked for once the dashboard has drawn and picked its tour and seasons (its first word on the tour asks
     // for it; this is the fallback): no load of the last-used tour's detail before switching to this player's
-    if (why === undefined) setTimeout(() => { if (fileId !== ds.id || source !== "tour") return; const tt = dashState.tour?.[0] ?? activeTour() ?? null, k = detailKeyOf(ds, tt); if (!detailCache.has(k) && detailWhy.get(k) === undefined) applyDetail(ds, k, tt, yearsWanted()); }, 60);
+    if (why === undefined) setTimeout(() => { if (fileId !== ds.id || source !== "tour") return; const tt = dashState.tour?.[0] ?? activeTour() ?? null, k = detailKeyOf(ds, tt); if (!detailCache.has(k) && detailWhy.get(k) === undefined && tt !== "Practice") applyDetail(ds, k, tt, yearsWanted()); else releaseHold(); }, 60);
   }
 
   // (update 569) the field with a loaded detail: its players (lie / distance), the rest of their rounds (other tours or
@@ -364,12 +364,16 @@ export async function render(main, { flash, routeId }) {
      screen stays up over it (router.js waits on .boot-wait) */
   const holdOn = () => { body.style.visibility = "hidden"; status.textContent = "Loading Data\u2026"; status.classList.add("boot-wait", "ta-loading"); };
   const holdOff = () => { body.style.visibility = ""; if (status.classList.contains("boot-wait")) { status.classList.remove("boot-wait", "ta-loading"); if (status.textContent === "Loading Data\u2026") status.textContent = ""; } };
+  /* (update 1435) the page shows again unless the detail on screen is still on its way (it was left hidden, so blank, whenever
+     the load it waited for was never asked for, was skipped, or failed) */
+  const releaseHold = () => { const k = lastDetailKey; if (!(k && source === "tour" && detailHere() && detailWhy.get(k) === null)) holdOff(); };
   async function applyDetail(ds, dk, tour, years) {
     try { return await applyDetail0(ds, dk, tour, years); }
-    finally { const k = lastDetailKey; if (!detailHere() || !k || detailCache.has(k) || detailWhy.get(k) != null) holdOff(); }
+    finally { releaseHold(); }
   }
   async function applyDetail0(ds, dk, tour, years) {
     if (!detailHere()) return; // (update 951: a phone, on a page that doesn't use it)
+    if (tour === "Practice") return; /* (update 1435) entered rounds only: not in the file (it fetched another tour's whole detail again, the page hidden till then), and no ranks there */
     lastDetailKey = dk;
     if (!detailCache.has(dk)) {
       if (detailWhy.get(dk) === null) { holdOn(); return; } // (already loading: that call puts it in) (update 1412: held till then)
@@ -399,7 +403,9 @@ export async function render(main, { flash, routeId }) {
   const detailCache = DETAIL, detailWhy = DETAIL_WHY;
   async function loadDetailLite(ds, dk, tour = null, wantYears = null, quiet = false) {
     detailWhy.set(dk, null); // (asked for: not asked again while it loads)
-    const { players, why, tour: got, reason, partial, years } = await getFieldDetail(ds.id, ds.uploadedAt?.toMillis?.() ?? 0, { ...(tour != null ? { tour } : {}), ...(wantYears ? { years: wantYears } : { newest: 2 }) });
+    let res; try { res = await getFieldDetail(ds.id, ds.uploadedAt?.toMillis?.() ?? 0, { ...(tour != null ? { tour } : {}), ...(wantYears ? { years: wantYears } : { newest: 2 }) }); }
+    catch (err) { console.error(err); res = { players: null, why: "error" }; } /* (update 1435) a failed load no longer leaves it "loading" for good (the page hidden) */
+    const { players, why, tour: got, reason, partial, years } = res;
     detailWhy.set(dk, why === "phone" && reason ? `phone:${reason}` : why); // (update 541: why a phone has none)
     if (players?.length) { keepFew(detailCache, 1); detailCache.set(dk, { players, tour: got ?? null, partial: !!partial || got != null, years: years || [] }); for (const k of [...preparedCache.keys()]) if (k.startsWith("lite|")) preparedCache.delete(k); }
     // (update 566) in the start-up log: the detail in, and the page redrawn with it (with the memory used, where the browser says)

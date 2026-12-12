@@ -6465,3 +6465,7 @@ html[data-theme] .rank-pop > h3 { display: none !important; }
 }
 /* (update 1433) a player's header (no player chip): the Cal icon as far from the tour as from the menu */
 @media (min-width: 641px) { html[data-theme] .rail .tour-chip:has(+ .cur-chip[hidden]) { margin-right: 4px !important; } } /* (its -15px overlaps the player chip, which a player doesn't have) */
+
+/* (update 1435) home lead tiles: the number never shrinks under a long label (it overlapped it on phones) */
+html[data-theme] .td-tile > strong { flex-shrink: 0 !important; white-space: nowrap; }
+html[data-theme] .td-tile > span { min-width: 0; }
