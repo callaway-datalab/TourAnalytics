@@ -325,10 +325,14 @@ function dropPick(S, f) {
   const { mine, field } = cats(S, f);
   const tr = S.rankAmong(field, S.me.key);
   if (!tr.rank || mine.length < 8) return null;
-  const byV = mine.map((rd) => ({ rd, v: totOf(rd) })).sort((a, b) => a.v - b.v), tots = byV.map((x) => x.v), n = tots.length, sum = tots.reduce((x, y) => x + y, 0);
+  /* (update 1443) the DP World Tour drops whole events (it said "2 of 40 events" over 40 rounds, 12 events): each unit is an event,
+     its value the event's per-round average; dropping one drops all its rounds, and the new average is still per round */
+  const units = formUnits(S, [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)))); if (S.eventMode && units.length < 4) return null;
+  const byV = units.map((rds) => { const s0 = rds.reduce((x, r) => x + totOf(r), 0); return { rd: rds.at(-1), rds, s: s0, w: rds.length, v: s0 / rds.length }; }).sort((a, b) => a.v - b.v);
+  const tots = byV.map((x) => x.v), n = tots.length, sum = byV.reduce((x, y) => x + y.s, 0), wAll = byV.reduce((x, y) => x + y.w, 0);
   const targets = [1, 5, 10, 25, 50, 100].filter((t) => t < tr.rank && t <= tr.of);
   const cap = n - 1;
-  const rows = targets.map((t) => { const T = tr.vals[t - 1].v; let s = sum, k = 0; while (k <= cap && s / (n - k) < T) { s -= tots[k]; k++; } return { t, T, k: k <= cap ? k : null, avg: k <= cap ? s / (n - k) : null }; });
+  const rows = targets.map((t) => { const T = tr.vals[t - 1].v; let s = sum, w = wAll, k = 0; while (k <= cap && s / w < T) { s -= byV[k].s; w -= byV[k].w; k++; } return { t, T, k: k <= cap ? k : null, avg: k <= cap ? s / w : null }; });
   const st = S.st, sel = rows.find((x) => x.t === st.dropT && x.k != null) || [...rows].reverse().find((x) => x.k != null) || null;
   return { mine, field, tr, byV, tots, n, sum, targets, rows, sel };
 }
@@ -350,7 +354,7 @@ export function dropBlock(S, f, mode = "stats") {
   /* (update 1165) tap a bar: that round's tournament, round, date and strokes gained, under the chart */
   const hits = [];
   const pick = (i) => { const { rd, v } = byV[i]; hits.forEach((h, j) => h.classList.toggle("on", j === i));
-    mount(info, [el("b", {}, rd.event || (ev ? "Event" : "Round")), `${rd.roundNo ? ` \u00b7 Round ${rd.roundNo}` : ""} \u00b7 ${shortD(rd.date)}, ${String(rd.date || "").slice(0, 4)}: `, el("b", { class: v >= 0 ? "gain" : "loss" }, `${sgN(v)} strokes gained`), sel && i < sel.k ? ` \u00b7 one of the ${sel.k} dropped for #${sel.t}` : ""]); };
+    mount(info, [el("b", {}, rd.event || (ev ? "Event" : "Round")), `${ev ? ` \u00b7 ${byV[i].w} round${byV[i].w === 1 ? "" : "s"}` : rd.roundNo ? ` \u00b7 Round ${rd.roundNo}` : ""} \u00b7 ${shortD(rd.date)}, ${String(rd.date || "").slice(0, 4)}: `, el("b", { class: v >= 0 ? "gain" : "loss" }, `${sgN(v)} strokes gained${ev ? " per round" : ""}`), sel && i < sel.k ? ` \u00b7 one of the ${sel.k} dropped for #${sel.t}` : ""]); };
   tots.forEach((v, i) => { const r = mk("path", { d: zbarD((P + i * bw + Math.min(1, bw * 0.15)).toFixed(1), Math.min(y(v), y(0)).toFixed(1), Math.max(1, bw - Math.min(2, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(v) - y(0))).toFixed(1), 1, v >= 0), class: sel && i < sel.k ? "pm-r drop" : "pm-r" });
     r.append(mk("title", {}, [document.createTextNode(`${sgN(v)} strokes gained`)])); svg.append(r);
     hits.push(r); });
@@ -383,7 +387,7 @@ export function dropBlock(S, f, mode = "stats") {
     return el("section", { class: "pm-block pm-drop" }, [head(`WORST ${MANY}`, `Practice from the ${many} that cost them`),
       el("p", { class: "pm-line" }, [el("b", {}, take), ` Now #${tr.rank} of ${tr.of}.`]),
       opts.length > 1 ? el("div", {}, [el("p", { class: "pm-stp-l" }, "Rank to reach"), chips("Rank to reach", opts.map((x) => [x.t, `#${x.t} · drop ${x.k}`]), sel.t, (v) => { st.dropT = v; S.draw(); })]) : null,
-      ...dropPractice(S, byV.slice(0, sel.k).map((x) => x.rd), byV.slice(sel.k).map((x) => x.rd), sel)]); }
+      ...dropPractice(S, byV.slice(0, sel.k).flatMap((x) => x.rds), byV.slice(sel.k).flatMap((x) => x.rds), sel)]); }
   return el("section", { class: "pm-block pm-drop" }, [head(`DROP THE WORST ${MANY}`, `How many bad ${many} cost them`, null),
     el("p", { class: "pm-line" }, [el("b", {}, take), ` Now #${tr.rank} of ${tr.of} (${sgN(S.perRoundOf(mine))} per round).`]),
     el("div", { class: "pm-key" }, [el("span", { class: "pm-sw loss" }), `${Many} to drop`, el("span", { class: "pm-sw mid" }), `${Many} kept`, el("span", { class: "muted" }, "worst → best")]),
@@ -406,6 +410,8 @@ function dropItems(worst, kept, max) {
 // (update 1193) "+ Practice": the 5 biggest gaps between the worst rounds and the rest, each with its drill target, ticked;
 // one button adds the ticked ones to the practice plan
 const whereOf = (x) => `${NAME[x.c]}${!x.d ? "" : /^par \d$/i.test(x.d) ? ` on ${x.d.toLowerCase()}s` : ` ${String(x.d).replace(/ ft$/, "\u2032")}`}`;
+/* (update 1443) how many rounds, or events on the DP World Tour */
+const unitsN = (S, rds) => (S.eventMode ? formUnits(S, rds).length : rds.length);
 function dropPracticePop(S, worst, kept, sel) {
   const items = dropItems(worst, kept, 5).filter((x) => x.drill);
   const whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}\u2019s`;
@@ -435,7 +441,7 @@ function dropPracticePop(S, worst, kept, sel) {
   label();
   const x0 = el("button", { type: "button", class: "pm-pp-x", "aria-label": "Close" }, "\u00d7"); x0.addEventListener("click", close);
   mount(dlg, [el("div", { class: "pm-pp-h" }, [el("h3", { tabindex: "-1", autofocus: "" }, "Practice"), x0]), /* (update 1194: the heading takes the focus on open, not the ×) */
-    el("p", { class: "muted small" }, `Where the worst ${worst.length} ${S.eventMode ? "events" : "rounds"} lose the most against the other ${kept.length}, strokes gained per round. Targets are ${whose === "your" ? "your" : "their"} level in the other ${S.eventMode ? "events" : "rounds"}.`),
+    el("p", { class: "muted small" }, `Where the worst ${unitsN(S, worst)} ${S.eventMode ? "events" : "rounds"} lose the most against the other ${unitsN(S, kept)}, strokes gained per round. Targets are ${whose === "your" ? "your" : "their"} level in the other ${S.eventMode ? "events" : "rounds"}.`),
     items.length ? el("div", { class: "pm-pp-list" }, rows) : el("p", {}, S.eventMode ? "No drills to suggest from these events." : "No drills to suggest from these rounds."),
     items.length ? go : null, status]);
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
@@ -448,7 +454,7 @@ function dropDetailPop(S, x, name, worst, kept, o = {}) {
   const nOf = (rd) => { let t = 0; for (const sh of rd.shots) if (mine(sh)) t += sh.w || 1; return t; };
   const grp = (rs) => { const sg = rs.map(sgOf), shots = rs.reduce((t, rd) => t + nOf(rd), 0), tot = sg.reduce((a, b) => a + b, 0);
     return { n: rs.length, sgRd: rs.length ? tot / rs.length : null, shRd: rs.length ? shots / rs.length : null, sgSh: shots ? tot / shots : null, lost: rs.length ? Math.round((sg.filter((v) => v < -0.005).length / rs.length) * 100) : null }; };
-  const W = grp(worst), K = grp(kept), wN = worst.length, kN = kept.length;
+  const W = grp(worst), K = grp(kept), wN = unitsN(S, worst), kN = unitsN(S, kept); /* (update 1443: events on the DP World Tour) */
   /* the skill's own stats in each set of rounds: attempt-weighted, as everywhere else */
   const obsOf = (rs) => { const m = new Map(); for (const rd of rs) for (const o of rd.obs || []) if (o.cat === x.c && (o.dist || null) === (x.d || null) && Number.isFinite(o.v)) { const a = m.get(o.k) || { t: 0, w: 0 }; a.t += o.v * (o.w || 1); a.w += o.w || 1; m.set(o.k, a); } return m; };
   const oW = obsOf(worst), oK = obsOf(kept);
@@ -492,7 +498,7 @@ function dropPractice(S, worst, kept, sel) {
       catch (err) { console.error(err); mount(status, "Couldn\u2019t add that just now. Try again."); }
       label(); }); });
   label();
-  const where = (x) => `${NAME[x.c]}${x.d ? `, ${x.d}` : ""}`, wN = worst.length, kN = kept.length;
+  const where = (x) => `${NAME[x.c]}${x.d ? `, ${x.d}` : ""}`, wN = unitsN(S, worst), kN = unitsN(S, kept);
   return [el("p", { class: "pm-kick pm-mt" }, `WHERE THE ${wN} WORST ${S.eventMode ? "EVENTS" : "ROUNDS"} LOSE THE MOST`),
     ...items.map((x) => { const cb = el("input", { type: "checkbox", checked: !!x.drill && !st.dpOff[sig(x)], disabled: !x.drill || !canAdd, "aria-label": `Include a drill for ${where(x)}` });
       cb.addEventListener("change", () => { if (cb.checked) delete st.dpOff[sig(x)]; else st.dpOff[sig(x)] = 1; label(); });
@@ -798,22 +804,22 @@ export function eliteBlock(S, mine, slicedField, f) {
   if (!S.me) return null;
   /* (update 1275) the level follows the rank picked in Drop the worst rounds: elite = the rounds it keeps, rest = the ones it drops */
   const D = S.showRanks && f ? dropPick(S, f) : null, sel = D?.sel || null;
-  let elite, rest, best, lvl = 1, total;
-  if (sel) { elite = D.byV.slice(sel.k).map((x) => x.rd).reverse(); rest = D.byV.slice(0, sel.k).map((x) => x.rd); best = sel.T; lvl = sel.t; total = D.n; }
+  let elite, rest, best, lvl = 1, total, eN, rN; /* (update 1443) eN / rN: how many events (the DP World Tour) or rounds; elite / rest stay rounds, for the per-round averages */
+  if (sel) { elite = D.byV.slice(sel.k).reverse().flatMap((x) => x.rds); rest = D.byV.slice(0, sel.k).flatMap((x) => x.rds); best = sel.T; lvl = sel.t; total = D.n; eN = D.n - sel.k; rN = sel.k; }
   else {
     const rs = roundsOnly(mine), vals = S.rankAmong(slicedField, S.me.key).vals || [];
     best = vals.find((x) => x.key !== S.me.key)?.v; if (rs.length < 8 || best == null) return null;
-    const per = rs.map((rd) => ({ rd, v: S.metric([rd]) })).filter((x) => x.v != null && Number.isFinite(x.v));
+    const per = formUnits(S, [...rs].sort((a, b) => String(a.date).localeCompare(String(b.date)))).map((rds) => { const vs = rds.map((rd) => S.metric([rd])).filter((v) => v != null && Number.isFinite(v)); return { rds, n: vs.length, s: vs.reduce((x, y) => x + y, 0) }; }).filter((x) => x.n).map((x) => ({ ...x, v: x.s / x.n })); /* (update 1443: events on the DP World Tour) */
     /* (update 1270) elite: their best rounds, best first, as many as still average a #1 level together */
-    const sorted = [...per].sort((a, b) => b.v - a.v); let k = 0, sum = 0;
-    for (let i = 0; i < sorted.length; i++) { sum += sorted[i].v; if (sum / (i + 1) >= best - 1e-9) k = i + 1; }
-    elite = sorted.slice(0, k).map((x) => x.rd); rest = sorted.slice(k).map((x) => x.rd); total = per.length;
+    const sorted = [...per].sort((a, b) => b.v - a.v); let k = 0, sum = 0, cnt = 0;
+    for (let i = 0; i < sorted.length; i++) { sum += sorted[i].s; cnt += sorted[i].n; if (sum / cnt >= best - 1e-9) k = i + 1; }
+    elite = sorted.slice(0, k).flatMap((x) => x.rds); rest = sorted.slice(k).flatMap((x) => x.rds); total = per.length; eN = k; rN = per.length - k;
   }
-  const pct = Math.round((elite.length / total) * 100);
+  const pct = Math.round((eN / total) * 100);
   /* (update 1326) the DP World Tour counts events, not rounds */
   const ev = !!S.eventMode, one = ev ? "event" : "round", many = ev ? "events" : "rounds";
   const rows = pickedCats(S).map((k) => ({ k, a: elite.length ? S.perRoundOf(elite, k) : null, b: rest.length ? S.perRoundOf(rest, k) : null })).filter((x) => x.a != null || x.b != null);
-  const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, elite.length ? `${elite.length} of ${total} ${many}: their best ${elite.length} average a #${lvl} level` : `Not even their best ${one} reaches a #${lvl} level`)]);
+  const big = el("div", { class: "pm-el-top" }, [el("span", { class: "pm-el-v num" }, `${pct}%`), el("span", { class: "pm-el-s" }, eN ? `${eN} of ${total} ${many}: their best ${eN} average a #${lvl} level` : `Not even their best ${one} reaches a #${lvl} level`)]);
   const addP = sel && sel.k > 0 && practiceOpen(S.me.key) ? (() => { const pb = el("button", { type: "button", class: "pm-addp" }, "+ Practice"); /* (update 1275) moved here from Drop the worst rounds */
     pb.addEventListener("click", () => dropPracticePop(S, rest, [...elite].reverse(), sel)); return pb; })() : null;
   /* (update 1273) each part of the game opens to its distances: strokes gained a round from each, in the elite rounds and the rest */
@@ -831,13 +837,13 @@ export function eliteBlock(S, mine, slicedField, f) {
         const gD = grad(V.map((v) => v.df));
         return V.flatMap(({ d, a, b }) => { /* (update 1276) a distance opens the same Details pop-up as + Practice */
           const lb = el("button", { type: "button", class: "pm-el-d pm-el-dl" }, String(d).replace("-", "–"));
-          lb.addEventListener("click", () => dropDetailPop(S, { c: x.k, d, r: b ?? 0, b: a ?? 0, g: (a ?? 0) - (b ?? 0) }, whereOf({ c: x.k, d }), rest, elite, { back: "Close", wl: `rest ${rest.length}`, kl: `elite ${elite.length}`, foot: `Elite ${elite.length}: the ${many} in Elite ${many}. Rest ${rest.length}: the others. Stats are averaged over attempts.` }));
+          lb.addEventListener("click", () => dropDetailPop(S, { c: x.k, d, r: b ?? 0, b: a ?? 0, g: (a ?? 0) - (b ?? 0) }, whereOf({ c: x.k, d }), rest, elite, { back: "Close", wl: `rest ${rN}`, kl: `elite ${eN}`, foot: `Elite ${eN}: the ${many} in Elite ${many}. Rest ${rN}: the others. Stats are averaged over attempts.` }));
           return [lb, el("span", { class: "num" }, sgTxt(a)), el("span", { class: "num" }, sgTxt(b)) /* (update 1329: only Diff coloured) */, diffEl(a, b, false, gD)]; }); })()) : null;
       const name = ds.length ? el("button", { type: "button", class: "pm-el-tog", "aria-expanded": String(!!st.elOpen[x.k]) }, [el("span", { class: "pm-el-car", "aria-hidden": "true" }, "▸"), catLabel(S, x.k)]) : catLabel(S, x.k);
       if (sub) name.addEventListener("click", () => { st.elOpen[x.k] = !st.elOpen[x.k]; sub.classList.toggle("open", !!st.elOpen[x.k]); name.setAttribute("aria-expanded", String(!!st.elOpen[x.k])); });
       return [el("span", {}, name), el("span", { class: "num b" }, sgTxt(x.a)), el("span", { class: "num" }, sgTxt(x.b)), diffEl(x.a, x.b, true, cD), sub]; })]) : null;
   return el("section", { class: "pm-block pm-elite" }, [head(`ELITE ${many.toUpperCase()}`, null), big, addP, tbl,
-    howBox([`A #${lvl} level: ${sgTxt(best)} strokes per round or better, the season average of the #${lvl} player in this selection${sel ? ` (the rank picked in Drop the worst ${many})` : ""}.`, `Elite: their best ${elite.length} ${many} by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the ${many} Drop the worst ${many} keeps. Rest: the other ${rest.length}. Each row is their average in each part of the game across those ${many}; Diff is Elite minus Rest. Diff is shaded from its lowest (red) to its highest (green). Tap a distance for its details.`])]);
+    howBox([`A #${lvl} level: ${sgTxt(best)} strokes per round or better, the season average of the #${lvl} player in this selection${sel ? ` (the rank picked in Drop the worst ${many})` : ""}.`, `Elite: their best ${eN} ${many} by ${S.st.cats.length ? "strokes gained" : "SG: Total"}, as many as still average ${sgTxt(best)} or better together, the ${many} Drop the worst ${many} keeps. Rest: the other ${rN}. Each row is their average in each part of the game across those ${many}; Diff is Elite minus Rest. Diff is shaded from its lowest (red) to its highest (green). Tap a distance for its details.`])]);
 }
 
 // ---- (update 1255) Shot map: distance against lie, one stat at a time; a cell opens every stat from there ----
