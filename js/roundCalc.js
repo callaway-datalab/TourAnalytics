@@ -75,19 +75,13 @@ export function categoryOf(st, strokeIndex, par) {
   return d <= 50 ? "ARG" : "APP";
 }
 
-const APP_BUCKETS = [[50, 75], [75, 100], [100, 120], [120, 140], [140, 160], [160, 180], [180, 200], [200, 225], [225, 250]];
-const ARG_BUCKETS = [[0, 10], [10, 20], [20, 30], [30, 50]];
-const PUTT_BUCKETS = [[0, 3], [3, 5], [5, 10], [10, 15], [15, 20], [20, 30]];
-const bucket = (d, list, unit, over) => {
-  const hit = list.find(([a, b]) => d >= a && d < b);
-  return hit ? `${hit[0]}-${hit[1]} ${unit}` : over;
-};
+/* (update 1434) the stats data's own ranges, so entered rounds line up with the tour's (and can be ranked among its players):
+   tee shots by club (Driver, Non-Driver Woods, Non-Driver Irons), approach <30 … >220 yds as the data has them, putts in feet */
 export function distanceBucket(cat, st, par) {
   const d = Number(st.startDist) || 0;
-  if (cat === "OTT") return `Par ${par} tee shots`;
-  if (cat === "PUTT") return bucket(d, PUTT_BUCKETS, "ft", "30+ ft");
-  if (cat === "ARG") return bucket(d, ARG_BUCKETS, "yds", "30-50 yds");
-  return d < 50 ? "50-75 yds" : bucket(d, APP_BUCKETS, "yds", "250+ yds");
+  if (cat === "OTT") { const g = st.club ? st.clubCat || clubGroupOf(st.club) : null; return !g ? "Tee shots" : g === "Driver" ? "Driver" : g === "Fairway Wood" || g === "Hybrid" ? "Non-Driver Woods" : "Non-Driver Irons"; }
+  if (cat === "PUTT") return d < 5 ? "<5 ft" : d < 10 ? "5-10 ft" : d < 15 ? "10-15 ft" : d < 20 ? "15-20 ft" : d < 25 ? "20-25 ft" : ">25 ft";
+  return d < 30 ? "<30 yds" : d < 50 || cat === "ARG" ? "30-50 yds" : d < 100 ? "50-100 yds" : d < 120 ? "100-120 yds" : d < 140 ? "120-140 yds" : d < 160 ? "140-160 yds" : d < 180 ? "160-180 yds" : d < 200 ? "180-200 yds" : d < 220 ? "200-220 yds" : ">220 yds";
 }
 
 /** The bag group of a club label, for shots saved before groups were recorded. */
@@ -207,7 +201,7 @@ export function roundObs(round) {
     if (!strokes.length) {
       // quick mode: the fairway (par 4s and 5s) and three-putts, without distances
       if (q && Number(q.score) > 0 && h.par) {
-        if (h.par >= 4 && (q.fwy === true || q.fwy === false)) add("fwy", "OTT", "Tee box", `Par ${h.par} tee shots`, q.fwy ? 100 : 0);
+        if (h.par >= 4 && (q.fwy === true || q.fwy === false)) add("fwy", "OTT", "Tee box", "Tee shots", q.fwy ? 100 : 0); /* (update 1434) */
         if (q.putts !== "" && q.putts != null && Number(q.putts) > 0) add("threePutt", "PUTT", "Green", null, Number(q.putts) >= 3 ? 100 : 0);
       }
       continue;
@@ -226,6 +220,11 @@ export function roundObs(round) {
         const on = st.endLie === "Green" || st.endLie === "Holed";
         add("hitGreen", cat, lie, dist, on ? 100 : 0, 1, g);
         if (on) add("prox", cat, lie, dist, st.endLie === "Holed" ? 0 : Number(st.endDist), 1, g);
+        /* (update 1434) Pin-High % and On-Line % (within 10 ft long / short, left / right), from the miss entered (yards off the green) */
+        const ftOf = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Math.abs(Number(v)) * (st.endLie === "Green" ? 1 : 3));
+        const lo = st.endLie === "Holed" ? 0 : ftOf(st.missLong), of = st.endLie === "Holed" ? 0 : ftOf(st.missOff);
+        if (cat === "APP" && lo != null) add("pinHigh", cat, lie, dist, lo <= 10 ? 100 : 0, 1, g);
+        if (cat === "APP" && of != null) add("onLine", cat, lie, dist, of <= 10 ? 100 : 0, 1, g);
       }
       if (cat === "ARG" && !argSeen && done) {
         // up and down: from the first shot around the green, in the hole in two strokes or fewer (penalties count)
@@ -238,6 +237,8 @@ export function roundObs(round) {
         putts++;
         if (!firstPutt) firstPutt = { lie, dist, g };
         add("make", cat, lie, dist, st.endLie === "Holed" ? 100 : 0, 1, g);
+        /* (update 1434) Good Lag %: a putt from 20 ft or more holed or left within 3 ft */
+        if ((Number(st.startDist) || 0) >= 20) { const e = st.endLie === "Holed" ? 0 : Number(st.endDist); if (Number.isFinite(e)) add("goodLag", cat, lie, dist, e <= 3 ? 100 : 0, 1, g); }
       }
     });
     if (done && firstPutt) add("threePutt", "PUTT", firstPutt.lie, firstPutt.dist, putts >= 3 ? 100 : 0, 1, firstPutt.g);

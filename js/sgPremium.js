@@ -847,6 +847,7 @@ export function shotMapBlock(S, mine, f) {
   /* (update 1263) each cell's small number is now their rank among the ranked players (same field as the other ranks) */
   let rankField = null;
   if (S.showRanks && f) { try { const { field } = cats(S, f); rankField = S.rankedField(field).filter((p) => p.key !== S.me.key).map((p) => p.rounds).filter((r) => r?.length); } catch { rankField = null; } }
+  if (S.opts?.tourPool?.rounds?.length && (S.opts.entered || !rankField?.length)) rankField = S.opts.tourPool.rounds; /* (update 1434) entered rounds: ranked among the tour's players, as the tour's shot map */
   return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, rankField, ordinal: S.ordinal, flip: true, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block pm-smap" }); /* (update 1265) lies down the side, distances across; full width */
 }
 // ---- SG trends by product: a bar a round / event / month / year; bars since the last change of product in gold ----

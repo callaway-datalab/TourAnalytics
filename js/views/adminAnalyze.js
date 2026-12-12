@@ -16,6 +16,7 @@ import { myRoundsTable } from "../myRoundsTable.js";
 import { getState } from "../auth.js";
 import { myEntryKey, myName } from "./dataEntry.js";
 import { enteredPlayers, ENTERED_IDX } from "../roundCalc.js";
+import { loadTourPool, whenPool } from "../tourPool.js"; // (update 1434)
 
 export const ENTERED_NOTE = "Entered rounds: strokes gained is measured against the scoring-average baseline by lie and distance.";
 
@@ -477,7 +478,9 @@ export async function render(main, { flash, routeId }) {
     if (!me) { emptyDash(`${player.label} hasn't entered any rounds yet${player.key === myEntryKey(getState()) ? " \u2014 record one in Enter New Round." : "."}`); return; }
     const box = el("div");
     mount(body, box);
-    dash = sgDashboard(box, { me, field: fieldPlayers, idx: ENTERED_IDX, entered: true, mode: "admin", state: enteredState, note: ENTERED_NOTE, viewHost, updatedAt: enteredUpdated, ...dashOpts() });
+    const tourPool = loadTourPool({ isAdmin: true }); /* (update 1434) ranked among the tour's players, as the tour's shot map */
+    dash = sgDashboard(box, { me, field: fieldPlayers, idx: ENTERED_IDX, entered: true, mode: "admin", state: enteredState, note: ENTERED_NOTE, viewHost, updatedAt: enteredUpdated, tourPool, ...dashOpts() });
+    whenPool(tourPool, dash, box);
   }
 
   // Nothing to show yet: the same Filters panel (with Tour Events | Entered Rounds | Practice in it) and why (update 145)

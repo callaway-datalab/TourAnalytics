@@ -5,6 +5,7 @@ import { detectColumns, isShotData, prepare, summaryPlayers } from "../sg.js";
 import { sgDashboard } from "../sgDashboard.js";
 import { plainName, teamLabels } from "../names.js";
 import { effectiveTeam } from "../preview.js";
+import { loadTourPool, whenPool } from "../tourPool.js";
 import { render as renderDataset } from "./dataset.js";
 import { teamPlayerSearch } from "../teamPlayerSelect.js";
 import { watchPlayerRounds, watchMyRounds } from "../rounds.js";
@@ -160,6 +161,11 @@ export async function render(main, { previewClient, flash }) {
     if (typeof cleanup === "function") stopDataset = cleanup;
   };
 
+  /* (update 1434) the tour's players, so entered rounds' shot map ranks them as the tour's does */
+  let tourPool = null;
+  const pool = () => (tourPool ||= loadTourPool({ isAdmin: !!getState().isAdmin, keys: [clientKey, ...Object.keys(effectiveTeam(getState()).teamAccess || {}).sort()] }));
+  const withPool = (dash) => whenPool(pool(), dash, box);
+
   // (update 223) the entered rounds (kept here, so the tour data's dashboard includes them)
   let enteredRs = [], lastDatasets = null;
   const showEnteredOnly = () => {
@@ -169,8 +175,8 @@ export async function render(main, { previewClient, flash }) {
     const me = { key: clientKey, label, rounds: enteredRs };
     const inner = el("div");
     mount(box, inner);
-    const dash = sgDashboard(inner, { me, field: [me], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: dashState, rankings: false, viewHost, lead: sourcePills, leadHome: sourceHome,
-      note: "Entered rounds: strokes gained is measured against the scoring-average baseline by lie and distance." });
+    const dash = withPool(sgDashboard(inner, { me, field: [me], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: dashState, rankings: false, viewHost, lead: sourcePills, leadHome: sourceHome, tourPool: pool(),
+      note: "Entered rounds: strokes gained is measured against the scoring-average baseline by lie and distance." }));
     tourDashNow = dash; stopDataset = () => dash.destroy();
   };
   const unsub = watchClientDatasets(clientKey, (datasets) => {
@@ -217,8 +223,8 @@ export async function render(main, { previewClient, flash }) {
     const me = { ...players[0], label };
     const inner = el("div");
     mount(enteredDashBox, inner);
-    enteredDash = sgDashboard(inner, { me, field: [me], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: enteredState, rankings: false, viewHost, lead: sourcePills, leadHome: sourceHome,
-      note: "Entered rounds: strokes gained is measured against the scoring-average baseline by lie and distance." });
+    enteredDash = withPool(sgDashboard(inner, { me, field: [me], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: enteredState, rankings: false, viewHost, lead: sourcePills, leadHome: sourceHome, tourPool: pool(),
+      note: "Entered rounds: strokes gained is measured against the scoring-average baseline by lie and distance." }));
   });
 
   return () => { unsub(); stopDataset(); unsubEntered(); unsubTable(); enteredDash?.destroy(); practiceDash?.destroy(); undoTop(); };
