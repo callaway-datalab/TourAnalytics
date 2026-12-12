@@ -16,7 +16,7 @@ export function loadTourPool({ isAdmin = false, keys = [] } = {}) {
       let ds = isAdmin ? pick(await once((cb) => store.watchAdminDatasets(cb))) : null;
       for (const k of keys) { if (ds) break; if (k) ds = pick(await once((cb) => store.watchClientDatasets(k, cb))); }
       if (!ds) return pool;
-      const { getFieldDetail } = await import("./fieldStore.js"), res = await getFieldDetail(ds.id, ds.uploadedAt?.toMillis?.() ?? 0);
+      const { getFieldDetail } = await import("./fieldStore.js"), res = await getFieldDetail(ds.id, ds.uploadedAt?.toMillis?.() ?? 0, { tour: "main", newest: 1 }); /* (update 1441) just the main tour's newest season, all it uses: asked for with nothing, a computer read every tour and season of the file (hundreds of MB) and the stats page stalled */
       const ps = res?.players || [], yr = (r) => String(r.year || String(r.date || "").slice(0, 4)), n = new Map();
       for (const p of ps) for (const r of p.rounds || []) if (r.tour) n.set(r.tour, (n.get(r.tour) || 0) + 1);
       const T = [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; if (!T) return pool;

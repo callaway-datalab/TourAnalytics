@@ -194,7 +194,7 @@ export async function getFieldDetail(datasetId, uploadedAt, { onProgress = null,
       const tourList = Object.keys(d.tours);
       const sizeOfT = (t) => (d.tours[t] || []).reduce((n, y) => n + (d.sizes?.[`${t}|${y ?? ""}`] || 0), 0);
       const biggest = [...tourList].sort((a, b) => sizeOfT(b) - sizeOfT(a))[0];
-      const pick = tour === "all" ? null : tour !== undefined && tour !== null && tourList.includes(String(tour)) ? String(tour) : phone ? (tourList.includes(activeTour()) ? activeTour() : biggest) : null;
+      const pick = tour === "main" ? biggest /* (update 1441) the tour with the most data (tourPool.js) */ : tour === "all" ? null : tour !== undefined && tour !== null && tourList.includes(String(tour)) ? String(tour) : phone ? (tourList.includes(activeTour()) ? activeTour() : biggest) : null;
       want = (pick == null ? tourList : [pick]).flatMap((t) => (d.tours[t] || []).map((y) => ({ tour: t, year: y, path: pathOfT(datasetId, t, y), size: d.sizes?.[`${t}|${y ?? ""}`] || 0, parts: d.parts?.[`${t}|${y ?? ""}`] || 1 }))); // (update 967: a season can be in parts)
       if (phone) {
         // the newest seasons first, while they fit

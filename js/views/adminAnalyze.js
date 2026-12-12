@@ -362,7 +362,9 @@ export async function render(main, { flash, routeId }) {
   /* (update 1412) a phone: the page held out of sight (built, so its charts measure right) with "Loading Data…" in its place
      until the lie / distance detail is in or its reason known, so it never shows half-filled; at app start the Loading Data
      screen stays up over it (router.js waits on .boot-wait) */
-  const holdOn = () => { body.style.visibility = "hidden"; status.textContent = "Loading Data\u2026"; status.classList.add("boot-wait", "ta-loading"); };
+  /* (update 1441) a phone only (a touch screen), as 1412 meant: a computer with a big file (isLiteDevice) was held too, so the page sat
+     blank for as long as the detail took; there it draws by category and the detail is put in place when it comes */
+  const holdOn = () => { if (!PHONE) return; body.style.visibility = "hidden"; status.textContent = "Loading Data\u2026"; status.classList.add("boot-wait", "ta-loading"); };
   const holdOff = () => { body.style.visibility = ""; if (status.classList.contains("boot-wait")) { status.classList.remove("boot-wait", "ta-loading"); if (status.textContent === "Loading Data\u2026") status.textContent = ""; } };
   /* (update 1435) the page shows again unless the detail on screen is still on its way (it was left hidden, so blank, whenever
      the load it waited for was never asked for, was skipped, or failed) */
