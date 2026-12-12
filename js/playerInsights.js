@@ -331,9 +331,9 @@ export function officialBoard(eventName, year, code, date = null) { // (update 9
 }
 /** (update 844) how many events a saved results file holds (null: no file saved for that tour and year) */
 /** (update 916) every finished event's scorecards and official board, for the clutch numbers: [{ tid, name, year, cards, board }] */
-export async function clutchEvents(codes = ["R", "H"], years = []) {
+export async function clutchEvents(codes = ["R", "H"], years = [], { only = null } = {}) { // (update 1439) only(name, year): just those events (one player's), so a phone reads only their scorecards
   await Promise.all(codes.map((c) => ensureResults(c, years).catch(() => null)));
-  const list = []; for (const c of codes) for (const y of years) { const R = got(`results/${c}-${y}.json`); for (const [tid, e] of Object.entries(R?.events || {})) if (e?.final !== false && e?.rows?.length) list.push({ tid, name: e.name, year: String(y), board: e.rows, code: c, start: e.start || null, end: e.end || null }); /* (update 937: the dates, to match the stats file's name) */ }
+  const list = []; for (const c of codes) for (const y of years) { const R = got(`results/${c}-${y}.json`); for (const [tid, e] of Object.entries(R?.events || {})) if (e?.final !== false && e?.rows?.length && (!only || only(e.name, String(y)))) list.push({ tid, name: e.name, year: String(y), board: e.rows, code: c, start: e.start || null, end: e.end || null }); /* (update 937: the dates, to match the stats file's name) */ }
   const out = [], notes = []; let none = 0;
   for (let i = 0; i < list.length; i += 8) { const part = list.slice(i, i + 8); const got8 = await Promise.all(part.map((x) => loadCards(x.tid)));
     part.forEach((x, j) => { const c = got8[j]; if (!c) { none++; return; } if (c.note) notes.push({ tid: x.tid, name: x.name, year: x.year, note: c.note }); if (c.rounds && Object.values(c.rounds).some((rr) => Object.keys(rr || {}).length)) out.push({ ...x, cards: c }); }); }
@@ -341,17 +341,17 @@ export async function clutchEvents(codes = ["R", "H"], years = []) {
   out.diag = { results: list.length, withCards: out.length, missing: none, notes };
   // (update 1042) tournaments with no official scorecards (the majors): their hole-by-hole scores from Strategy Maps' shots
   // (saved by Rebuild maps), marked est: positions and standings worked out from them
-  if (codes.includes("R")) { try { const est = await estCardEvents(years, out); out.push(...est); out.diag.est = est.length; } catch (e) { console.warn("estimated scorecards", e); } }
+  if (codes.includes("R")) { try { const est = await estCardEvents(years, out, only); out.push(...est); out.diag.est = est.length; } catch (e) { console.warn("estimated scorecards", e); } }
   return out;
 }
 const plainId = (k) => { const t = String(k); if (!t.startsWith("c_")) return t; try { return decodeURIComponent(t.slice(2)); } catch { return t; } }; // (update 1068)
-async function estCardEvents(years, have) {
+async function estCardEvents(years, have, only = null) {
   const CH = await import("./courseHeat.js"), list = (await CH.listHeatCourses().catch(() => [])) || [];
   const ys = new Set((years || []).map(String)), done = (nm, y) => have.some((e) => e.year === y && (e.name === nm || matchEventName(nm, [e.name])));
   const byEv = new Map(); have.diag && (have.diag.estSrc = list.filter((c) => c.rawChunks).map((c) => ({ course: c.name, idx: c.cardsIdx || {}, chunks: c.cardsChunks || 0, built: c.builtVersion ?? null, builtAt: c.builtAt?.toDate ? c.builtAt.toDate() : null }))); /* (update 1074: what each course has, for the page to say why a finish is missing) */
   for (const c of list) {
     if (!c.cardsChunks || !c.cardsIdx) continue;
-    const want = Object.entries(c.cardsIdx).filter(([y, nm]) => ys.has(String(y)) && !done(nm, String(y))); if (!want.length) continue;
+    const want = Object.entries(c.cardsIdx).filter(([y, nm]) => ys.has(String(y)) && !done(nm, String(y)) && (!only || only(nm, String(y)))); if (!want.length) continue;
     let J = null; try { J = JSON.parse((await CH.readChunks(c.id, "cards", c.cardsChunks)) || "{}"); } catch (e) { console.warn("estimated scorecards", c.name, e); continue; }
     for (const [y, nm] of want) { const Y = J[y]; if (!Y?.rounds) continue;
       const k = `${y}|${nm}`, E = byEv.get(k) || byEv.set(k, { tid: `est|${k}`, name: nm, year: String(y), code: "R", est: true, board: [], start: null, end: null, cards: { par: Y.par, rounds: {}, names: {}, final: true } }).get(k);

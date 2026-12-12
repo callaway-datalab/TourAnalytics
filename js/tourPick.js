@@ -21,7 +21,7 @@ export function setPlayerTours(key, list) {
   if (!key || !xs.length || xs.join("|") === (pTours[key] || []).join("|")) return;
   pTours[key] = xs; const ks = Object.keys(pTours); if (ks.length > 200) delete pTours[ks[0]];
   try { localStorage.setItem(LSP, JSON.stringify(pTours)); } catch { /* */ }
-  if (key === currentPlayer()?.key) offPractice();
+  if (key === currentPlayer()?.key) toTheirs();
 }
 /** the tours the top bar offers (All is added when there are two or more): the picked player's, once known; else every tour */
 // (update 1232) a player picked who isn't in the data at all (and has no entered rounds): none, so the menu offers just All
@@ -34,7 +34,7 @@ export function setHasEntered(key, on) {
   hasEnt[key] = !!on; const ks = Object.keys(hasEnt); if (ks.length > 300) delete hasEnt[ks[0]];
   try { localStorage.setItem(LSE, JSON.stringify(hasEnt)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } } // (the top bar's menu again)
-  if (key === currentPlayer()?.key) offPractice();
+  if (key === currentPlayer()?.key) toTheirs();
 }
 const withPractice = (xs, k) => { const base = (xs || []).filter((t) => t !== "Practice"), had = (xs || []).includes("Practice");
   return (k && hasEnt[k]) || (had && !(k && hasEnt[k] === false)) ? [...base, "Practice"] : base; }; /* (update 1425) a page's own data with Practice in it keeps it */
@@ -43,7 +43,8 @@ export const tourOptions = () => { const k = currentPlayer()?.key; if (!k || fie
 /** (update 1231) the field summary loaded with the app: any player's tours, before a page has their rounds */
 let lookup = null;
 export function setTourLookup(summary) {
-  const byKey = new Map(); for (const p of summary?.players || []) { if (!p?.key) continue; const ts = new Set(); for (const rd of p.rounds || []) if (rd?.t) ts.add(String(rd.t)); if (ts.size) byKey.set(p.key, [...ts]); }
+  /* (update 1439) each player's tours, the one they've played most rounds on first */
+  const byKey = new Map(); for (const p of summary?.players || []) { if (!p?.key) continue; const ts = new Map(); for (const rd of p.rounds || []) if (rd?.t) ts.set(String(rd.t), (ts.get(String(rd.t)) || 0) + 1); if (ts.size) byKey.set(p.key, [...ts].sort((a, b) => b[1] - a[1]).map(([t]) => t)); }
   if (byKey.size) lookup = (k) => byKey.get(k) || null;
 }
 export const tourLabel = (t) => (t === ALL_TOURS ? "All" : String(t || ""));
@@ -74,16 +75,18 @@ export function setTourOptions(list, { field = false } = {}) {
   if (!xs.length || xs.join("|") === opts.join("|")) return;
   opts = xs; try { localStorage.setItem(LSO, JSON.stringify(xs)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
-  offPractice();
+  toTheirs();
 }
 /** listen; quiet = the top bar's own button (it redraws on showing() and on new options too) */
 export const onTour = (f, quiet = false) => { if (quiet) f.quiet = true; subs.add(f); return () => subs.delete(f); };
 
-/* (update 1435) Practice picked, then a player who has no entered rounds: the top bar said Practice over their tour's numbers.
-   It moves to their own tour (PGA when they play it, else the first they're on), and every page follows */
-function offPractice() {
-  if (tour !== "Practice" || !currentPlayer()?.key) return;
-  const xs = tourOptions(); if (xs.includes("Practice")) return;
-  const to = xs.find((t) => /^pga(\s*tour)?$/i.test(t)) || xs[0]; if (to) setTour(to);
+/* (update 1439) a player picked who has no rounds on the tour picked (Practice included: update 1435): the top bar moves to the
+   tour they've played most rounds on, and every page follows. Their tours come most-played first from the page that has their
+   rounds (setPlayerTours) or the field summary loaded with the app (setTourLookup); until either says, nothing moves. */
+function toTheirs() {
+  const k = currentPlayer()?.key; if (!k || fieldPage || tour === ALL_TOURS) return;
+  if (!pTours[k]?.length && !(lookup && lookup(k)?.length) && !(tour === "Practice" && hasEnt[k] === false)) return;
+  const xs = tourOptions(); if (!xs.length || xs.includes(tour)) return;
+  const to = xs.find((t) => t !== "Practice") || xs[0]; if (to && to !== tour) setTimeout(() => { if (currentPlayer()?.key === k && !tourOptions().includes(tour)) setTour(to); }, 0);
 }
-try { onCurrent(() => setTimeout(offPractice, 0)); } catch { /* */ }
+try { onCurrent(() => setTimeout(toTheirs, 0)); } catch { /* */ }

@@ -6473,3 +6473,9 @@ html[data-theme] .td-tile > span { min-width: 0; }
 /* (update 1437) the recap's Present button beside Save as PDF */
 .yr-bar-btns { display: inline-flex; gap: 0.5rem; flex-wrap: wrap; }
 .yr-present { background: #D4B483 !important; color: #111 !important; border-color: #D4B483 !important; font-weight: 700; }
+
+/* (update 1439) the recap page: the presentation's slides, listed */
+.yr-outline { margin: 0.75rem 0 0; padding-left: 1.6rem; display: grid; gap: 0.35rem; }
+.yr-outline li { line-height: 1.3; }
+.yr-ol-k { display: block; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted, #8f887b); }
+.yr-ol-t { font-weight: 700; }

@@ -401,8 +401,8 @@ export function sgDashboard(container, opts) {
          copy of the page kept hidden */
       if (!opts.practice && !container.closest?.("[hidden]") && st.view2 !== "equip") { // (update 1232: not under Equipment, which is the whole field: it keeps the tour picked)
         // (update 1231) the player's own tours, for the top bar while they're picked (with nobody on screen: the header's player, from the field)
-        if (me) setPlayerTours(me.key, tourList);
-        else { const ck = currentPlayer()?.key, cp = ck && field.find((p) => p.key === ck && p.rounds?.length); if (cp) setPlayerTours(ck, [...new Set(cp.rounds.map((rd) => rd.tour || ""))]); }
+        if (me) setPlayerTours(me.key, [...tourCount].sort((x, y) => y[1] - x[1]).map(([t]) => t)); /* (update 1439: most rounds first) */
+        else { const ck = currentPlayer()?.key, cp = ck && field.find((p) => p.key === ck && p.rounds?.length); if (cp) { const cn = new Map(); for (const rd of cp.rounds) cn.set(rd.tour || "", (cn.get(rd.tour || "") || 0) + 1); setPlayerTours(ck, [...cn].sort((x, y) => y[1] - x[1]).map(([t]) => t)); } }
         setTourOptions(tourList); if (st.tour[0]) tourShowing(st.tour[0]); }
     } else st.tour = [];
     // (update 1000) the year to start on: the latest year of the tour on screen (not of every tour: the DP World Tour's

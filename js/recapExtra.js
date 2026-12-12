@@ -123,12 +123,15 @@ export async function deckExtras(data, R, who, onStep = () => {}) {
   await part("results", "The official results…", async () => { if (!code) return null; await PI.ensureResults(code, [Y, P]); X.prevResults = resultsOf(PI.playerEvents(code, P, label)); return resultsOf(PI.playerEvents(code, Y, label)); });
   await part("bio", "The bio…", async () => { await PI.ensureBios(); return PI.bioSync(label) || null; });
   await part("practice", "The practice logged…", () => practiceOf(key, R));
-  await part("bag", "What’s in the bag…", async () => (await import("./witbData.js")).tourBag(key, label));
+  await part("bag", "What’s in the bag…", async () => (await import("./witbData.js")).tourBag(key, label, data.me.rounds));
   await part("goals", "The goals set…", () => goalsOf(key, R));
   await part("next", "Next season’s schedule…", () => nextSeasonOf(data, R, label, code));
   await part("clutch", "How they played in contention…", async () => {
     if (!code) return null;
-    const [M, evs] = await Promise.all([import("./clutch.js"), PI.clutchEvents([code], [Y])]);
+    /* (update 1439) only the events they played (their scorecards and their fields'), not the whole season's: a phone ran out of memory */
+    const theirs = PI.playerEvents(code, Y, label).map((e) => e.name);
+    if (!theirs.length) return null;
+    const [M, evs] = await Promise.all([import("./clutch.js"), PI.clutchEvents([code], [Y], { only: (nm, y) => y === Y && !!PI.matchEventName(nm, theirs) })]);
     const k = PI.nameKey(String(label).replace(/\s*\([^)]*\)\s*$/, ""));
     const o = [...M.clutchFrom(evs).values()].find((x) => PI.nameKey(x.name) === k);
     if (!o) return null;

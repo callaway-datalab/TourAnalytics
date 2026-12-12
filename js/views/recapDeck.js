@@ -466,13 +466,23 @@ function countUp(slide) {
 
 /** Opens the presentation over the page. R: the recap (yearRecap.buildRecap), cal: Cal's Way holes or null, X: the rest of the
  *  site's data on the player (recapExtra.deckExtras). */
+function stageOf(list, R) {
+  const name = plainName(R.a.me.label);
+  return el("div", { class: "rd-stage" }, list.map((s, i) => el("section", { class: `rd-slide ${s.cls} off`, "aria-roledescription": "slide", "aria-label": `${i + 1} of ${list.length}`, "aria-hidden": "true" }, [
+    el("div", { class: "rd-run" }, [el("span", { class: "rd-brand" }, ["Tour", el("b", {}, "Analytics")]), el("span", {}, `${R.year} Season Review \u00b7 ${name}`)]), ...s.body.filter(Boolean)])));
+}
+/** (update 1439) the slides' kickers and headlines, for the recap page's list of what's in the presentation */
+export function deckOutline(R, cal, X = {}) {
+  const txt = (nodes, cls) => { for (const n of nodes) { if (!n?.classList) continue; if (n.classList.contains(cls)) return n.textContent; const q = n.querySelector?.(`.${cls}`); if (q) return q.textContent; } return ""; };
+  return slides(R, cal, X || {}).map((s) => ({ kick: txt(s.body, "rd-kick"), title: txt(s.body, "rd-h") || txt(s.body, "rd-cv-name") || txt(s.body, "rd-mega") }));
+}
+
 export function presentDeck(R, cal, { X = {}, onPrint = null } = {}) {
   ensureCss();
   document.getElementById("rd-deck")?.remove();
   const list = slides(R, cal, X || {});
   const name = plainName(R.a.me.label);
-  const stage = el("div", { class: "rd-stage" }, list.map((s, i) => el("section", { class: `rd-slide ${s.cls}`, "aria-roledescription": "slide", "aria-label": `${i + 1} of ${list.length}`, "aria-hidden": "true" }, [
-    el("div", { class: "rd-run" }, [el("span", { class: "rd-brand" }, ["Tour", el("b", {}, "Analytics")]), el("span", {}, `${R.year} Season Review · ${name}`)]), ...s.body.filter(Boolean)])));
+  const stage = stageOf(list, R);
   const notes = el("aside", { class: "rd-notes", hidden: true, "aria-live": "polite" });
   const prog = el("div", { class: "rd-prog" }, list.map(() => el("i")));
   const count = el("span", { class: "rd-count" });
@@ -480,7 +490,7 @@ export function presentDeck(R, cal, { X = {}, onPrint = null } = {}) {
   const deck = el("div", { id: "rd-deck", class: "rd-deck", role: "dialog", "aria-modal": "true", "aria-label": `${name} ${R.year} season presentation`, tabindex: "-1" }, [
     el("div", { class: "rd-view" }, stage), notes,
     el("div", { class: "rd-bar" }, [prog, el("div", { class: "rd-ctl" }, [btn("Previous slide", "‹", () => go(cur - 1)), count, btn("Next slide", "›", () => go(cur + 1)),
-      el("span", { class: "rd-sp" }), btn("Talking points (N)", "Notes", () => toggleNotes()), onPrint ? btn("Save slides as PDF", "PDF", () => onPrint(stage)) : null, btn("Full screen (F)", "⛶", () => full()), btn("Close (Esc)", "✕", () => close())])])]);
+      el("span", { class: "rd-sp" }), btn("Talking points (N)", "Notes", () => toggleNotes()), onPrint ? btn("Save as PDF", "PDF", () => onPrint()) : null, btn("Full screen (F)", "⛶", () => full()), btn("Close (Esc)", "✕", () => close())])])]);
   document.body.appendChild(deck);
   document.documentElement.classList.add("rd-open");
   const slidesEl = [...stage.children];
@@ -490,7 +500,11 @@ export function presentDeck(R, cal, { X = {}, onPrint = null } = {}) {
   function go(i) {
     i = Math.max(0, Math.min(slidesEl.length - 1, i)); if (i === cur) return;
     const back = i < cur;
+    /* (update 1439) only this slide and the two beside it are drawn (23 full-size layers ran a phone out of memory) */
+    slidesEl.forEach((s, j) => s.classList.toggle("off", Math.abs(j - i) > 1 && j !== cur));
+    void stage.offsetWidth; // (laid out before it comes in, so it slides in)
     slidesEl.forEach((s, j) => { s.classList.toggle("in", j === i); s.classList.toggle("past", j < i); s.setAttribute("aria-hidden", String(j !== i)); s.classList.toggle("back", back); });
+    const was = cur; setTimeout(() => { if (cur === i && was >= 0 && Math.abs(was - i) > 1) slidesEl[was]?.classList.add("off"); }, 800);
     cur = i; countUp(slidesEl[i]);
     [...prog.children].forEach((b, j) => b.classList.toggle("on", j <= i));
     count.textContent = `${i + 1} / ${slidesEl.length}`;
@@ -519,10 +533,12 @@ export function presentDeck(R, cal, { X = {}, onPrint = null } = {}) {
   return { close, go, count: slidesEl.length };
 }
 
-/** Every slide as a landscape page (no animation), for Save slides as PDF. */
-export function printDeck(stage, name) {
+/** (update 1439) Save as PDF: the same slides as Present, one landscape page each, everything in place (no animation). */
+export function printDeck(R, cal, X, name) {
+  ensureCss();
   document.getElementById("rd-print")?.remove();
-  const box = el("div", { id: "rd-print" }, [...stage.children].map((s) => { const c = s.cloneNode(true); c.classList.add("in", "still"); c.classList.remove("past", "back"); c.removeAttribute("aria-hidden");
+  const stage = stageOf(slides(R, cal, X || {}), R);
+  const box = el("div", { id: "rd-print" }, [...stage.children].map((s) => { const c = s; c.classList.add("in", "still"); c.classList.remove("past", "back", "off"); c.removeAttribute("aria-hidden");
     for (const n of c.querySelectorAll(".rd-num[data-to]")) n.textContent = fmtN(Number(n.dataset.to), n.dataset.fmt); return el("div", { class: "rd-page" }, c); }));
   const page = el("style", { id: "rd-page-css" }, "@media print { @page { size: 16in 9in; margin: 0; } }");
   document.head.appendChild(page); document.body.appendChild(box);

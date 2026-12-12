@@ -12,6 +12,7 @@ html.rd-open, html.rd-open body { overflow: hidden !important; }
   background: radial-gradient(1200px 700px at 85% 0%, rgba(212, 180, 131, 0.13), transparent 60%), radial-gradient(900px 600px at 0% 100%, rgba(212, 180, 131, 0.06), transparent 60%), var(--bg);
   opacity: 0; transform: translateX(70px); pointer-events: none; transition: opacity 0.55s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.1, 1); }
 .rd-slide.past { transform: translateX(-70px); }
+.rd-slide.off { display: none; } /* (update 1439) only the slide on screen and the two beside it are drawn */
 .rd-slide.in { opacity: 1; transform: none; pointer-events: auto; }
 .rd-a { opacity: 0; transform: translateY(26px); transition: opacity 0.6s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.1, 1); }
 .rd-slide.in .rd-a { opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * 110ms + 180ms); }

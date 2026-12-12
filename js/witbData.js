@@ -42,9 +42,9 @@ export function woodOf(lbl0, kind, model) { const lbl = /non\W*driver/i.test(Str
   const f = w?.cat === "Fairway Wood" ? w.type : n(/\b(\d+)\s*(?:w|wood|fw)\b/i) ? `${n(/\b(\d+)\s*(?:w|wood|fw)\b/i)}w` : null;
   return { cat: "Fairway Wood", type: ["2w", "3w", "4w", "5w", "7w", "9w", "11w"].includes(f) ? f : "3w" }; }
 /** { year, tour, events: [names], clubs: [{ label, cat, type, brand, model, rounds, sg }], ball } from the last 3 events */
-export async function tourBag(key, name) {
+export async function tourBag(key, name, have = null) { // (update 1439) have: the player's rounds already loaded (no second copy of them)
   if (!key) return null;
-  const rounds = await PI.loadShots(key, name).catch(() => []); if (!rounds.length) return null;
+  const rounds = have ? have.filter((r) => r.shots?.length) : await PI.loadShots(key, name).catch(() => []); if (!rounds.length) return null;
   const tour = [...new Set(rounds.map((r) => r.tour).filter(Boolean))].sort((a, b) => rounds.filter((r) => r.tour === b).length - rounds.filter((r) => r.tour === a).length)[0] || null;
   const mine = rounds.filter((r) => !tour || r.tour === tour), year = [...new Set(mine.map(PI.yrOf))].sort().at(-1), rs = mine.filter((r) => PI.yrOf(r) === year);
   // the clubs hit at the last 5 events (a club that comes out now and then, a 3-wood or a 60°, still shows); each club's
