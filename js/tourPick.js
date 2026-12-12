@@ -21,7 +21,6 @@ export function setPlayerTours(key, list) {
   if (!key || !xs.length || xs.join("|") === (pTours[key] || []).join("|")) return;
   pTours[key] = xs; const ks = Object.keys(pTours); if (ks.length > 200) delete pTours[ks[0]];
   try { localStorage.setItem(LSP, JSON.stringify(pTours)); } catch { /* */ }
-  if (key === currentPlayer()?.key) toTheirs();
 }
 /** the tours the top bar offers (All is added when there are two or more): the picked player's, once known; else every tour */
 // (update 1232) a player picked who isn't in the data at all (and has no entered rounds): none, so the menu offers just All
@@ -34,7 +33,7 @@ export function setHasEntered(key, on) {
   hasEnt[key] = !!on; const ks = Object.keys(hasEnt); if (ks.length > 300) delete hasEnt[ks[0]];
   try { localStorage.setItem(LSE, JSON.stringify(hasEnt)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } } // (the top bar's menu again)
-  if (key === currentPlayer()?.key) toTheirs();
+  if (key === currentPlayer()?.key && tour === "Practice") toTheirs(); /* (update 1435) Practice, for a player found to have none */
 }
 const withPractice = (xs, k) => { const base = (xs || []).filter((t) => t !== "Practice"), had = (xs || []).includes("Practice");
   return (k && hasEnt[k]) || (had && !(k && hasEnt[k] === false)) ? [...base, "Practice"] : base; }; /* (update 1425) a page's own data with Practice in it keeps it */
@@ -75,18 +74,21 @@ export function setTourOptions(list, { field = false } = {}) {
   if (!xs.length || xs.join("|") === opts.join("|")) return;
   opts = xs; try { localStorage.setItem(LSO, JSON.stringify(xs)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
-  toTheirs();
 }
 /** listen; quiet = the top bar's own button (it redraws on showing() and on new options too) */
 export const onTour = (f, quiet = false) => { if (quiet) f.quiet = true; subs.add(f); return () => subs.delete(f); };
 
-/* (update 1439) a player picked who has no rounds on the tour picked (Practice included: update 1435): the top bar moves to the
-   tour they've played most rounds on, and every page follows. Their tours come most-played first from the page that has their
-   rounds (setPlayerTours) or the field summary loaded with the app (setTourLookup); until either says, nothing moves. */
+/* (update 1439) a player picked who has no rounds on the tour picked (Practice included: update 1435): the tour moves to the one
+   they've played most rounds on (their tours come most-played first: setPlayerTours, or the field summary, setTourLookup).
+   (update 1440) Only at the switch itself, before the pages redraw for the new player (they read getTour() as they do), and
+   quietly: just the top bar is told. In 1439 it also ran on every page's redraw and told every page, so the stats page started a
+   second tour's lie / distance load on top of the first, which ran a phone out of memory and left the page on Loading Data. */
 function toTheirs() {
   const k = currentPlayer()?.key; if (!k || fieldPage || tour === ALL_TOURS) return;
   if (!pTours[k]?.length && !(lookup && lookup(k)?.length) && !(tour === "Practice" && hasEnt[k] === false)) return;
   const xs = tourOptions(); if (!xs.length || xs.includes(tour)) return;
-  const to = xs.find((t) => t !== "Practice") || xs[0]; if (to && to !== tour) setTimeout(() => { if (currentPlayer()?.key === k && !tourOptions().includes(tour)) setTour(to); }, 0);
+  const to = xs.find((t) => t !== "Practice") || xs[0]; if (!to || to === tour) return;
+  tour = to; try { localStorage.setItem(LS, to); } catch { /* */ }
+  for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
 }
-try { onCurrent(() => setTimeout(toTheirs, 0)); } catch { /* */ }
+try { onCurrent(toTheirs); } catch { /* */ }
