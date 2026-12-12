@@ -321,7 +321,7 @@ export async function render(main) {
   ensureFont();
   const ctl = el("section", { class: "panel yr-ctl" }), status = el("p", { class: "muted small", role: "status" }), doc = el("div", { class: "yr-doc" });
   mount(main, [el("header", { class: "page-head" }, [el("p", { class: "eyebrow" }, "Reports"), el("h1", {}, "Year-End Recap"),
-    el("p", { class: "muted" }, "A player's season as a premium recap, from their data on the site. Pick the player and the season, then save it as a PDF to hand over.")]), ctl, status, doc]);
+    el("p", { class: "muted" }, "A player's season as a premium recap, from their data on the site. Pick the player and the season, then present it full screen or save it as a PDF to hand over.")]), ctl, status, doc]);
   const ro = new ResizeObserver(() => fit(doc)); ro.observe(doc);
   let alive = true; window.addEventListener("hashchange", () => { alive = false; ro.disconnect(); }, { once: true });
 
@@ -374,8 +374,13 @@ export async function render(main) {
     const save = el("button", { type: "button", class: "btn" }, "Save as PDF");
     const name = `${String(me.label).replace(/[^\w -]/g, "")} ${year} year-end recap`;
     save.addEventListener("click", () => savePdf(doc, name));
+    /* (update 1437) Present: the season as a full-screen presentation to walk the player through (views/recapDeck.js) */
+    const present = el("button", { type: "button", class: "btn yr-present" }, "\u25b6 Present");
+    present.addEventListener("click", async () => { present.disabled = true;
+      try { const D = await import("./recapDeck.js"); D.presentDeck(R, cal, { onPrint: (stage) => D.printDeck(stage, `${String(me.label).replace(/[^\w -]/g, "")} ${year} season presentation`) }); }
+      catch (err) { console.error(err); status.textContent = "The presentation couldn\u2019t open."; } finally { present.disabled = false; } });
     status.textContent = "";
-    mount(doc, [el("div", { class: "yr-bar-top" }, [el("span", { class: "muted small" }, `${ps.length} pages${cal?.holes?.length ? "" : " · no Cal’s Way page: no course maps with this player’s shots this season"}`), save]), ...ps]);
+    mount(doc, [el("div", { class: "yr-bar-top" }, [el("span", { class: "muted small" }, `${ps.length} pages${cal?.holes?.length ? "" : " · no Cal’s Way page: no course maps with this player’s shots this season"}`), el("span", { class: "yr-bar-btns" }, [present, save])]), ...ps]);
     fit(doc);
   }
 }

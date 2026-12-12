@@ -6469,3 +6469,7 @@ html[data-theme] .rank-pop > h3 { display: none !important; }
 /* (update 1435) home lead tiles: the number never shrinks under a long label (it overlapped it on phones) */
 html[data-theme] .td-tile > strong { flex-shrink: 0 !important; white-space: nowrap; }
 html[data-theme] .td-tile > span { min-width: 0; }
+
+/* (update 1437) the recap's Present button beside Save as PDF */
+.yr-bar-btns { display: inline-flex; gap: 0.5rem; flex-wrap: wrap; }
+.yr-present { background: #D4B483 !important; color: #111 !important; border-color: #D4B483 !important; font-weight: 700; }
