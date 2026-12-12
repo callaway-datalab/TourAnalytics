@@ -376,9 +376,13 @@ export async function render(main) {
     save.addEventListener("click", () => savePdf(doc, name));
     /* (update 1437) Present: the season as a full-screen presentation to walk the player through (views/recapDeck.js) */
     const present = el("button", { type: "button", class: "btn yr-present" }, "\u25b6 Present");
-    present.addEventListener("click", async () => { present.disabled = true;
-      try { const D = await import("./recapDeck.js"); D.presentDeck(R, cal, { onPrint: (stage) => D.printDeck(stage, `${String(me.label).replace(/[^\w -]/g, "")} ${year} season presentation`) }); }
-      catch (err) { console.error(err); status.textContent = "The presentation couldn\u2019t open."; } finally { present.disabled = false; } });
+    let extras = null; /* (update 1438) the rest of the site's data on the player (results, contention, career, bag, practice, goals, schedule): loaded once, on the first Present */
+    present.addEventListener("click", async () => { present.disabled = true; const txt = present.textContent;
+      try { const D = await import("./recapDeck.js");
+        if (!extras) { present.textContent = "Loading\u2026"; try { extras = await (await import("../recapExtra.js")).deckExtras(data, R, me, (st0) => { if (my === tok) status.textContent = st0; }); } catch (err) { console.warn("recap extras", err); extras = {}; } status.textContent = ""; }
+        if (!alive || my !== tok) return;
+        D.presentDeck(R, cal, { X: extras, onPrint: (stage) => D.printDeck(stage, `${String(me.label).replace(/[^\w -]/g, "")} ${year} season presentation`) }); }
+      catch (err) { console.error(err); status.textContent = "The presentation couldn\u2019t open."; } finally { present.disabled = false; present.textContent = txt; } });
     status.textContent = "";
     mount(doc, [el("div", { class: "yr-bar-top" }, [el("span", { class: "muted small" }, `${ps.length} pages${cal?.holes?.length ? "" : " · no Cal’s Way page: no course maps with this player’s shots this season"}`), el("span", { class: "yr-bar-btns" }, [present, save])]), ...ps]);
     fit(doc);

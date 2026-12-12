@@ -97,8 +97,22 @@ function prescribe(f, R) {
 }
 
 /* ------------------------------------------------ the slides ------------------------------------------------ */
+const CATS4 = ["OTT", "APP", "ARG", "PUTT"];
+/* (update 1438) weekend holes in contention: a strength when they're better than usual there, else an opportunity */
+function clutchSlide(CL, fn, opp) {
+  const per = CL.clutch, wins = CL.contWins;
+  return { cls: `rd-clutch${opp ? " rd-opp" : ""}`, body: [
+    A(0, kick(opp ? "Opportunity \u00b7 Closing it out" : "Under pressure")),
+    A(1, el("h2", { class: "rd-h" }, opp ? "The next step: closing" : CL.label?.t ? CL.label.t : wins ? `${wins} win${wins === 1 ? "" : "s"} from contention` : "Better when it matters")),
+    el("div", { class: "rd-cal-row" }, [
+      A(2, el("div", { class: "rd-cal-c" }, [el("div", { class: "rd-big" }, num(CL.contN, "int")), el("div", { class: "rd-cap" }, `weekends in contention (within 3 of the lead)${CL.fgN ? ` \u00b7 ${CL.fgN} in the final group` : ""}`)])),
+      A(3, el("div", { class: `rd-cal-c ${opp ? "" : "up"}` }, [el("div", { class: `rd-big ${opp ? "dn" : "up"}` }, num(per, "sg")), el("div", { class: "rd-cap" }, "strokes per 18 against their usual round, on those holes")])),
+      A(4, el("div", { class: "rd-cal-c gold" }, [el("div", { class: "rd-big" }, CL.leads ? `${CL.leadWins}/${CL.leads}` : num(wins, "int")), el("div", { class: "rd-cap" }, CL.leads ? "54-hole leads converted" : "wins from contention")]))]),
+    opp ? A(5, el("div", { class: "rd-rx" }, el("div", { class: "rd-rx-c" }, [el("div", { class: "rd-rx-k" }, "Practice"), el("div", { class: "rd-rx-t" }, "Consequence practice"), el("p", {}, "Every session ends with a game that costs something: nine holes of up-and-downs or a 3-6-9 ladder that restarts on a miss, and the last ball always counts. Pair it with a set pre-shot routine for weekend holes.")]))) : null,
+  ], notes: opp ? `In contention ${CL.contN} times, ${Math.abs(per).toFixed(2)} a round worse than usual on those holes. That's the gap between top 10s and wins: build the pressure into practice.` : `In contention ${CL.contN} times and ${sgf(per)} better than usual there: ${fn} raises it when it counts.` };
+}
 // each slide: { cls, body: [nodes], notes: "talking points" }
-function slides(R, cal) {
+function slides(R, cal, X = {}) {
   const { a } = R, name = plainName(a.me.label), fn = first(a.me.label), year = Number(R.year) || R.year, next = Number(R.year) + 1;
   const out = [];
   const byVal = [...a.byCat].filter((c) => c.value != null).sort((p, q) => q.value - p.value);
@@ -117,6 +131,7 @@ function slides(R, cal) {
     A(1, el("div", { class: "rd-cv-year" }, String(year))),
     A(2, el("h1", { class: "rd-cv-name" }, name)),
     A(3, el("div", { class: "rd-cv-sub" }, "The season in review")),
+    X.bio ? A(4, el("div", { class: "rd-cv-bio" }, [X.bio.age ? `Age ${Math.round(X.bio.age)}` : null, X.bio.since ? `${ord(Number(R.year) - Math.round(X.bio.since) + 1)} season on tour` : null, X.bio.pro ? `Pro since ${Math.round(X.bio.pro)}` : null, X.bio.money ? `$${X.bio.money >= 1e6 ? `${(X.bio.money / 1e6).toFixed(1)}M` : Math.round(X.bio.money).toLocaleString("en-US")} career earnings` : null].filter(Boolean).join("  \u00b7  "))) : null,
   ], notes: `Set the tone: this is ${fn}'s season, told by every shot. ${R.rounds} rounds, ${evN} events, ${day(R.from)} to ${day(R.to)}. We'll start with what went right, then where the next strokes are, then the plan.` });
 
   /* 2 · the number */
@@ -127,6 +142,45 @@ function slides(R, cal) {
     O.rank && O.of > 1 ? A(3, el("div", { class: "rd-meter" }, [el("div", { class: "rd-meter-track" }, el("i", { style: `--w:${P}%` })), el("div", { class: "rd-meter-dot", style: `--w:${P}%` }),
       el("div", { class: "rd-meter-lab" }, [el("span", {}, "Last"), el("span", {}, "Tour median"), el("span", {}, "Best")])])) : null,
   ], notes: `The headline: ${sgf(O.value)} strokes a round better than the tour average${O.rank ? `, ${ord(O.rank)} of ${O.of}` : ""}. Over ${R.rounds} rounds that's about ${Math.abs(O.value * R.rounds).toFixed(0)} strokes ${O.value >= 0 ? "gained" : "given up"} on the field.` });
+
+  /* (update 1438) the results: wins, top 10s, cuts, the best finishes (the official leaderboards) */
+  const RS = X.results, PR = X.prevResults;
+  if (RS?.n) {
+    const d = (k) => (PR && PR[k] != null && RS[k] != null ? RS[k] - PR[k] : null);
+    const tile = (v, k, s, delta) => el("div", { class: "rd-res-t" }, [el("div", { class: "rd-res-v" }, typeof v === "number" ? num(v, "int") : v), el("div", { class: "rd-res-k" }, k),
+      el("div", { class: "rd-res-s" }, [s, delta ? el("b", { class: delta > 0 ? "up" : "dn" }, ` ${delta > 0 ? "\u25b2" : "\u25bc"} ${Math.abs(delta)} on ${Number(R.year) - 1}`) : null])]);
+    const top = RS.top.slice(0, 4);
+    out.push({ cls: "rd-results", body: [
+      A(0, kick(`${R.year} results \u00b7 ${RS.n} starts`)),
+      A(1, el("h2", { class: "rd-h" }, RS.wins ? `${RS.wins === 1 ? "A winner" : `${RS.wins}-time winner`} in ${R.year}` : top[0] ? `Best finish: ${top[0].pos} at ${top[0].name}` : `${RS.made} cuts made in ${RS.n} starts`)),
+      A(2, el("div", { class: "rd-res" }, [tile(RS.wins, RS.wins === 1 ? "Win" : "Wins", "", d("wins")), tile(RS.top10, "Top 10s", "", d("top10")), tile(RS.top25, "Top 25s", "", d("top25")),
+        tile(`${RS.made}/${RS.cuts}`, "Cuts made", `${Math.round((100 * RS.made) / RS.cuts)}%`, null)])),
+      top.length ? A(3, el("div", { class: "rd-fin" }, top.map((e) => el("div", { class: `rd-fin-r${e.n === 1 ? " win" : ""}` }, [el("b", {}, e.n === 1 ? "WIN" : e.pos), el("span", {}, e.name)])))) : null,
+    ], notes: `The scoreboard. ${RS.wins ? `${RS.wins} win${RS.wins === 1 ? "" : "s"}, ` : ""}${RS.top10} top 10s, ${RS.made} of ${RS.cuts} cuts${RS.avg ? `, average finish ${ord(Math.round(RS.avg))}` : ""}.${PR?.n ? ` Last year: ${PR.wins} wins, ${PR.top10} top 10s, ${PR.made}/${PR.cuts} cuts.` : ""}` });
+  }
+
+  /* (update 1438) the climb: their tour rank through the season */
+  {
+    const H = (a.rankHist || []).filter((h) => h.rank);
+    if (H.length >= 4) {
+      const worst = Math.max(...H.map((h) => h.rank)), bestR = Math.min(...H.map((h) => h.rank)), start = H[0].rank, end = H.at(-1).rank;
+      if (worst - bestR >= 5) {
+        const W = 1300, Hh = 330, lo = 1, hi = Math.max(worst, 10), X0 = (i) => (i * W) / (H.length - 1), Y0 = (r) => ((r - lo) / (hi - lo)) * Hh;
+        const dd = H.map((h, i) => `${i ? "L" : "M"}${X0(i).toFixed(1)},${Y0(h.rank).toFixed(1)}`).join(" ");
+        const bi = H.findIndex((h) => h.rank === bestR);
+        out.push({ cls: "rd-climb", body: [
+          A(0, kick("Tour rank through the season \u00b7 strokes gained")),
+          A(1, el("h2", { class: "rd-h" }, end < start ? `From ${ord(start)} to ${ord(end)}` : `As high as ${ord(bestR)}`)),
+          A(2, sv("svg", { class: "rd-chart short", viewBox: `-60 -40 ${W + 120} ${Hh + 90}`, role: "img", "aria-label": `Rank from ${ord(start)} to ${ord(end)}, best ${ord(bestR)}` }, [
+            ...[1, 10, 25, 50, 100].filter((r) => r <= hi).map((r) => [sv("line", { x1: 0, x2: W, y1: Y0(r), y2: Y0(r), class: "rd-grid" }), sv("text", { x: -14, y: Y0(r) + 8, "text-anchor": "end", class: "rd-ax" }, ord(r))]).flat(),
+            sv("path", { d: dd, class: "rd-line", pathLength: "1" }),
+            sv("circle", { cx: X0(bi), cy: Y0(bestR), r: 11, class: "rd-peak" }),
+            sv("text", { x: X0(bi), y: Y0(bestR) - 22, "text-anchor": X0(bi) > W - 160 ? "end" : X0(bi) < 160 ? "start" : "middle", class: "rd-peak-t" }, `${ord(bestR)} \u00b7 ${day(H[bi].date)}`),
+            sv("text", { x: 0, y: Hh + 46, class: "rd-ax" }, day(H[0].date)), sv("text", { x: W, y: Hh + 46, "text-anchor": "end", class: "rd-ax" }, day(H.at(-1).date))])),
+        ], notes: `The climb: ${ord(start)} after the first event, as high as ${ord(bestR)} (${day(H[bi].date)}), finished ${ord(end)} of ${H.at(-1).of}.` });
+      }
+    }
+  }
 
   /* 3 · form */
   if (R.rolling.length >= 2) {
@@ -149,6 +203,19 @@ function slides(R, cal) {
     ], notes: `Walk the line: where it started, the peak around ${day(roll[pk].date)}, and where it finished (${sgf(last)}). Ask what was working at the peak: practice, equipment, routine.` });
   }
 
+  /* (update 1438) the career: every season on this tour, its strokes gained and tour rank */
+  if (X.career?.length >= 2) {
+    const C = X.career.slice(-8), mxC = Math.max(0.3, ...C.map((c) => Math.abs(c.value || 0)));
+    const now = C.find((c) => c.year === String(R.year)), bestS = [...C].sort((p, q) => q.value - p.value)[0], prev = C[C.indexOf(now) - 1];
+    out.push({ cls: "rd-career", body: [
+      A(0, kick(`The career \u00b7 ${C.length} seasons`)),
+      A(1, el("h2", { class: "rd-h" }, now && bestS === now ? "The best season of the career" : now && prev && now.value > prev.value ? `Up ${sgf(now.value - prev.value)} a round on ${prev.year}` : `Best season: ${bestS.year}`)),
+      el("div", { class: "rd-seasons" }, C.map((c, i) => { const h = Math.round((50 * Math.abs(c.value || 0)) / mxC);
+        return A(2 + i, el("div", { class: `rd-season ${tone(c.value)}${c.year === String(R.year) ? " now" : ""}` }, [el("div", { class: "rd-col-v" }, sgf(c.value)),
+          el("div", { class: "rd-col-bar" }, [el("i", { style: `--h:${h}%` }), el("b", { class: "rd-col-zero" })]), el("div", { class: "rd-col-n" }, c.year), el("div", { class: "rd-col-r" }, c.rank ? `${ord(c.rank)} of ${c.of}` : `${c.rounds} rds`)])); })),
+    ], notes: C.map((c) => `${c.year}: ${sgf(c.value)}${c.rank ? ` (${ord(c.rank)})` : ""}`).join(" \u00b7 ") });
+  }
+
   /* 4 · the four parts of the game */
   {
     const mx = Math.max(0.3, ...a.byCat.map((c) => Math.abs(c.value || 0)), ...a.byCat.map((c) => Math.abs(c.fieldAvg || 0)));
@@ -162,6 +229,20 @@ function slides(R, cal) {
           el("div", { class: "rd-col-n" }, CAT_SHORT[c.cat] || c.name),
           el("div", { class: "rd-col-r" }, c.rank ? `${ord(c.rank)} of ${c.of}` : "")])); })),
     ], notes: a.byCat.map((c) => `${c.name}: ${sgf(c.value)}${c.rank ? ` (${ord(c.rank)})` : ""}`).join(" · ") });
+  }
+
+  /* (update 1438) the shape of their game: player type, and the tour players built the same way */
+  if (X.type) {
+    const T = X.type;
+    out.push({ cls: "rd-type", body: [
+      A(0, kick("The shape of the game")),
+      A(1, el("h2", { class: "rd-h" }, [el("span", { class: "rd-dim" }, "Player type: "), T.name])),
+      el("div", { class: "rd-type-grid" }, [
+        A(2, el("div", { class: "rd-pcts" }, CATS4.map((c) => el("div", { class: "rd-pct" }, [el("span", { class: "rd-pct-l" }, CAT_SHORT[c]), el("div", { class: "rd-pct-t" }, el("i", { style: `--w:${Math.round(T.P[c])}%` })), el("b", {}, `${Math.round(T.P[c])}`)])))),
+        A(3, el("div", { class: "rd-twins" }, [el("div", { class: "rd-rx-k" }, "Built the same way"), el("p", {}, `${T.count} of the ${T.of} players this season share this shape. The best of them:`),
+          ...T.twins.map((t) => el("div", { class: "rd-twin" }, [el("span", {}, t.label), el("b", { class: tone(t.value) }, sgf(t.value))]))]))]),
+      A(4, el("div", { class: "rd-foot" }, "Each bar: the tour percentile in that part of the game (100 = the best on tour).")),
+    ], notes: `${T.name}: ${T.rule}. ${T.twins.length ? `Same shape as ${T.twins.map((t) => t.label).join(", ")}: study how they set up their seasons and their bags.` : ""}` });
   }
 
   /* 5 · the weapons */
@@ -215,6 +296,21 @@ function slides(R, cal) {
     ], notes: "Let these land. Every one of them is better than the tour average." });
   }
 
+  /* (update 1438) under pressure: weekend holes in contention (the scorecards) */
+  const CL = X.clutch, clutchUp = CL && CL.contN >= 1 && (CL.clutch ?? 0) >= 0;
+  if (clutchUp) out.push(clutchSlide(CL, fn, false));
+
+  /* (update 1438) the goals set for the season, and where it finished */
+  if (X.goals?.length) {
+    const G = X.goals.slice(0, 6), hit = G.filter((g) => g.hit).length;
+    out.push({ cls: "rd-goals", body: [
+      A(0, kick("The goals")),
+      A(1, el("h2", { class: "rd-h" }, hit ? `${hit} of ${G.length} goals reached` : "The goals, and how close it came")),
+      el("div", { class: "rd-goal-l" }, G.map((g, i) => A(2 + i, el("div", { class: `rd-goal${g.hit ? " hit" : ""}` }, [el("span", { class: "rd-goal-i" }, g.hit ? "\u2713" : "\u25cb"), el("span", { class: "rd-goal-n" }, g.label),
+        el("span", { class: "rd-goal-v" }, [el("b", { class: tone(g.now) }, sgf(g.now)), el("small", {}, ` goal ${sgf(g.goal)}`)])])))),
+    ], notes: `${hit} of ${G.length} reached. For the misses: how close, and is the goal still right for ${next}?` });
+  }
+
   /* 8 · the turn */
   const focus = (a.focus || []).slice(0, 3);
   if (focus.length) {
@@ -248,6 +344,26 @@ function slides(R, cal) {
     ], notes: `${nice(f)}: ${(f.lost || 0).toFixed(2)} a round below the tour, about ${worth.toFixed(1)} strokes over the season. Plan: ${rx.practice.t}${rx.gear ? `, and ${rx.gear.t.toLowerCase()}` : ""}. Ask how they see it before giving the answer.` });
   });
 
+  /* (update 1438) closing it out: in contention and worse than usual: an opportunity too */
+  if (CL && CL.contN >= 1 && (CL.clutch ?? 0) < 0) out.push(clutchSlide(CL, fn, true));
+
+  /* (update 1438) practice against where the strokes are */
+  if (X.practice?.total && focus.length) {
+    const Pq = X.practice, lostBy = Object.fromEntries(CATS4.map((c) => [c, 0]));
+    /* the strokes lost in each part: its biggest gap to the tour (the part itself, or a skill inside it) */
+    for (const f of a.focusAll || a.focus || []) if (f.cat && lostBy[f.cat] != null) lostBy[f.cat] = Math.max(lostBy[f.cat], f.lost || 0);
+    const tl = CATS4.reduce((t, c) => t + lostBy[c], 0) || 1, gapC = [...CATS4].sort((p, q) => (lostBy[q] / tl - Pq.share[q]) - (lostBy[p] / tl - Pq.share[p]))[0];
+    const under = lostBy[gapC] / tl - Pq.share[gapC];
+    out.push({ cls: "rd-prac", body: [
+      A(0, kick(`Practice \u00b7 ${Pq.sessions} sessions logged \u00b7 ${Pq.total.toLocaleString("en-US")} shots`)),
+      A(1, el("h2", { class: "rd-h" }, under > 0.1 ? `Practice where the strokes are: more ${CAT_SHORT[gapC].toLowerCase()}` : "Practice is pointed at the right places")),
+      el("div", { class: "rd-pvs" }, CATS4.map((c, i) => A(2 + i, el("div", { class: "rd-pvs-r" }, [el("span", { class: "rd-pvs-l" }, CAT_SHORT[c]),
+        el("div", { class: "rd-pvs-b" }, [el("div", { class: "rd-pvs-t prac" }, el("i", { style: `--w:${Math.round(100 * Pq.share[c])}%` })), el("div", { class: "rd-pvs-t lost" }, el("i", { style: `--w:${Math.round((100 * lostBy[c]) / tl)}%` }))]),
+        el("b", {}, `${Math.round(100 * Pq.share[c])}% / ${Math.round((100 * lostBy[c]) / tl)}%`)])))),
+      A(6, el("div", { class: "rd-legend" }, [el("span", { class: "prac" }, "Share of practice shots"), el("span", { class: "lost" }, "Share of strokes lost to the tour")])),
+    ], notes: `${Pq.sessions} sessions on ${Pq.days} days. ${under > 0.1 ? `${CAT_SHORT[gapC]} is ${Math.round(100 * lostBy[gapC] / tl)}% of the strokes lost but ${Math.round(100 * Pq.share[gapC])}% of the practice: move time there.` : "The practice split matches where the strokes go: keep it."}` });
+  }
+
   /* 10 · the bag */
   {
     const ch = R.changes.map((c) => ({ ...c, d: c.after.sg - c.before.sg })).filter((c) => Math.abs(c.d) >= 0.05).sort((p, q) => q.d - p.d).slice(0, 4);
@@ -263,6 +379,18 @@ function slides(R, cal) {
       win.length >= 2 ? A(2 + ch.length, el("div", { class: "rd-win" }, [el("div", { class: "rd-win-k" }, di >= 0 ? "Driver against the tour" : "Off the tee against the tour"),
         el("div", { class: "rd-win-g" }, win.map((e) => el("div", { class: "rd-win-c" }, [el("div", { class: "rd-win-l" }, e.def.label), el("div", { class: "rd-win-v" }, fmtStat(e.def, e.value)), el("div", { class: "rd-win-a" }, `Tour ${fmtStat(e.def, e.fieldAvg)}`)])))])) : null,
     ], notes: ch.length ? `Every switch, measured: ${ch.map((c) => `${c.toName} (${sgf(c.d)})`).join(", ")}. Keep what's working; re-test what isn't.` : "Where the driver sits against the tour window: this is the starting point for any fitting." });
+  }
+
+  /* (update 1438) what's in the bag now: each club with its strokes gained a round */
+  if (X.bag?.clubs?.length >= 6) {
+    const B = X.bag, cl = B.clubs.filter((c) => c.brand || c.model).slice(0, 14), rated = cl.filter((c) => c.sg != null && c.rounds >= 4);
+    const hiC = [...rated].sort((p, q) => q.sg - p.sg)[0], loC = [...rated].sort((p, q) => p.sg - q.sg)[0];
+    out.push({ cls: "rd-witb", body: [
+      A(0, kick(`In the bag \u00b7 ${B.year || R.year}`)),
+      A(1, el("h2", { class: "rd-h" }, hiC ? `The ${hiC.label} is the hottest club in the bag` : "What's in the bag")),
+      A(2, el("div", { class: "rd-bagl" }, cl.map((c) => el("div", { class: `rd-bag-r${c === hiC ? " hot" : c === loC ? " cold" : ""}` }, [el("span", { class: "rd-bag-c" }, c.label), el("span", { class: "rd-bag-m" }, `${c.brand} ${c.model}`.trim()), el("b", { class: tone(c.sg) }, c.sg != null ? sgf(c.sg) : "")])))),
+      A(3, el("div", { class: "rd-foot" }, `Strokes gained a round with each club this season${B.ball ? ` \u00b7 Ball: ${B.ball}` : ""}${loC && loC !== hiC ? ` \u00b7 First to test: the ${loC.label} (${sgf(loC.sg)})` : ""}`)),
+    ], notes: `${hiC ? `The ${hiC.label} (${`${hiC.brand} ${hiC.model}`.trim()}) gained ${sgf(hiC.sg)} a round: don't touch it.` : ""} ${loC && loC !== hiC ? `The ${loC.label} is where a fitting could pay first.` : ""}` });
   }
 
   /* 11 · Cal's Way */
@@ -299,6 +427,18 @@ function slides(R, cal) {
     ], notes: `Agree the plan together. Half the gap closed on these is ${sgf(half)} a round. Keep the weapons sharp: ${keep.map(nice).join(", ") || "what's working"}.` });
   }
 
+  /* (update 1438) next season: the events on the schedule where they've played their best */
+  if (X.next?.played?.length >= 2) {
+    const E = X.next.played.slice(0, 5);
+    out.push({ cls: "rd-next", body: [
+      A(0, kick(`The ${next} schedule`)),
+      A(1, el("h2", { class: "rd-h" }, "Circle these")),
+      el("div", { class: "rd-evs" }, E.map((e, i) => A(2 + i, el("div", { class: "rd-ev" }, [el("div", { class: "rd-ev-d" }, day(e.start)), el("div", { class: "rd-ev-n" }, [e.name, e.course ? el("small", {}, e.course) : null]),
+        el("div", { class: "rd-ev-v" }, [el("b", { class: tone(e.value) }, sgf(e.value)), el("small", {}, `a round \u00b7 ${e.rounds} rds`)]), el("div", { class: "rd-ev-f" }, e.best ? `Best: ${e.best.n === 1 ? "WIN" : e.best.pos} (${e.best.year})` : "")])))),
+      X.next.first ? A(2 + E.length, el("div", { class: "rd-foot" }, `First up: ${X.next.first.name}, ${day(X.next.first.start)}.`)) : null,
+    ], notes: `Where the game has travelled best before. Build the peaks of the schedule around these: ${E.map((e) => e.name).join(", ")}.` });
+  }
+
   /* 13 · close */
   out.push({ cls: "rd-close", body: [
     sv("svg", { class: "rd-rings", viewBox: "0 0 1600 900", "aria-hidden": "true" }, [520, 400, 280, 160].map((r, i) => sv("circle", { cx: 800, cy: 450, r, class: `rd-ring r${i}` }))),
@@ -311,7 +451,7 @@ function slides(R, cal) {
 
 /* ------------------------------------------------ the player ------------------------------------------------ */
 const CSS_ID = "rd-css";
-const ensureCss = () => { if (document.getElementById(CSS_ID)) return; document.head.appendChild(el("link", { id: CSS_ID, rel: "stylesheet", href: new URL("../../css/recapDeck.css?v=1437", import.meta.url).href })); };
+const ensureCss = () => { if (document.getElementById(CSS_ID)) return; document.head.appendChild(el("link", { id: CSS_ID, rel: "stylesheet", href: new URL("../../css/recapDeck.css?v=1438", import.meta.url).href })); };
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 function countUp(slide) {
   for (const n of slide.querySelectorAll(".rd-num[data-to]")) {
@@ -324,11 +464,12 @@ function countUp(slide) {
   }
 }
 
-/** Opens the presentation over the page. R: the recap (yearRecap.buildRecap), cal: Cal's Way holes or null. */
-export function presentDeck(R, cal, { onPrint = null } = {}) {
+/** Opens the presentation over the page. R: the recap (yearRecap.buildRecap), cal: Cal's Way holes or null, X: the rest of the
+ *  site's data on the player (recapExtra.deckExtras). */
+export function presentDeck(R, cal, { X = {}, onPrint = null } = {}) {
   ensureCss();
   document.getElementById("rd-deck")?.remove();
-  const list = slides(R, cal);
+  const list = slides(R, cal, X || {});
   const name = plainName(R.a.me.label);
   const stage = el("div", { class: "rd-stage" }, list.map((s, i) => el("section", { class: `rd-slide ${s.cls}`, "aria-roledescription": "slide", "aria-label": `${i + 1} of ${list.length}`, "aria-hidden": "true" }, [
     el("div", { class: "rd-run" }, [el("span", { class: "rd-brand" }, ["Tour", el("b", {}, "Analytics")]), el("span", {}, `${R.year} Season Review · ${name}`)]), ...s.body.filter(Boolean)])));
