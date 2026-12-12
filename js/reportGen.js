@@ -242,7 +242,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       const colorOf = new Map(vals.map((v, i) => [v, PROD_COLORS[i % PROD_COLORS.length]]));
       const items = vals.map((v) => ({ key: v, name: `${gearInfo(v).brand} ${gearInfo(v).model}`.trim(), color: colorOf.get(v),
         rounds: mine.map((rd) => { let sg = 0, n = 0; for (const x of rd.shots) if (ofShot(x).includes(v)) { sg += x.sg; n += x.w || 1; } return n ? { event: rd.event, year: rd.year, date: rd.date, sg, shots: n, rk: rd.key, roundNo: rd.roundNo } : null; }).filter(Boolean) }));
-      return { cat: kind, name, statNames: stats.map(([, l]) => l), sgNames: sgCols.map(([l]) => l), rows, events: eventBarsOf(items, { byRound: true }) /* (update 1370: every round) */, legend: items.map((it) => ({ name: it.name, color: it.color })) };
+      return { cat: kind, name, statNames: stats.map(([, l]) => l), sgNames: sgCols.map(([l]) => l), rows, events: eventBarsOf(items, { byRound: !byEvent && !mine.every((rd) => rd.eventLevel) }) /* (update 1370: every round; 1442: one bar an event where the data is by event (the DP World Tour): its rounds were the event split evenly, the same bar four times) */, legend: items.map((it) => ({ name: it.name, color: it.color })) };
     }).filter((sec) => sec.rows.length); // (update 551: every kind used, one model too)
     if (!productTable.length) productTable = null;
   }
@@ -639,7 +639,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const units = []; if (a.rollByEvent) { const at = new Map(); for (const q of ser) { const k = `${q.event}|${q.year}`; if (!at.has(k)) { at.set(k, []); units.push(at.get(k)); } at.get(k).push(q); } } else for (const q of ser) units.push([q]);
     const N = a.rollByEvent ? 3 : 12, n = units.length >= N + 3 ? N : Math.max(2, Math.min(N, Math.floor(units.length / 2)));
     const vals = []; for (let i = n - 1; i < units.length; i++) { const w = units.slice(i - n + 1, i + 1).flat(); vals.push(mean(w.map((q) => q.value))); }
-    const b10 = a.overall.top10, season = a.overall.value, x0 = M + W * 0.47, w = W * 0.53 + 12, top = logo ? 62 : 50, ht = logo ? 140 : 152; /* (update 1380: taller, down to the pills: no empty space under it) */ /* (update 1187: its title level with Performance Report) */ /* (update 1186) bigger, the right half of the hero, no box behind it */
+    const b10 = a.overall.top10, season = a.overall.value, x0 = Math.max(M + W * 0.47, bx - 16 + 10) /* (update 1442) right of the pills (a long form word ran them under it) */, w = M + W + 12 - x0, top = logo ? 62 : 50, ht = logo ? 140 : 152; /* (update 1380: taller, down to the pills: no empty space under it) */ /* (update 1187: its title level with Performance Report) */ /* (update 1186) bigger, the right half of the hero, no box behind it */
     const all = [...vals, ...(b10 != null ? [b10] : []), ...(season != null ? [season] : [])];
     const lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2, Y = (v) => top + ((hi - v) / (hi - lo || 1)) * ht, L = 16, pw = w - 12 - L;
     cap(`SG: Total \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0 + 16, top - 10, "#8e8e93", "left", 6.5);
