@@ -1,7 +1,7 @@
 // (update 1124) The tour, picked once in the top bar and followed by every page (Home, Player Stats, Rankings, Equipment).
 // Kept on the device. A page that can't show the tour picked (a player with no rounds on it) shows the one it can and
 // reports it here with showing(), so the top bar always names the tour on screen.
-import { currentPlayer } from "./current.js"; // (update 1231)
+import { currentPlayer, onCurrent } from "./current.js"; // (update 1231)
 export const ALL_TOURS = "__all";
 const LS = "ta.tour", LSO = "ta.tourOpts";
 let tour = "PGA", opts = ["PGA", "DPWT"]; const subs = new Set();
@@ -21,6 +21,7 @@ export function setPlayerTours(key, list) {
   if (!key || !xs.length || xs.join("|") === (pTours[key] || []).join("|")) return;
   pTours[key] = xs; const ks = Object.keys(pTours); if (ks.length > 200) delete pTours[ks[0]];
   try { localStorage.setItem(LSP, JSON.stringify(pTours)); } catch { /* */ }
+  if (key === currentPlayer()?.key) offPractice();
 }
 /** the tours the top bar offers (All is added when there are two or more): the picked player's, once known; else every tour */
 // (update 1232) a player picked who isn't in the data at all (and has no entered rounds): none, so the menu offers just All
@@ -33,6 +34,7 @@ export function setHasEntered(key, on) {
   hasEnt[key] = !!on; const ks = Object.keys(hasEnt); if (ks.length > 300) delete hasEnt[ks[0]];
   try { localStorage.setItem(LSE, JSON.stringify(hasEnt)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } } // (the top bar's menu again)
+  if (key === currentPlayer()?.key) offPractice();
 }
 const withPractice = (xs, k) => { const base = (xs || []).filter((t) => t !== "Practice"), had = (xs || []).includes("Practice");
   return (k && hasEnt[k]) || (had && !(k && hasEnt[k] === false)) ? [...base, "Practice"] : base; }; /* (update 1425) a page's own data with Practice in it keeps it */
@@ -55,6 +57,7 @@ export function setTour(t) {
 /** a page showing another tour than the one picked (it had to): the top bar follows, without the pages redrawing for it */
 export function showing(t) {
   t = String(t || ""); if (!t || t === tour) return;
+  if (t === "Practice" && currentPlayer()?.key && !tourOptions().includes("Practice")) return; /* (update 1435) a page still on the last player's Practice can't put it back */
   tour = t; try { localStorage.setItem(LS, t); } catch { /* */ }
   for (const f of subs) { if (f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
 }
@@ -71,6 +74,16 @@ export function setTourOptions(list, { field = false } = {}) {
   if (!xs.length || xs.join("|") === opts.join("|")) return;
   opts = xs; try { localStorage.setItem(LSO, JSON.stringify(xs)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
+  offPractice();
 }
 /** listen; quiet = the top bar's own button (it redraws on showing() and on new options too) */
 export const onTour = (f, quiet = false) => { if (quiet) f.quiet = true; subs.add(f); return () => subs.delete(f); };
+
+/* (update 1435) Practice picked, then a player who has no entered rounds: the top bar said Practice over their tour's numbers.
+   It moves to their own tour (PGA when they play it, else the first they're on), and every page follows */
+function offPractice() {
+  if (tour !== "Practice" || !currentPlayer()?.key) return;
+  const xs = tourOptions(); if (xs.includes("Practice")) return;
+  const to = xs.find((t) => /^pga(\s*tour)?$/i.test(t)) || xs[0]; if (to) setTour(to);
+}
+try { onCurrent(() => setTimeout(offPractice, 0)); } catch { /* */ }
