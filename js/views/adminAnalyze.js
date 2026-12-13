@@ -296,7 +296,7 @@ export async function render(main, { flash, routeId }) {
       if (token !== loadToken) return;
       return drawLite(ds, idx, list, "");
     }
-    if (detailHere()) holdOn(); else status.textContent = "Loading players\u2026"; /* (update 1412) */
+    status.textContent = "Loading players\u2026"; /* (update 1444) shown as it loads, not held */
     const summary = await getFieldStats(ds.id).catch(() => null);
     if (token !== loadToken) return;
     const pk = `lite|${ds.id}|${uploaded}`;
@@ -364,8 +364,11 @@ export async function render(main, { flash, routeId }) {
      screen stays up over it (router.js waits on .boot-wait) */
   /* (update 1441) a phone only (a touch screen), as 1412 meant: a computer with a big file (isLiteDevice) was held too, so the page sat
      blank for as long as the detail took; there it draws by category and the detail is put in place when it comes */
-  const holdOn = () => { if (!PHONE) return; body.style.visibility = "hidden"; status.textContent = "Loading Data\u2026"; status.classList.add("boot-wait", "ta-loading"); };
-  const holdOff = () => { body.style.visibility = ""; if (status.classList.contains("boot-wait")) { status.classList.remove("boot-wait", "ta-loading"); if (status.textContent === "Loading Data\u2026") status.textContent = ""; } };
+  /* (update 1444) no longer held: the page shows as it loads (ranked by category first, the lie / distance detail put in place
+     when it comes) with a line saying the detail is on its way. Held out of sight, a phone sat on Loading Data far too long */
+  const DETAIL_LINE = "Loading lie and distance detail\u2026";
+  const holdOn = () => { if (!status.textContent || status.textContent === "Loading players\u2026") status.textContent = DETAIL_LINE; };
+  const holdOff = () => { if (status.textContent === DETAIL_LINE) status.textContent = ""; };
   /* (update 1435) the page shows again unless the detail on screen is still on its way (it was left hidden, so blank, whenever
      the load it waited for was never asked for, was skipped, or failed) */
   const releaseHold = () => { const k = lastDetailKey; if (!(k && source === "tour" && detailHere() && detailWhy.get(k) === null)) holdOff(); };
@@ -572,7 +575,6 @@ export async function render(main, { flash, routeId }) {
     ? el("a", { href: `#/view-as/${encodeURIComponent(player.key)}?label=${encodeURIComponent(player.label)}` }, `See ${player.label}'s portal`)
     : null);
 
-  if (source === "tour" && isLiteDevice() && detailHere()) holdOn(); /* (update 1412) from the start, so the app's Loading Data screen waits too */
   const stopFiles = watchAdminDatasets((list) => {
     datasets = list; // newest first
     const sg = list.find((d) => isShotData(detectColumns(d.columns || [])));
