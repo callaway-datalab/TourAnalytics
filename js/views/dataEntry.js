@@ -1260,6 +1260,7 @@ function renderRound(main, params, flash, previewClient) {
       const h = hole();
       strokes = Array.from({ length: h.par }, () => ({ ...blankStroke(), open: true }));
       strokes[0].startLie = "Tee box"; strokes[0].startDist = h.yards ?? "";
+      markHole(roundId, h.n); /* (update 1447) a hole started again is the one you're on: Cal had moved on past it (holes 10 and 11 reset, Cal still filling 12) */
       voiceOpen = false; voiceText = ""; stopListening(false);
       changed(true);
       flash(`Hole ${h.n} cleared.`, "ok");
