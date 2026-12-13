@@ -16,6 +16,7 @@ import { courseCombobox, courseHistory } from "../courseSearch.js";
 import { myCourseCards, saveCourseCard, deleteCourseCard } from "../courseCards.js";
 import { getBag, clubLabel, clubRank, clubMake, shaftText } from "../bag.js";
 import { parseShots, golfFix, golfScore, suggestFromBag } from "../voiceShots.js";
+import { listener, isIOS, whyNothing } from "../listen.js";
 import { fmtSG, sgColor, CATEGORIES } from "../sg.js";
 
 // Short lie names for the narrow shot bands (the full words are in the band's label).
@@ -1189,8 +1190,12 @@ function renderRound(main, params, flash, previewClient) {
   // Voice input: say how the hole went; it's written down (your phone's speech recognition, or your
   // keyboard's 🎤 / typing where that isn't available), turned into shots, and fills the hole when you tap Fill in.
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let voiceOpen = false, voiceText = "", listening = null;
-  const canSpeak = () => !!SpeechRec;
+  let voiceOpen = false, voiceText = "", listening = null, hearing = false;
+  /* (update 1445) iPhone: Safari's own speech recognition goes deaf after its first use (WebKit 321436: on, but hearing
+     nothing), so here, as in Cal, the phone records what you say and a free speech model on the phone writes it down
+     (listen.js). Nothing is sent anywhere. The words show once you tap Stop. */
+  const ON_IPHONE = isIOS() && !!navigator.mediaDevices?.getUserMedia && !!window.MediaRecorder;
+  const canSpeak = () => ON_IPHONE || !!SpeechRec;
   // each finished phrase (you paused) becomes a sentence; of the recognizer's guesses, the most golf-like is kept
   const sentence = (t) => { const x = golfFix(String(t).trim()); return x ? `${x[0].toUpperCase()}${x.slice(1)}${/[.!?]$/.test(x) ? "" : "."}` : ""; };
   // Voice input fills from the first shot that isn't done (folded) yet.
@@ -1198,7 +1203,7 @@ function renderRound(main, params, flash, previewClient) {
   /* (update 1233) Voice input: a round mic button beside the hole's name */
   function voiceToggle() {
     const btn = el("button", { type: "button", class: "ra-mic" + (voiceOpen ? " on" : ""), "aria-expanded": voiceOpen ? "true" : "false", "aria-label": "Voice input", title: "Voice input: say how the hole went" }, micIcon());
-    btn.addEventListener("click", () => { voiceOpen = !voiceOpen; if (!voiceOpen) stopListening(); drawHole(); if (voiceOpen && canSpeak() && !voiceText) startListening(); });
+    btn.addEventListener("click", () => { voiceOpen = !voiceOpen; if (!voiceOpen) stopListening(false); drawHole(); if (voiceOpen && canSpeak() && !voiceText) startListening(); });
     return btn;
   }
   // Reset hole: start this hole over (asks first)
@@ -1209,7 +1214,7 @@ function renderRound(main, params, flash, previewClient) {
       const h = hole();
       strokes = Array.from({ length: h.par }, () => ({ ...blankStroke(), open: true }));
       strokes[0].startLie = "Tee box"; strokes[0].startDist = h.yards ?? "";
-      voiceOpen = false; voiceText = ""; stopListening();
+      voiceOpen = false; voiceText = ""; stopListening(false);
       changed(true);
       flash(`Hole ${h.n} cleared.`, "ok");
     });
@@ -1232,14 +1237,14 @@ function renderRound(main, params, flash, previewClient) {
       return r;
     };
     text.addEventListener("input", () => { voiceText = text.value; showParse(); });
-    const mic = canSpeak() ? el("button", { type: "button", class: "btn ghost voice-mic" + (listening ? " on" : "") }, listening ? "\u25A0 Stop" : [micIcon(), el("span", {}, "Speak")]) : null;
+    const mic = canSpeak() ? el("button", { type: "button", class: "btn ghost voice-mic" + (listening ? " on" : ""), disabled: !!hearing }, listening ? "\u25A0 Stop" : [micIcon(), el("span", {}, "Speak")]) : null;
     mic?.addEventListener("click", () => { if (listening) stopListening(); else startListening(); });
     const fill = el("button", { type: "button", class: "btn" }, "Fill in the hole");
     fill.addEventListener("click", () => applyVoice(showParse()));
     const cancel = el("button", { type: "button", class: "link" }, "Close");
-    cancel.addEventListener("click", () => { voiceOpen = false; stopListening(); drawHole(); });
+    cancel.addEventListener("click", () => { voiceOpen = false; stopListening(false); drawHole(); });
     const box = el("div", { class: "voice open" }, [
-      el("p", { class: "muted small" }, canSpeak() ? (listening ? "Listening\u2026 say how the hole went, then tap Stop. No need to say \u201cperiod\u201d: each new club or putt starts a new shot." : "Tap Speak and say how the hole went, or type it.") : "Type how the hole went, or use your keyboard\u2019s \uD83C\uDF99 to dictate."),
+      el("p", { class: "muted small" }, canSpeak() ? (hearing ? (hearing === true ? "Getting your words\u2026" : hearing) : listening ? (ON_IPHONE ? "Listening\u2026 say how the hole went, then tap Stop (up to 30 seconds). Your words appear once you stop." : "Listening\u2026 say how the hole went, then tap Stop. No need to say \u201cperiod\u201d: each new club or putt starts a new shot.") : "Tap Speak and say how the hole went, or type it.") : "Type how the hole went, or use your keyboard\u2019s \uD83C\uDF99 to dictate."),
       el("p", { class: "voice-start" }, `Starting at Shot ${voiceStart() + 1}`),
       text, el("div", { class: "voice-actions" }, [mic, fill, cancel]), preview, notes,
     ]);
@@ -1253,6 +1258,7 @@ function renderRound(main, params, flash, previewClient) {
     return span;
   }
   function startListening() {
+    if (ON_IPHONE) { startRecording(); return; }
     if (!SpeechRec || listening) return;
     try { window.dispatchEvent(new CustomEvent("mic-claim", { detail: "entry" })); } catch { /* */ } // (update 1309: Cal lets go of the microphone)
     const rec = new SpeechRec();
@@ -1276,12 +1282,40 @@ function renderRound(main, params, flash, previewClient) {
     try { rec.start(); listening = rec; } catch { listening = null; }
     if (voiceOpen) drawHole();
   }
-  function stopListening() { const r = listening; listening = null; try { r?.stop(); } catch { /* already stopped */ }
+  /* (update 1445) iPhone: recorded, then written down on the phone (listen.js), as Cal does */
+  function startRecording() {
+    if (listening || hearing) return;
+    const before = voiceText ? `${voiceText.trim().replace(/[.!?]?$/, ".")} ` : "";
+    const L = listener({
+      onBlocked: () => { if (listening !== L) return; listening = null; flash("Allow the microphone for this site to use voice input (or type it instead).", "error"); if (voiceOpen) drawHole(); },
+      onCut: (why) => { if (listening !== L) return; listening = null; flash(`The microphone stopped (${why}). Try again, or type it.`, "error"); if (voiceOpen) drawHole(); },
+    });
+    try { L.start(); } catch (err) { console.error(err); flash("The microphone couldn\u2019t start. Try again, or type it.", "error"); return; } // (in the touch: no await before it)
+    listening = L; L.before = before;
+    if (voiceOpen) drawHole();
+  }
+  async function finishRecording(L) {
+    hearing = true; if (voiceOpen) drawHole();
+    const prog = (e) => { if (e.detail?.pct != null && hearing) { hearing = `Getting the speech model (first time only): ${e.detail.pct}%`; if (voiceOpen) drawHole(); } };
+    window.addEventListener("voice-model", prog);
+    let t = ""; try { t = await L.stop(); } catch (err) { console.error(err); }
+    window.removeEventListener("voice-model", prog); hearing = false;
+    if (t) {
+      voiceText = L.before + sentence(t);
+      if (!main.isConnected) return;
+      if (voiceOpen) drawHole();
+      const ta = holeBox.querySelector(".voice-text"); if (ta) { ta.value = voiceText; ta.dispatchEvent(new Event("input")); }
+    } else { flash(`Nothing heard (${whyNothing()}). Try again, or type it.`, "error"); if (voiceOpen) drawHole(); }
+  }
+  function stopListening(keep = true) { const r = listening; listening = null;
+    if (r && !(r instanceof EventTarget)) { if (keep) finishRecording(r); else r.cancel(); return; } // (iPhone: the recording written down now; Close or Reset: thrown away)
+    try { r?.stop(); } catch { /* already stopped */ }
     // (update 1309) one that never says it ended would keep the microphone from Cal: let go of it for good
     if (r) setTimeout(() => { try { r.onend = r.onerror = r.onresult = null; r.abort(); } catch { /* */ } }, 1500); }
   // (update 1309) Cal is about to listen: Voice input here lets go of the microphone first (it was cutting Cal off)
   const onMicClaim = (e) => { if (window.__calShotPage !== calTok) { window.removeEventListener("mic-claim", onMicClaim); return; }
     if (e.detail !== "cal" || !listening) return; const r = listening; listening = null;
+    if (!(r instanceof EventTarget)) { r.cancel(); if (voiceOpen) drawHole(); return; } // (update 1445: the iPhone recording)
     try { r.onend = r.onerror = r.onresult = null; r.abort(); } catch { /* */ } if (voiceOpen) drawHole(); };
   window.addEventListener("mic-claim", onMicClaim);
   // (update 644) a shot said to Cal ("I just hit a 5 iron to the green, 25 ft left"): the next shot on the hole you're on
@@ -1355,7 +1389,7 @@ function renderRound(main, params, flash, previewClient) {
     // finished shots fold; if the ball isn't in the hole yet, the next shot is ready for next time
     strokes.forEach((s, i) => { if (i >= start && isComplete(s)) s.open = false; });
     if (strokes[strokes.length - 1]?.endLie !== "Holed" && strokes.every((s) => s.open === false)) strokes.push({ ...blankStroke(), open: true });
-    stopListening(); voiceOpen = false; voiceText = "";
+    stopListening(false); voiceOpen = false; voiceText = "";
     changed(true);
     flash(`Filled in shot${said.length === 1 ? ` ${start + 1}` : `s ${start + 1}\u2013${start + said.length}`} ${from}.`, "ok");
   }
@@ -1561,7 +1595,7 @@ function renderRound(main, params, flash, previewClient) {
 
   const onLeave = () => { if (saveTimer) { clearTimeout(saveTimer); save(); } };
   window.addEventListener("pagehide", onLeave);
-  return () => { onLeave(); unsub(); window.removeEventListener("pagehide", onLeave); };
+  return () => { stopListening(false); /* (update 1445: the microphone let go on leaving) */ onLeave(); unsub(); window.removeEventListener("pagehide", onLeave); };
 }
 
 // Short names for the hole chips.

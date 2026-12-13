@@ -181,48 +181,69 @@ export function speechModel() {
   asrP.catch(() => { asrP = null; });
   return asrP;
 }
+/* (update 1445) recorded with the phone's own recorder (MediaRecorder), not through Web Audio: on iPhone the Web Audio route
+   (an AudioContext made at the touch, the microphone fed through it) gave a recording of pure silence ("the microphone gave
+   only silence") although the microphone was on. The recorder takes the sound straight from the microphone; once you stop,
+   the recording is unpacked to sound samples (decodeAudioData) for the speech model. Still nothing sent, nothing paid for. */
+const recType = () => { const MR = typeof window !== "undefined" ? window.MediaRecorder : null; if (!MR) return null;
+  for (const t of ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/aac"]) { try { if (MR.isTypeSupported?.(t)) return t; } catch { /* */ } } return ""; };
 function recListener({ onBlocked, onLive, onCut }) {
-  let active = false, ctx = null, stream = null, src = null, node = null, chunks = [], rate = 48000, done = "", live = false, cap = null, opening = null;
-  const cleanup = () => {
-    clearTimeout(cap);
-    try { node && (node.onaudioprocess = null); node?.disconnect(); } catch { /* */ } try { src?.disconnect(); } catch { /* */ }
-    stream?.getTracks().forEach((t) => { try { t.stop(); } catch { /* */ } }); try { ctx?.close(); } catch { /* */ }
-    node = src = stream = ctx = null;
-  };
+  let active = false, stream = null, mr = null, parts = [], done = "", live = false, cap = null, opening = null, stopP = null, gen = 0, trackNote = "";
+  const cleanup = () => { clearTimeout(cap); stream?.getTracks().forEach((t) => { try { t.stop(); } catch { /* */ } }); stream = null; };
   return {
     on: () => active,
     start(prefix = "") {
       if (active) return;
-      active = true; done = prefix; chunks = []; live = false; recErr = "";
+      active = true; done = prefix; parts = []; live = false; recErr = ""; stopP = null; trackNote = ""; const my = ++gen;
       try { window.dispatchEvent(new CustomEvent("mic-claim", { detail: "cal" })); } catch { /* */ }
       try { const ss = window.speechSynthesis; if (ss && (ss.speaking || ss.pending)) ss.cancel(); } catch { /* */ }
-      // the sound system made and woken right here, in the touch (iPhone only lets it start from one)
-      const AC = window.AudioContext || window.webkitAudioContext; const me = new AC(); ctx = me; try { me.resume(); } catch { /* */ }
       speechModel().catch(() => {}); // (the model loads while you talk: the first time it downloads)
+      // getUserMedia asked for right here, in the touch (iPhone only opens the microphone from one)
       opening = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).then((st) => {
-        if (!active || ctx !== me) { st.getTracks().forEach((t) => t.stop()); return; }
-        stream = st; rate = me.sampleRate; src = me.createMediaStreamSource(st);
-        node = me.createScriptProcessor(4096, 1, 1);
-        node.onaudioprocess = (e) => { if (!active) return; chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); if (!live) { live = true; onLive(); } };
-        src.connect(node); node.connect(me.destination); // (it writes nothing out: silent)
-        try { if (me.state !== "running") me.resume(); } catch { /* */ }
-        cap = setTimeout(() => { active = false; }, 30000); // (never more than 30 s: the model hears 30 s at a time)
+        if (!active || my !== gen) { st.getTracks().forEach((t) => t.stop()); return; }
+        stream = st;
+        const tr = st.getAudioTracks()[0];
+        if (tr) { tr.onmute = () => { trackNote = "the phone muted the microphone (a call, Siri or another app using it?)"; }; if (tr.muted) trackNote = "the phone gave the microphone muted"; }
+        const type = recType();
+        mr = new MediaRecorder(st, type ? { mimeType: type } : undefined);
+        mr.ondataavailable = (e) => { if (e.data?.size) parts.push(e.data); };
+        mr.onstart = () => { if (!live && active && my === gen) { live = true; onLive(); } };
+        mr.start(1000); // (a piece every second, so a stop always has what was said)
+        cap = setTimeout(() => { if (my === gen && active) { try { mr?.state === "recording" && mr.stop(); } catch { /* */ } } }, 30000); // (never more than 30 s: the model hears 30 s at a time)
       }).catch((err) => {
         active = false; cleanup();
         if (err?.name === "NotAllowedError" || err?.name === "SecurityError") onBlocked();
         else { recErr = `the microphone couldn’t open (${err?.name || err})`; onCut(recErr); }
       });
     },
-    async stop() {
-      if (!active && !chunks.length) { cleanup(); return done; }
-      await Promise.race([opening, new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-      active = false; const cs = chunks, r = rate; chunks = []; cleanup();
-      if (!cs.length) { recErr = recErr || "the microphone gave no sound"; return done; }
-      const text = await toText(cs, r).catch((e) => { recErr = String(e?.message || e); return ""; });
-      return join(done, text);
+    stop() {
+      // (asked twice, as Ask does, the second gets the same words)
+      return (stopP ||= (async () => {
+        await Promise.race([opening, new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+        active = false; const r = mr; mr = null;
+        if (r && r.state !== "inactive") await new Promise((res) => { r.onstop = res; try { r.stop(); } catch { res(); } setTimeout(res, 2000); });
+        const type = r?.mimeType || recType() || "audio/mp4"; cleanup();
+        const ps = parts; parts = [];
+        if (!ps.length) { recErr = recErr || trackNote || "the microphone gave no sound"; return done; }
+        const text = await blobText(new Blob(ps, { type }), trackNote).catch((e) => { recErr = String(e?.message || e); return ""; });
+        return join(done, text);
+      })());
     },
-    cancel() { active = false; chunks = []; cleanup(); },
+    cancel() { active = false; gen++; parts = []; try { mr?.state !== "inactive" && mr?.stop(); } catch { /* */ } mr = null; cleanup(); },
   };
+}
+/** the recording unpacked to sound samples, then to words */
+async function blobText(blob, trackNote = "") {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  let buf;
+  try {
+    const bytes = await blob.arrayBuffer();
+    buf = await new Promise((res, rej) => { const p = ctx.decodeAudioData(bytes, res, rej); if (p?.then) p.then(res, rej); });
+  } catch (e) { throw new Error(`the recording couldn’t be read (${blob.type || "unknown type"}, ${Math.round(blob.size / 1024)} KB)`); }
+  finally { try { ctx.close(); } catch { /* */ } }
+  try { return await toText([buf.getChannelData(0)], buf.sampleRate); }
+  catch (e) { if (trackNote && /silence/.test(String(e?.message))) throw new Error(trackNote); throw e; }
 }
 /** the recording at 16,000 a second (what the model hears) */
 export function to16k(chunks, rate) {
