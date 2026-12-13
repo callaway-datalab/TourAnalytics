@@ -1025,7 +1025,9 @@ async function currentRound() {
   const { myEntryKey } = await import("./views/dataEntry.js"), { watchMyRounds } = await import("./rounds.js");
   const list = await new Promise((res) => { let un = null, done = false; const end = (l) => { if (done) return; done = true; try { un?.(); } catch { /* */ } res(l); };
     un = watchMyRounds(st, myEntryKey(st), (l) => { if (l.length) end(l); }); setTimeout(() => end([]), 4000); });
-  const cur = list.find((rd) => rd.status !== "complete" && (!rd.ownerUid || rd.ownerUid === st.user?.uid));
+  const mine = (rd) => rd.status !== "complete" && (!rd.ownerUid || rd.ownerUid === st.user?.uid);
+  const P = window.__calRoundPage, onPage = P && window.__calShotPage === P.tok ? list.find((rd) => rd.id === P.id && mine(rd)) : null; /* (update 1446) the round open on screen first */
+  const cur = onPage || list.find(mine);
   return cur ? { cur, href: `#/entry/${encodeURIComponent(cur.playerKey || myEntryKey(st))}/${cur.id}` } : null;
 }
 async function roundAnswer(q) {
@@ -1033,7 +1035,7 @@ async function roundAnswer(q) {
   const r = await currentRound().catch(() => null);
   if (!r) return { text: "You don\u2019t have a round in progress. Start one on **Enter New Round**.", go: { href: "#/entry/new", label: "Start a round \u2192", nav: true } };
   let hole = null, done = 0, strokes = 0, par = 0;
-  try { const { roundHoleScore } = await import("./roundCalc.js"); const hs = r.cur.holes || [], h = hs.find((hh) => !roundHoleScore(r.cur, hh).done); hole = h?.n ?? null;
+  try { const { roundHoleScore } = await import("./roundCalc.js"), { curHole } = await import("./caddie.js"); const hs = r.cur.holes || []; hole = hs.some((hh) => !roundHoleScore(r.cur, hh).done) ? curHole(r.cur) : null; /* (update 1446) the same hole Cal saves shots to */
     for (const hh of hs) { const sc = roundHoleScore(r.cur, hh); if (sc.done) { done++; strokes += sc.strokes; par += Number(hh.par) || 0; } } } catch { /* */ }
   // (update 942) and the score so far
   const tp = par ? strokes - par : null, tpTxt = tp == null ? "" : tp === 0 ? "even par" : tp > 0 ? `${tp} over par` : `${-tp} under par`;

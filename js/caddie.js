@@ -133,14 +133,26 @@ function adjOf(t) {
 const PTR = (id) => `cal.hole.${id}`;
 const getPtr = (id) => { try { return Number(localStorage.getItem(PTR(id))) || null; } catch { return null; } };
 const setPtr = (id, n) => { try { localStorage.setItem(PTR(id), String(n)); } catch { /* */ } };
+/** (update 1446) the round page says which hole it's showing: that's the hole you're on, for Cal too */
+export const markHole = (id, n) => { if (id && n) setPtr(id, n); };
 const holes = (r) => (r.holes || []).slice().sort((a, b) => a.n - b.n);
 const holeOf = (r, n) => holes(r).find((h) => h.n === n) || null;
 const done = (r, h) => roundHoleScore(r, h).done;
 const told = (st) => (st || []).filter((s) => s && (s.endLie || s.club));
-/** the hole you're on: the one you moved to (unless it's finished), else the first not finished */
+/** the hole you're on: the one last shown on the round page or moved to with Cal; finished, the next one after it not
+    finished (round the card, for a start on 10); none, the first not finished. (update 1446) "What hole am I on", the shots and
+    scores you tell Cal, and the round page opening all use this one answer: Cal said hole 10 and put the shots on 12 */
 export function curHole(r) {
   const p = getPtr(r.id), hs = holes(r);
-  if (p && holeOf(r, p) && !done(r, holeOf(r, p))) return p;
+  if (p && holeOf(r, p)) {
+    if (!done(r, holeOf(r, p))) return p;
+    // a hole left blank after holes already played (10 and 11 skipped by mistake) comes first; holes blank from the start of the
+    // card (a start on 10) don't: then on to the next one after this
+    const gap = hs.find((h) => h.n < p && !done(r, h) && hs.some((x) => x.n < h.n && done(r, x)));
+    if (gap) return gap.n;
+    const after = hs.find((h) => h.n > p && !done(r, h)) || hs.find((h) => !done(r, h));
+    if (after) return after.n;
+  }
   const nx = hs.find((h) => !done(r, h)) || hs.at(-1);
   return nx?.n ?? 1;
 }

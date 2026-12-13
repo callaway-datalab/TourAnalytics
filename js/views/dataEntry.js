@@ -4,7 +4,7 @@
 //   #/entry/:player/:round     shot-by-shot entry, one hole at a time; then a summary
 // Built phone-first: one column, big tap targets, chip pickers instead of dropdowns, number keypads,
 // a sticky bottom bar, and every change saved automatically.
-import { el, mount, formatWhen, confirmAction } from "../ui.js";
+import { el, mount, formatWhen, confirmAction, calAllowed } from "../ui.js";
 import { getState } from "../auth.js";
 import { UserError } from "../store.js";
 import { createRound, saveHole, saveQuickHole, updateRound, deleteRound, watchRound, watchPlayerRounds, watchMyRounds, soon } from "../rounds.js";
@@ -16,7 +16,8 @@ import { courseCombobox, courseHistory } from "../courseSearch.js";
 import { myCourseCards, saveCourseCard, deleteCourseCard } from "../courseCards.js";
 import { getBag, clubLabel, clubRank, clubMake, shaftText } from "../bag.js";
 import { parseShots, golfFix, golfScore, suggestFromBag } from "../voiceShots.js";
-import { listener, isIOS, whyNothing } from "../listen.js";
+import { listener, isIOS, whyNothing, canListen } from "../listen.js";
+import { curHole, markHole } from "../caddie.js";
 import { fmtSG, sgColor, CATEGORIES } from "../sg.js";
 
 // Short lie names for the narrow shot bands (the full words are in the band's label).
@@ -804,12 +805,13 @@ function renderRound(main, params, flash, previewClient) {
     round = r;
     if (firstLoad) {
       firstLoad = false;
-      // Open on the first unfinished hole.
-      const next = r.holes.findIndex((h) => !roundHoleScore(r, h).done);
+      // Open on the hole you're on (update 1446: the one Cal uses too; else the first unfinished)
+      const next = r.holes.findIndex((h) => h.n === curHole(r));
       holeIdx = r.status === "complete" ? -1 : Math.max(0, next);
       // (update 1319) opened by Cal for a hole (a shot told, a score, a question about it): that hole
       try { const ch = JSON.parse(sessionStorage.getItem("cal.hole") || "null"); sessionStorage.removeItem("cal.hole");
         if (ch && ch.round === roundId && Date.now() - ch.at < 60000) { const j = r.holes.findIndex((h) => h.n === ch.n); if (j >= 0) holeIdx = j; } } catch { /* */ }
+      if (holeIdx >= 0) markHole(roundId, r.holes[holeIdx]?.n); // (update 1446)
       loadHole();
       draw();
       takeCalShot(); // (update 644)
@@ -950,6 +952,7 @@ function renderRound(main, params, flash, previewClient) {
     await flushSave();
     const y = window.scrollY;
     holeIdx = i;
+    if (i >= 0) markHole(roundId, round?.holes?.[i]?.n); // (update 1446: the hole on screen is the one Cal fills)
     loadHole();
     draw();
     window.scrollTo(0, y);
@@ -1102,9 +1105,9 @@ function renderRound(main, params, flash, previewClient) {
       el("div", { class: "hole-title ra-title" }, [
         el("div", { class: "ra-tt" }, [el("h2", {}, `Hole ${h.n}`), el("p", {}, [`Par ${h.par}`, h.yards ? ` \u00b7 ${h.yards} yds` : "", h.hcp ? ` \u00b7 Hcp ${h.hcp}` : ""].join(""))]),
         hs.done ? el("p", { class: "hole-result" }, `${hs.strokes} \u00b7 ${scoreName(hs.strokes - h.par)}`) : null,
-        ro ? null : voiceToggle(),
+        ro ? null : calTalks() ? calMic() : voiceToggle(),
       ]),
-      ro || !voiceOpen ? null : voiceBox(),
+      ro || calTalks() ? (calNote ? el("p", { class: "voice-start cal-talk-note", role: "status" }, calNote) : null) : !voiceOpen ? null : voiceBox(),
       // one shot at a time: finished shots fold into bands, the shot you're on is open, and untouched
       // shots after it stay out of the way until you get there
       ...(() => {
@@ -1200,6 +1203,49 @@ function renderRound(main, params, flash, previewClient) {
   const sentence = (t) => { const x = golfFix(String(t).trim()); return x ? `${x[0].toUpperCase()}${x.slice(1)}${/[.!?]$/.test(x) ? "" : "."}` : ""; };
   // Voice input fills from the first shot that isn't done (folded) yet.
   const voiceStart = () => { const i = strokes.findIndex((s) => s.open !== false || !isComplete(s)); return i < 0 ? strokes.length : i; };
+  /* (update 1446) the hole's mic is Cal's: tap, say how the hole went (or the score), tap again; what you said goes to Cal, as
+     holding Cal does, and Cal puts it on this hole (the hole on screen is the one Cal fills: caddie.js markHole). Your own round,
+     with Cal on: the hole's own Voice input box (below) stays for everyone else. */
+  let calTalk = null, calNote = "";
+  const calTalks = () => !!round && round.ownerUid === state.user.uid && calAllowed() && canListen();
+  const setNote = (t) => { calNote = t; if (main.isConnected && round && holeIdx >= 0) drawHole(); };
+  function calMic() {
+    const on = !!calTalk;
+    const btn = el("button", { type: "button", class: "ra-mic" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false", "aria-label": on ? "Stop and send to Cal" : "Tell Cal how the hole went", title: on ? "Tap when you\u2019re done" : "Tell Cal how the hole went" }, micIcon());
+    btn.addEventListener("click", () => { if (calTalk) endCalTalk(); else startCalTalk(); });
+    return btn;
+  }
+  function startCalTalk() { // (straight from the tap: iPhone only opens the microphone from one)
+    if (calNote.startsWith("Getting")) return;
+    const t = { L: null };
+    t.L = listener({
+      onText: (x) => { if (calTalk === t && x) setNote(`\u201c${x}\u201d`); },
+      onLive: () => { if (calTalk === t && !calNote.startsWith("\u201c")) setNote("Listening\u2026 say how the hole went, then tap the mic"); },
+      onCut: (why) => { if (calTalk !== t) return; calTalk = null; setNote(""); flash(`The microphone stopped (${why}). Try again.`, "error"); },
+      onBlocked: () => { if (calTalk !== t) return; calTalk = null; setNote(""); flash("Allow the microphone for this site to talk to Cal.", "error"); },
+      onPause: (x) => { if (calTalk !== t) return; calTalk = null; toCal(x); }, // (a pause that ends it: what was said goes)
+    });
+    try { t.L.start(); } catch (err) { console.error(err); flash("The microphone couldn\u2019t start. Try again.", "error"); return; }
+    calTalk = t; setNote("Starting the microphone\u2026");
+  }
+  async function endCalTalk(send = true) {
+    const t = calTalk; calTalk = null; if (!t) return;
+    if (!send) { t.L.cancel(); setNote(""); return; }
+    setNote("Getting your words\u2026");
+    const prog = (e) => { if (e.detail?.pct != null && calNote.startsWith("Getting")) setNote(`Getting the speech model (first time only): ${e.detail.pct}%`); };
+    window.addEventListener("voice-model", prog);
+    let words = ""; try { words = await t.L.stop(); } catch (err) { console.error(err); }
+    window.removeEventListener("voice-model", prog);
+    toCal(words);
+  }
+  async function toCal(text) {
+    text = String(text || "").trim();
+    if (!text) { setNote(""); flash(`I didn\u2019t catch that (${whyNothing()}). Try again.`, "error"); return; }
+    setNote(`\u201c${text}\u201d`); setTimeout(() => { if (calNote === `\u201c${text}\u201d`) setNote(""); }, 2500);
+    await flushSave().catch(() => {}); // (what's typed here saved first)
+    if (round && holeIdx >= 0) markHole(roundId, round.holes[holeIdx]?.n); // (this hole)
+    import("../callie.js").then((m) => m.askHeld(text)).catch((err) => console.error(err));
+  }
   /* (update 1233) Voice input: a round mic button beside the hole's name */
   function voiceToggle() {
     const btn = el("button", { type: "button", class: "ra-mic" + (voiceOpen ? " on" : ""), "aria-expanded": voiceOpen ? "true" : "false", "aria-label": "Voice input", title: "Voice input: say how the hole went" }, micIcon());
@@ -1595,7 +1641,7 @@ function renderRound(main, params, flash, previewClient) {
 
   const onLeave = () => { if (saveTimer) { clearTimeout(saveTimer); save(); } };
   window.addEventListener("pagehide", onLeave);
-  return () => { stopListening(false); /* (update 1445: the microphone let go on leaving) */ onLeave(); unsub(); window.removeEventListener("pagehide", onLeave); };
+  return () => { endCalTalk(false); stopListening(false); /* (update 1445: the microphone let go on leaving) */ onLeave(); unsub(); window.removeEventListener("pagehide", onLeave); };
 }
 
 // Short names for the hole chips.
