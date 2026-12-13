@@ -329,7 +329,7 @@ export async function caddieAnswer(q, deps) {
     return clubAdvice({ ...P, d }, r, deps);
   }
   if (P.kind === "score") {
-    let n = refN(r, P.ref, last);
+    let n = !P.ref && deps.hole && holeOf(r, deps.hole) ? deps.hole : refN(r, P.ref, last); /* (update 1448) the round page's mic: the hole on screen */
     if (P.edit && !P.ref && last && last.round === id && last.n) n = last.n; // ("actually that was a bogey": the hole just told)
     const h = holeOf(r, n); if (!h) return { text: `This round doesn’t have a hole ${n}.`, toast: true };
     const par = Number(h.par) || 4, score = P.score ?? P.fn(par), curHoleBefore = curHole(r);
@@ -361,9 +361,14 @@ export async function caddieAnswer(q, deps) {
     const bag = await deps.getBag().catch(() => []);
     const parsed = parseShots(golfFix(q), { bag });
     if (!parsed.shots.length || !parsed.shots.some((x) => x.endLie || x.club || x.saidClub)) return null;
-    let n = P.ref?.n || curHole(r); let h = holeOf(r, n);
-    if (!P.ref?.n && done(r, h)) { const nx = holes(r).find((x) => x.n > n && !done(r, x)); if (nx) { n = nx.n; h = nx; } }
-    const prev = r.shots?.[`h${n}`] ?? null, A = addShotsTo(prev, parsed.shots, h, bag);
+    /* (update 1448) the round page's mic says which hole it's on: that hole, finished or not (it went on to the next one when the
+       hole on screen counted as finished); told again from the tee on a finished hole, the hole's shots are told afresh */
+    const forced = !P.ref?.n && deps.hole && holeOf(r, deps.hole) ? deps.hole : null;
+    let n = P.ref?.n || forced || curHole(r); let h = holeOf(r, n);
+    if (!P.ref?.n && !forced && done(r, h)) { const nx = holes(r).find((x) => x.n > n && !done(r, x)); if (nx) { n = nx.n; h = nx; } }
+    const prev = r.shots?.[`h${n}`] ?? null;
+    const afresh = forced && done(r, h) && !!(parsed.shots[0]?.club || parsed.shots[0]?.saidClub);
+    const A = addShotsTo(afresh ? null : prev, parsed.shots, h, bag);
     await deps.saveHole(pk, id, n, A.strokes);
     last = { round: id, n, shots: prev, ptr: getPtr(id), what: `${A.added === 1 ? "that shot" : "those shots"} on hole ${n}` };
     r.shots = { ...(r.shots || {}), [`h${n}`]: A.strokes };

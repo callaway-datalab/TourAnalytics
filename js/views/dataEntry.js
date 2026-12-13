@@ -825,9 +825,13 @@ function renderRound(main, params, flash, previewClient) {
       if (typing || (sameShots(r.shots?.[key(hole())], cleanStrokes()) && !qChanged)) { drawStrip(); updateScore(); return; }
       // Someone else (another device) really changed this hole: update it in place, keeping open shots
       // open and the page where it is.
-      const wasOpen = strokes.map((x) => x.open);
+      const wasOpen = strokes.map((x) => x.open), before = cleanStrokes();
       loadHole();
-      strokes.forEach((x, j) => { if (wasOpen[j]) x.open = true; });
+      /* (update 1448) shots Cal filled in (said on the mic) come in finished, folded, with the next shot ready: only a shot that
+         was open and is still the same, or still not finished, stays open (the blank shots were open, so Cal's shots stayed
+         open with Next shot to press on each) */
+      const after = cleanStrokes(); strokes.forEach((x, j) => { if (wasOpen[j] && (!isComplete(x) || sameShots([before[j]], [after[j]]))) x.open = true; });
+      ensureNext();
       drawHole(); updateScore();
     }
   });
@@ -1243,8 +1247,9 @@ function renderRound(main, params, flash, previewClient) {
     if (!text) { setNote(""); flash(`I didn\u2019t catch that (${whyNothing()}). Try again.`, "error"); return; }
     setNote(`\u201c${text}\u201d`); setTimeout(() => { if (calNote === `\u201c${text}\u201d`) setNote(""); }, 2500);
     await flushSave().catch(() => {}); // (what's typed here saved first)
-    if (round && holeIdx >= 0) markHole(roundId, round.holes[holeIdx]?.n); // (this hole)
-    import("../callie.js").then((m) => m.askHeld(text)).catch((err) => console.error(err));
+    const n = round && holeIdx >= 0 ? round.holes[holeIdx]?.n : null;
+    if (n) markHole(roundId, n); // (this hole)
+    import("../callie.js").then((m) => m.askHeld(text, { hole: n })).catch((err) => console.error(err)); /* (update 1448) told which hole: the one on screen */
   }
   /* (update 1233) Voice input: a round mic button beside the hole's name */
   function voiceToggle() {
