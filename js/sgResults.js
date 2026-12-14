@@ -12,6 +12,7 @@ import { fmtSG } from "./sg.js";
 import { tieAt } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { currentPlayer } from "./current.js"; // (update 1048)
 import { practiceResults } from "./practiceResults.js"; // (update 1458) entered rounds: your rounds and their recaps
+import { pmSel } from "./pmSel.js"; // (update 1459) the filter pills
 
 const CATS = [["OTT", "Off-the-Tee"], ["APP", "Approach"], ["ARG", "Around-the-Green"], ["PUTT", "Putting"]];
 const CATN = Object.fromEntries(CATS);
@@ -116,13 +117,21 @@ export function resultsView(S, rounds, field) {
 
   // ---- (update 918) the season at a glance, every tournament he played, and the one opened ----
   if (!st.resYear || !(st.resYear === "all" || years.includes(st.resYear))) st.resYear = years[0];
-  const ySel = el("select", { class: "tr-sel", "aria-label": "Season" }, [...years.map((y) => el("option", { value: y }, y)), el("option", { value: "all" }, "All seasons")]);
-  ySel.value = st.resYear;
-  ySel.addEventListener("change", () => { st.resYear = ySel.value; st.resOpen = false; st.resX = null; S.draw(); });
+  /* (update 1459) the season and a tournament, as pills like the other pages; a tournament with "All seasons" is its history */
+  const evNames = new Map(); for (const e of evs) if (st.resYear === "all" || e.year === st.resYear) { const k = norm(e.event); if (k && !evNames.has(k)) evNames.set(k, e.event); }
+  if (st.resEvF && !evNames.has(st.resEvF)) st.resEvF = "";
+  const ySel = el("div", { class: "pm-pills tr-filters" }, [
+    pmSel("Season", "on tr-yrpill", [...years.map((y) => [y, y]), ["all", "All seasons"]], st.resYear, (v) => { st.resYear = v; st.resOpen = false; st.resX = null; S.draw(); }),
+    evNames.size > 1 || st.resEvF ? pmSel("Tournament", "ghost tr-evpill", [["", "All tournaments"], ...[...evNames].sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => [k, n])], st.resEvF || "", (v) => { st.resEvF = v; st.resOpen = false; st.resX = null; S.draw(); }) : null,
+  ]);
   const tSel = null && toursAll.length > 1 ? el("select", { class: "tr-sel", "aria-label": "Tour" }, [...toursAll.map((t) => el("option", { value: t }, t)), el("option", { value: "all" }, "All tours")]) : null;
   if (tSel) { tSel.value = st.resTour; tSel.addEventListener("change", () => { st.resTour = tSel.value; st.resOpen = false; st.resKey = null; st.resX = null; S.draw(); }); }
-  const inYr = evs.filter((e) => st.resYear === "all" || e.year === st.resYear), who = me?.label || "", whoL = String(who).replace(/\s*\([^)]*\)\s*$/, "").trim().split(/\s+/).slice(-1)[0] || "His";
+  const evOk = (e) => !st.resEvF || norm(e.event) === st.resEvF || evMatch(e.event, evNames.get(st.resEvF));
+  const inYr = evs.filter((e) => (st.resYear === "all" || e.year === st.resYear) && evOk(e)), who = me?.label || "", whoL = String(who).replace(/\s*\([^)]*\)\s*$/, "").trim().split(/\s+/).slice(-1)[0] || "His";
   const sumBox = el("div", { class: "tr-sum" }, el("p", { class: "muted small" }, "Loading the season…"));
+  /* (update 1459) the season's strokes gained and stats from the stats file, and strokes gained event by event (tap one to open it) */
+  const seasonBox = el("div", { class: "tr-season" });
+  if (!S.resPopup) import("./tourRecap.js").then(async (TR) => { const n = await TR.tourSeason(inYr, (key) => { st.resX = null; st.resKey = key; st.resOpen = true; st.resRound = null; st.resHole = null; S.draw(); setTimeout(() => { const h = document.querySelector(".tr-heroes"); if (!h) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, h.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); }, 150); }); if (n) mount(seasonBox, n); }).catch((e) => console.warn("season", e));
   const listBox = el("div", { class: "tr-list" });
   // (update 919) opening a tournament takes you down to it, clear of the top bar; again once its first box has loaded, if that moved it
   const toDetail = () => { const go1 = () => { const n = document.querySelector(".tr-heroes"); if (!n) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, n.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); };
@@ -130,7 +139,7 @@ export function resultsView(S, rounds, field) {
     setTimeout(go1, 120); setTimeout(() => { removeEventListener("wheel", mv); removeEventListener("touchmove", mv); if (moved) return; const n = document.querySelector(".tr-heroes"); if (n && Math.abs(n.getBoundingClientRect().top - Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0) - 12) > 40) go1(); }, 1500); };
   // (update 940) his tournaments the stats file doesn't have, from the live feed's official leaderboards: in the list too (finish,
   // to par, rounds), and they open on how it played out, the leaderboard and his scorecard (no strokes gained or shots)
-  const extras = [], allYr = () => [...inYr, ...extras].sort((a, b) => String(b.end).localeCompare(String(a.end)));
+  const extras = [], allYr = () => [...inYr, ...extras.filter(evOk)].sort((a, b) => String(b.end).localeCompare(String(a.end)));
   const openX = (e) => { const was = st.resX?.key === e.key; st.resX = was ? null : { key: e.key, event: e.event, year: e.year, tour: e.tour, end: e.end }; st.resOpen = false; S.draw(); if (!was) toDetail(); };
   const sgRd = (e) => avg(e.rs.filter((r) => !r.eventLevel), tot);
   let missWhy = []; /* (update 1074) admin and staff: why each blank finish couldn't be estimated */
@@ -280,7 +289,7 @@ export function resultsView(S, rounds, field) {
           card("Clutch", f(o.clutch), o.contN ? `How much better (+) or worse (−) than his usual round he plays on weekend holes in contention, per 18 holes, over ${o.contH} holes; pulled toward 0 for a small sample.` : "Not in contention on a weekend hole yet, so no Clutch number.", (o.clutch ?? 0) >= 0.005 ? "pos" : (o.clutch ?? 0) <= -0.005 ? "neg" : "", "clutch") /* (update 1180: last) */].filter(Boolean)), detBox,
           null /* (update 1241: no line of text under the cards) */]); showDet(); } } catch (e2) { console.warn("clutch", e2); }
   })();
-  const picker = el("section", { class: "panel tr-pick" }, [el("div", { class: "tr-pick-head" }, [el("p", { class: "fx-eyebrow" }, `Tournament results${who ? ` \u00b7 ${who.replace(/\s*\([^)]*\)\s*$/, "")}` : ""}`), el("div", { class: "tr-pick-sels" }, [tSel, ySel])]), sumBox,
+  const picker = el("section", { class: "panel tr-pick" }, [el("div", { class: "tr-pick-head" }, [el("p", { class: "fx-eyebrow" }, `Tournament results${who ? ` \u00b7 ${who.replace(/\s*\([^)]*\)\s*$/, "")}` : ""}`), el("div", { class: "tr-pick-sels" }, [tSel, ySel])]), sumBox, seasonBox,
     el("p", { class: "fx-eyebrow tr-list-h" }, `${whoL === "His" ? "His" : `${whoL}'s`} tournaments · tap one to open it`), listBox]);
   if (st.resX) { // (update 940) a tournament the stats file doesn't have: how it played out, the leaderboard and his scorecard
     const X = st.resX, xb = el("section", { class: "panel tr-heroes tr-xonly" }, [el("div", { class: "tr-head" }, [el("h2", {}, X.event), el("span", { class: "muted" }, `${X.year} \u00b7 ${X.tour}`)]),
@@ -293,6 +302,27 @@ export function resultsView(S, rounds, field) {
   const heroBox = el("section", { class: "panel tr-heroes" }, el("p", { class: "muted small" }, "Loading the week…"));
   const lbBox = el("section", { class: "panel tr-lb" }, el("p", { class: "muted small" }, "Loading the leaderboard…"));
   const storyBox = el("section", { class: "panel tr-story", hidden: true }); // (update 915) how the tournament played out
+  /* (update 1459) the player's week as the round recap draws it (the story, strokes gained, round flow, scoring, key stats, tee
+     shots, putting, approaches, shots of the week), the week or a round at a time; their scorecard shown here, once */
+  const recapBox = el("section", { class: "panel tr-recap", hidden: true });
+  let recapCard = false;
+  async function drawRecap(C, meRow, hero) {
+    if (!me) return false;
+    let W = null; try { ({ W } = await wkP); } catch { /* no shots */ }
+    const pk = !W ? null : W.players.has(me.key) ? me.key : [...W.players.values()].find((p) => nameKey(p.name) === nameKey(me.label))?.pk || null;
+    const trails = pk ? [...W.trails.values()].filter((t) => t.pk === pk) : [];
+    const TR = await import("./tourRecap.js");
+    const pid = meRow?.pid != null ? String(meRow.pid) : null;
+    const parts = TR.weekParts({ trails, cards: C, pid });
+    if (!parts.length) return false;
+    const nm = String(me.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim(), last = nm.split(/\s+/).slice(-1)[0] || nm;
+    const card = (rd) => { if (rd) st.resRound = rd; return cardFor({ name: meRow?.name || nm, pid, key: me.key, C, me: true }); };
+    const w = TR.weekRecap({ parts, who: last, st, card, hero, hasShots: trails.length > 0 });
+    if (!w) return false;
+    mount(recapBox, [el("p", { class: "fx-eyebrow" }, `${last}'s week \u00b7 ${ev.event} ${ev.year}`), w]);
+    recapBox.hidden = false;
+    return true;
+  }
 
   // (update 925) a player's scorecard, round by round: the official hole-by-hole scores (the live feed's scorecards), and where
   // Strategy Maps has the tournament's shots, each hole's strokes gained and, tapped, its shots on the hole's picture
@@ -387,6 +417,9 @@ export function resultsView(S, rounds, field) {
     // (update 915) the scorecards: each round's score on the leaderboard, and how the tournament played out
     let S = null, C = null; if (B?.tid) { try { const [PI, TS] = await Promise.all([import("./playerInsights.js"), import("./tourneyStory.js")]); C = await PI.loadCards(B.tid); if (C) { S = TS.tourneyStory(C, B.rows); if (!S && C.note) console.warn("Scorecards couldn't be read; their layout:", C.note); } } catch (e) { console.warn("scorecards", e); } }
     if (S) drawStory(S, B);
+    { const meRow = B?.rows?.find((r) => isMe(r.name, sgOf.get(nameKey(r.name))?.key)) || null, o = meRow ? sgOf.get(nameKey(meRow.name)) : null;
+      const hero = meRow ? [["Finish", pos(meRow.pos), `${par(meRow.total)} for the week`], ...(o ? [["SG rank", `${sgRank.get(o)}`, `${fmtSG(o.sg)} a round in the field`]] : [])] : [];
+      recapCard = await drawRecap(C, meRow, hero).catch((e) => { console.warn("recap", e); return false; }); }
     if (B) {
       const nR = S ? Math.max(...S.series.rounds, 0) : 0, rCols = Array.from({ length: nR }, (_, i) => i + 1);
       head = ["Pos", "Player", ...rCols.map((r) => `R${r}`), "To par"];
@@ -399,13 +432,13 @@ export function resultsView(S, rounds, field) {
     } else { mount(lbBox, [el("p", { class: "fx-eyebrow" }, "Leaderboard"), el("p", { class: "muted small" }, "No leaderboard for this event yet."), me ? cardFor({ name: String(me.label || "").replace(/\s*\([^)]*\)\s*$/, ""), key: me.key, pid: null, C: null, me: true }) : null]); return; }
     let all = false; const TOP = 10;
     // (update 925) tap a player for their scorecard (the selected player's opens to start); tap again to close
-    if (st.resLbOpen?.ev !== ev.key) st.resLbOpen = { ev: ev.key, id: rows.find((r) => r.me)?.id || null };
+    if (st.resLbOpen?.ev !== ev.key) st.resLbOpen = { ev: ev.key, id: recapCard ? null : rows.find((r) => r.me)?.id || null }; // (update 1459) theirs is in the recap above
     const cards = new Map(); // (each opened card kept, so its round and hole stay put while others open and close)
     const draw = () => {
       const meI = rows.findIndex((r) => r.me), shown = all ? rows : rows.filter((r, i) => i < TOP || i === meI);
       const tb = el("tbody", {}, shown.flatMap((r) => { const open = st.resLbOpen.id === r.id;
         const tr = el("tr", { class: `tr-lb-row${r.me ? " tr-lb-me" : ""}${open ? " open" : ""}`, role: "button", tabindex: "0", "aria-expanded": String(open), title: open ? "Close the scorecard" : "Open the scorecard" }, r.tds.map((td, i) => { const c = td.cloneNode(true); if (i === 1) c.prepend(el("span", { class: "tr-lb-car" }, open ? "\u25BE " : "\u25B8 ")); return c; }));
-        const go = () => { st.resLbOpen.id = open ? null : r.id; draw(); const w = lbBox.querySelector(".tr-lb-wrap"); if (w) w.scrollLeft = 0; }; tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+        const go = () => { if (r.me && recapCard && !open) { const n = recapBox.querySelector(".rr-card-ext") || recapBox; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, n.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); return; } /* (update 1459) their scorecard is up in the recap */ st.resLbOpen.id = open ? null : r.id; draw(); const w = lbBox.querySelector(".tr-lb-wrap"); if (w) w.scrollLeft = 0; }; tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
         if (!open) return [tr];
         if (!cards.has(r.id)) cards.set(r.id, cardFor({ name: r.name, pid: r.pid, key: r.key, C, me: r.me }));
         return [tr, el("tr", { class: "tr-lb-x" }, el("td", { colspan: String(head.length) }, cards.get(r.id)))]; }));
@@ -514,8 +547,8 @@ export function resultsView(S, rounds, field) {
 
     shotPop = openShots;
   })().catch((e) => { console.warn("results", e); mount(heroBox, el("p", { class: "muted small" }, `This tournament couldn’t be drawn (${e?.message || e}).`)); }); // (update 760: never a blank page)
-  if (S.resPopup) return [heroBox, storyBox, lbBox]; /* (update 1169) */
-  return [picker, heroBox, storyBox, lbBox]; // (update 925: each player's scorecard opens inside the leaderboard)
+  if (S.resPopup) return [heroBox, recapBox, storyBox, lbBox]; /* (update 1169) */
+  return [picker, heroBox, recapBox, storyBox, lbBox]; // (update 925: each player's scorecard opens inside the leaderboard)
 }
 
 // (update 933) how a tournament played out, and its race chart: shared by a player's tournament and Historical's

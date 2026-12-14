@@ -6684,3 +6684,19 @@ html[data-theme] .ra .ra-head .shot-del { width: 36px; min-height: 36px; margin-
 html[data-theme] .ra .ra-head .shot-sg { margin-left: auto; }
 @media (hover: hover) { html[data-theme] .shot-del:hover { color: var(--bad); border-color: var(--bad); } }
 html[data-theme] .shot-del:active { color: var(--bad); border-color: var(--bad); }
+
+/* (update 1459) Results › Historical: the season and tournament pills, the season in numbers, the player's week */
+html[data-theme] .tr-filters, html[data-theme] .pxr-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; margin: 0; }
+html[data-theme] .tr-filters .tr-yrpill, html[data-theme] .pxr-filters .pxr-yrpill { flex: none; }
+html[data-theme] .tr-filters .tr-evpill, html[data-theme] .pxr-filters .pxr-cpill { flex: 0 1 auto; min-width: 0; max-width: 420px; }
+html[data-theme] .tr-filters .pm-sel-t, html[data-theme] .pxr-filters .pm-sel-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { html[data-theme] .tr-filters, html[data-theme] .pxr-filters { justify-content: flex-start; width: 100%; } html[data-theme] .tr-filters .tr-evpill, html[data-theme] .pxr-filters .pxr-cpill { max-width: 100%; } }
+html[data-theme] .tr-season { margin: 14px 0 4px; }
+html[data-theme] .tr-season:empty { display: none; }
+html[data-theme] .trs .rr-sec { border: 1px solid var(--rr-rule); border-top: 4px solid var(--bx-band); }
+html[data-theme] .rr-tile.trs-big { border-color: var(--bx-band); }
+html[data-theme] .tr-recap { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+html[data-theme] .tr-recap > .fx-eyebrow { margin: 0 2px 10px; }
+html[data-theme] .trr-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+html[data-theme] .trr .rr-card-ext .tr-sc-in { margin: 0; }
+html[data-theme] .rr-hn { width: auto; min-width: 26px; padding: 0 6px; border-radius: 13px; box-sizing: border-box; white-space: nowrap; }

@@ -29,7 +29,7 @@ export function fitChart(draw, cls = "") {
   const box = el("div", { class: `rr-chart ${cls}` });
   let w = 0;
   const go = () => { const nw = Math.round(box.clientWidth); if (!nw || nw === w) return; w = nw; box.replaceChildren(draw(w)); };
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(go).observe(box);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => requestAnimationFrame(go)).observe(box); // (update 1459: drawn on the next frame, not inside the observer)
   requestAnimationFrame(go);
   return box;
 }
@@ -37,6 +37,7 @@ export function fitChart(draw, cls = "") {
 /* ------------------------------------ the numbers ------------------------------------ */
 /** Every hole and every shot of a round, worked out once. */
 export function recapData(round) {
+  if (round.parts) return mergeData(round.parts.map((p) => ({ rd: p.rd, d: recapData(p) })));
   const holes = [];
   const shots = [];
   let run = 0;
@@ -45,17 +46,17 @@ export function recapData(round) {
     const q = round.quick?.[`h${h.n}`];
     const hs = roundHoleScore(round, h);
     const par = Number(h.par) || 0;
-    const hole = { n: h.n, par, yards: h.yards, hcp: h.hcp, done: hs.done && !!par, score: hs.done ? hs.strokes : null, quick: !!hs.quick, sg: null, sgN: 0, putts: null, gir: null, fwy: null, tee: null, pens: 0 };
+    const hole = { n: h.n, lbl: String(h.n), long: `hole ${h.n}`, par, yards: h.yards, hcp: h.hcp, done: hs.done && !!par, score: hs.done ? hs.strokes : null, quick: !!hs.quick, sg: null, sgN: 0, putts: null, gir: null, fwy: null, tee: null, pens: 0 };
     if (hole.done) { run += hole.score - par; hole.toPar = hole.score - par; hole.run = run; }
     if (st.length) {
       let pens = 0, toGreen = null;
       st.forEach((x, i) => {
         if (x.endLie === "Penalty") pens++;
         if (toGreen == null && (x.endLie === "Green" || x.endLie === "Holed")) toGreen = i + 1 + pens;
-        const sg = strokesGained(x);
-        const cat = x.startLie ? categoryOf(x, i, par) : null;
+        const sg = Number.isFinite(x.sgFix) ? x.sgFix : strokesGained(x); // (update 1459) a tour shot carries its own strokes gained and part of the game
+        const cat = x.catFix || (x.startLie ? categoryOf(x, i, par) : null);
         if (sg != null) { hole.sg = (hole.sg || 0) + sg; hole.sgN++; }
-        shots.push({ ...x, hole: h.n, par, i, cat, sg, from: Number(x.startDist), to: x.endLie === "Holed" ? 0 : Number(x.endDist) });
+        shots.push({ ...x, hole: h.n, hl: String(h.n), hn: `hole ${h.n}`, rdn: 0, par, i, cat, sg, from: Number(x.startDist), to: x.endLie === "Holed" ? 0 : Number(x.endDist) });
       });
       hole.pens = pens;
       if (hole.done) {
@@ -77,6 +78,30 @@ export function recapData(round) {
   const sgTotal = sgShots.reduce((a, x) => a + x.sg, 0);
   return { holes, done, shots, sgShots, cat, sgTotal, hasSG: sgShots.length > 0, c: basicCounts(round) };
 }
+/** (update 1459) a tournament's rounds as one: each hole and shot named by its round ("round 2, hole 5"), the running score
+ *  carried across the rounds, and the counts added up */
+function mergeData(parts) {
+  const holes = [], shots = [], c = {};
+  let run = 0;
+  for (const { rd, d } of parts) {
+    for (const h of d.holes) {
+      const o = { ...h, rd, lbl: `R${rd}\u00b7${h.n}`, long: `hole ${h.n} in round ${rd}` };
+      if (o.done) { run += o.toPar; o.run = run; }
+      holes.push(o);
+    }
+    for (const x of d.shots) shots.push({ ...x, rdn: rd, hl: `R${rd}\u00b7${x.hole}`, hn: `hole ${x.hole} in round ${rd}` });
+    for (const [k, v] of Object.entries(d.c)) c[k] = (c[k] || 0) + (Number(v) || 0);
+  }
+  const done = holes.filter((h) => h.done);
+  const sgShots = shots.filter((x) => x.sg != null && x.cat);
+  const cat = Object.fromEntries(CATEGORIES.map(([k]) => [k, { sg: 0, n: 0 }]));
+  for (const x of sgShots) { cat[x.cat].sg += x.sg; cat[x.cat].n++; }
+  return { holes, done, shots, sgShots, cat, sgTotal: sgShots.reduce((a, x) => a + x.sg, 0), hasSG: sgShots.length > 0, c, multi: true, rounds: parts.map((p) => ({ rd: p.rd, d: p.d })) };
+}
+const holesOf = (hs) => (hs.length === 1 ? hs[0].long : hs.every((h) => !h.rd) ? holesWord(hs.map((h) => h.n)) : hs.slice(0, -1).map((h) => h.long).join("; ") + ` and ${hs[hs.length - 1].long}`);
+const spanOf = (a, b) => (!a.rd ? `holes ${a.n}\u2013${b.n}` : a.rd === b.rd ? `round ${a.rd}, holes ${a.n}\u2013${b.n}` : `${a.long} to ${b.long}`);
+/** (update 1459) who the words are about: you (your own rounds) or a player by name */
+const voice = (who) => (who ? { Your: `${who}'s`, your: `${who}'s`, You: who, you: who, yourS: "their" } : { Your: "Your", your: "your", You: "You", you: "you", yourS: "your" });
 
 /** Per-hole rates of the rounds kept on this device (finished holes only), to set this round against. */
 export function recentBaseline(rounds) {
@@ -116,7 +141,8 @@ export function shotPhrase(x) {
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** The round in a few sentences: [{ tone, text }] (gain / loss / flat), the strongest first. */
-export function storyOf(d, base) {
+export function storyOf(d, base, who = null) {
+  const V = voice(who), RD = d.multi ? "week" : "round";
   const out = [];
   const n = d.done.length;
   if (!n) return out;
@@ -124,15 +150,15 @@ export function storyOf(d, base) {
     const cats = CATEGORIES.map(([k, l]) => ({ k, l, ...d.cat[k] })).filter((c) => c.n);
     const best = [...cats].sort((a, b) => b.sg - a.sg)[0], worst = [...cats].sort((a, b) => a.sg - b.sg)[0];
     const gains = cats.filter((c) => c.sg > 0.1).sort((a, b) => b.sg - a.sg);
-    if (gains.length >= 2 && gains.every((c) => c.k === "ARG" || c.k === "PUTT")) out.push({ tone: "gain", w: 3, text: `Your short game carried the round: ${fmtSG(d.cat.ARG.sg)} around the green and ${fmtSG(d.cat.PUTT.sg)} putting.` });
-    else if (best && best.sg > 0.1) out.push({ tone: "gain", w: 3, text: `${best.l} was your strength: ${fmtSG(best.sg)} strokes over ${s(best.n, "shot")}.` });
+    if (gains.length >= 2 && gains.every((c) => c.k === "ARG" || c.k === "PUTT")) out.push({ tone: "gain", w: 3, text: `${V.Your} short game carried the ${RD}: ${fmtSG(d.cat.ARG.sg)} around the green and ${fmtSG(d.cat.PUTT.sg)} putting.` });
+    else if (best && best.sg > 0.1) out.push({ tone: "gain", w: 3, text: `${best.l} was ${V.your} strength: ${fmtSG(best.sg)} strokes over ${s(best.n, "shot")}.` });
     if (worst && worst.sg < -0.1 && worst !== best) {
       let why = "";
       if (worst.k === "APP" && d.c.apps) why = ` ${d.c.appGreen} of ${d.c.apps} approaches found the green${d.c.proxN ? `, ${Math.round(d.c.proxFt / d.c.proxN)} ft from the hole on average` : ""}.`;
       else if (worst.k === "OTT") { const t = d.done.filter((h) => h.tee); const miss = t.filter((h) => h.tee !== "Fairway"); if (t.length) why = ` ${miss.length} of ${t.length} drives missed the fairway${d.done.some((h) => h.tee === "Penalty") ? `, with ${s(d.done.filter((h) => h.tee === "Penalty").length, "penalty")}` : ""}.`; }
       else if (worst.k === "PUTT") { const three = d.done.filter((h) => h.putts >= 3).length; if (three) why = ` ${s(three, "three-putt")} did the damage.`; }
-      else if (worst.k === "ARG") { const ud = d.c.udN ? `${d.c.ud} of ${d.c.udN}` : null; if (ud) why = ` You got up and down ${ud} times after missing the green.`; }
-      out.push({ tone: "loss", w: 3, text: `${worst.l} cost you ${fmtSG(-worst.sg).replace("+", "")} strokes.${why}` });
+      else if (worst.k === "ARG") { const ud = d.c.udN ? `${d.c.ud} of ${d.c.udN}` : null; if (ud) why = ` ${V.You} got up and down ${ud} times after missing the green.`; }
+      out.push({ tone: "loss", w: 3, text: `${worst.l} cost ${V.you} ${fmtSG(-worst.sg).replace("+", "")} strokes.${why}` });
     }
   }
   // the best and worst stretch: three or more holes in a row
@@ -141,6 +167,7 @@ export function storyOf(d, base) {
   for (let a = 0; a < seq.length; a++) {
     let t = 0;
     for (let b = a; b < seq.length && seq[b] != null; b++) {
+      if (d.holes[b].rd !== d.holes[a].rd) break; // (update 1459) a stretch stays inside one round
       t += seq[b];
       if (b - a > 5) break; // three to six holes
       if (b - a >= 2) {
@@ -149,9 +176,9 @@ export function storyOf(d, base) {
       }
     }
   }
-  const nm = (i) => d.holes[i].n;
-  if (bestRun) out.push({ tone: "gain", w: 2, text: `Best stretch: holes ${nm(bestRun.a)}–${nm(bestRun.b)}, ${-bestRun.t} under par.` });
-  if (worstRun) out.push({ tone: "loss", w: 2, text: `Toughest stretch: holes ${nm(worstRun.a)}–${nm(worstRun.b)}, ${worstRun.t} over par.` });
+  const H = d.holes;
+  if (bestRun) out.push({ tone: "gain", w: 2, text: `Best stretch: ${spanOf(H[bestRun.a], H[bestRun.b])}, ${-bestRun.t} under par.` });
+  if (worstRun) out.push({ tone: "loss", w: 2, text: `Toughest stretch: ${spanOf(H[worstRun.a], H[worstRun.b])}, ${worstRun.t} over par.` });
   // bouncing back after a bogey or worse
   let chances = 0, backs = 0;
   for (let i = 0; i < seq.length - 1; i++) if (seq[i] > 0 && seq[i + 1] != null) { chances++; if (seq[i + 1] <= 0) backs++; }
@@ -161,10 +188,10 @@ export function storyOf(d, base) {
     const lost = d.done.filter((h) => h.sg != null && h.sg < 0).sort((a, b) => a.sg - b.sg);
     const all = lost.reduce((a, h) => a + h.sg, 0);
     const top = lost.slice(0, 3), topSum = top.reduce((a, h) => a + h.sg, 0);
-    if (lost.length >= 5 && all < -1 && topSum / all >= 0.5) out.push({ tone: "loss", w: 2, text: `${Math.round((100 * topSum) / all)}% of the strokes you lost came on ${holesWord(top.map((h) => h.n).sort((a, b) => a - b))}.` });
+    if (lost.length >= 5 && all < -1 && topSum / all >= 0.5) out.push({ tone: "loss", w: 2, text: `${Math.round((100 * topSum) / all)}% of the strokes ${V.you} lost came on ${holesOf([...top].sort((a, b) => H.indexOf(a) - H.indexOf(b)))}.` });
     const best = [...d.sgShots].sort((a, b) => b.sg - a.sg)[0], worst = [...d.sgShots].sort((a, b) => a.sg - b.sg)[0];
-    if (best && best.sg >= 0.4) out.push({ tone: "gain", w: 2, text: `Shot of the day: ${shotPhrase(best)} on ${best.hole} (${fmtSG(best.sg)}).` });
-    if (worst && worst.sg <= -0.6) out.push({ tone: "loss", w: 1, text: `Costliest shot: ${shotPhrase(worst)} on ${worst.hole} (${fmtSG(worst.sg)}).` });
+    if (best && best.sg >= 0.4) out.push({ tone: "gain", w: 2, text: `Shot of the ${d.multi ? "week" : "day"}: ${shotPhrase(best)} on ${best.hn} (${fmtSG(best.sg)}).` });
+    if (worst && worst.sg <= -0.6) out.push({ tone: "loss", w: 1, text: `Costliest shot: ${shotPhrase(worst)} on ${worst.hn} (${fmtSG(worst.sg)}).` });
     // putting from close in
     const short = d.sgShots.filter((x) => x.cat === "PUTT" && x.from <= 8);
     if (short.length >= 4) { const made = short.filter((x) => x.endLie === "Holed").length; out.push({ tone: made / short.length >= 0.85 ? "gain" : made / short.length < 0.7 ? "loss" : "flat", w: 1, text: `Made ${made} of ${short.length} putts from 8 ft and in.` }); }
@@ -193,7 +220,7 @@ function heroBlock(d, round, base) {
   const all = n === d.holes.length;
   const mix = scoreMix(d);
   const facts = [
-    ["Score", String(score), all ? `${toPar(tp)}` : `thru ${n}`],
+    ["Score", String(score), d.multi ? `${toPar(tp)} \u00b7 ${s(d.rounds.filter((r) => r.d.done.length).length, "round")}` : all ? `${toPar(tp)}` : `thru ${n}`],
     d.hasSG ? ["SG: Total", fmtSG(d.sgTotal), base?.sgHole ? `${fmtSG(d.sgTotal - base.sgHole.total * n)} vs recent` : `${s(d.sgShots.length, "shot")}`, sgTone(d.sgTotal)] : null,
     ["Birdies+", String(mix.under), `${mix.pars} pars`],
     ["Bogeys+", String(mix.over), mix.dbl ? `${mix.dbl} double or worse` : "no doubles"],
@@ -201,8 +228,8 @@ function heroBlock(d, round, base) {
   return el("div", { class: "rr-hero" }, facts.map(([k, v, sub, tone]) => el("div", { class: "rr-hf" }, [el("span", { class: "rr-k" }, k), el("b", { class: tone || "" }, v), el("small", {}, sub)])));
 }
 
-function storyBlock(d, base) {
-  const lines = storyOf(d, base);
+function storyBlock(d, base, who) {
+  const lines = storyOf(d, base, who);
   if (!lines.length) return null;
   return section("The story", el("ul", { class: "rr-story" }, lines.map((l) => el("li", { class: l.tone }, l.text))), "rr-story-sec");
 }
@@ -251,12 +278,13 @@ function flowChart(d) {
         kids.push(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v === 0 ? "rr-g0" : "rr-g" }), svg("text", { x: L - 6, y: y(v) + 4, class: "rr-ax", "text-anchor": "end" }, toPar(v)));
       }
       // nine-hole split
-      if (H.length === 18) kids.push(svg("line", { x1: L + cw * 9, x2: L + cw * 9, y1: top, y2: total - axis, class: "rr-split" }));
+      if (H.length === 18 && !d.multi) kids.push(svg("line", { x1: L + cw * 9, x2: L + cw * 9, y1: top, y2: total - axis, class: "rr-split" }));
+      if (d.multi) H.forEach((h, i) => { if (i && h.rd !== H[i - 1].rd) kids.push(svg("line", { x1: L + cw * i, x2: L + cw * i, y1: top, y2: total - axis, class: "rr-split" })); });
       // the running score to par
       let path = "";
       H.forEach((h, i) => { if (h.done) path += `${path ? "L" : "M"}${x(i).toFixed(1)},${y(h.run).toFixed(1)}`; });
       kids.push(svg("path", { d: path, class: "rr-runline" }));
-      H.forEach((h, i) => { if (h.done) kids.push(svg("circle", { cx: x(i), cy: y(h.run), r: Math.min(5, cw / 3.2), class: `rr-dot ${h.toPar < 0 ? "u" : h.toPar > 0 ? "o" : "e"}` }, svg("title", {}, `Hole ${h.n}: ${h.score} (${toPar(h.toPar)}), ${toPar(h.run)} for the round`))); });
+      H.forEach((h, i) => { if (h.done) kids.push(svg("circle", { cx: x(i), cy: y(h.run), r: Math.min(5, cw / 3.2), class: `rr-dot ${h.toPar < 0 ? "u" : h.toPar > 0 ? "o" : "e"}` }, svg("title", {}, `${cap(h.long)}: ${h.score} (${toPar(h.toPar)}), ${toPar(h.run)} for the ${d.multi ? "week" : "round"}`))); });
       const last = done[done.length - 1];
       kids.push(svg("text", { x: x(H.indexOf(last)), y: y(last.run) - 9, class: "rr-runlbl", "text-anchor": "middle" }, toPar(last.run)));
       // strokes gained, hole by hole
@@ -266,14 +294,15 @@ function flowChart(d) {
         H.forEach((h, i) => {
           if (h.sg == null) return;
           const bh = (Math.abs(h.sg) / sgMax) * (barH / 2);
-          kids.push(svg("rect", { x: x(i) - cw * 0.32, width: cw * 0.64, y: h.sg >= 0 ? mid - bh : mid, height: Math.max(1, bh), rx: 1.5, class: `rr-bar ${sgTone(h.sg)}` }, svg("title", {}, `Hole ${h.n}: ${fmtSG(h.sg)} strokes gained`)));
+          kids.push(svg("rect", { x: x(i) - cw * 0.32, width: cw * 0.64, y: h.sg >= 0 ? mid - bh : mid, height: Math.max(1, bh), rx: 1.5, class: `rr-bar ${sgTone(h.sg)}` }, svg("title", {}, `${cap(h.long)}: ${fmtSG(h.sg)} strokes gained`)));
         });
       }
-      H.forEach((h, i) => kids.push(svg("text", { x: x(i), y: total - 5, class: "rr-ax", "text-anchor": "middle" }, String(h.n))));
+      if (d.multi) H.forEach((h, i) => { if (!i || h.rd !== H[i - 1].rd) { const n = H.filter((x2) => x2.rd === h.rd).length; kids.push(svg("text", { x: L + cw * (i + n / 2), y: total - 5, class: "rr-ax", "text-anchor": "middle" }, `Round ${h.rd}`)); } });
+      else { const every = cw < 14 ? 3 : 1; H.forEach((h, i) => { if (i % every === 0 || i === H.length - 1) kids.push(svg("text", { x: x(i), y: total - 5, class: "rr-ax", "text-anchor": "middle" }, String(h.n))); }); }
       return svg("svg", { width: W, height: total, viewBox: `0 0 ${W} ${total}`, role: "img", "aria-label": `Score to par after each hole${hasSG ? ", and strokes gained on each hole" : ""}` }, kids);
     }),
     el("p", { class: "rr-key" }, [el("i", { class: "rr-sw u" }), "under par", el("i", { class: "rr-sw e" }), "par", el("i", { class: "rr-sw o" }), "over par", hasSG ? " · bars: strokes gained on each hole" : ""]),
-  ], "rr-flow", "score to par after each hole");
+  ], "rr-flow", d.multi ? "score to par after every hole of the week" : "score to par after each hole");
 }
 
 function scoreMix(d) {
@@ -327,7 +356,8 @@ function mixBlock(d) {
       el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${x.avg < 0 ? "gain" : x.avg > 0 ? "loss" : "flat"}`, style: x.avg <= 0 ? `right:50%;width:${(50 * -x.avg) / lim}%` : `left:50%;width:${(50 * x.avg) / lim}%` })]),
       el("b", { class: x.avg < 0 ? "gain" : x.avg > 0 ? "loss" : "flat" }, `${x.avg > 0 ? "+" : x.avg < 0 ? "−" : ""}${Math.abs(x.avg).toFixed(2)}`),
     ]))),
-    split ? el("p", { class: "rr-split-line" }, [
+    d.multi ? el("p", { class: "rr-split-line" }, d.rounds.filter((r) => r.d.done.length).map((r) => el("span", {}, [`R${r.rd} `, el("b", {}, toPar(r.d.done.reduce((a, h) => a + h.toPar, 0))), r.d.done.length === r.d.holes.length ? ` (${r.d.done.reduce((a, h) => a + h.score, 0)})` : ` thru ${r.d.done.length}`])))
+    : split ? el("p", { class: "rr-split-line" }, [
       el("span", {}, ["Front ", el("b", {}, toPar(front.reduce((a, h) => a + h.toPar, 0))), ` (${front.reduce((a, h) => a + h.score, 0)})`]),
       el("span", {}, ["Back ", el("b", {}, toPar(back.reduce((a, h) => a + h.toPar, 0))), ` (${back.reduce((a, h) => a + h.score, 0)})`]),
     ]) : null,
@@ -350,11 +380,11 @@ function statsBlock(d, base) {
   if (c.udN) tiles.push(["Scrambling", `${c.ud}/${c.udN}`, `${Math.round((100 * c.ud) / c.udN)}%`, vs((100 * c.ud) / c.udN, base?.udPct, "up", (x) => `${Math.round(x)}%`)]);
   if (c.drives) tiles.push(["Avg. drive", `${Math.round(c.driveYds / c.drives)}`, `yds · ${s(c.drives, "drive")}`, vs(c.driveYds / c.drives, base?.drive, "up", (x) => `${Math.round(x)} yds`)]);
   if (c.proxN) tiles.push(["Approach prox.", `${Math.round(c.proxFt / c.proxN)}`, `ft · ${c.proxN} on the green`, vs(c.proxFt / c.proxN, base?.prox, "down", (x) => `${Math.round(x)} ft`)]);
-  if (c.puttHoles) tiles.push(["3-putts", String(c.threePutts), c.threePutts ? holesWord(d.done.filter((h) => h.putts >= 3).map((h) => h.n)) : "none", null]);
+  if (c.puttHoles) tiles.push(["3-putts", String(c.threePutts), c.threePutts ? holesOf(d.done.filter((h) => h.putts >= 3)) : "none", null]);
   const made = d.shots.filter((x) => x.cat === "PUTT" && x.endLie === "Holed" && Number.isFinite(x.from));
   if (made.length) tiles.push(["Putts holed", `${Math.round(made.reduce((a, x) => a + x.from, 0))}`, `ft in all · longest ${Math.round(Math.max(...made.map((x) => x.from)))} ft`, null]);
   const pens = d.done.reduce((a, h) => a + h.pens, 0);
-  if (d.shots.length) tiles.push(["Penalties", String(pens), pens ? holesWord(d.done.filter((h) => h.pens).map((h) => h.n)) : "clean card", null]);
+  if (d.shots.length) tiles.push(["Penalties", String(pens), pens ? holesOf(d.done.filter((h) => h.pens)) : "clean card", null]);
   if (!tiles.length) return null;
   return section("Key stats", el("div", { class: "rr-tiles" }, tiles.map(([k, v, sub, delta]) => el("div", { class: "rr-tile" }, [el("span", { class: "rr-k" }, k), el("b", {}, v), el("small", {}, sub), delta]))), "rr-stats", base ? `against your last ${base.rounds} rounds on this device` : null);
 }
@@ -367,7 +397,7 @@ function teeBlock(d) {
   for (const h of tees) cnt[h.tee] = (cnt[h.tee] || 0) + 1;
   const parts = order.filter((k) => cnt[k]).map((k) => [k, cnt[k]]);
   const tshots = d.sgShots.filter((x) => x.cat === "OTT");
-  const drives = d.shots.filter((x) => x.i === 0 && x.par >= 4 && x.endLie && x.endLie !== "Penalty" && Number.isFinite(x.from) && Number.isFinite(x.to)).map((x) => ({ hole: x.hole, yds: x.from - (x.endLie === "Green" ? x.to / 3 : x.to), lie: x.endLie, sg: x.sg }));
+  const drives = d.shots.filter((x) => x.i === 0 && x.par >= 4 && x.endLie && x.endLie !== "Penalty" && Number.isFinite(x.from) && Number.isFinite(x.to)).map((x) => ({ hole: x.hole, hn: x.hn, yds: x.from - (x.endLie === "Green" ? x.to / 3 : x.to), lie: x.endLie, sg: x.sg }));
   const kids = [
     el("div", { class: "rr-mix" }, parts.map(([k, v]) => el("span", { class: `rr-seg lie-${k.toLowerCase()}`, style: `flex:${v}`, title: `${k}: ${v}` }, String(v)))),
     el("p", { class: "rr-key" }, parts.map(([k, v]) => el("span", { class: "rr-kv" }, [el("i", { class: `rr-sw lie-${k.toLowerCase()}` }), `${k} ${v}`]))),
@@ -379,7 +409,7 @@ function teeBlock(d) {
       const L = 8, R = 8, Hh = 64, x = (v) => L + ((v - lo) / (hi - lo)) * (W - L - R);
       const k = [svg("line", { x1: L, x2: W - R, y1: 30, y2: 30, class: "rr-g" })];
       for (let v = lo; v <= hi; v += (hi - lo > 120 ? 40 : 20)) k.push(svg("line", { x1: x(v), x2: x(v), y1: 26, y2: 34, class: "rr-g" }), svg("text", { x: x(v), y: 52, class: "rr-ax", "text-anchor": "middle" }, String(v)));
-      drives.forEach((dv, i) => k.push(svg("circle", { cx: x(dv.yds), cy: 30 + ((i % 3) - 1) * 7, r: 5.5, class: `rr-dot lie-${dv.lie.toLowerCase()}` }, svg("title", {}, `Hole ${dv.hole}: ${Math.round(dv.yds)} yds, ${dv.lie.toLowerCase()}${dv.sg != null ? ` (${fmtSG(dv.sg)})` : ""}`))));
+      drives.forEach((dv, i) => k.push(svg("circle", { cx: x(dv.yds), cy: 30 + ((i % 3) - 1) * 7, r: 5.5, class: `rr-dot lie-${dv.lie.toLowerCase()}` }, svg("title", {}, `${cap(dv.hn)}: ${Math.round(dv.yds)} yds, ${dv.lie.toLowerCase()}${dv.sg != null ? ` (${fmtSG(dv.sg)})` : ""}`))));
       k.push(svg("text", { x: W - R, y: 12, class: "rr-ax", "text-anchor": "end" }, "drive length, yds"));
       return svg("svg", { width: W, height: Hh, viewBox: `0 0 ${W} ${Hh}`, role: "img", "aria-label": "Each drive's length, coloured by where it finished" }, k);
     }, "rr-drives"));
@@ -404,7 +434,7 @@ function approachBlock(d) {
   bands.push({ l: "Par 3 tees", xs: ap.filter(tee3), tee: true });
   const rows = bands.filter((r) => r.xs.length).map((r) => ({ ...r, n: r.xs.length, on: r.xs.filter(on).length, sg: r.xs.reduce((t, x) => t + x.sg, 0) }));
   const lim = Math.max(0.5, ...rows.map((r) => Math.abs(r.sg)));
-  const shotRow = (x) => el("li", {}, [el("span", { class: "rr-hn" }, String(x.hole)), el("span", { class: "rr-st" }, cap(shotPhrase(x))), el("b", { class: sgTone(x.sg) }, fmtSG(x.sg))]);
+  const shotRow = (x) => el("li", {}, [el("span", { class: "rr-hn" }, x.hl || String(x.hole)), el("span", { class: "rr-st" }, cap(shotPhrase(x))), el("b", { class: sgTone(x.sg) }, fmtSG(x.sg))]);
   return section("Approach & short game", [
     el("p", { class: "rr-how" }, "Each dot is one shot. Across: yards to the pin before the shot. Up: feet from the pin after it, for shots that finished on the green (0 = holed). Shots that missed the green sit in the top row. Diamonds are par 3 tee shots."),
     fitChart((W) => {
@@ -422,7 +452,7 @@ function approachBlock(d) {
         const ft = ftOf(a);
         const cx = x(a.from), cy = ft == null ? 2 + (top - 12) / 2 + ((i % 3) - 1) * 4 : y(ft);
         const cls = `rr-dot ${ft == null ? "rr-miss" : sgTone(a.sg)}${a.endLie === "Holed" ? " holed" : ""}`;
-        const tip = svg("title", {}, `Hole ${a.hole}: ${cap(shotPhrase(a))} (${fmtSG(a.sg)})`);
+        const tip = svg("title", {}, `${cap(a.hn)}: ${cap(shotPhrase(a))} (${fmtSG(a.sg)})`);
         k.push(tee3(a) ? svg("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, transform: `rotate(45 ${cx} ${cy})`, class: cls }, tip) : svg("circle", { cx, cy, r: 5.5, class: cls }, tip));
       });
       return svg("svg", { width: W, height: total, viewBox: `0 0 ${W} ${total}`, role: "img", "aria-label": "Each approach: yards to the pin before it against feet from the pin after it" }, k);
@@ -435,7 +465,7 @@ function approachBlock(d) {
         el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(r.sg)}`, style: r.sg >= 0 ? `left:50%;width:${(50 * r.sg) / lim}%` : `right:50%;width:${(50 * -r.sg) / lim}%` })]),
         el("b", { class: sgTone(r.sg) }, fmtSG(r.sg)),
       ]),
-      el("ol", { class: "rr-bandshots" }, [...r.xs].sort((p, q) => p.hole - q.hole).map(shotRow)),
+      el("ol", { class: "rr-bandshots" }, [...r.xs].sort((p, q) => (p.rdn || 0) - (q.rdn || 0) || p.hole - q.hole).map(shotRow)),
     ]))),
   ], "rr-app", "how close your approaches finished");
 }
@@ -445,7 +475,7 @@ function puttBlock(d) {
   if (pt.length < 4) return null;
   const bands = [[0, 5, "0–5 ft"], [5, 10, "5–10 ft"], [10, 20, "10–20 ft"], [20, 40, "20–40 ft"], [40, 999, "40+ ft"]]
     .map(([a, b, l]) => { const xs = pt.filter((x) => x.from >= a && x.from < b); return { l, n: xs.length, made: xs.filter((x) => x.endLie === "Holed").length, sg: xs.reduce((t, x) => t + (x.sg || 0), 0) }; }).filter((b) => b.n);
-  const first = d.done.map((h) => pt.find((x) => x.hole === h.n)).filter(Boolean);
+  const first = d.done.map((h) => pt.find((x) => x.hole === h.n && (x.rdn || 0) === (h.rd || 0))).filter(Boolean);
   const avgFirst = first.length ? first.reduce((a, x) => a + x.from, 0) / first.length : null;
   const lags = pt.filter((x) => x.from >= 20 && x.endLie === "Green");
   const lagLeft = lags.length ? lags.reduce((a, x) => a + x.to, 0) / lags.length : null;
@@ -467,8 +497,8 @@ function shotsBlock(d) {
   if (d.sgShots.length < 6) return null;
   const by = [...d.sgShots].sort((a, b) => b.sg - a.sg);
   const best = by.slice(0, 3).filter((x) => x.sg > 0), worst = by.slice(-3).reverse().filter((x) => x.sg < 0);
-  const row = (x) => el("li", {}, [el("span", { class: "rr-hn" }, String(x.hole)), el("span", { class: "rr-st" }, cap(shotPhrase(x))), el("b", { class: sgTone(x.sg) }, fmtSG(x.sg))]);
-  return section("Shots of the day", el("div", { class: "rr-best" }, [
+  const row = (x) => el("li", {}, [el("span", { class: "rr-hn" }, x.hl || String(x.hole)), el("span", { class: "rr-st" }, cap(shotPhrase(x))), el("b", { class: sgTone(x.sg) }, fmtSG(x.sg))]);
+  return section(d.multi ? "Shots of the week" : "Shots of the day", el("div", { class: "rr-best" }, [
     best.length ? el("div", {}, [el("h4", { class: "gain" }, "Best"), el("ol", {}, best.map(row))]) : null,
     worst.length ? el("div", {}, [el("h4", { class: "loss" }, "Costliest"), el("ol", {}, worst.map(row))]) : null,
   ]), "rr-shots");
@@ -496,20 +526,27 @@ function clubBlock(d) {
 }
 
 /** The whole recap. others: this player's other rounds (the copies on this device), for "against your recent rounds". */
-export function roundRecap(round, { others = [] } = {}) {
+/** opts (update 1459): who (a player's name, for "Scheffler's short game…"; none: you), card (an element shown as the
+ *  scorecard instead of the recap's own, or false for none), hero (more facts for the top row: [label, value, note]),
+ *  note (the line under it all; false for none). */
+export function roundRecap(round, { others = [], who = null, card, hero = [], note } = {}) {
   const d = recapData(round);
   const base = recentBaseline(others.filter((r) => r.id !== round.id && r.status === "complete"));
   if (!d.done.length) return el("div", { class: "rr" }, el("p", { class: "muted center" }, "No holes finished yet: the recap fills in as you play."));
+  const heroEl = heroBlock(d, round, base);
+  for (const [k, v, sub] of hero) heroEl.append(el("div", { class: "rr-hf" }, [el("span", { class: "rr-k" }, k), el("b", {}, v), el("small", {}, sub || "")]));
+  const cardEl = card === false ? null : card ? section("Scorecard", card, "rr-card-sec rr-card-ext") : d.multi ? null : cardBlock(d);
+  const noteTxt = note === false ? null : note || (d.hasSG ? "Strokes gained is measured against the scoring-average baseline by lie and distance. Full charts: Analyze \u2192 Player Stats \u2192 Entered Rounds." : null);
   return el("div", { class: "rr" }, [
-    heroBlock(d, round, base),
-    storyBlock(d, base),
+    heroEl,
+    storyBlock(d, base, who),
     el("div", { class: "rr-cols" }, [sgBlock(d, base), mixBlock(d)]),
     flowChart(d),
-    cardBlock(d),
+    cardEl,
     statsBlock(d, base),
     el("div", { class: "rr-cols" }, [teeBlock(d), puttBlock(d)]),
     approachBlock(d),
     el("div", { class: "rr-cols" }, [shotsBlock(d), clubBlock(d)]),
-    d.hasSG ? el("p", { class: "muted small center rr-note" }, "Strokes gained is measured against the scoring-average baseline by lie and distance. Full charts: Analyze → Player Stats → Entered Rounds.") : null,
+    noteTxt ? el("p", { class: "muted small center rr-note" }, noteTxt) : null,
   ]);
 }

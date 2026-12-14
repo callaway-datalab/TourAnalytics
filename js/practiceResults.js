@@ -6,6 +6,7 @@ import { el } from "./ui.js";
 import { rawRound } from "./roundCalc.js";
 import { fmtSG, CATEGORIES } from "./sg.js";
 import { roundRecap, recapData, fitChart, svg } from "./roundRecap.js";
+import { pmSel } from "./pmSel.js";
 
 const toPar = (n) => (n === 0 ? "E" : n > 0 ? `+${n}` : `−${-n}`);
 const toParF = (v) => (Math.abs(v) < 0.05 ? "E" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`);
@@ -88,12 +89,12 @@ function trendBlock(chron, open) {
 }
 
 /** Strokes gained in each round, stacked by part of the game (gains up, losses down), with the total marked. */
-function sgTrendBlock(chron, open) {
+export function sgTrendBlock(chron, open, title = "Strokes gained by round", sub = null) {
   const rs = chron.filter((r) => r.cat);
   if (rs.length < 2) return null;
   const ups = rs.map((r) => CATEGORIES.reduce((a, [k]) => a + Math.max(0, r.cat[k]), 0)), downs = rs.map((r) => CATEGORIES.reduce((a, [k]) => a + Math.min(0, r.cat[k]), 0));
   const hi = Math.max(1, ...ups), lo = Math.min(-1, ...downs);
-  return section("Strokes gained by round", [
+  return section(title, [
     fitChart((W) => {
       const L = 34, R = 12, top = 10, H = 160, B = 24, total = top + H + B;
       const y = (v) => top + ((hi - v) / (hi - lo)) * H;
@@ -120,23 +121,23 @@ function sgTrendBlock(chron, open) {
       return svg("svg", { width: W, height: total, viewBox: `0 0 ${W} ${total}`, role: "img", "aria-label": "Strokes gained in each round by part of the game" }, k);
     }),
     el("p", { class: "rr-key" }, [...CATEGORIES.map(([kk, l]) => el("span", { class: "rr-kv" }, [el("i", { class: "rr-sw", style: `background:${CAT_COL[kk]}` }), l])), el("span", { class: "rr-kv" }, [el("i", { class: "pxr-tot-key" }), "total"])]),
-  ], "pxr-sgtrend");
+  ], "pxr-sgtrend", sub);
 }
 
 /** Where the strokes go, per 18 holes, over the season. */
-function catBlock(sgRows, sgHoles) {
+export function catBlock(sgRows, sgHoles, title = "Where your strokes go", unitWord = "round") {
   const v = Object.fromEntries(CATEGORIES.map(([k]) => [k, (sgRows.reduce((a, r) => a + r.cat[k], 0) / sgHoles) * 18]));
   const lim = Math.max(0.5, ...Object.values(v).map(Math.abs));
   const best = CATEGORIES.reduce((a, [k]) => (v[k] > v[a] ? k : a), "OTT"), worst = CATEGORIES.reduce((a, [k]) => (v[k] < v[a] ? k : a), "OTT");
   const nm = Object.fromEntries(CATEGORIES);
-  return section("Where your strokes go", [
+  return section(title, [
     el("div", { class: "rr-sgbars" }, CATEGORIES.map(([k, l]) => el("div", { class: "rr-sgrow" }, [
       el("span", { class: "rr-sgl" }, [l, el("small", {}, "per 18 holes")]),
       el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${tone(v[k])}`, style: v[k] >= 0 ? `left:50%;width:${(50 * v[k]) / lim}%` : `right:50%;width:${(50 * -v[k]) / lim}%` })]),
       el("b", { class: `rr-sgv ${tone(v[k])}` }, fmtSG(v[k])),
     ]))),
     v[worst] < -0.2 ? el("p", { class: "pxr-call" }, [el("b", {}, "Biggest gain on offer: "), `${nm[worst].toLowerCase()}, ${fmtSG(v[worst]).replace("-", "−")} per 18 holes.${v[best] > 0.2 ? ` Your strength: ${nm[best].toLowerCase()} (${fmtSG(v[best])}).` : ""}`]) : null,
-  ], "pxr-cats", `against the scoring-average baseline, over ${sgRows.length} round${sgRows.length === 1 ? "" : "s"}`);
+  ], "pxr-cats", unitWord === "round" ? `against the scoring-average baseline, over ${sgRows.length} round${sgRows.length === 1 ? "" : "s"}` : `per 18 holes, over ${sgRows.length} ${unitWord}${sgRows.length === 1 ? "" : "s"}`);
 }
 
 /** Every round, newest first; tap one to open its recap below. */
@@ -192,21 +193,27 @@ export function practiceResults(S, rounds) {
   if (!raws.length) return [el("section", { class: "panel" }, el("p", { class: "muted" }, "No rounds entered yet. Rounds you enter in Play › Enter New Round show up here with their recap."))];
   const years = [...new Set(raws.map(yrOf).filter(Boolean))].sort().reverse();
   if (!st.prYear || !(st.prYear === "all" || years.includes(st.prYear))) st.prYear = years[0] || "all";
-  const inYr = raws.filter((r) => st.prYear === "all" || yrOf(r) === st.prYear);
+  /* (update 1459) a course filter beside the season: every course played that season (or ever) */
+  const courseOf = (r) => r.course || r.tournament || "Round";
+  const inSeason = raws.filter((r) => st.prYear === "all" || yrOf(r) === st.prYear);
+  const courses = [...new Set(inSeason.map(courseOf))].sort((a, b) => a.localeCompare(b));
+  if (st.prCourse && !courses.includes(st.prCourse)) st.prCourse = "";
+  const inYr = inSeason.filter((r) => !st.prCourse || courseOf(r) === st.prCourse);
   const rows = inYr.map(rowOf);
   const others = [...raws].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   if (st.prOpen && !rows.some((r) => r.id === st.prOpen)) st.prOpen = null;
   const open = (id) => {
     st.prOpen = id; S.draw();
-    if (id) setTimeout(() => { const n = document.querySelector(".pr-round"); if (!n) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, n.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); }, 80);
+    if (id) setTimeout(() => { const n = document.querySelector(".pxr-round"); if (!n) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, n.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); }, 80);
   };
-  const ySel = el("select", { class: "tr-sel", "aria-label": "Season" }, [...years.map((y) => el("option", { value: y }, y)), years.length > 1 ? el("option", { value: "all" }, "All seasons") : null]);
-  ySel.value = st.prYear;
-  ySel.addEventListener("change", () => { st.prYear = ySel.value; st.prOpen = null; S.draw(); });
+  const ySel = el("div", { class: "pm-pills pxr-filters" }, [
+    pmSel("Season", "on pxr-yrpill", [...years.map((y) => [y, y]), ...(years.length > 1 ? [["all", "All seasons"]] : [])], st.prYear, (v) => { st.prYear = v; st.prOpen = null; S.draw(); }),
+    courses.length > 1 || st.prCourse ? pmSel("Course", "ghost pxr-cpill", [["", "All courses"], ...courses.map((c) => [c, c])], st.prCourse || "", (v) => { st.prCourse = v; st.prOpen = null; S.draw(); }) : null,
+  ]);
   const who = String(S.me?.label || "").replace(/\s*\([^)]*\)\s*$/, "");
   const opened = rows.find((r) => r.id === st.prOpen);
   return [el("div", { class: "rr pxr" }, [
-    el("div", { class: "pxr-top" }, [el("div", {}, [el("p", { class: "pxr-kick" }, `Your rounds${who ? ` · ${who}` : ""}`), el("h2", {}, st.prYear === "all" ? "Every season" : `${st.prYear} season`)]), ySel]),
+    el("div", { class: "pxr-top" }, [el("div", {}, [el("p", { class: "pxr-kick" }, `Your rounds${who ? ` · ${who}` : ""}`), el("h2", {}, st.prCourse || (st.prYear === "all" ? "Every season" : `${st.prYear} season`))]), ySel]),
     ...seasonBlock(rows, open),
     listBlock(rows, st.prOpen, open, st.prYear === "all"),
     opened ? roundBlock(opened, rows, open, others) : null,
