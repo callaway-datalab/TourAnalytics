@@ -1261,6 +1261,19 @@ function renderRound(main, params, flash, previewClient) {
     btn.addEventListener("click", () => { voiceOpen = !voiceOpen; if (!voiceOpen) stopListening(false); drawHole(); if (voiceOpen && canSpeak() && !voiceText) startListening(); });
     return btn;
   }
+  /* (update 1458) delete one shot (the × on each shot): the shots after it close up, and the next one starts where the
+     shot before it finished (unless you set its start yourself); the first shot gone, the next one starts on the tee */
+  function deleteShot(i) {
+    const x = strokes[i]; if (!x) return;
+    const n = hole().n;
+    if (!blankOf(x) && !confirmAction(`Delete shot ${i + 1} on hole ${n}?`)) return;
+    strokes.splice(i, 1);
+    if (i === 0 && strokes[0]) { const h = hole(); strokes[0].startLie = "Tee box"; strokes[0].startDist = h.yards ?? ""; strokes[0].manualStart = false; }
+    if (strokes.length && !strokes.some((y) => y.open || !isComplete(y)) && strokes.at(-1).endLie !== "Holed") strokes.at(-1).open = false; // a new empty shot follows (ensureNext)
+    changed(true, Math.max(0, Math.min(i, strokes.length - 1)));
+    flash(`Shot ${i + 1} deleted.`, "ok");
+  }
+  const delShotBtn = (i) => { const b = el("button", { type: "button", class: "shot-del", "aria-label": `Delete shot ${i + 1}`, title: `Delete shot ${i + 1}` }, "\u00D7"); b.addEventListener("click", (e) => { e.stopPropagation(); deleteShot(i); }); return b; };
   // Reset hole: start this hole over (asks first)
   function resetHoleBtn() {
     const reset = el("button", { type: "button", class: "link danger reset-hole" }, "Reset hole");
@@ -1487,7 +1500,7 @@ function renderRound(main, params, flash, previewClient) {
         el("span", { class: "band-edit", "aria-hidden": "true" }, "\u270E"),
       ]);
       band.addEventListener("click", () => { s.open = true; drawHole(i); });
-      return band;
+      return ro ? band : el("div", { class: "shot-bandrow", "data-i": String(i) }, [band, delShotBtn(i)]); // (update 1458) its × beside it
     }
     const chips = (lies, value, onPick, label) => el("div", { class: "chips", role: "radiogroup", "aria-label": label }, lies.map((l) => {
       const b = el("button", { type: "button", role: "radio", "aria-checked": value === l ? "true" : "false", class: "chip" + (value === l ? " on" : "") + (l === "Holed" ? " holed" : l === "Penalty" ? " pen" : ""), disabled: ro }, l);
@@ -1559,6 +1572,7 @@ function renderRound(main, params, flash, previewClient) {
       el("div", { class: "ra-head" }, [
         el("h3", {}, `Shot ${i + 1}`),
         el("span", { class: "shot-sg", style: sg === null ? "" : `color:${sgColor(sg)}`, title: "Strokes gained against the scoring-average baseline" }, sg === null ? "" : `${fmtSG(sg)} SG`),
+        ro || blankOf(s) ? null : delShotBtn(i), // (update 1458)
       ]),
       after ? el("p", { class: "muted small" }, "This comes after the ball was holed \u2014 remove it if it's extra.") : null,
       fromBtn, fromEd,

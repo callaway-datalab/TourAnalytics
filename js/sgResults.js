@@ -11,6 +11,7 @@ import { el, mount } from "./ui.js";
 import { fmtSG } from "./sg.js";
 import { tieAt } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { currentPlayer } from "./current.js"; // (update 1048)
+import { practiceResults } from "./practiceResults.js"; // (update 1458) entered rounds: your rounds and their recaps
 
 const CATS = [["OTT", "Off-the-Tee"], ["APP", "Approach"], ["ARG", "Around-the-Green"], ["PUTT", "Putting"]];
 const CATN = Object.fromEntries(CATS);
@@ -102,6 +103,9 @@ export function resultsView(S, rounds, field) {
     if (was && was !== st.resTour && !st.resKeyKeep) { st.resOpen = false; st.resX = null; }
     if (toursAll.length) { TP.setTourOptions(toursAll); TP.showing(st.resTour === "all" ? TP.ALL_TOURS : st.resTour); } }
   const rs0 = rsAll.filter((r) => st.resTour === "all" || r.tour === st.resTour);
+  /* (update 1458) entered rounds (the Practice tour) are your own rounds, never a tour's tournament: no official leaderboard,
+     no Strategy Maps week; the season, the rounds and each one's recap instead */
+  if (rs0.length && rs0.every((r) => r.entered)) { if (S.resPopup && !st.prOpen) st.prOpen = [...rs0].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]?.key || null; return practiceResults(S, rs0); }
   const evMap = new Map();
   for (const r of rs0) { const k = `${r.event}|${yrOf(r)}`; (evMap.get(k) || evMap.set(k, { key: k, event: r.event, year: yrOf(r), rs: [] }).get(k)).rs.push(r); }
   const evs = [...evMap.values()].map((e) => ({ ...e, end: e.rs.map((r) => String(r.date)).sort().at(-1) })).sort((a, b) => b.end.localeCompare(a.end));
@@ -283,6 +287,7 @@ export function resultsView(S, rounds, field) {
       el("p", { class: "muted small" }, "Scorecards only: this tournament isn't in the stats file, so there are no strokes gained, shot details or hole pictures. Everything below is from the official scorecards."),
       tournamentDetail({ event: X.event, year: X.year, tour: X.tour, date: X.end, openName: who })]);
     return [picker, xb]; }
+  if (st.resOpen && ev.rs.every((r) => r.entered)) { if (!ev.rs.some((r) => r.key === st.prOpen)) st.prOpen = [...ev.rs].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]?.key || null; return [picker, ...practiceResults(S, ev.rs)]; } // (update 1458) entered rounds opened from All tours
   if (!st.resOpen) { freeWeek(); return [picker]; } // (nothing opened: the season and the list only)
 
   const heroBox = el("section", { class: "panel tr-heroes" }, el("p", { class: "muted small" }, "Loading the week…"));

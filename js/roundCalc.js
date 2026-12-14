@@ -247,7 +247,11 @@ export function roundObs(round) {
 }
 
 /** One entered round -> { key, date, event, roundNo, year, shots: [{ cat, sg, w, lie, dist }], obs, has }. */
+/** (update 1458) each entered round as saved, by its id, for the pages that draw its recap from a prepared round (Results) */
+const RAW = new Map();
+export const rawRound = (key) => RAW.get(key) || null;
 export function roundToPrepared(round) {
+  if (round?.id) RAW.set(round.id, round);
   const shots = [];
   for (const h of round.holes || []) {
     const strokes = round.shots?.[`h${h.n}`] || [];

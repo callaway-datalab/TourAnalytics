@@ -18,14 +18,14 @@ const LIE_WORD = { "Tee box": "the tee", Fairway: "the fairway", Rough: "the rou
 const s = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const holesWord = (ns) => (ns.length === 1 ? `hole ${ns[0]}` : `holes ${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
 
-function svg(tag, attrs = {}, kids = []) {
+export function svg(tag, attrs = {}, kids = []) {
   const n = document.createElementNS(SVGNS, tag);
   for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v);
   for (const k of [].concat(kids)) if (k != null) n.append(typeof k === "string" ? document.createTextNode(k) : k);
   return n;
 }
 /** A chart drawn at its box's real width (and again when that changes), so the text stays its true size on a phone. */
-function fitChart(draw, cls = "") {
+export function fitChart(draw, cls = "") {
   const box = el("div", { class: `rr-chart ${cls}` });
   let w = 0;
   const go = () => { const nw = Math.round(box.clientWidth); if (!nw || nw === w) return; w = nw; box.replaceChildren(draw(w)); };

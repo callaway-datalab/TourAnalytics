@@ -231,7 +231,7 @@ export function matchEventName(name, names) {
     const inter = [...A].filter((w) => B.has(w)).length, j = inter / Math.max(1, new Set([...A, ...B]).size); if (j > bs) { bs = j; best = n; } }
   return bs >= 0.5 ? best : null;
 }
-const tourCode = (tour) => (/korn|kft|^h$/i.test(String(tour || "")) ? "H" : /dp|euro|dpwt/i.test(String(tour || "")) ? null : "R");
+const tourCode = (tour) => (/^practice$/i.test(String(tour || "").trim()) ? null /* (update 1458) entered rounds: no tour, so no official results */ : /korn|kft|^h$/i.test(String(tour || "")) ? "H" : /dp|euro|dpwt/i.test(String(tour || "")) ? null : "R");
 let schedP = null;
 /** (update 1272) the current season from the schedule's rows ({ start, end, year }): the newest season under way (an event
  * of it started, its own year from the feed), or the next event's; and once this calendar year has fewer than 3 events left,
