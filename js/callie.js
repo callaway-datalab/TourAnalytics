@@ -1052,8 +1052,10 @@ export async function askHeld(text, { hole = null, shotsOnly = false } = {}) { /
   if (shotsOnly) {
     const C = await import("./caddie.js");
     const cd = await caddieTry(t, hole, true);
-    const msg = cd?.text || `I couldn’t add that to the hole. Try like “driver to the fairway, 150 left”.`;
-    C.toast(msg); C.speak(msg); chat.push({ who: "me", text: t }, { who: "callie", text: msg, strat: true });
+    let msg = cd?.text;
+    if (cd?.delegate === "strategy") msg = (await answerStrategy(cd.q).catch(() => null))?.text || "I couldn’t work out the strategy for that hole just now."; // (update 1452)
+    msg ||= `I couldn’t add that to the hole. Try like “driver to the fairway, 150 left”.`;
+    C.toast(msg, Math.max(4500, Math.min(15000, msg.length * 60))); C.speak(msg); chat.push({ who: "me", text: t }, { who: "callie", text: msg, strat: true }); /* (a longer answer stays up longer) */
     return;
   }
   // (update 956) the caddie: a score, a shot, a hole change … saved straight into the round, a small pop-up saying what was done

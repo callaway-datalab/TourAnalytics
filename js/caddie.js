@@ -156,7 +156,9 @@ const told = (st) => (st || []).filter((s) => s && (s.endLie || s.club));
 /** the hole you're on: the one last shown on the round page or moved to with Cal; finished, the next one after it not
     finished (round the card, for a start on 10); none, the first not finished. (update 1446) "What hole am I on", the shots and
     scores you tell Cal, and the round page opening all use this one answer: Cal said hole 10 and put the shots on 12 */
+let screenHole = null; // (update 1452) the round page's red mic: the hole on screen, while its words are answered
 export function curHole(r) {
+  if (screenHole && holeOf(r, screenHole)) return screenHole;
   const p = getPtr(r.id), hs = holes(r);
   if (p && holeOf(r, p)) {
     if (!done(r, holeOf(r, p))) return p;
@@ -185,7 +187,9 @@ const shotTxt = (s) => `${s.club || (s.startLie === "Green" ? "Putter" : "Shot")
 
 let pending = null, last = null;
 export const hasPending = () => !!pending && Date.now() - pending.at < 180000;
-const SHOTS_ONLY = new Set(["yes", "no", "undo", "goHole", "finish", "score", "shot", "shotFrom"]);
+/* (update 1452) and the caddie's questions about the round you're playing ("what club from 150?", "read me my card", "how did I play
+   this hole last time?"): about the hole on screen unless another is named; Cal's general questions still never */
+const SHOTS_ONLY = new Set(["yes", "no", "undo", "goHole", "finish", "score", "shot", "shotFrom", "club", "clubDist", "card", "stats", "need", "holeInfo", "holeHist", "strategy", "courseHist"]);
 const ask = (text, run) => { pending = { text, run, at: Date.now() }; return { text: `${text} Say **yes** or **no**.`, toast: true, asking: true }; };
 
 /** the next shots on a hole, the way the round page adds them (each club starts a shot where the last finished) */
@@ -263,6 +267,10 @@ export function holeHistory(rounds, course, n, curId) {
  * returns null (not for the caddie) or { text, toast?, delegate?, q? }
  */
 export async function caddieAnswer(q, deps) {
+  screenHole = deps?.hole ?? null; // (update 1452: "this hole", "next hole", a score … from the hole on screen)
+  try { return await answer(q, deps); } finally { screenHole = null; }
+}
+async function answer(q, deps) {
   let P = parseCaddie(q, { pending: hasPending() });
   /* (update 1451) the round page's red mic: everything said is the hole's data (shots, a score, "scratch that", yes / no to a
      question asked, "next hole"); never a question for Cal */
@@ -321,7 +329,7 @@ export async function caddieAnswer(q, deps) {
     return blank.length ? ask(`Hole${blank.length === 1 ? "" : "s"} ${blank.join(", ")} ${blank.length === 1 ? "has" : "have"} no score yet. Finish the round anyway?`, run) : run();
   }
   // (update 1319) a question about the round in progress: its hole's page opens too (the hole asked about, else the one you're on)
-  if (["card", "stats", "need", "holeInfo", "holeHist", "club", "strategy"].includes(P.kind)) deps.show?.(r, ["holeInfo", "holeHist", "strategy"].includes(P.kind) ? refN(r, P.ref, last) : curHole(r));
+  if (!deps.shotsOnly /* (update 1452: the red mic's questions leave the page on the hole you're playing) */ && ["card", "stats", "need", "holeInfo", "holeHist", "club", "strategy"].includes(P.kind)) deps.show?.(r, ["holeInfo", "holeHist", "strategy"].includes(P.kind) ? refN(r, P.ref, last) : curHole(r));
   if (P.kind === "card") {
     const rows = holes(r).map((h) => { const s = roundHoleScore(r, h); return s.done ? `${h.n}: ${s.strokes}` : null; }).filter(Boolean);
     return { text: rows.length ? `Your card${r.course ? ` at **${r.course}**` : ""}: ${rows.join(", ")}. ${runTxt(r)}` : "No scores on your card yet." };
