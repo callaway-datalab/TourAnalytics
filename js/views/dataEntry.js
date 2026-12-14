@@ -922,7 +922,8 @@ function renderRound(main, params, flash, previewClient) {
     saveTimer = setTimeout(save, 600);
   }
   const missNum = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) || !Number(v) ? null : Math.round(Number(v) * 10) / 10);
-  const cleanStrokes = () => strokes.map(({ startLie, startDist, endLie, endDist, manualStart, club, clubMake, clubCat, clubId, missLong, missOff }) => ({
+  const cleanStrokes = () => strokes.map(({ startLie, startDist, endLie, endDist, manualStart, club, clubMake, clubCat, clubId, missLong, missOff, said }) => ({
+    ...(said && !endLie ? { said: true } : {}), /* (update 1449) a shot told to Cal without its finish yet: kept for the next thing said */
     ...(club ? { club } : {}), ...(club && clubMake ? { clubMake } : {}), ...(club && clubCat ? { clubCat } : {}), ...(club && clubId ? { clubId } : {}),
     startLie, startDist: startDist === "" || startDist === null ? null : Number(startDist), endLie,
     endDist: endLie === "Holed" ? 0 : endDist === "" || endDist === null || endDist === undefined ? null : Number(endDist),

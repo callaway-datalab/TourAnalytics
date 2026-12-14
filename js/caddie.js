@@ -113,6 +113,14 @@ export function parseCaddie(q, { pending = false } = {}) {
     const shotWords = /\b(driver|iron|wood|hybrid|wedge|chip|chipped|pitch|pitched|fairway|rough|bunker|sand|green|feet|ft|yards|yds|left|short|long|missed)\b/.test(t);
     if (sc && (ME.test(t) || words <= 6 || edit) && !/\b(he|she|they|his|her|their)\b/.test(t) && !(nameLike(raw) && !ME.test(t)) && (!shotWords || /\b(made|got|had|carded|took|for|score|par|bogey|birdie|eagle|double|triple|change|fix|actually)\b/.test(t)) && !/\b(par \d|a par \d)\b/.test(t)) return { kind: "score", ...sc, ref: hr, edit };
   }
+  /* (update 1449) where the ball is now, said on its own or before the next shot ("had 110 yards left, hit 9 iron to the green",
+     "from the rough with 150"): the finish of the shot before, filled in from it */
+  if (!isQ && !/\b(he|she|they|his|her|their)\b/.test(t) && /^\s*(?:(?:i|we|it|ball|the ball)(?:'s| is| was)? )?(?:had|have|got|now|left|with|from|in|on|out of|it's|its|i'm|im|ball'?s|still)\b/.test(t)
+    && /\b\d{1,3} ?(?:yards?|yds|feet|foot|ft|out|left|to go|to the pin|in)\b|\b(?:in|on|from) (?:the |a )?(?:fairway|rough|bunker|sand|trap|fringe|green|trees)\b/.test(t)) return { kind: "shot", text: raw, ref: holeRef(t) };
+  /* (update 1449) a short answer to "how far did that leave you?" ("20 feet", "150 left", "two putts"), or a club on its own ("driver",
+     "hit 7 iron"): the shot it fills in, or a shot told without its finish yet */
+  if (!isQ && (/^\s*(?:about |around |maybe )?\d{1,3} ?(?:feet|foot|ft|yards?|yds)?(?: left| out| to go| away)?\s*[.!]?\s*$/.test(t) && /\d{1,3} ?(?:feet|foot|ft|yards?|yds|left|out|to go|away)/.test(t)
+    || /^\s*(?:(?:one|two|three|1|2|3)[\s-]?putt(?:s|ed)?|(?:i )?(?:hit |used |took )?(?:my |the |a )?(?:driver|\d{1,2} ?(?:iron|wood|hybrid)|(?:one|two|three|four|five|six|seven|eight|nine) ?(?:iron|wood|hybrid)|(?:pitching|gap|sand|lob) wedge|wedge|putter|\d{2} ?degree(?: wedge)?))\s*[.!]?\s*$/.test(t))) return { kind: "shot", text: raw, ref: null };
   // shots (the rest of Cal's own shot words: the round page's voice parser decides)
   if (!isQ && (ME.test(t) || /^\s*(hit|holed|made|missed|chipped|pitched|putted|drove|driver|\d|a |the |two|three|wedge|putter|tapped|lagged|sank|punched|then|and|pulled|pushed)/.test(t)) && !/\b(he|she|they|his|her|their)\b/.test(t) && /\b(hit|holed|made|missed|chipped|pitched|putted|drove|teed off|laid up|punched|bladed|topped|sank|duffed|lagged|tapped in|drained|lipped|blocked|pulled|pushed|hooked|sliced|flared|chunked|thinned|skulled)\b|\b(driver|\d{1,2} ?(iron|wood|hybrid)|wedge|putter)\b.*\b(fairway|rough|bunker|green|feet|yards|left|short|long|water|hole)\b/.test(t)) return { kind: "shot", text: raw, ref: holeRef(t) };
   return null;
@@ -167,7 +175,7 @@ const runTxt = (r) => { const T = totals(r); return T.n ? `${T.strokes} through 
 const yd = (lie, d) => (d == null || d === "" ? null : lie === "Green" ? Number(d) / 3 : Number(d));
 const unitOf = (lie) => (lie === "Green" ? "ft" : "yds");
 const lieWord = (l) => ({ "Tee box": "the tee", Fairway: "the fairway", Rough: "the rough", Bunker: "a bunker", Green: "the green", Holed: "the hole", Penalty: "a penalty" })[l] || (l ? l.toLowerCase() : "?");
-const shotTxt = (s) => `${s.club || (s.startLie === "Green" ? "Putter" : "Shot")}${s.startDist != null && s.startDist !== "" ? ` from ${Math.round(s.startDist)} ${unitOf(s.startLie)}` : ""} to ${s.endLie === "Holed" ? "the hole" : `${lieWord(s.endLie)}${s.endDist != null && s.endDist !== "" ? `, ${Math.round(s.endDist)} ${unitOf(s.endLie)} left` : ""}`}`;
+const shotTxt = (s) => `${s.club || (s.startLie === "Green" ? "Putter" : "Shot")}${s.startDist != null && s.startDist !== "" ? ` from ${Math.round(s.startDist)} ${unitOf(s.startLie)}` : ""}${s.endLie ? ` to ${s.endLie === "Holed" ? "the hole" : lieWord(s.endLie)}` : ""}${s.endLie !== "Holed" && s.endDist != null && s.endDist !== "" ? `${s.endLie ? "," : ""} ${Math.round(s.endDist)} ${unitOf(s.endLie)} left` : ""}`; /* (update 1449) a shot not finished yet: no "to ?" */
 
 let pending = null, last = null;
 export const hasPending = () => !!pending && Date.now() - pending.at < 180000;
@@ -177,15 +185,17 @@ const ask = (text, run) => { pending = { text, run, at: Date.now() }; return { t
 export function addShotsTo(saved, parsed, h, bag = []) {
   const strokes = told(saved).map((s) => ({ ...s }));
   const has = (x) => !!(x && x.endLie);
-  let k = -1; strokes.forEach((x, i) => { if (has(x)) k = i; });
+  /* (update 1449) a shot told without where it finished ("hit driver") is kept (marked said) and filled in by what's said next */
+  let k = -1; strokes.forEach((x, i) => { if (has(x) || x.said) k = i; });
   const said = [...parsed];
   while (said.length && !said[0].club && !said[0].saidClub && !said[0].newShot && said[0].endLie !== "Holed") {
     const p0 = said.shift(); if (k < 0) continue; const lastS = strokes[k];
     if (p0.endDist != null) lastS.endDist = p0.endDist;
     if (p0.endLie && (!lastS.endLie || lastS.endLie === p0.endLie || p0.endLie === "Green")) lastS.endLie = p0.endLie;
   }
-  const news = said.map((p1) => ({ startLie: "", startDist: "", endLie: p1.endLie || "", endDist: p1.endDist ?? "", ...(p1.club ? { club: p1.club, clubMake: p1.clubMake, clubCat: p1.clubCat, ...(p1.clubId ? { clubId: p1.clubId } : {}) } : {}) }));
-  said.forEach((p1, i) => { const prev = i ? news[i - 1] : strokes[k]; if (p1.startDist != null && prev && (prev.endDist === "" || prev.endDist == null)) prev.endDist = p1.startDist; });
+  const news = said.map((p1) => ({ startLie: p1.startLie || "", startDist: p1.startDist ?? "", endLie: p1.endLie || "", endDist: p1.endDist ?? "", said: true, ...(p1.club ? { club: p1.club, clubMake: p1.clubMake, clubCat: p1.clubCat, ...(p1.clubId ? { clubId: p1.clubId } : {}) } : {}) }));
+  said.forEach((p1, i) => { const prev = i ? news[i - 1] : strokes[k]; if (p1.startDist != null && prev && (prev.endDist === "" || prev.endDist == null)) prev.endDist = p1.startDist;
+    if (p1.startLie && p1.startLie !== "Tee box" && prev && !prev.endLie) prev.endLie = p1.startLie; }); // (update 1449: "9 iron from the rough": the shot before finished there)
   const all = [...strokes.slice(0, k + 1), ...news];
   if (all.length) { all[0].startLie = all[0].startLie || "Tee box"; if (all[0].startDist === "" || all[0].startDist == null) all[0].startDist = h?.yards ?? ""; }
   for (let i = 1; i < all.length; i++) { const p = all[i - 1], s = all[i]; if (s.manualStart) continue; if (p.endLie && p.endLie !== "Holed") { s.startLie = p.endLie === "Penalty" ? (s.startLie || "Rough") : p.endLie; s.startDist = p.endLie === "Penalty" ? (s.startDist || p.endDist || p.startDist) : p.endDist; } }
@@ -193,7 +203,7 @@ export function addShotsTo(saved, parsed, h, bag = []) {
   all.forEach((x, i) => { if (i <= k) return; const p1 = said[i - k - 1] || {}; if (x.club && !p1.catOnly) return;
     const c = suggestFromBag(bag, { startLie: x.startLie, startDist: x.startDist, first: i === 0, par: Number(h?.par) || 4, cat: p1.catOnly || null });
     if (c) { x.club = c.label; x.clubMake = c.model || undefined; x.clubCat = c.cat || undefined; x.clubId = c.id || undefined; } });
-  const clean = all.map(({ startLie, startDist, endLie, endDist, club, clubMake, clubCat, clubId, manualStart }) => ({ ...(club ? { club } : {}), ...(club && clubMake ? { clubMake } : {}), ...(club && clubCat ? { clubCat } : {}), ...(club && clubId ? { clubId } : {}),
+  const clean = all.map(({ startLie, startDist, endLie, endDist, club, clubMake, clubCat, clubId, manualStart, said: sd }) => ({ ...(sd && !endLie ? { said: true } : {}), ...(club ? { club } : {}), ...(club && clubMake ? { clubMake } : {}), ...(club && clubCat ? { clubCat } : {}), ...(club && clubId ? { clubId } : {}),
     startLie, startDist: startDist === "" || startDist == null ? null : Number(startDist), endLie, endDist: endLie === "Holed" ? 0 : endDist === "" || endDist == null ? null : Number(endDist), ...(manualStart ? { manualStart: true } : {}) }));
   return { strokes: clean, added: news.length, from: k + 1 };
 }
@@ -375,7 +385,8 @@ export async function caddieAnswer(q, deps) {
     const newOnes = A.strokes.slice(A.from), holed = A.strokes.some((s) => s.endLie === "Holed"), sc = holed ? holeScore(A.strokes).strokes : null;
     if (holed) { const nx = holes(r).find((x) => x.n > n && !done(r, x)); if (nx) setPtr(id, nx.n); deps.show?.(r, n); } else { setPtr(id, n); deps.show?.(r, n); }
     const lines = newOnes.map((s, i) => `shot ${A.from + i + 1}: ${shotTxt(s)}`);
-    return { text: `Hole ${n}, ${lines.join("; ") || (A.from > 0 ? `shot ${A.from} now: ${shotTxt(A.strokes[A.from - 1])}` : "nothing to change yet")}.${holed ? ` **${sc}** (${toParWord(sc - (Number(h.par) || 4))}). ${runTxt(r)}` : ""}${newOnes.some((s) => s.endLie === "Green" && (s.endDist == null || s.endDist === "")) && !holed ? " How far did that leave you?" : ""}`, toast: true };
+    return { text: `Hole ${n}, ${lines.join("; ") || (A.from > 0 ? `shot ${A.from} now: ${shotTxt(A.strokes[A.from - 1])}` : "nothing to change yet")}.${holed ? ` **${sc}** (${toParWord(sc - (Number(h.par) || 4))}). ${runTxt(r)}` : ""}${holed ? "" : (() => { const z = A.strokes.at(-1); /* (update 1449) what's still to tell about the last shot: said with the next one is fine */
+      return !z?.endLie ? z?.endDist != null && z.endDist !== "" ? " Where did it finish? Or just say your next shot." : " Where did it finish, and how far was left? Or say it with your next shot." : (z.endDist == null || z.endDist === "") ? " How far did that leave you?" : ""; })()}`, toast: true };
   }
   return null;
 }

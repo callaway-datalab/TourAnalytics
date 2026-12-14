@@ -175,8 +175,18 @@ export function parseShots(text, { bag = [] } = {}) {
       continue;
     }
     if ((m = c.match(/\b(one|1)[\s-]?putt(ed|s)?\b/))) { shots.push({ putt: true, endLie: "Holed" }); continue; }
-    const plain = stripClubs(c);
-    const club = clubIn(c), result = resultIn(plain), dist = distanceIn(plain);
+    let plain = stripClubs(c);
+    const club = clubIn(c);
+    /* (update 1449) where a shot was hit from, said with the club ("9 iron from the rough with 110 to the green"): the start of
+       that shot (so the finish of the one before), not where it finished */
+    let fromLie = null, fromDist = null;
+    if (club || HIT.test(c)) {
+      const fl = plain.match(/\b(?:from|out of|off) (?:the |a )?(tee|fairway bunker|greenside bunker|fairway|first cut|deep rough|rough|bunker|sand|trap|fringe|trees|pine straw)\b/);
+      if (fl) { fromLie = /tee/.test(fl[1]) ? "Tee box" : resultIn(fl[1]); plain = plain.replace(fl[0], " "); }
+      const fd = plain.match(/\b(?:from|with) (\d{1,3})\s*(yards|yard|yds|yd)?\b(?!\s*(?:feet|foot|ft)?\s*(?:left|to go|remaining))/);
+      if (fd && /\bto\b|\bon\b|\bonto\b|\binto\b|\bin\b/.test(plain.slice(plain.indexOf(fd[0]) + fd[0].length))) { fromDist = Number(fd[1]); plain = plain.replace(fd[0], " "); }
+    }
+    const result = resultIn(plain), dist = distanceIn(plain);
     const isPutt = PUTT.test(c) || (club && club.cat === "Putter");
     const s0 = cur();
     // A clause starts a new shot when it names a club, a putt or another shot, or when it says where a ball
@@ -186,6 +196,8 @@ export function parseShots(text, { bag = [] } = {}) {
       || (result === "Holed" && s0.endLie && s0.endLie !== "Holed");
     const s = startsNew && !(s0 && !s0.endLie && !s0.clubSaid && !s0.putt && !club && !isPutt) ? start() : s0;
     if (club) s.clubSaid = club;
+    if (fromLie) s.startLie = fromLie;
+    if (fromDist != null) s.startDist = fromDist;
     if (isPutt) s.putt = true;
     if (NEW_SHOT.test(c) || HIT.test(c)) s.hitSaid = true; // (update 1316)
     if (result) s.endLie = result;
@@ -218,6 +230,7 @@ export function parseShots(text, { bag = [] } = {}) {
       endLie: s.endLie || null,
       endDist: s.endLie === "Holed" ? 0 : s.endDist ?? null,
       ...(s.startDist != null ? { startDist: s.startDist } : {}),
+      ...(s.startLie ? { startLie: s.startLie } : {}), // (update 1449)
       ...(b ? { club: b.label, clubMake: b.model || undefined, clubCat: b.cat, ...(b.id ? { clubId: b.id } : {}) } : {}),
       saidClub: said ? (said.type || said.cat) : null,
       ...(said && !said.type && !s.putt && bag.filter((c) => c.cat === said.cat).length > 1 ? { catOnly: said.cat } : {}), // (update 1317: "a wedge": which one, by the distance)
