@@ -1250,7 +1250,7 @@ function renderRound(main, params, flash, previewClient) {
     await flushSave().catch(() => {}); // (what's typed here saved first)
     const n = round && holeIdx >= 0 ? round.holes[holeIdx]?.n : null;
     if (n) markHole(roundId, n); // (this hole)
-    import("../callie.js").then((m) => m.askHeld(text, { hole: n })).catch((err) => console.error(err)); /* (update 1448) told which hole: the one on screen */
+    import("../callie.js").then((m) => m.askHeld(text, { hole: n, shotsOnly: true })).catch((err) => console.error(err)); /* (update 1448) told which hole: the one on screen */
   }
   /* (update 1233) Voice input: a round mic button beside the hole's name */
   function voiceToggle() {

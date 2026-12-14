@@ -185,6 +185,7 @@ const shotTxt = (s) => `${s.club || (s.startLie === "Green" ? "Putter" : "Shot")
 
 let pending = null, last = null;
 export const hasPending = () => !!pending && Date.now() - pending.at < 180000;
+const SHOTS_ONLY = new Set(["yes", "no", "undo", "goHole", "finish", "score", "shot", "shotFrom"]);
 const ask = (text, run) => { pending = { text, run, at: Date.now() }; return { text: `${text} Say **yes** or **no**.`, toast: true, asking: true }; };
 
 /** the next shots on a hole, the way the round page adds them (each club starts a shot where the last finished) */
@@ -262,7 +263,10 @@ export function holeHistory(rounds, course, n, curId) {
  * returns null (not for the caddie) or { text, toast?, delegate?, q? }
  */
 export async function caddieAnswer(q, deps) {
-  const P = parseCaddie(q, { pending: hasPending() });
+  let P = parseCaddie(q, { pending: hasPending() });
+  /* (update 1451) the round page's red mic: everything said is the hole's data (shots, a score, "scratch that", yes / no to a
+     question asked, "next hole"); never a question for Cal */
+  if (deps.shotsOnly && !(P && SHOTS_ONLY.has(P.kind))) P = { kind: "shot", text: q, ref: null };
   if (!P) return null;
   if (P.kind === "hush") return { text: "", hush: true };
   if (P.kind === "yes") { const p = pending; pending = null; return p ? await p.run() : null; }
@@ -395,7 +399,8 @@ export async function caddieAnswer(q, deps) {
     if (r.mode === "quick") { const sc = scoreIn(norm(q)); return { text: `This is a scores-only round, so I keep the score, not each shot.${sc ? "" : " Tell me the score when you finish the hole, like “a 5”."}`, toast: true }; }
     const bag = await deps.getBag().catch(() => []);
     const parsed = parseShots(golfFix(q), { bag });
-    if (!parsed.shots.length || !parsed.shots.some((x) => x.endLie || x.club || x.saidClub)) return null;
+    if (!parsed.shots.length || !parsed.shots.some((x) => x.endLie || x.club || x.saidClub || x.startLie || x.endDist != null)) /* (update 1451: "150 left" too) */
+      return deps.shotsOnly ? { text: `I couldn’t make out a shot in “${String(q).trim()}”. Try like “driver to the fairway, 150 left”.`, toast: true } : null;
     /* (update 1448) the round page's mic says which hole it's on: that hole, finished or not (it went on to the next one when the
        hole on screen counted as finished); told again from the tee on a finished hole, the hole's shots are told afresh */
     const forced = !P.ref?.n && deps.hole && holeOf(r, deps.hole) ? deps.hole : null;

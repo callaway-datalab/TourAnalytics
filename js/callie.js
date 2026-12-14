@@ -49,8 +49,8 @@ function caddieDeps() {
       const href = `#/entry/${encodeURIComponent(pk)}/${r.id}`; if (location.hash !== href) location.hash = href; },
   };
 }
-async function caddieTry(q, hole = null) {
-  try { const C = await import("./caddie.js"); const r = await C.caddieAnswer(q, { ...caddieDeps(), hole }); /* (update 1448) hole: the round page's mic, the hole on screen */ if (r) { try { localStorage.setItem("ta.calUsed", "true"); } catch { /* */ } } return r; } catch (e) { console.warn("caddie", e); return null; } // (update 957: used once: no more nudges)
+async function caddieTry(q, hole = null, shotsOnly = false) {
+  try { const C = await import("./caddie.js"); const r = await C.caddieAnswer(q, { ...caddieDeps(), hole, shotsOnly }); /* (update 1448) hole: the round page's mic, the hole on screen */ if (r) { try { localStorage.setItem("ta.calUsed", "true"); } catch { /* */ } } return r; } catch (e) { console.warn("caddie", e); return null; } // (update 957: used once: no more nudges)
 }
 async function say(text) { if (!text) return; try { (await import("./caddie.js")).speak(text); } catch { /* */ } }
 const roundsCache = new Map(); // player key → their rounds (full detail)
@@ -1046,8 +1046,16 @@ async function roundAnswer(q) {
 }
 
 /** (update 644) hold the header's Cal: what was said, asked (or a shot, added) without opening Cal first */
-export async function askHeld(text, { hole = null } = {}) { /* (update 1448) hole: from the round page's mic */
+export async function askHeld(text, { hole = null, shotsOnly = false } = {}) { /* (update 1448) hole: from the round page's mic */
   const t = String(text || "").trim(); if (!t) return;
+  /* (update 1451) the round page's red mic: always the hole's data, answered in the small pop-up, never Cal's chat or a question */
+  if (shotsOnly) {
+    const C = await import("./caddie.js");
+    const cd = await caddieTry(t, hole, true);
+    const msg = cd?.text || `I couldn’t add that to the hole. Try like “driver to the fairway, 150 left”.`;
+    C.toast(msg); C.speak(msg); chat.push({ who: "me", text: t }, { who: "callie", text: msg, strat: true });
+    return;
+  }
   // (update 956) the caddie: a score, a shot, a hole change … saved straight into the round, a small pop-up saying what was done
   // (and said out loud), without opening Cal; anything else Cal answers opens Cal, also said out loud
   { const cd = await caddieTry(t, hole);
