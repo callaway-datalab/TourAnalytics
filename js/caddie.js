@@ -113,6 +113,12 @@ export function parseCaddie(q, { pending = false } = {}) {
     const shotWords = /\b(driver|iron|wood|hybrid|wedge|chip|chipped|pitch|pitched|fairway|rough|bunker|sand|green|feet|ft|yards|yds|left|short|long|missed)\b/.test(t);
     if (sc && (ME.test(t) || words <= 6 || edit) && !/\b(he|she|they|his|her|their)\b/.test(t) && !(nameLike(raw) && !ME.test(t)) && (!shotWords || /\b(made|got|had|carded|took|for|score|par|bogey|birdie|eagle|double|triple|change|fix|actually)\b/.test(t)) && !/\b(par \d|a par \d)\b/.test(t)) return { kind: "score", ...sc, ref: hr, edit };
   }
+  /* (update 1450) "second shot came from the fairway with 110 yards left", "my third shot was from the rough, 150 out": where that shot
+     was hit from, so how the shot before it finished (it read "From" as a player's name and answered about Fredrik From) */
+  { const m = !isQ && t.match(/^\s*(?:(?:my|the|and|then|so)\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|[1-8](?:st|nd|rd|th))\s+(?:shot|one)\b(.*)$/); /* (norm makes "second" "2th") */
+    if (m && /\b(?:from|out of|off|in|on|with)\b/.test(m[2]) && /\b(?:fairway|rough|bunker|sand|trap|fringe|green|trees|tee|\d{1,3})\b/.test(m[2])) {
+      const ord = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8 }[m[1]] || Number(m[1].replace(/\D/g, ""));
+      return { kind: "shotFrom", i: ord, rest: m[2].replace(/^\s*(?:came|was|is|went|got hit|i hit it|hit)?\s*/, "").trim(), ref: holeRef(` ${m[2]} `) }; } } /* (the hole only from the rest: "2th shot" isn't hole 2) */
   /* (update 1449) where the ball is now, said on its own or before the next shot ("had 110 yards left, hit 9 iron to the green",
      "from the rough with 150"): the finish of the shot before, filled in from it */
   if (!isQ && !/\b(he|she|they|his|her|their)\b/.test(t) && /^\s*(?:(?:i|we|it|ball|the ball)(?:'s| is| was)? )?(?:had|have|got|now|left|with|from|in|on|out of|it's|its|i'm|im|ball'?s|still)\b/.test(t)
@@ -283,7 +289,7 @@ export async function caddieAnswer(q, deps) {
   // the rest is about the round you're playing
   if (!r) {
     if (P.kind === "club" && P.d) return clubAdvice(P, null, deps);
-    if (["score", "shot", "goHole", "finish", "card", "stats", "need", "holeInfo", "undo"].includes(P.kind)) return { text: "You don’t have a round in progress. Say “start a round at” and the course, or open **Enter New Round**.", go: { href: "#/entry/new", label: "Start a round →", nav: true } };
+    if (["score", "shot", "shotFrom", "goHole", "finish", "card", "stats", "need", "holeInfo", "undo"].includes(P.kind)) return { text: "You don’t have a round in progress. Say “start a round at” and the course, or open **Enter New Round**.", go: { href: "#/entry/new", label: "Start a round →", nav: true } };
     if (P.kind === "holeHist" && P.course) { const rs = await deps.listRounds(); return holeHistAnswer(rs, P.course, P.ref?.n, null, P.shot); }
     if (P.kind === "strategy") return null; // (Cal's Way asks for the course)
     return null;
@@ -365,6 +371,25 @@ export async function caddieAnswer(q, deps) {
     if (score > par + 5 || (score === 1 && par > 3 && !/\b(ace|hole in one)\b/.test(String(q).toLowerCase()))) return ask(`A ${score} on hole ${n} (par ${par})?`, save);
     if (cur.done && cur.quick && !P.edit && !P.ref && Number(r.quick?.[`h${n}`]?.score) !== score) return ask(`Hole ${n} already has a ${cur.strokes}. Change it to ${score}?`, save);
     return save();
+  }
+  if (P.kind === "shotFrom") { /* (update 1450) shot i was hit from here: shot i-1 finished here */
+    if (r.mode === "quick") return { text: "This is a scores-only round, so I keep the score, not each shot.", toast: true };
+    const forced = !P.ref?.n && deps.hole && holeOf(r, deps.hole) ? deps.hole : null;
+    const n = P.ref?.n || forced || curHole(r), h = holeOf(r, n);
+    if (!h) return { text: `This round doesn’t have a hole ${n}.`, toast: true };
+    if (P.i < 2) return { text: `Shot 1 on hole ${n} is from the tee. Tell me where it finished, like “to the fairway, 150 left”.`, toast: true };
+    const p0 = parseShots(golfFix(P.rest), { bag: [] }).shots[0];
+    const lie = p0?.startLie || p0?.endLie || null, dist = p0?.startDist ?? p0?.endDist ?? null;
+    if (!lie && dist == null) return null;
+    const prev = r.shots?.[`h${n}`] ?? null, st = told(prev).map((x) => ({ ...x })), j = P.i - 2;
+    if (!st[j]) return { text: `Hole ${n} has ${st.length ? `only ${st.length} shot${st.length === 1 ? "" : "s"}` : "no shots"} so far, so there’s no shot ${P.i - 1} to finish. Tell me shot ${st.length + 1} first.`, toast: true };
+    if (lie) st[j].endLie = lie; if (dist != null) st[j].endDist = dist;
+    if (st[j].endLie) delete st[j].said;
+    const nx = st[j + 1]; if (nx && !nx.manualStart) { if (st[j].endLie && st[j].endLie !== "Penalty") nx.startLie = st[j].endLie; if (st[j].endDist != null) nx.startDist = st[j].endDist; }
+    await deps.saveHole(pk, id, n, st);
+    last = { round: id, n, shots: prev, ptr: getPtr(id), what: `the change to shot ${j + 1} on hole ${n}` };
+    r.shots = { ...(r.shots || {}), [`h${n}`]: st }; setPtr(id, n); deps.show?.(r, n);
+    return { text: `Hole ${n}, shot ${j + 1}: ${shotTxt(st[j])}.${nx ? "" : " What did you hit from there?"}`, toast: true };
   }
   if (P.kind === "shot") {
     if (r.mode === "quick") { const sc = scoreIn(norm(q)); return { text: `This is a scores-only round, so I keep the score, not each shot.${sc ? "" : " Tell me the score when you finish the hole, like “a 5”."}`, toast: true }; }
