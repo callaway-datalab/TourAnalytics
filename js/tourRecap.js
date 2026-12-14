@@ -72,18 +72,13 @@ const catOfR = (r, c) => (r.shots || []).reduce((t, x) => t + (x.cat === c ? x.s
 const toneOf = (v) => (v >= 0.005 ? "gain" : v <= -0.005 ? "loss" : "flat");
 
 /** events: [{ key, event, end, rs }] (the stats file's rounds); open(key) opens one. */
-export function tourSeason(events, open) {
+/** (update 1465) the season's numbers for the cards at the top of Tournament Results: strokes gained a round, then the stats
+    file's own (scoring, driving, fairways, greens, …). [[label, value, under it, tone]] */
+export function seasonTiles(events) {
   const evs = events.filter((e) => e.rs?.length);
-  if (!evs.length) return null;
-  const rdsOf = (e) => e.rs.filter((r) => !r.eventLevel && (r.shots || []).length);
   const rounds = evs.flatMap(rdsOf);
-  const fmt = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
   const tiles = [];
-  if (rounds.length) {
-    const tot = rounds.reduce((a, r) => a + sgOf(r), 0) / rounds.length;
-    tiles.push(["SG: Total", fmt(tot), `per round · ${rounds.length} rounds`, toneOf(tot), true]);
-    for (const [c, l] of [["OTT", "Off-the-tee"], ["APP", "Approach"], ["ARG", "Around-the-green"], ["PUTT", "Putting"]]) { const v = rounds.reduce((a, r) => a + catOfR(r, c), 0) / rounds.length; tiles.push([`SG: ${l}`, fmt(v), "per round", toneOf(v)]); }
-  }
+  if (rounds.length) { const tot = rounds.reduce((a, r) => a + sgOf(r), 0) / rounds.length; tiles.push(["SG: Total", fmtS(tot), `per round \u00b7 ${rounds.length} rounds`, toneOf(tot)]); }
   // the stats: each round's own where it has them, else the event's (a file with week totals only)
   for (const [k, l, f, sub] of STATS) {
     let sw = 0, sv = 0;
@@ -96,9 +91,16 @@ export function tourSeason(events, open) {
     }
     if (sw) tiles.push([l, f(sv / sw), sub, ""]);
   }
-  if (!tiles.length) return null;
-  const tileEls = tiles.map(([k, v, sub, t, big]) => el("div", { class: `rr-tile${big ? " trs-big" : ""}` }, [el("span", { class: "rr-k" }, k), el("b", { class: t || "" }, v), el("small", {}, sub)]));
-  const out = [el("section", { class: "rr-sec trs-sec" }, [el("div", { class: "rr-sh" }, [el("h3", {}, "The season in numbers"), el("span", { class: "rr-sub" }, `${evs.length} tournament${evs.length === 1 ? "" : "s"} · from the stats file`)]), el("div", { class: "rr-tiles" }, tileEls)])];
+  return tiles;
+}
+const rdsOf = (e) => e.rs.filter((r) => !r.eventLevel && (r.shots || []).length);
+const fmtS = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(2)}`;
+
+/** The season's charts under the cards: strokes gained event by event, and where the strokes go (update 1465: the numbers moved up into the cards) */
+export function tourSeason(events, open) {
+  const evs = events.filter((e) => e.rs?.length);
+  if (!evs.length) return null;
+  const out = [];
   // event by event: strokes gained per round, stacked by part of the game; and where the strokes go over the season
   const rowsE = evs.map((e) => { const rs = rdsOf(e); if (!rs.length) return null; const n = rs.length;
     return { id: e.key, date: e.end || rs.at(-1)?.date || "", course: e.event, n: n * 18, sg: rs.reduce((a, r) => a + sgOf(r), 0) / n,
@@ -109,7 +111,8 @@ export function tourSeason(events, open) {
     const cols = [];
     if (rowsE.length >= 2) cols.push(PR.sgTrendBlock(rowsE, open, "Strokes gained, event by event", "per round · tap one to open it"));
     if (rowsE.length) cols.push(PR.catBlock(rowsE.map((r) => ({ ...r, cat: r.sums })), rowsE.reduce((a, r) => a + r.n, 0), "Where the strokes go", "tournament"));
-    if (cols.length) out.push(el("div", { class: "rr-cols" }, cols));
+    if (!cols.length) return null;
+    out.push(el("div", { class: "rr-cols" }, cols));
     return el("div", { class: "rr pxr trs" }, out);
   });
 }

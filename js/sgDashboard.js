@@ -340,6 +340,8 @@ export function sgDashboard(container, opts) {
       const top = hit.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
       box.scrollTop = Math.max(0, top - (box.clientHeight - hit.offsetHeight) / 2); } };
   const scrollSoon = () => { for (const ms of [60, 400, 1200]) setTimeout(() => scrollToMe(), ms); };
+  let resDrawn = null; // (update 1465) the player's rounds Tournament Results was last drawn with
+  const resSig = (m) => (m ? `${m.key}|${(m.rounds || []).length}|${(m.rounds || []).filter((r) => r.event).map((r) => r.key || `${r.date}|${r.event}|${r.roundNo}`).join(",")}` : null);
   function draw() {
     scrollSoon();
     heroHypo = null;
@@ -532,6 +534,7 @@ export function sgDashboard(container, opts) {
         if (!resultsOn && !histOn) sgResults.freeWeek?.(); /* (update 1047: a tournament week's shots let go once you leave Results) */
         if (histOn) return sgSummary.historyBlocks(S, slicedField); // (update 930)
         if (tabOn) return [statsTab(tabOn, me, st, { ...opts, S, f })]; // (update 817)
+        resDrawn = resultsOn ? resSig(meAll) : null;
         if (resultsOn) return sgResults.resultsView(S, nz(me.rounds), field.map((p) => ({ key: p.key, rounds: p.rounds }))); // (update 936: every tour; the page has its own tour picker)
         if (focusOn) { const fv = [].concat(sgFocus.focusView(S, focusMine, focusField, f, nz(applyFilters(me.rounds, { tour: f.tour })))), sb = sgSummary.steadyBox(S, slicedField);
           // (update 767) Ability vs Consistency up beside the radar (one above the other on a phone)
@@ -922,6 +925,9 @@ export function sgDashboard(container, opts) {
   let lastPick = currentPlayer()?.key || null; const offPick = onCurrent((p) => { if (!container.isConnected) { offPick(); return; } if (meAll || (p?.key || null) === lastPick) return; lastPick = p?.key || null; draw(); });
   return {
     destroy() { offPick(); destroyCharts(); if (opts.viewHost) mount(opts.viewHost, null); if (opts.lead && opts.leadHome) { if (opts.lead.parentNode !== opts.leadHome) opts.leadHome.appendChild(opts.lead); } /* (the page shows them again if nothing else draws) */ if (opts.slot && opts.slotHome) opts.slotHome.appendChild(opts.slot); document.removeEventListener("pointerdown", onDocDown); document.removeEventListener("keydown", onKey); },
-    update(next) { if ("me" in next) meAll = next.me; if ("field" in next) fieldAll = next.field || []; draw(); },
+    /* (update 1465) Tournament Results draws once: an update that brings the player no new or changed rounds (the field's lie /
+       distance detail coming in, more players loading) is kept for the next draw, not redrawn over the page on screen */
+    update(next) { if ("me" in next) meAll = next.me; if ("field" in next) fieldAll = next.field || [];
+      if (resDrawn && st.view2 === "results" && resDrawn === resSig(meAll)) return; draw(); },
   };
 }

@@ -255,7 +255,10 @@ export function resultsView(S, rounds, field) {
       card("Wins", String(wins), `Tournaments he won, counted once they're finished.${liveW}`, wins ? "pos" : "", "wins"),
       card("Top 10s", String(t10), places.length ? `Finished tournaments where he placed 10th or better (ties count): ${t10} of the ${places.length} where he made the cut.${liveW}` : `No places in finished tournaments yet.${liveW}`, "", "top10"),
       card("Average finish", places.length ? ord(Math.round(places.reduce((a, b) => a + b, 0) / places.length)) : "—", places.length ? `His average place in the ${places.length} finished tournament${places.length === 1 ? "" : "s"} where he made the cut. Missed cuts, withdrawals and tournaments still being played aren't in it.` : `No finished tournaments with a place yet.${liveW}`, "", "avg")]; };
-    let base = mkBase(); mount(sumBox, [cardsEl = el("div", { class: "tr-sc-cards" }, base), detBox]);
+    /* (update 1465) the season's numbers (strokes gained a round, scoring, driving, …) in the same cards, after the results */
+    let sCards = [];
+    if (!S.resPopup) try { const TR = await import("./tourRecap.js"); sCards = TR.seasonTiles(inYr).map(([k, v, sub, t]) => el("div", { class: `tr-sc-card tr-sc-stat ${t === "gain" ? "pos" : t === "loss" ? "neg" : ""}` }, [el("span", { class: "tr-sc-l" }, k), el("b", {}, v), el("small", { class: "tr-sc-sub" }, sub)])); } catch (e) { console.warn("season", e); }
+    let base = mkBase(); mount(sumBox, [cardsEl = el("div", { class: "tr-sc-cards" }, [...base, ...sCards]), detBox]);
     try { const [M0, evsC] = await Promise.all([import("./clutch.js"), PI.clutchEvents(codes, yrs.length ? yrs : years)]); const all = M0.clutchFrom(evsC), o = [...all.values()].find((x) => nameKeyOf(x.name) === nameKeyOf(who)), f = M0.clutchFmt;
       if (o) {
         // (update 1042) a tournament with no official result: his finish worked out from the shots' hole-by-hole scores (marked *)
@@ -277,17 +280,8 @@ export function resultsView(S, rounds, field) {
           missWhy = why; if (why.length) drawList(fin); } catch (err) { console.warn("missing finishes", err); }
         const cont = o.cont.filter((c) => st.resYear === "all" || c.year === st.resYear); CL = { o, f, contY: cont, winList: o.winList };
         const lds = cont.filter((c) => c.back === 0), wb = (o.winList || []).filter((w) => w.back > 0 && (st.resYear === "all" || w.year === st.resYear));
-        mount(sumBox, [cardsEl = el("div", { class: "tr-sc-cards" }, [...base,
-          (() => { const wkN = (o.wk || []).filter((x) => st.resYear === "all" || String(x.year) === String(st.resYear)).length; /* (update 1037: of the weekends he played) */
-            return card("Weekends in contention", wkN ? `${cont.length} of ${wkN}` : String(cont.length), `Finished tournaments where he was within 3 shots of the lead on at least 1 weekend hole (standing on its tee), out of the ${wkN} he played; missed cuts count as not in contention. He won ${cont.filter((c) => c.won).length} of them.`, "", "cont"); })(),
-          (() => { const sh = M0.contShare?.(o, st.resYear); return sh ? card("Weekend holes in contention", `${(sh.pct * 100).toFixed(sh.pct > 0 && sh.pct < 0.1 ? 1 : 0)}%`, `The share of the weekend holes he played (made cuts) where he was within 3 shots of the lead standing on the tee: ${sh.cont} of ${sh.holes} holes.`, "", "conth") : null; })(),
-          (() => { const g = (o.fg || []).filter((x) => st.resYear === "all" || x.year === st.resYear);
-            return card("Final groupings", String(g.length), `Finished tournaments where he was in the top 2 going into the final round (no more than 1 player ahead of him; ties count, so a tie for 2nd counts for each). He won ${g.filter((x) => x.won).length} of them.`, "", "fg"); })(),
-          card("54-hole leads", lds.length ? `${lds.filter((c) => c.won).length} of ${lds.length}` : "0", lds.length ? `Leading or tied going into the final round ${lds.length} time${lds.length === 1 ? "" : "s"}; won ${lds.filter((c) => c.won).length}.` : "Never led or shared the lead going into a final round.", "", "leads"),
-          card("Wins from behind", String(wb.length), wb.length ? `Wins when he wasn't leading going into the final round; the furthest back: ${Math.max(...wb.map((w) => w.back))} shots.` : "No wins from behind the lead going into the final round.", "", "behind"),
-          /* (update 1365) no Type card */
-          card("Clutch", f(o.clutch), o.contN ? `How much better (+) or worse (−) than his usual round he plays on weekend holes in contention, per 18 holes, over ${o.contH} holes; pulled toward 0 for a small sample.` : "Not in contention on a weekend hole yet, so no Clutch number.", (o.clutch ?? 0) >= 0.005 ? "pos" : (o.clutch ?? 0) <= -0.005 ? "neg" : "", "clutch") /* (update 1180: last) */].filter(Boolean)), detBox,
-          null /* (update 1241: no line of text under the cards) */]); showDet(); } } catch (e2) { console.warn("clutch", e2); }
+        /* (update 1465) no contention cards (weekends, final groupings, 54-hole leads, wins from behind, Clutch): the results, then the season's numbers */
+        if (nEst) { mount(sumBox, [cardsEl = el("div", { class: "tr-sc-cards" }, [...base, ...sCards]), detBox]); showDet(); } void lds; void wb; } } catch (e2) { console.warn("clutch", e2); }
   })();
   const picker = el("section", { class: "panel tr-pick" }, [el("div", { class: "tr-pick-head" }, [el("p", { class: "fx-eyebrow" }, `Tournament results${who ? ` \u00b7 ${who.replace(/\s*\([^)]*\)\s*$/, "")}` : ""}`), el("div", { class: "tr-pick-sels" }, [tSel, ySel])]), sumBox, seasonBox,
     el("p", { class: "fx-eyebrow tr-list-h" }, `${whoL === "His" ? "His" : `${whoL}'s`} tournaments · tap one to open it`), listBox]);

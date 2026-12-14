@@ -6711,3 +6711,5 @@ html[data-theme] .rr-tee .rr-how { margin-top: 12px; }
 /* (update 1463) left / fairway / right */
 html[data-theme] .rr-seg.rr-side { background: #ff8a5c; color: #0b0b0c; }
 html[data-theme="light"] .rr-seg.rr-side { background: #c2410c; color: #fff; }
+/* (update 1465) off the tee: missed left / fairway / missed right, across the whole width */
+html[data-theme] .rr-lfr .rr-seg { min-width: 0; }
