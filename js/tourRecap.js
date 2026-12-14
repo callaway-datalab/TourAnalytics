@@ -3,6 +3,8 @@
 // Results › Historical shows it for the tournament opened: the week as a whole, or one round at a time.
 import { el } from "./ui.js";
 import { roundRecap } from "./roundRecap.js";
+import { distanceBucket } from "./roundCalc.js";
+import { breakParts, brkKey } from "./sg.js";
 
 const LIE = { tee: "Tee box", fairway: "Fairway", rough: "Rough", bunker: "Bunker", green: "Green", water: "Rough" };
 const lieOf = (l) => LIE[l] || "Recovery";
@@ -53,6 +55,22 @@ export function ottStats(rounds) {
   return ["Driver", "Non-Driver Woods", "Non-Driver", "Non-Driver Irons"].filter((k) => m.get(k)?.n).map((k) => { const o = m.get(k); return { k, n: o.n, sg: o.sg, fw: o.fwW ? Math.round((o.fwN / o.fwW) * o.n) : null, L: Math.round(o.L), R: Math.round(o.R), sides: o.sides }; });
 }
 
+/** (update 1470) the stats file's putts for some rounds, by break, in each of the recap's putting ranges (<5 … >25 ft):
+    { "5-10 ft": [{ l (e.g. "Uphill, left to right"), n (putts), sg }] }. The file's own ranges are placed by their middle
+    ("10-15 ft" → 12.5 ft; "<5" → 2.5; "25+" or ">25" → 26). null: the file has no breaks for them. */
+export function puttBreaks(rounds) {
+  const at = (lab) => { const t = String(lab || "").replace(/[\u2013\u2014]/g, "-"), ns = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number); if (!ns.length) return null;
+    if (/^\s*(<|under|less)/i.test(t)) return ns[0] / 2; if (ns.length === 1) return ns[0] + 1; return (ns[0] + ns[1]) / 2; };
+  const m = new Map();
+  for (const r of rounds || []) for (const x of r.shots || []) {
+    if (x.cat !== "PUTT" || !x.brk) continue; const d = at(x.dist); if (d == null) continue;
+    const k = distanceBucket("PUTT", { startDist: d }), b = brkKey(x.brk), g = m.get(k) || m.set(k, new Map()).get(k);
+    const o = g.get(b) || g.set(b, { l: breakParts(x.brk).label, n: 0, sg: 0 }).get(b); o.n += Number(x.w) || 1; o.sg += Number(x.sg) || 0;
+  }
+  if (!m.size) return null;
+  return Object.fromEntries([...m].map(([k, g]) => [k, [...g.values()].sort((p, q) => q.n - p.n)]));
+}
+
 /** The recap with its round tabs: the week, then each round. card(rd): the player's scorecard (the leaderboard's own),
  *  opened on that round, so it's shown once, here. */
 export function weekRecap({ parts, who, st, card, hero = [], hasShots, stats = [] }) {
@@ -71,7 +89,8 @@ export function weekRecap({ parts, who, st, card, hero = [], hasShots, stats = [
     box.replaceChildren(bar, roundRecap(round, {
       who, hero,
       // (update 1467) off the tee by club group from the stats file: the week's rounds, or the round's
-      ott: (() => { const rs = (stats || []).filter((r) => !r.eventLevel && (!one || String(r.roundNo) === String(one.rd))), use = rs.length ? rs : !one ? (stats || []).filter((r) => r.eventLevel) : []; const o = ottStats(use); return o.length ? o : null; })(),
+      ...(() => { const rs = (stats || []).filter((r) => !r.eventLevel && (!one || String(r.roundNo) === String(one.rd))), use = rs.length ? rs : !one ? (stats || []).filter((r) => r.eventLevel) : []; const o = ottStats(use);
+        return { ott: o.length ? o : null, breaks: puttBreaks(use) }; })(), // (update 1470) and each putting range's putts by break
       card: card ? card(one ? String(one.rd) : null) : false,
       note: hasShots ? "Strokes gained here is against the field at this course (every shot on record there, from Strategy Maps); scores are from the official scorecards." : "Hole-by-hole scores from the official scorecards. Shot detail (lies, distances, strokes gained by shot) needs this week's shots in Strategy Maps.",
     }));

@@ -1036,3 +1036,13 @@ export function formMeaning(word, { n, nL = null, u = "rounds" } = {}) {
   }[word] || "";
   return nL ? t : `${t} (Not enough ${u} yet for the longer comparison, so this is ${R} alone.)`;
 }
+
+export const brkKey = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** (moved here from yearRecap.js in update 1470) "Uphill-R2L" → { slope: "Uphill", dir: "Right to left", label: "Uphill, right to left" } */
+export function breakParts(v) {
+  const q = brkKey(v);
+  const slope = q.includes("uphill") || q.startsWith("up") ? "Uphill" : q.includes("downhill") || q.startsWith("down") ? "Downhill" : q.includes("level") || q.includes("flat") ? "Level" : null;
+  const dir = /r2l|righttoleft|rtl/.test(q) ? "Right to left" : /l2r|lefttoright|ltr/.test(q) ? "Left to right" : /straight|nobreak|none/.test(q) ? "Straight" : /double/.test(q) ? "Double breaking" : null;
+  const label = [slope, dir ? (slope ? dir.toLowerCase() : dir) : null].filter(Boolean).join(", ") || String(v);
+  return { slope, dir, label };
+}

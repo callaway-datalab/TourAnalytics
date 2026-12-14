@@ -7,6 +7,7 @@
 import { el } from "./ui.js";
 import { strokesGained, categoryOf, roundHoleScore, basicCounts, clubGroupOf, distanceBucket } from "./roundCalc.js";
 import { fmtSG, CATEGORIES } from "./sg.js";
+import { pmSel } from "./pmSel.js"; // (update 1470) the shot filters
 
 const CAT_NAME = Object.fromEntries(CATEGORIES);
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -402,17 +403,24 @@ const OTT_ORDER = ["Driver", "Non-Driver Woods", "Non-Driver", "Non-Driver Irons
 const rangeLbl = (k) => k.replace(/-/g, "–");
 const sgTrack = (v, lim) => el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(v)} ${v >= 0 ? "rr-up" : "rr-dn"}`, style: v >= 0 ? `left:50%;width:${(50 * Math.min(lim, v)) / lim}%` : `right:50%;width:${(50 * Math.min(lim, -v)) / lim}%` })]);
 const shotLi = (x) => el("li", {}, [el("span", { class: "rr-hn" }, x.hl || String(x.hole)), el("span", { class: "rr-st" }, cap(shotPhrase(x))), el("b", { class: sgTone(x.sg) }, fmtSG(x.sg))]);
-const byPlay = (p, q) => (p.rdn || 0) - (q.rdn || 0) || p.hole - q.hole;
-/** rows: [{ l, sub, bar, v (null: none), xs (its shots, to open) }]; head: [bar's heading, value's heading] */
+/** rows: [{ l, sub, bar, v (null: none), subs (update 1470: what it opens to, rows of its own [{ l, sub, bar, v }]; none: it
+    doesn't open) }]; head: [bar's heading, value's heading] */
 function rangeRows(rows, head) {
   return [
     el("div", { class: "rr-rowhead" }, [el("span", {}, ""), el("span", {}, head[0]), el("span", {}, head[1])]),
     el("div", { class: "rr-pars rr-bands rr-ranges" }, rows.map((r) => {
       const sum = el("summary", { class: `rr-parrow${r.sep ? " rr-tee3" : ""}` }, [el("span", {}, [r.l, el("small", {}, r.sub)]), r.bar, el("b", { class: r.v == null ? "" : sgTone(r.v) }, r.v == null ? "" : fmtSG(r.v))]);
-      return r.xs?.length ? el("details", { class: "rr-band" }, [sum, el("ol", { class: "rr-bandshots" }, [...r.xs].sort(byPlay).map(shotLi))]) : el("div", { class: "rr-band rr-band-flat" }, sum);
+      return r.subs?.length ? el("details", { class: "rr-band" }, [sum, el("div", { class: "rr-bandsubs" }, r.subs.map((x) => el("div", { class: "rr-parrow rr-subrow" }, [el("span", {}, [x.l, el("small", {}, x.sub)]), x.bar, el("b", { class: x.v == null ? "" : sgTone(x.v) }, x.v == null ? "" : fmtSG(x.v))])))])
+        : el("div", { class: "rr-band rr-band-flat" }, sum);
     })),
   ];
 }
+/* (update 1470) a range's shots split by the lie they were hit from: each lie's shots, how many found the green, strokes gained a round */
+const LIE_ORDER = ["Tee box", "Fairway", "Fringe", "Rough", "Sand", "Bunker", "Recovery", "Penalty"];
+const lieSubs = (xs, nR, lim) => { const by = new Map(); for (const x of xs) { const k = x.startLie || "Other"; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+  const ix = (k) => { const i = LIE_ORDER.indexOf(k); return i < 0 ? 99 : i; };
+  return [...by].sort((a, b) => ix(a[0]) - ix(b[0]) || b[1].length - a[1].length).map(([k, ys]) => { const v = ys.reduce((t, x) => t + x.sg, 0) / nR;
+    return { l: k, sub: `${ys.length} shot${ys.length === 1 ? "" : "s"} \u00b7 ${ys.filter((x) => x.endLie === "Holed" || x.endLie === "Green").length} on`, v, bar: sgTrack(v, lim) }; }); };
 const PARTS = [["L", "Missed left", "rr-side"], ["F", "Fairway", "lie-fairway"], ["R", "Missed right", "rr-side"], ["U", "Missed, side not given", "lie-missed"]];
 const lfrBar = (n, tot) => el("span", { class: "rr-mix rr-lfr rr-lfr-sm" }, PARTS.filter(([c]) => n[c]).map(([c, l, cl]) => el("span", { class: `rr-seg ${cl}`, style: `flex:${n[c]}`, title: `${l}: ${n[c]} of ${tot}` })));
 
@@ -427,7 +435,7 @@ function teeBlock(d, ott = null) {
   if (ott?.length) {
     rows = ott.map((o) => { const n = { L: o.sides ? o.L : 0, F: o.fw ?? 0, R: o.sides ? o.R : 0 }; n.U = o.fw != null ? Math.max(0, o.n - n.F - n.L - n.R) : 0;
       const known = o.fw != null || o.sides;
-      return { l: o.k, sub: [o.fw != null ? `${o.fw}/${o.n} fwy` : `${o.n} drive${o.n === 1 ? "" : "s"}`, o.sides ? `${o.L} L · ${o.R} R` : ""].filter(Boolean).join(" · "), n, bar: known ? lfrBar(n, o.n) : el("span", {}), v: o.sg / nR, xs: null }; });
+      return { l: o.k, sub: [o.fw != null ? `${o.fw}/${o.n} fwy` : `${o.n} drive${o.n === 1 ? "" : "s"}`, o.sides ? `${o.L} L · ${o.R} R` : ""].filter(Boolean).join(" · "), n, bar: known ? lfrBar(n, o.n) : el("span", {}), v: o.sg / nR }; });
   } else {
     if (all.length < 3) return null;
     const sideOf = (x) => { if (x.endLie === "Fairway") return "F"; if (x.teeMiss === "Left" || x.teeMiss === "Right") return x.teeMiss[0]; const o = offOf(x); return o == null ? "U" : o < 0 ? "L" : "R"; };
@@ -435,7 +443,7 @@ function teeBlock(d, ott = null) {
     for (const x of all) { const k = distanceBucket("OTT", { startDist: x.from, club: x.club, clubCat: x.clubCat }); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
     const hasSG = all.some((x) => x.sg != null);
     rows = OTT_ORDER.filter((k) => groups.has(k)).map((k) => { const xs = groups.get(k), n = { L: 0, F: 0, R: 0, U: 0 }; for (const x of xs) n[sideOf(x)]++;
-      return { l: k, sub: `${n.F}/${xs.length} fwy${n.L || n.R ? ` · ${n.L} L · ${n.R} R` : ""}`, n, bar: lfrBar(n, xs.length), v: hasSG ? xs.reduce((t, x) => t + (x.sg || 0), 0) / nR : null, xs }; });
+      return { l: k, sub: `${n.F}/${xs.length} fwy${n.L || n.R ? ` · ${n.L} L · ${n.R} R` : ""}`, n, bar: lfrBar(n, xs.length), v: hasSG ? xs.reduce((t, x) => t + (x.sg || 0), 0) / nR : null }; }); /* (update 1470: tee rows don't open) */
   }
   if (!rows.length) return null;
   const tot = { L: 0, F: 0, R: 0, U: 0 }; for (const r of rows) for (const c in tot) tot[c] += r.n[c] || 0;
@@ -457,23 +465,25 @@ function approachBlock(d) {
   if (ap.some(tee3)) rows.push({ l: "Par 3 tees", xs: ap.filter(tee3), sep: true });
   for (const r of rows) { r.v = r.xs.reduce((t, x) => t + x.sg, 0) / nR; r.sub = `${r.xs.filter(on).length}/${r.xs.length} on`; }
   const lim = Math.max(0.3, ...rows.map((r) => Math.abs(r.v)));
-  for (const r of rows) r.bar = sgTrack(r.v, lim);
+  for (const r of rows) { r.bar = sgTrack(r.v, lim); if (!r.sep) r.subs = lieSubs(r.xs, nR, lim); } /* (update 1470) a range opens to its lies (the par 3 tees: all from the tee, so it doesn't) */
   return section("Approach & short game", [
     ...rangeRows(rows, ["strokes gained", d.multi ? "SG / rd" : "SG"]),
-    el("p", { class: "rr-key" }, `${ap.filter(on).length} of ${ap.length} found the green · tap a row for its shots`),
+    el("p", { class: "rr-key" }, `${ap.filter(on).length} of ${ap.length} found the green · tap a range for its lies`),
   ], "rr-shots rr-rng", `${fmtSG(ap.reduce((t, x) => t + x.sg, 0))} strokes gained`);
 }
 
 /* putting: each range's strokes gained a round (the bar), putts holed underneath */
-function puttBlock(d) {
+function puttBlock(d, breaks = null) {
   const pt = d.shots.filter((x) => x.cat === "PUTT" && Number.isFinite(x.from) && x.endLie);
   if (pt.length < 4) return null;
   const nR = nRdOf(d), groups = new Map();
   for (const x of pt) { const k = distanceBucket("PUTT", { startDist: x.from }); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
   const rows = PUTT_ORDER.filter((k) => groups.has(k)).map((k) => { const xs = groups.get(k), made = xs.filter((x) => x.endLie === "Holed").length;
-    return { l: rangeLbl(k), sub: `${made}/${xs.length} holed`, v: xs.reduce((t, x) => t + (x.sg || 0), 0) / nR, xs }; });
+    return { k, l: rangeLbl(k), sub: `${made}/${xs.length} holed`, v: xs.reduce((t, x) => t + (x.sg || 0), 0) / nR, xs }; });
   const lim = Math.max(0.3, ...rows.map((r) => Math.abs(r.v)));
   for (const r of rows) r.bar = sgTrack(r.v, lim); /* (update 1470: the bar is strokes gained, like approach; holed stays in the row's small text) */
+  /* (update 1470) a range opens to its putts by break (the tour's stats file has them; entered rounds don't, so they don't open) */
+  for (const r of rows) { const bs = breaks?.[r.k]; if (bs?.length) r.subs = bs.map((b) => { const v = b.sg / nR; return { l: b.l, sub: `${Math.round(b.n)} putt${Math.round(b.n) === 1 ? "" : "s"}`, v, bar: sgTrack(v, lim) }; }); }
   const first = d.done.map((h) => pt.find((x) => x.hole === h.n && (x.rdn || 0) === (h.rd || 0))).filter(Boolean);
   const avgFirst = first.length ? first.reduce((a, x) => a + x.from, 0) / first.length : null;
   const lags = pt.filter((x) => x.from >= 20 && x.endLie === "Green");
@@ -484,15 +494,42 @@ function puttBlock(d) {
   ], "rr-putt rr-rng", `${fmtSG(d.cat.PUTT.sg)} strokes gained`);
 }
 
+/* (update 1470) best and costliest shots, or every shot (Show all, best first), picked by round, part of the game and, once a
+   part is picked, its distance range and lie */
+const ORDER_OF = { OTT: OTT_ORDER, PUTT: PUTT_ORDER };
 function shotsBlock(d) {
   if (d.sgShots.length < 6) return null;
-  const by = [...d.sgShots].sort((a, b) => b.sg - a.sg);
-  const best = by.slice(0, 3).filter((x) => x.sg > 0), worst = by.slice(-3).reverse().filter((x) => x.sg < 0);
-  const row = (x) => el("li", {}, [el("span", { class: "rr-hn" }, x.hl || String(x.hole)), el("span", { class: "rr-st" }, cap(shotPhrase(x))), el("b", { class: sgTone(x.sg) }, fmtSG(x.sg))]);
-  return section(d.multi ? "Shots of the week" : "Shots of the day", el("div", { class: "rr-best" }, [
-    best.length ? el("div", {}, [el("h4", { class: "gain" }, "Best"), el("ol", {}, best.map(row))]) : null,
-    worst.length ? el("div", {}, [el("h4", { class: "loss" }, "Costliest"), el("ol", {}, worst.map(row))]) : null,
-  ]), "rr-shots");
+  const f = { rd: "", cat: "", dist: "", lie: "", all: false };
+  const bucket = (x) => distanceBucket(x.cat, { startDist: x.from, club: x.club, clubCat: x.clubCat });
+  const body = el("div", {});
+  const draw = () => {
+    const inRd = d.sgShots.filter((x) => !f.rd || String(x.rdn) === f.rd), inCat = inRd.filter((x) => !f.cat || x.cat === f.cat);
+    const ds = f.cat ? [...new Set(inCat.map(bucket))] : [], ord = ORDER_OF[f.cat] || APP_ORDER; ds.sort((a, b) => ord.indexOf(a) - ord.indexOf(b));
+    const ls = f.cat ? [...new Set(inCat.filter((x) => !f.dist || bucket(x) === f.dist).map((x) => x.startLie).filter(Boolean))] : [];
+    ls.sort((a, b) => (LIE_ORDER.indexOf(a) + 1 || 99) - (LIE_ORDER.indexOf(b) + 1 || 99));
+    const xs = inCat.filter((x) => (!f.dist || bucket(x) === f.dist) && (!f.lie || x.startLie === f.lie));
+    const pill = (label, k, opts, all, after) => pmSel(label, f[k] ? "on" : "ghost", [["", all], ...opts.map((v) => [v, k === "dist" ? rangeLbl(v) : v])], f[k], (v) => { f[k] = v; after?.(); draw(); });
+    const rds = d.multi ? [...new Set(d.sgShots.map((x) => String(x.rdn)))].sort((a, b) => a - b) : [];
+    const bar = el("div", { class: "rr-shotf" }, [
+      rds.length > 1 ? pmSel("Round", f.rd ? "on" : "ghost", [["", "All rounds"], ...rds.map((r) => [r, `Round ${r}`])], f.rd, (v) => { f.rd = v; draw(); }) : null,
+      pmSel("Part of the game", f.cat ? "on" : "ghost", [["", "All shots"], ...Object.entries(CAT_NAME).filter(([k]) => inRd.some((x) => x.cat === k))], f.cat, (v) => { f.cat = v; f.dist = ""; f.lie = ""; draw(); }),
+      f.cat && ds.length > 1 ? pill("Distance", "dist", ds, "All distances", () => { f.lie = ""; }) : null,
+      f.cat && (ls.length > 1 || f.lie) ? pill("Lie", "lie", ls, "All lies") : null,
+      (() => { const b = el("button", { type: "button", class: `pm-pill ${f.all ? "on" : "ghost"} rr-shotall`, "aria-pressed": String(f.all) }, f.all ? "Best & costliest" : `Show all (${xs.length})`); b.addEventListener("click", () => { f.all = !f.all; draw(); }); return b; })(),
+    ]);
+    const by = [...xs].sort((a, b) => b.sg - a.sg);
+    let list;
+    if (!xs.length) list = el("p", { class: "muted" }, "No shots match.");
+    else if (f.all) list = el("ol", { class: "rr-shotlist" }, by.map(shotLi));
+    else { const best = by.slice(0, 3).filter((x) => x.sg > 0), worst = by.slice(-3).reverse().filter((x) => x.sg < 0);
+      list = el("div", { class: "rr-best" }, [
+        best.length ? el("div", {}, [el("h4", { class: "gain" }, "Best"), el("ol", {}, best.map(shotLi))]) : null,
+        worst.length ? el("div", {}, [el("h4", { class: "loss" }, "Costliest"), el("ol", {}, worst.map(shotLi))]) : null,
+      ]); }
+    body.replaceChildren(bar, list);
+  };
+  draw();
+  return section(d.multi ? "Shots of the week" : "Shots of the day", body, `rr-shots${d.multi ? " rr-shots-wk" : ""}`);
 }
 
 function clubBlock(d) {
@@ -520,7 +557,7 @@ function clubBlock(d) {
 /** opts (update 1459): who (a player's name, for "Scheffler's short game…"; none: you), card (an element shown as the
  *  scorecard instead of the recap's own, or false for none), hero (more facts for the top row: [label, value, note]),
  *  note (the line under it all; false for none). */
-export function roundRecap(round, { others = [], who = null, card, hero = [], note, ott = null } = {}) {
+export function roundRecap(round, { others = [], who = null, card, hero = [], note, ott = null, breaks = null } = {}) {
   const d = recapData(round);
   const base = recentBaseline(others.filter((r) => r.id !== round.id && r.status === "complete"));
   if (!d.done.length) return el("div", { class: "rr" }, el("p", { class: "muted center" }, "No holes finished yet: the recap fills in as you play."));
@@ -536,7 +573,7 @@ export function roundRecap(round, { others = [], who = null, card, hero = [], no
     el("div", { class: "rr-cols" }, [sgBlock(d, base), mixBlock(d)]),
     cardEl,
     // (update 1467) alike, fitted together: off the tee above putting, approach and short game beside them
-    (() => { const t = teeBlock(d, ott), pu = puttBlock(d), ap = approachBlock(d); const left = [t, pu].filter(Boolean);
+    (() => { const t = teeBlock(d, ott), pu = puttBlock(d, breaks), ap = approachBlock(d); const left = [t, pu].filter(Boolean);
       return el("div", { class: "rr-cols3" }, [left.length ? el("div", { class: "rr-stack" }, left) : null, ap]); })(),
     el("div", { class: "rr-cols" }, [shotsBlock(d), clubBlock(d)]),
     noteTxt ? el("p", { class: "muted small center rr-note" }, noteTxt) : null,

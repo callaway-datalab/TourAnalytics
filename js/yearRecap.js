@@ -5,7 +5,7 @@
 // player did what Cal's Way said against when they didn't (from the course maps' shots and Cal's targets).
 import { analyzePerformance, loadSource, loadFullField, reportDefaults } from "./reportGen.js";
 import { getState } from "./auth.js";
-import { CATEGORIES, gearInfo, statDef, distLead } from "./sg.js";
+import { CATEGORIES, gearInfo, statDef, distLead, breakParts, brkKey } from "./sg.js";
 import { formN } from "./defs.js";
 
 export const CAT_NAME = Object.fromEntries(CATEGORIES.map(([k, l]) => [k, l]));
@@ -39,15 +39,7 @@ export function toursIn(data, year) {
 
 /* ------------------------------------------------ small helpers ------------------------------------------------ */
 const lieName = (l) => { const q = String(l || "").toLowerCase(); return q.includes("fairway") || q.includes("fringe") ? "Fairway" : q.includes("rough") ? "Rough" : q.includes("bunker") || q.includes("sand") ? "Bunker" : q.includes("recovery") || q.includes("tree") ? "Recovery" : q ? "Other" : null; };
-const brkKey = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-/** "Uphill-R2L" → { slope: "Uphill", dir: "Right to left", label: "Uphill, right to left" } */
-export function breakParts(v) {
-  const q = brkKey(v);
-  const slope = q.includes("uphill") || q.startsWith("up") ? "Uphill" : q.includes("downhill") || q.startsWith("down") ? "Downhill" : q.includes("level") || q.includes("flat") ? "Level" : null;
-  const dir = /r2l|righttoleft|rtl/.test(q) ? "Right to left" : /l2r|lefttoright|ltr/.test(q) ? "Left to right" : /straight|nobreak|none/.test(q) ? "Straight" : /double/.test(q) ? "Double breaking" : null;
-  const label = [slope, dir ? (slope ? dir.toLowerCase() : dir) : null].filter(Boolean).join(", ") || String(v);
-  return { slope, dir, label };
-}
+/* breakParts / brkKey: in sg.js (update 1470: the tour recap reads putts' breaks too) */
 const byDist = (a, b) => (distLead(a) ?? 0) - (distLead(b) ?? 0) || String(a).localeCompare(String(b));
 const isFt = (s) => /ft|feet|'/i.test(String(s));
 
