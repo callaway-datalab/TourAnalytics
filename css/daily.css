@@ -6489,3 +6489,5 @@ html[data-theme] .smx .smx-br-raw.few .smx-bt i { opacity: 0.45; }
 html[data-theme] .smx .smx-bars.smx-bars-raw > .smx-bh, html[data-theme] .smx .smx-bars.smx-bars-raw > .smx-br { grid-template-columns: max(76px, var(--smx-c1, 76px)) 92px minmax(0, 1fr) 76px; }
 html[data-theme] .smx .smx-bars.smx-bars-raw .smx-bv { white-space: nowrap; }
 @media (max-width: 560px) { html[data-theme] .smx .smx-bars.smx-bars-raw > .smx-bh, html[data-theme] .smx .smx-bars.smx-bars-raw > .smx-br { grid-template-columns: max(62px, var(--smx-c1, 62px)) 70px minmax(0, 1fr) 58px; } }
+/* (update 1454) a hidden field in Round details stays hidden (the grid's display: flex !important showed Show Optimal Targets always) */
+.rd-new .rd-grid > .field[hidden] { display: none !important; }

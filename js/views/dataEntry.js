@@ -221,7 +221,8 @@ async function renderNew(main, flash, viewing = null) {
   const roundTour = () => (tourPick === "Other" ? tourIn.value.trim() : tourPick);
   // (update 1326) Optimal Targets: on a practice round at a course with the tour's maps and Cal's targets, the hole picture
   // shows Cal's targets (On) or just the hole (Off)
-  let targetsOn = true, targetsOk = false, targetsTok = 0;
+  /* (update 1454) only once a saved scorecard is picked whose course has the tour's maps (typing a course name doesn't show it) */
+  let targetsOn = true, targetsOk = false, targetsTok = 0, fromSaved = null;
   const targetPills = el("div", { class: "seg", role: "radiogroup", "aria-label": "Show Optimal Targets" });
   const targetsField = el("div", { class: "field rd-targets", hidden: true }, [el("span", { class: "rd-label" }, "Show Optimal Targets"), targetPills,
     el("p", { class: "muted small" }, "Cal\u2019s targets on each hole\u2019s picture as you enter shots (practice rounds only).")]);
@@ -230,7 +231,7 @@ async function renderNew(main, flash, viewing = null) {
     mount(targetPills, [[true, "On"], [false, "Off"]].map(([v, l]) => { const b = el("button", { type: "button", role: "radio", class: `seg-btn${targetsOn === v ? " on" : ""}`, "aria-checked": String(targetsOn === v) }, l); b.addEventListener("click", () => { targetsOn = v; drawTargets(); }); return b; }));
   };
   const checkTargets = () => { const nm = course.value.trim(), tok = ++targetsTok;
-    if (!nm) { targetsOk = false; drawTargets(); return; }
+    if (!nm || nm !== fromSaved) { targetsOk = false; drawTargets(); return; }
     import("../holeMini.js").then((m) => m.courseHasTargets(nm)).then((ok) => { if (tok === targetsTok) { targetsOk = !!ok; drawTargets(); } }).catch(() => {}); };
   let targetsT = null; course.addEventListener("input", () => { clearTimeout(targetsT); targetsT = setTimeout(checkTargets, 400); });
   course.addEventListener("change", checkTargets);
@@ -517,6 +518,7 @@ async function renderNew(main, flash, viewing = null) {
         const f = fromCards.find((x) => x.saved.id === c.id); if (!f) return;
         course.value = f.name; locationIn.value = f.location || ""; teesIn.value = "";
         pickCourse(f);
+        fromSaved = f.name; checkTargets(); // (update 1454: the targets toggle, if this course has the tour's maps)
         savedOpen = false; asking = null; drawSaved();
         flash(`Filled from your saved scorecard for ${f.name}.`, "success");
         course.scrollIntoView?.({ behavior: "smooth", block: "center" });
