@@ -6739,3 +6739,7 @@ html[data-theme] .rr-rng .rr-key { margin-top: 10px; }
 /* (update 1468) SG trends by product: the rolling average */
 html[data-theme] .pm-pt-roll { stroke: var(--ink); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; opacity: 0.9; pointer-events: none; }
 html[data-theme] .pm-pt-rollk { fill: var(--mute); font-size: 11px; font-family: var(--font-body, Inter, system-ui, sans-serif); pointer-events: none; }
+/* (update 1469) the scorecard: the Hole rows alone underlined in gold, the others a faint line; the row names only as wide as they need */
+html[data-theme] table.tr-sc-t th, html[data-theme] table.tr-sc-t td { border-bottom: 1px solid var(--bx-rule, rgba(255,255,255,0.08)) !important; }
+html[data-theme] table.tr-sc-t tr.tr-sc-hr > th, html[data-theme] table.tr-sc-t tr.tr-sc-hr > td { border-bottom: 2px solid var(--bx-band, #e3b866) !important; }
+@media (min-width: 521px) { html[data-theme] table.tr-sc-t tr > th:first-child { width: 1%; white-space: nowrap; padding-left: 8px !important; padding-right: 12px !important; } }

@@ -130,8 +130,7 @@ export function resultsView(S, rounds, field) {
   const inYr = evs.filter((e) => (st.resYear === "all" || e.year === st.resYear) && evOk(e)), who = me?.label || "", whoL = String(who).replace(/\s*\([^)]*\)\s*$/, "").trim().split(/\s+/).slice(-1)[0] || "His";
   const sumBox = el("div", { class: "tr-sum" }, el("p", { class: "muted small" }, "Loading the season…"));
   /* (update 1459) the season's strokes gained and stats from the stats file, and strokes gained event by event (tap one to open it) */
-  const seasonBox = el("div", { class: "tr-season" });
-  if (!S.resPopup) import("./tourRecap.js").then(async (TR) => { const n = await TR.tourSeason(inYr, (key) => { st.resX = null; st.resKey = key; st.resOpen = true; st.resRound = null; st.resHole = null; S.draw(); setTimeout(() => { const h = document.querySelector(".tr-xonly, .tr-story:not([hidden]), .tr-lb"); if (!h) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, h.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); }, 150); }); if (n) mount(seasonBox, n); }).catch((e) => console.warn("season", e));
+  /* (update 1469) no season charts (strokes gained event by event, where the strokes go) at the top */
   const listBox = el("div", { class: "tr-list" });
   // (update 919) opening a tournament takes you down to it, clear of the top bar; again once its first box has loaded, if that moved it
   const toDetail = () => { const go1 = () => { const n = document.querySelector(".tr-xonly, .tr-story:not([hidden]), .tr-lb"); if (!n) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, n.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); };
@@ -283,7 +282,7 @@ export function resultsView(S, rounds, field) {
         /* (update 1465) no contention cards (weekends, final groupings, 54-hole leads, wins from behind, Clutch): the results, then the season's numbers */
         if (nEst) { mount(sumBox, [cardsEl = el("div", { class: "tr-sc-cards" }, [...base, ...sCards]), detBox]); showDet(); } void lds; void wb; } } catch (e2) { console.warn("clutch", e2); }
   })();
-  const picker = el("section", { class: "panel tr-pick" }, [el("div", { class: "tr-pick-head" }, [el("p", { class: "fx-eyebrow" }, `Tournament results${who ? ` \u00b7 ${who.replace(/\s*\([^)]*\)\s*$/, "")}` : ""}`), el("div", { class: "tr-pick-sels" }, [tSel, ySel])]), sumBox, seasonBox,
+  const picker = el("section", { class: "panel tr-pick" }, [el("div", { class: "tr-pick-head" }, [el("p", { class: "fx-eyebrow" }, `Tournament results${who ? ` \u00b7 ${who.replace(/\s*\([^)]*\)\s*$/, "")}` : ""}`), el("div", { class: "tr-pick-sels" }, [tSel, ySel])]), sumBox,
     el("p", { class: "fx-eyebrow tr-list-h" }, `${whoL === "His" ? "His" : `${whoL}'s`} tournaments · tap one to open it`), listBox]);
   if (st.resX) { // (update 940) a tournament the stats file doesn't have: how it played out, the leaderboard and his scorecard
     const X = st.resX, xb = el("section", { class: "panel tr-heroes tr-xonly" }, [el("div", { class: "tr-head" }, [el("h2", {}, X.event), el("span", { class: "muted" }, `${X.year} \u00b7 ${X.tour}`)]),
