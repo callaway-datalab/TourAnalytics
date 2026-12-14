@@ -305,11 +305,34 @@ export function resultsView(S, rounds, field) {
   /* (update 1459) the player's week as the round recap draws it (the story, strokes gained, round flow, scoring, key stats, tee
      shots, putting, approaches, shots of the week), the week or a round at a time; their scorecard shown here, once */
   const recapBox = el("section", { class: "panel tr-recap", hidden: true });
+  /* (update 1462) how far left (−) or right (+) each of the player's drives went, in yards: off the line the field's drives took on
+     that hole that round (the tee to the middle of where they finished), scaled by the tee shot's own yards to the pin over its
+     length on the hole's picture. Set on the tee shot as .off; needs 5 drives in the field with places on the picture. */
+  function teeOffline(W, mine) {
+    const want = new Set(mine.filter((t) => t.par >= 4).map((t) => `${t.rd}|${t.h}`)), grp = new Map();
+    for (const t of W.trails.values()) {
+      const k = `${t.rd}|${t.h}`; if (!want.has(k) || !(t.par >= 4)) continue;
+      const qs = [...t.qs].sort((a, b) => a.st - b.st), a = qs[0], b = qs[1];
+      if (!a || !b || a.lie !== "tee" || b.st - a.st > 1 || b.lie === "water" || a.x == null || a.y == null || b.x == null || b.y == null) continue;
+      if (!grp.has(k)) grp.set(k, []); grp.get(k).push({ t, a, b });
+    }
+    for (const [k, xs] of grp) {
+      if (xs.length < 5) continue;
+      const mean = (f) => xs.reduce((s0, o) => s0 + f(o), 0) / xs.length;
+      const tx = mean((o) => o.a.x), ty = mean((o) => o.a.y), vx = mean((o) => o.b.x) - tx, vy = mean((o) => o.b.y) - ty, vl = Math.hypot(vx, vy); if (!vl) continue;
+      const sc = xs.map((o) => { const px = o.t.px, py = o.t.py, pl = px != null && py != null ? Math.hypot(px - o.a.x, py - o.a.y) : 0; return pl > 0 && o.a.d > 0 ? o.a.d / pl : null; }).filter((v) => v != null).sort((p, q) => p - q);
+      if (!sc.length) continue;
+      const ypp = sc[Math.floor(sc.length / 2)]; // (yards a pixel, the middle of the field's)
+      for (const o of xs) if (mine.includes(o.t)) { const wx = o.b.x - o.a.x, wy = o.b.y - o.a.y; o.a.off = ((vx * wy - vy * wx) / vl) * ypp; } // (the picture's y runs down: + is right)
+      void k;
+    }
+  }
   async function drawRecap(C, meRow, hero) {
     if (!me) return false;
     let W = null; try { ({ W } = await wkP); } catch { /* no shots */ }
     const pk = !W ? null : W.players.has(me.key) ? me.key : [...W.players.values()].find((p) => nameKey(p.name) === nameKey(me.label))?.pk || null;
     const trails = pk ? [...W.trails.values()].filter((t) => t.pk === pk) : [];
+    if (trails.length) teeOffline(W, trails);
     const TR = await import("./tourRecap.js");
     const pid = meRow?.pid != null ? String(meRow.pid) : null;
     const parts = TR.weekParts({ trails, cards: C, pid });

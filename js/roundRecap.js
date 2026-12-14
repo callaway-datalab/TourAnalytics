@@ -398,25 +398,82 @@ function teeBlock(d) {
   for (const h of tees) cnt[h.tee] = (cnt[h.tee] || 0) + 1;
   const parts = order.filter((k) => cnt[k]).map((k) => [k, cnt[k]]);
   const tshots = d.sgShots.filter((x) => x.cat === "OTT");
-  const drives = d.shots.filter((x) => x.i === 0 && x.par >= 4 && x.endLie && x.endLie !== "Penalty" && Number.isFinite(x.from) && Number.isFinite(x.to)).map((x) => ({ hole: x.hole, hn: x.hn, yds: x.from - (x.endLie === "Green" ? x.to / 3 : x.to), lie: x.endLie, sg: x.sg }));
+  /* (update 1462) every drive: its length, where it finished, its club, and how far left (−) or right (+) it went: yards off the
+     target line as entered, or for a tour round, off the line the field's drives took on that hole (Strategy Maps) */
+  const offOf = (x) => { const v = x.offFix != null ? x.offFix : x.missOff; return v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v); };
+  const all = d.shots.filter((x) => x.i === 0 && x.par >= 4 && x.endLie).map((x) => {
+    const ok = x.endLie !== "Penalty" && Number.isFinite(x.from) && Number.isFinite(x.to);
+    return { x, hole: x.hole, hn: x.hn, hl: x.hl || String(x.hole), yds: ok ? x.from - (x.endLie === "Green" ? x.to / 3 : x.to) : null, lie: x.endLie, sg: x.sg, club: x.club || null, off: offOf(x) };
+  });
+  const drives = all.filter((v) => v.yds != null);
   const kids = [
     el("div", { class: "rr-mix" }, parts.map(([k, v]) => el("span", { class: `rr-seg lie-${k.toLowerCase()}`, style: `flex:${v}`, title: `${k}: ${v}` }, String(v)))),
     el("p", { class: "rr-key" }, parts.map(([k, v]) => el("span", { class: "rr-kv" }, [el("i", { class: `rr-sw lie-${k.toLowerCase()}` }), `${k} ${v}`]))),
   ];
-  if (drives.length >= 3) {
+  const tip = (dv) => svg("title", {}, `${cap(dv.hn)}: ${Math.round(dv.yds)} yds${dv.club ? ` (${dv.club})` : ""}, ${dv.lie.toLowerCase()}${dv.off != null ? `, ${sideTxt(dv.off)}` : ""}${dv.sg != null ? ` (${fmtSG(dv.sg)})` : ""}`);
+  const disp = drives.filter((v) => v.off != null);
+  if (disp.length >= 3) {
+    // the dispersion: across, yards left or right; up, how far it went
+    const m = Math.max(15, ...disp.map((v) => Math.abs(v.off))), X = Math.ceil((m + 3) / 10) * 10;
+    const mn = Math.min(...disp.map((v) => v.yds)), mx = Math.max(...disp.map((v) => v.yds));
+    const lo = Math.floor((mn - 5) / 20) * 20, hi = Math.ceil((mx + 5) / 20) * 20;
+    const nL = disp.filter((v) => v.off < -0.5).length, nR = disp.filter((v) => v.off > 0.5).length, avgOff = disp.reduce((t, v) => t + v.off, 0) / disp.length;
+    const spread = Math.sqrt(disp.reduce((t, v) => t + (v.off - avgOff) ** 2, 0) / disp.length);
+    kids.push(el("p", { class: "rr-how" }, disp.some((v) => v.x.offFix != null) ? "Each dot is a drive. Across: yards left or right of the line the field's drives took on that hole. Up: how far it went." : "Each dot is a drive. Across: yards left or right of the target, as entered. Up: how far it went."));
+    kids.push(fitChart((W) => {
+      const L = 40, R = 12, top = 10, H = 200, B = 30, total = top + H + B, cxm = L + (W - L - R) / 2;
+      const x = (v) => cxm + (v / X) * ((W - L - R) / 2), y = (v) => top + H - ((v - lo) / (hi - lo)) * H;
+      const k = [];
+      for (let v = lo; v <= hi; v += hi - lo > 100 ? 40 : 20) k.push(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "rr-g" }), svg("text", { x: L - 6, y: y(v) + 4, class: "rr-ax", "text-anchor": "end" }, String(v)));
+      k.push(svg("text", { x: L + 4, y: top + 12, class: "rr-ax" }, "length, yds"));
+      const st = X > 40 ? 20 : 10;
+      for (let v = -X; v <= X; v += st) k.push(svg("line", { x1: x(v), x2: x(v), y1: top, y2: top + H, class: v ? "rr-g" : "rr-g0" }), svg("text", { x: x(v), y: top + H + 16, class: "rr-ax", "text-anchor": "middle" }, v === 0 ? "0" : `${Math.abs(v)} ${v < 0 ? "L" : "R"}`));
+      k.push(svg("text", { x: W - R, y: total - 2, class: "rr-ax", "text-anchor": "end" }, "left / right, yds"));
+      disp.forEach((dv) => k.push(svg("circle", { cx: x(Math.max(-X, Math.min(X, dv.off))), cy: y(dv.yds), r: 5.5, class: `rr-dot lie-${dv.lie.toLowerCase()}` }, tip(dv))));
+      return svg("svg", { width: W, height: total, viewBox: `0 0 ${W} ${total}`, role: "img", "aria-label": "Each drive: yards left or right against how far it went, coloured by where it finished" }, k);
+    }, "rr-disp"));
+    kids.push(el("p", { class: "rr-split-line" }, [el("span", {}, [el("b", {}, String(nL)), " left"]), el("span", {}, [el("b", {}, String(nR)), " right"]), el("span", {}, [el("b", {}, sideTxt(avgOff)), " on average"]), el("span", {}, [el("b", {}, `\u00b1${Math.round(spread)} yds`), " spread"])]));
+  } else if (drives.length >= 3) {
     const mn = Math.min(...drives.map((x) => x.yds)), mx = Math.max(...drives.map((x) => x.yds));
     const lo = Math.floor((mn - 10) / 20) * 20, hi = Math.ceil((mx + 10) / 20) * 20;
     kids.push(fitChart((W) => {
       const L = 8, R = 8, Hh = 64, x = (v) => L + ((v - lo) / (hi - lo)) * (W - L - R);
       const k = [svg("line", { x1: L, x2: W - R, y1: 30, y2: 30, class: "rr-g" })];
       for (let v = lo; v <= hi; v += (hi - lo > 120 ? 40 : 20)) k.push(svg("line", { x1: x(v), x2: x(v), y1: 26, y2: 34, class: "rr-g" }), svg("text", { x: x(v), y: 52, class: "rr-ax", "text-anchor": "middle" }, String(v)));
-      drives.forEach((dv, i) => k.push(svg("circle", { cx: x(dv.yds), cy: 30 + ((i % 3) - 1) * 7, r: 5.5, class: `rr-dot lie-${dv.lie.toLowerCase()}` }, svg("title", {}, `${cap(dv.hn)}: ${Math.round(dv.yds)} yds, ${dv.lie.toLowerCase()}${dv.sg != null ? ` (${fmtSG(dv.sg)})` : ""}`))));
+      drives.forEach((dv, i) => k.push(svg("circle", { cx: x(dv.yds), cy: 30 + ((i % 3) - 1) * 7, r: 5.5, class: `rr-dot lie-${dv.lie.toLowerCase()}` }, tip(dv))));
       k.push(svg("text", { x: W - R, y: 12, class: "rr-ax", "text-anchor": "end" }, "drive length, yds"));
       return svg("svg", { width: W, height: Hh, viewBox: `0 0 ${W} ${Hh}`, role: "img", "aria-label": "Each drive's length, coloured by where it finished" }, k);
     }, "rr-drives"));
   }
+  // (update 1462) by club where the drives have one, else by how far they went; each row opens to its drives
+  const byClub = all.filter((v) => v.club).length >= Math.max(3, all.length * 0.6) && new Set(all.map((v) => v.club).filter(Boolean)).size >= 2; // (one club for every drive: by distance instead)
+  const groups = new Map();
+  for (const v of all) {
+    const k = byClub ? v.club || "No club" : v.yds == null ? "Penalty" : `${Math.floor(v.yds / 20) * 20}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(v);
+  }
+  let rows = [...groups.entries()].map(([k, vs]) => ({ k, vs, n: vs.length, fw: vs.filter((v) => v.lie === "Fairway").length, sg: vs.reduce((t, v) => t + (v.sg || 0), 0),
+    len: vs.filter((v) => v.yds != null), off: vs.filter((v) => v.off != null) }));
+  rows.sort(byClub ? (a, b) => b.n - a.n : (a, b) => (a.k === "Penalty") - (b.k === "Penalty") || Number(b.k) - Number(a.k));
+  if (rows.length >= 2) {
+    const lim = Math.max(0.5, ...rows.map((r) => Math.abs(r.sg)));
+    const lab = (r) => (byClub || r.k === "Penalty" ? r.k : `${r.k}\u2013${Number(r.k) + 19} yds`);
+    kids.push(el("p", { class: "rr-how" }, byClub ? "By club: drives, fairways, average length and miss, and strokes gained. Tap a row for its drives." : "By how far each drive went: fairways, average miss and strokes gained. Tap a row for its drives."));
+    kids.push(el("div", { class: "rr-pars rr-bands rr-teeby" }, rows.map((r) => el("details", { class: "rr-band" }, [
+      el("summary", { class: "rr-parrow" }, [
+        el("span", {}, [lab(r), el("small", {}, [` ${r.fw}/${r.n} fwy`, byClub && r.len.length ? ` \u00b7 ${Math.round(r.len.reduce((t, v) => t + v.yds, 0) / r.len.length)} yds` : "", r.off.length ? ` \u00b7 ${sideTxt(r.off.reduce((t, v) => t + v.off, 0) / r.off.length)}` : ""].join(""))]),
+        el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(r.sg)}`, style: r.sg >= 0 ? `left:50%;width:${(50 * r.sg) / lim}%` : `right:50%;width:${(50 * -r.sg) / lim}%` })]),
+        el("b", { class: sgTone(r.sg) }, fmtSG(r.sg)),
+      ]),
+      el("ol", { class: "rr-bandshots" }, [...r.vs].sort((p, q) => (p.x.rdn || 0) - (q.x.rdn || 0) || p.hole - q.hole).map((v) => el("li", {}, [el("span", { class: "rr-hn" }, v.hl),
+        el("span", { class: "rr-st" }, [v.yds != null ? `${Math.round(v.yds)} yds` : "Penalty", v.club && !byClub ? ` (${v.club})` : "", v.yds != null ? `, ${v.lie.toLowerCase()}` : "", v.off != null ? `, ${sideTxt(v.off)}` : ""].join("")),
+        el("b", { class: sgTone(v.sg) }, v.sg != null ? fmtSG(v.sg) : "")]))),
+    ]))));
+  }
   return section("Off the tee", kids, "rr-tee", tshots.length ? `${fmtSG(d.cat.OTT.sg)} strokes gained` : null);
 }
+const sideTxt = (v) => (Math.abs(v) < 0.5 ? "on line" : `${Math.round(Math.abs(v))} yd${Math.round(Math.abs(v)) === 1 ? "" : "s"} ${v < 0 ? "left" : "right"}`);
 
 function approachBlock(d) {
   const ap = d.sgShots.filter((x) => (x.cat === "APP" || (x.cat === "ARG" && x.startLie !== "Green")) && Number.isFinite(x.from) && x.endLie);

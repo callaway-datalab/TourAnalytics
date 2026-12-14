@@ -19,7 +19,7 @@ function roundOf(rd, trails, cardRow, par) {
       const qs = [...T.qs].sort((a, b) => a.st - b.st);
       shots[`h${n}`] = qs.map((q, i) => {
         const nx = qs[i + 1];
-        const st = { startLie: i === 0 ? "Tee box" : lieOf(q.lie), startDist: q.d ?? "", sgFix: q.sg, catFix: q.cat };
+        const st = { startLie: i === 0 ? "Tee box" : lieOf(q.lie), startDist: q.d ?? "", sgFix: q.sg, catFix: q.cat, ...(i === 0 && Number.isFinite(q.off) ? { offFix: q.off } : {}) }; // (update 1462: a drive's left / right)
         if (nx) { st.endLie = nx.st - q.st > 1 || nx.lie === "water" ? "Penalty" : lieOf(nx.lie); st.endDist = nx.d ?? ""; }
         else { st.endLie = "Holed"; st.endDist = 0; }
         return st;
