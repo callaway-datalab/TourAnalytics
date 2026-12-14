@@ -854,7 +854,7 @@ export function shotMapBlock(S, mine, f) {
   let rankField = null;
   if (S.showRanks && f) { try { const { field } = cats(S, f); rankField = S.rankedField(field).filter((p) => p.key !== S.me.key).map((p) => p.rounds).filter((r) => r?.length); } catch { rankField = null; } }
   if (S.opts?.tourPool?.rounds?.length && (S.opts.entered || !rankField?.length)) rankField = S.opts.tourPool.rounds; /* (update 1434) entered rounds: ranked among the tour's players, as the tour's shot map */
-  return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, rankField, ordinal: S.ordinal, flip: true, raw: !!S.opts?.entered /* (update 1453: "Me": the values as bars, not ranks) */, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block pm-smap" }); /* (update 1265) lies down the side, distances across; full width */
+  return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, rankField, ordinal: S.ordinal, flip: true, raw: !!S.opts?.entered || mine.every((r) => r.tour === "Practice") /* (update 1453: "Me": the values as bars, not ranks; (update 1454) and the Stats page's Practice tour, where the entered rounds join the tour file's dashboard without "entered") */, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block pm-smap" }); /* (update 1265) lies down the side, distances across; full width */
 }
 // ---- SG trends by product: a bar a round / event / month / year; bars since the last change of product in gold ----
 export function productBlock(S, mine) {
