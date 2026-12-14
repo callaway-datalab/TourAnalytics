@@ -3990,7 +3990,7 @@ html[data-theme] .pm-el-t > .h { border-top: 0; padding: 0 0 4px; font: 700 10.5
 html[data-theme] .pm-el-t > .h.gold { color: var(--bx-gold); }
 html[data-theme] .pm-el-t .b { font-weight: 800; }
 html[data-theme] .pm-block .gain { color: var(--pm-gain); } html[data-theme] .pm-block .loss { color: var(--pm-loss); }
-html[data-theme] .pm-pt, html[data-theme] .pm-sc { width: 100%; min-height: 150px; }
+html[data-theme] .pm-pt, html[data-theme] .pm-sc { width: 100%; min-height: 150px; } html[data-theme] .pm-pt { min-height: 230px; }
 html[data-theme] .pm-pt svg, html[data-theme] .pm-sc svg { display: block; overflow: visible; }
 html[data-theme] .pm-pt-0 { stroke: var(--bx-rule2); }
 html[data-theme] .pm-pt-b { fill: var(--pm-mute); opacity: 0.55; }
@@ -6736,3 +6736,6 @@ html[data-theme] .rr-rng .rr-band-flat > summary::-webkit-details-marker { displ
 html[data-theme] .rr-rng .rr-parrow > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 html[data-theme] .rr-rng .rr-parrow small { display: block; }
 html[data-theme] .rr-rng .rr-key { margin-top: 10px; }
+/* (update 1468) SG trends by product: the rolling average */
+html[data-theme] .pm-pt-roll { stroke: var(--ink); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; opacity: 0.9; pointer-events: none; }
+html[data-theme] .pm-pt-rollk { fill: var(--mute); font-size: 11px; font-family: var(--font-body, Inter, system-ui, sans-serif); pointer-events: none; }

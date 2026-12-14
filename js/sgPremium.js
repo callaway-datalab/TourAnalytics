@@ -910,14 +910,23 @@ export function productBlock(S, mine) {
     mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`, noProd || i === cutAt || i > endAt ? null : fromBtn(g), noProd || i === endAt || i < cutAt ? null : toBtn(g), noProd || i < cutAt || i > endAt ? null : oneBtn(g)]); };
   say(-1);
   const chart = sized("pm-pt", (W) => {
-    const H = 150, T = 8, B = H - 22, mx = Math.max(0.5, ...list.map((g) => g.v)), mn = Math.min(0, ...list.map((g) => g.v)), y = (v) => T + ((mx - v) / (mx - mn || 1)) * (B - T);
+    const H = 230, T = 22, B = H - 22, mx = Math.max(0.5, ...list.map((g) => g.v)), mn = Math.min(0, ...list.map((g) => g.v)), y = (v) => T + ((mx - v) / (mx - mn || 1)) * (B - T); // (update 1468: taller, 150 → 230)
     const bw = W / list.length, s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
     s.append(sv("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "pm-pt-0" }));
+    /* (update 1468) the rolling average, as the PDF report's By Product: the last 12 rounds (3 events, event by event), over
+       the bars in use (none ignored); drawn after the bars */
+    const rollN = formN(by === "event"), rollPts = []; { const vals = []; const evs = [];
+      list.forEach((g, i) => { if (i < cutAt || i > endAt || skipped(g)) return;
+        if (by === "event") { evs.push(g); const w = evs.slice(-rollN), n = w.reduce((t, b) => t + b.rs.length, 0); rollPts.push([i, w.reduce((t, b) => t + b.v * b.rs.length, 0) / n]); }
+        else { for (const rd of g.rs) vals.push(noProd ? g.v : rd.shots.reduce((u, x) => u + (x.sg || 0), 0)); const w = vals.slice(-rollN); rollPts.push([i, w.reduce((t, v) => t + v, 0) / w.length]); } }); }
+    const rollEl = rollPts.length >= 2 ? sv("polyline", { points: rollPts.map(([i, v]) => `${((i + 0.5) * bw).toFixed(1)},${Math.max(T, Math.min(B, y(v))).toFixed(1)}`).join(" "), class: "pm-pt-roll", fill: "none" }) : null;
+    const rollKey = rollEl ? sv("text", { x: 4, y: 13, class: "pm-pt-rollk" }, `\u2014 rolling average, last ${rollN} ${by === "event" ? "events" : "rounds"}`) : null;
     const bars = [];
     list.forEach((g, i) => { const gold = !noProd && (!cur || i >= from), r = sv("path", { d: zbarD((i * bw + Math.min(2, bw * 0.15)).toFixed(1), Math.min(y(g.v), y(0)).toFixed(1), Math.max(1, bw - Math.min(4, bw * 0.3)).toFixed(1), Math.max(1, Math.abs(y(g.v) - y(0))).toFixed(1), Math.min(3, bw / 4), g.v >= 0), class: `pm-pt-b${gold ? " now" : ""}${i === sel ? " on" : ""}${i < cutAt || i > endAt || skipped(g) ? " cut" : ""}`, style: noProd ? null : `fill:${colorOf(g.top)}` });
       bars.push(r); s.append(r);
       if (editOn) { const h = sv("rect", { x: (i * bw).toFixed(1), y: 0, width: bw.toFixed(1), height: H, fill: "transparent", class: "pm-hit" });
         h.addEventListener("click", () => { if (g.ev) { EDIT.ev = edKey(g); S.draw(); } }); s.append(h); } });
+    if (rollEl) s.append(rollEl, rollKey);
     /* (update 1185) as Drop the worst rounds: tap anywhere on the chart, or hold and drag left and right, and the bar under the
        finger is picked as it moves; a double tap clears it */
     if (cutAt > 0) { const x = cutAt * bw; s.append(sv("rect", { x: 0, y: 0, width: x.toFixed(1), height: H - 4, class: "pm-pt-cutbg" }), sv("line", { x1: x.toFixed(1), x2: x.toFixed(1), y1: 0, y2: H - 4, class: "pm-pt-cutl" })); }
