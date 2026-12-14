@@ -305,7 +305,6 @@ export function resultsView(S, rounds, field) {
   /* (update 1459) the player's week as the round recap draws it (the story, strokes gained, round flow, scoring, key stats, tee
      shots, putting, approaches, shots of the week), the week or a round at a time; their scorecard shown here, once */
   const recapBox = el("section", { class: "panel tr-recap", hidden: true });
-  let recapCard = false;
   async function drawRecap(C, meRow, hero) {
     if (!me) return false;
     let W = null; try { ({ W } = await wkP); } catch { /* no shots */ }
@@ -316,8 +315,11 @@ export function resultsView(S, rounds, field) {
     const parts = TR.weekParts({ trails, cards: C, pid });
     if (!parts.length) return false;
     const nm = String(me.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim(), last = nm.split(/\s+/).slice(-1)[0] || nm;
-    const card = (rd) => { if (rd) st.resRound = rd; return cardFor({ name: meRow?.name || nm, pid, key: me.key, C, me: true }); };
-    const w = TR.weekRecap({ parts, who: last, st, card, hero, hasShots: trails.length > 0 });
+    /* (update 1460) the SG rank among the players with this week's shots in Strategy Maps (per round, as the cards above),
+       not the stats file's few players; no shots, no rank. The scorecard stays in the leaderboard. */
+    if (pk) { const P = W.players.get(pk), per = (p) => p.tot / Math.max(1, p.rds.size), r = rankIn([...W.players.values()].map((p) => [p.pk, per(p)]), pk);
+      if (r) hero = [...hero, ["SG rank", ord(r.r), `of ${r.n} in the field \u00b7 ${fmtSG(per(P))} a round`]]; }
+    const w = TR.weekRecap({ parts, who: last, st, card: null, hero, hasShots: trails.length > 0 });
     if (!w) return false;
     mount(recapBox, [el("p", { class: "fx-eyebrow" }, `${last}'s week \u00b7 ${ev.event} ${ev.year}`), w]);
     recapBox.hidden = false;
@@ -418,8 +420,8 @@ export function resultsView(S, rounds, field) {
     let S = null, C = null; if (B?.tid) { try { const [PI, TS] = await Promise.all([import("./playerInsights.js"), import("./tourneyStory.js")]); C = await PI.loadCards(B.tid); if (C) { S = TS.tourneyStory(C, B.rows); if (!S && C.note) console.warn("Scorecards couldn't be read; their layout:", C.note); } } catch (e) { console.warn("scorecards", e); } }
     if (S) drawStory(S, B);
     { const meRow = B?.rows?.find((r) => isMe(r.name, sgOf.get(nameKey(r.name))?.key)) || null, o = meRow ? sgOf.get(nameKey(meRow.name)) : null;
-      const hero = meRow ? [["Finish", pos(meRow.pos), `${par(meRow.total)} for the week`], ...(o ? [["SG rank", `${sgRank.get(o)}`, `${fmtSG(o.sg)} a round in the field`]] : [])] : [];
-      recapCard = await drawRecap(C, meRow, hero).catch((e) => { console.warn("recap", e); return false; }); }
+      const hero = meRow ? [["Finish", pos(meRow.pos), `${par(meRow.total)} for the week`]] : []; void o;
+      await drawRecap(C, meRow, hero).catch((e) => { console.warn("recap", e); return false; }); }
     if (B) {
       const nR = S ? Math.max(...S.series.rounds, 0) : 0, rCols = Array.from({ length: nR }, (_, i) => i + 1);
       head = ["Pos", "Player", ...rCols.map((r) => `R${r}`), "To par"];
@@ -432,13 +434,13 @@ export function resultsView(S, rounds, field) {
     } else { mount(lbBox, [el("p", { class: "fx-eyebrow" }, "Leaderboard"), el("p", { class: "muted small" }, "No leaderboard for this event yet."), me ? cardFor({ name: String(me.label || "").replace(/\s*\([^)]*\)\s*$/, ""), key: me.key, pid: null, C: null, me: true }) : null]); return; }
     let all = false; const TOP = 10;
     // (update 925) tap a player for their scorecard (the selected player's opens to start); tap again to close
-    if (st.resLbOpen?.ev !== ev.key) st.resLbOpen = { ev: ev.key, id: recapCard ? null : rows.find((r) => r.me)?.id || null }; // (update 1459) theirs is in the recap above
+    if (st.resLbOpen?.ev !== ev.key) st.resLbOpen = { ev: ev.key, id: rows.find((r) => r.me)?.id || null }; // (update 1460) theirs opens here again
     const cards = new Map(); // (each opened card kept, so its round and hole stay put while others open and close)
     const draw = () => {
       const meI = rows.findIndex((r) => r.me), shown = all ? rows : rows.filter((r, i) => i < TOP || i === meI);
       const tb = el("tbody", {}, shown.flatMap((r) => { const open = st.resLbOpen.id === r.id;
         const tr = el("tr", { class: `tr-lb-row${r.me ? " tr-lb-me" : ""}${open ? " open" : ""}`, role: "button", tabindex: "0", "aria-expanded": String(open), title: open ? "Close the scorecard" : "Open the scorecard" }, r.tds.map((td, i) => { const c = td.cloneNode(true); if (i === 1) c.prepend(el("span", { class: "tr-lb-car" }, open ? "\u25BE " : "\u25B8 ")); return c; }));
-        const go = () => { if (r.me && recapCard && !open) { const n = recapBox.querySelector(".rr-card-ext") || recapBox; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, n.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); return; } /* (update 1459) their scorecard is up in the recap */ st.resLbOpen.id = open ? null : r.id; draw(); const w = lbBox.querySelector(".tr-lb-wrap"); if (w) w.scrollLeft = 0; }; tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+        const go = () => { st.resLbOpen.id = open ? null : r.id; draw(); const w = lbBox.querySelector(".tr-lb-wrap"); if (w) w.scrollLeft = 0; }; tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
         if (!open) return [tr];
         if (!cards.has(r.id)) cards.set(r.id, cardFor({ name: r.name, pid: r.pid, key: r.key, C, me: r.me }));
         return [tr, el("tr", { class: "tr-lb-x" }, el("td", { colspan: String(head.length) }, cards.get(r.id)))]; }));

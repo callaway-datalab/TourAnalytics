@@ -6567,6 +6567,10 @@ html[data-theme] .rr-chart svg { display: block; overflow: visible; }
 .rr-seg.lie-penalty, .rr-sw.lie-penalty, .rr-dot.lie-penalty { background: #ff453a; fill: #ff453a !important; }
 html[data-theme="light"] .rr-seg.lie-fairway, html[data-theme="light"] .rr-sw.lie-fairway, html[data-theme="light"] .rr-dot.lie-fairway { background: #0f7a35; fill: #0f7a35 !important; }
 html[data-theme="light"] .rr-seg.lie-rough, html[data-theme="light"] .rr-sw.lie-rough, html[data-theme="light"] .rr-dot.lie-rough { background: #9a7a00; fill: #9a7a00 !important; }
+/* (update 1460) the legend's swatches in the lies' colours (the plain swatch's grey outranked them) */
+html[data-theme] .rr-sw.lie-fairway { background: #30d158; } html[data-theme] .rr-sw.lie-rough { background: #c9a227; } html[data-theme] .rr-sw.lie-bunker { background: #e8d3a0; }
+html[data-theme] .rr-sw.lie-recovery, html[data-theme] .rr-sw.lie-missed { background: #8a867e; } html[data-theme] .rr-sw.lie-green { background: #64d2ff; } html[data-theme] .rr-sw.lie-penalty { background: #ff453a; }
+html[data-theme="light"] .rr-sw.lie-fairway { background: #0f7a35; } html[data-theme="light"] .rr-sw.lie-rough { background: #9a7a00; }
 
 /* stacked strips: the score mix, tee-shot results */
 html[data-theme] .rr-mix { display: flex; height: 30px; border-radius: 4px; overflow: hidden; gap: 2px; }
