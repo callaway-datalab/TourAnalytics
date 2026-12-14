@@ -1159,7 +1159,7 @@ export async function render(main, { previewClient } = {}) {
     if (!sorted.length) { mount(secNav, []); mount(frontTop, []); mount(frontBox, []); mount(feed, el("p", { class: "td-wait" }, staff && !keys.length ? "Add players to your favorites (the + beside a player's name on Stats › Overview) and their stories will run here every day." : tourPick && tourPick !== ALL ? `Nothing new on the ${tourName(tourPick)} today. Try another tour, or All.` : "Stories will run here once rounds are in.")); return; }
     // the front page: the lead, and the next three (from other sections where there are some)
     // (update 779) the lead changes every 12 hours (local time): one of the top 6 stories, a different one each half day
-    const HALF = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 432e5), news0 = sorted.filter((h) => h.kind !== "Fact"), LEADS = new Set(["Result", "Milestone", "Trend", "Slide", "Equipment", "Rank"]) /* (update 781: only real news can lead: no course notes, facts or briefs) */, cands = news0.filter((h) => LEADS.has(h.kind) && h.k).slice(0, 6), pickI = cands.length ? Math.floor(hash(`lead|${HALF}|${tourPick}`) * cands.length) : 0;
+    const HALF = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 432e5), news0 = sorted.filter((h) => h.kind !== "Fact"), LEADS = new Set(["Result", "Milestone", "Trend", "Slide", "Rank"]) /* (update 781: only real news can lead: no course notes, facts or briefs) (update 1473: nor a club or ball change: In the Bag's) */, cands = news0.filter((h) => LEADS.has(h.kind) && h.k).slice(0, 6), pickI = cands.length ? Math.floor(hash(`lead|${HALF}|${tourPick}`) * cands.length) : 0;
     // (update 783) the front page is drawn again as each piece of data arrives (the season, each player's clubs and shots,
     // the course): once a lead and the three beside it are shown they stay for the half day (kept on this device), so the
     // page doesn't switch stories a few seconds after it opens
@@ -1170,7 +1170,7 @@ export async function render(main, { previewClient } = {}) {
     // (update 784) the refresh button: a different lead (at random among the top player news) and three others beside it
     if (reroll) { reroll = false; kept = null; const pool = cands.filter((h) => h.id !== shownLead), nl = pool.length ? pool[Math.floor(Math.random() * pool.length)] : cands[0];
       const others = news0.filter((h) => h !== nl).slice(0, 14).map((h) => [Math.random(), h]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); if (nl) news = [nl, ...others, ...news0.filter((h) => h !== nl && !others.includes(h))]; }
-    const keptLead = kept?.lead && byIdN.get(kept.lead);
+    const keptLead = kept?.lead && LEADS.has(byIdN.get(kept.lead)?.kind) ? byIdN.get(kept.lead) : null; /* (update 1473: a lead kept from before 1473 can be a club change: not any more) */
     if (keptLead) news = [keptLead, ...news0.filter((h) => h !== keptLead)];
     // (update 831) one player: the lead is always a milestone or a trend, the most striking either way (the best or the
     // worst news); beside it 1-2 of their ranks, how to play the next course, and What wins (else another trend or milestone)
@@ -1190,10 +1190,12 @@ export async function render(main, { previewClient } = {}) {
     if (lead?.id && LEADS.has(lead.kind)) try { localStorage.setItem(FPK, JSON.stringify({ lead: lead.id, side: fp.slice(1).map((h) => h.id) })); for (let i = localStorage.length - 1; i >= 0; i--) { const kk = localStorage.key(i); if (kk?.startsWith("ta.front|") && !kk.startsWith(`ta.front|${HALF}|`)) localStorage.removeItem(kk); } } catch { /* */ }
     // (update 837) the biggest mover leads; the next 4 beside it, or (fewer, or one player) the fixed four about them
     const movers = shownKeys().map((k) => formAll.get(k)).filter(Boolean).sort((a, b) => Math.abs(b.x.d) - Math.abs(a.x.d));
-    // (update 838) and a new club or ball with enough rounds to judge, switched to fairly recently: in the same running, by
-    // the size of its difference (strokes gained per round in its part of the game) against a form change's
+    // (update 838) a new club or ball with enough rounds to judge, switched to fairly recently (update 1473: no longer in the
+    // running for the lead; kept for the test page's readout)
     const eqRipe = sorted.filter((h) => h.id.startsWith("eq-") && h.x?.ripe && shownKeys().includes(h.k));
-    const pool = [...movers.map((h) => [h, Math.abs(h.x.d)]), ...eqRipe.map((h) => [h, Math.abs(h.x.dd)])].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+    /* (update 1473) the Player Spotlight is always the player's overall form (the last 12 against the 12 before): a club or
+       ball change no longer competes for it; it stays in In the Bag */
+    const pool = movers;
     if (window.__homeTest) window.__homeTest.eqRipe = eqRipe.map((h) => `${h.id} ${h.x.dd.toFixed(2)} since ${h.x.since}`); // (the test page)
     const moverMode = pool.length > 0, leadM = moverMode ? pool[0] : lead, others = pool.slice(1);
     // (update 848) one player: beside the hero, their At a glance (rounds in the green, best run, biggest upside, steadiest)
