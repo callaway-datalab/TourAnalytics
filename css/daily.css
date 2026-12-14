@@ -6713,3 +6713,14 @@ html[data-theme] .rr-seg.rr-side { background: #ff8a5c; color: #0b0b0c; }
 html[data-theme="light"] .rr-seg.rr-side { background: #c2410c; color: #fff; }
 /* (update 1465) off the tee: missed left / fairway / missed right, across the whole width */
 html[data-theme] .rr-lfr .rr-seg { min-width: 0; }
+/* (update 1466) the ranges' rows: a heading line, off the tee's small left / fairway / right bar per range, putting's heading */
+html[data-theme] .rr-rowhead { display: grid; grid-template-columns: minmax(84px, 30%) 1fr 52px; gap: 10px; font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 6px; }
+html[data-theme] .rr-rowhead span:last-child { text-align: right; } html[data-theme] .rr-rowhead span:nth-child(2) { text-align: center; }
+html[data-theme] .rr-ottrows .rr-parrow { grid-template-columns: minmax(84px, 30%) 1fr 52px; }
+html[data-theme] .rr-mix.rr-lfr-sm { height: 20px; border-radius: 3px; gap: 1px; }
+html[data-theme] .rr-lfr-sm .rr-seg { font-size: 11px; min-width: 0; }
+html[data-theme] .rr-pbar.rr-phead { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spacing: .05em; }
+html[data-theme] .rr-pbar.rr-phead small { font-weight: 400; color: var(--mute); font-size: 11px; white-space: nowrap; }
+html[data-theme] .rr-tee .rr-key { margin-top: 10px; }
+html[data-theme] .rr-sw.rr-side { background: #ff8a5c; } html[data-theme="light"] .rr-sw.rr-side { background: #c2410c; }
+html[data-theme] .rr-rowhead { white-space: nowrap; }
