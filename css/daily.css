@@ -6629,3 +6629,15 @@ html[data-theme] .rr-tiles { background: none; border: 0; gap: 8px; }
 html[data-theme] .rr-tile { border: 1px solid var(--rr-rule); }
 html[data-theme] .rr-key .rr-sw.rr-miss { width: 10px; height: 10px; box-sizing: border-box; flex: 0 0 10px; }
 .rr-chart .rr-missband { fill: color-mix(in srgb, var(--mute) 10%, transparent); }
+/* (update 1457) the approach rows open to their shots; par 3 tee shots as diamonds */
+html[data-theme] .rr-how { margin: -4px 0 10px; font-size: 12.5px; line-height: 1.45; color: var(--mute); }
+html[data-theme] .rr-bands { gap: 2px; margin-top: 0; }
+html[data-theme] .rr-band > summary { list-style: none; cursor: pointer; padding: 6px 0; border-radius: 4px; }
+html[data-theme] .rr-band > summary::-webkit-details-marker { display: none; }
+html[data-theme] .rr-band > summary > span:first-child::before { content: "\25B8"; display: inline-block; width: 1em; color: var(--mute); transition: transform 0.15s; }
+html[data-theme] .rr-band[open] > summary > span:first-child::before { transform: rotate(90deg); }
+html[data-theme] .rr-band .rr-tee3 { border-top: 1px dashed var(--rr-rule); padding-top: 10px; margin-top: 4px; }
+html[data-theme] .rr-bandshots { list-style: none; margin: 2px 0 10px; padding: 8px 0 0 1em; display: grid; gap: 6px; }
+html[data-theme] .rr-bandshots li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; font-size: 13px; line-height: 1.35; }
+html[data-theme] .rr-key .rr-sw.rr-dia { border-radius: 1px; transform: rotate(45deg); width: 9px; height: 9px; margin: 0 2px; background: var(--mute); }
+html[data-theme] .rr-app .rr-key + .rr-how { margin-top: 14px; }

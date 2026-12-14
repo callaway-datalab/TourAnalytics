@@ -392,41 +392,52 @@ function approachBlock(d) {
   if (ap.length < 3) return null;
   const on = (x) => x.endLie === "Green" || x.endLie === "Holed";
   const ftOf = (x) => (x.endLie === "Holed" ? 0 : x.endLie === "Green" ? x.to : null);
+  const tee3 = (x) => x.i === 0; // (update 1457) a par 3's tee shot: Approach in the tour's strokes gained, but kept out of the distance rows
   const maxIn = Math.max(60, ...ap.map((x) => x.from));
   const maxFt = Math.max(30, ...ap.filter(on).map(ftOf));
   const xHi = Math.ceil(maxIn / 25) * 25, yHi = Math.min(120, Math.ceil(maxFt / 10) * 10);
   const greens = ap.filter(on).length;
-  // strokes gained by distance in
+  // strokes gained by the distance each shot started from (shots after the tee), then the par 3 tee shots on their own
+  const rest = ap.filter((x) => !tee3(x));
   const bands = [[0, 50, "Inside 50"], [50, 100, "50–100"], [100, 150, "100–150"], [150, 200, "150–200"], [200, 9999, "200+"]]
-    .map(([a, b, l]) => { const xs = ap.filter((x) => x.from >= a && x.from < b); return { l, n: xs.length, sg: xs.reduce((t, x) => t + x.sg, 0), on: xs.filter(on).length }; }).filter((b) => b.n);
-  const lim = Math.max(0.5, ...bands.map((b) => Math.abs(b.sg)));
+    .map(([lo, hi, l]) => ({ l, xs: rest.filter((x) => x.from >= lo && x.from < hi) }));
+  bands.push({ l: "Par 3 tees", xs: ap.filter(tee3), tee: true });
+  const rows = bands.filter((r) => r.xs.length).map((r) => ({ ...r, n: r.xs.length, on: r.xs.filter(on).length, sg: r.xs.reduce((t, x) => t + x.sg, 0) }));
+  const lim = Math.max(0.5, ...rows.map((r) => Math.abs(r.sg)));
+  const shotRow = (x) => el("li", {}, [el("span", { class: "rr-hn" }, String(x.hole)), el("span", { class: "rr-st" }, cap(shotPhrase(x))), el("b", { class: sgTone(x.sg) }, fmtSG(x.sg))]);
   return section("Approach & short game", [
+    el("p", { class: "rr-how" }, "Each dot is one shot. Across: yards to the pin before the shot. Up: feet from the pin after it, for shots that finished on the green (0 = holed). Shots that missed the green sit in the top row. Diamonds are par 3 tee shots."),
     fitChart((W) => {
-      const L = 44, R = 10, top = 34, H = 170, B = 30;
+      const L = 54, R = 10, top = 34, H = 170, B = 30;
       const total = top + H + B;
       const x = (v) => L + (v / xHi) * (W - L - R);
       const y = (ft) => top + H - (Math.min(ft, yHi) / yHi) * H;
       const k = [];
-      for (let v = 0; v <= yHi; v += yHi > 60 ? 20 : 10) k.push(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v ? "rr-g" : "rr-g0" }), svg("text", { x: L - 6, y: y(v) + 4, class: "rr-ax", "text-anchor": "end" }, v === yHi ? `${v} ft` : `${v}`));
+      for (let v = 0; v <= yHi; v += yHi > 60 ? 20 : 10) k.push(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v ? "rr-g" : "rr-g0" }), svg("text", { x: L - 6, y: y(v) + 4, class: "rr-ax", "text-anchor": "end" }, v === yHi ? `${v} ft` : v === 0 ? "holed" : `${v}`));
       for (let v = 0; v <= xHi; v += xHi > 150 ? 50 : 25) k.push(svg("text", { x: x(v), y: top + H + 16, class: "rr-ax", "text-anchor": "middle" }, String(v)));
-      k.push(svg("text", { x: W - R, y: total - 2, class: "rr-ax", "text-anchor": "end" }, "yds in"));
-      // missed greens sit in a band above the chart
-      k.push(svg("rect", { x: L, y: 2, width: W - L - R, height: top - 12, class: "rr-missband" }), svg("text", { x: L - 6, y: 2 + (top - 12) / 2 + 4, class: "rr-ax", "text-anchor": "end" }, "miss"));
+      k.push(svg("text", { x: W - R, y: total - 2, class: "rr-ax", "text-anchor": "end" }, "yds to the pin"));
+      // missed greens sit in a row above the chart
+      k.push(svg("rect", { x: L, y: 2, width: W - L - R, height: top - 12, class: "rr-missband" }), svg("text", { x: L - 6, y: 2 + (top - 12) / 2 + 4, class: "rr-ax", "text-anchor": "end" }, "missed"));
       ap.forEach((a, i) => {
         const ft = ftOf(a);
-        const cy = ft == null ? 2 + (top - 12) / 2 + ((i % 3) - 1) * 4 : y(ft);
-        k.push(svg("circle", { cx: x(a.from), cy, r: 5.5, class: `rr-dot ${ft == null ? "rr-miss" : sgTone(a.sg)}${a.endLie === "Holed" ? " holed" : ""}` },
-          svg("title", {}, `Hole ${a.hole}: ${cap(shotPhrase(a))} (${fmtSG(a.sg)})`)));
+        const cx = x(a.from), cy = ft == null ? 2 + (top - 12) / 2 + ((i % 3) - 1) * 4 : y(ft);
+        const cls = `rr-dot ${ft == null ? "rr-miss" : sgTone(a.sg)}${a.endLie === "Holed" ? " holed" : ""}`;
+        const tip = svg("title", {}, `Hole ${a.hole}: ${cap(shotPhrase(a))} (${fmtSG(a.sg)})`);
+        k.push(tee3(a) ? svg("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, transform: `rotate(45 ${cx} ${cy})`, class: cls }, tip) : svg("circle", { cx, cy, r: 5.5, class: cls }, tip));
       });
-      return svg("svg", { width: W, height: total, viewBox: `0 0 ${W} ${total}`, role: "img", "aria-label": "Each approach: distance in against feet from the hole" }, k);
+      return svg("svg", { width: W, height: total, viewBox: `0 0 ${W} ${total}`, role: "img", "aria-label": "Each approach: yards to the pin before it against feet from the pin after it" }, k);
     }, "rr-prox"),
-    el("p", { class: "rr-key" }, [el("i", { class: "rr-sw gain" }), "gained", el("i", { class: "rr-sw loss" }), "lost", el("i", { class: "rr-sw rr-miss" }), `missed the green · ${greens} of ${ap.length} on`]),
-    el("div", { class: "rr-pars" }, bands.map((b) => el("div", { class: "rr-parrow" }, [
-      el("span", {}, [b.l, el("small", {}, ` ${b.on}/${b.n}`)]),
-      el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(b.sg)}`, style: b.sg >= 0 ? `left:50%;width:${(50 * b.sg) / lim}%` : `right:50%;width:${(50 * -b.sg) / lim}%` })]),
-      el("b", { class: sgTone(b.sg) }, fmtSG(b.sg)),
+    el("p", { class: "rr-key" }, [["gain", "gained"], ["loss", "lost"], ["rr-miss", "missed the green"], ["rr-dia", "par 3 tee shot"]].map(([c, t]) => el("span", { class: "rr-kv" }, [el("i", { class: `rr-sw ${c}` }), t])).concat(el("span", {}, `${greens} of ${ap.length} on the green`))),
+    el("p", { class: "rr-how" }, "Strokes gained by where each shot started. Tap a row to see its shots."),
+    el("div", { class: "rr-pars rr-bands" }, rows.map((r) => el("details", { class: "rr-band" }, [
+      el("summary", { class: `rr-parrow${r.tee ? " rr-tee3" : ""}` }, [
+        el("span", {}, [r.l, el("small", {}, ` ${r.on}/${r.n} on`)]),
+        el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(r.sg)}`, style: r.sg >= 0 ? `left:50%;width:${(50 * r.sg) / lim}%` : `right:50%;width:${(50 * -r.sg) / lim}%` })]),
+        el("b", { class: sgTone(r.sg) }, fmtSG(r.sg)),
+      ]),
+      el("ol", { class: "rr-bandshots" }, [...r.xs].sort((p, q) => p.hole - q.hole).map(shotRow)),
     ]))),
-  ], "rr-app", "strokes gained by yards in, greens hit");
+  ], "rr-app", "how close your approaches finished");
 }
 
 function puttBlock(d) {
