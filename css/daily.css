@@ -6724,3 +6724,15 @@ html[data-theme] .rr-pbar.rr-phead small { font-weight: 400; color: var(--mute);
 html[data-theme] .rr-tee .rr-key { margin-top: 10px; }
 html[data-theme] .rr-sw.rr-side { background: #ff8a5c; } html[data-theme="light"] .rr-sw.rr-side { background: #c2410c; }
 html[data-theme] .rr-rowhead { white-space: nowrap; }
+/* (update 1467) off the tee, approach and putting side by side, alike: equal panels, the same rows and bars */
+html[data-theme] .rr-cols3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 14px; align-items: stretch; }
+html[data-theme] .rr-cols3 > .rr-sec, html[data-theme] .rr-stack > .rr-sec { margin: 0; }
+html[data-theme] .rr-stack { display: flex; flex-direction: column; gap: 14px; } html[data-theme] .rr-stack > .rr-sec:last-child { flex: 1; }
+html[data-theme] .rr-rng .rr-parrow, html[data-theme] .rr-rng .rr-rowhead { grid-template-columns: minmax(92px, 38%) 1fr 48px; }
+html[data-theme] .rr-rng .rr-sgtrack, html[data-theme] .rr-rng .rr-ptrack, html[data-theme] .rr-rng .rr-mix.rr-lfr-sm { height: 10px; border-radius: 3px; }
+html[data-theme] .rr-rng .rr-mix.rr-lfr-sm { gap: 1px; }
+html[data-theme] .rr-rng .rr-band-flat > summary { list-style: none; cursor: default; }
+html[data-theme] .rr-rng .rr-band-flat > summary::-webkit-details-marker { display: none; }
+html[data-theme] .rr-rng .rr-parrow > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+html[data-theme] .rr-rng .rr-parrow small { display: block; }
+html[data-theme] .rr-rng .rr-key { margin-top: 10px; }

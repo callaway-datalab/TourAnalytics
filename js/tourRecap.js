@@ -38,9 +38,24 @@ export function weekParts({ trails = [], cards = null, pid = null }) {
     .filter((p) => Object.keys(p.shots).length || Object.keys(p.quick).length);
 }
 
+/** (update 1467) the stats file's tee shots for some rounds, by club group (Driver, Non-Driver Woods, Non-Driver Irons): drives,
+    their strokes gained, fairways hit (its Hit Fairway %, by club) and the misses left and right (its OTT Left / Right Miss
+    counts), where the file has them. [{ k, n, sg, fw (null: not in the file), L, R, sides }] */
+export function ottStats(rounds) {
+  const G = (t) => { const q = String(t || "").toLowerCase().replace(/[^a-z]/g, ""); if (!q.includes("driver")) return null; return q.includes("nondriver") ? (q.includes("wood") ? "Non-Driver Woods" : q.includes("iron") ? "Non-Driver Irons" : "Non-Driver") : "Driver"; };
+  const m = new Map(), row = (k) => m.get(k) || m.set(k, { k, n: 0, sg: 0, fwN: 0, fwW: 0, L: 0, R: 0, sides: false }).get(k);
+  for (const r of rounds || []) {
+    for (const x of r.shots || []) { if (x.cat !== "OTT") continue; const g = G(x.dist); if (!g) continue; const o = row(g); o.n += Number(x.w) || 1; o.sg += Number(x.sg) || 0; }
+    for (const ob of r.obs || []) { const g = G(ob.dist); if (!g) continue; const k = String(ob.k || ""), v = Number(ob.v); if (!Number.isFinite(v)) continue;
+      if (k === "fwy") { const w = Number(ob.w) || 1; row(g).fwN += (v > 1 ? v / 100 : v) * w; row(g).fwW += w; }
+      else if (k.startsWith("x:") && /miss/.test(k) && !/foul/.test(k)) { const o = row(g); if (/left/.test(k)) { o.L += v; o.sides = true; } else if (/right/.test(k)) { o.R += v; o.sides = true; } } }
+  }
+  return ["Driver", "Non-Driver Woods", "Non-Driver", "Non-Driver Irons"].filter((k) => m.get(k)?.n).map((k) => { const o = m.get(k); return { k, n: o.n, sg: o.sg, fw: o.fwW ? Math.round((o.fwN / o.fwW) * o.n) : null, L: Math.round(o.L), R: Math.round(o.R), sides: o.sides }; });
+}
+
 /** The recap with its round tabs: the week, then each round. card(rd): the player's scorecard (the leaderboard's own),
  *  opened on that round, so it's shown once, here. */
-export function weekRecap({ parts, who, st, card, hero = [], hasShots }) {
+export function weekRecap({ parts, who, st, card, hero = [], hasShots, stats = [] }) {
   const box = el("div", { class: "trr" });
   if (!parts.length) return null;
   const tabs = [["week", parts.length > 1 ? "The week" : `Round ${parts[0].rd}`], ...(parts.length > 1 ? parts.map((p) => [String(p.rd), `Round ${p.rd}`]) : [])];
@@ -55,6 +70,8 @@ export function weekRecap({ parts, who, st, card, hero = [], hasShots }) {
     }));
     box.replaceChildren(bar, roundRecap(round, {
       who, hero,
+      // (update 1467) off the tee by club group from the stats file: the week's rounds, or the round's
+      ott: (() => { const rs = (stats || []).filter((r) => !r.eventLevel && (!one || String(r.roundNo) === String(one.rd))), use = rs.length ? rs : !one ? (stats || []).filter((r) => r.eventLevel) : []; const o = ottStats(use); return o.length ? o : null; })(),
       card: card ? card(one ? String(one.rd) : null) : false,
       note: hasShots ? "Strokes gained here is against the field at this course (every shot on record there, from Strategy Maps); scores are from the official scorecards." : "Hole-by-hole scores from the official scorecards. Shot detail (lies, distances, strokes gained by shot) needs this week's shots in Strategy Maps.",
     }));

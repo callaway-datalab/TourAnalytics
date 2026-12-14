@@ -333,7 +333,7 @@ export function resultsView(S, rounds, field) {
     if (!parts.length) return false;
     const nm = String(me.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim(), last = nm.split(/\s+/).slice(-1)[0] || nm;
     /* (update 1460) the scorecard stays in the leaderboard */
-    const w = TR.weekRecap({ parts, who: last, st, card: null, hero, hasShots: trails.length > 0 });
+    const w = TR.weekRecap({ parts, who: last, st, card: null, hero, hasShots: trails.length > 0, stats: evRs }); // (update 1467: the stats file's rounds, for tee shots by club)
     if (!w) return false;
     mount(recapBox, [el("p", { class: "fx-eyebrow" }, `${last}'s week \u00b7 ${ev.event} ${ev.year}`), w]);
     recapBox.hidden = false;
