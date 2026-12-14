@@ -6761,3 +6761,6 @@ html[data-theme] .rr-shotlist li { display: grid; grid-template-columns: 28px 1f
 html[data-theme] .rr-shotlist li b { font-variant-numeric: tabular-nums; padding-right: 6px; }
 html[data-theme] .rr-shots-wk .rr-best li, html[data-theme] .rr-shots-wk .rr-shotlist li { grid-template-columns: 52px 1fr auto; }
 html[data-theme] .rr-shots-wk .rr-best li .rr-hn, html[data-theme] .rr-shots-wk .rr-shotlist li .rr-hn { justify-self: start; }
+/* (update 1472) the recap's scorecard: gold only under the Hole row; the row names (Par, Score, Putts, SG) a plain dividing line */
+html[data-theme] table.rr-card tbody th, html[data-theme] table.rr-card tbody td { border-bottom: 1px solid var(--rr-rule, rgba(255,255,255,0.08)) !important; }
+html[data-theme] table.rr-card thead th, html[data-theme] table.rr-card thead td { border-bottom: 2px solid var(--bx-band, #e3b866) !important; }

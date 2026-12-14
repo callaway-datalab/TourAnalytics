@@ -338,7 +338,6 @@ function cardBlock(d) {
   };
   return section("Scorecard", [
     el("div", { class: "rr-cards" }, nines.map((hs, i) => el("div", { class: "rr-cardwrap" }, table(hs, nines.length > 1 ? (i ? "In" : "Out") : "Tot")))),
-    el("p", { class: "rr-key" }, [el("span", { class: "rr-m birdie sm" }, "3"), "birdie", el("span", { class: "rr-m eagle sm" }, "2"), "eagle", el("span", { class: "rr-m bogey sm" }, "5"), "bogey", el("span", { class: "rr-m dbl sm" }, "6"), "double+"]),
   ], "rr-card-sec");
 }
 
