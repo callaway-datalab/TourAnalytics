@@ -88,8 +88,10 @@ export function tourSeason(events, open) {
   for (const [k, l, f, sub] of STATS) {
     let sw = 0, sv = 0;
     for (const e of evs) {
-      const own = e.rs.filter((r) => !r.eventLevel).flatMap((r) => (r.obs || []).filter((o) => o.k === k));
-      const list = own.length ? own : e.rs.filter((r) => r.eventLevel).flatMap((r) => (r.obs || []).filter((o) => o.k === k));
+      /* (update 1464) a round's obs can be the stats file's packed list (not an Array: flatMap kept each whole, so every stat
+         read as empty and its tile went once the full file had loaded): read one entry at a time */
+      const pick = (lev) => { const out = []; for (const r of e.rs) if (!!r.eventLevel === lev) for (const o of r.obs || []) if (o.k === k) out.push({ v: o.v, w: o.w }); return out; };
+      const own = pick(false), list = own.length ? own : pick(true);
       for (const o of list) { const w = Number(o.w) || 1; if (Number.isFinite(Number(o.v))) { sw += w; sv += Number(o.v) * w; } }
     }
     if (sw) tiles.push([l, f(sv / sw), sub, ""]);
