@@ -7,7 +7,8 @@
 import { el, mount, formatWhen, confirmAction, calAllowed } from "../ui.js";
 import { getState } from "../auth.js";
 import { UserError } from "../store.js";
-import { createRound, saveHole, saveQuickHole, updateRound, deleteRound, watchRound, watchPlayerRounds, watchMyRounds, soon } from "../rounds.js";
+import { createRound, saveHole, saveQuickHole, updateRound, deleteRound, watchRound, watchPlayerRounds, watchMyRounds, soon, localRounds } from "../rounds.js";
+import { roundRecap } from "../roundRecap.js";
 import { LIES, END_LIES, unitFor, strokesGained, holeScore, roundHoleScore, roundToPrepared, categoryOf } from "../roundCalc.js";
 import { readScorecard, readScorecardFromTaps, rotateImage, analyzeCard } from "../scorecardReader.js";
 import { detectCardGrid, gridValues, splitRow } from "../cardGrid.js";
@@ -1616,15 +1617,6 @@ function renderRound(main, params, flash, previewClient) {
   }
 
   function summary() {
-    const p = roundToPrepared({ ...round, id: roundId });
-    const per = (cat) => p.shots.filter((s) => !cat || s.cat === cat).reduce((a, s) => a + s.sg, 0);
-    const { score, par, thru } = roundTotals(round);
-    const thruAll = thru === round.holes.length;
-    const rows = round.holes.map((h) => {
-      const hs = roundHoleScore(round, h);
-      return el("tr", {}, [el("td", {}, String(h.n)), el("td", { class: "num" }, String(h.par)), el("td", { class: "num" }, h.yards ? String(h.yards) : "\u2014"),
-        el("td", { class: "num" + (hs.done ? (hs.strokes < h.par ? " good" : hs.strokes > h.par ? " bad" : "") : "") }, hs.done ? String(hs.strokes) : "\u2014")]);
-    });
     const del = canEdit() ? el("button", { type: "button", class: "link danger" }, "Delete this round") : null;
     del?.addEventListener("click", async () => {
       if (!confirmAction("Delete this round and every shot in it? This can't be undone.")) return;
@@ -1633,17 +1625,8 @@ function renderRound(main, params, flash, previewClient) {
     const reopen = canEdit() && round.status === "complete" ? el("button", { type: "button", class: "btn ghost" }, "Edit shots") : null;
     reopen?.addEventListener("click", async () => { await soon(updateRound(playerKey, roundId, { status: "in-progress" })).catch(() => {}); go(0); });
     return el("div", { class: "round-summary" }, [
-      el("div", { class: "sg-cards" }, [["", "SG: Total"], ...CATEGORIES.map(([k, l]) => [k, `SG: ${l}`])].map(([k, l]) => {
-        const v = per(k);
-        return el("div", { class: "sg-card" }, [el("h3", {}, l), el("p", { class: "sg-value", style: `color:${sgColor(v)}` }, fmtSG(v))]);
-      })),
-      el("p", { class: "muted small center" }, "Strokes gained is measured against the scoring-average baseline by lie and distance. Full charts: Analyze \u2192 Player Stats \u2192 Entered Rounds."),
-      el("div", { class: "table-scroll" }, el("table", { class: "plain stats" }, [
-        el("thead", {}, el("tr", {}, [el("th", {}, "Hole"), el("th", { class: "num" }, "Par"), el("th", { class: "num" }, "Yds"), el("th", { class: "num" }, "Score")])),
-        el("tbody", {}, rows),
-        el("tfoot", {}, el("tr", {}, [el("td", {}, "Total"), el("td", { class: "num" }, String(par)), el("td", {}),
-          el("td", { class: "num" }, thruAll ? `${score} (${toPar(score - par)})` : `${score} thru ${thru} (${toPar(score - parThru(round))})`)])),
-      ])),
+      /* (update 1456) the recap: the story, charts and stats (roundRecap.js); your recent rounds from the copies on this device */
+      roundRecap({ ...round, id: roundId }, { others: localRounds(playerKey) }),
       el("div", { class: "entry-top" }, [round.status === "complete" ? reopen : (() => { const b = el("button", { type: "button", class: "btn" }, "Back to the holes"); b.addEventListener("click", () => go(Math.max(0, round.holes.findIndex((h) => !holeScore(round.shots?.[key(h)]).done)))); return b; })(), del]),
     ]);
   }
