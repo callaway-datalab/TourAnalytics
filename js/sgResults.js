@@ -131,12 +131,12 @@ export function resultsView(S, rounds, field) {
   const sumBox = el("div", { class: "tr-sum" }, el("p", { class: "muted small" }, "Loading the season…"));
   /* (update 1459) the season's strokes gained and stats from the stats file, and strokes gained event by event (tap one to open it) */
   const seasonBox = el("div", { class: "tr-season" });
-  if (!S.resPopup) import("./tourRecap.js").then(async (TR) => { const n = await TR.tourSeason(inYr, (key) => { st.resX = null; st.resKey = key; st.resOpen = true; st.resRound = null; st.resHole = null; S.draw(); setTimeout(() => { const h = document.querySelector(".tr-heroes"); if (!h) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, h.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); }, 150); }); if (n) mount(seasonBox, n); }).catch((e) => console.warn("season", e));
+  if (!S.resPopup) import("./tourRecap.js").then(async (TR) => { const n = await TR.tourSeason(inYr, (key) => { st.resX = null; st.resKey = key; st.resOpen = true; st.resRound = null; st.resHole = null; S.draw(); setTimeout(() => { const h = document.querySelector(".tr-xonly, .tr-story:not([hidden]), .tr-lb"); if (!h) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, h.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); }, 150); }); if (n) mount(seasonBox, n); }).catch((e) => console.warn("season", e));
   const listBox = el("div", { class: "tr-list" });
   // (update 919) opening a tournament takes you down to it, clear of the top bar; again once its first box has loaded, if that moved it
-  const toDetail = () => { const go1 = () => { const n = document.querySelector(".tr-heroes"); if (!n) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, n.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); };
+  const toDetail = () => { const go1 = () => { const n = document.querySelector(".tr-xonly, .tr-story:not([hidden]), .tr-lb"); if (!n) return; const bar = Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0); window.scrollTo({ top: Math.max(0, n.getBoundingClientRect().top + window.scrollY - bar - 12), behavior: "smooth" }); };
     let moved = false; const mv = () => { moved = true; }; addEventListener("wheel", mv, { once: true, passive: true }); addEventListener("touchmove", mv, { once: true, passive: true });
-    setTimeout(go1, 120); setTimeout(() => { removeEventListener("wheel", mv); removeEventListener("touchmove", mv); if (moved) return; const n = document.querySelector(".tr-heroes"); if (n && Math.abs(n.getBoundingClientRect().top - Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0) - 12) > 40) go1(); }, 1500); };
+    setTimeout(go1, 120); setTimeout(() => { removeEventListener("wheel", mv); removeEventListener("touchmove", mv); if (moved) return; const n = document.querySelector(".tr-xonly, .tr-story:not([hidden]), .tr-lb"); if (n && Math.abs(n.getBoundingClientRect().top - Math.max(0, document.querySelector(".rail")?.getBoundingClientRect().bottom || 0) - 12) > 40) go1(); }, 1500); };
   // (update 940) his tournaments the stats file doesn't have, from the live feed's official leaderboards: in the list too (finish,
   // to par, rounds), and they open on how it played out, the leaderboard and his scorecard (no strokes gained or shots)
   const extras = [], allYr = () => [...inYr, ...extras.filter(evOk)].sort((a, b) => String(b.end).localeCompare(String(a.end)));
@@ -315,10 +315,7 @@ export function resultsView(S, rounds, field) {
     const parts = TR.weekParts({ trails, cards: C, pid });
     if (!parts.length) return false;
     const nm = String(me.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim(), last = nm.split(/\s+/).slice(-1)[0] || nm;
-    /* (update 1460) the SG rank among the players with this week's shots in Strategy Maps (per round, as the cards above),
-       not the stats file's few players; no shots, no rank. The scorecard stays in the leaderboard. */
-    if (pk) { const P = W.players.get(pk), per = (p) => p.tot / Math.max(1, p.rds.size), r = rankIn([...W.players.values()].map((p) => [p.pk, per(p)]), pk);
-      if (r) hero = [...hero, ["SG rank", ord(r.r), `of ${r.n} in the field \u00b7 ${fmtSG(per(P))} a round`]]; }
+    /* (update 1460) the scorecard stays in the leaderboard */
     const w = TR.weekRecap({ parts, who: last, st, card: null, hero, hasShots: trails.length > 0 });
     if (!w) return false;
     mount(recapBox, [el("p", { class: "fx-eyebrow" }, `${last}'s week \u00b7 ${ev.event} ${ev.year}`), w]);
@@ -549,8 +546,10 @@ export function resultsView(S, rounds, field) {
 
     shotPop = openShots;
   })().catch((e) => { console.warn("results", e); mount(heroBox, el("p", { class: "muted small" }, `This tournament couldn’t be drawn (${e?.message || e}).`)); }); // (update 760: never a blank page)
-  if (S.resPopup) return [heroBox, recapBox, storyBox, lbBox]; /* (update 1169) */
-  return [picker, heroBox, recapBox, storyBox, lbBox]; // (update 925: each player's scorecard opens inside the leaderboard)
+  /* (update 1460) the event opens on how it played out and the leaderboard, then the player's week; the old hero cards
+     (strokes gained per round against the field) aren't shown, though their shots list still serves the scorecards */
+  if (S.resPopup) return [storyBox, lbBox, recapBox]; /* (update 1169) */
+  return [picker, storyBox, lbBox, recapBox]; // (update 925: each player's scorecard opens inside the leaderboard)
 }
 
 // (update 933) how a tournament played out, and its race chart: shared by a player's tournament and Historical's

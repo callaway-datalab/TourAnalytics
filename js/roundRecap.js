@@ -155,7 +155,7 @@ export function storyOf(d, base, who = null) {
     if (worst && worst.sg < -0.1 && worst !== best) {
       let why = "";
       if (worst.k === "APP" && d.c.apps) why = ` ${d.c.appGreen} of ${d.c.apps} approaches found the green${d.c.proxN ? `, ${Math.round(d.c.proxFt / d.c.proxN)} ft from the hole on average` : ""}.`;
-      else if (worst.k === "OTT") { const t = d.done.filter((h) => h.tee); const miss = t.filter((h) => h.tee !== "Fairway"); if (t.length) why = ` ${miss.length} of ${t.length} drives missed the fairway${d.done.some((h) => h.tee === "Penalty") ? `, with ${s(d.done.filter((h) => h.tee === "Penalty").length, "penalty")}` : ""}.`; }
+      else if (worst.k === "OTT") { const t = d.done.filter((h) => h.tee && h.par >= 4); const miss = t.filter((h) => h.tee !== "Fairway"); if (t.length) why = ` ${miss.length} of ${t.length} drives missed the fairway${d.done.some((h) => h.tee === "Penalty") ? `, with ${s(d.done.filter((h) => h.tee === "Penalty").length, "penalty")}` : ""}.`; }
       else if (worst.k === "PUTT") { const three = d.done.filter((h) => h.putts >= 3).length; if (three) why = ` ${s(three, "three-putt")} did the damage.`; }
       else if (worst.k === "ARG") { const ud = d.c.udN ? `${d.c.ud} of ${d.c.udN}` : null; if (ud) why = ` ${V.You} got up and down ${ud} times after missing the green.`; }
       out.push({ tone: "loss", w: 3, text: `${worst.l} cost ${V.you} ${fmtSG(-worst.sg).replace("+", "")} strokes.${why}` });
@@ -218,10 +218,11 @@ function heroBlock(d, round, base) {
   const tp = d.done.reduce((a, h) => a + h.toPar, 0);
   const score = d.done.reduce((a, h) => a + h.score, 0);
   const all = n === d.holes.length;
-  const mix = scoreMix(d);
+  const mix = scoreMix(d), nR = d.multi ? Math.max(1, d.done.length / 18) : 1; // (rounds played, in 18s: a part round counts as part)
   const facts = [
-    ["Score", String(score), d.multi ? `${toPar(tp)} \u00b7 ${s(d.rounds.filter((r) => r.d.done.length).length, "round")}` : all ? `${toPar(tp)}` : `thru ${n}`],
-    d.hasSG ? ["SG: Total", fmtSG(d.sgTotal), base?.sgHole ? `${fmtSG(d.sgTotal - base.sgHole.total * n)} vs recent` : `${s(d.sgShots.length, "shot")}`, sgTone(d.sgTotal)] : null,
+    // (update 1460) a week: the score and strokes gained a round, the week's totals under them
+    d.multi ? ["Score / round", (score / nR).toFixed(1), `${toPar(tp)} for the week \u00b7 ${s(nR, "round")}`] : ["Score", String(score), all ? `${toPar(tp)}` : `thru ${n}`],
+    d.hasSG ? (d.multi ? ["SG: Total / round", fmtSG(d.sgTotal / nR), `${fmtSG(d.sgTotal)} for the week`, sgTone(d.sgTotal)] : ["SG: Total", fmtSG(d.sgTotal), base?.sgHole ? `${fmtSG(d.sgTotal - base.sgHole.total * n)} vs recent` : `${s(d.sgShots.length, "shot")}`, sgTone(d.sgTotal)]) : null,
     ["Birdies+", String(mix.under), `${mix.pars} pars`],
     ["Bogeys+", String(mix.over), mix.dbl ? `${mix.dbl} double or worse` : "no doubles"],
   ].filter(Boolean);
@@ -390,7 +391,7 @@ function statsBlock(d, base) {
 }
 
 function teeBlock(d) {
-  const tees = d.done.filter((h) => h.tee);
+  const tees = d.done.filter((h) => h.tee && h.par >= 4); // (update 1460) par 4s and 5s only: a par 3's tee shot is an approach
   if (tees.length < 3) return null;
   const order = ["Fairway", "Rough", "Bunker", "Recovery", "Green", "Penalty", "Missed"];
   const cnt = {};
