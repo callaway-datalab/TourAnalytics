@@ -108,7 +108,18 @@ const short = (k) => ({ [SG]: "SG/Shot", [SGR]: "SG/Round", [ATT]: "Attempts/Rnd
 /** the Shot Map. opts: { sides, popup (title, body, kick), kick, title } */
 /** (update 1276) the shot map's sums for other pages (Comparisons' Distance by distance) */
 export const smxCalc = { cellOf: (...a) => cellOf(...a), axes: (...a) => axes(...a), statsFor: (...a) => statsFor(...a), defOf: (k) => defOf(k), fmtOf: (k, v) => fmtOf(k, v), short: (k) => short(k), SG, SGR, MIN, ONE_LIE };
-export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "", rankField = null, ordinal = null, flip = false }) {
+/* (update 1453) "Me" (entered rounds): plain bars of the value itself on a fixed scale for each stat, not a rank among the tour's
+   players. [lo, hi, diverging (bars from 0)] */
+function rawScale(k, part) {
+  if (k === SG) return [-0.5, 0.5, true];
+  if (k === SGR) return [-1, 1, true];
+  if (k === FOUL) return [0, 20, false];
+  if (k === "prox") return part === "PUTT" ? [0, 10, false] : part === "ARG" ? [0, 25, false] : [0, 60, false];
+  if (k === "drive") return [200, 340, false];
+  if (defOf(k).pct) return [0, 100, false];
+  return null; // (another stat from the file: its own values set the scale)
+}
+export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "", rankField = null, ordinal = null, flip = false, raw = false }) {
   const box = el("section", { class: `smx ${cls}` });
   const two = sides.length >= 2, many = sides.length > 2; /* (update 1256) three or more (battle royale): each cell shows the leader */
   const parts = PARTS.filter(([c]) => statsFor(sides, c).length);
@@ -125,7 +136,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     const cols = ONE_LIE.has(part) && ls.length ? ls : ["*", ...ls], rows = stat === "goodLag" && ds.length ? ds : ["*", ...ds]; /* (update 1267) Good lag %: no "All" distance */
     /* (update 1263) one side with a field to rank against: under each value their rank among the players with MIN+ shots
        there (Attempts/Rnd: most attempts first); else the number of shots as before */
-    const field = !two && rankField?.length && ordinal ? rankField.map((rounds) => ({ rounds })) : null;
+    const field = !two && !raw && rankField?.length && ordinal ? rankField.map((rounds) => ({ rounds })) : null;
     const rankK = (k, c, d, l, b = B) => {
       const hi = k === ATT ? true : defOf(k).higher; if (!field || hi == null || !c || c.w < MIN) return null;
       const others = []; for (const p of field) { const o = cellOf(p, part, k, d, l, b); if (o && o.w >= MIN) others.push(o.v); }
@@ -235,6 +246,31 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     const chipsEl = () => el("div", { class: "smx-chips", role: "group", "aria-label": "Stat" }, stats.map((k) => { const b = el("button", { type: "button", class: `smx-chip${k === stat ? " on" : ""}`, "aria-pressed": String(k === stat) }, short(k)); b.addEventListener("click", () => { state.stat = k; draw(); }); return b; }));
     /* (update 1269) Player Stats: one lie at a time. Pick a lie; a row a distance, each with its value, a bar for how far up the
        field they rank from there (a mark at the middle) and the rank. Tap a row for every stat from there. */
+    /* (update 1453) "Me": each distance's value as a bar on its stat's own scale (min and max in the heading), nothing ranked */
+    if (flip && raw && !two && ds.length) {
+      let [lo0, hi0, div] = rawScale(stat, part) || [0, null, false];
+      if (hi0 == null) { const vals = ds.map((d) => cellOf(sides[0], part, stat, d, "*")?.v).filter(Number.isFinite); const top = Math.max(1, ...vals.map(Math.abs)), mag = 10 ** Math.floor(Math.log10(top)); hi0 = Math.ceil(top / mag) * mag; lo0 = Math.min(0, ...vals) < 0 ? -hi0 : 0; div = lo0 < 0; }
+      const lo = lo0, hi = hi0, pos = (v) => Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+      const ends = (v) => (stat === SG || stat === SGR ? (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "0") : defOf(stat).pct ? `${v}%` : stat === "prox" ? `${v} ft` : stat === "drive" ? `${v} yds` : `${v}`);
+      const rawBar = (d) => {
+        const c = cellOf(sides[0], part, stat, d, "*"), few = !c || c.w < MIN;
+        const fill = !c ? "width:0" : div ? (() => { const z = pos(0), p = pos(c.v); return `left:${(Math.min(z, p) * 100).toFixed(1)}%;width:${Math.max(0.6, Math.abs(p - z) * 100).toFixed(1)}%;background:${c.v >= 0 ? "hsl(120 55% 42%)" : "hsl(0 62% 50%)"}`; })()
+          : `width:${Math.max(1.5, pos(c.v) * 100).toFixed(1)}%;background:var(--pm-gold, #d9b871)`;
+        const b = el("button", { type: "button", class: `smx-br smx-br-raw${few ? " few" : ""}`, "aria-label": `${dName(d)}${unit ? ` ${unit}` : ""}, ${c ? fmtOf(stat, c.v) : "no shots"}` }, [
+          el("span", { class: "smx-bd" }, dName(d)), el("span", { class: "smx-bv num" }, c ? fmtOf(stat, c.v) : "—"),
+          el("span", { class: "smx-bt" }, [el("i", { style: fill }), div ? el("b", { style: `left:${(pos(0) * 100).toFixed(1)}%` }) : null]),
+          el("span", { class: "smx-bk num" }, c ? `${Math.round(c.w)} shot${Math.round(c.w) === 1 ? "" : "s"}` : "no shots")]);
+        b.disabled = true; b.classList.add("smx-nopop"); return b; };
+      const headR = el("div", { class: "smx-bh" }, [el("span", {}, unit || "Distance"), el("span", { class: "num" }, short(stat)),
+        el("span", { class: "smx-bhr" }, [el("span", {}, ends(lo)), div ? el("span", { style: `left:${(pos(0) * 100).toFixed(1)}%` }, "0") : null, el("span", {}, ends(hi))]), el("span", { class: "num" }, "Shots")]);
+      mount(box, [
+        el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats · ${short(stat)}`), el("h2", { class: "smx-h" }, "From every distance")]),
+        segEl(), chipsEl(),
+        el("div", { class: "pm-pills smx-ddrow" }, [pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); })]),
+        el("div", { class: "smx-bars smx-bars-raw" }, [headR, ...ds.map(rawBar)]),
+      ]);
+      return;
+    }
     if (flip && field && (def.higher != null || unranked) && ds.length) {
       /* (update 1340) every distance from every lie (and every break); a distance's lies (or a putt's breaks) in its pop-up */
       const l = "*", dRows = ds;
