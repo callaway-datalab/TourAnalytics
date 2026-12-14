@@ -403,7 +403,8 @@ function teeBlock(d) {
   const offOf = (x) => { const v = x.offFix != null ? x.offFix : x.missOff; return v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v); };
   const all = d.shots.filter((x) => x.i === 0 && x.par >= 4 && x.endLie).map((x) => {
     const ok = x.endLie !== "Penalty" && Number.isFinite(x.from) && Number.isFinite(x.to);
-    return { x, hole: x.hole, hn: x.hn, hl: x.hl || String(x.hole), yds: ok ? x.from - (x.endLie === "Green" ? x.to / 3 : x.to) : null, lie: x.endLie, sg: x.sg, club: x.club || null, off: offOf(x) };
+    return { x, hole: x.hole, hn: x.hn, hl: x.hl || String(x.hole), yds: ok ? x.from - (x.endLie === "Green" ? x.to / 3 : x.to) : null, lie: x.endLie, sg: x.sg, club: x.club || null, off: offOf(x),
+      side: offOf(x) != null ? (Math.abs(offOf(x)) < 0.5 ? null : offOf(x) < 0 ? "Left" : "Right") : x.endLie !== "Fairway" && (x.teeMiss === "Left" || x.teeMiss === "Right") ? x.teeMiss : null }; // (update 1463: the side, as entered)
   });
   const drives = all.filter((v) => v.yds != null);
   const kids = [
@@ -433,7 +434,15 @@ function teeBlock(d) {
       return svg("svg", { width: W, height: total, viewBox: `0 0 ${W} ${total}`, role: "img", "aria-label": "Each drive: yards left or right against how far it went, coloured by where it finished" }, k);
     }, "rr-disp"));
     kids.push(el("p", { class: "rr-split-line" }, [el("span", {}, [el("b", {}, String(nL)), " left"]), el("span", {}, [el("b", {}, String(nR)), " right"]), el("span", {}, [el("b", {}, sideTxt(avgOff)), " on average"]), el("span", {}, [el("b", {}, `\u00b1${Math.round(spread)} yds`), " spread"])]));
-  } else if (drives.length >= 3) {
+  } else if (all.some((v) => v.side)) {
+    /* (update 1463) the side each drive missed the fairway, as entered: left, the fairway, right (and any whose side wasn't given) */
+    const nL = all.filter((v) => v.side === "Left").length, nR = all.filter((v) => v.side === "Right").length, nF = all.filter((v) => v.lie === "Fairway").length, nU = all.length - nL - nR - nF;
+    const seg = (n, c, t) => (n ? el("span", { class: `rr-seg ${c}`, style: `flex:${n}`, title: `${t}: ${n}` }, String(n)) : null);
+    kids.push(el("p", { class: "rr-how" }, "Where the drives went: missed left, found the fairway, missed right."));
+    kids.push(el("div", { class: "rr-mix rr-lfr" }, [seg(nL, "rr-side", "Missed left"), seg(nF, "lie-fairway", "Fairway"), seg(nR, "rr-side", "Missed right"), seg(nU, "lie-missed", "Missed, side not given")]));
+    kids.push(el("p", { class: "rr-split-line" }, [el("span", {}, [el("b", {}, String(nL)), " left"]), el("span", {}, [el("b", {}, String(nF)), " fairway"]), el("span", {}, [el("b", {}, String(nR)), " right"]), nU ? el("span", {}, [el("b", {}, String(nU)), " missed, side not given"]) : null]));
+  }
+  if (disp.length < 3 && drives.length >= 3) {
     const mn = Math.min(...drives.map((x) => x.yds)), mx = Math.max(...drives.map((x) => x.yds));
     const lo = Math.floor((mn - 10) / 20) * 20, hi = Math.ceil((mx + 10) / 20) * 20;
     kids.push(fitChart((W) => {
@@ -462,12 +471,12 @@ function teeBlock(d) {
     kids.push(el("p", { class: "rr-how" }, byClub ? "By club: drives, fairways, average length and miss, and strokes gained. Tap a row for its drives." : "By how far each drive went: fairways, average miss and strokes gained. Tap a row for its drives."));
     kids.push(el("div", { class: "rr-pars rr-bands rr-teeby" }, rows.map((r) => el("details", { class: "rr-band" }, [
       el("summary", { class: "rr-parrow" }, [
-        el("span", {}, [lab(r), el("small", {}, [` ${r.fw}/${r.n} fwy`, byClub && r.len.length ? ` \u00b7 ${Math.round(r.len.reduce((t, v) => t + v.yds, 0) / r.len.length)} yds` : "", r.off.length ? ` \u00b7 ${sideTxt(r.off.reduce((t, v) => t + v.off, 0) / r.off.length)}` : ""].join(""))]),
+        el("span", {}, [lab(r), el("small", {}, [` ${r.fw}/${r.n} fwy`, byClub && r.len.length ? ` \u00b7 ${Math.round(r.len.reduce((t, v) => t + v.yds, 0) / r.len.length)} yds` : "", r.off.length ? ` \u00b7 ${sideTxt(r.off.reduce((t, v) => t + v.off, 0) / r.off.length)}` : r.vs.some((v) => v.side) ? ` \u00b7 ${r.vs.filter((v) => v.side === "Left").length} L, ${r.vs.filter((v) => v.side === "Right").length} R` : ""].join(""))]),
         el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(r.sg)}`, style: r.sg >= 0 ? `left:50%;width:${(50 * r.sg) / lim}%` : `right:50%;width:${(50 * -r.sg) / lim}%` })]),
         el("b", { class: sgTone(r.sg) }, fmtSG(r.sg)),
       ]),
       el("ol", { class: "rr-bandshots" }, [...r.vs].sort((p, q) => (p.x.rdn || 0) - (q.x.rdn || 0) || p.hole - q.hole).map((v) => el("li", {}, [el("span", { class: "rr-hn" }, v.hl),
-        el("span", { class: "rr-st" }, [v.yds != null ? `${Math.round(v.yds)} yds` : "Penalty", v.club && !byClub ? ` (${v.club})` : "", v.yds != null ? `, ${v.lie.toLowerCase()}` : "", v.off != null ? `, ${sideTxt(v.off)}` : ""].join("")),
+        el("span", { class: "rr-st" }, [v.yds != null ? `${Math.round(v.yds)} yds` : "Penalty", v.club && !byClub ? ` (${v.club})` : "", v.yds != null ? `, ${v.lie.toLowerCase()}` : "", v.off != null ? `, ${sideTxt(v.off)}` : v.side ? ` ${v.side.toLowerCase()}` : ""].join("")),
         el("b", { class: sgTone(v.sg) }, v.sg != null ? fmtSG(v.sg) : "")]))),
     ]))));
   }

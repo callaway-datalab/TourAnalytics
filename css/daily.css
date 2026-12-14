@@ -6708,3 +6708,6 @@ html[data-theme] .rr-hn { width: auto; min-width: 26px; padding: 0 6px; border-r
 html[data-theme] .rr-tee .rr-split-line { flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 4px; }
 html[data-theme] .rr-tee .rr-split-line > span { white-space: nowrap; }
 html[data-theme] .rr-tee .rr-how { margin-top: 12px; }
+/* (update 1463) left / fairway / right */
+html[data-theme] .rr-seg.rr-side { background: #ff8a5c; color: #0b0b0c; }
+html[data-theme="light"] .rr-seg.rr-side { background: #c2410c; color: #fff; }

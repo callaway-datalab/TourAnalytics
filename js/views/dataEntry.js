@@ -925,7 +925,7 @@ function renderRound(main, params, flash, previewClient) {
     saveTimer = setTimeout(save, 600);
   }
   const missNum = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) || !Number(v) ? null : Math.round(Number(v) * 10) / 10);
-  const cleanStrokes = () => strokes.map(({ startLie, startDist, endLie, endDist, manualStart, club, clubMake, clubCat, clubId, missLong, missOff, said }) => ({
+  const cleanStrokes = () => strokes.map(({ startLie, startDist, endLie, endDist, manualStart, club, clubMake, clubCat, clubId, missLong, missOff, teeMiss, said }) => ({
     ...(said && !endLie ? { said: true } : {}), /* (update 1449) a shot told to Cal without its finish yet: kept for the next thing said */
     ...(club ? { club } : {}), ...(club && clubMake ? { clubMake } : {}), ...(club && clubCat ? { clubCat } : {}), ...(club && clubId ? { clubId } : {}),
     startLie, startDist: startDist === "" || startDist === null ? null : Number(startDist), endLie,
@@ -934,6 +934,7 @@ function renderRound(main, params, flash, previewClient) {
     // (update 274) the miss, optional: long (+) / short (−) and offline right (+) / left (−), in the "distance left" unit
     ...(endLie !== "Holed" && missNum(missLong) != null ? { missLong: missNum(missLong) } : {}),
     ...(endLie !== "Holed" && missNum(missOff) != null ? { missOff: missNum(missOff) } : {}),
+    ...((teeMiss === "Left" || teeMiss === "Right") && endLie && endLie !== "Fairway" && endLie !== "Holed" ? { teeMiss } : {}), // (update 1463) a drive that missed the fairway: which side
   }));
   async function save() {
     const h = hole();
@@ -1486,6 +1487,8 @@ function renderRound(main, params, flash, previewClient) {
     return sel;
   }
 
+  const teeMissable = (s, i) => i === 0 && s.startLie === "Tee box" && hole().par >= 4 && !!s.endLie && s.endLie !== "Fairway" && s.endLie !== "Holed";
+  const teeSide = (s, i) => (teeMissable(s, i) && (s.teeMiss === "Left" || s.teeMiss === "Right") ? s.teeMiss : null);
   function strokeCard(s, i, ro) {
     const sg = strokesGained(s);
     if (!s.open && isComplete(s)) {
@@ -1495,7 +1498,7 @@ function renderRound(main, params, flash, previewClient) {
       const short = (l) => SHORT_LIE[l] || l, su = (u) => (u === "yds" ? "y" : "ft");
       const band = el("button", { type: "button", class: "shot-band", "data-i": String(i), "aria-expanded": "false", "aria-label": `Shot ${i + 1}: ${full}. Tap to edit.`, title: full }, [
         el("span", { class: "band-n" }, String(i + 1)),
-        el("span", { class: "band-text" }, `${s.club ? `${s.club} \u00b7 ` : ""}${short(s.startLie)} ${s.startDist}${su(u1)} \u2192 ${s.endLie === "Holed" ? "Holed" : `${short(s.endLie)} ${s.endDist}${su(u2)}`}`),
+        el("span", { class: "band-text" }, `${s.club ? `${s.club} \u00b7 ` : ""}${short(s.startLie)} ${s.startDist}${su(u1)} \u2192 ${s.endLie === "Holed" ? "Holed" : `${short(s.endLie)}${teeSide(s, i) ? ` ${teeSide(s, i).toLowerCase()}` : ""} ${s.endDist}${su(u2)}`}`),
         el("span", { class: "band-sg", style: sg === null ? "" : `color:${sgColor(sg)}` }, sg === null ? "" : fmtSG(sg)),
         el("span", { class: "band-edit", "aria-hidden": "true" }, "\u270E"),
       ]);
@@ -1584,6 +1587,9 @@ function renderRound(main, params, flash, previewClient) {
           else if (s.endDist === 0) s.endDist = "";
           changed(true, i);
         }, `Shot ${i + 1} result`)]),
+      /* (update 1463) a tee shot on a par 4 or 5 that missed the fairway: left or right (optional; tap again to clear) */
+      teeMissable(s, i) ? el("div", { class: "ra-end ra-side" }, [el("p", { class: "ra-l" }, ["Missed ", el("em", {}, "optional")]),
+        chips(["Left", "Right"], s.teeMiss, (l) => { s.teeMiss = s.teeMiss === l ? undefined : l; changed(true, i); }, `Shot ${i + 1} missed left or right`)]) : null,
       left,
       // Next shot (Done) switches on as soon as the shot has a start, a finish and the distance left
       ro ? null : (() => {
