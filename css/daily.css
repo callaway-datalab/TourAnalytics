@@ -6743,3 +6743,8 @@ html[data-theme] .pm-pt-rollk { fill: var(--mute); font-size: 11px; font-family:
 html[data-theme] table.tr-sc-t th, html[data-theme] table.tr-sc-t td { border-bottom: 1px solid var(--bx-rule, rgba(255,255,255,0.08)) !important; }
 html[data-theme] table.tr-sc-t tr.tr-sc-hr > th, html[data-theme] table.tr-sc-t tr.tr-sc-hr > td { border-bottom: 2px solid var(--bx-band, #e3b866) !important; }
 @media (min-width: 521px) { html[data-theme] table.tr-sc-t tr > th:first-child { width: 1%; white-space: nowrap; padding-left: 8px !important; padding-right: 12px !important; } }
+/* (update 1470: bars that grow from the middle are square at 0, rounded only at the far end; rr-up grows right, rr-dn grows left) */
+html[data-theme] .rr-sgfill.rr-up { border-radius: 0 3px 3px 0; }
+html[data-theme] .rr-sgfill.rr-dn { border-radius: 3px 0 0 3px; }
+html[data-theme] .cmp-cond-bar .b.pos { border-radius: 0 999px 999px 0; }
+html[data-theme] .cmp-cond-bar .b.neg { border-radius: 999px 0 0 999px; }

@@ -133,7 +133,7 @@ export function catBlock(sgRows, sgHoles, title = "Where your strokes go", unitW
   return section(title, [
     el("div", { class: "rr-sgbars" }, CATEGORIES.map(([k, l]) => el("div", { class: "rr-sgrow" }, [
       el("span", { class: "rr-sgl" }, [l, el("small", {}, "per 18 holes")]),
-      el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${tone(v[k])}`, style: v[k] >= 0 ? `left:50%;width:${(50 * v[k]) / lim}%` : `right:50%;width:${(50 * -v[k]) / lim}%` })]),
+      el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${tone(v[k])} ${v[k] >= 0 ? "rr-up" : "rr-dn"}`, style: v[k] >= 0 ? `left:50%;width:${(50 * v[k]) / lim}%` : `right:50%;width:${(50 * -v[k]) / lim}%` })]),
       el("b", { class: `rr-sgv ${tone(v[k])}` }, fmtSG(v[k])),
     ]))),
     v[worst] < -0.2 ? el("p", { class: "pxr-call" }, [el("b", {}, "Biggest gain on offer: "), `${nm[worst].toLowerCase()}, ${fmtSG(v[worst]).replace("-", "−")} per 18 holes.${v[best] > 0.2 ? ` Your strength: ${nm[best].toLowerCase()} (${fmtSG(v[best])}).` : ""}`]) : null,

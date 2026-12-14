@@ -247,7 +247,7 @@ function sgBlock(d, base) {
       el("span", { class: "rr-sgl" }, [r.l, el("small", {}, s(r.cnt, "shot"))]),
       el("span", { class: "rr-sgtrack" }, [
         el("i", { class: "rr-mid" }),
-        el("span", { class: `rr-sgfill ${sgTone(r.v)}`, style: r.v >= 0 ? `left:50%;width:${pct(r.v)}%` : `right:50%;width:${pct(r.v)}%` }),
+        el("span", { class: `rr-sgfill ${sgTone(r.v)} ${r.v >= 0 ? "rr-up" : "rr-dn"}`, style: r.v >= 0 ? `left:50%;width:${pct(r.v)}%` : `right:50%;width:${pct(r.v)}%` }),
         r.avg != null ? el("i", { class: "rr-avg", style: `left:${pos(r.avg)}%`, title: `Your recent average: ${fmtSG(r.avg)}` }) : null,
       ]),
       el("b", { class: `rr-sgv ${sgTone(r.v)}` }, fmtSG(r.v)),
@@ -354,7 +354,7 @@ function mixBlock(d) {
     el("p", { class: "rr-key" }, parts.map(([c, l, v]) => el("span", { class: "rr-kv" }, [el("i", { class: `rr-sw ${c}` }), `${l} ${v}`]))),
     el("div", { class: "rr-pars" }, byPar.map((x) => el("div", { class: "rr-parrow" }, [
       el("span", {}, [`Par ${x.p}s`, el("small", {}, ` ${x.n}`)]),
-      el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${x.avg < 0 ? "gain" : x.avg > 0 ? "loss" : "flat"}`, style: x.avg <= 0 ? `right:50%;width:${(50 * -x.avg) / lim}%` : `left:50%;width:${(50 * x.avg) / lim}%` })]),
+      el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${x.avg < 0 ? "gain" : x.avg > 0 ? "loss" : "flat"} ${x.avg <= 0 ? "rr-dn" : "rr-up"}`, style: x.avg <= 0 ? `right:50%;width:${(50 * -x.avg) / lim}%` : `left:50%;width:${(50 * x.avg) / lim}%` })]),
       el("b", { class: x.avg < 0 ? "gain" : x.avg > 0 ? "loss" : "flat" }, `${x.avg > 0 ? "+" : x.avg < 0 ? "−" : ""}${Math.abs(x.avg).toFixed(2)}`),
     ]))),
     d.multi ? el("p", { class: "rr-split-line" }, d.rounds.filter((r) => r.d.done.length).map((r) => el("span", {}, [`R${r.rd} `, el("b", {}, toPar(r.d.done.reduce((a, h) => a + h.toPar, 0))), r.d.done.length === r.d.holes.length ? ` (${r.d.done.reduce((a, h) => a + h.score, 0)})` : ` thru ${r.d.done.length}`])))
@@ -400,7 +400,7 @@ const APP_ORDER = ["<30 yds", "30-50 yds", "50-100 yds", "100-120 yds", "120-140
 const PUTT_ORDER = ["<5 ft", "5-10 ft", "10-15 ft", "15-20 ft", "20-25 ft", ">25 ft"];
 const OTT_ORDER = ["Driver", "Non-Driver Woods", "Non-Driver", "Non-Driver Irons", "Tee shots"];
 const rangeLbl = (k) => k.replace(/-/g, "–");
-const sgTrack = (v, lim) => el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(v)}`, style: v >= 0 ? `left:50%;width:${(50 * Math.min(lim, v)) / lim}%` : `right:50%;width:${(50 * Math.min(lim, -v)) / lim}%` })]);
+const sgTrack = (v, lim) => el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(v)} ${v >= 0 ? "rr-up" : "rr-dn"}`, style: v >= 0 ? `left:50%;width:${(50 * Math.min(lim, v)) / lim}%` : `right:50%;width:${(50 * Math.min(lim, -v)) / lim}%` })]);
 const shotLi = (x) => el("li", {}, [el("span", { class: "rr-hn" }, x.hl || String(x.hole)), el("span", { class: "rr-st" }, cap(shotPhrase(x))), el("b", { class: sgTone(x.sg) }, fmtSG(x.sg))]);
 const byPlay = (p, q) => (p.rdn || 0) - (q.rdn || 0) || p.hole - q.hole;
 /** rows: [{ l, sub, bar, v (null: none), xs (its shots, to open) }]; head: [bar's heading, value's heading] */
@@ -464,20 +464,22 @@ function approachBlock(d) {
   ], "rr-shots rr-rng", `${fmtSG(ap.reduce((t, x) => t + x.sg, 0))} strokes gained`);
 }
 
-/* putting: each range's putts holed (the bar) and strokes gained a round */
+/* putting: each range's strokes gained a round (the bar), putts holed underneath */
 function puttBlock(d) {
   const pt = d.shots.filter((x) => x.cat === "PUTT" && Number.isFinite(x.from) && x.endLie);
   if (pt.length < 4) return null;
   const nR = nRdOf(d), groups = new Map();
   for (const x of pt) { const k = distanceBucket("PUTT", { startDist: x.from }); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
   const rows = PUTT_ORDER.filter((k) => groups.has(k)).map((k) => { const xs = groups.get(k), made = xs.filter((x) => x.endLie === "Holed").length;
-    return { l: rangeLbl(k), sub: `${made}/${xs.length} holed`, bar: el("span", { class: "rr-ptrack" }, el("span", { class: "rr-pfill", style: `width:${(100 * made) / xs.length}%` })), v: xs.reduce((t, x) => t + (x.sg || 0), 0) / nR, xs }; });
+    return { l: rangeLbl(k), sub: `${made}/${xs.length} holed`, v: xs.reduce((t, x) => t + (x.sg || 0), 0) / nR, xs }; });
+  const lim = Math.max(0.3, ...rows.map((r) => Math.abs(r.v)));
+  for (const r of rows) r.bar = sgTrack(r.v, lim); /* (update 1470: the bar is strokes gained, like approach; holed stays in the row's small text) */
   const first = d.done.map((h) => pt.find((x) => x.hole === h.n && (x.rdn || 0) === (h.rd || 0))).filter(Boolean);
   const avgFirst = first.length ? first.reduce((a, x) => a + x.from, 0) / first.length : null;
   const lags = pt.filter((x) => x.from >= 20 && x.endLie === "Green");
   const lagLeft = lags.length ? lags.reduce((a, x) => a + x.to, 0) / lags.length : null;
   return section("Putting", [
-    ...rangeRows(rows, ["holed", d.multi ? "SG / rd" : "SG"]),
+    ...rangeRows(rows, ["strokes gained", d.multi ? "SG / rd" : "SG"]),
     el("p", { class: "rr-key" }, [avgFirst != null ? `First putts ${Math.round(avgFirst)} ft on average` : null, avgFirst != null && lagLeft != null ? " · " : null, lagLeft != null ? `lags from 20 ft+ left ${fmt1(lagLeft)} ft` : null]),
   ], "rr-putt rr-rng", `${fmtSG(d.cat.PUTT.sg)} strokes gained`);
 }
@@ -509,7 +511,7 @@ function clubBlock(d) {
   const lim = Math.max(0.5, ...rows.map((r) => Math.abs(r.sg)));
   return section("By club", el("div", { class: "rr-pars" }, rows.map((r) => el("div", { class: "rr-parrow" }, [
     el("span", {}, [r.k, el("small", {}, ` ${r.n}`)]),
-    el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(r.sg)}`, style: r.sg >= 0 ? `left:50%;width:${(50 * r.sg) / lim}%` : `right:50%;width:${(50 * -r.sg) / lim}%` })]),
+    el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(r.sg)} ${r.sg >= 0 ? "rr-up" : "rr-dn"}`, style: r.sg >= 0 ? `left:50%;width:${(50 * r.sg) / lim}%` : `right:50%;width:${(50 * -r.sg) / lim}%` })]),
     el("b", { class: sgTone(r.sg) }, fmtSG(r.sg)),
   ]))), "rr-club", "strokes gained with each club (putter aside)");
 }
