@@ -106,6 +106,7 @@ function filtersPanel(f, { n = 0, presets = [], onChange = () => {} } = {}) {
 function startRound(ctx, { mode, course, opts = {}, holes, gameId = null, gameDef = null, extra = {} }) {
   const s = { ...extra, id: ctx.newId(), cat: "ROUND", mode, gameId, gameDef, course, opts, holes, cur: 0, status: "active", startedAt: new Date().toISOString(), playerKey: ctx.playerKey, playerLabel: ctx.label, distOnly: true };
   ctx.add(s); ctx.save(s, true);
+  import("../usage.js").then((u) => u.trackOnce("pr_start", s.id)).catch(() => {}); // (update 1476)
   ctx.go({ name: "round", session: s });
 }
 export { startRound };
@@ -1073,6 +1074,7 @@ async function finishRound(ctx, s, early = false) {
     s.game = { score: sm.score, target: game.target, complete, passed: complete && passedIt(game, sm.score), best: complete && (before == null || sm.score < before) };
   }
   await ctx.save(s, true);
+  import("../usage.js").then((u) => u.trackOnce("pr_save", s.id)).catch(() => {}); // (update 1476)
   ctx.go({ name: "roundEnd", session: s });
 }
 

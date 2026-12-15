@@ -37,6 +37,9 @@ export async function listSessions(owner, { oldUid = null } = {}) {
 
 /** Save a whole session (shots, results, summary). Firestore can't store `undefined`, so it's cleaned out first. */
 export async function saveSession(owner, s) {
+  /* (update 1476) a practice round's stages, once each, for the admin's Usage: a hole finished, every hole finished */
+  if (s?.cat === "ROUND" && Array.isArray(s.holes)) { const n = s.holes.filter((h) => h.done).length;
+    if (n) import("../usage.js").then((u) => { u.trackOnce("pr_hole", s.id); if (n === s.holes.length) u.trackOnce("pr_all", s.id); }).catch(() => {}); }
   await setDoc(doc(db, "practice", owner, "sessions", s.id), { ...clean(s), updatedAt: serverTimestamp() });
 }
 export const deleteSession = (owner, id) => deleteDoc(doc(db, "practice", owner, "sessions", id));

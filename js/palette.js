@@ -32,7 +32,8 @@ function go(href, p = null) { if (p) setCurrent({ key: p.key, label: p.label });
 let vvOff = null;
 function fitVV() { const vv = window.visualViewport; if (!box || !vv) return; box.style.top = `${Math.round(vv.offsetTop)}px`; box.style.height = `${Math.round(vv.height)}px`; box.style.bottom = "auto"; box.style.setProperty("--pal-h", `${Math.round(vv.height)}px`); }
 function watchVV() { const vv = window.visualViewport; if (!vv) return; const f = () => fitVV(); vv.addEventListener("resize", f); vv.addEventListener("scroll", f); vvOff = () => { vv.removeEventListener("resize", f); vv.removeEventListener("scroll", f); vvOff = null; }; fitVV(); }
-function close() { if (!box) return; vvOff?.(); box.remove(); box = null; document.body.classList.remove("pal-open"); }
+let lastQ = null; // (update 1476) the last search typed, and whether it found anything
+function close() { if (!box) return; if (lastQ) { const q = lastQ; import("./usage.js").then((u) => u.trackSearch(q.q, q.found)).catch(() => {}); lastQ = null; } vvOff?.(); box.remove(); box = null; document.body.classList.remove("pal-open"); }
 
 /** (update 817) pick: the header's player picker: players only; a pick becomes the player on every page (the page stays) */
 export async function openPalette(q0 = "", { pick = false } = {}) {
@@ -54,6 +55,7 @@ export async function openPalette(q0 = "", { pick = false } = {}) {
     // the best match leads, whatever its kind
     const groups = [["Players", P], ["Pages", G], ["Courses", C]].filter(([, l]) => l.length).sort((a, b) => (q ? b[1][0].s - a[1][0].s : 0));
     rows = groups.flatMap(([, l]) => l); at = Math.min(at, Math.max(0, rows.length - 1));
+    lastQ = q.length >= 3 && !pick ? { q, found: rows.length > 0 } : lastQ;
     let i = 0;
     mount(list, rows.length ? groups.map(([h, l]) => el("div", { class: "pal-grp" }, [el("p", { class: "pal-h" }, h), ...l.map((r) => row(r, i++))])) : el("p", { class: "pal-msg" }, "Nothing matches that."));
   };

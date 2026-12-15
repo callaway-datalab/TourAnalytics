@@ -15,6 +15,7 @@ export const currentPlayer = () => cur;
 export function setCurrent(p) {
   const next = p?.key ? { key: String(p.key), label: String(p.label || p.key.replace(/^c_/, "")) } : null;
   if ((next?.key || null) === (cur?.key || null) && (next?.label || null) === (cur?.label || null)) return;
+  if (next?.key && next.key !== cur?.key) import("./usage.js").then((u) => u.trackPick(next.key)).catch(() => {}); // (update 1476)
   cur = next; try { if (cur) localStorage.setItem(LS, JSON.stringify(cur)); else localStorage.removeItem(LS); } catch { /* */ }
   for (const f of subs) { try { f(cur); } catch (e) { console.warn(e); } }
 }

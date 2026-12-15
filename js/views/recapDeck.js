@@ -518,9 +518,11 @@ export function presentDeck(R, cal, { X = {}, onPrint = null } = {}) {
   const deck = el("div", { id: "rd-deck", class: "rd-deck", role: "dialog", "aria-modal": "true", "aria-label": `${name} ${R.year} season presentation`, tabindex: "-1" }, [
     el("div", { class: "rd-view" }, stage), notes,
     el("div", { class: "rd-bar" }, [prog, el("div", { class: "rd-ctl" }, [btn("Previous slide", "‹", () => go(cur - 1)), count, btn("Next slide", "›", () => go(cur + 1)),
-      el("span", { class: "rd-sp" }), btn("Talking points (N)", "Notes", () => toggleNotes()), onPrint ? btn("Save as PDF", "PDF", () => onPrint()) : null, btn("Full screen (F)", "⛶", () => full()), btn("Close (Esc)", "✕", () => close())])])]);
+      el("span", { class: "rd-sp" }), btn("Talking points (N)", "Notes", () => toggleNotes()), onPrint ? btn("Save as PDF", "PDF", () => { tr("rv_pdf"); onPrint(); }) : null, btn("Full screen (F)", "⛶", () => full()), btn("Close (Esc)", "✕", () => close())])])]);
   document.body.appendChild(deck);
   document.documentElement.classList.add("rd-open");
+  const tr = (n) => import("../usage.js").then((u) => u.trackEvent(n)).catch(() => {}), once = new Set(), tr1 = (n) => { if (!once.has(n)) { once.add(n); tr(n); } }; // (update 1476)
+  tr("rv_open");
   const slidesEl = [...stage.children];
   let cur = -1;
   const fit = () => { const v = deck.querySelector(".rd-view"), k = Math.min(v.clientWidth / 1600, v.clientHeight / 900); stage.style.setProperty("--s", String(k)); };
@@ -537,9 +539,10 @@ export function presentDeck(R, cal, { X = {}, onPrint = null } = {}) {
     [...prog.children].forEach((b, j) => b.classList.toggle("on", j <= i));
     count.textContent = `${i + 1} / ${slidesEl.length}`;
     notes.textContent = list[i].notes || "";
+    if (i >= 3) tr1("rv_past3"); if (i === slidesEl.length - 1) tr1("rv_last");
   }
   const toggleNotes = () => { notes.hidden = !notes.hidden; };
-  const full = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else deck.requestFullscreen?.().catch(() => {}); };
+  const full = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else { tr1("rv_present"); deck.requestFullscreen?.().catch(() => {}); } };
   const key = (e) => {
     if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " " || e.key === "Enter") { e.preventDefault(); go(cur + 1); }
     else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "Backspace") { e.preventDefault(); go(cur - 1); }

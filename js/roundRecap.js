@@ -571,6 +571,7 @@ export function roundsShotBlocks(raws) {
  *  scorecard instead of the recap's own, or false for none), hero (more facts for the top row: [label, value, note]),
  *  note (the line under it all; false for none). */
 export function roundRecap(round, { others = [], who = null, card, hero = [], note, ott = null, breaks = null } = {}) {
+  import("./usage.js").then((u) => u.trackEvent("recap_open")).catch(() => {}); // (update 1476)
   const d = recapData(round);
   const base = recentBaseline(others.filter((r) => r.id !== round.id && r.status === "complete"));
   if (!d.done.length) return el("div", { class: "rr" }, el("p", { class: "muted center" }, "No holes finished yet: the recap fills in as you play."));

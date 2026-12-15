@@ -1380,7 +1380,8 @@ export async function render(main, { previewClient } = {}) {
     const share = (n) => `${n} ${n === 1 ? "player" : "players"}`; /* (update 1150: the number of players, not the % of the tour) */
     /* (update 1156) the average SG: Total per round of a type's best 5 players (all of them when fewer); the list is best first */
     const top10 = (xs) => { if (!xs.length) return null; const t = xs.slice(0, 5); return t.reduce((a, p) => a + p.v, 0) / t.length; };
-    const open = async (t) => { const xs = by.get(t.id) || []; if (!xs.length) return; const { popup } = await import("./insightPages.js"); let close = null;
+    const open = async (t) => { const xs = by.get(t.id) || []; if (!xs.length) return; import("../usage.js").then((u) => u.trackEvent("types_tap")).catch(() => {}); // (update 1476)
+      const { popup } = await import("./insightPages.js"); let close = null;
       const rows = xs.map((p, i) => { const r = el("button", { type: "button", class: "pt-row" }, [el("span", { class: "pt-rk" }, String(tieRank(xs.map((q) => q.v), p.v) ?? i + 1)), mini(p.P, 13), el("span", { class: "pt-nm" }, [el("b", {}, nameOf(p.k)), el("small", {}, [p.lv ? el("em", { class: `pt-lv-t pt-lv-${p.lv.toLowerCase()}` }, p.lv) : null, cats.map((c) => `${CSH[c]} ${p.P[c]}`).join(" · ")])]), el("span", { class: `pt-v ${p.v >= 0 ? "up" : "down"}` }, sg2(p.v))]);
         r.addEventListener("click", () => { close?.(); setCurrent({ key: p.k, label: nameOf(p.k) }); window.scrollTo({ top: 0 }); });
         /* (update 1212) a star beside each name: add them to (or take them off) your favorites without leaving the list */

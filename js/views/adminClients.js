@@ -82,8 +82,11 @@ export async function render(main, { flash }) {
     const me = (await import("../auth.js")).getState().user?.uid;
     const names = new Map((c.usersSnap?.docs || []).map((d) => [d.id, d.data().name || d.data().email || "Someone"]));
     const byName = new Map([...c.labels.values()].map((l) => [plainName(l).toLowerCase(), plainName(l)]));
-    return { nameOf: (uid) => (uid === me ? "You" : names.get(uid) || "Someone (account removed)"), labels: c.labels, byName };
-  }).catch(() => ({ nameOf: () => "Someone", labels: new Map(), byName: new Map() })));
+    /* (update 1476) each person's type, for Usage: a player; staff (employees, analysts, the admin); a coach or caddie; or other */
+    const types = new Map((c.usersSnap?.docs || []).map((d) => { const u = d.data(), roles = Object.values(u.access || {}).map((g) => g?.role);
+      return [d.id, !isTeamKey(u.clientKey) ? "player" : u.kind === "analyst" || u.kind === "employee" ? "staff" : roles.some((r) => r === "coach" || r === "caddy") ? "coach" : "other"]; }));
+    return { nameOf: (uid) => (uid === me ? "You" : names.get(uid) || "Someone (account removed)"), typeOf: (uid) => (uid === me ? "staff" : types.get(uid) || "other"), labels: c.labels, byName };
+  }).catch(() => ({ nameOf: () => "Someone", typeOf: () => "other", labels: new Map(), byName: new Map() })));
   const msOf = (t) => t?.toMillis?.() ?? 0;
   const whenTxt = (t) => (t ? formatWhen(t) : "—");
   const topList = (m, n = 3) => { const l = [...m].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])); return l.slice(0, n).map(([k, c]) => (m.size > 1 ? `${k} (${c})` : k)).join(", ") + (l.length > n ? `, +${l.length - n} more` : ""); };
@@ -91,7 +94,7 @@ export async function render(main, { flash }) {
 
   /* (update 256) a table whose columns sort (tap a heading; again to flip), for the lists here and Usage */
   const SORTS = new Map(); // table id → { key, dir }
-  function sortTable(id, cols, rows, redraw, def, { tail = [], cls = "" } = {}) {
+  function sortTable(id, cols, rows, redraw, def, { tail = [], cls = "", onRow = null } = {}) {
     const st = SORTS.get(id) || SORTS.set(id, { ...def }).get(id);
     const col = cols.find((c) => c.key === st.key) || cols[0];
     const cmp = (x, y) => (typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""), undefined, { numeric: true, sensitivity: "base" }));
@@ -107,7 +110,7 @@ export async function render(main, { flash }) {
     const tr = (r, extra = "") => el("tr", { class: extra }, cols.map((c) => el("td", c.num ? { class: "num" } : c.date ? { class: "nowrap muted" } : {}, c.show ? c.show(r) : String(c.get(r) ?? "—"))));
     return el("div", { class: "table-scroll five-rows" }, el("table", { class: `plain sort-table ${cls}` }, [
       el("thead", {}, el("tr", {}, head)),
-      el("tbody", {}, [...sorted.map((r) => tr(r)), ...tail.map((r) => tr(r, "muted"))]),
+      el("tbody", {}, [...sorted.map((r) => { const t = tr(r, onRow ? "ua-click" : ""); if (onRow) { t.tabIndex = 0; t.addEventListener("click", () => onRow(r)); t.addEventListener("keydown", (e) => { if (e.key === "Enter") onRow(r); }); } return t; }), ...tail.map((r) => tr(r, "muted"))]),
     ]));
   }
 
@@ -274,67 +277,21 @@ export async function render(main, { flash }) {
     "admin-reports-view": "Reports", "admin-questions": "Questions (admin)", "admin-thread": "Question (admin)", dataset: "Data file", live: "Event Feed" };
   const pageName = (k) => PAGE_NAMES[k] || String(k).replace(/^admin-/, "Admin: ").replace(/[-_]/g, " ").replace(/^./, (c) => c.toUpperCase());
   const dur = (sec) => { sec = Math.round(sec || 0); if (sec < 60) return `${sec}s`; const m = Math.round(sec / 60); if (m < 60) return `${m}m`; const h = Math.floor(m / 60); return `${h}h ${m % 60}m`; };
-  const usageBox = el("section", { class: "usage-box" }, el("p", { class: "muted small ta-loading" }, "Loading usage\u2026"));
-  let usageSpan = "30";
-  const usageCache = new Map(); // (update 256) span → its docs, so sorting a table doesn't read them again
-  const loadUsageBox = async () => {
-    const { loadUsage, dayOf } = await import("../usage.js");
-    const back = { "7": 6, "30": 29, "90": 89 }[usageSpan];
-    const since = back == null ? null : dayOf(new Date(Date.now() - back * 864e5));
-    let docs = [];
-    try { docs = usageCache.get(usageSpan) || await loadUsage(since); usageCache.set(usageSpan, docs); } catch (err) { mount(usageBox, el("p", { class: "muted small" }, `Couldn\u2019t load usage (${err?.code || "error"}). Republish firestore.rules from this update.`)); return; }
+  /* (update 1476) Usage in four tabs (Overview, Features, Journeys, People): js/views/usageAdmin.js. Here: loading, with the usage reset applied */
+  const loadUsageDocs = async (since) => {
+    const { loadUsage } = await import("../usage.js");
+    let docs = await loadUsage(since);
     // (update 842) since the usage reset: nothing before its day, and that day's records less what they held at the reset
-    { const { metricsReset } = await import("../store.js"), R = await metricsReset();
-      if (R) docs = docs.filter((d) => d.day >= R.day).map((d) => { if (d.day !== R.day) return d; const b = R.baseline[`${d.uid}_${d.day}`]; if (!b) return d;
-        const sub = (a = {}, c = {}) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.max(0, (v || 0) - (c[k] || 0))]).filter(([, v]) => v > 0));
-        return { ...d, seconds: Math.max(0, (d.seconds || 0) - (b.seconds || 0)), pages: sub(d.pages, b.pages), pageSec: sub(d.pageSec, b.pageSec), paths: sub(d.paths, b.paths) }; }).filter((d) => d.seconds > 0 || Object.keys(d.pages || {}).length); }
-    const { nameOf } = await who();
-    const people = new Map(), pages = new Map(), paths = new Map(), hows = new Map(); // (update 816: how people move)
-    let total = 0, views = 0;
-    for (const d of docs) {
-      const p = people.get(d.uid) || people.set(d.uid, { uid: d.uid, name: nameOf(d.uid), days: 0, sec: 0, views: 0, pages: new Map(), last: "" }).get(d.uid);
-      p.days++; p.sec += d.seconds || 0; total += d.seconds || 0; if (d.day > p.last) p.last = d.day;
-      for (const [k, n] of Object.entries(d.pages || {})) { p.views += n; views += n; p.pages.set(k, (p.pages.get(k) || 0) + n); const g = pages.get(k) || pages.set(k, { views: 0, sec: 0, who: new Set() }).get(k); g.views += n; g.who.add(d.uid); }
-      for (const [k, n] of Object.entries(d.paths || {})) { const [a, b, h] = k.split("__"), pk = `${a}__${b}`, g = paths.get(pk) || paths.set(pk, { a, b, n: 0, how: new Map() }).get(pk); g.n += n; g.how.set(h, (g.how.get(h) || 0) + n); hows.set(h, (hows.get(h) || 0) + n); }
-      for (const [k, v] of Object.entries(d.pageSec || {})) { const g = pages.get(k) || pages.set(k, { views: 0, sec: 0, who: new Set() }).get(k); g.sec += v; g.who.add(d.uid); }
-    }
-    const ppl = [...people.values()];
-    const personDays = docs.length;
-    const seg = el("div", { class: "seg small" }, [["7", "7 days"], ["30", "30 days"], ["90", "90 days"], ["all", "All time"]].map(([v, l]) => { const b = el("button", { type: "button", class: `seg-btn${usageSpan === v ? " on" : ""}` }, l); b.addEventListener("click", () => { usageSpan = v; usageCache.delete(v); loadUsageBox(); }); return b; }));
-    const kpi = (label, value, title) => el("div", { title: title || "" }, [el("dt", {}, label), el("dd", {}, value)]);
-    mount(usageBox, [
-      el("div", { class: "usage-top" }, [el("h3", {}, "Usage"), seg]),
-      docs.length ? null : el("p", { class: "muted small" }, "No usage recorded yet for this period. It\u2019s counted from this update on, once firestore.rules is republished."),
-      el("dl", { class: "facts glance usage-kpis" }, [
-        kpi("Total time", dur(total), "Active time in the portal, everyone combined (tab showing, used in the last 2 minutes)."),
-        kpi("People", String(people.size), "Different people who used it in this period."),
-        kpi("Avg time a person", dur(people.size ? total / people.size : 0), "Total time divided by the people who used it."),
-        kpi("Avg time a visit day", dur(personDays ? total / personDays : 0), "For each person, each day they used it: the average time that day."),
-        kpi("Page views", views.toLocaleString(), "Pages opened, everyone combined."),
-      ]),
-      pages.size ? el("div", { class: "usage-cols" }, [
-        // (update 256) both tables sort by any column (tap a heading; again to flip)
-        el("div", {}, [el("h4", {}, "Most visited pages"), sortTable("pages", [
-          { key: "page", label: "Page", get: (r) => pageName(r[0]) }, { key: "views", label: "Views", num: 1, get: (r) => r[1].views, show: (r) => r[1].views.toLocaleString() },
-          { key: "sec", label: "Time", num: 1, get: (r) => r[1].sec, show: (r) => dur(r[1].sec) }, { key: "who", label: "People", num: 1, get: (r) => r[1].who.size }], [...pages], loadUsageBox, { key: "views", dir: -1 })]),
-        el("div", {}, [el("h4", {}, "By person"), sortTable("people", [
-          { key: "name", label: "Who", get: (p) => p.name }, { key: "days", label: "Days", num: 1, get: (p) => p.days }, { key: "sec", label: "Total time", num: 1, get: (p) => p.sec, show: (p) => dur(p.sec) },
-          { key: "avg", label: "Avg a day", num: 1, get: (p) => p.sec / p.days, show: (p) => dur(p.sec / p.days) }, { key: "views", label: "Views", num: 1, get: (p) => p.views },
-          { key: "top", label: "Most used", get: (p) => { const t = [...p.pages].sort((a, b) => b[1] - a[1])[0]; return t ? pageName(t[0]) : "\u2014"; } },
-          { key: "last", label: "Last", date: 1, get: (p) => p.last }], ppl, loadUsageBox, { key: "sec", dir: -1 }, { cls: "usage-people" })]),
-      ]) : null,
-      // (update 816) how people get from page to page, and by what: the menu, the phone bar, Search, a link on a page, Back
-      paths.size ? el("div", { class: "usage-cols" }, [
-        el("div", {}, [el("h4", {}, "Most common moves"), sortTable("paths", [
-          { key: "from", label: "From", get: (r) => pageName(r.a) }, { key: "to", label: "To", get: (r) => pageName(r.b) }, { key: "n", label: "Times", num: 1, get: (r) => r.n },
-          { key: "how", label: "Mostly by", get: (r) => { const t = [...r.how].sort((x, y) => y[1] - x[1])[0]; return t ? HOW[t[0]] || t[0] : "\u2014"; } }], [...paths.values()], loadUsageBox, { key: "n", dir: -1 })]),
-        el("div", {}, [el("h4", {}, "How people move"), el("table", { class: "usage-how" }, el("tbody", {}, [...hows].sort((a, b) => b[1] - a[1]).map(([h, n]) => el("tr", {}, [el("td", {}, HOW[h] || h), el("td", { class: "num" }, n.toLocaleString()), el("td", { class: "num muted" }, `${Math.round((n / [...hows.values()].reduce((t, v) => t + v, 0)) * 100)}%`)])))),
-          el("p", { class: "muted small" }, "Back means Back/Forward or a typed address. Lots of Back after a page can mean it was a dead end.")]),
-      ]) : null,
-    ]);
+    const { metricsReset } = await import("../store.js"), R = await metricsReset();
+    if (R) docs = docs.filter((d) => d.day >= R.day).map((d) => { if (d.day !== R.day) return d; const b = R.baseline[`${d.uid}_${d.day}`]; if (!b) return d;
+      const sub = (a = {}, c = {}) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.max(0, (v || 0) - (c[k] || 0))]).filter(([, v]) => v > 0));
+      return { ...d, seconds: Math.max(0, (d.seconds || 0) - (b.seconds || 0)), pages: sub(d.pages, b.pages), pageSec: sub(d.pageSec, b.pageSec), paths: sub(d.paths, b.paths) }; }).filter((d) => d.seconds > 0 || Object.keys(d.pages || {}).length);
+    return docs;
   };
   const HOW = { menu: "Top menu", submenu: "Page row under the menu", bar: "Phone bottom bar", search: "Search", chip: "Player chip", link: "A link on the page", back: "Back / typed" };
-  loadUsageBox();
+  const usageBox = el("div", { class: "usage-wrap" }, el("p", { class: "muted small ta-loading" }, "Loading usage…"));
+  const refreshUsage = () => import("./usageAdmin.js").then((U) => mount(usageBox, U.usageDash({ load: loadUsageDocs, who, sortTable, pageName, dur, HOW }))).catch((e) => { console.warn(e); mount(usageBox, el("p", { class: "muted small" }, "Couldn’t load usage.")); });
+  refreshUsage();
   const statsInterval = setInterval(loadStats, 60000);
 
   /* ======================= Player search-and-add list ======================= */
@@ -920,7 +877,7 @@ export async function render(main, { flash }) {
   resetBtn.addEventListener("click", async () => {
     if (!confirmAction("Reset every usage metric on this page (sign-ins, reports generated, AI questions and cost, time on the site, pages and each person's sign-ins) to zero, counting from now? Nothing is deleted. The AI spending cap still counts every dollar.")) return;
     resetBtn.disabled = true; resetBtn.textContent = "Resetting…";
-    try { const m = await import("../store.js"), R = await m.resetMetrics(); resetNote.textContent = R ? `Counting from ${formatWhen(R.at)}` : "Reset"; usageCache.clear(); ai = null; runs = null; await loadStats(); await loadUsageBox(); }
+    try { const m = await import("../store.js"), R = await m.resetMetrics(); resetNote.textContent = R ? `Counting from ${formatWhen(R.at)}` : "Reset"; refreshUsage(); ai = null; runs = null; await loadStats(); await loadUsageBox(); }
     catch (err) { console.error(err); resetNote.textContent = "Couldn't reset (check the config rule in firestore.rules)."; }
     finally { resetBtn.disabled = false; resetBtn.textContent = "Reset usage metrics"; }
   });

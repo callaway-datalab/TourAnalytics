@@ -686,6 +686,10 @@ async function answerForecast(ps, question, local) {
 }
 const ps0 = (plan, local) => (plan.players?.length || local.players?.length) > 0;
 async function ask(question, opts = {}) {
+  /* (update 1476) a question asked, and its topic, for the admin's Usage */
+  { const t = String(question || "").toLowerCase(), topic = /\b(driver|putter|wedge|iron|irons|shaft|ball|club|clubs|bag|hybrid|wood|loft|equipment)\b/.test(t) ? "gear" : /\b(vs|versus|compare|compared|than|better|worse)\b/.test(t) ? "compare"
+      : /\b(course|hole|holes|strategy|tee shot|layup|green|fairway)\b/.test(t) ? "course" : /\b(what is|what's|what does|explain|mean|means|how is|how do)\b/.test(t) ? "explain" : /\b(round|today|yesterday|week|event|tournament|score|shot)\b/.test(t) ? "round" : "other";
+    import("./usage.js").then((u) => { u.trackEvent("cal_ask"); u.trackEvent(`calt_${topic}`); }).catch(() => {}); }
   askVoice = !!opts.voice;
   // (update 956) the caddie first: scores, shots, the round, your history, a club, the hole
   { const cd = await caddieTry(question);
