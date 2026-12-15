@@ -513,7 +513,7 @@ const playerOnly = () => { const st = window.__authState; return !!(st?.profile?
 function paintChip(n, c) {
   // (update 817) the one place a player is picked: "Pick a player" until there is one; then their name (tap to switch) and ×
   n.hidden = playerOnly(); if (n.hidden) { n.replaceChildren(); return; }
-  if (!c) { const b = el("button", { type: "button", class: "cur-go cur-pick" }, [el("i", { "aria-hidden": "true" }), "Pick a player"]); b.addEventListener("click", () => openPalette("", { pick: true })); n.classList.add("empty"); n.replaceChildren(b); n.title = "Pick a player: every page opens on them"; return; }
+  if (!c) { const b = el("button", { type: "button", class: "cur-go cur-pick", "aria-label": "Pick a player" }, [el("i", { "aria-hidden": "true" }), el("span", { class: "cur-pick-w" }, "Pick a "), "player"]) /* (update 1474: on a phone, "Player") */; b.addEventListener("click", () => openPalette("", { pick: true })); n.classList.add("empty"); n.replaceChildren(b); n.title = "Pick a player: every page opens on them"; return; }
   n.classList.remove("empty"); n.title = `${c.label}: the player on every page (tap to switch)`;
   const a = el("button", { type: "button", class: "cur-go" }, [el("i", { "aria-hidden": "true" }), lastName(c.label)]); a.addEventListener("click", () => openPalette("", { pick: true }));
   // (update 863) a coach or caddie with one player: always them (no ×; the picker offers only them and "Me")

@@ -84,20 +84,20 @@ export function recapData(round) {
 function mergeData(parts) {
   const holes = [], shots = [], c = {};
   let run = 0;
-  for (const { rd, d } of parts) {
+  for (const { rd, d, tag } of parts) { /* tag (update 1474): a round named by its date ("Dec 7"), not its number */
     for (const h of d.holes) {
-      const o = { ...h, rd, lbl: `R${rd}\u00b7${h.n}`, long: `hole ${h.n} in round ${rd}` };
+      const o = { ...h, rd, lbl: tag ? `${tag}\u00b7${h.n}` : `R${rd}\u00b7${h.n}`, long: tag ? `hole ${h.n} on ${tag}` : `hole ${h.n} in round ${rd}` };
       if (o.done) { run += o.toPar; o.run = run; }
       holes.push(o);
     }
-    for (const x of d.shots) shots.push({ ...x, rdn: rd, hl: `R${rd}\u00b7${x.hole}`, hn: `hole ${x.hole} in round ${rd}` });
+    for (const x of d.shots) shots.push({ ...x, rdn: rd, hl: tag ? `${tag}\u00b7${x.hole}` : `R${rd}\u00b7${x.hole}`, hn: tag ? `hole ${x.hole} on ${tag}` : `hole ${x.hole} in round ${rd}` });
     for (const [k, v] of Object.entries(d.c)) c[k] = (c[k] || 0) + (Number(v) || 0);
   }
   const done = holes.filter((h) => h.done);
   const sgShots = shots.filter((x) => x.sg != null && x.cat);
   const cat = Object.fromEntries(CATEGORIES.map(([k]) => [k, { sg: 0, n: 0 }]));
   for (const x of sgShots) { cat[x.cat].sg += x.sg; cat[x.cat].n++; }
-  return { holes, done, shots, sgShots, cat, sgTotal: sgShots.reduce((a, x) => a + x.sg, 0), hasSG: sgShots.length > 0, c, multi: true, rounds: parts.map((p) => ({ rd: p.rd, d: p.d })) };
+  return { holes, done, shots, sgShots, cat, sgTotal: sgShots.reduce((a, x) => a + x.sg, 0), hasSG: sgShots.length > 0, c, multi: true, rounds: parts.map((p) => ({ rd: p.rd, d: p.d })), rdName: new Map(parts.map((p) => [String(p.rd), p.tag ? p.tag : `Round ${p.rd}`])) };
 }
 const holesOf = (hs) => (hs.length === 1 ? hs[0].long : hs.every((h) => !h.rd) ? holesWord(hs.map((h) => h.n)) : hs.slice(0, -1).map((h) => h.long).join("; ") + ` and ${hs[hs.length - 1].long}`);
 const spanOf = (a, b) => (!a.rd ? `holes ${a.n}\u2013${b.n}` : a.rd === b.rd ? `round ${a.rd}, holes ${a.n}\u2013${b.n}` : `${a.long} to ${b.long}`);
@@ -496,7 +496,7 @@ function puttBlock(d, breaks = null) {
 /* (update 1470) best and costliest shots, or every shot (Show all, best first), picked by round, part of the game and, once a
    part is picked, its distance range and lie */
 const ORDER_OF = { OTT: OTT_ORDER, PUTT: PUTT_ORDER };
-function shotsBlock(d) {
+function shotsBlock(d, bare = false) {
   if (d.sgShots.length < 6) return null;
   const f = { rd: "", cat: "", dist: "", lie: "", all: false };
   const bucket = (x) => distanceBucket(x.cat, { startDist: x.from, club: x.club, clubCat: x.clubCat });
@@ -510,7 +510,7 @@ function shotsBlock(d) {
     const pill = (label, k, opts, all, after) => pmSel(label, f[k] ? "on" : "ghost", [["", all], ...opts.map((v) => [v, k === "dist" ? rangeLbl(v) : v])], f[k], (v) => { f[k] = v; after?.(); draw(); });
     const rds = d.multi ? [...new Set(d.sgShots.map((x) => String(x.rdn)))].sort((a, b) => a - b) : [];
     const bar = el("div", { class: "rr-shotf" }, [
-      rds.length > 1 ? pmSel("Round", f.rd ? "on" : "ghost", [["", "All rounds"], ...rds.map((r) => [r, `Round ${r}`])], f.rd, (v) => { f.rd = v; draw(); }) : null,
+      rds.length > 1 ? pmSel("Round", f.rd ? "on" : "ghost", [["", "All rounds"], ...rds.map((r) => [r, d.rdName?.get(r) || `Round ${r}`])], f.rd, (v) => { f.rd = v; draw(); }) : null,
       pmSel("Part of the game", f.cat ? "on" : "ghost", [["", "All shots"], ...Object.entries(CAT_NAME).filter(([k]) => inRd.some((x) => x.cat === k))], f.cat, (v) => { f.cat = v; f.dist = ""; f.lie = ""; draw(); }),
       f.cat && ds.length > 1 ? pill("Distance", "dist", ds, "All distances", () => { f.lie = ""; }) : null,
       f.cat && (ls.length > 1 || f.lie) ? pill("Lie", "lie", ls, "All lies") : null,
@@ -528,10 +528,11 @@ function shotsBlock(d) {
     body.replaceChildren(bar, list);
   };
   draw();
+  if (bare) return el("div", { class: "rr rr-shots rr-shots-wk rr-shots-ssn" }, body); /* (update 1474) Player Stats: its own block around it */
   return section(d.multi ? "Shots of the week" : "Shots of the day", body, `rr-shots${d.multi ? " rr-shots-wk" : ""}`);
 }
 
-function clubBlock(d) {
+function clubBlock(d, bare = false) {
   const by = new Map();
   for (const x of d.sgShots) {
     if (!x.club || x.cat === "PUTT") continue;
@@ -539,17 +540,30 @@ function clubBlock(d) {
     const r = by.get(k) || { k, n: 0, sg: 0, grp: x.clubCat || clubGroupOf(x.club) };
     r.n++; r.sg += x.sg; by.set(k, r);
   }
-  const rows = [...by.values()];
+  const nR = d.multi ? Math.max(1, d.rounds?.length || 1) : 1; /* (update 1474) several rounds: a round's worth */
+  const rows = [...by.values()].map((r) => ({ ...r, sg: r.sg / nR }));
   if (rows.length < 3) return null;
   const ORDER = ["Driver", "Fairway Wood", "Hybrid", "Iron", "Wedge", "Other"];
   const num = (k) => ({ PW: 10, GW: 11, AW: 11, SW: 12, LW: 13 }[String(k).toUpperCase()] ?? (parseInt(k) || 0));
   rows.sort((a, b) => ORDER.indexOf(a.grp) - ORDER.indexOf(b.grp) || num(a.k) - num(b.k) || a.k.localeCompare(b.k));
   const lim = Math.max(0.5, ...rows.map((r) => Math.abs(r.sg)));
-  return section("By club", el("div", { class: "rr-pars" }, rows.map((r) => el("div", { class: "rr-parrow" }, [
+  const body = el("div", { class: "rr-pars" }, rows.map((r) => el("div", { class: "rr-parrow" }, [
     el("span", {}, [r.k, el("small", {}, ` ${r.n}`)]),
     el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(r.sg)} ${r.sg >= 0 ? "rr-up" : "rr-dn"}`, style: r.sg >= 0 ? `left:50%;width:${(50 * r.sg) / lim}%` : `right:50%;width:${(50 * -r.sg) / lim}%` })]),
     el("b", { class: sgTone(r.sg) }, fmtSG(r.sg)),
-  ]))), "rr-club", "strokes gained with each club (putter aside)");
+  ])));
+  if (bare) return el("div", { class: "rr rr-club" }, body); /* (update 1474) Player Stats */
+  return section("By club", body, "rr-club", nR > 1 ? "strokes gained a round with each club (putter aside)" : "strokes gained with each club (putter aside)");
+}
+
+/** (update 1474) Player Stats, entered rounds: their best and costliest shots (filters and Show all, as a recap's) and strokes
+ *  gained by club, over the rounds picked; each shot named by its round's date. → { shots, club } (either null: too few) */
+export function roundsShotBlocks(raws) {
+  const tagOf = (dt) => { const t = Date.parse(dt); return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: /^\d{4}-\d{2}-\d{2}$/.test(String(dt)) ? "UTC" : undefined }) : "?"; };
+  const parts = (raws || []).filter((r) => r?.holes?.length).sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0)).map((r, i) => ({ rd: i + 1, tag: tagOf(r.date), d: recapData(r) }));
+  if (!parts.length) return { shots: null, club: null };
+  const d = mergeData(parts);
+  return { shots: shotsBlock(d, true), club: clubBlock(d, true) };
 }
 
 /** The whole recap. others: this player's other rounds (the copies on this device), for "against your recent rounds". */

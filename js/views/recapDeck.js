@@ -22,6 +22,7 @@ const CAT_SHORT = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green"
 // a strength or focus item's name: a whole part of the game by its plain name ("Putting", not "SG: Putting")
 const nice = (x) => (x.kind === "category" && CAT_SHORT[x.cat] ? CAT_SHORT[x.cat] : String(x.title || "").replace(/^Slipping: /, "").replace(/^SG:\s*/, ""));
 const NS = "http://www.w3.org/2000/svg";
+const LOGO = "media/logo.png"; // (update 1474) the Callaway script and chevron (white), as the site's banner
 const sv = (tag, attrs = {}, kids = []) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v); for (const c of [].concat(kids)) if (c != null) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); return n; };
 
 /* ------------------------------------------------ building blocks ------------------------------------------------ */
@@ -126,7 +127,8 @@ function slides(R, cal, X = {}) {
 
   /* 1 · title */
   out.push({ cls: "rd-cover", body: [
-    sv("svg", { class: "rd-rings", viewBox: "0 0 1600 900", "aria-hidden": "true" }, [520, 400, 280, 160].map((r, i) => sv("circle", { cx: 1240, cy: 450, r, class: `rd-ring r${i}` }))),
+    A(5, el("img", { class: "rd-cv-logo", src: LOGO, alt: "Callaway" })), /* (update 1474) Callaway, in the rings (raised clear of a long name) */
+    sv("svg", { class: "rd-rings", viewBox: "0 0 1600 900", "aria-hidden": "true" }, [520, 400, 280, 160].map((r, i) => sv("circle", { cx: 1240, cy: 330, r, class: `rd-ring r${i}` }))),
     A(0, kick(`${tourLabel(R.tour)} · ${evN} event${evN === 1 ? "" : "s"} · ${R.rounds} rounds`)),
     A(1, el("div", { class: "rd-cv-year" }, String(year))),
     A(2, el("h1", { class: "rd-cv-name" }, name)),
@@ -191,13 +193,19 @@ function slides(R, cal, X = {}) {
     const st = a.numbers.streak;
     out.push({ cls: "rd-form", body: [
       A(0, kick(`Season form · rolling ${R.win}-${a.unit} average`)),
-      A(1, el("h2", { class: "rd-h" }, last >= vs[0] ? "Finished stronger than it started" : `Peaked at ${sgf(vs[pk])}`)),
+      /* (update 1474) the headline only says stronger / weaker for a real move (a quarter of a stroke a round or more), the first
+         and last 12 compared; within that, steady. Both ends labelled with their values */
+      A(1, el("h2", { class: "rd-h" }, last - vs[0] >= 0.25 ? `Finished stronger: ${sgf(vs[0])} \u2192 ${sgf(last)}` : vs[0] - last >= 0.25 ? `Faded late: ${sgf(vs[0])} \u2192 ${sgf(last)}` : `Steady all season, peaking at ${sgf(vs[pk])}`)),
       A(2, sv("svg", { class: "rd-chart", viewBox: `-20 -30 ${W + 40} ${H + 70}`, role: "img", "aria-label": `Rolling strokes gained from ${sgf(vs[0])} to ${sgf(last)}, peak ${sgf(vs[pk])}` }, [
         sv("line", { x1: 0, x2: W, y1: Y(0), y2: Y(0), class: "rd-zero" }), sv("text", { x: W, y: Y(0) - 10, "text-anchor": "end", class: "rd-ax" }, "Tour average"),
         sv("path", { d: `${d} L${W},${Y(0)} L0,${Y(0)} Z`, class: "rd-area" }),
         sv("path", { d, class: "rd-line", pathLength: "1" }),
         sv("circle", { cx: X(pk), cy: Y(vs[pk]), r: 11, class: "rd-peak" }),
         sv("text", { x: Math.min(W - 10, Math.max(10, X(pk))), y: Y(vs[pk]) - 24, "text-anchor": X(pk) > W - 160 ? "end" : X(pk) < 160 ? "start" : "middle", class: "rd-peak-t" }, `Peak ${sgf(vs[pk])} · ${day(roll[pk].date)}`),
+        sv("circle", { cx: 0, cy: Y(vs[0]), r: 8, class: "rd-end" }), sv("circle", { cx: W, cy: Y(last), r: 8, class: "rd-end" }),
+        /* each end's label on the side the line isn't: below the point when the line climbs away from it, else above */
+        ...(() => { const k = Math.min(4, roll.length - 1), up0 = vs[k] > vs[0], upN = vs[roll.length - 1 - k] > last, at = (v, below) => { if (!below) return Y(v) - 20; const yb = Y(v) + 44; return Math.abs(yb - 8 - Y(0)) > 26 ? yb : v >= 0 ? Y(0) + 36 : Y(0) - 14; }; /* (not on the tour average's line: just past it) */
+          return [pk !== 0 ? sv("text", { x: 14, y: at(vs[0], up0), class: "rd-end-t" }, `Start ${sgf(vs[0])}`) : null, pk !== roll.length - 1 ? sv("text", { x: W - 14, y: at(last, upN), "text-anchor": "end", class: "rd-end-t" }, `End ${sgf(last)}`) : null]; })(),
         sv("text", { x: 0, y: H + 40, class: "rd-ax" }, day(roll[0].date)), sv("text", { x: W, y: H + 40, "text-anchor": "end", class: "rd-ax" }, day(roll.at(-1).date))])),
       st?.len >= 3 ? A(3, el("div", { class: "rd-foot" }, `Longest run: ${st.len} ${a.unit}s in a row gaining strokes, ${day(st.from)} – ${day(st.to)}`)) : null,
     ], notes: `Walk the line: where it started, the peak around ${day(roll[pk].date)}, and where it finished (${sgf(last)}). Ask what was working at the peak: practice, equipment, routine.` });
@@ -312,10 +320,12 @@ function slides(R, cal, X = {}) {
   }
 
   /* 8 · the turn */
-  const focus = (a.focus || []).slice(0, 3);
+  /* (update 1474) an opportunity is strokes behind the tour; a part of the game slipping against the player's own earlier form
+     isn't (it can still be a weapon): those are "worth watching", on their own slides, and not in the strokes on the table */
+  const gaps = (a.focus || []).filter((f) => f.kind !== "trend"), focus = gaps.slice(0, 3), watch = (a.focus || []).filter((f) => f.kind === "trend").slice(0, 2);
   if (focus.length) {
     // strokes on the table: the biggest gap in each part of the game (a part and a skill inside it aren't counted twice)
-    const perCat = new Map(); for (const f of a.focus || []) { const k = f.cat || f.title; perCat.set(k, Math.max(perCat.get(k) || 0, f.lost || 0)); }
+    const perCat = new Map(); for (const f of gaps) { const k = f.cat || f.title; perCat.set(k, Math.max(perCat.get(k) || 0, f.lost || 0)); }
     const table = [...perCat.values()].reduce((s, v) => s + v, 0) * R.rounds;
     out.push({ cls: "rd-turn", body: [
       A(0, kick(`Now: ${next}`)),
@@ -344,6 +354,22 @@ function slides(R, cal, X = {}) {
     ], notes: `${nice(f)}: ${(f.lost || 0).toFixed(2)} a round below the tour, about ${worth.toFixed(1)} strokes over the season. Plan: ${rx.practice.t}${rx.gear ? `, and ${rx.gear.t.toLowerCase()}` : ""}. Ask how they see it before giving the answer.` });
   });
 
+  /* (update 1474) worth watching: a part of the game down on the player's own earlier form (still against the tour, as it stands) */
+  for (const f of watch) {
+    const c = a.byCat.find((b) => b.cat === f.cat), vs = c && c.value != null && c.fieldAvg != null ? c.value - c.fieldAvg : null, rx = prescribe(f, R), w = f.unitW || `${a.unit}s`;
+    out.push({ cls: "rd-opp rd-watch", body: [
+      A(0, kick(`Worth watching \u00b7 ${CAT_SHORT[f.cat] || nice(f)}`)),
+      A(1, el("h2", { class: "rd-h" }, vs != null && vs > 0 ? `${CAT_SHORT[f.cat] || nice(f)}: still a strength, but cooling` : `${CAT_SHORT[f.cat] || nice(f)} has slipped`)),
+      el("div", { class: "rd-opp-grid" }, [
+        A(2, el("div", { class: "rd-opp-l" }, [
+          el("div", { class: "rd-opp-worth" }, [num(f.change, "sg", "dn"), el("span", {}, `a round, the last ${f.n} ${w} against the ${f.n} before`)]),
+          el("div", { class: "rd-vs" }, [["Last " + f.n, f.late, "me"], [`${f.n} before`, f.early, "tour"]].map(([l, v, cls]) => { const mx = Math.max(0.2, Math.abs(f.late ?? 0), Math.abs(f.early ?? 0));
+            return el("div", { class: `rd-vs-r ${cls}` }, [el("span", { class: "rd-vs-l" }, l), el("div", { class: "rd-vs-t" }, el("i", { class: v < 0 ? "neg" : "", style: `--w:${Math.round((48 * Math.abs(v ?? 0)) / mx)}%` })), el("b", {}, sgf(v))]); })),
+          vs != null ? el("div", { class: "rd-opp-rank" }, `Season: ${sgf(vs)} a round against the tour average${c.rank ? ` \u00b7 ${ord(c.rank)} of ${c.of}` : ""}`) : null])),
+        el("div", { class: "rd-rx" }, [A(3, el("div", { class: "rd-rx-c" }, [el("div", { class: "rd-rx-k" }, "Practice"), el("div", { class: "rd-rx-t" }, rx.practice.t), el("p", {}, rx.practice.p)]))])]),
+    ], notes: `${CAT_SHORT[f.cat] || nice(f)}: ${sgf(f.late)} a round lately against ${sgf(f.early)} before${vs != null ? `, ${sgf(vs)} against the tour over the season` : ""}. Not lost strokes yet: catch it before it is.` });
+  }
+
   /* (update 1438) closing it out: in contention and worse than usual: an opportunity too */
   if (CL && CL.contN >= 1 && (CL.clutch ?? 0) < 0) out.push(clutchSlide(CL, fn, true));
 
@@ -351,7 +377,7 @@ function slides(R, cal, X = {}) {
   if (X.practice?.total && focus.length) {
     const Pq = X.practice, lostBy = Object.fromEntries(CATS4.map((c) => [c, 0]));
     /* the strokes lost in each part: its biggest gap to the tour (the part itself, or a skill inside it) */
-    for (const f of a.focusAll || a.focus || []) if (f.cat && lostBy[f.cat] != null) lostBy[f.cat] = Math.max(lostBy[f.cat], f.lost || 0);
+    for (const f of a.focusAll || a.focus || []) if (f.kind !== "trend" && f.cat && lostBy[f.cat] != null) /* (update 1474: strokes behind the tour only) */ lostBy[f.cat] = Math.max(lostBy[f.cat], f.lost || 0);
     const tl = CATS4.reduce((t, c) => t + lostBy[c], 0) || 1, gapC = [...CATS4].sort((p, q) => (lostBy[q] / tl - Pq.share[q]) - (lostBy[p] / tl - Pq.share[p]))[0];
     const under = lostBy[gapC] / tl - Pq.share[gapC];
     out.push({ cls: "rd-prac", body: [
@@ -442,6 +468,7 @@ function slides(R, cal, X = {}) {
   /* 13 · close */
   out.push({ cls: "rd-close", body: [
     sv("svg", { class: "rd-rings", viewBox: "0 0 1600 900", "aria-hidden": "true" }, [520, 400, 280, 160].map((r, i) => sv("circle", { cx: 800, cy: 450, r, class: `rd-ring r${i}` }))),
+    A(0, el("img", { class: "rd-close-logo", src: LOGO, alt: "Callaway" })), /* (update 1474) */
     A(0, kick(`${year} · ${sgf(O.value)} a round${O.rank ? ` · ${ord(O.rank)} of ${O.of}` : ""}`)),
     A(1, el("h2", { class: "rd-h xl" }, `Let's go get ${next}.`)),
     A(2, el("div", { class: "rd-cv-sub" }, name)),
@@ -451,7 +478,7 @@ function slides(R, cal, X = {}) {
 
 /* ------------------------------------------------ the player ------------------------------------------------ */
 const CSS_ID = "rd-css";
-const ensureCss = () => { if (document.getElementById(CSS_ID)) return; document.head.appendChild(el("link", { id: CSS_ID, rel: "stylesheet", href: new URL("../../css/recapDeck.css?v=1438", import.meta.url).href })); };
+const ensureCss = () => { if (document.getElementById(CSS_ID)) return; document.head.appendChild(el("link", { id: CSS_ID, rel: "stylesheet", href: new URL("../../css/recapDeck.css?v=1474", import.meta.url).href })); };
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 function countUp(slide) {
   for (const n of slide.querySelectorAll(".rd-num[data-to]")) {
@@ -469,7 +496,7 @@ function countUp(slide) {
 function stageOf(list, R) {
   const name = plainName(R.a.me.label);
   return el("div", { class: "rd-stage" }, list.map((s, i) => el("section", { class: `rd-slide ${s.cls} off`, "aria-roledescription": "slide", "aria-label": `${i + 1} of ${list.length}`, "aria-hidden": "true" }, [
-    el("div", { class: "rd-run" }, [el("span", { class: "rd-brand" }, ["Tour", el("b", {}, "Analytics")]), el("span", {}, `${R.year} Season Review \u00b7 ${name}`)]), ...s.body.filter(Boolean)])));
+    el("div", { class: "rd-run" }, [el("span", { class: "rd-brand" }, [el("img", { class: "rd-logo", src: LOGO, alt: "Callaway" }), "Tour", el("b", {}, "Analytics")]), el("span", {}, `${R.year} Season Review \u00b7 ${name}`)]), ...s.body.filter(Boolean)])));
 }
 /** (update 1439) the slides' kickers and headlines, for the recap page's list of what's in the presentation */
 export function deckOutline(R, cal, X = {}) {

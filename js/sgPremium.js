@@ -9,6 +9,8 @@ import { formN, pctColor, pctOfRank } from "./defs.js";
 import { formUnits } from "./sgHero.js";
 import { shotMap } from "./shotMap.js"; // (update 1255)
 import { pmSel } from "./pmSel.js";
+import { rawRound } from "./roundCalc.js"; // (update 1474) an entered round's own holes and shots
+import { roundsShotBlocks } from "./roundRecap.js"; // (update 1474)
 
 const NAME = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };
 const LOW = { OTT: "off the tee", APP: "approach", ARG: "around the green", PUTT: "putting" };
@@ -1102,6 +1104,19 @@ function evPopup(S, keys, name) {
   mount(body, el("p", { class: "muted small pm-evpop-load" }, "Loading the tournament\u2026"));
   document.body.append(wrap); document.documentElement.classList.add("pm-evpop-on"); addEventListener("keydown", esc); x.focus();
   import("./sgResults.js").then((m) => { R = m; paint(); }).catch((e) => { console.warn(e); mount(body, el("p", { class: "muted" }, "This tournament couldn\u2019t be opened just now.")); });
+}
+
+/* (update 1474) entered rounds (Practice): their best and costliest shots, and strokes gained by club, over the rounds the filters
+   pick; as a round's recap draws them (its filters and Show all), each shot named by its round's date. Tour rounds: none (the
+   stats file has no single shots or clubs) */
+export function enteredShotBlocks(S, mine) {
+  if (!S.me || !mine?.length) return [];
+  const seen = new Set(), raws = [];
+  for (const rd of mine) { const r = rawRound(rd.key); /* (only an entered round has one) */ if (r && !seen.has(r.id)) { seen.add(r.id); raws.push(r); } }
+  if (!raws.length) return [];
+  const { shots, club } = roundsShotBlocks(raws), n = raws.length;
+  return [shots ? el("section", { class: "pm-block pm-shots" }, [head("BEST AND COSTLIEST SHOTS", null, el("span", { class: "pm-foot" }, `${n} round${n === 1 ? "" : "s"}`)), shots]) : null,
+    club ? el("section", { class: "pm-block pm-clubs" }, [head("BY CLUB", null, el("span", { class: "pm-foot" }, n > 1 ? "strokes gained a round, putter aside" : "strokes gained, putter aside")), club]) : null].filter(Boolean);
 }
 
 export function legacy(list, from) { list.forEach((n, i) => { if (i >= from && n?.classList && !n.classList.contains("pm-block")) n.classList.add("pm-legacy"); }); return list; }

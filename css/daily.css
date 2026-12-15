@@ -6764,3 +6764,15 @@ html[data-theme] .rr-shots-wk .rr-best li .rr-hn, html[data-theme] .rr-shots-wk 
 /* (update 1472) the recap's scorecard: gold only under the Hole row; the row names (Par, Score, Putts, SG) a plain dividing line */
 html[data-theme] table.rr-card tbody th, html[data-theme] table.rr-card tbody td { border-bottom: 1px solid var(--rr-rule, rgba(255,255,255,0.08)) !important; }
 html[data-theme] table.rr-card thead th, html[data-theme] table.rr-card thead td { border-bottom: 2px solid var(--bx-band, #e3b866) !important; }
+/* (update 1474) the phone's top bar: the logo keeps its width and the tour and player boxes share what's left, the player's
+   giving way (a long tour name, e.g. Practice, no longer pushes them over the logo); no player picked: "Player" */
+@media (max-width: 640px) {
+  html[data-theme] .rail { grid-template-columns: max-content minmax(0, 1fr) !important; }
+  html[data-theme] .rail > .rail-foot { justify-self: stretch !important; justify-content: flex-end !important; min-width: 0; width: auto !important; }
+  html[data-theme] .rail .cur-chip { flex: 0 1 auto; max-width: none; }
+  html[data-theme] .rail .cur-chip .cur-pick-w { display: none; }
+}
+/* (update 1474) Player Stats' best and costliest shots: each named by its round's date ("Oct 19·7"), a wider first column */
+html[data-theme] .rr-shots-ssn .rr-best li, html[data-theme] .rr-shots-ssn .rr-shotlist li { grid-template-columns: 76px 1fr auto; }
+html[data-theme] .rr-shots-ssn .rr-hn { white-space: nowrap; }
+html[data-theme] .pm-block > .rr { margin-top: 6px; }
