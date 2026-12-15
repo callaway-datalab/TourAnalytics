@@ -1,45 +1,65 @@
-// (update 1135) Player types by the shape of the Skill Shape chart only, not how good a player is: each part of the game's tour
-// percentile (off the tee, approach, around the green, putting) compared with the player's own other parts.
-// Checked in order: Balanced (all four within 20 points), a Heavy part (15+ above the next best), a Light part (15+ below the
-// next worst) (update 1183: either only when that gap is at least the gap between their top two and bottom two parts), a Mixed pair (any two parts averaging 15+ above the other two; update 1146); a shape that fits none goes to the closest-shaped type (update 1150; it was Mixed).
+// (update 1475) Player types: a level and the parts of the game they're strong in ("tools").
+// Level, from their SG: Total rank among the qualified players: Elite (top 10%), Established (top half), Developing (the rest).
+// A tool: a part of the game in the tour's top 30% (tour percentile 70+). Checked in order: Complete Player (all four tools), a
+// Specialist (one part in the top 10% and 15+ points above every other part), All But (three tools), a pair (two tools), -Led
+// (one tool), Grinder (none). (update 1135-1183: types were by shape only: Balanced, Heavy, Light, Mixed pairs.)
 export const AX = ["OTT", "APP", "ARG", "PUTT"];
+export const TOOL = 70, STAND = 90, STAND_GAP = 15;
+const S = (OTT, APP, ARG, PUTT) => ({ OTT, APP, ARG, PUTT });
+/* the part names in the type names and the tools line */
+export const PART = { OTT: "driver", APP: "irons", ARG: "short game", PUTT: "putter" };
+const PAIR = { OTTAPP: ["Ball Striker", "#5b8def"], ARGPUTT: ["Short Game & Putter", "#ff6b9a"], OTTPUTT: ["Driver & Putter", "#ff453a"], OTTARG: ["Driver & Short Game", "#ffd60a"], APPARG: ["Irons & Short Game", "#ac8e68"], APPPUTT: ["Irons & Putter", "#0a84ff"] };
+const FULL = { OTT: "off the tee", APP: "approach", ARG: "around the green", PUTT: "putting" };
+const COL = { OTT: "#ff9f0a", APP: "#30d158", ARG: "#bf5af2", PUTT: "#64d2ff" };
+const DARK = { OTT: "#8a5608", APP: "#1b7a33", ARG: "#6c3290", PUTT: "#2f7591" };
+const ex = (hi, lo, on) => S(...AX.map((a) => (on.includes(a) ? hi : lo)));
+export const GROUPS = [
+  { id: "top", n: "The top tier" },
+  { id: "three", n: "Three tools" },
+  { id: "two", n: "Two tools" },
+  { id: "one", n: "One tool or none" },
+];
 export const TYPES = [
-  { id: "bal", n: "Balanced", c: "#8e8e93", s: { OTT: 60, APP: 60, ARG: 60, PUTT: 60 }, rule: "All four within 20 percentile points of each other" },
-  { id: "hOTT", n: "Tee Heavy", c: "#ff9f0a", s: { OTT: 88, APP: 52, ARG: 52, PUTT: 52 }, rule: "Off the tee 15+ points above their next-best part, and the biggest gap in their shape" },
-  { id: "hAPP", n: "Approach Heavy", c: "#30d158", s: { OTT: 52, APP: 88, ARG: 52, PUTT: 52 }, rule: "Approach 15+ points above their next-best part, and the biggest gap in their shape" },
-  { id: "hARG", n: "Around-Green Heavy", c: "#bf5af2", s: { OTT: 52, APP: 52, ARG: 88, PUTT: 52 }, rule: "Around the green 15+ points above their next-best part, and the biggest gap in their shape" },
-  { id: "hPUTT", n: "Putting Heavy", c: "#64d2ff", s: { OTT: 52, APP: 52, ARG: 52, PUTT: 88 }, rule: "Putting 15+ points above their next-best part, and the biggest gap in their shape" },
-  { id: "lOTT", n: "Tee Light", c: "#8a5608", s: { OTT: 30, APP: 72, ARG: 72, PUTT: 72 }, rule: "Off the tee 15+ points below their next-worst part, and the biggest gap in their shape" },
-  { id: "lAPP", n: "Approach Light", c: "#1b7a33", s: { OTT: 72, APP: 30, ARG: 72, PUTT: 72 }, rule: "Approach 15+ points below their next-worst part, and the biggest gap in their shape" },
-  { id: "lARG", n: "Around-Green Light", c: "#6c3290", s: { OTT: 72, APP: 72, ARG: 30, PUTT: 72 }, rule: "Around the green 15+ points below their next-worst part, and the biggest gap in their shape" },
-  { id: "lPUTT", n: "Putting Light", c: "#2f7591", s: { OTT: 72, APP: 72, ARG: 72, PUTT: 30 }, rule: "Putting 15+ points below their next-worst part, and the biggest gap in their shape" },
-  { id: "lg", n: "Mixed (OTT & APP)", c: "#5b8def", s: { OTT: 80, APP: 80, ARG: 42, PUTT: 42 }, rule: "Off the tee and approach average 15+ points above around the green and putting" },
-  { id: "mOTTARG", n: "Mixed (OTT & ARG)", c: "#ffd60a", s: { OTT: 80, APP: 42, ARG: 80, PUTT: 42 }, rule: "Off the tee and around the green average 15+ points above approach and putting" },
-  { id: "mOTTPUTT", n: "Mixed (OTT & PUTT)", c: "#ff453a", s: { OTT: 80, APP: 42, ARG: 42, PUTT: 80 }, rule: "Off the tee and putting average 15+ points above approach and around the green" },
-  { id: "mAPPARG", n: "Mixed (APP & ARG)", c: "#ac8e68", s: { OTT: 42, APP: 80, ARG: 80, PUTT: 42 }, rule: "Approach and around the green average 15+ points above off the tee and putting" },
-  { id: "mAPPPUTT", n: "Mixed (APP & PUTT)", c: "#0a84ff", s: { OTT: 42, APP: 80, ARG: 42, PUTT: 80 }, rule: "Approach and putting average 15+ points above off the tee and around the green" },
-  { id: "sg", n: "Mixed (ARG & PUTT)", c: "#ff6b9a", s: { OTT: 42, APP: 42, ARG: 80, PUTT: 80 }, rule: "Around the green and putting average 15+ points above off the tee and approach" }, /* (update 1146: every pair of parts, after the Heavy and Light types; lg and sg were Long- and Short-Game Heavy) */
+  { id: "complete", g: "top", n: "Complete Player", c: "#e3b866", s: S(85, 85, 85, 85), rule: "Top 30% on tour in all four parts of the game" },
+  ...[["OTT", "Driving Specialist"], ["APP", "Approach Specialist"], ["ARG", "Short-Game Specialist"], ["PUTT", "Putting Specialist"]].map(([a, n]) => ({ id: `sp${a}`, g: "top", n, c: COL[a], s: ex(95, 55, [a]), rule: `${FULL[a][0].toUpperCase()}${FULL[a].slice(1)} in the tour's top 10%, and 15+ percentile points above every other part of their game` })),
+  ...AX.map((a) => ({ id: `ab${a}`, g: "three", n: `All But the ${PART[a] === "irons" ? "Irons" : PART[a] === "short game" ? "Short Game" : PART[a] === "driver" ? "Driver" : "Putter"}`, c: DARK[a], s: ex(82, 40, AX.filter((x) => x !== a)), rule: `Top 30% on tour in three parts of the game; not ${FULL[a]}` })),
+  ...Object.entries(PAIR).map(([k, [n, c]]) => { const on = AX.filter((a) => k.includes(a)); return { id: `p${k}`, g: "two", n, c, s: ex(82, 40, on), rule: `Top 30% on tour in ${FULL[on[0]]} and ${FULL[on[1]]}, and not the other two` }; }),
+  ...[["OTT", "Driving-Led"], ["APP", "Approach-Led"], ["ARG", "Short-Game-Led"], ["PUTT", "Putting-Led"]].map(([a, n]) => ({ id: `ld${a}`, g: "one", n, c: COL[a], s: ex(78, 42, [a]), rule: `Top 30% on tour in ${FULL[a]} only` })),
+  { id: "grinder", g: "one", n: "Grinder", c: "#8e8e93", s: S(45, 45, 45, 45), rule: "No part of the game in the tour's top 30%" },
 ];
 export const typeById = (id) => TYPES.find((t) => t.id === id);
 /* shape only: each part minus the player's own average, so the level drops out */
 const ctr = (P) => { const m = AX.reduce((t, a) => t + P[a], 0) / 4; return Object.fromEntries(AX.map((a) => [a, P[a] - m])); };
 /** how close two shapes are, 0–100 (the level ignored) */
 export const shapeFit = (P, s) => { const a = ctr(P), b = ctr(s); return Math.round(100 - AX.reduce((t, x) => t + Math.abs(a[x] - b[x]), 0) / 4); };
+/** the parts of the game in the tour's top 30%, in AX order */
+export const toolsOf = (P) => AX.filter((a) => P[a] >= TOOL);
 /** P: { OTT, APP, ARG, PUTT } as tour percentiles (0–100) → a type id */
 export function typeOf(P) {
-  const o = [...AX].sort((a, b) => P[b] - P[a]), long = (P.OTT + P.APP) / 2, short = (P.ARG + P.PUTT) / 2;
-  if (P[o[0]] - P[o[3]] <= 20) return "bal";
-  /* (update 1183) a Heavy or Light part only when its gap is at least the gap between the top two and bottom two: a 90 / 97 / 38 / 20
-     player (two strong, two weak) is a Mixed pair, not Approach Light because approach is 18 under around the green */
-  const gH = P[o[0]] - P[o[1]], gM = P[o[1]] - P[o[2]], gL = P[o[2]] - P[o[3]];
-  if (gH >= 15 && gH >= gM) return `h${o[0]}`;
-  if (gL >= 15 && gL >= gM) return `l${o[3]}`;
-  /* (update 1146) the pair of parts furthest above the other two, 15+ points: any of the six pairs */
-  const best = [["OTT", "APP"], ["OTT", "ARG"], ["OTT", "PUTT"]].map(([a, b]) => { const r = AX.filter((x) => x !== a && x !== b), g = (P[a] + P[b]) / 2 - (P[r[0]] + P[r[1]]) / 2; return g >= 0 ? { p: [a, b], g } : { p: r, g: -g }; }).sort((x, y) => y.g - x.g)[0];
-  if (best.g >= 15) { const k = best.p.join(""); return k === "OTTAPP" ? "lg" : k === "ARGPUTT" ? "sg" : `m${k}`; }
-  void long; void short;
-  /* (update 1150) no plain "Mixed" box: a shape that fits no rule goes to the type whose example shape it's closest to */
-  return TYPES.filter((t) => t.id !== "bal").map((t) => [t.id, shapeFit(P, t.s)]).sort((x, y) => y[1] - x[1])[0][0];
+  const t = toolsOf(P);
+  if (t.length === 4) return "complete";
+  const o = [...AX].sort((a, b) => P[b] - P[a]);
+  if (P[o[0]] >= STAND && P[o[0]] - P[o[1]] >= STAND_GAP) return `sp${o[0]}`;
+  if (t.length === 3) return `ab${AX.find((a) => !t.includes(a))}`;
+  if (t.length === 2) return `p${t.join("")}`;
+  if (t.length === 1) return `ld${t[0]}`;
+  return "grinder";
+}
+/** the small line under a type: how many tools, and which ("3 tools · all but the short game") */
+export function toolsLine(P) {
+  const t = toolsOf(P), n = t.length;
+  if (n === 4) return "4 tools · top 30% in every part";
+  if (n === 3) return `3 tools · all but the ${PART[AX.find((a) => !t.includes(a))]}`;
+  if (n === 2) return `2 tools · ${PART[t[0]]} & ${PART[t[1]]}`;
+  if (n === 1) return `1 tool · ${PART[t[0]]}`;
+  return "no tools in the top 30%";
+}
+/* (update 1475) the level, by SG: Total rank among the qualified players */
+export const LEVELS = ["Elite", "Established", "Developing"];
+export function levelOf(rank, of) {
+  if (!rank || !of) return null;
+  if (rank <= Math.max(1, Math.ceil(of * 0.1))) return "Elite";
+  return rank <= Math.ceil(of / 2) ? "Established" : "Developing";
 }
 /** a small square chart as SVG markup, like Home's Skill Shape: off the tee top left, approach top right, around the green
  * bottom left, putting bottom right; a percentile p sits p/100 of the way out. cls: "on" lights it */

@@ -48,7 +48,7 @@ function careerOf(data, tour) {
 
 /** their player type (the shape of their game: each part's tour percentile) and the best tour players with the same shape */
 async function typeOfPlayer(data, R) {
-  const { typeOf, typeById } = await import("./playerTypes.js");
+  const { typeOf, typeById, toolsLine, levelOf } = await import("./playerTypes.js");
   const onT = (rd) => R.tour == null || (rd.tour || "") === R.tour;
   const pick = (rs) => rs.filter((rd) => hasSG(rd) && onT(rd) && yrOf(rd) === String(R.year));
   const minR = R.a.minRounds || 5;
@@ -60,7 +60,10 @@ async function typeOfPlayer(data, R) {
   const me = players.find((p) => p.key === data.me.key); if (!me) return null;
   const id = typeOf(me.P), T = typeById(id);
   const twins = players.filter((p) => p.key !== me.key && typeOf(p.P) === id).sort((a, b) => b.tot - a.tot).slice(0, 3).map((p) => ({ label: p.label, value: p.tot }));
-  return { id, name: T?.n || id, rule: T?.rule || "", color: T?.c || null, P: me.P, twins, count: players.filter((p) => typeOf(p.P) === id).length, of: players.length };
+  /* (update 1475) their level: SG: Total rank among these players (Elite top 10%, Established top half, Developing) */
+  const rank = 1 + players.filter((p) => p.tot != null && me.tot != null && p.tot > me.tot).length;
+  return { id, name: T?.n || id, rule: T?.rule || "", color: T?.c || null, P: me.P, twins, count: players.filter((p) => typeOf(p.P) === id).length, of: players.length,
+    level: levelOf(rank, players.length), rank, tools: toolsLine(me.P) };
 }
 
 /** the practice they logged in the season: sessions and shots by part of the game, and its share against the strokes lost */

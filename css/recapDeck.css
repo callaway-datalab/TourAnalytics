@@ -233,3 +233,7 @@ html.rd-open, html.rd-open body { overflow: hidden !important; }
 .rd-logo { height: 30px; width: auto; margin-right: 16px; padding-right: 16px; border-right: 1px solid rgba(255, 255, 255, 0.25); }
 .rd-cv-logo { position: absolute; left: calc(77.5% - 120px); top: calc(36.67% - 69px); width: 240px; height: auto; pointer-events: none; } /* (no transform: the slide-in animation owns it) */
 .rd-close-logo { display: block; width: 210px; height: auto; margin: 0 auto 34px; }
+/* (update 1475) the type's level and tools line under its name */
+.rd-type-sub { margin: 18px 0 34px; font-size: 30px; color: var(--mute); letter-spacing: 0.01em; }
+.rd-type-sub .rd-lv { color: var(--ink, #fff); font-weight: 700; }
+.rd-type-sub .rd-lv-elite { color: var(--gold, #e3b866); }

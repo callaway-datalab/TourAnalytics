@@ -245,12 +245,13 @@ function slides(R, cal, X = {}) {
     out.push({ cls: "rd-type", body: [
       A(0, kick("The shape of the game")),
       A(1, el("h2", { class: "rd-h" }, [el("span", { class: "rd-dim" }, "Player type: "), T.name])),
+      T.level || T.tools ? A(1, el("p", { class: "rd-type-sub" }, [T.level ? el("b", { class: `rd-lv rd-lv-${T.level.toLowerCase()}` }, T.level) : null, T.level && T.tools ? " · " : "", T.tools || ""])) : null,
       el("div", { class: "rd-type-grid" }, [
         A(2, el("div", { class: "rd-pcts" }, CATS4.map((c) => el("div", { class: "rd-pct" }, [el("span", { class: "rd-pct-l" }, CAT_SHORT[c]), el("div", { class: "rd-pct-t" }, el("i", { style: `--w:${Math.round(T.P[c])}%` })), el("b", {}, `${Math.round(T.P[c])}`)])))),
-        A(3, el("div", { class: "rd-twins" }, [el("div", { class: "rd-rx-k" }, "Built the same way"), el("p", {}, `${T.count} of the ${T.of} players this season share this shape. The best of them:`),
+        A(3, el("div", { class: "rd-twins" }, [el("div", { class: "rd-rx-k" }, "Built the same way"), el("p", {}, `${T.count} of the ${T.of} players this season share this type. The best of them:`),
           ...T.twins.map((t) => el("div", { class: "rd-twin" }, [el("span", {}, t.label), el("b", { class: tone(t.value) }, sgf(t.value))]))]))]),
       A(4, el("div", { class: "rd-foot" }, "Each bar: the tour percentile in that part of the game (100 = the best on tour).")),
-    ], notes: `${T.name}: ${T.rule}. ${T.twins.length ? `Same shape as ${T.twins.map((t) => t.label).join(", ")}: study how they set up their seasons and their bags.` : ""}` });
+    ], notes: `${T.level ? `${T.level} (${ord(T.rank)} of ${T.of} in SG: Total) · ` : ""}${T.name}: ${T.rule}. ${T.twins.length ? `Same shape as ${T.twins.map((t) => t.label).join(", ")}: study how they set up their seasons and their bags.` : ""}` });
   }
 
   /* 5 · the weapons */
@@ -478,7 +479,7 @@ function slides(R, cal, X = {}) {
 
 /* ------------------------------------------------ the player ------------------------------------------------ */
 const CSS_ID = "rd-css";
-const ensureCss = () => { if (document.getElementById(CSS_ID)) return; document.head.appendChild(el("link", { id: CSS_ID, rel: "stylesheet", href: new URL("../../css/recapDeck.css?v=1474", import.meta.url).href })); };
+const ensureCss = () => { if (document.getElementById(CSS_ID)) return; document.head.appendChild(el("link", { id: CSS_ID, rel: "stylesheet", href: new URL("../../css/recapDeck.css?v=1475", import.meta.url).href })); };
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 function countUp(slide) {
   for (const n of slide.querySelectorAll(".rd-num[data-to]")) {

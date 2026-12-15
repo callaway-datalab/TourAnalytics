@@ -1370,28 +1370,39 @@ export async function render(main, { previewClient } = {}) {
     const nR = new Map(seasonField().all.map((p) => [p.k, p.rs.length])), most = Math.max(0, ...nR.values());
     const minR = minFor(most); // (update 1260: the Stats page's Min. rounds)
     const ps = list.filter(([k]) => (nR.get(k) || 0) >= minR).map(([k, v]) => { const P = Object.fromEntries(cats.map((c) => [c, pc(c, k)])); return cats.every((c) => P[c] != null) ? { k, v, P, t: PT.typeOf(P) } : null; }).filter(Boolean);
+    /* (update 1475) each player's level: their SG: Total rank among these players (Elite top 10%, Established top half, Developing) */
+    { const vs = ps.map((p) => p.v); for (const p of ps) { p.rk = tieRank(vs, p.v) ?? 1; p.lv = PT.levelOf(p.rk, ps.length); } }
     if (ps.length < 10) return null;
-    const tot = ps.length, by = new Map(PT.TYPES.map((t) => [t.id, ps.filter((p) => p.t === t.id)]));
+    const tot = ps.length; let lvPick = "All";
+    const inLv = (p) => lvPick === "All" || p.lv === lvPick;
+    const byT = (id) => ps.filter((p) => p.t === id && inLv(p)), by = { get: byT };
     const mini = (P, R0, on = false) => { const s0 = el("span", { class: "pt-mini" }); s0.innerHTML = PT.shapeSVG(P, { R: R0, on }); return s0; };
     const share = (n) => `${n} ${n === 1 ? "player" : "players"}`; /* (update 1150: the number of players, not the % of the tour) */
     /* (update 1156) the average SG: Total per round of a type's best 5 players (all of them when fewer); the list is best first */
     const top10 = (xs) => { if (!xs.length) return null; const t = xs.slice(0, 5); return t.reduce((a, p) => a + p.v, 0) / t.length; };
     const open = async (t) => { const xs = by.get(t.id) || []; if (!xs.length) return; const { popup } = await import("./insightPages.js"); let close = null;
-      const rows = xs.map((p, i) => { const r = el("button", { type: "button", class: "pt-row" }, [el("span", { class: "pt-rk" }, String(tieRank(xs.map((q) => q.v), p.v) ?? i + 1)), mini(p.P, 13), el("span", { class: "pt-nm" }, [el("b", {}, nameOf(p.k)), el("small", {}, cats.map((c) => `${CSH[c]} ${p.P[c]}`).join(" · "))]), el("span", { class: `pt-v ${p.v >= 0 ? "up" : "down"}` }, sg2(p.v))]);
+      const rows = xs.map((p, i) => { const r = el("button", { type: "button", class: "pt-row" }, [el("span", { class: "pt-rk" }, String(tieRank(xs.map((q) => q.v), p.v) ?? i + 1)), mini(p.P, 13), el("span", { class: "pt-nm" }, [el("b", {}, nameOf(p.k)), el("small", {}, [p.lv ? el("em", { class: `pt-lv-t pt-lv-${p.lv.toLowerCase()}` }, p.lv) : null, cats.map((c) => `${CSH[c]} ${p.P[c]}`).join(" · ")])]), el("span", { class: `pt-v ${p.v >= 0 ? "up" : "down"}` }, sg2(p.v))]);
         r.addEventListener("click", () => { close?.(); setCurrent({ key: p.k, label: nameOf(p.k) }); window.scrollTo({ top: 0 }); });
         /* (update 1212) a star beside each name: add them to (or take them off) your favorites without leaving the list */
         return el("div", { class: "pt-roww" }, [starEl(p.k, nameOf(p.k), () => { freshRepaint?.(); if (!isFresh()) drawOvTop().catch(() => {}); }), r]); });
-      close = popup(`${t.n} · ${xs.length} ${xs.length === 1 ? "player" : "players"}`, [el("div", { class: "td pt-pop", style: `--ptc:${t.c}` }, [
+      close = popup(`${lvPick === "All" ? "" : `${lvPick} · `}${t.n} · ${xs.length} ${xs.length === 1 ? "player" : "players"}`, [el("div", { class: "td pt-pop", style: `--ptc:${t.c}` }, [
         el("div", { class: "pt-pophead" }, [mini(t.s, 26), el("p", {}, `${t.rule}. ${share(xs.length)}; the top ${Math.min(5, xs.length)} average ${sg2(top10(xs))} strokes gained per round.`)]),
         el("div", { class: "pt-cols" }, [el("span", {}, "#"), el("span", {}, ""), el("span", {}, "Player · tour percentiles"), el("span", {}, "SG per round")]),
         el("div", { class: "pt-list" }, rows),
-        el("p", { class: "pt-note" }, `${SY}, players with ${minR}+ rounds (as in Rankings), best strokes gained per round first. Tee, App, Arg, Putt: each part of the game's tour percentile (100: the best). Tap a player for their Home.`)])], "Player types"); };
+        el("p", { class: "pt-note" }, `${SY}, players with ${minR}+ rounds (as in Rankings), best strokes gained per round first. Tee, App, Arg, Putt: each part of the game's tour percentile (100: the best); a tool is a part in the top 30% (70+). Level by SG: Total rank: Elite the top 10%, Established the top half, Developing the rest. Tap a player for their Home.`)])], "Player types"); };
     const CSH = { OTT: "Tee", APP: "App", ARG: "Arg", PUTT: "Putt" };
     const tile = (t) => { const n = (by.get(t.id) || []).length, b = el("button", { type: "button", class: `pt-tile${n ? "" : " empty"}`, style: `--ptc:${t.c}`, "aria-label": `${t.n}: ${share(n)}${n ? `, the top ${Math.min(5, n)} averaging ${sg2(top10(by.get(t.id)))} strokes gained per round` : ""}. ${t.rule}.`, disabled: !n }, [mini(t.s, 24), el("b", {}, t.n), el("small", {}, share(n)) /* (update 1213: no Top 5 line) */]);
       b.addEventListener("click", () => open(t)); return b; };
+    /* (update 1475) the types in their groups (top tier, three tools, two, one or none), and a level filter over them */
+    const grids = el("div", { class: "pt-groups" }), drawGrids = () => mount(grids, PT.GROUPS.map((g) => { const ts = PT.TYPES.filter((t) => t.g === g.id);
+      return el("div", { class: "pt-grp" }, [el("p", { class: "pt-grp-h" }, g.n), el("div", { class: `pt-grid pt-n${ts.length}` }, ts.map(tile))]); }));
+    const lvBar = el("div", { class: "pt-lvbar", role: "group", "aria-label": "Level" }), drawLv = () => mount(lvBar, ["All", ...PT.LEVELS].map((l) => {
+      const n = l === "All" ? tot : ps.filter((p) => p.lv === l).length, b = el("button", { type: "button", class: `pt-lv${lvPick === l ? " on" : ""}`, "aria-pressed": String(lvPick === l), title: l === "Elite" ? "Top 10% in SG: Total" : l === "Established" ? "Top half in SG: Total" : l === "Developing" ? "Bottom half in SG: Total" : "Every level" }, [l, el("small", {}, String(n))]);
+      b.addEventListener("click", () => { lvPick = l; drawLv(); drawGrids(); }); return b; }));
+    drawLv(); drawGrids();
     return el("section", { class: "pt-card", "aria-label": "Player types" }, [
       el("p", { class: "pt-kick" }, `Player types · ${tourPick && tourPick !== ALL ? tourName(tourPick) : "the tour"} · ${SY} · ${tot} players`), /* (update 1136: no split bar) */
-      el("div", { class: "pt-grid" }, PT.TYPES.map(tile)),
+      lvBar, grids,
       /* (update 1151: no note under the boxes) */]);
   } catch (e) { console.warn("player types", e); return null; } }
   // the diamond: the player's strokes gained per round in each part of the game this season (solid) against the season's top

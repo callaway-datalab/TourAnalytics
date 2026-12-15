@@ -6776,3 +6776,21 @@ html[data-theme] table.rr-card thead th, html[data-theme] table.rr-card thead td
 html[data-theme] .rr-shots-ssn .rr-best li, html[data-theme] .rr-shots-ssn .rr-shotlist li { grid-template-columns: 76px 1fr auto; }
 html[data-theme] .rr-shots-ssn .rr-hn { white-space: nowrap; }
 html[data-theme] .pm-block > .rr { margin-top: 6px; }
+
+/* (update 1475) player types by level and tools: a level filter, then the types in four groups, each its own row */
+html[data-theme] .td .pt-lvbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+html[data-theme] .td .pt-lv { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 11px; border: 1px solid var(--td-rule); border-radius: 999px; background: var(--td-paper); color: var(--td-soft); font: 800 0.72rem var(--td-sans); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+html[data-theme] .td .pt-lv small { font: 700 0.68rem var(--td-sans); color: var(--td-mute); letter-spacing: 0; }
+html[data-theme] .td .pt-lv.on { border-color: var(--td-gold); background: color-mix(in srgb, var(--td-gold) 16%, transparent); color: var(--td-ink); }
+html[data-theme] .td .pt-groups { display: flex; flex-direction: column; gap: 12px; }
+html[data-theme] .td .pt-grp-h { font: 800 0.64rem var(--td-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--td-mute); margin: 0 0 6px; }
+@media (min-width: 641px) {
+  html[data-theme] .td .pt-grid.pt-n4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  html[data-theme] .td .pt-grid.pt-n6 { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 640px) {
+  html[data-theme] .td .pt-grid.pt-n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-theme] .td .pt-grid.pt-n4 > .pt-tile:last-child:nth-child(3n+1) { grid-column: auto; }
+}
+.td.pt-pop .pt-nm small .pt-lv-t { font-style: normal; font-weight: 800; margin-right: 6px; color: var(--td-soft); }
+.td.pt-pop .pt-nm small .pt-lv-elite { color: var(--td-gold); }
