@@ -500,15 +500,7 @@ export async function render(main, { previewClient } = {}) {
         mixed ? el("p", { class: "td-note td-star-note" }, "* That tournament is on record only as a whole: its bar is its average per round.") : null].filter(Boolean);
     }
     if (!h.k) return null;
-    // (update 1478) a streak is counted round by round (events on the DP World Tour): its bars in its own unit, the streak
-    // lit among the ones before it
-    if (t === "st" && h.x?.runs?.length && h.x.all?.length) { const x = h.x, unit = x.unit || "round", byEv = unit === "event", on = new Set(x.runs.map((u) => u[0]));
-      const i0 = Math.max(0, x.all.findIndex((u) => u[0] === x.runs[0][0])), win = x.all.slice(Math.max(0, i0 - (byEv ? 6 : 12)));
-      const lab = (u) => `${shortEv(u[0].event)}${!byEv && u[0].roundNo ? ` R${u[0].roundNo}` : ""}`;
-      const items = win.map((u) => { const lit = on.has(u[0]); return { v: avgOf(u, tot), label: lab(u), short: byEv ? shortEv(u[0].event) : "", hot: lit, cls: lit ? null : "gray" }; });
-      const svg = barSvg(items, { note: `The streak, ${unit} by ${unit}` }); if (!svg) return null;
-      return [el("div", { class: "td-kick mute" }, `Strokes gained total, ${unit} by ${unit} · the ${x.runs.length} in a row lit`), svg,
-        byEv ? null : el("div", { class: "td-strip-ax" }, [el("span", {}, shortEv(win[0][0].event)), el("span", {}, shortEv(win.at(-1)[0].event))])].filter(Boolean); }
+    if (t === "st") return null; /* (update 1479) a streak: no chart, its average against the rest of the season in the words */
     const p = playerOf(h.k), rs = sgRounds(rawOf(p)).filter((r) => inYr(r, seasonYr())); if (!rs.length) return null;
     const f = cat ? (r) => inCat(r, cat) : tot, evs = eventsOf(rs).slice(-14), lastEv = evs.at(-1);
     const items = evs.map((e) => ({ v: avgOf(e.rs, f), label: `${e.event} ${e.year}`, short: shortEv(e.event), hot: e === lastEv }));
@@ -660,7 +652,8 @@ export async function render(main, { previewClient } = {}) {
       return el("div", { class: "td-chart td-mini-board" }, [el("div", { class: "td-kick mute" }, `${boardTitle(b)} · ${rows.length} players`), el("table", { class: "td-box" }, el("tbody", {}, rows.slice(lo, hi).map(([k2, , txt], j) => el("tr", { class: k2 === h.k ? "target" : null }, [el("td", { class: "r" }, String(lo + j + 1)), el("td", {}, nameOf(k2)), el("td", { class: "v" }, txt)]))))]); };
     const fillFor = () => { const t0 = h.id.split("-")[0], x0 = h.x || {};
       if (t0 === "br") return chartFor(h);
-      if (t0 === "ev" || t0 === "st") { const b = storyBars(h, cat); return b ? el("div", { class: "td-chart" }, b) : null; }
+      if (t0 === "st") return null; /* (update 1479: no chart) */
+      if (t0 === "ev") { const b = storyBars(h, cat); return b ? el("div", { class: "td-chart" }, b) : null; }
       const bd = h.board || x0.board || (t0 === "rk" || t0 === "rkb" ? { c: x0.hits?.[0]?.c } : /^sp-(weapon|gap)/.test(h.id) ? { c: x0.c } : null);
       return (bd && bd.c !== undefined || bd?.key || bd?.rows ? miniBoard(bd) : null) || steadyFor(); };
     const steadyFor = () => { if (!h.k) return null; const F = seasonField(); if (F.ok.length < 10) return null; const fC = cat ? (r) => inCat(r, cat) : tot;
@@ -805,7 +798,7 @@ export async function render(main, { previewClient } = {}) {
     if (t === "br" && h.k) { const rs = sgRounds(rawOf(playerOf(h.k))).filter((r) => inYr(r, seasonYr()) && !r.eventLevel), mx = Math.max(...rs.map(tot)); if (rs.length < 4) return null;
       const svg = barSvg(rs.map((r) => ({ v: tot(r), label: `${r.event} R${r.roundNo || ""}`, short: "", hot: tot(r) === mx })), { note: "Every round" });
       return svg ? el("div", { class: "td-chart" }, [el("div", { class: "td-kick mute" }, `Every round of ${seasonYr()}, strokes gained total`), svg, el("div", { class: "td-strip-ax" }, [el("span", {}, shortEv(rs[0].event)), el("span", {}, shortEv(rs.at(-1).event))])]) : null; }
-    if ((t === "ev" || t === "st") && h.k) { const b = storyBars(h, null); return b ? el("div", { class: "td-chart" }, b.slice(1)) : null; }
+    if (t === "ev" && h.k) { const b = storyBars(h, null); /* (update 1479: a streak: no chart) */ return b ? el("div", { class: "td-chart" }, b.slice(1)) : null; }
     if (t === "wk" && x.all) return el("div", { class: "td-chart" }, catBars(x.all, x.c));
     if (h.id.startsWith("sp-weapon") && x.all) return el("div", { class: "td-chart" }, catBars(x.all, x.c));
     if (h.id.startsWith("sp-steady") && x.pts) return el("div", { class: "td-chart" }, scatterSvg(x.pts, { xLab: `Strokes gained ${CAT_IN[x.c]}`, yLab: "Swing", fmtX: sg2 }));
@@ -1806,8 +1799,10 @@ export async function render(main, { previewClient } = {}) {
     // (update 796) the DP World Tour's numbers are whole events (not single rounds): its streak counted in events
     const stEv = tourPick && tourPick !== ALL ? isDP(tourPick) : rs.some((r) => isDP(r.tour)), stU = stEv ? eventsOf(rs).map((e) => e.rs) : rs.map((r) => [r]), stW = stEv ? "event" : "round";
     let streak = 0; for (let i = stU.length - 1; i >= 0 && avgOf(stU[i], tot) > 0; i--) streak++;
-    const stRs = stU.slice(-streak).flat(), stFrom = stRs[0]?.event;
-    if (streak >= (stEv ? 3 : 5)) out.push({ id: `st-${k}`, k, x: { n: streak, unit: stW, ev: stFrom, avg: avgOf(stRs, tot), runs: stU.slice(-streak), all: stU /* (update 1200: the pop-up lists them) */ }, kind: "Milestone", score: 6 + streak * (stEv ? 0.6 : 0.2), title: `${streak} ${stW}s in a row gaining strokes`, detail: `${isMe(k) ? "You’ve" : `${firstOf(k)} has`} beaten the tour average ${stEv ? "at every event" : "every round"} since ${stFrom}`, to: "Stats · Elite stretches", run: () => toStats(k, { view2: "full", year: [], span: 0 }, "Elite Stretches", EX.elite(`When ${isMe(k) ? "do I" : `does ${firstOf(k)}`} play best?`)) });
+    const stRs = stU.slice(-streak).flat(), stFrom = stRs[0]?.event, stSet = new Set(stRs), stRest = rs.filter((r) => !stSet.has(r)), stA = avgOf(stRs, tot), stB = avgOf(stRest, tot);
+    // (update 1479) the stretch's average a round against the rest of the season's
+    const stVs = stA == null ? "" : ` · ${sg2(stA)} a round over the stretch${stB == null ? "" : `, against ${sg2(stB)} in the rest of ${SY}`}`;
+    if (streak >= (stEv ? 3 : 5)) out.push({ id: `st-${k}`, k, x: { n: streak, unit: stW, ev: stFrom, avg: avgOf(stRs, tot), runs: stU.slice(-streak), all: stU /* (update 1200: the pop-up lists them) */ }, kind: "Milestone", score: 6 + streak * (stEv ? 0.6 : 0.2), title: `${streak} ${stW}s in a row gaining strokes`, detail: `${isMe(k) ? "You’ve" : `${firstOf(k)} has`} beaten the tour average ${stEv ? "at every event" : "every round"} since ${stFrom}${stVs}`, to: "Stats · Elite stretches", run: () => toStats(k, { view2: "full", year: [], span: 0 }, "Elite Stretches", EX.elite(`When ${isMe(k) ? "do I" : `does ${firstOf(k)}`} play best?`)) });
     // (update 797) milestones beyond the last event: the season's best week (a few weeks back), a streak closing in on the
     // season's best run, and a season rank closing in on the top 1, 10 or 25
     { const bestE = [...evs].sort((a, b) => b.avg - a.avg)[0], days = bestE ? Math.round(ago(bestE.end)) : 999;
