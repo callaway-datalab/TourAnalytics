@@ -130,11 +130,11 @@ export function summarySec(I, H, S, who, course, meta) {
  * two bars a row (the player or the rest of the field, and the Top 10) from a centre line, and the difference */
 export function skillSec(I, H, S, who, course, meta) {
   const G = courseStrategy({ I, H, S, who, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) });
-  const parts = G.talk.find((x) => x.kick === "Talking point")?.chart, decide = G.skill[0]?.title.split(": ").at(-1) || null;
-  const charts = [parts ? skillChart(parts, "Each part of the game · strokes gained per round", decide) : null,
-    ...G.skill.map((x) => (x.chart ? skillChart(x.chart, `${x.title.split(": ").at(-1)} by distance · strokes gained per round`) : null))].filter(Boolean);
+  /* (update 1484) four columns side by side, in the game's order: Off the Tee, Approach, Around the Green, Putting; each its
+     total, then by distance (by club off the tee); the part that decides it marked on its total */
+  const charts = (G.skillAll || []).map((x) => skillChart(x.chart, { OTT: "Off the Tee", APP: "Approach", ARG: "Around the Green", PUTT: "Putting" }[x.c], x.decides ? "Total" : null)).filter(Boolean);
   if (!charts.length) return null;
-  return sec("SKILL IMPORTANCE", el("div", { class: "ci-skw" }, charts), `Strokes gained per round at ${course.name}, against this course’s own field. Diff.: ${who ? who.label : "the rest of the field"} against the Top 10 (minus: behind, plus: ahead).`, "ci-sk");
+  return sec("SKILL IMPORTANCE", el("div", { class: "ci-skw" }, charts), `Strokes gained per round at ${course.name} (each part’s total, then by distance; off the tee, by club), against this course’s own field. Diff.: ${who ? who.label : "the rest of the field"} against the Top 10 (minus: behind, plus: ahead).`, "ci-sk");
 }
 function skillChart(c, kick, key = null) {
   const rows = (c.rows || []).filter((r) => r.a != null || r.b != null); if (!rows.length) return null;

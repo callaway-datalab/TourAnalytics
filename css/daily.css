@@ -6818,10 +6818,3 @@ html[data-theme] .td .td-favsec > .td-sh { position: relative; } html[data-theme
 .ci-skw .td-sk-row:nth-child(2) { padding-bottom: 6px; border-bottom: 1px solid var(--td-rule); }
 @media (max-width: 1180px) { .ci-skw { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .ci-skw { grid-template-columns: minmax(0, 1fr); } }
-/* (update 1485) Skill Importance: each column's header centred, a thin grey line between the columns */
-.ci-skw > .ci-skc > .td-kick { text-align: center; }
-.ci-skw { column-gap: 0; }
-.ci-skw > .ci-skc { padding: 0 18px; border-left: 1px solid var(--td-rule2); }
-.ci-skw > .ci-skc:nth-child(4n + 1) { border-left: 0; padding-left: 0; } .ci-skw > .ci-skc:nth-child(4n) { padding-right: 0; }
-@media (max-width: 1180px) { .ci-skw > .ci-skc { padding: 0 18px; border-left: 1px solid var(--td-rule2); } .ci-skw > .ci-skc:nth-child(2n + 1) { border-left: 0; padding-left: 0; } .ci-skw > .ci-skc:nth-child(2n) { padding-right: 0; } }
-@media (max-width: 560px) { .ci-skw > .ci-skc { padding: 0 !important; border-left: 0 !important; } .ci-skw > .ci-skc + .ci-skc { padding-top: 14px !important; border-top: 1px solid var(--td-rule2); } }

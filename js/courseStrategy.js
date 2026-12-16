@@ -24,7 +24,7 @@ const idxS = (v) => `${v >= 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}%`; 
 const ydsOf = (b) => { const m = /(\d+)/.exec(String(b)); return m ? Number(m[1]) : 0; };
 
 export function courseStrategy({ I, H, S, who, course, pinName = null }) {
-  const out = { talk: [], player: [], skill: [], hole: [] };
+  const out = { talk: [], player: [], skill: [], hole: [], skillAll: [] };
   if (!I?.holes) return out;
   const nm = course || "this course";
   const first = who?.label ? who.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) : null;
@@ -88,6 +88,9 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
         chart: { type: "pair", la: "Top 10", lb: first, rows: CATS.map((c) => cat.find((x) => x.c === c)).filter(Boolean).map((x) => ({ k: CATN[x.c], a: x.top, b: x.me })) } });
     }
   }
+  /* (update 1484) Course Insights' Skill Importance: all four parts in the game's order, each its total then its distances */
+  out.skillAll = cat.map((x) => { const rs = [...x.rs].sort((a, b) => ydsOf(a.b) - ydsOf(b.b));
+    return { c: x.c, decides: catS[0]?.c === x.c, chart: { type: "pair", la: "Top 10", lb: mine ? first : "Rest of the field", rows: [{ k: "Total", a: x.top, b: mine ? x.me : x.rest }, ...(rs.length > 1 ? rs.map((r) => ({ k: r.b, a: r.top, b: mine ? r.me : r.rest })) : [])] } }; });
   // ---- Skill Importance: each part of the game (biggest edge first), its distances ----
   for (const x of catS.slice(0, 3)) {
     const rs = [...x.rs].sort((a, b) => (x.c === "PUTT" ? ydsOf(a.b) - ydsOf(b.b) : ydsOf(a.b) - ydsOf(b.b)));
