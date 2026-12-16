@@ -132,7 +132,7 @@ h3{font-size:11px;margin:0 0 5px;letter-spacing:.06em;color:#4a535e}h4{font-size
 .foot{font-size:9px;margin:0}
 /* the course page */
 .coursep{display:flex;flex-direction:column;gap:16px;flex:1;min-height:0}.sec2{border:1px solid #e3e6ea;border-radius:10px;padding:10px 12px}
-.vpair{display:grid;grid-template-columns:1fr 1fr;gap:22px}.vcol .vr{display:grid;grid-template-columns:minmax(64px,auto) 1fr 44px;gap:8px;align-items:center;font-size:11px;padding:2.5px 0;border-bottom:1px solid #f0f1f3}
+.vpair{display:grid;grid-template-columns:1fr 1fr;gap:22px}.vcol .vr>span{white-space:nowrap}.vcol .vr{display:grid;grid-template-columns:var(--lw,64px) 1fr 44px;gap:8px;align-items:center;font-size:11px;padding:2.5px 0;border-bottom:1px solid #f0f1f3}
 .vr i{height:9px;background:#f1f3f5;border-radius:5px;overflow:hidden;display:block}.vr i b{display:block;height:100%;border-radius:5px}.vr b.neg{background:#e8685a}.vr b.pos{background:#2fbf71}.vr em{font-style:normal;text-align:right;font-weight:700}
 .ad{display:grid;grid-template-columns:22px 1fr;grid-template-rows:2.6in auto auto;column-gap:6px;margin-top:6px}.ad-y{grid-row:1;writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;color:#6b7480;text-align:center}
 .ad-plot{position:relative;grid-row:1;grid-column:2;margin-left:28px}.ad-g{position:absolute;left:0;right:0;border-top:1px dashed #e3e6ea}.ad-g span{position:absolute;left:-30px;top:-7px;font-size:8.5px;color:#6b7480;width:26px;text-align:right}
@@ -180,14 +180,15 @@ export const mixBar = (e, b, g, d2 = 0) => { const par = Math.max(0, 1 - b - g),
   return `<span class="mb"><i style="width:${w(e)};background:${MIXC.e}"></i><i style="width:${w(b - e)};background:${MIXC.b}"></i><i style="width:${w(par)};background:${MIXC.p}"></i><i style="width:${w(g - d2)};background:${MIXC.g}"></i><i style="width:${w(d2)};background:${MIXC.d}"></i></span>`; };
 const mixKey = `<div class="mkey">${[["e", "Eagle+"], ["b", "Birdie"], ["p", "Par"], ["g", "Bogey"], ["d", "Double+"]].map(([k, l]) => `<span><i style="background:${MIXC[k]}"></i>${l}</span>`).join("")}</div>`;
 const vsCol = (title, list) => { const mx = Math.max(0.01, ...list.map((x) => Math.abs(x.v)));
-  return `<div class="vcol"><h4>${title}</h4>${list.length ? [...list].sort((a, b) => a.v - b.v).map((x) => `<div class="vr"><span>${esc(x.k)}</span><i><b class="${x.v < 0 ? "neg" : "pos"}" style="width:${((Math.abs(x.v) / mx) * 100).toFixed(1)}%"></b></i><em class="${cls(x.v)}">${sgn(x.v)}</em></div>`).join("") : `<p class="muted small">None</p>`}</div>`; };
+  const lw = Math.max(5, ...list.map((x) => String(x.k).length)); /* (update 1483) one label column for every row, as wide as the longest label: every bar starts after it */
+  return `<div class="vcol" style="--lw:${lw + 1}ch"><h4>${title}</h4>${list.length ? [...list].sort((a, b) => a.v - b.v).map((x) => `<div class="vr"><span>${esc(x.k)}</span><i><b class="${x.v < 0 ? "neg" : "pos"}" style="width:${((Math.abs(x.v) / mx) * 100).toFixed(1)}%"></b></i><em class="${cls(x.v)}">${sgn(x.v)}</em></div>`).join("") : `<p class="muted small">None</p>`}</div>`; };
 
 /** the cover: scores to beat, where the scoring is (par 3s, 4s, 5s), against the Top 10 here */
 export function cover2(o) {
   const P = o.par, rd = (v) => { const x = v / 4; return Math.abs(x) < 0.05 ? "E" : `${x > 0 ? "+" : "−"}${Math.abs(x).toFixed(1)}`; };
   return `<div class="cover cv2">
     <div class="chead"><div class="ck">COURSE STRATEGY REPORT</div><h1>${esc(o.course)}</h1><div class="cev">${o.sub}</div></div>
-    <div class="blk2"><div class="k2">SCORES TO BEAT</div><div class="scores">${o.scores.map(([l, v, c]) => `<div class="sc"><span>${l}</span><b style="color:${c}">${toPar(v)}</b><small>${rd(v)} a round</small></div>`).join("")}</div>
+    <div class="blk2"><div class="k2">SCORES TO BEAT</div><div class="scores"${o.scores.length < 4 ? ` style="grid-template-columns:repeat(${o.scores.length},calc((100% - 30px) / 4));justify-content:center"` : ""}>${o.scores.map(([l, v, c]) => `<div class="sc"><span>${l}</span><b style="color:${c}">${toPar(v)}</b><small>${rd(v)} a round</small></div>`).join("")}</div>
       <p class="n2">To par for the week · the average of ${o.nEv} ${o.nEv === 1 ? "event" : "events"} here</p></div>
     ${P ? `<div class="blk2"><div class="k2">WHERE THE SCORING IS</div><h2 class="t2">${esc(P.title)}</h2>
       <div class="par3" style="grid-template-columns:repeat(${P.rows.length},1fr)">${P.rows.map((r) => `<div class="pt"><span>Par ${r.pp}s · ${r.n}</span><b class="${cls(-r.toPar)}">${sgn(r.toPar)}</b>${mixBar(r.e, r.b, r.g, r.d2)}<small>${pct(r.b)} birdie+ · ${pct(r.g)} bogey+</small></div>`).join("")}</div>
@@ -208,7 +209,7 @@ export function holes2(o) {
       return `<div class="hr${x.blow ? " blow" : ""}" style="border-left-color:${GCOL[g]}"><div class="hn"><b>${x.h}</b><small>Par ${x.par}${x.yds ? ` · ${x.yds}` : ""}</small></div>
         <div class="hm">${mixBar(x.e, x.b, x.g, x.d2)}<small>Field ${sgn(x.avg)}${o.who ? ` · ${esc(o.who)} ${me == null ? "—" : sgn(me)}` : ""}</small></div>
         <div class="hc2"><b>${esc(x.call.t)}</b>${x.call.vt ? `<span> · ${esc(x.call.vt)}</span>` : ""}<div class="chips">${chips.join("")}</div></div>
-        <strong style="color:${GCOL[g]}">${x.f >= 0 ? "+" : "−"}${Math.round(Math.abs(x.f) * 100)}</strong></div>`; }).join("")}`; }).join("");
+        <strong style="color:${GCOL[g]}">${x.f >= 0 ? "+" : "−"}${Math.round(Math.abs(x.f) * 100)}%</strong></div>`; }).join("")}`; }).join("");
   return `<div class="holes2"><h2 class="h">HOLE BY HOLE <small>${esc(o.course)}</small></h2><h2 class="t2">${esc(C.title)}</h2>
     <div class="hkey">${mixKey}<span class="n2">Number: birdie+ % minus bogey+ %, the field’s · to par a play: the field${o.who ? ` and ${esc(o.who)}` : ""}</span></div>${rows}</div>`;
 }

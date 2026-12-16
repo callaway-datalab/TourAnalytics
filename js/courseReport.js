@@ -14,7 +14,7 @@ import { readFor, playerAim, playerProfileFrom } from "./calRead.js"; // (update
 import { el, mount } from "./ui.js";
 import { heatData, heatImage, withMerges, zonesOf, keyZones, buildOverlay, learnOf, pinForShot, listHeatCourses, pinLabel, pinsOn } from "./courseHeat.js";
 import { playerTrails, skillsOf } from "./courseShots.js";
-import { esc, toPar, sgn, ord, pageHtml, holeHtml, shell, cover2, holes2, strat2, shotsHtml } from "./courseReportPages.js"; // (update 1063: letter portrait; 1200: redesigned like Course Insights)
+import { esc, toPar, sgn, ord, pageHtml, holeHtml, shell, cover2, holes2, shotsHtml } from "./courseReportPages.js"; // (update 1063: letter portrait; 1200: redesigned like Course Insights)
 
 
 /** The button's dialog: "Filter by player?", an optional player search; then the report. */
@@ -125,7 +125,7 @@ async function holeMap(img, hm, H, P, par, k, learnKey, crop, tips, rot = false)
     g.setLineDash([]);
     const nm = NAME[it.k]?.[tone] || (it.h && it.h !== "Surprise" ? it.h : null); if (nm && !key.has(nm)) key.set(nm, it.k === "layup" ? "layup" : tone || "ok");
   }
-  if (P.x != null) { const [px, py] = T(P.x, P.y), r = Math.max(6, cw / 70); g.fillStyle = "#ffd60a"; g.strokeStyle = "#111"; g.lineWidth = 1.8; g.beginPath(); g.moveTo(px, py - r); g.lineTo(px + r, py); g.lineTo(px, py + r); g.lineTo(px - r, py); g.closePath(); g.fill(); g.stroke(); }
+  if (P.x != null) { const [px, py] = T(P.x, P.y), r = Math.max(4, cw / 120) /* (update 1483: smaller) */; g.fillStyle = "#ffd60a"; g.strokeStyle = "#111"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(px, py - r); g.lineTo(px + r, py); g.lineTo(px, py + r); g.lineTo(px - r, py); g.closePath(); g.fill(); g.stroke(); }
   let out = c;
   if (rot) { out = document.createElement("canvas"); out.width = ch; out.height = cw; const g2 = out.getContext("2d"); g2.translate(ch, 0); g2.rotate(Math.PI / 2); g2.drawImage(c, 0, 0); c.width = 0; c.height = 0; } /* (update 1203) a quarter turn clockwise: (x, y) to (H - y, x), so the top of the hole (the green) is at the right */
   const url = out.toDataURL("image/jpeg", 0.82), tall = out.height > out.width * 1.08; out.width = 0; out.height = 0; if (out !== c) { c.width = 0; c.height = 0; }
@@ -188,15 +188,7 @@ export async function buildCourseReport(course, who, onStatus = () => {}) {
   const C = holeCalls(I, HF, pinName);
   if (C) page("Hole by hole", holes2({ course: course.name, C, who: mine ? first : null }), "hp2");
 
-  // 2b. (update 1200) approach strategy: the strategy score (replaces the optimal approach distribution)
-  const sim = meta?.fit?.sim || I?.fit?.sim;
-  try {
-    const SS = strategyScores(I, meta, raw), mineX = SS && who ? SS.list.find((x) => x.key === who.key) || null : null;
-    let e = null;
-    if (!SS && sim?.holes) { const M = targetMix(I, sim, meta, raw); if (M?.app) e = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"].map((k) => (M.app[k] || 0) / 100); }
-    if (SS?.list.length || e) page("Approach strategy", strat2({ course: course.name, S: SS?.list.length ? SS : null, mineX, hg: SS ? (mineX ? holeGaps(mineX, sim, 5, 3) : SS.field ? holeGaps(SS.field, sim, 5, 20) : []) : [], last: who ? first : "", who: who?.label || null, e,
-      why: "The strategy score needs this course’s maps rebuilt once (Upload Data › Strategy Maps › Rebuild maps). The optimal approach mix, off Cal’s Aim:" }), "sp2");
-  } catch (err) { console.warn("strategy score", err); }
+  // (update 1483) no approach strategy page
 
   // 3. (update 507) the player's history at this course, from their stats: only when they have rounds here
   if (who && pd) {
