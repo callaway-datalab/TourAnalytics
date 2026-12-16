@@ -6829,3 +6829,6 @@ html[data-theme] .td .td-favsec > .td-sh { position: relative; } html[data-theme
 html[data-theme] .ci-dparts { margin-bottom: 18px; }
 /* (update 1490) Admin › Usage: a refused save */
 .ua-warn { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--pm-loss, #ff453a); border-radius: 8px; color: var(--pm-loss, #ff453a); font-size: 0.9rem; }
+/* (update 1492) User Access › At a glance: room between the tiles and the Usage box, as under it */
+html[data-theme] .glance-section .usage-wrap { padding-top: 24px; }
+html[data-theme] .glance-section .usage-wrap > .usage-box { margin-top: 0; }
