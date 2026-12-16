@@ -6827,3 +6827,5 @@ html[data-theme] .td .td-favsec > .td-sh { position: relative; } html[data-theme
 @media (max-width: 560px) { .ci-skw > .ci-skc { padding: 0 !important; border-left: 0 !important; } .ci-skw > .ci-skc + .ci-skc { padding-top: 14px !important; border-top: 1px solid var(--td-rule2); } }
 /* (update 1489) Skill Importance with a player: the parts of the game, then the holes and skills under them */
 html[data-theme] .ci-dparts { margin-bottom: 18px; }
+/* (update 1490) Admin › Usage: a refused save */
+.ua-warn { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--pm-loss, #ff453a); border-radius: 8px; color: var(--pm-loss, #ff453a); font-size: 0.9rem; }

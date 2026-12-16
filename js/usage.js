@@ -15,6 +15,9 @@ let page = null, lastInput = Date.now(), lastTick = Date.now(), started = false;
    picks players picked in the header chip                      q / qx  searches that found something / nothing
    fr    friction: Back within 10s, rage taps, page errors, slow loads, a form left half-filled ("back10__goals")
    j     each visit's journey: its start, device and pages in order, with the time on each and what was done there */
+/* (update 1490) the last save refused by the database (its code), or null once one goes through: Admin › Usage says so,
+   so a rules file that's behind the app shows at once instead of the numbers quietly stopping */
+export let usageSaveError = null;
 let pend = { seconds: 0, pages: {}, pageSec: {}, paths: {}, dev: {}, hrs: {}, visits: 0, ev: {}, sec: {}, secN: {}, picks: {}, q: {}, qx: {}, fr: {} };
 const fresh = () => ({ seconds: 0, pages: {}, pageSec: {}, paths: {}, dev: {}, hrs: {}, visits: 0, ev: {}, sec: {}, secN: {}, picks: {}, q: {}, qx: {}, fr: {} });
 // (update 816) how people move: "from__to__via" counts (via: menu, submenu, bar = the phone's bottom bar, search, chip = the
@@ -75,8 +78,8 @@ async function flush() {
   if (P.visits) data.visits = increment(P.visits);
   if (jDirty && visit && visit.day === day) { data.j = { [visit.id]: { t: visit.t, d: visit.d, s: visit.s.map((x) => ({ p: x.p, t: Math.round(x.t), v: x.v, x: x.x })) } }; }
   jDirty = false;
-  try { await setDoc(doc(db, "usage", `${uid}_${day}`), data, { merge: true }); }
-  catch (err) { console.warn("Usage not saved (republish firestore.rules)", err?.code || err); }
+  try { await setDoc(doc(db, "usage", `${uid}_${day}`), data, { merge: true }); usageSaveError = null; }
+  catch (err) { usageSaveError = err?.code || "error"; console.warn("Usage not saved (republish firestore.rules)", err?.code || err); }
 }
 
 /* ---- friction: rage taps, page errors, slow loads, forms left half-filled ---- */

@@ -3,6 +3,7 @@
 // Reads the usage/{uid}_{day} documents (one a person a day; see usage.js). The fields added in update 1476 (device, hours,
 // visits, features, sections, searches, friction, journeys) are counted from that update on: before it, those parts say so.
 import { el, mount } from "../ui.js";
+import * as U from "../usage.js"; /* (update 1490) a refused save: the warning above the numbers */
 
 const DAY = 864e5;
 const pd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -77,7 +78,10 @@ export function usageDash({ load, who, sortTable, pageName, dur, HOW }) {
     let body;
     try { body = S.person ? personView(X, S.person) : { overview, features, journeys, people }[S.tab](X); }
     catch (e) { console.warn("usage", e); body = el("p", { class: "muted small" }, "Couldn’t draw this part of Usage."); }
-    mount(box, [top, bar, !cur.length ? el("p", { class: "muted small" }, "No usage recorded for this period.") : body]);
+    const refused = U.usageSaveError ? el("p", { class: "ua-warn" }, U.usageSaveError === "permission-denied"
+      ? "Usage isn’t being saved: the database refused this browser’s last save. Publish the firestore.rules from the latest update (Firebase › Firestore › Rules), then reload."
+      : `Usage isn’t being saved (${U.usageSaveError}): this browser’s last save failed.`) : null;
+    mount(box, [refused, top, bar, !cur.length ? el("p", { class: "muted small" }, "No usage recorded for this period.") : body]);
   }
 
   /* ======================= 1 · Overview: who's using it, and when ======================= */

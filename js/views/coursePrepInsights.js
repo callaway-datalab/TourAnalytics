@@ -144,7 +144,7 @@ export function skillSec(I, H, S, who, course, meta) {
   const scale = { tot: Math.max(0.001, ...A.map((x) => dOf(x.chart.rows[0] || {}))), row: Math.max(0.001, ...A.flatMap((x) => x.chart.rows.slice(1).map(dOf))) };
   const charts = A.map((x) => skillChart(x.chart, { OTT: "Off the Tee", APP: "Approach", ARG: "Around the Green", PUTT: "Putting" }[x.c], x.decides ? "Total" : null, scale)).filter(Boolean);
   if (!charts.length) return null;
-  return sec("SKILL IMPORTANCE", el("div", { class: "ci-skw" }, charts), `Strokes gained per round at ${course.name} (each part’s total, then by distance; off the tee, by club), against this course’s own field. Diff.: ${who ? who.label : "the rest of the field"} against the Top 10 (minus: behind, plus: ahead).`, "ci-sk");
+  return sec("SKILL IMPORTANCE \u2013 PERFORMANCE VS TOP 10 FINISHERS", el("div", { class: "ci-skw" }, charts), `Strokes gained per round at ${course.name} (each part’s total, then by distance; off the tee, by club), against this course’s own field. Diff.: ${who ? who.label : "the rest of the field"} against the Top 10 (minus: behind, plus: ahead).`, "ci-sk");
 }
 /* (update 1489) Skill Importance with a player: each part of the game against the Top 10 here (Skill Importance's own Totals when the
    course has shot data, else the stats file's), then the holes and skills */
@@ -152,7 +152,7 @@ function skillDbl(sm, who, course, pair) {
   const last = who.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) || who.label;
   const rows = sm ? sm.shotCats || sm.cats : null, d = rows?.length ? dblRows(rows.map((c) => ({ k: c.k, me: c.me, top: c.top })), { who: last, minimal: true }) : null;
   if (!d && !pair) return null;
-  return sec("SKILL IMPORTANCE", [d ? el("div", { class: "ci2-vcol ci-dparts" }, [el("h3", { class: "ci2-sub" }, "Parts of the game \u00b7 strokes gained a round"), d]) : null, pair].filter(Boolean),
+  return sec("SKILL IMPORTANCE \u2013 PERFORMANCE VS TOP 10 FINISHERS", [d ? el("div", { class: "ci2-vcol ci-dparts" }, [el("h3", { class: "ci2-sub" }, "Parts of the game \u00b7 strokes gained a round"), d]) : null, pair].filter(Boolean),
     `${who.label} (filled) against the Top 10 finishers at ${course.name} (hollow), each season’s own Top 10 · strokes gained a round · green: ahead, red: behind · tap a hole to open it`, "ci-sk");
 }
 function skillChart(c, kick, key = null, scale = null) { /* (update 1487) scale: { tot, row }: the first row (a part's total) and the rest shaded on their own scales, shared across the charts */
