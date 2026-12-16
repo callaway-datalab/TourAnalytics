@@ -18,6 +18,7 @@ export function catOf(b) {
   return "APP";
 }
 const p2 = (v) => (Math.abs(v) < 0.005 ? "0.00" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
+const pc1 = (v) => `${(v * 100).toFixed(1)}%`; /* (update 1482) Attack / Defend: both shares to a tenth (52.4% against 7.7%) */
 const pc = (v) => { const x = v * 100; return x > 0 && x < 9.95 ? `${x.toFixed(1)}%` : `${Math.round(x)}%`; }; /* (update 1481) a small share to a tenth: 7.7%, so a ratio worked from it adds up */
 const idxS = (v) => `${v >= 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}%`; /* (update 1364) */
 const ydsOf = (b) => { const m = /(\d+)/.exec(String(b)); return m ? Number(m[1]) : 0; };
@@ -115,8 +116,8 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
   }
   if (hs.length >= 9) {
     const A = [...hs].map((o) => ({ ...o, idx: o.b / Math.max(0.01, o.g) })).sort((a, b) => b.idx - a.idx), atk = A[0], dfd = A.at(-1);
-    out.hole.push({ kick: "Hole strategy", tone: "good", title: `Attack No. ${atk.h} (par ${atk.par}): ${pc(atk.b)} birdies against ${pc(atk.g)} bogeys`, lines: [`Best birdie to bogey ratio on the course (${atk.idx.toFixed(1)} to 1)${A[1] ? `; then No. ${A[1].h} (${A[1].idx.toFixed(1)})` : ""} · ${atk.n} plays`] });
-    out.hole.push({ kick: "Hole strategy", tone: "bad", title: `Defend No. ${dfd.h} (par ${dfd.par}): ${pc(dfd.g)} bogeys against ${pc(dfd.b)} birdies`, lines: [`Worst birdie to bogey ratio on the course (${dfd.idx.toFixed(2)} to 1)${A.at(-2) ? `; then No. ${A.at(-2).h} (${A.at(-2).idx.toFixed(2)})` : ""} · par is a good score here`] });
+    out.hole.push({ kick: "Hole strategy", tone: "good", title: `Attack No. ${atk.h} (par ${atk.par}): ${pc1(atk.b)} birdies against ${pc1(atk.g)} bogeys`, lines: [`Best birdie to bogey ratio on the course (${atk.idx.toFixed(1)} to 1)${A[1] ? `; then No. ${A[1].h} (${A[1].idx.toFixed(1)})` : ""} · ${atk.n} plays`] });
+    out.hole.push({ kick: "Hole strategy", tone: "bad", title: `Defend No. ${dfd.h} (par ${dfd.par}): ${pc1(dfd.g)} bogeys against ${pc1(dfd.b)} birdies`, lines: [`Worst birdie to bogey ratio on the course (${dfd.idx.toFixed(2)} to 1)${A.at(-2) ? `; then No. ${A.at(-2).h} (${A.at(-2).idx.toFixed(2)})` : ""} · par is a good score here`] });
     const E = hs.map((o) => { const t = o.top || {}, tn = t.n || 0, rn = o.f.n - tn; return tn >= 10 && rn >= 30 ? { h: o.h, d: t.sum / tn - (o.f.sum - t.sum) / rn } : null; }).filter(Boolean).sort((a, b) => a.d - b.d);
     if (E.length >= 3 && E[0].d < 0) out.hole.push({ kick: "Hole strategy", tone: "good", title: `Where the top 10 win it: No. ${E[0].h}, ${Math.abs(E[0].d).toFixed(2)} strokes a play lower than the rest`, lines: [`Their biggest scoring edge on a hole${E[1] && E[1].d < 0 ? `, then No. ${E[1].h} (${Math.abs(E[1].d).toFixed(2)} lower)` : ""}${catS[0] ? ` · by part of the game, ${CATN[catS[0].c].toLowerCase()}: ${p2(catS[0].d)} per round more than the rest` : ""}`] });
   }
