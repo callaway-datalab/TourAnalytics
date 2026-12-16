@@ -219,7 +219,7 @@ function viewLink(a, view) {
     if (view === "full" && !currentPlayer()) { e.preventDefault(); closeBotPop(); const href = a.getAttribute("href");
       let off = null; off = onCurrent((c) => { if (!c) return; off?.(); off = null; location.hash = href; }); setTimeout(() => { off?.(); off = null; }, 60000); // (a pick within the minute: their Player Stats)
       openPalette("", { pick: true }); return; }
-    if (!document.querySelector(".st-host") || onRankingsPage() || !sameStatsHeader(view)) return; // (update 1002: or it's the Rankings page) (Stats isn't showing, or it's under the other header: a normal link)
+    if (!document.querySelector(".st-host") || onRankingsPage() || !sameStatsHeader(view) || (window.__previewClient?.auto && !["bag", "practice"].includes(view))) return; /* (update 1499: from your own bag or practice, Player Stats opens its player search) */ // (update 1002: or it's the Rankings page) (Stats isn't showing, or it's under the other header: a normal link)
     e.preventDefault(); history.replaceState(history.state, "", a.getAttribute("href"));
     window.dispatchEvent(new CustomEvent("ta-stats-view", { detail: { view } })); syncStatsNav(); closeBotPop();
   });

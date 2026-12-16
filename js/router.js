@@ -297,6 +297,12 @@ async function render() {
   }
   // A team member whose access to this player was just removed goes back to their list.
   if (previewClient && !previewClient.self && !previewClient.teamSelf && team.isTeam && !team.teamAccess[previewClient.key]) previewClient = null;
+  /* (update 1499) What's in the Bag and Practice & Goals never need a player picked: a team member with none picked gets
+     their own (for those two pages only; Player Stats still starts with the player search) */
+  { const [p0, q0] = [raw.split("?")[0].replace(/\/+$/, ""), new URLSearchParams(raw.split("?")[1] || "")];
+    const own = /^\/(whats-in-the-bag|practice-goals|witb|practice-week)$/.test(p0) || (/^\/(player-stats|dashboard)$/.test(p0) && /^(bag|practice)$/.test(q0.get("view") || ""));
+    if (own && team.isTeam && team.selfKey && !previewClient) previewClient = { ...(team.preview ? { key: team.selfKey, label: team.name || "Them", teamSelf: true } : { key: team.selfKey, label: state.profile?.name || "Me", self: true }), auto: true };
+    else if (!own && previewClient?.auto && !/^\/(view-as|exit-preview|back-to-players)/.test(p0)) previewClient = null; }
   // (update 1004) the label addresses (#/rankings, #/course-edge, …): routed on the old route this person uses, and every
   // old route shown as its label address (old links and bookmarks still work)
   { const adminFam = !!(state.isAdmin && !previewClient && !getPreviewTeam());

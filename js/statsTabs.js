@@ -4,6 +4,15 @@
 import { el, mount } from "./ui.js";
 
 const flash = () => {};
+/* (update 1499) a team member (or the admin in their portal): their own bag and practice are always a tab ("My bag",
+   "Mine"), with the picked player's beside it; null for anyone else (and a team member with no rounds key of their own) */
+async function teamOwn(pv) {
+  if (!(pv && (pv.role || pv.self || pv.teamSelf))) return null;
+  const [{ effectiveTeam }, { getState }] = await Promise.all([import("./preview.js"), import("./auth.js")]);
+  const S = getState(), T = effectiveTeam(S); if (!T.isTeam || !T.selfKey) return null;
+  return { key: T.selfKey, label: T.preview ? (T.name || "Them") : (S.profile?.name || "Me"), preview: !!T.preview,
+    pv: T.preview ? { key: T.uid, label: T.name || "Them", teamOwn: true } : null };
+}
 export async function fill(box, kind, me, { st, S = null, f = null }) {
   if (kind === "equip") { if (!window.__taEquip) { mount(box, el("div", { class: "ip ip-embed" }, el("p", { class: "muted" }, "Equipment isn't open for your account. Ask Callaway to turn it on."))); return; } const m = await import("./views/equipment.js"); return m.equipTab(box, me || null); } // (update 1049)
   if (kind === "scout" && !me) { if (!window.__taScout) return; const m = await import("./views/scouting.js"); return m.scoutTab(box, null, ""); } // (update 928: no player picked)
@@ -16,14 +25,14 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
   // (update 829) What's in the Bag, for the player Stats has; (update 830) and a switch to your own bag ("My bag")
   if (kind === "bag") {
     const st0 = window.__authState || {}, myKey = st0.isAdmin && !st0.profile?.clientKey ? `a_${st0.user?.uid}` : st0.profile?.clientKey;
-    const isPlayer = !st0.isAdmin && !st0.isTeam && st0.profile?.kind !== "analyst", canMine = !isPlayer && !pv && me.key !== myKey;
+    const isPlayer = !st0.isAdmin && !st0.isTeam && st0.profile?.kind !== "analyst", own = await teamOwn(pv), canMine = own ? me.key !== own.key : !isPlayer && !pv && me.key !== myKey;
     const inner = el("div", { class: "st-bag" }), sw = el("div", { class: "ip ip-embed st-pg-top" });
     const show = async (mine) => {
       if (canMine) mount(sw, el("div", { class: "ip-pills st-pg-pills", role: "group", "aria-label": "Whose bag" }, [[false, `${name}’s bag`], [true, "My bag"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${v === mine ? " on" : ""}`, "aria-pressed": String(v === mine) }, l); b.addEventListener("click", () => { if (v !== mine) show(v); }); return b; })));
       mount(inner, el("p", { class: "muted center" }, "Loading…"));
-      try { await (await import("./views/witb.js")).render(inner, { flash, previewClient: pv, playerKey: mine ? null : me.key, playerLabel: name, embedded: true, mine }); }
+      try { await (await import("./views/witb.js")).render(inner, { flash, previewClient: mine && own && !own.preview ? null : pv, playerKey: mine ? null : me.key, playerLabel: name, embedded: true, mine }); }
       catch (e) { console.error(e); mount(inner, el("p", { class: "muted center" }, "Couldn’t open What’s in the Bag just now.")); } };
-    mount(box, [sw, inner]); await show(false); return;
+    mount(box, [sw, inner]); await show(!!own && me.key === own.key); return; /* (update 1499: their own: My bag) */
   }
   // (update 827) Compare, on the Stats page (it opens on the header's player, as on its own page)
   if (kind === "compare") { const inner = el("div", { class: "st-cmp" }); mount(box, inner); try { await (await import("./views/comparisons.js")).render(inner, { previewClient: pv, flash, routeId: "comparisons" }); } catch (e) { console.error(e); mount(inner, el("p", { class: "muted center" }, "Couldn’t open Compare just now.")); } return; }
@@ -33,8 +42,8 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
   const body = el("div", { class: "st-pg-body" });
   const pills = el("div", { class: "pp-tabs", role: "group", "aria-label": "Practice & Goals" });
   /* (update 1180) whose: one switch at the top for all three (the header player's or mine) */
-  const st0 = window.__authState || {}, D0 = await import("./views/dataEntry.js"), myKey = D0.myEntryKey(st0), myLabel = D0.myName(st0);
-  const both = !pv && (st0.isAdmin || st0.isTeam) && !!myKey && me.key !== myKey;
+  const st0 = window.__authState || {}, D0 = await import("./views/dataEntry.js"), own = await teamOwn(pv), myKey = own ? own.key : D0.myEntryKey(st0), myLabel = own ? own.label : D0.myName(st0);
+  const both = own ? me.key !== own.key : !pv && (st0.isAdmin || st0.isTeam) && !!myKey && me.key !== myKey;
   const mineOn = () => both && !!st.pgMine;
   const whose = el("div", { class: "ip-pills st-pg-pills", role: "group", "aria-label": "Whose practice" });
   const chipRow = (label, items, cur, pick) => el("div", { class: "pm-chips", role: "group", "aria-label": label }, items.map(([v, l]) => { const b = el("button", { type: "button", class: `pm-chip${v === cur ? " on" : ""}`, "aria-pressed": String(v === cur) }, l); b.addEventListener("click", () => { if (v !== cur) pick(v); }); return b; }));
@@ -54,7 +63,7 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
     const inner = el("div", {}); mount(body, inner);
     try {
       if (sub === "week") await fromData(inner);
-      else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: pv, flash, player: mineOn() ? null : { key: me.key, label: name }, noPills: both });
+      else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: own && (mineOn() || me.key === own.key) ? own.pv : pv, flash, player: mineOn() ? null : { key: me.key, label: name }, noPills: both });
       else { /* (update 1100) pills: the header player's goals | My Goals; no picker, no header block */
         const G = await import("./views/goals.js");
         if (!both && (pv || !myKey || !st0.isAdmin)) { const ownKey = pv ? pv.key : myKey; if (ownKey) { G.goalsPanel(inner, { playerKey: ownKey, label: pv?.label || "My", flash, own: !pv, embedded: true }); return; } }

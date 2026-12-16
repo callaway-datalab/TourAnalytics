@@ -12,6 +12,7 @@ import { watchPlayerRounds, watchMyRounds } from "../rounds.js";
 import { myRoundsTable } from "../myRoundsTable.js";
 import { myEntryKey } from "./dataEntry.js";
 import { enteredPlayers, ENTERED_IDX } from "../roundCalc.js";
+import { hashViewOf } from "../pageUrls.js";
 // (update 223) no Tour Events / Entered Rounds pills: a player's entered rounds are part of their stats, each on its own
 // tour (Practice, or the tour picked when the round was set up), next to the tour data uploaded for them.
 
@@ -29,6 +30,11 @@ export async function render(main, { previewClient, flash }) {
   const tabs = el("nav", { class: "subnav small", "aria-label": "Data files" });
   const box = el("div", { class: "embedded-dataset" }, el("p", { class: "empty center ta-loading" }, "Loading\u2026")); /* (update 1444) no longer held on the Loading Data screen: the page shows as it loads */
   const roundsTableBox = el("div");
+  /* (update 1499) the rounds table is Player Stats' only: not under What's in the Bag or Practice & Goals */
+  const syncTable = (v = hashViewOf()) => { roundsTableBox.hidden = v === "bag" || v === "practice"; };
+  const onView = (e) => { if (!roundsTableBox.isConnected && e) { removeEventListener("ta-stats-view", onView); removeEventListener("hashchange", onHash); return; } syncTable(e?.detail?.view); };
+  const onHash = () => { if (!roundsTableBox.isConnected) { removeEventListener("ta-stats-view", onView); removeEventListener("hashchange", onHash); return; } syncTable(); };
+  addEventListener("ta-stats-view", onView); addEventListener("hashchange", onHash); syncTable();
   const tourBox = el("div", {}, [tabs, box, roundsTableBox]);
   const enteredBox = el("div", { class: "embedded-dataset entered-box" });
   const practiceBox = el("div", { class: "embedded-dataset practice-box" }); // (update 139: Practice)
@@ -227,5 +233,5 @@ export async function render(main, { previewClient, flash }) {
     enteredDash = withPool(sgDashboard(inner, { me, field: [me], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: enteredState, rankings: false, viewHost, lead: sourcePills, leadHome: sourceHome, tourPool: pool() }));
   });
 
-  return () => { unsub(); stopDataset(); unsubEntered(); unsubTable(); enteredDash?.destroy(); practiceDash?.destroy(); undoTop(); };
+  return () => { removeEventListener("ta-stats-view", onView); removeEventListener("hashchange", onHash); unsub(); stopDataset(); unsubEntered(); unsubTable(); enteredDash?.destroy(); practiceDash?.destroy(); undoTop(); };
 }

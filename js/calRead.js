@@ -33,13 +33,13 @@ const twoSpots = (r) => {
   if (!has("2nd best miss") || has("Worst miss")) return r;
   return { ...r, items: r.items.map((it) => (it.k === "miss" && it.h === "2nd best miss" ? { ...it, h: "Worst miss", t: String(it.t).replace(/^Second best:/, "Worst:"), at: (it.at || []).map((a) => { const b = [...a]; b[3] = "bad"; return b; }) } : it)) };
 };
-/* (update 1498) a red circle is a place to miss to, never the fairway or the green: an Avoid off the tee in the fairway and a
-   worst miss mostly on the fairway (the fringe) or the green are left out (a map built before this had them) */
+/* (update 1498) off the tee a red circle is never the fairway (an Avoid in the fairway is left out); (update 1499) around the
+   green a worst miss can be the fairway or fringe, just never on the green itself (a map built before this had them) */
 const onFw = (z) => /^the (?:(?:left|right) side of the |middle of the )?fairway$/.test(String(z || "").trim()) || /^the fairway$/.test(String(z || "").trim());
 const notRed = (it) => {
   const h = hOf(it), t = String(it.t || "");
   if (it.k === "tee" && h === "Avoid") { const m = /^Stay out of (.+?) around /.exec(t); return !(m && onFw(m[1])); }
-  if (it.k === "miss" && /^Worst/.test(h)) return !/^Worst(?: so far)?: (?:[a-z-]+ )?(?:in the fairway|on the green)\b/i.test(t);
+  if (it.k === "miss" && /^Worst/.test(h)) return !/^Worst(?: so far)?: (?:[a-z-]+ )?on the green\b/i.test(t);
   return true;
 };
 const noRed = (r) => (r?.items ? { ...r, items: r.items.filter(notRed) } : r);

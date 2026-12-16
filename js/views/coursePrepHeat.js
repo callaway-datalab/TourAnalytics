@@ -901,7 +901,8 @@ export async function drawHeat(ctx, course) {
       const firm = mem.length >= 10, t2 = firm ? t.replace(/^Too few misses to rank firmly; so far, /, "If you miss the green, ").replace(/^Worst so far: /, "Worst: ") : t, h2 = firm ? String(it.h).replace(/ so far$/, "") : it.h;
       return { ...it, h: h2, t: t2, at: [[cx, cy, R, a[3], ry, it.k === "miss"], ...(it.at.slice(1))], recounted: true, mainLie }; // (ry: its size in yds; a miss circle: the green left out)
     }).filter(Boolean);
-    const redOK = (it) => !(it.k === "miss" || (it.k === "tee" && it.h === "Avoid")) || !/^(fairway|green)$/.test(it.mainLie || ""); // (update 1498)
+    /* (update 1498/1499) red off the tee: never the fairway; around the green: the fairway or fringe is fine, the green isn't */
+    const redOK = (it) => (it.k === "tee" && it.h === "Avoid") ? !/^(fairway|green)$/.test(it.mainLie || "") : it.k === "miss" ? it.mainLie !== "green" : true;
     for (let i = items.length - 1; i >= 0; i--) if (items[i].at?.[0]?.[3] === "bad" && !redOK(items[i])) items.splice(i, 1);
     // (update 723) best, 2nd best and worst kept in order of their numbers after the recount: best lowest, each strictly
     // better than the next (one showing the same average as the one before it is left out); renamed and recoloured to fit
@@ -915,7 +916,7 @@ export async function drawHeat(ctx, course) {
       const clash = (it) => keep.some((o) => { const a = it.at[0], b = o.at[0]; return a[2] + b[2] - Math.hypot(a[0] - b[0], a[1] - b[1]) > 2 * ppyT; });
       for (const it of ok) if ((!keep.length || val(it).toFixed(2) !== val(keep.at(-1)).toFixed(2)) && !clash(it)) keep.push(it);
       if (keep.length >= 1) { // (update 725: even one left: the others overlapped it)
-        /* (update 1498) the worst is never on the fairway or the green: such a last spot stays a 2nd best (one of them) */
+        /* (update 1498) the worst is never on the green: such a last spot stays a 2nd best (one of them) */
         const lastRed = redOK(keep.at(-1)); if (!lastRed && keep.length >= 3) keep.pop();
         const v2 = (it) => val(it).toFixed(2), last = keep.length >= 2 && lastRed ? keep.length - 1 : -1;
         const re = keep.map((it, i) => { const tone = i === 0 ? "good" : i === last ? "bad" : "ok", h = i === 0 ? "Best miss" : i === last ? "Worst miss" : "2nd best miss";

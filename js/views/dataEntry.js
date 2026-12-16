@@ -1042,7 +1042,9 @@ function renderRound(main, params, flash, previewClient) {
   const detailHoles = new Set(); // holes you've opened up for full shot detail
   /* (update 1498) only a scores-only round shows the score / putts box: on a full-shots round a score Cal saved shows in the
      hole's title and the shots stay open to enter (it was switching that hole to the old box) */
-  const quickNow = () => round?.mode === "quick" && !detailHoles.has(hole().n) && !(round.shots?.[key(hole())] || []).filter((s) => s && (s.endLie || s.club)).length;
+  /* (update 1499) Quick mode is gone (the new-round form only makes full-shots rounds): an old scores-only round opens on the
+     shots too, its saved scores in each hole's title */
+  const quickNow = () => false; void detailHoles;
   let quickTimer = null, quickFlush = null; // (update 957: Cal saves what's waiting first)
   function quickBox() {
     const h = hole(), ro = !canEdit();

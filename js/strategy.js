@@ -379,7 +379,7 @@ export function strategyOf(recs, par, geo = {}) {
       // others (10 rough misses inside the short-right fairway; long rough with bunker and fairway shots round it): the
       // 60% rule keeps a place to aim at clean, but the worst place to miss doesn't have to be
       const pool = [...named, ...(cand.some((g) => g.mem.length < MIN_T) ? [] : nameAll(gen(MIN_N, R_SET))), ...nameAll(gen(5, R_SET)), ...nameAll(gen(MIN_N, R_SET, withLucky))];
-      const redLie = (g) => !/^(fairway|green)/.test(String(g?.k || "").split("|")[1] || ""); // (update 1498: a red circle is never the fairway or the green)
+      const redLie = (g) => !/^green/.test(String(g?.k || "").split("|")[1] || ""); // (update 1499: a worst miss can be the fairway or fringe, never the green)
       let w = pool.filter((g) => redLie(g) && pick.every((x) => apart(x, g)) && g.avg > pick.at(-1).avg).sort((a, b) => adjW(b) - adjW(a) || b.n - a.n)[0];
       // (update 614) none with MIN_N: a smaller one (5+ misses)
       if (!w) w = nameAll(gen(5, R_SET)).filter((g) => redLie(g) && pick.every((x) => apart(x, g)) && g.avg > pick.at(-1).avg).sort((a, b) => adjW(b) - adjW(a) || b.n - a.n)[0];
