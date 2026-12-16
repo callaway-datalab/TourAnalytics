@@ -1997,6 +1997,10 @@ export async function render(main, { previewClient } = {}) {
     const LI = (l) => { l = String(l || "").toLowerCase(); return /green/.test(l) ? "green" : /fairway/.test(l) ? "fw" : /rough|bunker|sand/.test(l) ? "miss" : /tee/.test(l) ? "tee" : null; };
     const SEC8 = ["long", "long-right", "right", "short-right", "short", "short-left", "left", "long-left"];
     const fw = [], side = [];
+    /* (update 1481) the fairway's cost is the course's saved one (Course Insights and its hole pop-ups read the same):
+       the miss's average score on the hole less the hit's; worked out from the pins' shots only for a course without it */
+    const mean2 = (o) => (o && o[0] ? o[1] / o[0] : null), insFw = !!d.insights?.holes;
+    if (insFw) for (const [h, X] of Object.entries(d.insights.holes)) { const o = X?.fwy, par = X?.par || c.par?.[Number(h) - 1]; if (!(par >= 4) || !o?.hit || !o?.miss || o.hit[0] < 5 || o.miss[0] < 5) continue; fw.push({ h: Number(h), par, pen: mean2(o.miss) - mean2(o.hit), n: o.miss[0] }); }
     for (const [h, Hh] of Object.entries(d.holes)) { const par = Hh.par || c.par?.[Number(h) - 1]; if (!par) continue;
       const bands = new Map(), secs = new Map();
       for (const P of Object.values(Hh.pins || {})) { const rows = P.rows || [];
@@ -2007,7 +2011,7 @@ export async function render(main, { previewClient } = {}) {
           const dx = q.x - P.x, dy = q.y - P.y, along = (dx * lx + dy * ly) / ll, across = (lx * dy - ly * dx) / ll, ang = Math.atan2(across, along) * 180 / Math.PI;
           const sname = SEC8[((Math.round(ang / 45) % 8) + 8) % 8], w = q.n || 1, S0 = secs.get(sname) || secs.set(sname, [0, 0]).get(sname); S0[0] += q.v * w; S0[1] += w; } }
       let num = 0, den = 0; for (const B of bands.values()) if (B.fw[1] >= 5 && B.miss[1] >= 5) { num += (B.miss[0] / B.miss[1] - B.fw[0] / B.fw[1]) * B.miss[1]; den += B.miss[1]; }
-      if (den >= 20) fw.push({ h: Number(h), par, pen: num / den, n: den });
+      if (den >= 20 && !insFw) fw.push({ h: Number(h), par, pen: num / den, n: den });
       const ss = [...secs].filter(([, v]) => v[1] >= 8).map(([nm2, v]) => ({ nm: nm2, v: v[0] / v[1], n: v[1] })).sort((a, b) => a.v - b.v);
       if (ss.length >= 3) side.push({ h: Number(h), par, best: ss[0], worst: ss.at(-1), spread: ss.at(-1).v - ss[0].v }); }
     fw.sort((a, b) => b.pen - a.pen); side.sort((a, b) => b.spread - a.spread);
@@ -2208,7 +2212,7 @@ export async function render(main, { previewClient } = {}) {
           tough ? `Toughest: No. ${tough.h} (par ${tough.par}), plays ${pm1(tough.avg)} to par on average (${(tough.par + tough.avg).toFixed(2)} strokes), ${Math.round(tough.g * 100)}% bogey or worse` : null,
           easy ? `Easiest: No. ${easy.h} (par ${easy.par}), plays ${pm1(easy.avg)} to par on average (${(easy.par + easy.avg).toFixed(2)} strokes), ${Math.round(easy.b * 100)}% birdie or better` : null].filter(Boolean).join(" · "),
         to: "Course Prep · Strategy Maps", run: () => toHole(c.id, tough?.h || 1, EX.course(`How does ${c.name} play?`)) }); }
-    if (c && upRaw?.id === c.id) { const R0 = upRaw, pc = (v) => `${Math.round(v * 100)}%`, pm3 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
+    if (c && upRaw?.id === c.id) { const R0 = upRaw, pc = (v) => { const x = v * 100; return x > 0 && x < 9.95 ? `${x.toFixed(1)}%` : `${Math.round(x)}%`; } /* (update 1481: a small share to a tenth, so the ratio adds up) */, pm3 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
       const H = [...R0.holesR].sort((a, b) => b.idx - a.idx), atk = H[0], dfd = H.at(-1);
       if (H.length >= 9) { out.push({ id: "up-attack", hole: atk.h, cid: c.id, k: null, kind: "Course", score: 4.95, title: `Attack No. ${atk.h} (par ${atk.par}): ${pc(atk.b)} birdies against ${pc(atk.g)} bogeys`, detail: `Best birdie to bogey ratio on the course (${atk.idx.toFixed(1)} to 1)${H[1] ? `; then No. ${H[1].h} (${H[1].idx.toFixed(1)})` : ""} · ${atk.n} holes played there`, to: "Strategy Maps · Cal’s Targets", run: () => toHole(c.id, atk.h, EX.hole(`How should I play hole ${atk.h}?`)) });
         out.push({ id: "up-defend", hole: dfd.h, cid: c.id, k: null, kind: "Course", score: 4.92, title: `Defend No. ${dfd.h} (par ${dfd.par}): ${pc(dfd.g)} bogeys against ${pc(dfd.b)} birdies`, detail: `Worst birdie to bogey ratio on the course (${dfd.idx.toFixed(2)} to 1)${H.at(-2) ? `; then No. ${H.at(-2).h} (${H.at(-2).idx.toFixed(2)})` : ""} · par is a good score here`, to: "Strategy Maps · Cal’s Targets", run: () => toHole(c.id, dfd.h, EX.hole(`How should I play hole ${dfd.h}?`)) }); }

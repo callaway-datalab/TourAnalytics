@@ -6805,3 +6805,8 @@ html[data-theme] .td .td-favsec > .td-sh { position: relative; } html[data-theme
 /* (update 1478) In the Bag: an event-level bar among round-level ones */
 .td-bars .td-star { font: 700 13px var(--td-sans); fill: var(--td-ink); }
 .td-star-note { margin-top: 4px; }
+/* (update 1481) Show Past Shots: its own line height (the map's frame has none) and the Heatmap button's height; the
+   Shot 1 / 2 switch level with the middle of Cal's Way beside it */
+.sh-frame .sh-past { line-height: 1.3; min-height: 36px; white-space: nowrap; }
+.sh-calrow { align-items: center; } .sh-calrow-l { align-self: center; } .sh-calrow > .sh-strat { margin: 0 0 8px; }
+.sh-calrow-l > .sh-shot-row { margin-bottom: 8px; }

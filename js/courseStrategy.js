@@ -18,7 +18,7 @@ export function catOf(b) {
   return "APP";
 }
 const p2 = (v) => (Math.abs(v) < 0.005 ? "0.00" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
-const pc = (v) => `${Math.round(v * 100)}%`;
+const pc = (v) => { const x = v * 100; return x > 0 && x < 9.95 ? `${x.toFixed(1)}%` : `${Math.round(x)}%`; }; /* (update 1481) a small share to a tenth: 7.7%, so a ratio worked from it adds up */
 const idxS = (v) => `${v >= 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}%`; /* (update 1364) */
 const ydsOf = (b) => { const m = /(\d+)/.exec(String(b)); return m ? Number(m[1]) : 0; };
 
