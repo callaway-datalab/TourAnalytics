@@ -7090,3 +7090,6 @@ html[data-theme="light"] .admin-usage .ua-cv.dark { fill: #fff !important; }
 .admin-usage .ua-scrollx { overflow-x: auto; } .admin-usage .ua-scrollx > svg { min-width: 520px; }
 .admin-usage .usage-top .seg { flex-wrap: wrap; } .admin-usage .usage-top .seg-btn { flex: 0 0 auto; }
 @media (max-width: 640px) { .admin-usage .ua-svg text { font-size: 12px; } }
+/* (update 1504) Strategy Maps: the green's aim bands key */
+.sh-aim-key { flex-wrap: wrap; gap: 6px 12px; }
+.sh-aim-key i { border-radius: 3px; }
