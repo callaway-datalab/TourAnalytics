@@ -16,7 +16,7 @@ import { getState } from "../auth.js";
 import { setCurrent, currentPlayer, onCurrent, openStatsTab } from "../current.js"; // (update 817: a story's player becomes the header's player)
 import { effectiveTeam } from "../preview.js";
 import { teamLabels, plainName } from "../names.js";
-import { detectColumns, isShotData, summaryPlayers, gearInfo, STAT_DEFS } from "../sg.js";
+import { detectColumns, isShotData, summaryPlayers, gearInfo, STAT_DEFS, sameCourse, courseKey } from "../sg.js";
 import { queueExplain } from "../askExplain.js";
 import { sgRounds, roundsFor, perRound } from "../compareData.js";
 import { goOf } from "../strategy.js"; // (update 747)
@@ -314,6 +314,12 @@ export async function render(main, { previewClient } = {}) {
   drawTabs();
 
   // ---- this week's tournament ----
+  /* (update 1480) a tournament's course is the schedule's (a tournament can move: The Sentry at Torrey Pines in 2027, not
+     Kapalua): the Strategy Maps course with the schedule's course number, else its name; null when it isn't mapped */
+  const heatOfCourse = (course, num) => { if (!heat || (!course && !num)) return null;
+    if (num != null && num !== "") { const h = heat.find((x) => x.courseNum != null && String(x.courseNum) === String(num)); if (h) return h; }
+    if (!course) return null; const k = courseKey(course);
+    return heat.find((x) => courseKey(x.name) === k) || heat.filter((x) => sameCourse(x.name, course)).sort((a, b) => Number(!!b.rawChunks) - Number(!!a.rawChunks))[0] || null; };
   const nextP = import("../liveData.js").then((m) => m.liveFile("current.json")).then(async (cur) => {
     const ts = (cur?.tours || []).filter((x) => x.name), day = (d) => Date.parse(`${String(d || "").slice(0, 10)}T12:00:00`) || 0, now = Date.now();
     const live = ts.find((x) => x.status === "live");
@@ -327,7 +333,7 @@ export async function render(main, { previewClient } = {}) {
       if (b && !(L?.rows || []).some((r) => r.thru != null && r.thru !== "")) phase = "done"; rdNo = Number(b?.latest_round) || null; /* (update 1125: which round) */ } catch { /* keep "live" */ } }
     await heatP;
     const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const c = heat?.find((h) => (h.events || []).some((e) => norm(e.name) === norm(on.name)) || (on.course && norm(h.name) === norm(on.course)));
+    const c = on.course ? heatOfCourse(on.course, on.course_num) : heat?.find((h) => (h.events || []).some((e) => norm(e.name) === norm(on.name))); /* (update 1480: the week's own course, when the feed names it) */
     next = { name: on.name, heat: c?.id || null, live: !!live, start: on.start, phase, rdNo };
     // (update 919) Course Strategy defaults to this week's tournament (a pick from Change event lasts only for the week it was made)
     if (c && phase !== "over") { /* (update 1119: a finished one isn't Course Strategy's week) */ let keep = false; try { const v = JSON.parse(localStorage.getItem("ta.homeEvent") || "null"); keep = !!v?.name && v.week === on.name; if (!keep) localStorage.removeItem("ta.homeEvent"); } catch { /* */ }
@@ -366,6 +372,12 @@ export async function render(main, { previewClient } = {}) {
     const upL = (await PI.upcomingFor(tourPick && tourPick !== ALL ? tourPick : "PGA").catch(() => ({ list: [] }))).list, up = upL.map((e) => PI.matchEventName(e.name, names)).filter(Boolean);
     const startOf = (n) => upL.find((e) => PI.matchEventName(e.name, [n]) === n)?.start || null;
     const fmt = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short" }) : "");
+    /* (update 1480) each tournament at the course the schedule has it at (the next one coming up, else the latest) */
+    const code = PI.tourCodeOf(tourPick && tourPick !== ALL ? tourPick : "PGA"), S = code ? await PI.loadSchedule().catch(() => null) : null, today = new Date().toISOString().slice(0, 10);
+    const sRows = (S?.tours?.[code] || []).filter((e) => e.start && e.course);
+    for (const e of evs.values()) { const rs = sRows.filter((r) => PI.matchEventName(r.name, [e.name]) === e.name);
+      const r = rs.filter((x) => (x.end || x.start) >= today).sort((a, b) => a.start.localeCompare(b.start))[0] || rs.sort((a, b) => b.start.localeCompare(a.start))[0]; if (!r) continue;
+      const h = heatOfCourse(r.course, r.course_num); if (h) { e.course = h.name; e.shots = !!h.rawChunks; } } /* (a host course not in Strategy Maps: the mapped one it's played on stays) */
     const byN = (n) => [...evs.values()].find((e) => e.name === n);
     let close = null;
     const row = (n, sub) => { const e = byN(n), b = el("button", { type: "button", class: `ip-evrow${n === UPCOMING.name ? " on" : ""}` }, [el("b", {}, n), el("span", {}, [e?.course || "", sub ? ` · ${sub}` : "", e?.shots ? "" : " · holes only"].join(""))]);
@@ -1973,7 +1985,7 @@ export async function render(main, { previewClient } = {}) {
   // schedule will come later): The American Express. ----
   let upHoles = null; // (update 737) { id, holes: [{ h, par, yds, toPar }] }: the next course's holes, from its scoring
   async function loadUpCourse() { const U = UPCOMING; await heatP;
-    const c = heat?.find((h) => (h.events || []).some((e) => U.re.test(e.name)) && !U.not.test(h.name)) || heat?.find((h) => U.course.test(h.name) && !U.not.test(h.name)); if (!c) return;
+    const c = heat?.find((h) => U.course.test(h.name) && !U.not.test(h.name)) || heat?.find((h) => (h.events || []).some((e) => U.re.test(e.name)) && !U.not.test(h.name)); if (!c) return; /* (update 1480: the course picked first: a tournament can move) */
     const { heatData } = await import("../courseHeat.js"); const d = await heatData(c).catch(() => null); if (!d?.holes) return; upFromData(c, d); }
   function upFromData(c, d) {
     upIns = { id: c.id, sg: d.insights?.sg || null }; /* (update 1078) the saved strokes gained by part of the game */
@@ -2103,8 +2115,12 @@ export async function render(main, { previewClient } = {}) {
     upRaw = { id: c.id, plyName, shotsC, nRds: rdAll.size, nTop: cs.top.rds?.size || 0, nRest: cs.rest.rds?.size || 0, /* (update 867: rounds, for per round by distance) */ holesR, edges, catEdge: catEdgeS || catEdge, catTop: catTopS || per(cs.top), catRest: catRestS || per(cs.rest), bandTop: perB(cs.top), bandRest: perB(cs.rest), bandTopR: perBR(cs.top), bandRestR: perBR(cs.rest), att: (() => { const rds = new Set(), m = {}; for (const t of T) { rds.add(`${t.who}|${t.yr}|${t.rd}`); for (const q of t.qs) { const bk = bandOf(q, t.par); if (bk && !bk.startsWith("OTT")) m[bk] = (m[bk] || 0) + 1; } } for (const b in m) m[b] /= Math.max(1, rds.size); return m; })(), /* (update 804: attempts per round in each range) */ shotTop: perS(cs.top), shotRest: perS(cs.rest), yrs: [...new Set(T.map((t) => t.yr))].sort(), ply, fAvg, appD, misses, goLay, pinName: (h, pid) => CH.pinLabel(c, h, pid) }; drawFeed(collect());
   }
   function courseBits() {
-    const out = [], U = UPCOMING, isU = (r) => U.re.test(String(r.event || ""));
-    const c = heat?.find((h) => (h.events || []).some((e) => U.re.test(e.name)) && !U.not.test(h.name)) || heat?.find((h) => U.course.test(h.name) && !U.not.test(h.name));
+    const out = [], U = UPCOMING;
+    const c = heat?.find((h) => U.course.test(h.name) && !U.not.test(h.name)) || heat?.find((h) => (h.events || []).some((e) => U.re.test(e.name)) && !U.not.test(h.name)); /* (update 1480: the course first) */
+    /* (update 1480) a tournament that has moved (none of its past editions on this course: The Sentry at Torrey Pines, not
+       Kapalua): the rounds there are the course's (a round naming it, or a tournament played on it), not the tournament's */
+    const evHere = new Set((c?.events || []).map((e) => evCore(e.name).toLowerCase())), moved = !!c && !(c.events || []).some((e) => U.re.test(e.name));
+    const isU = moved ? (r) => (r.course ? sameCourse(r.course, c.name) : evHere.has(evCore(String(r.event || "")).toLowerCase())) : (r) => U.re.test(String(r.event || ""));
     if (false) out.push({ id: "up-strat", k: null, kind: "Course", /* (update 869: removed: it said nothing the cards below don't) */ score: ROLE === "caddy" ? 8.8 : 5.2, title: `How to play ${c?.name || U.name}`, detail: c ? `Cal’s targets for every hole: where to aim off the tee and where to miss the green, from every shot the field has hit there` : `Strategy maps and course insights for ${U.name}`,
       to: c ? "Course Prep · Strategy Maps" : "Course Prep", run: () => (c ? toHole(c.id, 1, EX.course(`How should I play ${U.name}?`)) : go("#/course-prep", EX.course(`How should I play ${U.name}?`))) });
     // (update 737) the course's key holes, from the strategy maps' scoring (every shot the field has hit there)
