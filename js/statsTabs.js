@@ -25,14 +25,14 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
   // (update 829) What's in the Bag, for the player Stats has; (update 830) and a switch to your own bag ("My bag")
   if (kind === "bag") {
     const st0 = window.__authState || {}, myKey = st0.isAdmin && !st0.profile?.clientKey ? `a_${st0.user?.uid}` : st0.profile?.clientKey;
-    const isPlayer = !st0.isAdmin && !st0.isTeam && st0.profile?.kind !== "analyst", own = await teamOwn(pv), canMine = own ? me.key !== own.key : !isPlayer && !pv && me.key !== myKey;
+    const isPlayer = !st0.isAdmin && !st0.isTeam && st0.profile?.kind !== "analyst", own = await teamOwn(pv), canMine = me.own ? false : own ? me.key !== own.key : !isPlayer && !pv && me.key !== myKey;
     const inner = el("div", { class: "st-bag" }), sw = el("div", { class: "ip ip-embed st-pg-top" });
     const show = async (mine) => {
       if (canMine) mount(sw, el("div", { class: "ip-pills st-pg-pills", role: "group", "aria-label": "Whose bag" }, [[false, `${name}’s bag`], [true, "My bag"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${v === mine ? " on" : ""}`, "aria-pressed": String(v === mine) }, l); b.addEventListener("click", () => { if (v !== mine) show(v); }); return b; })));
       mount(inner, el("p", { class: "muted center" }, "Loading…"));
       try { await (await import("./views/witb.js")).render(inner, { flash, previewClient: mine && own && !own.preview ? null : pv, playerKey: mine ? null : me.key, playerLabel: name, embedded: true, mine }); }
       catch (e) { console.error(e); mount(inner, el("p", { class: "muted center" }, "Couldn’t open What’s in the Bag just now.")); } };
-    mount(box, [sw, inner]); await show(!!own && me.key === own.key); return; /* (update 1499: their own: My bag) */
+    mount(box, [sw, inner]); await show(!!me.own || (!!own && me.key === own.key)); return; /* (update 1499: their own: My bag) */
   }
   // (update 827) Compare, on the Stats page (it opens on the header's player, as on its own page)
   if (kind === "compare") { const inner = el("div", { class: "st-cmp" }); mount(box, inner); try { await (await import("./views/comparisons.js")).render(inner, { previewClient: pv, flash, routeId: "comparisons" }); } catch (e) { console.error(e); mount(inner, el("p", { class: "muted center" }, "Couldn’t open Compare just now.")); } return; }
@@ -63,7 +63,7 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
     const inner = el("div", {}); mount(body, inner);
     try {
       if (sub === "week") await fromData(inner);
-      else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: own && (mineOn() || me.key === own.key) ? own.pv : pv, flash, player: mineOn() ? null : { key: me.key, label: name }, noPills: both });
+      else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: own && (mineOn() || me.key === own.key) ? own.pv : pv, flash, player: mineOn() || me.own ? null : { key: me.key, label: name }, noPills: both });
       else { /* (update 1100) pills: the header player's goals | My Goals; no picker, no header block */
         const G = await import("./views/goals.js");
         if (!both && (pv || !myKey || !st0.isAdmin)) { const ownKey = pv ? pv.key : myKey; if (ownKey) { G.goalsPanel(inner, { playerKey: ownKey, label: pv?.label || "My", flash, own: !pv, embedded: true }); return; } }

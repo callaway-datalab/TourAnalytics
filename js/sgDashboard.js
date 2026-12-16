@@ -359,6 +359,9 @@ export function sgDashboard(container, opts) {
     if (opts.blankWithoutMe && !meAll && st.view2 === "results" && !currentPlayer()?.key) { location.replace(`${opts.mode === "admin" ? "#/admin/analyze" : "#/leaderboards"}?view=results`); return; }
     if (opts.blankWithoutMe && !meAll) {
       if (opts.lead && opts.leadHome) { opts.leadHome.appendChild(opts.lead); opts.leadHome.hidden = true; }
+      /* (update 1500) What's in the Bag and Practice & Goals never need a player picked: your own, under the player search */
+      if (st.view2 === "bag" || st.view2 === "practice") { const a = window.__authState || {}, key = a.isAdmin && !a.profile?.clientKey ? (a.user?.uid ? `a_${a.user.uid}` : null) : a.profile?.clientKey;
+        if (key) { mount(container, [opts.slot || null, statsTab(st.view2, { key, label: a.profile?.name || "Me", own: true }, st, opts)]); return; } }
       mount(container, opts.slot || null);
       return;
     }
