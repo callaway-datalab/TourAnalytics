@@ -132,11 +132,14 @@ export function skillSec(I, H, S, who, course, meta) {
   const G = courseStrategy({ I, H, S, who, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) });
   /* (update 1484) four columns side by side, in the game's order: Off the Tee, Approach, Around the Green, Putting; each its
      total, then by distance (by club off the tee); the part that decides it marked on its total */
-  const charts = (G.skillAll || []).map((x) => skillChart(x.chart, { OTT: "Off the Tee", APP: "Approach", ARG: "Around the Green", PUTT: "Putting" }[x.c], x.decides ? "Total" : null)).filter(Boolean);
+  /* (update 1487) the colour of each Diff.: the four totals on one scale, every distance (or club) on another */
+  const dOf = (r) => (r.a != null && r.b != null ? Math.abs(r.b - r.a) : 0), A = G.skillAll || [];
+  const scale = { tot: Math.max(0.001, ...A.map((x) => dOf(x.chart.rows[0] || {}))), row: Math.max(0.001, ...A.flatMap((x) => x.chart.rows.slice(1).map(dOf))) };
+  const charts = A.map((x) => skillChart(x.chart, { OTT: "Off the Tee", APP: "Approach", ARG: "Around the Green", PUTT: "Putting" }[x.c], x.decides ? "Total" : null, scale)).filter(Boolean);
   if (!charts.length) return null;
   return sec("SKILL IMPORTANCE", el("div", { class: "ci-skw" }, charts), `Strokes gained per round at ${course.name} (each part’s total, then by distance; off the tee, by club), against this course’s own field. Diff.: ${who ? who.label : "the rest of the field"} against the Top 10 (minus: behind, plus: ahead).`, "ci-sk");
 }
-function skillChart(c, kick, key = null) {
+function skillChart(c, kick, key = null, scale = null) { /* (update 1487) scale: { tot, row }: the first row (a part's total) and the rest shaded on their own scales, shared across the charts */
   const rows = (c.rows || []).filter((r) => r.a != null || r.b != null); if (!rows.length) return null;
   const f3 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
   const absV = rows.flatMap((r) => [Math.abs(r.a ?? 0), Math.abs(r.b ?? 0)]).sort((p, q) => q - p);
@@ -146,7 +149,7 @@ function skillChart(c, kick, key = null) {
   const dvOf = (r) => (r.a != null && r.b != null ? r.b - r.a : null), mxD = Math.max(0.001, ...rows.map((r) => Math.abs(dvOf(r) ?? 0)));
   return el("div", { class: "td-chart td-skill ci-skc" }, [el("div", { class: "td-kick mute" }, kick),
     el("div", { class: "td-sk-rows" }, [el("div", { class: "td-sk-row td-sk-hd" }, [el("span", {}, ""), el("span", {}, ""), el("span", { class: "td-sk-d" }, "Diff.")]),
-      ...rows.map((r) => { const dv = dvOf(r), t0 = dv == null ? 0 : 0.12 + 0.68 * (Math.abs(dv) / mxD);
+      ...rows.map((r, i) => { const dv = dvOf(r), m0 = scale ? (i === 0 ? scale.tot : scale.row) : mxD, t0 = dv == null ? 0 : 0.12 + 0.68 * Math.min(1, Math.abs(dv) / Math.max(0.001, m0));
         return el("div", { class: `td-sk-row${key && r.k === key ? " key" : ""}` }, [el("span", { class: "td-sk-l" }, [r.k, key && r.k === key ? el("small", { class: "td-sk-tag" }, "decides it") : null]),
           el("div", {}, [bar(r.b, "me"), bar(r.a, "top")]),
           el("span", { class: "td-sk-d" }, dv == null ? "" : el("b", { class: "td-sk-dv", style: `background:rgba(${dv >= 0 ? "48,209,88" : "255,69,58"},${t0.toFixed(2)})` }, f3(dv)))]); })]),
