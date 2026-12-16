@@ -3,9 +3,10 @@
 // Active use = the tab is showing and they've touched, clicked, typed or scrolled in the last 2 minutes. Saved about
 // once a minute (and when the tab is hidden), with increments, so it costs one small write a minute at most.
 import { doc, setDoc, getDocs, collection, query, where, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
-import { auth, db, adminUids } from "./firebase-init.js";
-/* (update 1493) the admin's own use isn't recorded: Usage is everyone else */
-const off = () => !auth.currentUser || adminUids.includes(auth.currentUser.uid);
+import { auth, db, adminUids, actingAs } from "./firebase-init.js";
+/* (update 1493) the admin's own use isn't recorded: Usage is everyone else. (1495) Nor the admin's Act as (signed in as
+   that account): looking at someone's portal never counts as their use. See their portal stays the admin's own sign-in. */
+const off = () => !auth.currentUser || adminUids.includes(auth.currentUser.uid) || !!actingAs;
 
 const IDLE_MS = 2 * 60 * 1000, TICK_MS = 15 * 1000, FLUSH_MS = 60 * 1000, VISIT_GAP = 30 * 60 * 1000;
 let page = null, lastInput = Date.now(), lastTick = Date.now(), started = false;

@@ -2,7 +2,7 @@ import {
   onAuthStateChanged, signOut as fbSignOut,
 } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
 import { doc, onSnapshot, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
-import { auth, db, adminUids } from "./firebase-init.js";
+import { auth, db, adminUids, actingAs } from "./firebase-init.js";
 import { isTeamKey } from "./data.js";
 
 // state.status: 'loading' | 'signed-out' | 'ready'
@@ -85,7 +85,7 @@ onAuthStateChanged(auth, (user) => {
     // Count a sign-in once per browser session (opening the portal signed in).
     try {
       const key = `signin:${user.uid}`;
-      if (!state.isAdmin && !sessionStorage.getItem(key)) { /* (update 1493: the admin's own sign-ins aren't counted) */
+      if (!state.isAdmin && !actingAs && !sessionStorage.getItem(key)) { /* (update 1493: the admin's own sign-ins aren't counted; 1495: nor Act as) */
         sessionStorage.setItem(key, "1");
         import("./store.js").then((m) => m.recordSignIn(user.uid, !!profile)).catch(() => {});
       }
