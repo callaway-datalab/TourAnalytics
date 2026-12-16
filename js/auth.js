@@ -85,7 +85,7 @@ onAuthStateChanged(auth, (user) => {
     // Count a sign-in once per browser session (opening the portal signed in).
     try {
       const key = `signin:${user.uid}`;
-      if (!sessionStorage.getItem(key)) {
+      if (!state.isAdmin && !sessionStorage.getItem(key)) { /* (update 1493: the admin's own sign-ins aren't counted) */
         sessionStorage.setItem(key, "1");
         import("./store.js").then((m) => m.recordSignIn(user.uid, !!profile)).catch(() => {});
       }

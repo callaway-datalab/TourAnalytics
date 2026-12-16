@@ -6,7 +6,8 @@ import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail,
   updatePassword, reauthenticateWithCredential, EmailAuthProvider, updateProfile, verifyBeforeUpdateEmail,
 } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
-import { auth, db } from "./firebase-init.js";
+import { auth, db, adminUids } from "./firebase-init.js";
+const notAdmin = (uid) => !adminUids.includes(uid); /* (update 1493) the admin's own use is left out of every usage figure */
 import { getDev, putDev, devKey } from "./devCache.js";
 import {
   chunkRows, chunkRowsZ, readChunk, parseChunk, splitString, DOC_CHUNK_CHARS, UserError, ANALYST_ROLE, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, readableSize, makeCode, isTeamKey, normRole, teamKey, norm, rosterByEmail, sameAccess,
@@ -705,8 +706,8 @@ export async function aiUsage() {
   ]);
   const R = await metricsReset();
   let spend = spendSnap?.exists?.() ? spendSnap.data() : null;
-  const calls = callsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => !R || (c.at?.toMillis?.() ?? 0) >= R.ms); // (update 842: since the reset)
-  if (R && spend) spend = { ...spend, usdTotal: spend.usd, usd: calls.reduce((t, c) => t + Number(c.usd || 0), 0) }; // (the cap still counts every dollar: usdTotal)
+  const calls = callsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => (!R || (c.at?.toMillis?.() ?? 0) >= R.ms) && notAdmin(c.uid)); // (update 842: since the reset; 1493: not the admin's)
+  if (spend) spend = { ...spend, usdTotal: spend.usd, usd: calls.reduce((t, c) => t + Number(c.usd || 0), 0) }; // (the cap still counts every dollar: usdTotal)
   return { spend, calls };
 }
 
@@ -779,7 +780,7 @@ export async function adminStats() {
   }).length;
   // This week's sign-ins (since Monday) and how many different people they came from.
   const since = Timestamp.fromMillis(Math.max(weekStart().getTime(), R?.ms || 0)); // (update 842: and not before a reset)
-  const weekSnap = await getDocs(query(collection(db, "signins"), where("at", ">=", since))).catch(() => ({ docs: [] }));
+  const weekSnap0 = await getDocs(query(collection(db, "signins"), where("at", ">=", since))).catch(() => ({ docs: [] })), weekSnap = { docs: weekSnap0.docs.filter((d) => notAdmin(d.data().uid)) }; // (update 1493)
   const weekUids = new Set(weekSnap.docs.map((d) => d.data().uid));
   // who each sign-in was (the admin isn't in users: "You")
   const names = new Map(usersSnap.docs.map((d) => [d.id, d.data().name || d.data().email || "Someone"]));
@@ -787,9 +788,12 @@ export async function adminStats() {
   const weekly = weekSnap.docs.map((d) => ({ uid: d.data().uid, at: d.data().at, name: d.data().uid === me ? "You" : names.get(d.data().uid) || "Someone (account removed)" }))
     .sort((a, b) => (b.at?.toMillis?.() ?? 0) - (a.at?.toMillis?.() ?? 0));
   // (update 169) every AI Insights report made: a count (one read per thousand, not one per report)
-  const reports = await getCountFromServer(R ? query(collection(db, "reportRuns"), where("at", ">=", R.at)) : collection(db, "reportRuns")).then((s) => s.data().count).catch(() => null);
+  const reports0 = await getCountFromServer(R ? query(collection(db, "reportRuns"), where("at", ">=", R.at)) : collection(db, "reportRuns")).then((s) => s.data().count).catch(() => null);
+  /* (update 1493) less the admin's own (read one by one: only theirs, by uid, so no new index) */
+  const mineR = reports0 == null ? 0 : await Promise.all(adminUids.map((u) => getDocs(query(collection(db, "reportRuns"), where("uid", "==", u))).then((s) => s.docs.filter((x) => !R || (x.data().at?.toMillis?.() ?? 0) >= R.ms).length).catch(() => 0))).then((a) => a.reduce((t, n) => t + n, 0));
+  const reports = reports0 == null ? null : Math.max(0, reports0 - mineR);
   // (update 842) each person's sign-ins since the reset (their profile's total counts from the start)
-  const signSince = R ? await getDocs(query(collection(db, "signins"), where("at", ">=", R.at))).then((s) => { const m = new Map(); for (const x of s.docs) m.set(x.data().uid, (m.get(x.data().uid) || 0) + 1); return m; }).catch(() => new Map()) : null;
+  const signSince = R ? await getDocs(query(collection(db, "signins"), where("at", ">=", R.at))).then((s) => { const m = new Map(); for (const x of s.docs) if (notAdmin(x.data().uid)) m.set(x.data().uid, (m.get(x.data().uid) || 0) + 1); return m; }).catch(() => new Map()) : null;
   return { clients: labels.size, accounts: usersSnap.size, openInvites, datasets: datasetsSnap.size, documents: documentsSnap.size,
     weeklySignIns: weekSnap.docs.length, weeklyUsers: weekUids.size, weekly, reports, reset: R, signSince };
 }

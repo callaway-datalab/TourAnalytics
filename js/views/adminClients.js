@@ -280,7 +280,8 @@ export async function render(main, { flash }) {
   /* (update 1476) Usage in four tabs (Overview, Features, Journeys, People): js/views/usageAdmin.js. Here: loading, with the usage reset applied */
   const loadUsageDocs = async (since) => {
     const { loadUsage } = await import("../usage.js");
-    let docs = await loadUsage(since);
+    const { adminUids } = await import("../firebase-init.js");
+    let docs = (await loadUsage(since)).filter((d) => !adminUids.includes(d.uid)); /* (update 1493) everyone but the admin */
     // (update 842) since the usage reset: nothing before its day, and that day's records less what they held at the reset
     const { metricsReset } = await import("../store.js"), R = await metricsReset();
     if (R) docs = docs.filter((d) => d.day >= R.day).map((d) => { if (d.day !== R.day) return d; const b = R.baseline[`${d.uid}_${d.day}`]; if (!b) return d;

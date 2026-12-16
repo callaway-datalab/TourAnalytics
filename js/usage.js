@@ -3,7 +3,9 @@
 // Active use = the tab is showing and they've touched, clicked, typed or scrolled in the last 2 minutes. Saved about
 // once a minute (and when the tab is hidden), with increments, so it costs one small write a minute at most.
 import { doc, setDoc, getDocs, collection, query, where, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
-import { auth, db } from "./firebase-init.js";
+import { auth, db, adminUids } from "./firebase-init.js";
+/* (update 1493) the admin's own use isn't recorded: Usage is everyone else */
+const off = () => !auth.currentUser || adminUids.includes(auth.currentUser.uid);
 
 const IDLE_MS = 2 * 60 * 1000, TICK_MS = 15 * 1000, FLUSH_MS = 60 * 1000, VISIT_GAP = 30 * 60 * 1000;
 let page = null, lastInput = Date.now(), lastTick = Date.now(), started = false;
@@ -66,6 +68,7 @@ const inc = (m, round = false) => Object.fromEntries(Object.entries(m).map(([k, 
 async function flush() {
   tick();
   const uid = auth.currentUser?.uid;
+  if (off()) { pend = fresh(); jDirty = false; return; }
   const secs = Math.round(pend.seconds), P = pend;
   const extra = P.visits || ["pages", "paths", "ev", "sec", "picks", "q", "qx", "fr"].some((k) => has(P[k]));
   if (!uid || (!secs && !extra && !jDirty)) return;
@@ -128,7 +131,7 @@ function start() {
 let pageAt = Date.now();
 /** A page was opened (the router calls this on every route). */
 export function trackPage(routeId) {
-  if (!auth.currentUser) return;
+  if (off()) return;
   start();
   tick();
   const from = page, now = Date.now(); page = safe(routeId);
@@ -148,7 +151,7 @@ export function trackPage(routeId) {
 /** A feature was used: name, or name@page with { page: true }. Counted in the day's record and noted on the visit's page. */
 export function trackEvent(name, { page: onPage = false } = {}) {
   if (!auth.currentUser) return;
-  const n = safe(name); bump(pend.ev, onPage && page ? `${n}@${page}` : n); note(n);
+  if (off()) return; const n = safe(name); bump(pend.ev, onPage && page ? `${n}@${page}` : n); note(n);
 }
 /** once per browser tab for this id (e.g. one practice round's stages) */
 export function trackOnce(name, id) {
@@ -156,10 +159,10 @@ export function trackOnce(name, id) {
   trackEvent(name);
 }
 /** A player was picked in the header chip (or Search). */
-export function trackPick(key) { if (!auth.currentUser || !key) return; bump(pend.picks, safe(key)); trackEvent("chip"); }
+export function trackPick(key) { if (off() || !key) return; bump(pend.picks, safe(key)); trackEvent("chip"); }
 /** What someone searched for, and whether anything matched (3+ letters; lower case, no punctuation, at most 40 characters) */
 export function trackSearch(q, found) {
-  if (!auth.currentUser) return;
+  if (off()) return;
   const t = String(q || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
   if (t.length < 3) return;
   bump(found ? pend.q : pend.qx, t.replace(/ /g, "_")); trackEvent("search");
