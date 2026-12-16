@@ -15,18 +15,21 @@ export const ord = (n) => `${n}${["th", "st", "nd", "rd"][((n % 100) - 20) % 10]
 /** { self, labels: Map(key → name), favs: [keys] } for the person signed in */
 export async function whoCanBePicked(previewClient) {
   const state = getState(), team = effectiveTeam(state);
-  if (previewClient?.key) return { state, self: previewClient.key, labels: new Map([[previewClient.key, previewClient.label || "Player"]]), favs: [previewClient.key] };
+  /* (update 1496) a team member's player (role) isn't them being that player: their pickers still offer all their players */
+  if (previewClient?.key && !previewClient.role) return { state, self: previewClient.key, labels: new Map([[previewClient.key, previewClient.label || "Player"]]), favs: [previewClient.key] };
   if (!state.isAdmin && !state.isTeam && state.profile?.clientKey) return { state, self: state.profile.clientKey, labels: new Map([[state.profile.clientKey, state.profile.name || "Me"]]), favs: [state.profile.clientKey] };
   let labels = new Map();
-  if (state.isAdmin && !team.preview) { const { adminAllClients } = await import("../store.js"); labels = new Map([...((await adminAllClients().catch(() => ({ labels: new Map() }))).labels)].map(([k, l]) => [k, plainName(l)])); }
+  /* (update 1496) the admin in someone's portal is them: only their players, their favorites, nobody else's */
+  const adminAll = !!(state.isAdmin && !team.preview);
+  if (adminAll) { const { adminAllClients } = await import("../store.js"); labels = new Map([...((await adminAllClients().catch(() => ({ labels: new Map() }))).labels)].map(([k, l]) => [k, plainName(l)])); }
   else labels = new Map([...teamLabels(team.teamAccess || {})].map(([k, l]) => [k, plainName(l)]));
-  let favs = []; try { const wl = await import("../watchlist.js"); await wl.loadWatch(true).catch(() => {}); favs = (wl.watchPrefs().players || []).filter((k) => labels.has(k) || state.isAdmin); } catch { /* */ }
+  let favs = []; try { const wl = await import("../watchlist.js"); await wl.loadWatch(true).catch(() => {}); favs = (wl.watchPrefs().players || []).filter((k) => labels.has(k) || adminAll); } catch { /* */ }
   for (const k of favs) if (!labels.has(k)) labels.set(k, k.replace(/^c_/, ""));
-  return { state, self: null, labels, favs };
+  return { state, self: null, labels, favs, admin: adminAll };
 }
 export const pickedFromHash = () => { const m = /[?&]player=([^&]+)/.exec(location.hash); return m ? decodeURIComponent(m[1]) : null; };
 /** (update 816) who a page opens on: yourself, the link's ?player=, the current player (picked on any page), a favorite */
-export const startKey = (who) => { const c = currentPlayer(); return who.self || pickedFromHash() || (c && (who.labels.has(c.key) || who.state.isAdmin) ? c.key : null) || who.favs[0] || (!who.state.isAdmin && who.labels.size === 1 ? [...who.labels.keys()][0] : null) /* (update 863: a coach or caddie with one player: them) */ || null; };
+export const startKey = (who) => { const c = currentPlayer(); return who.self || pickedFromHash() || (c && (who.labels.has(c.key) || who.admin) ? c.key : null) || who.favs[0] || (!who.admin && who.labels.size === 1 ? [...who.labels.keys()][0] : null) /* (update 863: a coach or caddie with one player: them) */ || null; };
 export const setPickedInHash = (k, who = null) => { if (k && !who?.self) setCurrent({ key: k, label: who?.labels.get(k) || currentPlayer()?.label }); const base = location.hash.split("?")[0], q = new URLSearchParams(location.hash.split("?")[1] || ""); if (k) q.set("player", k); else q.delete("player"); history.replaceState(null, "", `${base}${q.toString() ? `?${q}` : ""}`); };
 
 /** the pills of the favorites, and a search over everyone (a <select> with type-ahead) */

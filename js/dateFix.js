@@ -1,3 +1,23 @@
+// (update 1496) An Act as tab (?actas=, or one already acting: sessionStorage "ta:actAs") keeps its own settings, in this
+// tab only, starting empty: localStorage is shared by every tab of the site, so the tab opened on the admin's player
+// (and anything picked there changed the admin's own tab). Here, before anything reads it, localStorage is swapped for
+// this tab's own store (sessionStorage, its keys marked "as:"), as a new browser would have.
+(function () {
+  var acting = false;
+  try { acting = /[?&]actas=/.test(location.search) || !!sessionStorage.getItem("ta:actAs"); } catch (e) { return; }
+  if (!acting) return;
+  var ss = window.sessionStorage, P = "as:";
+  var keys = function () { var a = []; for (var i = 0; i < ss.length; i++) { var k = ss.key(i); if (k && k.indexOf(P) === 0) a.push(k.slice(P.length)); } return a; };
+  var store = {
+    getItem: function (k) { return ss.getItem(P + k); },
+    setItem: function (k, v) { ss.setItem(P + k, String(v)); },
+    removeItem: function (k) { ss.removeItem(P + k); },
+    clear: function () { keys().forEach(function (k) { ss.removeItem(P + k); }); },
+    key: function (i) { var a = keys(); return i < a.length ? a[i] : null; },
+    get length() { return keys().length; },
+  };
+  try { Object.defineProperty(window, "localStorage", { configurable: true, get: function () { return store; } }); } catch (e) { /* */ }
+})();
 // (update 881) Dates without a time ("2025-08-07", as the stats files have them) were read as midnight UTC: in America that's
 // the evening before, so every event showed a day early (Wednesday to Saturday, not Thursday to Sunday). Loaded before
 // everything else: a bare date is read as noon on that day where you are, so it shows as that day everywhere, and the same

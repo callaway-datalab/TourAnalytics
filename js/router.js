@@ -89,6 +89,19 @@ function match(path) {
 }
 
 export function navigate(hash) { location.hash = hash; }
+/* (update 1496) the admin's own player (the header's), put aside while they look at someone's portal (that person's pages
+   open on that person's players, not on the admin's) and back when they leave it */
+const AWAY = "ta.adminCur";
+async function previewIn(pick = null) {
+  const C = await import("./current.js");
+  try { if (sessionStorage.getItem(AWAY) == null) sessionStorage.setItem(AWAY, JSON.stringify(C.currentPlayer() || null)); } catch { /* */ }
+  C.setCurrent(pick);
+}
+async function previewOut() {
+  let was; try { was = sessionStorage.getItem(AWAY); sessionStorage.removeItem(AWAY); } catch { was = null; }
+  if (was == null) return;
+  const C = await import("./current.js"); try { C.setCurrent(JSON.parse(was)); } catch { C.setCurrent(null); }
+}
 
 // Each render gets a number; a render that's been overtaken by a newer one (e.g. signing in while
 // the log-in page is still loading) stops instead of drawing the wrong page over the right one.
@@ -215,11 +228,13 @@ async function render() {
     if (!u) { navigate(homeFor(state)); return; }
     if (isTeamKey(u.clientKey)) {
       setPreviewTeam({ uid: u.uid, name: u.name, email: u.email, kind: u.kind || null, access: u.access || {}, clientKey: u.clientKey }); // (update 307: clientKey, their own rounds)
-      previewClient = null;
+      previewClient = null; lastTeamPlayer = null;
+      await previewIn(null);
       navigate("/team");
     } else {
       setPreviewTeam(null);
       previewClient = { key: u.clientKey, label: u.clientLabel };
+      await previewIn({ key: u.clientKey, label: u.clientLabel });
       navigate("/dashboard");
     }
     return;
@@ -240,7 +255,8 @@ async function render() {
     }
     if (!t) { navigate(homeFor(state)); return; }
     setPreviewTeam(t);
-    previewClient = null;
+    previewClient = null; lastTeamPlayer = null;
+    await previewIn(null);
     navigate("/team");
     return;
   }
@@ -262,6 +278,7 @@ async function render() {
     } else if (state.isAdmin) {
       setPreviewTeam(null); // "See their portal" on a player: a plain player preview
       previewClient = { key, label };
+      await previewIn({ key, label });
     } else {
       previewClient = null;
       navigate(homeFor(state));
@@ -274,6 +291,7 @@ async function render() {
     previewClient = null;
     lastTeamPlayer = null;
     setPreviewTeam(null);
+    await previewOut();
     navigate(homeFor(state));
     return;
   }
@@ -370,7 +388,8 @@ async function render() {
   }
   if (guard === "admin" && !state.isAdmin) { navigate("/dashboard"); return; }
   // Going back to an admin page (e.g. opening a question from a preview) ends any preview.
-  if (guard === "admin" && (previewClient || getPreviewTeam())) { previewClient = null; setPreviewTeam(null); }
+  if (guard === "admin" && (previewClient || getPreviewTeam())) { previewClient = null; lastTeamPlayer = null; setPreviewTeam(null); }
+  if (guard === "admin") await previewOut(); /* (update 1496) back on the admin's pages: their own player again (also after a reload mid-preview) */
   if (guard === "client" && state.isAdmin && !previewClient && !team.preview) { navigate("/admin/clients"); return; }
   if (guard === "client" && !state.isAdmin && !state.profile && state.status === "ready") {
     // Signed in, but no profile doc (e.g. access was removed by the admin).
