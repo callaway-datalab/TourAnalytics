@@ -294,7 +294,7 @@ export async function render(main, { previewClient } = {}) {
     if (!ks.length) { mount(ovTop, []); return; }
     if (selfKey || picked.size) { mount(ovTop, []); return; } // (update 847: one player picked (or your own); a filtered list of one still shows) // (update 841: no overview on Home; one player's sections are the page's)
     // (update 846) a section like the others; each card opens that player's pages, as picking them in Search does
-    mount(ovTop, el("section", { class: "td-sec full td-favsec", id: "td-fav", "data-sec": "fav" }, [el("div", { class: "td-sh" }, [el("h2", {}, favs.length ? "Your favorites" : "Your players"), el("span", {}, "Tap a player for their Home")]),
+    mount(ovTop, el("section", { class: "td-sec full td-favsec", id: "td-fav", "data-sec": "fav" }, [el("div", { class: "td-sh" }, [el("h2", {}, favs.length ? "Your favorites" : "Your players"), el("span", {}, "Tap a player for their Home"), favs.length ? clearFavsBtn() : null]),
       el("div", { class: "td-favs" }, ks.map((k) => {
         // (update 845) a card: initials, the name and a line under it (tour, rounds, next event), then their numbers
         const nm = nameOf(k), ini = nm.split(/\s+/).filter(Boolean).map((w) => w[0]).filter((ch) => /[A-Z]/.test(ch)).slice(0, 1).concat(nm.split(/\s+/).filter(Boolean).slice(-1).map((w) => w[0].toUpperCase())).join("");
@@ -2476,6 +2476,17 @@ export async function render(main, { previewClient } = {}) {
   const setTour = (t) => { tourTouched = true; if (tourPick === t) return; tourPick = t; tmemo.clear(); rankMemo = null; refresh(); loadDetail().catch(() => {}); }; // (tbMemo is keyed by tour)
   // (update 740) a tap picks a player, or unpicks one already picked; All: none picked (everyone)
   const setWho = (k) => { if (k == null) picked.clear(); else if (picked.has(k)) picked.delete(k); else { picked.add(k); if (!keys.includes(k)) keys = [...keys, k]; focus = k; } drawTabs(); refresh(); }; // (update 780: the questions follow every change of who's picked)
+  /* (update 1477) Clear all favorites: on Home's favorites, with no player picked */
+  function clearFavsBtn() {
+    const b = el("button", { type: "button", class: "td-clearfav", title: "Take every player off your favorites" }, "Clear all favorites");
+    b.addEventListener("click", async () => {
+      if (!confirm(`Take all ${favs.length} player${favs.length === 1 ? "" : "s"} off your favorites?`)) return;
+      b.disabled = true;
+      try { const wl = await import("../watchlist.js"); await wl.loadWatch().catch(() => {}); await wl.saveWatch({ players: [] }); } catch (e) { console.error(e); alert("Couldn’t clear your favorites just now."); b.disabled = false; return; }
+      favs = []; freshAdded = new Set(); keys = admin || !team.isTeam ? keys.filter((k) => k === ownKey) : teamKeys.slice(0, 12); focus = keys[0] || null;
+      ovTop.dataset.sig = ""; window.scrollTo({ top: 0 }); refresh(); drawOvTop().catch(() => {}); });
+    return b;
+  }
   async function removeFav(k) {
     try { const wl = await import("../watchlist.js"); await wl.saveWatch({ players: (wl.watchPrefs().players || []).filter((x) => x !== k) }); } catch (e) { console.error(e); alert("Couldn’t update your favorites just now."); return; }
     favs = favs.filter((x) => x !== k); if (admin) keys = keys.filter((x) => x !== k); picked.delete(k); refresh();
@@ -2540,8 +2551,7 @@ export async function render(main, { previewClient } = {}) {
     else {
       if (admin) await playersList(); if (homeGone()) return;
       let fav = []; try { const wl = await import("../watchlist.js"); await wl.loadWatch(true).catch(() => {}); fav = wl.watchPrefs().players || []; } catch { /* */ }
-      // (update 863) a coach or caddie with several players: all of them are favorites (saved so every page has them)
-      if (!admin && team.isTeam && teamKeys.length > 1) { const miss = teamKeys.filter((k) => !fav.includes(k)); if (miss.length) { fav = [...fav, ...miss]; import("../watchlist.js").then((wl) => wl.saveWatch({ players: fav })).catch((e) => console.warn("auto favorites", e)); } }
+      /* (update 1477) no favorites made for you: a new account starts with none (update 863 saved a coach's players as favorites) */
       favs = admin ? fav : fav.filter((k) => teamKeys.includes(k));
       keys = admin ? fav : [...fav.filter((k) => teamKeys.includes(k)), ...teamKeys.filter((k) => !fav.includes(k))];
       keys = keys.slice(0, 12); focus ||= keys[0] || null;

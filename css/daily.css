@@ -6794,3 +6794,9 @@ html[data-theme] .td .pt-grp-h { font: 800 0.64rem var(--td-sans); letter-spacin
 }
 .td.pt-pop .pt-nm small .pt-lv-t { font-style: normal; font-weight: 800; margin-right: 6px; color: var(--td-soft); }
 .td.pt-pop .pt-nm small .pt-lv-elite { color: var(--td-gold); }
+
+/* (update 1477) Clear all favorites, at the right of Your favorites' heading */
+html[data-theme] .td .td-sh .td-clearfav { margin-left: auto; align-self: center; background: none; border: 1px solid var(--td-rule2); border-radius: 999px; padding: 4px 11px; color: var(--td-mute); font: 800 0.66rem var(--td-sans); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+html[data-theme] .td .td-sh .td-clearfav:hover { color: var(--td-down); border-color: var(--td-down); }
+html[data-theme] .td .td-sh .td-clearfav:disabled { opacity: 0.5; cursor: default; }
+html[data-theme] .td .td-favsec > .td-sh { position: relative; } html[data-theme] .td .td-favsec > .td-sh .td-clearfav { position: absolute; right: 0; top: 6px; margin: 0; }
