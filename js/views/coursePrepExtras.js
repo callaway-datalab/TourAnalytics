@@ -286,7 +286,7 @@ export function historyBody(course, who, { rounds, field, ds }, ui = { open: new
   }
   // (update 511) against elsewhere: their rounds at every other course (not every round, this one's too)
   const elsewhere = rounds.filter((rd) => !sameCourse(rd.course, course.name));
-  const all = perRound(elsewhere), mine = perRound(here);
+  const mine = perRound(here);
   // the field at this course (players with 2 or more rounds here), from the shared summary
   const fieldHere = field.map((p) => ({ p, rs: p.rounds.filter((rd) => sameCourse(rd.course, course.name)) })).filter((x) => x.rs.length >= 2 || x.p.key === who.key);
   const ranked = fieldHere.map((x) => ({ key: x.p.key, v: x.p.key === who.key ? mine : perRound(x.rs), rs: x.rs })).sort((a, b) => b.v - a.v);
@@ -337,8 +337,15 @@ export function historyBody(course, who, { rounds, field, ds }, ui = { open: new
       el("h2", { class: "ch-name" }, who.label),
       el("div", { class: "pr-tiles" }, [
         tile("Rounds here", String(here.length), "", `${events.size} tournament${events.size === 1 ? "" : "s"}`),
-        tile("SG / round here", SG(mine), sgCls(mine), `${SG(all)} elsewhere (${elsewhere.length} round${elsewhere.length === 1 ? "" : "s"})`), // (update 768: no Elsewhere card: its number is here)
-        tile("Here vs elsewhere", SG(mine - all), sgCls(mine - all), "strokes per round"),
+        tile("SG / round here", SG(mine), sgCls(mine), `${here.length} round${here.length === 1 ? "" : "s"}`),
+        /* (update 1488) the same number as Course Insights' Course History: here against their own usual in those same seasons
+           (not every other round on file, all years), filled in once it's worked out */
+        (() => { const t = tile("Here vs their usual", "…", "", "strokes per round"), v = t.querySelector("strong"), sub = t.querySelector(".pr-tile-s");
+          import("./courseFit.js").then((M) => M.courseRowFor(who.key, who.label || who.key, course.name)).then((r) => { const h = r?.hist;
+            if (!h) { v.textContent = "—"; sub.textContent = "needs a season with 8 other rounds"; return; }
+            v.textContent = SG(h.resid); v.className = sgCls(h.resid);
+            sub.textContent = `${SG(h.here)} here against ${SG(h.here - h.resid)} usual, same seasons (${h.n} round${h.n === 1 ? "" : "s"})`; }).catch(() => { v.textContent = "—"; });
+          return t; })(),
         // (update 525) one card: the best round here, and under it the toughest
         (() => { const yr = (rd) => `(${[rd.year || String(rd.date || "").slice(0, 4), rd.roundNo ? `R${rd.roundNo}` : null].filter(Boolean).join(" \u00b7 ")})`;
           const b0 = best[0], w0 = best.at(-1), bv = perRound([b0]), wv = perRound([w0]);

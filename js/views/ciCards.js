@@ -198,11 +198,11 @@ export function playerCard(course, me, sm, more) {
   const vTile = (lbl) => { const b = el("b", { class: "num" }, "…"), t = el("div", { class: "ci7-tile", style: "--c:var(--bx-rule2)" }, [el("span", {}, lbl), b]);
     t.set = (v, sub = "") => { if (v == null) { b.textContent = "—"; return; } b.textContent = p2(v); b.className = `num ${v >= 0.005 ? "pos" : v <= -0.005 ? "neg" : ""}`; t.style.setProperty("--c", v >= 0 ? "var(--pm-gain)" : "var(--pm-loss)"); if (sub) t.append(el("small", { class: "ci7-tsub" }, sub)); }; return t; };
   const tHist = vTile("Course History"), tEdge = vTile("Course Edge"); tiles.push(tHist, tEdge);
-  import("./courseFit.js").then((M) => M.edgeRowsFor(me.key, me.label || me.key)).then((rows) => {
-    const k = courseKey(course.name), named = (rows || []).filter((r) => !r.noCourse);
-    const r = named.find((x) => x.key === k) || named.filter((x) => x.key.length >= 5 && k.length >= 5 && (x.key.includes(k) || k.includes(x.key))).sort((x, y) => Math.abs(x.key.length - k.length) - Math.abs(y.key.length - k.length))[0] || null;
+  import("./courseFit.js").then((M) => M.courseRowFor(me.key, me.label || me.key, course.name)).then((r) => { /* (update 1488: one match, shared with Course History) */
     tHist.set(r?.hist ? r.hist.resid : null, r?.hist ? `${r.hist.n} rds` : ""); tEdge.set(r ? r.vs : null); }).catch(() => { tHist.set(null); tEdge.set(null); });
-  const dbl = dblRows(sm.cats.map((c) => ({ k: c.k, me: c.me, top: c.top })), { who: last, minimal: true }); /* (update 1212: no dividers, one scale: low, 0, high) */ /* (update 1204: as Getting better or worse) */
+  /* (update 1488) with the course's shot data: the same Totals as Skill Importance (the same shots, the same Top 10 finishers, ties
+     too), so the two never disagree; else the stats file's */
+  const dbl = dblRows((sm.shotCats || sm.cats).map((c) => ({ k: c.k, me: c.me, top: c.top })), { who: last, minimal: true }); /* (update 1212: no dividers, one scale: low, 0, high) */ /* (update 1204: as Getting better or worse) */
   const box = el("div", { class: "ci7-more", hidden: "" }), btn = more ? el("button", { type: "button", class: "ci7-btn" }, `Show ${last}’s rounds here`) : null;
   btn?.addEventListener("click", () => { const on = box.hidden; box.hidden = !on; btn.textContent = on ? "Hide the rounds" : `Show ${last}’s rounds here`; if (on && !box.firstChild) mount(box, more()); });
   return card("ci7-me", `${last} at ${course.name}`, sm.best ? `Best finish ${sm.best.fin} (${sm.best.year})` : `${sm.here} ${sm.here === 1 ? "round" : "rounds"} here`, [

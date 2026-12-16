@@ -23,6 +23,12 @@ const { evName, eventRoom } = PI; // (update 820: shared with Recommended Practi
 /* (update 1216) the Course Edges rows for one player, without drawing (Course Insights' player card uses the same History and Edge vs field) */
 const EDGE_CACHE = new Map();
 export function edgeRowsFor(key, name) { if (!EDGE_CACHE.has(key)) EDGE_CACHE.set(key, fitTab(el("div"), key, name, { dataOnly: true }).catch((e) => { console.warn("edge rows", e); EDGE_CACHE.delete(key); return null; })); return EDGE_CACHE.get(key); }
+/* (update 1488) one course's row (Course History, Edge vs field) for one player: the same match everywhere (Course Insights'
+   player card, Course History's tiles): the same course name first, else the closest that contains the other */
+export async function courseRowFor(key, name, courseName) {
+  const rows = await edgeRowsFor(key, name), k = courseKey(courseName), named = (rows || []).filter((r) => !r.noCourse);
+  return named.find((x) => x.key === k) || named.filter((x) => x.key.length >= 5 && k.length >= 5 && (x.key.includes(k) || k.includes(x.key))).sort((x, y) => Math.abs(x.key.length - k.length) - Math.abs(y.key.length - k.length))[0] || null;
+}
 export async function fitTab(box, key, name, { dataOnly = false } = {}) {
   mount(box, el("div", { class: "ip ip-embed" }, el("p", { class: "muted ip-wait" }, `Ranking every course for ${name}…`)));
   const wrap = box.firstChild, st = window.__authState || {}, last = lastName(name), self = PI.isSelfKey(key); // (update 834: your own: "you", "your")
@@ -55,10 +61,10 @@ export async function fitTab(box, key, name, { dataOnly = false } = {}) {
   const KH = 8 /* (update 1198: history counts half at 8 rounds there, was 32) */, RSD = 2.8, inC = (r, c) => (r.shots || []).reduce((t, s) => t + (s.cat === c ? s.sg || 0 : 0), 0);
   const usualOf = (rs0) => { const U0 = new Map(); for (const r of rs0) { if (r.eventLevel) continue; const y = PI.yrOf(r), o = U0.get(y) || U0.set(y, { n: 0, s: 0, c: Object.fromEntries(PI.CATS.map((c) => [c, 0])) }).get(y); o.n++; o.s += tot(r); for (const c of PI.CATS) o.c[c] += inC(r, c); } return U0; }, U = usualOf(mine); /* (update 1133: any player's, for the field's edges) */
   const histOf = (here, UU = U) => { const by = new Map(); for (const r of here) { if (r.eventLevel) continue; const y = PI.yrOf(r); (by.get(y) || by.set(y, []).get(y)).push(r); }
-    let n = 0, s = 0; const cs = Object.fromEntries(PI.CATS.map((c) => [c, 0])), yrs = [];
+    let n = 0, s = 0, raw = 0; const cs = Object.fromEntries(PI.CATS.map((c) => [c, 0])), yrs = [];
     for (const [y, hs] of by) { const u = UU.get(y), rest = u ? u.n - hs.length : 0; if (rest < 8) continue; // (their usual that year: 8 or more other rounds)
-      yrs.push(y); for (const r of hs) { n++; s += tot(r) - (u.s - hs.reduce((t, q) => t + tot(q), 0)) / rest; for (const c of PI.CATS) cs[c] += inC(r, c) - (u.c[c] - hs.reduce((t, q) => t + inC(q, c), 0)) / rest; } }
-    return n ? { n, resid: s / n, cat: Object.fromEntries(PI.CATS.map((c) => [c, cs[c] / n])), yrs: yrs.sort() } : null; };
+      yrs.push(y); for (const r of hs) { n++; raw += tot(r); s += tot(r) - (u.s - hs.reduce((t, q) => t + tot(q), 0)) / rest; for (const c of PI.CATS) cs[c] += inC(r, c) - (u.c[c] - hs.reduce((t, q) => t + inC(q, c), 0)) / rest; } }
+    return n ? { n, resid: s / n, here: raw / n /* (update 1488) their strokes gained a round in those rounds; here − resid = their usual */, cat: Object.fromEntries(PI.CATS.map((c) => [c, cs[c] / n])), yrs: yrs.sort() } : null; };
   const rows = D.map((d) => { const here = mine.filter((r) => PI.courseGroupOf(r) === d.key);
     const parts = PI.CATS.map((c) => ({ c, room: d.room[c], me: P.cat[c] || 0, edge: (P.cat[c] || 0) * (d.room[c] - 1) }));
     const eff0 = parts.reduce((t, x) => t + x.edge, 0), sh = evList(d).map(shotFor).find(Boolean) || null, eff = eff0 + (sh ? sh.mf.total : 0);

@@ -88,6 +88,10 @@ export async function drawInsights(ctx, course) {
       if (me && pd) { const ui = { open: new Set() }, wrap = el("div", { class: "ci2-hist-more" });
         const redo = () => mount(wrap, [safe("Course history", () => historyBody(course, me, pd, ui, null, redo, null)), ...vt]);
         const sm = (() => { try { return hereSummary(course, me, pd); } catch (e) { console.warn("here summary", e); return null; } })();
+        /* (update 1488) the dumbbells: Skill Importance's Totals when the course has shot data and the player has shots in it */
+        if (sm && mine) try { const CN = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green", PUTT: "Putting" }, sa = courseStrategy({ I, H, S, who: me, course: course.name }).skillAll || [];
+          const rows = sa.map((x) => ({ k: CN[x.c] || x.c, me: x.chart?.rows?.[0]?.b, top: x.chart?.rows?.[0]?.a })).filter((x) => x.me != null && x.top != null);
+          if (rows.length) sm.shotCats = rows; } catch (e) { console.warn("skill totals", e); }
         histSec = sm ? playerCard(course, me, sm, () => { redo(); return wrap; }) : el("section", { class: "ci7" }, [safe("Course history", () => historyBody(course, me, pd, ui, null, redo, null))]); }
       /* (update 1200) the new page: scores to beat, where the scoring is, hole by hole, the strategy score, then the player here
          (or, with no player, how it's won and the field against the Top 10); cards edge to edge, no gaps */
