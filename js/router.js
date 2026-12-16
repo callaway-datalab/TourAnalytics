@@ -282,7 +282,10 @@ async function render() {
   // (update 1004) the label addresses (#/rankings, #/course-edge, …): routed on the old route this person uses, and every
   // old route shown as its label address (old links and bookmarks still work)
   { const adminFam = !!(state.isAdmin && !previewClient && !getPreviewTeam());
-    setBases({ stats: adminFam ? "/admin/player-stats" : (!state.isAdmin && team.isTeam && !previewClient) ? "/player-stats" : "/dashboard", rank: adminFam ? "/admin/analyze" : "/leaderboards" }); }
+    /* (update 1494) the admin in a team member's portal too (See their portal): their Player Stats, as theirs. It was the
+       player's /dashboard, which sends a team member with no player picked back to /team, and /team on to Player Stats:
+       round and round (the page froze on #/team) */
+    setBases({ stats: adminFam ? "/admin/player-stats" : (team.isTeam && !previewClient) ? "/player-stats" : "/dashboard", rank: adminFam ? "/admin/analyze" : "/leaderboards" }); }
   const innerRaw = toInternal(raw);
   const path = innerRaw.split("?")[0];
   const found = match(path);
