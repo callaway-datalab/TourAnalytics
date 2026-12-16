@@ -11,8 +11,8 @@ const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green",
 import { readFor, readCard, playerProfile, playerAim, driveFor } from "../calRead.js"; // (update 589; 594: a player's own aim)
 // (update 594) the Off the tee misses and Up & down by miss boxes: hidden for now (true brings them back)
 const SHOW_MISS_MAPS = false;
-import { greenAim, paintAim, isApproachTab, AIM_STEPS, AIM_COLS } from "../greenAim.js";
-import { greenRoom, holeCrop, holeTees, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
+import { greenAim, paintAim, isApproachTab } from "../greenAim.js";
+import { greenRoom, holeCrop, holeTees, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, skillFor, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
 import { pickWho, playerData } from "./coursePrepExtras.js";
 import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (update 479; 503: eKey)
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
@@ -166,8 +166,19 @@ export async function drawHeat(ctx, course) {
   };
   // (update 1504) on the approach shot's tab the green shows where to aim (greenAim.js), not the heatmap
   const withAim = (o, Zp, n, pid, parN) => { if (!o || o.aimDone) return o; o.aimDone = true;
-    if (isApproachTab(kOf(n, parN), parN)) { try { const A = greenAim(Zp, o, data.holes?.[n]?.pins?.[pid]); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
+    if (isApproachTab(kOf(n, parN), parN)) { try { const P = data.holes?.[n]?.pins?.[pid], A = greenAim(Zp, o, P, { scale: aimScale(n, P, parN) }); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
     return o; };
+  // (update 1505) the spread is the field's, scaled by the player picked's approach skill from where the field usually hits
+  // its approach (the shot before's finishes; a par 3's yardage): strokes gained a shot s, spread e^(−s / 0.4) times the
+  // field's (+0.1 a shot: about a fifth tighter), kept between 0.6 and 1.8 times
+  const aimScale = (n, P, parN) => { if (!isP() || !ix || !P) return 1;
+    const k = kOf(n, parN), H = data.holes?.[n] || {};
+    let yds = null;
+    if (k >= 2) { const rows = pinForShot(P, k - 1)?.rows || [], ds = []; for (const r of rows) { if (r.dist == null || /^green$/i.test(r.lie)) continue; for (let i = 0; i < Math.min(r.n || 1, 50); i++) ds.push(r.dist); } if (ds.length >= 5) { ds.sort((a, b) => a - b); yds = ds[Math.floor(ds.length / 2)]; } }
+    else yds = H.yards || meta.yards?.[n - 1] || course.yards?.[n - 1] || null;
+    if (!(yds > 30)) return 1;
+    const sk = skillFor(ix, { cat: "Approach", lie: k >= 2 ? "fairway" : "tee", d: `${Math.round(yds)} yds` });
+    return sk && Number.isFinite(sk.sg) ? Math.max(0.6, Math.min(1.8, Math.exp(-sk.sg / 0.4))) : 1; };
   const rebuild = () => {
     if (!Z || !size.w) { ov = null; return; }
     const k = memoKey(st.hole, st.pin[st.hole], par, img.naturalWidth ? 1 : 0);
@@ -390,9 +401,9 @@ export async function drawHeat(ctx, course) {
   function drawLegend() {
     const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => { const v = t < 0.5 ? (t - 0.5) * (par >= 5 ? 2 : 1) : t - 0.5; return [t, scoreT(v, par)]; });
     const bar = el("i", { class: "sh-grad" }); bar.style.background = `linear-gradient(90deg, ${stops.map(([t]) => `rgb(${rgbAt(t)}) ${t * 100}%`).join(", ")})`;
-    // (update 1504) the green's aim bands: what each colour means, and the best aim against going at the pin
-    const A = ov?.aim, sc = (e) => (A.par + e).toFixed(2);
-    const aimKey = A ? el("span", { class: "sh-lg sh-aim-key" }, [el("b", {}, "Aim on the green:"), ...AIM_COLS.map((c, i) => el("span", { class: "sh-lg" }, [el("i", { style: `background: rgb(${c.join(",")})` }), i === 0 ? `Best ${sc(A.best.e)}` : i < AIM_STEPS.length ? `+${AIM_STEPS[i - 1].toFixed(2)}` : `+${AIM_STEPS[i - 1].toFixed(2)} or more`])), el("span", { class: "muted" }, `At the pin ${sc(A.pinE)} · ${Math.round(100 * A.onGreen)}% hold the green aiming at the best spot${A.puttFt ? `, ~${Math.round(A.puttFt)} ft putt` : ""}`)]) : null;
+    // (update 1504; 1505: Option H) what the green's marks mean
+    const A = ov?.aim, sw = (cls) => el("i", { class: `sh-aim-sw ${cls}` });
+    const aimKey = A ? el("span", { class: "sh-lg sh-aim-key" }, [el("span", { class: "sh-lg" }, [sw("gold"), "Aim zone"]), el("span", { class: "sh-lg" }, [sw("holds"), "Green that holds"]), el("span", { class: "sh-lg" }, [sw("rolls"), "Nothing stays here"])]) : null;
     mount(legend, [aimKey, el("span", { class: "sh-lg" }, [A ? el("b", {}, "Off the green:") : null, par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
   }
   const lieList = (z) => { const m = new Map(); for (const r of z.rows) m.set(r.lie || "Any lie", (m.get(r.lie || "Any lie") || 0) + (r.n || 1)); return [...m].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 2).join(" / "); };

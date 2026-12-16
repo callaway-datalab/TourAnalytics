@@ -6838,3 +6838,7 @@ html[data-theme] .glance-section .usage-wrap > .usage-box { margin-top: 0; }
 .sh-calrow-l > .sh-shot-row:not([hidden]) { display: flex; margin: 0 0 8px; }
 .sh-calrow-l > .sh-shot-row .seg.seg-sm { height: 100%; box-sizing: border-box; align-items: stretch; padding: 6px; gap: 4px; }
 .sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn { display: inline-flex; align-items: center; justify-content: center; padding-inline: 18px; }
+/* (update 1505) the Shot 1 / 2 switch: the base .seg-sm button's 2.75rem minimum made the gold fill the whole switch; now
+   it sits inside the switch's padding with room all round, rounded like the switch */
+.sh-calrow-l > .sh-shot-row .seg.seg-sm { padding: 7px; border-radius: 999px; }
+.sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn { min-height: 0; border-radius: 999px; padding-inline: 16px; }

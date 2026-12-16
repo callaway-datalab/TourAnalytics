@@ -9,13 +9,13 @@
  *      green spots, plus how each part of the green putts: below the hole or above it); off it, that spot's own
  *      scoring nearby, and where there are no shots (water, trees, past the rough) a bad miss's score;
  *   3. aiming at a spot: the oval centred there, every spot inside it weighted by how often a ball finishes there.
- * Coloured in bands from the best aim: gold (best), then green, yellow, orange and red.
+ * (update 1505) Drawn as Option H: the green that holds hatched in green, the green no approach stays on (no finishes there,
+ * lots just off it: it rolls off) hatched red, and the aim zone (aim spots within 0.03 of the best) in solid gold. The
+ * effective green counts in the scoring too: a ball reaching a red-hatched part finishes off the green next to it.
+ * The spread is the field's, scaled by the player picked's approach skill from the field's usual approach distance.
  * Everything comes from the map data already loaded: nothing more is read.
  */
 
-export const AIM_STEPS = [0.03, 0.07, 0.12, 0.2]; // (strokes over the best aim where each band ends)
-export const AIM_COLS = [[212, 180, 131], [163, 230, 53], [255, 214, 10], [255, 159, 10], [255, 69, 58]];
-const bandOf = (d) => { let b = 0; while (b < AIM_STEPS.length && d > AIM_STEPS[b] + 1e-9) b++; return b; };
 
 /** Whether shot k is the tab whose shots reach the green (par 3 Shot 1, par 4 Shot 2, par 5 Shot 2). */
 export const isApproachTab = (k, par) => !!k && k === Math.max(1, Math.min(2, (par || 4) - 2));
@@ -27,7 +27,8 @@ const wQuant = (pairs, q) => { const a = pairs.filter((p) => Number.isFinite(p[0
  * par); ov: the overlay buildOverlay made (its lie map finds the green). Returns null when there's too little to go on
  * (no green on the map near the pin, or under 15 shots on the green), and the heatmap stays as it is.
  */
-export function greenAim(Z, ov, pin) {
+export const AIM_ZONE = 0.03; // (strokes over the best aim: the gold aim zone)
+export function greenAim(Z, ov, pin, { scale = 1 } = {}) {
   const map = ov?.map, gi = map?.lies ? map.lies.indexOf("green") : -1;
   if (!Z?.zones?.length || gi < 0 || pin?.x == null || pin?.y == null) return null;
   const { gw, gh, s } = ov, cls = map.cls;
@@ -60,6 +61,24 @@ export function greenAim(Z, ov, pin) {
   const off = near.filter((z) => z.L !== "green");
   const T = off.length ? wQuant(off.map((z) => [z.v, W(z)]), 0.75) : fit(30) + 0.6;
   const O = off.filter((z) => z.L !== "water").map((z) => { const [u, v] = ydOf(z); return { u, v, val: z.v, w: W(z) }; });
+  // the effective green: green no approach stays on. A spot with no approach finishing within 2.5 yds and 3 or more just
+  // off the green within 4 yds starts it; it spreads over the empty green next to it (up to 6 yds from where it started),
+  // so a whole corner that sheds the ball is marked, not just its edge. A patch of under 3 sq yds is only a gap in the shots
+  const OD = near.filter((z) => z.L !== "green" && z.L !== "water").map((z) => { const [u, v] = ydOf(z); return { u, v, w: W(z) }; });
+  const bx0 = Math.floor((x0 / s - pin.x) / ppy) - 1, bx1 = Math.ceil((x1 / s - pin.x) / ppy) + 1, by0 = Math.floor((y0 / s - pin.y) / ppy) - 1, by1 = Math.ceil((y1 / s - pin.y) / ppy) + 1;
+  const BW = bx1 - bx0 + 1, BH = by1 - by0 + 1, dead = new Uint8Array(BW * BH);
+  { const empty = new Uint8Array(BW * BH), dist = new Int16Array(BW * BH).fill(-1), q0 = [];
+    for (let j = 0; j < BH; j++) for (let i = 0; i < BW; i++) { const u = bx0 + i, v = by0 + j; if (!onGreen(pin.x + u * ppy, pin.y + v * ppy)) continue;
+      if (G.some((g) => (g.u - u) ** 2 + (g.v - v) ** 2 <= 6.25)) continue; empty[j * BW + i] = 1;
+      let oN = 0; for (const o of OD) if ((o.u - u) ** 2 + (o.v - v) ** 2 <= 16) oN += o.w; if (oN >= 3) { dist[j * BW + i] = 0; q0.push(j * BW + i); } }
+    for (let h = 0; h < q0.length; h++) { const k = q0[h], i = k % BW, j = (k - i) / BW; if (dist[k] >= 6) continue;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = i + a, nj = j + b; if (ni < 0 || nj < 0 || ni >= BW || nj >= BH) continue; const nk = nj * BW + ni; if (!empty[nk] || dist[nk] >= 0) continue; dist[nk] = dist[k] + 1; q0.push(nk); } }
+    const seen = new Uint8Array(BW * BH);
+    for (const k0 of q0) { if (seen[k0]) continue; const comp = [k0]; seen[k0] = 1;
+      for (let h = 0; h < comp.length; h++) { const k = comp[h], i = k % BW, j = (k - i) / BW; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = i + a, nj = j + b; if (ni < 0 || nj < 0 || ni >= BW || nj >= BH) continue; const nk = nj * BW + ni; if (seen[nk] || dist[nk] < 0) continue; seen[nk] = 1; comp.push(nk); } }
+      if (comp.length >= 3) for (const k of comp) dead[k] = 1; } }
+  const deadOk = (u, v) => { const i = u - bx0, j = v - by0; return i >= 0 && j >= 0 && i < BW && j < BH && dead[j * BW + i] === 1; };
+  const holds = (u, v) => onGreen(pin.x + u * ppy, pin.y + v * ppy) && !deadOk(u, v);
   // 1. the spread: approaches finishing within 50 yds of the pin (water's spots aren't where the ball went), an oval
   let P = near.filter((z) => z.L !== "water").map((z) => { const [u, v] = ydOf(z); return { u, v, w: W(z) }; }).filter((p) => Math.hypot(p.u, p.v) <= 50);
   if (P.length < 5) return null;
@@ -73,7 +92,8 @@ export function greenAim(Z, ov, pin) {
   }
   // its two axes, each 2.5 to 20 yds
   const tr = C[0] + C[2], dt = C[0] * C[2] - C[1] * C[1], disc = Math.sqrt(Math.max(0, tr * tr / 4 - dt));
-  const l1 = Math.min(400, Math.max(6.25, tr / 2 + disc)), l2 = Math.min(400, Math.max(6.25, tr / 2 - disc));
+  const sc2 = Math.max(0.36, Math.min(3.24, scale * scale)); // (the player's skill: their spread, 0.6 to 1.8 times the field's)
+  const l1 = Math.min(400, Math.max(6.25, tr / 2 + disc)) * sc2, l2 = Math.min(400, Math.max(6.25, tr / 2 - disc)) * sc2;
   const ang = Math.abs(C[1]) > 1e-9 ? Math.atan2(l1 - C[0], C[1]) : C[0] >= C[2] ? 0 : Math.PI / 2;
   const ca = Math.cos(ang), sa = Math.sin(ang);
   const Rk = Math.ceil(2.5 * Math.sqrt(l1));
@@ -85,7 +105,7 @@ export function greenAim(Z, ov, pin) {
   const V = new Float32Array(UW * UH), h2g = 2 * 3 * 3, h2o = 2 * 4 * 4;
   for (let j = 0; j < UH; j++) for (let i = 0; i < UW; i++) {
     const u = ux0 + i, v = uy0 + j, X = pin.x + u * ppy, Y = pin.y + v * ppy;
-    if (onGreen(X, Y)) { let n0 = 0, r0 = 0; for (const g of G) { const d2 = (g.u - u) ** 2 + (g.v - v) ** 2; if (d2 > 4 * h2g) continue; const w = g.w * Math.exp(-d2 / h2g); n0 += w; r0 += w * g.res; } V[j * UW + i] = fit(Math.hypot(u, v)) + r0 / (n0 + 8); }
+    if (onGreen(X, Y) && !deadOk(u, v)) { let n0 = 0, r0 = 0; for (const g of G) { const d2 = (g.u - u) ** 2 + (g.v - v) ** 2; if (d2 > 4 * h2g) continue; const w = g.w * Math.exp(-d2 / h2g); n0 += w; r0 += w * g.res; } V[j * UW + i] = fit(Math.hypot(u, v)) + r0 / (n0 + 8); }
     else { let n0 = 0, s0 = 0; for (const o of O) { const d2 = (o.u - u) ** 2 + (o.v - v) ** 2; if (d2 > 4 * h2o) continue; const w = o.w * Math.exp(-d2 / h2o); n0 += w; s0 += w * o.val; } V[j * UW + i] = (s0 + 2 * T) / (n0 + 2); }
   }
   // 3. each aim spot: the oval centred there
@@ -95,28 +115,35 @@ export function greenAim(Z, ov, pin) {
     const ci = i + Rk, cj = j + Rk; let e = 0;
     for (let k = 0; k < ker.length; k += 3) e += ker[k + 2] * V[(cj + ker[k + 1]) * UW + ci + ker[k]];
     E[j * AW + i] = e;
-    const u = gx0 + i, v = gy0 + j; if (onGreen(pin.x + u * ppy, pin.y + v * ppy) && (!best || e < best.e)) best = { e, u, v };
+    const u = gx0 + i, v = gy0 + j; if (holds(u, v) && (!best || e < best.e)) best = { e, u, v };
   }
   if (!best) return null;
   const Eat = (X, Y) => { const fu = (X - pin.x) / ppy - gx0, fv = (Y - pin.y) / ppy - gy0, i = Math.max(0, Math.min(AW - 2, Math.floor(fu))), j = Math.max(0, Math.min(AH - 2, Math.floor(fv))), tx = Math.max(0, Math.min(1, fu - i)), ty = Math.max(0, Math.min(1, fv - j));
     return E[j * AW + i] * (1 - tx) * (1 - ty) + E[j * AW + i + 1] * tx * (1 - ty) + E[(j + 1) * AW + i] * (1 - tx) * ty + E[(j + 1) * AW + i + 1] * tx * ty; };
   // how many approaches aimed at the best spot stay on the green, and the usual putt they leave
   let onP = 0, putt = 0;
-  for (let k = 0; k < ker.length; k += 3) { const u = best.u + ker[k], v = best.v + ker[k + 1]; if (onGreen(pin.x + u * ppy, pin.y + v * ppy)) { onP += ker[k + 2]; putt += ker[k + 2] * Math.hypot(u, v); } }
-  return { mask, Eat, best: { x: pin.x + best.u * ppy, y: pin.y + best.v * ppy, e: best.e }, pinE: Eat(pin.x, pin.y), onGreen: onP, puttFt: onP ? (3 * putt) / onP : null, spread: [Math.sqrt(l1), Math.sqrt(l2)], ppy };
+  for (let k = 0; k < ker.length; k += 3) { const u = best.u + ker[k], v = best.v + ker[k + 1]; if (holds(u, v)) { onP += ker[k + 2]; putt += ker[k + 2] * Math.hypot(u, v); } }
+  const deadPx = (X, Y) => deadOk(Math.round((X - pin.x) / ppy), Math.round((Y - pin.y) / ppy));
+  return { mask, Eat, deadPx, best: { x: pin.x + best.u * ppy, y: pin.y + best.v * ppy, e: best.e }, pinE: Eat(pin.x, pin.y), onGreen: onP, puttFt: onP ? (3 * putt) / onP : null, spread: [Math.sqrt(l1), Math.sqrt(l2)], ppy };
 }
 
-/** The overlay with the green painted in aim bands (and a thin dark line where the band changes). Changes ov in place. */
+/** (update 1505) The overlay with the green painted as Option H: green-light hatch where the green holds, red hatch where
+ *  nothing stays, the aim zone solid gold with a gold edge. Changes ov in place. */
 export function paintAim(ov, A) {
   if (!ov?.canvas || !A) return ov;
   const { gw, gh, s } = ov, c = document.createElement("canvas"); c.width = gw; c.height = gh;
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(ov.canvas, 0, 0);
-  const im = g.getImageData(0, 0, gw, gh), d = im.data, band = new Int8Array(gw * gh).fill(-1);
-  for (let k = 0; k < gw * gh; k++) { if (!A.mask[k]) continue; const i = k % gw, j = (k - i) / gw; band[k] = bandOf(A.Eat((i + 0.5) / s, (j + 0.5) / s) - A.best.e); }
-  for (let k = 0; k < gw * gh; k++) { const b0 = band[k]; if (b0 < 0) continue; const i = k % gw, o = k * 4;
-    const edge = (i < gw - 1 && band[k + 1] >= 0 && band[k + 1] !== b0) || (k + gw < gw * gh && band[k + gw] >= 0 && band[k + gw] !== b0);
-    const [r0, g0, b1] = AIM_COLS[b0], f = edge ? 0.45 : 1;
-    d[o] = Math.round(r0 * f); d[o + 1] = Math.round(g0 * f); d[o + 2] = Math.round(b1 * f); d[o + 3] = edge ? 235 : 200; }
+  const im = g.getImageData(0, 0, gw, gh), d = im.data, kind = new Int8Array(gw * gh).fill(-1); // (0 holds, 1 nothing stays, 2 aim zone)
+  for (let k = 0; k < gw * gh; k++) { if (!A.mask[k]) continue; const i = k % gw, j = (k - i) / gw, X = (i + 0.5) / s, Y = (j + 0.5) / s;
+    kind[k] = A.deadPx(X, Y) ? 1 : A.Eat(X, Y) - A.best.e <= AIM_ZONE ? 2 : 0; }
+  const per = Math.max(5, 1.4 * A.ppy * s), lw = per * 0.32; // (a hatch line every 1.4 yds)
+  for (let k = 0; k < gw * gh; k++) { const t = kind[k]; if (t < 0) continue; const i = k % gw, j = (k - i) / gw, o = k * 4;
+    const edge = t === 2 && ((i > 0 && kind[k - 1] !== 2) || (i < gw - 1 && kind[k + 1] !== 2) || (j > 0 && kind[k - gw] !== 2) || (j < gh - 1 && kind[k + gw] !== 2));
+    let rgba;
+    if (t === 2) rgba = edge ? [212, 180, 131, 255] : [212, 180, 131, 150];
+    else { const ph = (((t === 0 ? i + j : i - j) % per) + per) % per, line = ph < lw;
+      rgba = t === 0 ? (line ? [163, 230, 53, 220] : [163, 230, 53, 40]) : (line ? [255, 69, 58, 240] : [255, 69, 58, 55]); }
+    d[o] = rgba[0]; d[o + 1] = rgba[1]; d[o + 2] = rgba[2]; d[o + 3] = rgba[3]; }
   g.putImageData(im, 0, 0);
   ov.canvas.width = 0; ov.canvas.height = 0; // (the old picture's memory back)
   ov.canvas = c; ov.aim = A;

@@ -974,18 +974,19 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
     ctx.beginPath(); ctx.moveTo(px, py - s); ctx.lineTo(px + s, py); ctx.lineTo(px, py + s); ctx.lineTo(px - s, py); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-  // (update 1504) the best aim on the green: a gold ring with its score, and the score of going at the pin beside the pin
+  // (update 1504; 1505: Option H) 10 and 20 ft rings round the pin on the approach tab's green: the putt an aim leaves
   const A = ov?.aim;
-  if (A && zones.length) {
+  if (A && zones.length && pin && pin.x != null) {
     const z = Math.max(1, canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1)), u = dpr * Math.min(z, 2);
-    const at = (x, y) => { const [qx, qy] = toDisp(x, y, W, rot); return [qx * sx, qy * sy]; };
-    const label = (x, y, t, col) => { ctx.font = `800 ${11 * u}px Inter, system-ui, sans-serif`; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = 3 * u; ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); };
-    const [bx, by] = at(A.best.x, A.best.y), r = 7 * u;
-    ctx.lineWidth = 2.5 * u; ctx.strokeStyle = "#111"; ctx.beginPath(); ctx.arc(bx, by, r + 1.5 * u, 0, 2 * Math.PI); ctx.stroke();
-    ctx.strokeStyle = "#d4b483"; ctx.beginPath(); ctx.arc(bx, by, r, 0, 2 * Math.PI); ctx.stroke();
-    ctx.fillStyle = "#d4b483"; ctx.beginPath(); ctx.arc(bx, by, 2.5 * u, 0, 2 * Math.PI); ctx.fill();
-    ctx.textAlign = "left"; label(bx + r + 4 * u, by, (A.par + A.best.e).toFixed(2), "#f5dfb5");
-    if (pin && pin.x != null && Math.hypot(A.best.x - pin.x, A.best.y - pin.y) > 2 * (A.ppy || 3)) { const [qx, qy] = at(pin.x, pin.y); ctx.textAlign = "left"; label(qx + 8 * u, qy - 8 * u, `Pin ${(A.par + A.pinE).toFixed(2)}`, "#ffffff"); }
+    const [qx, qy] = toDisp(pin.x, pin.y, W, rot), cx = qx * sx, cy = qy * sy;
+    ctx.save(); ctx.setLineDash([3 * u, 4 * u]); ctx.lineWidth = 1.5 * u; ctx.font = `600 ${10 * u}px Inter, system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    for (const ft of [10, 20]) { const r = (ft / 3) * A.ppy * sx; ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.stroke();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = "rgba(0,0,0,0.8)"; ctx.setLineDash([]); ctx.strokeText(`${ft} ft`, cx + r * 0.71, cy - r * 0.71); ctx.fillStyle = "#f2f2f2"; ctx.fillText(`${ft} ft`, cx + r * 0.71, cy - r * 0.71); ctx.setLineDash([3 * u, 4 * u]); ctx.lineWidth = 1.5 * u; }
+    ctx.restore();
+    // the pin on top of the rings
+    const s2 = (5 * dpr) * Math.min(z, 2); ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath(); ctx.moveTo(cx, cy - s2); ctx.lineTo(cx + s2, cy); ctx.lineTo(cx, cy + s2); ctx.lineTo(cx - s2, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
+
   }
 }
 /** The zone under a point (image pixels): the nearest zone of the lie under it (from the overlay's lie map), else the nearest. */
