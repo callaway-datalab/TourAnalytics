@@ -85,9 +85,10 @@ export async function drawInsights(ctx, course) {
       /* (update 1200) the player here, as the mock-up: finishes by year, the edge here, each part of the game against the Top 10 here;
          the rounds (and holes, skills against the Top 10) behind a button. No "edge here" notes. */
       let histSec = null;
-      if (me && pd) { const ui = { open: new Set() }, wrap = el("div", { class: "ci2-hist-more" });
-        const redo = () => mount(wrap, [safe("Course history", () => historyBody(course, me, pd, ui, null, redo, null)), ...vt]);
-        const sm = (() => { try { return hereSummary(course, me, pd); } catch (e) { console.warn("here summary", e); return null; } })();
+      let sm = null; /* (update 1489) also Skill Importance's dumbbells */
+      if (me && pd) { const ui = { open: new Set(), noName: true }, wrap = el("div", { class: "ci2-hist-more" });
+        const redo = () => mount(wrap, [safe("Course history", () => historyBody(course, me, pd, ui, null, redo, null))]);
+        sm = (() => { try { return hereSummary(course, me, pd); } catch (e) { console.warn("here summary", e); return null; } })();
         /* (update 1488) the dumbbells: Skill Importance's Totals when the course has shot data and the player has shots in it */
         if (sm && mine) try { const CN = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green", PUTT: "Putting" }, sa = courseStrategy({ I, H, S, who: me, course: course.name }).skillAll || [];
           const rows = sa.map((x) => ({ k: CN[x.c] || x.c, me: x.chart?.rows?.[0]?.b, top: x.chart?.rows?.[0]?.a })).filter((x) => x.me != null && x.top != null);
@@ -98,9 +99,11 @@ export async function drawInsights(ctx, course) {
       const pinName = (h, p) => pinLabel(meta, h, p);
       mount(body, [note, safe("Summary", () => summarySec(I, H, S, me && mine ? me : null, course, meta)) /* (update 1363) */, safe("Scores", () => scoresCard(I)), safe("Where the scoring is", () => parCard(I)),
         safe("Hole by hole", () => holesCard(I, H, { me: me && mine ? me : null, mine, toMap, pinName })),
-        safe("Skill importance", () => skillSec(I, H, S, me && mine ? me : null, course, meta)) /* (update 1368) */,
+        /* (update 1489) with a player: their dumbbells against the Top 10 here (each part of the game, then the holes and skills),
+           in place of the four charts */
+        safe("Skill importance", () => (me && (mine || sm) ? skillDbl(sm, me, course, mine ? (() => { try { return vsTop(H, S, name, first, openHole, true); } catch (e) { console.warn("vs top", e); return null; } })() : null) : null) || skillSec(I, H, S, me && mine ? me : null, course, meta)) /* (update 1368) */,
         /* (update 1361) no Strategy score */
-        histSec, histSec ? null : fitSec, ...(histSec ? [] : vt)].filter(Boolean));
+        histSec, histSec ? null : fitSec, ...(histSec || (me && mine) ? [] : vt)].filter(Boolean));
       /* (update 1030) the categories open and close in place (the field file the Avg Winner columns needed isn't loaded any more:
          those columns are gone). Before, the open/close only worked once that file had loaded, so never on a phone. */
     };
@@ -142,6 +145,15 @@ export function skillSec(I, H, S, who, course, meta) {
   const charts = A.map((x) => skillChart(x.chart, { OTT: "Off the Tee", APP: "Approach", ARG: "Around the Green", PUTT: "Putting" }[x.c], x.decides ? "Total" : null, scale)).filter(Boolean);
   if (!charts.length) return null;
   return sec("SKILL IMPORTANCE", el("div", { class: "ci-skw" }, charts), `Strokes gained per round at ${course.name} (each part’s total, then by distance; off the tee, by club), against this course’s own field. Diff.: ${who ? who.label : "the rest of the field"} against the Top 10 (minus: behind, plus: ahead).`, "ci-sk");
+}
+/* (update 1489) Skill Importance with a player: each part of the game against the Top 10 here (Skill Importance's own Totals when the
+   course has shot data, else the stats file's), then the holes and skills */
+function skillDbl(sm, who, course, pair) {
+  const last = who.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) || who.label;
+  const rows = sm ? sm.shotCats || sm.cats : null, d = rows?.length ? dblRows(rows.map((c) => ({ k: c.k, me: c.me, top: c.top })), { who: last, minimal: true }) : null;
+  if (!d && !pair) return null;
+  return sec("SKILL IMPORTANCE", [d ? el("div", { class: "ci2-vcol ci-dparts" }, [el("h3", { class: "ci2-sub" }, "Parts of the game \u00b7 strokes gained a round"), d]) : null, pair].filter(Boolean),
+    `${who.label} (filled) against the Top 10 finishers at ${course.name} (hollow), each season’s own Top 10 · strokes gained a round · green: ahead, red: behind · tap a hole to open it`, "ci-sk");
 }
 function skillChart(c, kick, key = null, scale = null) { /* (update 1487) scale: { tot, row }: the first row (a part's total) and the rest shaded on their own scales, shared across the charts */
   const rows = (c.rows || []).filter((r) => r.a != null || r.b != null); if (!rows.length) return null;
@@ -473,7 +485,7 @@ function appDist(I, meta, data, all = [], S = null, who = null, pKey = null, pLa
 }
 
 /* ---------------- against the Top 10: where they gain, where the subject holds up ---------------- */
-function vsTop(H, S, name, first, openHole) {
+function vsTop(H, S, name, first, openHole, bare = false) { /* (update 1489) bare: the holes and skills pair only (Skill Importance with a player) */
   const holes = H.map((x) => { const a = x.me?.n ? x.me.sum / x.me.n : null, t = x.top?.n ? x.top.sum / x.top.n : null; return { ...x, a, t, v: a != null && t != null ? t - a : null }; }).filter((x) => x.v != null);
   const dists = skillsOf(S.sg, S.topSg).map((b) => { const me = S.rounds ? (S.sg[b] || 0) / S.rounds : null, tp = S.topRounds ? (S.topSg[b] || 0) / S.topRounds : null; return { b, me, tp, v: me != null && tp != null ? me - tp : null }; }).filter((x) => x.v != null && (S.sg[x.b] != null || S.topSg[x.b] != null));
   if (!holes.length && !dists.length) return [];
@@ -497,7 +509,9 @@ function vsTop(H, S, name, first, openHole) {
   const tp = (v) => v;
   const hD = dblRows([...holes].sort((p, q) => p.v - q.v).map((x) => ({ k: `Hole ${x.h}${x.par ? ` · par ${x.par}` : ""}`, me: tp(x.a, x.par), top: tp(x.t, x.par), onTap: () => openHole(x.h) })), { who: nm, low: true, zero: holes.every((x) => x.par), fmt: (v) => (Math.abs(v) < 0.005 ? "E" : sgn(v)) });
   const sD = dblRows([...dists].sort((p, q) => p.v - q.v).map((x) => ({ k: x.b, me: x.me, top: x.tp })), { who: nm });
-  return [sec("AGAINST THE TOP 10 HERE", [el("div", { class: "ci2-pair2 ci-dpair" }, [hD ? el("div", { class: "ci2-vcol" }, [el("h3", { class: "ci2-sub" }, "Holes \u00b7 average score to par"), hD]) : null, sD ? el("div", { class: "ci2-vcol" }, [el("h3", { class: "ci2-sub" }, "Skills \u00b7 strokes gained a round"), sD]) : null])],
+  const pair = el("div", { class: "ci2-pair2 ci-dpair" }, [hD ? el("div", { class: "ci2-vcol" }, [el("h3", { class: "ci2-sub" }, "Holes \u00b7 average score to par"), hD]) : null, sD ? el("div", { class: "ci2-vcol" }, [el("h3", { class: "ci2-sub" }, "Skills \u00b7 strokes gained a round"), sD]) : null]);
+  if (bare) return pair;
+  return [sec("AGAINST THE TOP 10 HERE", [pair],
     "The Top 10 here (hollow) against " + (S.field ? "the field" : first) + " (filled) \u00b7 holes: average score to par, even par in the middle, a lower score to the left; the number: strokes more (+) or fewer (\u2212) than the Top 10 \u00b7 skills: strokes gained a round, lowest to highest \u00b7 green: ahead, red: behind \u00b7 tap a hole to open it")];
 }
-export { holeShots as __holeShots, appDist as __appDist, scores as __scores, targetMix, vsTop as __vsTop }; // (test pages only; targetMix: the course report, update 1063)
+export { holeShots as __holeShots, appDist as __appDist, scores as __scores, targetMix, vsTop as __vsTop, skillDbl as __skillDbl }; // (test pages only; targetMix: the course report, update 1063)

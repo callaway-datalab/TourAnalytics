@@ -6825,3 +6825,5 @@ html[data-theme] .td .td-favsec > .td-sh { position: relative; } html[data-theme
 .ci-skw > .ci-skc:nth-child(4n + 1) { border-left: 0; padding-left: 0; } .ci-skw > .ci-skc:nth-child(4n) { padding-right: 0; }
 @media (max-width: 1180px) { .ci-skw > .ci-skc { padding: 0 18px; border-left: 1px solid var(--td-rule2); } .ci-skw > .ci-skc:nth-child(2n + 1) { border-left: 0; padding-left: 0; } .ci-skw > .ci-skc:nth-child(2n) { padding-right: 0; } }
 @media (max-width: 560px) { .ci-skw > .ci-skc { padding: 0 !important; border-left: 0 !important; } .ci-skw > .ci-skc + .ci-skc { padding-top: 14px !important; border-top: 1px solid var(--td-rule2); } }
+/* (update 1489) Skill Importance with a player: the parts of the game, then the holes and skills under them */
+html[data-theme] .ci-dparts { margin-bottom: 18px; }

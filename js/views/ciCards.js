@@ -198,21 +198,19 @@ export function playerCard(course, me, sm, more) {
   const vTile = (lbl) => { const b = el("b", { class: "num" }, "…"), t = el("div", { class: "ci7-tile", style: "--c:var(--bx-rule2)" }, [el("span", {}, lbl), b]);
     t.set = (v, sub = "") => { if (v == null) { b.textContent = "—"; return; } b.textContent = p2(v); b.className = `num ${v >= 0.005 ? "pos" : v <= -0.005 ? "neg" : ""}`; t.style.setProperty("--c", v >= 0 ? "var(--pm-gain)" : "var(--pm-loss)"); if (sub) t.append(el("small", { class: "ci7-tsub" }, sub)); }; return t; };
   const tHist = vTile("Course History"), tEdge = vTile("Course Edge"); tiles.push(tHist, tEdge);
-  import("./courseFit.js").then((M) => M.courseRowFor(me.key, me.label || me.key, course.name)).then((r) => { /* (update 1488: one match, shared with Course History) */
-    tHist.set(r?.hist ? r.hist.resid : null, r?.hist ? `${r.hist.n} rds` : ""); tEdge.set(r ? r.vs : null); }).catch(() => { tHist.set(null); tEdge.set(null); });
-  /* (update 1488) with the course's shot data: the same Totals as Skill Importance (the same shots, the same Top 10 finishers, ties
-     too), so the two never disagree; else the stats file's */
-  const dbl = dblRows((sm.shotCats || sm.cats).map((c) => ({ k: c.k, me: c.me, top: c.top })), { who: last, minimal: true }); /* (update 1212: no dividers, one scale: low, 0, high) */ /* (update 1204: as Getting better or worse) */
-  const box = el("div", { class: "ci7-more", hidden: "" }), btn = more ? el("button", { type: "button", class: "ci7-btn" }, `Show ${last}’s rounds here`) : null;
-  btn?.addEventListener("click", () => { const on = box.hidden; box.hidden = !on; btn.textContent = on ? "Hide the rounds" : `Show ${last}’s rounds here`; if (on && !box.firstChild) mount(box, more()); });
+  /* (update 1489) Course History: every round here against every round elsewhere (all seasons), as the rounds below */
+  tHist.set(sm.edge, `${sm.here} rds`);
+  import("./courseFit.js").then((M) => M.courseRowFor(me.key, me.label || me.key, course.name)).then((r) => { tEdge.set(r ? r.vs : null); }).catch(() => { tEdge.set(null); });
+  /* (update 1489) the dumbbells moved to Skill Importance; the rounds here in this card, no button */
+  const box = more ? el("div", { class: "ci7-more" }) : null; if (box) mount(box, more());
   return card("ci7-me", `${last} at ${course.name}`, sm.best ? `Best finish ${sm.best.fin} (${sm.best.year})` : `${sm.here} ${sm.here === 1 ? "round" : "rounds"} here`, [
     tiles.length ? el("div", { class: "ci7-tiles", style: `--n:${tiles.length}` }, tiles) : null,
     el("div", { class: "ci7-noteline" }, [note("Finish by year · strokes gained a round"), infoTip([
       "Finish: where they finished at this course each year (the latest three).",
-      `Course History: how ${last} has played here, in strokes gained a round, against ${last}’s own usual in those same seasons (the rest of that season’s rounds). Only years with 8 or more other rounds that season count.`,
-      `Course Edge: how much better (+) or worse (−) than the expected field ${last} should do here, in strokes a round. It starts from ${last}’s game (each part of it, times how much more or less that part counts here), moves toward the Course History the more rounds there are here (half way at 8 rounds), then takes away the same number worked out for the expected field.`,
+      `Course History: ${last}’s strokes gained a round in every round here, minus every round at other courses (all seasons).`,
+      `Course Edge: how much better (+) or worse (−) than the expected field ${last} should do here, in strokes a round. It starts from ${last}’s game (each part of it, times how much more or less that part counts here), moves toward how ${last} has played here against ${last}’s usual those seasons the more rounds there are here (half way at 8 rounds), then takes away the same number worked out for the expected field.`,
       "Both are the same numbers as on Course Prep › Course Edges (History and Edge vs field)."], "What these numbers mean")]),
-    dbl ? el("p", { class: "ci7-sub" }, "Strokes gained a round vs the Top 10 here") : null, dbl, btn, box]);
+    box]);
 }
 
 /* ---------------- 4. the strategy score ---------------- */
