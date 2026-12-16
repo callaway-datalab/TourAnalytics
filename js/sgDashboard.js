@@ -365,6 +365,10 @@ export function sgDashboard(container, opts) {
       mount(container, opts.slot || null);
       return;
     }
+    if (opts.emptyNote && opts.whoTab && (st.view2 === "bag" || st.view2 === "practice")) { /* (update 1501) no rounds or data yet: the bag and practice still open */
+      if (opts.lead && opts.leadHome) { opts.leadHome.appendChild(opts.lead); opts.leadHome.hidden = true; }
+      mount(container, statsTab(st.view2, opts.whoTab, st, opts)); return;
+    }
     // Stat Type: every stat in the data on screen (the player's, or everyone's), Strokes Gained first.
     statList = statsIn(meAll ? [meAll.rounds] : fieldAll.map((p) => p.rounds));
     if (!statList.length) statList = ["sg"];

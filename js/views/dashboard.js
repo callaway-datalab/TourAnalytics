@@ -73,10 +73,13 @@ export async function render(main, { previewClient, flash }) {
   mount(main, [picker, picker ? secHome : null, sourceHome, tourBox, enteredBox, practiceBox]);
   const undoTop = picker ? relocateSectionNav(main, secHome) : () => {};
   // Nothing to show yet: the same Filters panel (with the data pills in it) and why (update 145)
-  function emptyDash(box, note, { practice = false } = {}) {
+  function emptyDash(box, note, { practice = false, who = false } = {}) {
     const inner = el("div");
     mount(box, inner);
-    return sgDashboard(inner, { me: null, field: [], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: {}, rankings: false, practice, emptyNote: note, viewHost, lead: sourcePills, leadHome: sourceHome });
+    /* (update 1501) who: the bag and Practice & Goals still open (theirs, or yours) with no rounds or data yet */
+    const tl = previewClient?.role ? teamLabels(effectiveTeam(getState()).teamAccess) : new Map();
+    const whoTab = who ? { key: clientKey, label: tl.get(clientKey) ?? plainName(previewClient?.label || state.profile?.name || "You"), own: ownView } : null;
+    return sgDashboard(inner, { me: null, field: [], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: {}, rankings: false, practice, emptyNote: note, viewHost, lead: sourcePills, leadHome: sourceHome, whoTab, previewClient });
   }
   // Practice (update 139): the player's practice sessions, games and Course Prep rounds, on the same dashboard
   let practiceDash = null, practiceLoading = null;
@@ -194,7 +197,7 @@ export async function render(main, { previewClient, flash }) {
       if (enteredRs.length) { showEnteredOnly(); return; }
       /* (update 1424) someone with only their own entered rounds (a junior or college player): it fills in from their rounds */
       const ownOnly = !teamRole && /^t_/.test(String(clientKey || ""));
-      const d0 = tourDashNow = emptyDash(box, teamRole ? "No data has been added for this player yet." : ownOnly ? "Your stats fill in once you enter a round (Play \u203a Enter New Round): strokes gained, scoring and every stat from your own game." : "No data has been added to your account yet. It will appear here as soon as it's uploaded.");
+      const d0 = tourDashNow = emptyDash(box, teamRole ? "No data has been added for this player yet." : ownOnly ? "Your stats fill in once you enter a round (Play \u203a Enter New Round): strokes gained, scoring and every stat from your own game." : "No data has been added to your account yet. It will appear here as soon as it's uploaded.", { who: true });
       stopDataset = () => d0.destroy();
       if (lastSource === "tour") tourDashNow.update({});
       return;
