@@ -26,8 +26,12 @@ export const isDpwt = (t) => /^(dpwt|dp world tour)$/i.test(String(t || "").trim
 export const ALL_TOURS = "__all";
 
 // (update 817) the Overview, Course Fit and Practice & Goals tabs: each drawn once a player and kept (the dashboard redraws often)
-const tabMemo = new Map();
+/* (update 1497) each dashboard its own tabs (by its state, st): a page with two dashboards for the same player (someone
+   whose stats are only their own entered rounds has the stats and a hidden Entered Rounds copy) shared one tab, which
+   the hidden one took: What's in the Bag and Practice & Goals came up empty */
+const tabMemos = new WeakMap();
 function statsTab(kind, me, st, opts) {
+  let tabMemo = tabMemos.get(st); if (!tabMemo) { tabMemo = new Map(); tabMemos.set(st, tabMemo); }
   const sub = kind === "practice" ? st.pgSub || "week" : "", k = `${kind}|${me?.key || ""}`;
   if (tabMemo.has(k)) return tabMemo.get(k);
   const box = el("div", { class: "st-tab" }, el("p", { class: "muted center" }, "Loading…"));
