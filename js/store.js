@@ -762,7 +762,9 @@ export async function metricsReset(fresh = false) {
 export async function resetMetrics() {
   const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const today = await getDocs(query(collection(db, "usage"), where("day", "==", day))).catch(() => ({ docs: [] }));
-  const baseline = Object.fromEntries(today.docs.map((x) => { const v = x.data(); return [x.id, { seconds: v.seconds || 0, pages: v.pages || {}, pageSec: v.pageSec || {}, paths: v.paths || {} }]; }));
+  /* (update 1491) every count the record holds then (the 1476 ones too), and the journeys already in it */
+  const MAPS = ["pages", "pageSec", "paths", "dev", "hrs", "ev", "sec", "picks", "q", "qx", "fr"];
+  const baseline = Object.fromEntries(today.docs.map((x) => { const v = x.data(); return [x.id, { seconds: v.seconds || 0, visits: v.visits || 0, ...Object.fromEntries(MAPS.map((k) => [k, v[k] || {}])), jIds: Object.keys(v.j || {}) }]; }));
   await setDoc(doc(db, "config", "metrics"), { resetAt: serverTimestamp(), day, baseline, by: auth.currentUser?.uid || null });
   resetMemo = null; return metricsReset(true);
 }

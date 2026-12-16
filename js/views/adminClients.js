@@ -285,7 +285,11 @@ export async function render(main, { flash }) {
     const { metricsReset } = await import("../store.js"), R = await metricsReset();
     if (R) docs = docs.filter((d) => d.day >= R.day).map((d) => { if (d.day !== R.day) return d; const b = R.baseline[`${d.uid}_${d.day}`]; if (!b) return d;
       const sub = (a = {}, c = {}) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.max(0, (v || 0) - (c[k] || 0))]).filter(([, v]) => v > 0));
-      return { ...d, seconds: Math.max(0, (d.seconds || 0) - (b.seconds || 0)), pages: sub(d.pages, b.pages), pageSec: sub(d.pageSec, b.pageSec), paths: sub(d.paths, b.paths) }; }).filter((d) => d.seconds > 0 || Object.keys(d.pages || {}).length);
+      /* (update 1491) every count less what it held at the reset (the 1476 ones too); journeys begun before it left out */
+      const o = { ...d, seconds: Math.max(0, (d.seconds || 0) - (b.seconds || 0)), visits: Math.max(0, (d.visits || 0) - (b.visits || 0)) };
+      for (const k of ["pages", "pageSec", "paths", "dev", "hrs", "ev", "sec", "picks", "q", "qx", "fr"]) if (d[k]) o[k] = sub(d[k], b[k]);
+      if (d.j) { const old = new Set(b.jIds || []); o.j = Object.fromEntries(Object.entries(d.j).filter(([id]) => !old.has(id))); }
+      return o; }).filter((d) => d.seconds > 0 || Object.keys(d.pages || {}).length);
     return docs;
   };
   const HOW = { menu: "Top menu", submenu: "Page row under the menu", bar: "Phone bottom bar", search: "Search", chip: "Player chip", link: "A link on the page", back: "Back / typed" };
@@ -877,9 +881,16 @@ export async function render(main, { flash }) {
   resetBtn.addEventListener("click", async () => {
     if (!confirmAction("Reset every usage metric on this page (sign-ins, reports generated, AI questions and cost, time on the site, pages and each person's sign-ins) to zero, counting from now? Nothing is deleted. The AI spending cap still counts every dollar.")) return;
     resetBtn.disabled = true; resetBtn.textContent = "Resetting…";
-    try { const m = await import("../store.js"), R = await m.resetMetrics(); resetNote.textContent = R ? `Counting from ${formatWhen(R.at)}` : "Reset"; refreshUsage(); ai = null; runs = null; await loadStats(); await loadUsageBox(); }
-    catch (err) { console.error(err); resetNote.textContent = "Couldn't reset (check the config rule in firestore.rules)."; }
-    finally { resetBtn.disabled = false; resetBtn.textContent = "Reset usage metrics"; }
+    /* (update 1491) the reset, then the page redrawn, each saying what failed (loadUsageBox was gone since update 1476, so a
+       reset that had worked said it hadn't) */
+    try {
+      let R;
+      try { const m = await import("../store.js"); R = await m.resetMetrics(); }
+      catch (err) { console.error(err); resetNote.textContent = err?.code === "permission-denied" ? "Couldn't reset: the database refused (publish the firestore.rules from the latest update)." : `Couldn't reset (${err?.code || err?.message || "error"}).`; return; }
+      resetNote.textContent = R ? `Counting from ${formatWhen(R.at)}` : "Reset";
+      try { refreshUsage(); ai = null; runs = null; await loadStats(); }
+      catch (err) { console.error(err); resetNote.textContent += " · the page didn’t redraw: reload it"; }
+    } finally { resetBtn.disabled = false; resetBtn.textContent = "Reset usage metrics"; }
   });
   /* ============================== Page ============================== */
   main.classList.add("ua-page"); // (update 290: smaller tables here)
