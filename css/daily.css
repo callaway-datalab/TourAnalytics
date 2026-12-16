@@ -6832,3 +6832,9 @@ html[data-theme] .ci-dparts { margin-bottom: 18px; }
 /* (update 1492) User Access › At a glance: room between the tiles and the Usage box, as under it */
 html[data-theme] .glance-section .usage-wrap { padding-top: 24px; }
 html[data-theme] .glance-section .usage-wrap > .usage-box { margin-top: 0; }
+/* (update 1503) Strategy Maps: the Shot 1 / 2 switch as tall as Cal's Way beside it, with room round its buttons */
+.sh-calrow { align-items: stretch; }
+.sh-calrow-l { display: flex; align-items: stretch; align-self: stretch; }
+.sh-calrow-l > .sh-shot-row:not([hidden]) { display: flex; margin: 0 0 8px; }
+.sh-calrow-l > .sh-shot-row .seg.seg-sm { height: 100%; box-sizing: border-box; align-items: stretch; padding: 6px; gap: 4px; }
+.sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn { display: inline-flex; align-items: center; justify-content: center; padding-inline: 18px; }
