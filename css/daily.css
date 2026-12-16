@@ -819,6 +819,8 @@ tr.open .td-rk-chev { transform: rotate(90deg); }
 @media (max-width: 640px) { .witb-merged .c-seas, .witb-merged .c-rounds { display: none; } }
 /* (update 842) User Access: Reset usage metrics beside At a glance */
 .glance-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; } .glance-head h2 { margin-right: auto; }
+/* (update 1478) the "Counting from" line above the reset button, both at the right */
+.glance-head { align-items: flex-end; } .glance-reset { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin: 0 0 10px auto; text-align: right; }
 /* (update 842) Ranks and Best Week: one part of the game open, the rest greyed out */
 .td .td-rk tbody tr { transition: opacity 0.15s; }
 .td .td-rk tbody.td-rk-focus tr:not(.td-rk-on) { opacity: 0.32; }
@@ -6800,3 +6802,6 @@ html[data-theme] .td .td-sh .td-clearfav { margin-left: auto; align-self: center
 html[data-theme] .td .td-sh .td-clearfav:hover { color: var(--td-down); border-color: var(--td-down); }
 html[data-theme] .td .td-sh .td-clearfav:disabled { opacity: 0.5; cursor: default; }
 html[data-theme] .td .td-favsec > .td-sh { position: relative; } html[data-theme] .td .td-favsec > .td-sh .td-clearfav { position: absolute; right: 0; top: 6px; margin: 0; }
+/* (update 1478) In the Bag: an event-level bar among round-level ones */
+.td-bars .td-star { font: 700 13px var(--td-sans); fill: var(--td-ink); }
+.td-star-note { margin-top: 4px; }

@@ -208,7 +208,7 @@ html.rd-open, html.rd-open body { overflow: hidden !important; }
 .rd-evs { display: flex; flex-direction: column; gap: 14px; }
 .rd-ev { display: grid; grid-template-columns: 130px 1fr 240px 260px; align-items: center; gap: 24px; padding: 20px 28px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); }
 .rd-ev-d { font-size: 24px; color: var(--gold); font-weight: 700; } .rd-ev-n { font-size: 30px; font-weight: 700; } .rd-ev-n small { display: block; font-size: 19px; color: var(--mute); font-weight: 500; margin-top: 4px; }
-.rd-ev-v b { font-size: 40px; } .rd-ev-v small { font-size: 19px; color: var(--mute); margin-left: 8px; } .rd-ev-f { font-size: 22px; color: var(--mute); text-align: right; }
+.rd-ev-v b { font-size: 40px; } .rd-ev-v small { font-size: 19px; color: var(--mute); margin-left: 8px; white-space: nowrap; } .rd-ev-v { white-space: nowrap; } .rd-ev-f { font-size: 22px; color: var(--mute); text-align: right; }
 .rd-clutch .rd-rx { margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .rd-pct-t i, .rd-pvs-t i { transition: none !important; } }
 
@@ -231,9 +231,16 @@ html.rd-open, html.rd-open body { overflow: hidden !important; }
 /* (update 1474) Callaway branding: the logo in the running header, in the cover's rings and over the close */
 .rd-brand { display: inline-flex; align-items: center; }
 .rd-logo { height: 30px; width: auto; margin-right: 16px; padding-right: 16px; border-right: 1px solid rgba(255, 255, 255, 0.25); }
-.rd-cv-logo { position: absolute; left: calc(77.5% - 120px); top: calc(36.67% - 69px); width: 240px; height: auto; pointer-events: none; } /* (no transform: the slide-in animation owns it) */
+.rd-cv-logo { opacity: 0; transition: opacity 0.9s ease 0.7s; } .rd-slide.in .rd-cv-logo { opacity: 1; } /* (update 1478: inside the rings' svg, at their centre) */
 .rd-close-logo { display: block; width: 210px; height: auto; margin: 0 auto 34px; }
 /* (update 1475) the type's level and tools line under its name */
 .rd-type-sub { margin: 18px 0 34px; font-size: 30px; color: var(--mute); letter-spacing: 0.01em; }
 .rd-type-sub .rd-lv { color: var(--ink, #fff); font-weight: 700; }
 .rd-type-sub .rd-lv-elite { color: var(--gold, #e3b866); }
+/* (update 1478) their own average above "Built the same way" */
+.rd-twin.rd-twin-me { border-top: 0; border-bottom: 1.5px solid rgba(212, 180, 131, 0.35); padding: 0 0 18px; margin-bottom: 18px; align-items: center; }
+.rd-twin-me span { display: flex; flex-direction: column; } .rd-twin-me small { font-size: 18px; font-weight: 500; color: var(--mute); letter-spacing: 0.04em; margin-top: 4px; }
+/* (update 1478) a slide taller than the screen runs down, not up under the running header */
+.rd-slide { justify-content: safe center; padding-top: 104px; }
+.rd-cover, .rd-close { padding-top: 84px; }
+.rd-next .rd-evs { gap: 10px; } .rd-next .rd-ev { padding: 13px 28px; }

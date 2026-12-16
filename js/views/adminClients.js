@@ -885,7 +885,7 @@ export async function render(main, { flash }) {
   main.classList.add("ua-page"); // (update 290: smaller tables here)
   mount(main, [
     subNav([["#/admin/clients", "USERS"], ["#/admin/datasets", "UPLOAD DATA"]], "#/admin/clients"), // (Upload Data lives here)
-    el("section", { class: "glance-section" }, [el("div", { class: "glance-head" }, [el("h2", {}, "At a glance"), resetBtn, resetNote]), statsBox, weekBox, usageBox, storageBox]),
+    el("section", { class: "glance-section" }, [el("div", { class: "glance-head" }, [el("h2", {}, "At a glance"), el("div", { class: "glance-reset" }, [resetNote, resetBtn])]), statsBox, weekBox, usageBox, storageBox]),
     el("section", {}, [
       el("h2", {}, "Access codes"),
       el("div", { class: "code-tools" }, [

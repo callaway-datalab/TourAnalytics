@@ -459,16 +459,18 @@ export async function render(main, { previewClient } = {}) {
     /* (update 1105) where the last stretch starts: a tick under the chart and that round's date */
     const splitAt = pr.length && la.length ? ((L + pr.length * bw) / W) * 100 : null; /* (update 1107: the split date in the date row, as the others) */
     return el("div", { class: "td-chart" }, [el("div", { class: "td-kick mute" }, `${evM ? "Event by event" : "Round by round"} · ${dist ? `${CATN[x.c]} from ${dist}` : cat ? CATN[cat] : "SG: Total"}${evM ? " (per round)" : ""}`), svg, el("div", { class: "td-strip-ax td-ax-split" }, [el("span", {}, d0(all[0][0])), splitAt != null ? el("span", { class: "td-split-d", style: `left:${splitAt.toFixed(2)}%` }, d0(la[0])) : null, el("span", {}, d0(all.at(-1)[0]))])]); }
-  function barSvg(items, { note } = {}) { if (items.length < 3) return null;
+  function barSvg(items, { note, min = 3 } = {}) { if (items.length < min) return null; /* (update 1478: min, for a club's few events) */
     const W = barWide ? 760 : 320, H = 176, top = 8, bot = 70, /* (update 791: wide, in the lead story's full width) */ /* (update 738: room for a label under every bar) */ vs = items.map((x) => x.v), lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), sc = (H - top - bot) / (hi - lo || 1), y0 = top + hi * sc, LP = 46, bw = (W - LP) / items.length; /* (update 738: room on the left for the first labels) */
     const svg = mk0("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", class: "td-bars", role: "img", "aria-label": note || "Bar chart" });
     items.forEach((x, i) => { const h = Math.max(1.5, Math.abs(x.v) * sc), yy = x.v >= 0 ? y0 - h : y0;
       const r = bar0(mk0, { x: (LP + i * bw + bw * 0.14).toFixed(1), y: yy.toFixed(1), width: (bw * 0.72).toFixed(1), height: h.toFixed(1), rx: 2, class: `td-bar ${x.cls || (x.v >= 0 ? "up" : "down")}${x.hot ? " hot" : ""}` }, x.v >= 0);
-      r.append(mk0("title", {}, `${x.label}: ${sg2(x.v)}`)); svg.append(r); });
+      r.append(mk0("title", {}, `${x.label}: ${sg2(x.v)}`)); svg.append(r);
+      if (x.star) svg.append(mk0("text", { x: (LP + i * bw + bw / 2).toFixed(1), y: ((x.v >= 0 ? yy : y0) - 3).toFixed(1), "text-anchor": "middle", class: "td-star" }, "*")); }); /* (update 1478) an event-level bar among round-level ones */
     svg.append(mk0("line", { x1: LP, x2: W, y1: y0.toFixed(1), y2: y0.toFixed(1), class: "td-zero" }));
     // (update 738) each bar's tournament under it, angled (the latest in full color)
     const base = H - bot + 10;
-    items.forEach((x, i) => { const cx = LP + i * bw + bw / 2; svg.append(mk0("text", { x: cx.toFixed(1), y: base, transform: `rotate(-45 ${cx.toFixed(1)} ${base})`, "text-anchor": "end", class: `td-tx${x.hot ? " hot" : ""}` }, x.short)); });
+    let lastX = -1e9; // (update 1478) a crowded chart: a label only where it clears the one before
+    items.forEach((x, i) => { const cx = LP + i * bw + bw / 2; if (!x.short || cx - lastX < 11) return; lastX = cx; svg.append(mk0("text", { x: cx.toFixed(1), y: base, transform: `rotate(-45 ${cx.toFixed(1)} ${base})`, "text-anchor": "end", class: `td-tx${x.hot ? " hot" : ""}` }, x.short)); });
     return svg; }
   // (update 761) a tournament's name in full (just the sponsor dropped), where there's room for it: cards, tiles
   const fullEv = (e) => String(e || "").replace(/^the\s+/i, "").replace(/\s+(presented|powered|hosted|sponsored)\s+by\b.*$/i, "").trim();
@@ -479,13 +481,34 @@ export async function render(main, { previewClient } = {}) {
       const x = h.x, val = (s0) => (x.pill === "Balls" ? (s0.ball ? `Ball|${s0.ball}` : null) : s0.gear && KIND_PILL[gearInfo(s0.gear).kind] === x.pill ? s0.gear : null); /* (update 743: only that kind of club, so the model is the one the story is about) */
       const nmOf = (g) => { const gi = gearInfo(g); return `${gi.brand} ${gi.model}`.trim() || g; };
       const rs = (gearData.get(h.k) || []).filter((r) => okR(h.k, r) && inYr(r, seasonYr())); const evs = eventsOf(rs).filter((e) => !x.winKeys || x.winKeys.has(`${e.event}|${e.year}`)); /* (update 1106: the events compared) */ // (update 851: every tournament of the season, as the table under it counts, not the last 14)
-      const items = evs.map((e) => { const m = new Map(); let sgs = 0, n = 0; for (const r of e.rs) { let any = false; for (const s0 of r.shots) { const g = val(s0); if (!g) continue; const nm2 = nmOf(g); if (nm2 !== x.neu && nm2 !== x.old && x.pill !== "Balls") { /* another model */ } m.set(nm2, (m.get(nm2) || 0) + (s0.w || 1)); any = true; if (!x.c || s0.cat === x.c) sgs += s0.sg; } if (any) n++; } /* (that kind of club's shots only, as the product table) */
-        const topM = [...m].sort((a2, b2) => b2[1] - a2[1])[0]?.[0]; return n ? { v: sgs / n, label: `${e.event} ${e.year} · ${topM || ""}`, short: shortEv(e.event), cls: (x.all || []).find((m) => m.nm === topM)?.cls || (topM === x.neu ? "m-a" : topM === x.old ? "m-b" : "m-o") } : null; }).filter(Boolean);
-      const svg = barSvg(items, { note: "By tournament" }); if (!svg) return null;
+      /* (update 1478) round by round where the rounds have their own shots; a tournament on record only as a whole (event
+         level) is one bar, starred when it sits among round-level ones. Each bar: that kind of club's shots only, as the
+         product table, coloured by the model used most */
+      const clsOf = (topM) => (x.all || []).find((m) => m.nm === topM)?.cls || (topM === x.neu ? "m-a" : topM === x.old ? "m-b" : "m-o");
+      const tally = (rds) => { const m = new Map(); let sgs = 0, n = 0; for (const r of rds) { let any = false; for (const s0 of r.shots || []) { const g = val(s0); if (!g) continue; const nm2 = nmOf(g); m.set(nm2, (m.get(nm2) || 0) + (s0.w || 1)); any = true; if (!x.c || s0.cat === x.c) sgs += s0.sg; } if (any) n++; }
+        return n ? { v: sgs / n, n, topM: [...m].sort((a2, b2) => b2[1] - a2[1])[0]?.[0] || "" } : null; };
+      const items = [];
+      for (const e of evs) { const rdL = e.rs.filter((r) => !r.eventLevel), evL = e.rs.filter((r) => r.eventLevel); let first = true;
+        for (const r of rdL.slice().sort((a2, b2) => (a2.roundNo || 0) - (b2.roundNo || 0))) { const T = tally([r]); if (!T) continue;
+          items.push({ v: T.v, label: `${e.event} ${e.year}${r.roundNo ? ` R${r.roundNo}` : ""} · ${T.topM}`, short: first ? shortEv(e.event) : r.roundNo && evs.length <= 4 ? `R${r.roundNo}` : "", cls: clsOf(T.topM) }); first = false; }
+        const T = evL.length ? tally(evL) : null; if (T) items.push({ v: T.v, label: `${e.event} ${e.year} (the event as a whole) · ${T.topM}`, short: first ? shortEv(e.event) : "", cls: clsOf(T.topM), evLvl: true }); }
+      const mixed = items.some((it) => it.evLvl) && items.some((it) => !it.evLvl); if (mixed) items.forEach((it) => { if (it.evLvl) it.star = true; });
+      const byRd = items.some((it) => !it.evLvl);
+      const svg = barSvg(items, { note: byRd ? "Round by round" : "By tournament", min: 2 }); if (!svg) return null;
       const shownC = new Set(items.map((it) => it.cls)); // (update 851) the legend: only the models that colour a bar
-      return [el("div", { class: "td-kick mute" }, `Strokes gained per round ${COL_IN[x.c]}, tournament by tournament`), svg, el("div", { class: "td-legend" }, (x.all || [{ nm: x.neu, cls: "m-a" }, { nm: x.old, cls: "m-b" }]).filter((m) => shownC.has(m.cls)).map((m) => el("span", { class: m.cls }, m.nm))) /* (update 757: the bars' own colors) (update 821: every model) */];
+      return [el("div", { class: "td-kick mute" }, `Strokes gained per round ${COL_IN[x.c]}, ${byRd ? "round by round" : "tournament by tournament"}`), svg, el("div", { class: "td-legend" }, (x.all || [{ nm: x.neu, cls: "m-a" }, { nm: x.old, cls: "m-b" }]).filter((m) => shownC.has(m.cls)).map((m) => el("span", { class: m.cls }, m.nm))) /* (update 757: the bars' own colors) (update 821: every model) */,
+        mixed ? el("p", { class: "td-note td-star-note" }, "* That tournament is on record only as a whole: its bar is its average per round.") : null].filter(Boolean);
     }
     if (!h.k) return null;
+    // (update 1478) a streak is counted round by round (events on the DP World Tour): its bars in its own unit, the streak
+    // lit among the ones before it
+    if (t === "st" && h.x?.runs?.length && h.x.all?.length) { const x = h.x, unit = x.unit || "round", byEv = unit === "event", on = new Set(x.runs.map((u) => u[0]));
+      const i0 = Math.max(0, x.all.findIndex((u) => u[0] === x.runs[0][0])), win = x.all.slice(Math.max(0, i0 - (byEv ? 6 : 12)));
+      const lab = (u) => `${shortEv(u[0].event)}${!byEv && u[0].roundNo ? ` R${u[0].roundNo}` : ""}`;
+      const items = win.map((u) => { const lit = on.has(u[0]); return { v: avgOf(u, tot), label: lab(u), short: byEv ? shortEv(u[0].event) : "", hot: lit, cls: lit ? null : "gray" }; });
+      const svg = barSvg(items, { note: `The streak, ${unit} by ${unit}` }); if (!svg) return null;
+      return [el("div", { class: "td-kick mute" }, `Strokes gained total, ${unit} by ${unit} · the ${x.runs.length} in a row lit`), svg,
+        byEv ? null : el("div", { class: "td-strip-ax" }, [el("span", {}, shortEv(win[0][0].event)), el("span", {}, shortEv(win.at(-1)[0].event))])].filter(Boolean); }
     const p = playerOf(h.k), rs = sgRounds(rawOf(p)).filter((r) => inYr(r, seasonYr())); if (!rs.length) return null;
     const f = cat ? (r) => inCat(r, cat) : tot, evs = eventsOf(rs).slice(-14), lastEv = evs.at(-1);
     const items = evs.map((e) => ({ v: avgOf(e.rs, f), label: `${e.event} ${e.year}`, short: shortEv(e.event), hot: e === lastEv }));

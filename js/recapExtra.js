@@ -63,7 +63,7 @@ async function typeOfPlayer(data, R) {
   /* (update 1475) their level: SG: Total rank among these players (Elite top 10%, Established top half, Developing) */
   const rank = 1 + players.filter((p) => p.tot != null && me.tot != null && p.tot > me.tot).length;
   return { id, name: T?.n || id, rule: T?.rule || "", color: T?.c || null, P: me.P, twins, count: players.filter((p) => typeOf(p.P) === id).length, of: players.length,
-    level: levelOf(rank, players.length), rank, tools: toolsLine(me.P) };
+    level: levelOf(rank, players.length), rank, tools: toolsLine(me.P), value: me.tot };
 }
 
 /** the practice they logged in the season: sessions and shots by part of the game, and its share against the strokes lost */
