@@ -31,7 +31,8 @@ export async function render(main, { previewClient, flash }) {
   const box = el("div", { class: "embedded-dataset" }, el("p", { class: "empty center ta-loading" }, "Loading\u2026")); /* (update 1444) no longer held on the Loading Data screen: the page shows as it loads */
   const roundsTableBox = el("div");
   /* (update 1499) the rounds table is Player Stats' only: not under What's in the Bag or Practice & Goals */
-  const syncTable = (v = hashViewOf()) => { roundsTableBox.hidden = v === "bag" || v === "practice"; };
+  let picker = null;
+  const syncTable = (v = hashViewOf()) => { roundsTableBox.hidden = v === "bag" || v === "practice"; if (picker) picker.hidden = v === "bag" || v === "practice"; }; /* (update 1502: and no player search there) */
   const onView = (e) => { if (!roundsTableBox.isConnected && e) { removeEventListener("ta-stats-view", onView); removeEventListener("hashchange", onHash); return; } syncTable(e?.detail?.view); };
   const onHash = () => { if (!roundsTableBox.isConnected) { removeEventListener("ta-stats-view", onView); removeEventListener("hashchange", onHash); return; } syncTable(); };
   addEventListener("ta-stats-view", onView); addEventListener("hashchange", onHash); syncTable();
@@ -68,7 +69,7 @@ export async function render(main, { previewClient, flash }) {
   const sourceHome = el("div", { class: "pill-row source-home", hidden: true }, sourcePills);
   const showPills = () => { if (sourcePills.parentNode === sourceHome || !sourcePills.parentNode) { sourceHome.appendChild(sourcePills); sourceHome.hidden = false; } };
   // a coach with more than one player: the player search (update 158; one player: no search, it's just theirs)
-  const picker = teamPlayerSearch(previewClient);
+  picker = teamPlayerSearch(previewClient); syncTable();
   const secHome = el("div", { class: "sec-home" });
   mount(main, [picker, picker ? secHome : null, sourceHome, tourBox, enteredBox, practiceBox]);
   const undoTop = picker ? relocateSectionNav(main, secHome) : () => {};

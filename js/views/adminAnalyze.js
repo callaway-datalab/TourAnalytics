@@ -85,7 +85,8 @@ export async function render(main, { flash, routeId }) {
   // when there's no dashboard (nothing to show yet) it sits here
   const pickerSlot = el("div", { class: "analyze-picker" }, [pickerBox]); // (no portal link: that's on Player Access)
   // (update 1059) Equipment: no player search (it uses the main menu bar's player)
-  const pickerShow = () => { pickerSlot.style.display = viewNow() === "equip" ? "none" : ""; };
+  const pickerShow = () => { pickerSlot.style.display = viewNow() === "equip" ? "none" : "";
+    pickerBox.style.display = ["bag", "practice"].includes(viewNow()) ? "none" : ""; }; /* (update 1502) the bag and Practice & Goals: no player search (the menu bar's player picker is the one) */
   pickerShow(); { const here1 = internalHash().split("?")[0]; const onPV = () => { if (internalHash().split("?")[0] !== here1 && !pickerSlot.isConnected) { removeEventListener("ta-stats-view", onPV); return; } pickerShow(); setTimeout(pickerShow, 0); }; addEventListener("ta-stats-view", onPV); }
   // the Stats / Performance Reports / WITB / … row goes under the player search (it travels with it)
   const undoTop = relocateSectionNav(main, pickerSlot);

@@ -11,6 +11,20 @@
 // Returns { base, n, items: [{ k: "tee" | "miss" | "surprise" | "layup", t }] } (t: the sentence), or null.
 
 export const MIN_N = 8, SMALL_N = 15;
+/* (update 1502) the fringe: shots in a thin strip hugging the green (the edge beyond it, water or a bunker, can't be told from
+   the shots: a ball in the water has no real spot). pts: [{ x, y }] in pixels; nearGreen(p): a green shot within 3 yds of it.
+   A strip: across it, the shots spread 2.5 yds or less (one standard deviation) and along it at least twice that, and most
+   of them (60%) sit right at the green's edge. Never a place to aim a miss. */
+export function fringeStrip(pts, ppy, nearGreen) {
+  if (!ppy || !pts || pts.length < 3) return false;
+  const n = pts.length, mx = pts.reduce((t, p) => t + p.x, 0) / n, my = pts.reduce((t, p) => t + p.y, 0) / n;
+  let sxx = 0, syy = 0, sxy = 0; for (const p of pts) { const dx = p.x - mx, dy = p.y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  sxx /= n; syy /= n; sxy /= n;
+  const tr = sxx + syy, det = sxx * syy - sxy * sxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+  const major = Math.sqrt(Math.max(0, tr / 2 + disc)) / ppy, minor = Math.sqrt(Math.max(0, tr / 2 - disc)) / ppy;
+  if (!(minor <= 2.5 && major >= 2 * Math.max(minor, 0.5))) return false;
+  return pts.filter(nearGreen).length >= 0.6 * n;
+}
 const LIE = ["tee", "fairway", "rough", "bunker", "green", "water", "other"];
 const mean = (xs) => (xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : null);
 const f2 = (v) => v.toFixed(2);
@@ -346,9 +360,12 @@ export function strategyOf(recs, par, geo = {}) {
     // (update 618) a place to aim has to be safe to aim at: not a sliver of rough or fairway beside a bunker that only
     // scored well by luck. Within 6 yds of a spot's middle, if a quarter or more of all the misses (any lie) are in a
     // bunker, it can't be the best or second best miss (it can still be the worst)
+    const GE = (() => { const gp = shotPts.filter((p) => p.lie === "green"); return gp.length ? gridIdx(gp) : null; })(); // (update 1502: green shots, for the fringe)
     const risky = (g) => {
       /* (update 1021) a spot mostly on the fringe at the green's edge can be the best miss again (update 945 left it out): when
          it scores best it is the best place to miss, as the circle tool shows */
+      /* (update 1502) never the fringe: a thin strip of shots at the green's edge */
+      if (fringeStrip(g.mem, geo.ppy, (p) => GE && GE.near(p.x, p.y, 3 * geo.ppy).length > 0)) return true;
       /* (update 1498) and never a sliver between the green and water: water within 5 yds of the circle's edge */
       if (wet.length && wet.some((p) => Math.hypot(p.x - g.cx, p.y - g.cy) <= (g.ry + 5) * geo.ppy)) return true;
       if (lieMost(g.mem) === "bunker") return false;

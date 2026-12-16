@@ -16,7 +16,7 @@ import { pickWho, playerData } from "./coursePrepExtras.js";
 import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (update 479; 503: eKey)
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
 import { clientKey } from "../data.js"; // (update 500)
-import { goOf } from "../strategy.js"; // (update 747: going for it or laying up, from a tapped spot)
+import { goOf, fringeStrip } from "../strategy.js"; // (update 747: going for it or laying up, from a tapped spot)
 
 const st = { hole: 1, pin: {}, view: "field", mode: "score", shot: "1", calOn: true /* (update 1199) Cal's targets on by default */ }; // (kept while the app is open)
 
@@ -894,6 +894,9 @@ export async function drawHeat(ctx, course) {
       const lieCnt = new Map(); for (const q of list) if (ids.has(q.pid) && Math.hypot(q.x - cx, q.y - cy) <= R) lieCnt.set(q.lie, (lieCnt.get(q.lie) || 0) + 1);
       const mainLie = [...lieCnt].sort((p, q) => q[1] - p[1])[0]?.[0] || null;
       if (wetNear) return null;
+      /* (update 1502) nor the fringe: the shots in it a thin strip at the green's edge */
+      if (it.k === "miss" && a[3] !== "bad") { const gr = list.filter((q) => ids.has(q.pid) && q.lie === "green" && Math.hypot(q.x - cx, q.y - cy) <= R + 4 * ppyT);
+        if (fringeStrip(mem, ppyT, (q) => gr.some((g) => Math.hypot(g.x - q.x, g.y - q.y) <= 3 * ppyT))) return null; }
       if (!mem.length) return { ...it, at: [[cx, cy, R, a[3], ry, it.k === "miss"]], recounted: true, mainLie };
       const v = (par + mem.reduce((t, q) => t + q.s, 0) / mem.length).toFixed(2);
       const t = String(it.t).replace(/\((\d+\.\d+), (only )?(\d+) samples?\)/, `(${v}, ${nTxt(mem.length)})`).replace(/: (\d+\.\d+) \((only )?(\d+) samples?\)/, `: ${v} (${nTxt(mem.length)})`);
