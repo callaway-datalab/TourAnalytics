@@ -876,7 +876,9 @@ function renderRound(main, params, flash, previewClient) {
       if (s.manualStart) continue;
       if (prev.endLie && prev.endLie !== "Holed") {
         s.startLie = prev.endLie === "Penalty" ? (s.startLie || "Rough") : prev.endLie;
-        s.startDist = prev.endLie === "Penalty" ? (s.startDist || prev.endDist || prev.startDist) : prev.endDist;
+        /* (update 1498) after a penalty the next shot is played from the drop: the "Dropped, to the pin" distance once it's in
+           (it kept the distance the shot was first given, the spot it was hit from) */
+        s.startDist = prev.endLie === "Penalty" ? (prev.endDist !== "" && prev.endDist != null ? prev.endDist : (s.startDist || prev.startDist)) : prev.endDist;
       }
     }
     strokes.forEach((s, i) => suggestClub(s, i));
@@ -1038,7 +1040,9 @@ function renderRound(main, params, flash, previewClient) {
   // was, and the box you were typing in keeps focus.
   /* ---------------- Quick mode: score, putts, fairway, green in regulation ---------------- */
   const detailHoles = new Set(); // holes you've opened up for full shot detail
-  const quickNow = () => (round?.mode === "quick" || Number(round?.quick?.[key(hole())]?.score) > 0) && !detailHoles.has(hole().n) && !(round.shots?.[key(hole())] || []).filter((s) => s && (s.endLie || s.club)).length; // (update 957: or a score Cal saved, with no shots there)
+  /* (update 1498) only a scores-only round shows the score / putts box: on a full-shots round a score Cal saved shows in the
+     hole's title and the shots stay open to enter (it was switching that hole to the old box) */
+  const quickNow = () => round?.mode === "quick" && !detailHoles.has(hole().n) && !(round.shots?.[key(hole())] || []).filter((s) => s && (s.endLie || s.club)).length;
   let quickTimer = null, quickFlush = null; // (update 957: Cal saves what's waiting first)
   function quickBox() {
     const h = hole(), ro = !canEdit();
@@ -1113,7 +1117,7 @@ function renderRound(main, params, flash, previewClient) {
     mount(holeBox, [
       el("div", { class: "hole-title ra-title" }, [
         el("div", { class: "ra-tt" }, [el("h2", {}, `Hole ${h.n}`), el("p", {}, [`Par ${h.par}`, h.yards ? ` \u00b7 ${h.yards} yds` : "", h.hcp ? ` \u00b7 Hcp ${h.hcp}` : ""].join(""))]),
-        hs.done ? el("p", { class: "hole-result" }, `${hs.strokes} \u00b7 ${scoreName(hs.strokes - h.par)}`) : null,
+        (() => { const t = hs.done ? hs : strokes.some((x) => !blankOf(x)) ? null : roundHoleScore(round, h, []); return t?.done ? el("p", { class: "hole-result" }, `${t.strokes} \u00b7 ${scoreName(t.strokes - h.par)}`) : null; })(),
         ro ? null : calTalks() ? calMic() : voiceToggle(),
       ]),
       ro || calTalks() ? (calNote ? el("p", { class: "voice-start cal-talk-note", role: "status" }, calNote) : null) : !voiceOpen ? null : voiceBox(),

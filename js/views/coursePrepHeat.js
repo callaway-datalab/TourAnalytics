@@ -888,13 +888,21 @@ export async function drawHeat(ctx, course) {
         for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dy); if (!d || d > 3) continue; const x2 = a[0] + dx * ppyT, y2 = a[1] + dy * ppyT, n2 = inAt(x2, y2).length;
           if (n2 > best.n || (n2 === best.n && n2 > mem.length && d < best.d)) best = { n: n2, d, x: x2, y: y2 }; }
         if (best.n > mem.length) { cx = best.x; cy = best.y; mem = inAt(cx, cy); } }
-      if (!mem.length) return { ...it, at: [[cx, cy, R, a[3], ry, it.k === "miss"]], recounted: true };
+      /* (update 1498) a place to aim a miss is never a sliver by water (a ball in the water or a drop within 5 yds of its
+         edge); and the lie most of its shots are in, so a red circle is never the fairway or the green */
+      const wetNear = it.k === "miss" && a[3] !== "bad" && list.some((q) => ids.has(q.pid) && q.lie === "water" && Math.hypot(q.x - cx, q.y - cy) <= R + 5 * ppyT);
+      const lieCnt = new Map(); for (const q of list) if (ids.has(q.pid) && Math.hypot(q.x - cx, q.y - cy) <= R) lieCnt.set(q.lie, (lieCnt.get(q.lie) || 0) + 1);
+      const mainLie = [...lieCnt].sort((p, q) => q[1] - p[1])[0]?.[0] || null;
+      if (wetNear) return null;
+      if (!mem.length) return { ...it, at: [[cx, cy, R, a[3], ry, it.k === "miss"]], recounted: true, mainLie };
       const v = (par + mem.reduce((t, q) => t + q.s, 0) / mem.length).toFixed(2);
       const t = String(it.t).replace(/\((\d+\.\d+), (only )?(\d+) samples?\)/, `(${v}, ${nTxt(mem.length)})`).replace(/: (\d+\.\d+) \((only )?(\d+) samples?\)/, `: ${v} (${nTxt(mem.length)})`);
       // (update 738) enough shots after the recount (10+): no longer "too few to rank" / "so far"
       const firm = mem.length >= 10, t2 = firm ? t.replace(/^Too few misses to rank firmly; so far, /, "If you miss the green, ").replace(/^Worst so far: /, "Worst: ") : t, h2 = firm ? String(it.h).replace(/ so far$/, "") : it.h;
-      return { ...it, h: h2, t: t2, at: [[cx, cy, R, a[3], ry, it.k === "miss"], ...(it.at.slice(1))], recounted: true }; // (ry: its size in yds; a miss circle: the green left out)
-    });
+      return { ...it, h: h2, t: t2, at: [[cx, cy, R, a[3], ry, it.k === "miss"], ...(it.at.slice(1))], recounted: true, mainLie }; // (ry: its size in yds; a miss circle: the green left out)
+    }).filter(Boolean);
+    const redOK = (it) => !(it.k === "miss" || (it.k === "tee" && it.h === "Avoid")) || !/^(fairway|green)$/.test(it.mainLie || ""); // (update 1498)
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].at?.[0]?.[3] === "bad" && !redOK(items[i])) items.splice(i, 1);
     // (update 723) best, 2nd best and worst kept in order of their numbers after the recount: best lowest, each strictly
     // better than the next (one showing the same average as the one before it is left out); renamed and recoloured to fit
     const ROLE = /^(Best miss|2nd best miss|Worst miss)$/, misses = items.filter((it) => it.k === "miss" && ROLE.test(it.h) && it.at?.length);
@@ -907,7 +915,9 @@ export async function drawHeat(ctx, course) {
       const clash = (it) => keep.some((o) => { const a = it.at[0], b = o.at[0]; return a[2] + b[2] - Math.hypot(a[0] - b[0], a[1] - b[1]) > 2 * ppyT; });
       for (const it of ok) if ((!keep.length || val(it).toFixed(2) !== val(keep.at(-1)).toFixed(2)) && !clash(it)) keep.push(it);
       if (keep.length >= 1) { // (update 725: even one left: the others overlapped it)
-        const v2 = (it) => val(it).toFixed(2), last = keep.length - 1;
+        /* (update 1498) the worst is never on the fairway or the green: such a last spot stays a 2nd best (one of them) */
+        const lastRed = redOK(keep.at(-1)); if (!lastRed && keep.length >= 3) keep.pop();
+        const v2 = (it) => val(it).toFixed(2), last = keep.length >= 2 && lastRed ? keep.length - 1 : -1;
         const re = keep.map((it, i) => { const tone = i === 0 ? "good" : i === last ? "bad" : "ok", h = i === 0 ? "Best miss" : i === last ? "Worst miss" : "2nd best miss";
           const t = i === 0 ? `If you miss the green, miss ${place(it)}: ${v2(it)} (${cnt(it)}).` : i === last ? `Worst: ${place(it)} (${v2(it)}, ${cnt(it)}).` : `Second best: ${place(it)} (${v2(it)}, ${cnt(it)}).`;
           return { ...it, h, t, at: it.at.map((c) => { const c2 = [...c]; c2[3] = tone; return c2; }) }; });

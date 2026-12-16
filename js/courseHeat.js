@@ -571,8 +571,20 @@ const shotMemo = new WeakMap();
 export function pinForShot(pin, k) {
   if (!pin || !k) return pin;
   const m = shotMemo.get(pin) || shotMemo.set(pin, new Map()).get(pin);
-  if (!m.has(k)) m.set(k, { x: pin.x, y: pin.y, hist: pin.hist, rows: pin.byShot?.[k] || [], shot: k });
+  if (!m.has(k)) m.set(k, { x: pin.x, y: pin.y, hist: pin.hist, rows: shotRows(pin, k), shot: k });
   return m.get(k);
+}
+/* (update 1498) where shot k finished, never back where shot k is played from: a row farther from the pin than nearly every
+   spot shot k starts (the 20th percentile of the shot before's map, less 10 yds) is a drop or a punch-out back in the drive
+   zone (a par 5's Shot 2 showed the drive zone in red) */
+const yd0 = (r) => (r.dist == null ? null : /^green$/i.test(r.lie) ? r.dist / 3 : r.dist);
+function shotRows(pin, k) {
+  const rows = pin.byShot?.[k] || [], prev = k >= 2 ? pin.byShot?.[k - 1] : null;
+  if (!prev?.length) return rows;
+  const ds = []; for (const r of prev) { const d = yd0(r); if (d != null) for (let i = 0; i < Math.min(r.n || 1, 50); i++) ds.push(d); }
+  if (ds.length < 20) return rows;
+  ds.sort((a, b) => a - b); const cut = ds[Math.floor(ds.length * 0.2)] - 10;
+  return rows.filter((r) => { const d = yd0(r); return d == null || d <= cut; });
 }
 /** (update 482) The shots a hole's filter offers: shot 1 on a par 3, 1 and 2 on a par 4, 1 to 3 on a par 5. */
 export const shotsFor = (par) => Array.from({ length: Math.max(1, Math.min(2, (par || 4) - 2)) }, (_, i) => i + 1); // (update 747: a par 5 too: Shot 1 and Shot 2)

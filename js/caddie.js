@@ -209,7 +209,7 @@ export function addShotsTo(saved, parsed, h, bag = []) {
     if (p1.startLie && p1.startLie !== "Tee box" && prev && !prev.endLie) prev.endLie = p1.startLie; }); // (update 1449: "9 iron from the rough": the shot before finished there)
   const all = [...strokes.slice(0, k + 1), ...news];
   if (all.length) { all[0].startLie = all[0].startLie || "Tee box"; if (all[0].startDist === "" || all[0].startDist == null) all[0].startDist = h?.yards ?? ""; }
-  for (let i = 1; i < all.length; i++) { const p = all[i - 1], s = all[i]; if (s.manualStart) continue; if (p.endLie && p.endLie !== "Holed") { s.startLie = p.endLie === "Penalty" ? (s.startLie || "Rough") : p.endLie; s.startDist = p.endLie === "Penalty" ? (s.startDist || p.endDist || p.startDist) : p.endDist; } }
+  for (let i = 1; i < all.length; i++) { const p = all[i - 1], s = all[i]; if (s.manualStart) continue; if (p.endLie && p.endLie !== "Holed") { s.startLie = p.endLie === "Penalty" ? (s.startLie || "Rough") : p.endLie; s.startDist = p.endLie === "Penalty" ? (p.endDist !== "" && p.endDist != null ? p.endDist : (s.startDist || p.startDist)) : p.endDist; } } /* (update 1498: from the drop) */
   // (update 1317) a shot told with no club (or only "a wedge"): the club your WITB yardages suggest
   all.forEach((x, i) => { if (i <= k) return; const p1 = said[i - k - 1] || {}; if (x.club && !p1.catOnly) return;
     const c = suggestFromBag(bag, { startLie: x.startLie, startDist: x.startDist, first: i === 0, par: Number(h?.par) || 4, cat: p1.catOnly || null });

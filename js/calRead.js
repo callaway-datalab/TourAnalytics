@@ -33,8 +33,19 @@ const twoSpots = (r) => {
   if (!has("2nd best miss") || has("Worst miss")) return r;
   return { ...r, items: r.items.map((it) => (it.k === "miss" && it.h === "2nd best miss" ? { ...it, h: "Worst miss", t: String(it.t).replace(/^Second best:/, "Worst:"), at: (it.at || []).map((a) => { const b = [...a]; b[3] = "bad"; return b; }) } : it)) };
 };
+/* (update 1498) a red circle is a place to miss to, never the fairway or the green: an Avoid off the tee in the fairway and a
+   worst miss mostly on the fairway (the fringe) or the green are left out (a map built before this had them) */
+const onFw = (z) => /^the (?:(?:left|right) side of the |middle of the )?fairway$/.test(String(z || "").trim()) || /^the fairway$/.test(String(z || "").trim());
+const notRed = (it) => {
+  const h = hOf(it), t = String(it.t || "");
+  if (it.k === "tee" && h === "Avoid") { const m = /^Stay out of (.+?) around /.exec(t); return !(m && onFw(m[1])); }
+  if (it.k === "miss" && /^Worst/.test(h)) return !/^Worst(?: so far)?: (?:[a-z-]+ )?(?:in the fairway|on the green)\b/i.test(t);
+  return true;
+};
+const noRed = (r) => (r?.items ? { ...r, items: r.items.filter(notRed) } : r);
+export const redOk = notRed;
 export function readFor(S0, ids) {
-  const S = Object.fromEntries(Object.entries(S0 || {}).map(([k, r]) => [k, twoSpots(r)]));
+  const S = Object.fromEntries(Object.entries(S0 || {}).map(([k, r]) => [k, noRed(twoSpots(r))]));
   const r = (ids || []).map((id) => S[id]).filter(Boolean).sort((a, b) => b.n - a.n)[0];
   // (update 592) a pin too thin for its own tee read: the tee shot from every pin on the hole (it hardly depends on the pin)
   if (r) {
@@ -171,7 +182,7 @@ export function playerAim(read, P) {
   if (circ && P.drive) {
     const inR = (o) => o.len >= lo && o.len <= hi, by = (o) => o.adj ?? o.avg;
     const aim = r.teeOpts.filter((o) => o.kind === "aim" && inR(o)).sort((a, b) => by(a) - by(b) || b.n - a.n)[0];
-    const bad = aim ? r.teeOpts.filter((o) => o.kind === "avoid" && inR(o) && o.avg >= aim.avg + 0.1 && (!o.at || !aim.at || Math.hypot(o.at[0] - aim.at[0], o.at[1] - aim.at[1]) >= o.at[2] + aim.at[2] - 6)) /* (update 1021: a fairway avoid never on top of the aim) */.sort((a, b) => by(b) - by(a) || b.n - a.n)[0] : null;
+    const bad = aim ? r.teeOpts.filter((o) => o.kind === "avoid" && !onFw(o.z) && inR(o) && o.avg >= aim.avg + 0.1 && (!o.at || !aim.at || Math.hypot(o.at[0] - aim.at[0], o.at[1] - aim.at[1]) >= o.at[2] + aim.at[2] - 6)) /* (update 1021: a fairway avoid never on top of the aim) */.sort((a, b) => by(b) - by(a) || b.n - a.n)[0] : null;
     const range = `your driving distance here, ${lo}-${hi} yds${shiftTxt}${P.drive.stock ? `, from your stock Driver ${P.drive.stock} yds${P.drive.n ? " and your rounds" : ""}` : ""}`;
     const ai = items.findIndex((it) => it.k === "tee" && (it.h === "Aim" || /^Aim for/.test(it.t)));
     if (aim) { let t = `Aim for ${aim.z} around ${aim.len} yds off the tee (${f2(aim.avg)}, ${nOnly(aim.n)}). Within ${range}`;

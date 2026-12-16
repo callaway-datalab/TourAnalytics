@@ -186,7 +186,8 @@ export function strategyOf(recs, par, geo = {}) {
     const aimAll = atLeast((l) => l === "fairway").sort((a, b) => adjT(a, a.hi) - adjT(b, b.hi) || b.n - a.n);
     // (update 1021) a place to avoid can be any lie drives finish on, the fairway too (a part of the fairway that plays
     // badly, a blocked angle or a long club in, was never flagged)
-    const badAll = atLeast((l) => l === "rough" || l === "bunker" || l === "fairway").filter((g) => nameAt(g)).sort((a, b) => adjT(b, b.lo) - adjT(a, a.lo) || b.n - a.n);
+    /* (update 1498) not the fairway again: a red circle is a miss, never the fairway (update 1021 had allowed it) */
+    const badAll = atLeast((l) => l === "rough" || l === "bunker").filter((g) => nameAt(g)).sort((a, b) => adjT(b, b.lo) - adjT(a, a.lo) || b.n - a.n);
     // (update 715) every circle kept for a player's own aim and avoid (worked out where they're viewed), with how far it is
     if (tee0 && (aimAll.length || badAll.length)) {
       const opt = (g, kind) => ({ kind, z: nameAt(g), len: ydsAt(g), n: g.n, avg: Math.round(g.avg * 1000) / 1000, adj: Math.round(adjT(g) * 1000) / 1000, left: med(g.mem.map((p) => p.d.q2[4])), at: ring(g.x, g.y, g.ry * PPY, kind === "aim" ? "good" : "bad") });
@@ -240,6 +241,7 @@ export function strategyOf(recs, par, geo = {}) {
     const own = r.apIdx != null && r.qs[r.apIdx + 1] === q && r.side ? r.side : null;
     return { r, x: q[1], y: q[2], lie: LIE[q[3]] || "other", d: q[4], side: own || sideGeo(r, q), v: regV(r, q[0], K) }; }));
   const missPts = shotPts.filter((p) => p.lie !== "green" && p.lie !== "water" && p.d != null && p.d <= 30 && p.side);
+  const wet = done.flatMap((r) => r.qs.filter((q) => q[3] === 5 && q[1] != null && q[2] != null).map((q) => ({ x: q[1], y: q[2] }))); // (update 1498: where balls went in the water)
   // (update 945) a fairway (or fringe) miss right at the green's edge, within 2.5 yds of shots played from the green: the fringe.
   // It scores well because it's nearly on the green, not because it's a safe place to miss: one a few yards longer is in the
   // rough or worse. Such a spot is never the best or second best miss (it can still be counted, and be the worst)
@@ -347,6 +349,8 @@ export function strategyOf(recs, par, geo = {}) {
     const risky = (g) => {
       /* (update 1021) a spot mostly on the fringe at the green's edge can be the best miss again (update 945 left it out): when
          it scores best it is the best place to miss, as the circle tool shows */
+      /* (update 1498) and never a sliver between the green and water: water within 5 yds of the circle's edge */
+      if (wet.length && wet.some((p) => Math.hypot(p.x - g.cx, p.y - g.cy) <= (g.ry + 5) * geo.ppy)) return true;
       if (lieMost(g.mem) === "bunker") return false;
       if (g.mem.filter((p) => p.r.bb).length < g.mem.length / 2) return false; // (update 635) beside a bunker is fine; in front of one isn't
       // (update 634) a third or more within 5 yds (was a quarter within 6)
@@ -375,9 +379,10 @@ export function strategyOf(recs, par, geo = {}) {
       // others (10 rough misses inside the short-right fairway; long rough with bunker and fairway shots round it): the
       // 60% rule keeps a place to aim at clean, but the worst place to miss doesn't have to be
       const pool = [...named, ...(cand.some((g) => g.mem.length < MIN_T) ? [] : nameAll(gen(MIN_N, R_SET))), ...nameAll(gen(5, R_SET)), ...nameAll(gen(MIN_N, R_SET, withLucky))];
-      let w = pool.filter((g) => pick.every((x) => apart(x, g)) && g.avg > pick.at(-1).avg).sort((a, b) => adjW(b) - adjW(a) || b.n - a.n)[0];
+      const redLie = (g) => !/^(fairway|green)/.test(String(g?.k || "").split("|")[1] || ""); // (update 1498: a red circle is never the fairway or the green)
+      let w = pool.filter((g) => redLie(g) && pick.every((x) => apart(x, g)) && g.avg > pick.at(-1).avg).sort((a, b) => adjW(b) - adjW(a) || b.n - a.n)[0];
       // (update 614) none with MIN_N: a smaller one (5+ misses)
-      if (!w) w = nameAll(gen(5, R_SET)).filter((g) => pick.every((x) => apart(x, g)) && g.avg > pick.at(-1).avg).sort((a, b) => adjW(b) - adjW(a) || b.n - a.n)[0];
+      if (!w) w = nameAll(gen(5, R_SET)).filter((g) => redLie(g) && pick.every((x) => apart(x, g)) && g.avg > pick.at(-1).avg).sort((a, b) => adjW(b) - adjW(a) || b.n - a.n)[0];
       if (w) pick.push(w); else if (pick[1]) pick[1] = { ...pick[1], notWorst: true }; // (update 946: no worse spot: the second is still the 2nd best, never called the worst)
     }
     // (update 724) two spots with the same name: each said with how far it is from the pin

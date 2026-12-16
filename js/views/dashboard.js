@@ -177,8 +177,7 @@ export async function render(main, { previewClient, flash }) {
     const me = { key: clientKey, label, rounds: enteredRs };
     const inner = el("div");
     mount(box, inner);
-    const dash = withPool(sgDashboard(inner, { me, field: [me], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: dashState, rankings: false, viewHost, lead: sourcePills, leadHome: sourceHome, tourPool: pool(),
-      note: "Entered rounds: strokes gained is measured against the scoring-average baseline by lie and distance." }));
+    const dash = withPool(sgDashboard(inner, { me, field: [me], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: dashState, rankings: false, viewHost, lead: sourcePills, leadHome: sourceHome, tourPool: pool() }));
     tourDashNow = dash; stopDataset = () => dash.destroy();
   };
   const unsub = watchClientDatasets(clientKey, (datasets) => {
@@ -225,8 +224,7 @@ export async function render(main, { previewClient, flash }) {
     const me = { ...players[0], label };
     const inner = el("div");
     mount(enteredDashBox, inner);
-    enteredDash = withPool(sgDashboard(inner, { me, field: [me], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: enteredState, rankings: false, viewHost, lead: sourcePills, leadHome: sourceHome, tourPool: pool(),
-      note: "Entered rounds: strokes gained is measured against the scoring-average baseline by lie and distance." }));
+    enteredDash = withPool(sgDashboard(inner, { me, field: [me], idx: ENTERED_IDX, entered: true, mode: "player", teamRole, state: enteredState, rankings: false, viewHost, lead: sourcePills, leadHome: sourceHome, tourPool: pool() }));
   });
 
   return () => { unsub(); stopDataset(); unsubEntered(); unsubTable(); enteredDash?.destroy(); practiceDash?.destroy(); undoTop(); };
