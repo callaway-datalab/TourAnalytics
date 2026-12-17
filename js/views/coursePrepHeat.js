@@ -417,7 +417,9 @@ export async function drawHeat(ctx, course) {
     const ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`;
     const aimKey = R ? el("span", { class: "sh-lg sh-aim-key" }, [
       el("b", {}, `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)}; at the pin ${sc(A.pinE)})`),
-      ...AIM_COLS.map((c, i) => el("span", { class: "sh-lg" }, [el("i", { class: "sh-aim-sw", style: `background: rgb(${c.join(",")})` }), i === 0 ? "Best" : i < AIM_STEPS.length ? `+${AIM_STEPS[i - 1].toFixed(2)}` : `+${AIM_STEPS[i - 1].toFixed(2)} or more`])),
+      /* (update 1509) each colour as total scores (the best segment's score up to where the colour ends), not strokes over it */
+      ...AIM_COLS.map((c, i) => { const lo = i ? sc(R.best.e + AIM_STEPS[i - 1]) : sc(R.best.e), hi = i < AIM_STEPS.length ? sc(R.best.e + AIM_STEPS[i]) : null;
+        return el("span", { class: "sh-lg" }, [el("i", { class: "sh-aim-sw", style: `background: rgb(${c.join(",")})` }), hi ? `${lo}\u2013${hi}` : `${lo}+`]); }),
       /* (update 1508: no "Nothing stays here" in the key) */]) : null;
     mount(legend, [aimKey, el("span", { class: "sh-lg" }, [A ? el("b", {}, "Off the green:") : null, par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
   }
@@ -922,10 +924,10 @@ export async function drawHeat(ctx, course) {
         for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dy); if (!d || d > 3) continue; const x2 = a[0] + dx * ppyT, y2 = a[1] + dy * ppyT, n2 = inAt(x2, y2).length;
           if (n2 > best.n || (n2 === best.n && n2 > mem.length && d < best.d)) best = { n: n2, d, x: x2, y: y2 }; }
         if (best.n > mem.length) { cx = best.x; cy = best.y; mem = inAt(cx, cy); } }
-      /* (update 1508) a miss circle round the green covers at most 20% green, and a tee Avoid circle at most 10% fairway
+      /* (update 1508; 1509: 10%) a miss circle round the green covers at most 10% green, and a tee Avoid circle at most 10% fairway
          (from the map's lies): moved the shortest way that does it (up to its own size, keeping at least 60% of its shots,
          and never fewer than 5), else left out */
-      { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = capL === "green" ? 0.2 : 0.1, LM = ov?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
+      { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = 0.1 /* (update 1509: a miss circle at most 10% green too, not 20%) */, LM = ov?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
         if (li >= 0) { const share = (x, y) => { let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue; const i = Math.round((x + xx) * ov.s), j = Math.round((y + yy) * ov.s); if (i < 0 || j < 0 || i >= ov.gw || j >= ov.gh) continue; t++; if (LM.cls[j * ov.gw + i] === li) c++; } return t ? c / t : 0; };
           if (share(cx, cy) > cap) { const need = Math.max(5, Math.ceil(0.6 * mem.length)), offs = [];
             for (let dy = -ry; dy <= ry; dy++) for (let dx = -ry; dx <= ry; dx++) { const d = Math.hypot(dx, dy); if (d && d <= ry) offs.push([d, dx, dy]); }

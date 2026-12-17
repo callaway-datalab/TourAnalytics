@@ -138,11 +138,15 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null } = {}) {
   // lengths (0-10, 10-20, 20-30 ft), each the average score of aiming anywhere in it, the spread counted
   let fx = 0, fy = -1; if (from?.x != null) { const L = Math.hypot(pin.x - from.x, pin.y - from.y); if (L > ppy) { fx = (pin.x - from.x) / L; fy = (pin.y - from.y) / L; } }
   const rx = -fy, ry = fx; // (the player's right, facing the pin; image y runs down)
-  const radii = [0.6, ...RADAR_FT.map((ft) => ft / 3)], segs = [];
+  const radii = [0, ...RADAR_FT.map((ft) => ft / 3)] /* (update 1509: inside 10 ft right to the pin) */, segs = [];
   for (let di = 0; di < 8; di++) for (let b = 0; b < RADAR_FT.length; b++) { let t = 0, c = 0;
     for (let ai = -1; ai <= 1; ai++) for (let ri = 0; ri < 3; ri++) { const a = ((di * 45 + ai * 15) * Math.PI) / 180, r = radii[b] + ((ri + 0.5) / 3) * (radii[b + 1] - radii[b]);
       const dx = (fx * Math.cos(a) + rx * Math.sin(a)) * r, dy = (fy * Math.cos(a) + ry * Math.sin(a)) * r; t += Eat(pin.x + dx * ppy, pin.y + dy * ppy); c++; }
-    segs.push({ dir: di, band: b, e: t / c, name: DIRS[di] }); }
+    // (update 1509) a segment with no green in it at all (checked on a finer grid) isn't drawn or picked
+    let on = false; for (let ai = -4; ai <= 4 && !on; ai++) for (let ri = 0; ri <= 4 && !on; ri++) { const a = ((di * 45 + ai * 5.5) * Math.PI) / 180, r = radii[b] + (ri / 4) * (radii[b + 1] - radii[b]);
+      if (onGreen(pin.x + (fx * Math.cos(a) + rx * Math.sin(a)) * r * ppy, pin.y + (fy * Math.cos(a) + ry * Math.sin(a)) * r * ppy)) on = true; }
+    if (on) segs.push({ dir: di, band: b, e: t / c, name: DIRS[di] }); }
+  if (!segs.length) return null;
   const bestSeg = segs.reduce((m, x) => (x.e < m.e ? x : m), segs[0]);
   const radar = { f: [fx, fy], r: [rx, ry], radii, segs, best: bestSeg };
   let anyDead = false; for (let k = 0; k < dead.length && !anyDead; k++) if (dead[k]) anyDead = true;
