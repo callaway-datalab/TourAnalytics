@@ -29,7 +29,7 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const q of buck.get(`${bx + dx}|${by + dy}`) || []) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d <= bd) { bd = d; best = q.lie; } }
       return best; };
     const edgeM = shotEdge(list, ppyT);
-    const items = read.r.items.map((it) => {
+    const fin1 = (it) => {
       // (update 738) a miss with no lie named ("miss long"): every shot in its circle that missed the green
       const a = it.at?.[0], L = a ? (it.k === "miss" || it.k === "tee" ? "miss" : lieOfTip(it)) : null; if (!a || !L) return it; /* (update 997: a target counts every shot off the green inside it, whatever its lie) */
       const kk = it.k === "tee" ? 1 : k && k > 1 ? k : Math.max(1, Math.min(2, par - 2)); // (the shot whose results the tip is about; update 747: a par 5's approach is Shot 2)
@@ -46,7 +46,7 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       /* (update 1508; 1509; 1511: 5% each) a miss circle round the green covers at most 5% green, and a tee Avoid circle at most 5% fairway
          (from the map's lies): moved the shortest way that does it (up to its own size, keeping at least 60% of its shots,
          and never fewer than 5), else left out */
-      { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = 0.05 /* (update 1509; 1511: a miss circle at most 5% green, a tee Avoid at most 5% fairway) */, LM = lieMap?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
+      { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = it.k === "miss" ? 0.4 : 0.05 /* (update 1509; 1511; 1532: a miss circle at most 40% green, a tee Avoid at most 5% fairway) */, LM = lieMap?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
         if (capL) { const share = (x, y) => { const e = edgeM.share(x, y, R, capL); if (e != null) return e; /* (update 1524: the edge from the shots' lies) */ let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue;
             const nl = lieNear(x + xx, y + yy); if (nl) { t++; if (nl === capL) c++; continue; }
             if (li < 0) continue; const i = Math.round((x + xx) * lieMap.s), j = Math.round((y + yy) * lieMap.s); if (i < 0 || j < 0 || i >= lieMap.gw || j >= lieMap.gh) continue; t++; if (LM.cls[j * lieMap.gw + i] === li) c++; } return t ? c / t : 0; };
@@ -70,10 +70,20 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       // (update 738) enough shots after the recount (10+): no longer "too few to rank" / "so far"
       const firm = mem.length >= 10, t2 = firm ? t.replace(/^Too few misses to rank firmly; so far, /, "If you miss the green, ").replace(/^Worst so far: /, "Worst: ") : t, h2 = firm ? String(it.h).replace(/ so far$/, "") : it.h;
       return { ...it, h: h2, t: t2, at: [[cx, cy, R, a[3], ry, it.k === "miss"], ...(it.at.slice(1))], recounted: true, mainLie }; // (ry: its size in yds; a miss circle: the green left out)
-    }).filter(Boolean);
+    };
+    const items = read.r.items.map(fin1).filter(Boolean);
     /* (update 1498/1499) red off the tee: never the fairway; around the green: the fairway or fringe is fine, the green isn't */
     const redOK = (it) => (it.k === "tee" && it.h === "Avoid") ? !/^(fairway|green)$/.test(it.mainLie || "") : it.k === "miss" ? it.mainLie !== "green" : true;
     for (let i = items.length - 1; i >= 0; i--) if (items[i].at?.[0]?.[3] === "bad" && !redOK(items[i])) items.splice(i, 1);
+    /* (update 1532) a best, 2nd best or worst left out by the rules above: the next spot in the build's order (missAlt) that
+       passes them, and doesn't overlap one kept by more than 2 yds, takes its place */
+    { const alts = read.r.missAlt || [], role = (it) => (it.k !== "miss" ? null : /^(Best miss|2nd best miss)( so far)?$/.test(it.h) ? "g" : /^Worst miss( so far)?$/.test(it.h) ? "b" : null);
+      let needG = 2 - items.filter((it) => role(it) === "g" && it.at?.length).length, needB = 1 - items.filter((it) => role(it) === "b" && it.at?.length).length;
+      const over = (c) => items.some((o) => role(o) && o.at?.[0] && c[2] + o.at[0][2] - Math.hypot(c[0] - o.at[0][0], c[1] - o.at[0][1]) > 2 * ppyT);
+      const hasMiss = read.r.items.some((it) => role(it));
+      for (const alt of hasMiss ? alts : []) { const r0 = role(alt); if (r0 === "g" ? needG <= 0 : needB <= 0) continue;
+        const f = fin1(alt); if (!f || !f.at?.[0] || (r0 === "b" && !redOK(f)) || over(f.at[0])) continue;
+        items.push(f); if (r0 === "g") needG--; else needB--; if (needG <= 0 && needB <= 0) break; } }
     // (update 723) best, 2nd best and worst kept in order of their numbers after the recount: best lowest, each strictly
     // better than the next (one showing the same average as the one before it is left out); renamed and recoloured to fit
     const ROLE = /^(Best miss|2nd best miss|Worst miss)$/, misses = items.filter((it) => it.k === "miss" && ROLE.test(it.h) && it.at?.length);
@@ -96,7 +106,8 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
         items.splice(0, items.length, ...rest.slice(0, first), ...re.slice(0, 3).filter((x, i, arr) => arr.length <= 3 || i < 2 || i === arr.length - 1), ...rest.slice(first));
       }
     }
-  return { ...read, r: { ...read.r, items }, fin: 1 };
+  const { missAlt: _alt, ...r0 } = read.r; // (update 1532: the runners-up used here, not kept)
+  return { ...read, r: { ...r0, items }, fin: 1 };
 }
 
 /** Image pixels a yard on a hole: the middle ratio of distance on the picture to the file's yards (shots off the green, 15+ yds). */

@@ -194,7 +194,8 @@ export function strategyOf(recs, par, geo = {}) {
     // (update 715) never at the far end: the field's aim and avoid sit between the 25th and 75th percentile of how far
     // drives went on this hole (a player's own, where they're viewed: their 10th to 90th, from teeOpts)
     const dLen = dpts.map((p) => Math.hypot(p.x - p.d.q1[1], p.y - p.d.q1[2]) / geo.ppy).sort((a, b) => a - b), pq = (f) => dLen[Math.min(dLen.length - 1, Math.floor(f * dLen.length))];
-    const lo25 = dLen.length ? pq(0.1) : 0, hi75 = dLen.length ? pq(0.9) : Infinity, /* (update 998: the middle 80% of drives, 10th to 90th percentile; was 25th to 75th) */ inBand = (g, lo, hi) => { const L = Math.hypot(g.x - tee0[0], g.y - tee0[1]) / geo.ppy; return L >= lo && L <= hi; };
+    const dL2 = dLens.map((v) => v / geo.ppy), pd = (f) => dL2[Math.min(dL2.length - 1, Math.floor(f * dL2.length))]; /* (update 1532) this hole's own drives, 10th to 95th percentile (so a hole that plays long reaches as far as its drives really go) */
+    const lo25 = dL2.length >= 10 ? pd(0.1) : dLen.length ? pq(0.1) : 0, hi75 = dL2.length >= 10 ? pd(0.95) : dLen.length ? pq(0.95) : Infinity, /* (update 998: the middle 80% of drives, 10th to 90th percentile; was 25th to 75th) */ inBand = (g, lo, hi) => { const L = Math.hypot(g.x - tee0[0], g.y - tee0[1]) / geo.ppy; return L >= lo && L <= hi; };
     // (update 718) 10 shots or more when there are such circles (else 8); an aim ranked on its worst nudge, an avoid on its best
     const atLeast = (fits) => { const a = tee0 ? spotsOf(dpts, fits, R_SET, MIN_T, fits) : []; return a.length ? a : tee0 ? spotsOf(dpts, fits, R_SET, MIN_N, fits) : []; }; // (update 1531: an aim judged on its fairway shots, an avoid on its rough and bunker shots, as the circle tool's rows show them)
     const aimAll = atLeast((l) => l === "fairway").sort((a, b) => adjT(a) - adjT(b) || b.n - a.n); /* (update 1531: on its own average, pulled toward the hole's by how few shots; was its worst nudge, which marked down a circle beside the rough) */
@@ -261,7 +262,7 @@ export function strategyOf(recs, par, geo = {}) {
   // rough or worse. Such a spot is never the best or second best miss (it can still be counted, and be the worst)
   if (geo.ppy) { const gp = shotPts.filter((p) => p.lie === "green"); if (gp.length) { const GG = gridIdx(gp), R0 = 2.5 * geo.ppy;
     for (const p of missPts) if (p.lie === "fairway" && GG.near(p.x, p.y, R0).length) p.edge = true; } }
-  let spotOrder = null;
+  let spotOrder = null, missAlt = []; // (update 1532: missAlt: the next spots, for the rebuild to fall back on when a pick can't be drawn)
   if (geo.ppy && missPts.length >= MIN_N) {
     // 10 yds, widened to 15 when that's too few; each circle then moved to the middle of its misses and counted again
     // (twice), so it holds the whole cluster rather than whichever part a single miss reaches
@@ -401,6 +402,16 @@ export function strategyOf(recs, par, geo = {}) {
       // (update 614) none with MIN_N: a smaller one (5+ misses)
       if (!w) w = nameAll(gen(5, R_SET)).filter((g) => redLie(g) && pick.every((x) => apart(x, g)) && g.avg > pick.at(-1).avg).sort((a, b) => adjW(b) - adjW(a) || b.n - a.n)[0];
       if (w) pick.push(w); else if (pick[1]) pick[1] = { ...pick[1], notWorst: true }; // (update 946: no worse spot: the second is still the 2nd best, never called the worst)
+      /* (update 1532) the runners-up, in order: good misses (safe to aim at, no worse than the average miss) and bad ones (worse
+         than the best), for the rebuild to use when a pick fails its rules there (too much green, the fringe), so a hole with
+         other spots with enough shots still gets its 2nd best and worst */
+      const ringOf = (g, tone) => { const R = g.ry * geo.ppy; return [Math.round(g.cx), Math.round(g.cy), Math.round(R * 10) / 10, tone, Array.from({ length: 24 }, (_, k) => [Math.round(g.cx + R * Math.cos(k * Math.PI / 12)), Math.round(g.cy + R * Math.sin(k * Math.PI / 12))])]; };
+      const pLab = new Set(pick.map((g) => lab(g.k))), labD = (g) => { const ds = g.mem.map((p) => p.d).filter((v) => v != null); return pLab.has(lab(g.k)) && ds.length ? `${lab(g.k)}, about ${Math.round(mean(ds))} yds from the pin` : lab(g.k); };
+      const seenA = new Set(pick.map((g) => `${Math.round(g.cx)}|${Math.round(g.cy)}`)), fresh = (g) => { const kk = `${Math.round(g.cx)}|${Math.round(g.cy)}`; if (seenA.has(kk)) return false; seenA.add(kk); return true; };
+      const altG = byAvg.filter((g) => !pick.includes(g) && !risky(g) && !shaky(g) && adj(g) <= allAvg && fresh(g)).slice(0, 8);
+      const altB = pool.filter((g) => redLie(g) && !pick.includes(g) && g.avg > pick[0].avg && fresh(g)).sort((a, b) => adjW(b) - adjW(a) || b.n - a.n).slice(0, 8);
+      missAlt = [...altG.map((g) => ({ k: "miss", h: "2nd best miss", t: `Second best: ${labD(g)} ${vn(g.avg, g.n)}.`, at: [ringOf(g, "ok")] })),
+        ...altB.map((g) => ({ k: "miss", h: "Worst miss", t: `Worst: ${labD(g)} ${vn(g.avg, g.n)}.`, at: [ringOf(g, "bad")] }))];
     }
     // (update 724) two spots with the same name: each said with how far it is from the pin
     const labOf = (g) => { const same = pick.filter((x) => x !== g && lab(x.k) === lab(g.k)).length; if (!same) return lab(g.k); const ds = g.mem.map((p) => p.d).filter((v) => v != null); return ds.length ? `${lab(g.k)}, about ${Math.round(mean(ds))} yds from the pin` : lab(g.k); };
@@ -489,5 +500,5 @@ export function strategyOf(recs, par, geo = {}) {
       if (lay.length >= MIN_N) { const byLeft = group(lay.map((p) => ({ ...p.r, _l: p.nx[4] })), (r) => `${Math.floor(r._l / lb) * lb}`).sort((a, b) => a.avg - b.avg), b0 = byLeft[0], few = goN < MIN_N;
         if (b0 && (byLeft.length >= 2 || few)) items.push({ k: "layup", h: "Lay-up distance", t: `${few ? `Almost everyone lays up here (${plays.length - goN} of ${plays.length}). ` : ""}Laying up, leave ${b0.k}-${Number(b0.k) + lb} yds ${vn(b0.avg, b0.n)}${byLeft.length >= 2 ? `; the next best, ${byLeft[1].k}-${Number(byLeft[1].k) + lb} yds (${f2(byLeft[1].avg)})` : ""}.`, at: [circ(b0.rs, (r) => r.qs.find((q) => q[0] === goSt + 1), "good")].filter(Boolean) }); } }
   }
-  return items.length ? { base: Math.round(base * 100) / 100, n: done.length, items, ...(teeOpts ? { teeOpts } : {}), ...(layOpts ? { layOpts } : {}), ...(teeLen ? { teeLen } : {}) } : null;
+  return items.length ? { base: Math.round(base * 100) / 100, n: done.length, items, ...(teeOpts ? { teeOpts } : {}), ...(layOpts ? { layOpts } : {}), ...(teeLen ? { teeLen } : {}), ...(missAlt.length ? { missAlt } : {}) } : null;
 }
