@@ -6846,3 +6846,12 @@ html[data-theme] .glance-section .usage-wrap > .usage-box { margin-top: 0; }
    switch's round ends: the switch rounded like Cal's Way's box (12px), 8px of room round the gold, its corners 5px */
 html[data-theme] .sh-calrow-l > .sh-shot-row .seg.seg-sm { padding: 8px !important; border-radius: 12px !important; gap: 6px; }
 html[data-theme] .sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn { border-radius: 5px !important; padding-inline: 14px; }
+/* (update 1508) the Shot 1 / 2 switch drawn as the equipment pills (Driver | Non-Driver): a low dark box (4px corners, 3px
+   inside it), its buttons 3px square-cornered, a thin line between them, the picked one gold; its own height, centred on
+   Cal's Way's row */
+.sh-calrow-l, .sh-calrow-l > .sh-shot-row:not([hidden]) { align-items: center; }
+.sh-calrow-l > .sh-shot-row .seg.seg-sm, html[data-theme] .sh-calrow-l > .sh-shot-row .seg.seg-sm { height: auto !important; padding: 3px !important; gap: 2px !important; border-radius: 4px !important; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); align-items: stretch; }
+.sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn, html[data-theme] .sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn { min-height: 0; height: auto; border-radius: 3px !important; padding: 0.35rem 0.8rem !important; font-size: 0.82rem !important; line-height: 1.2; font-weight: 500; color: #a1a1a6; }
+.sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn.on { font-weight: 800; color: #0b0b0c; }
+html[data-theme="light"] .sh-calrow-l > .sh-shot-row .seg.seg-sm { background: rgba(0, 0, 0, 0.04); border-color: rgba(0, 0, 0, 0.1); }
+html[data-theme="light"] .sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn:not(.on) { color: #5c5c62; }

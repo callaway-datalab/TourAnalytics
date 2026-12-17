@@ -78,7 +78,9 @@ export async function drawHeat(ctx, course) {
   const pastBtn = el("button", { type: "button", class: "sh-past", hidden: true }, "Show Past Shots");
   // (update 997) the heatmap on or off (on to start; kept while the page is open)
   const heatBtn = el("button", { type: "button", class: "sh-heat-btn on", "aria-pressed": "true" }, "Heatmap: On");
-  const setHeat = () => { const on = st.heatOn !== false; heatBtn.classList.toggle("on", on); heatBtn.setAttribute("aria-pressed", String(on)); heatBtn.textContent = on ? "Heatmap: On" : "Heatmap: Off"; cv.style.opacity = on ? "" : "0"; legend.hidden = !on; };
+  const setHeat = () => { const on = st.heatOn !== false; heatBtn.classList.toggle("on", on); heatBtn.setAttribute("aria-pressed", String(on)); heatBtn.textContent = on ? "Heatmap: On" : "Heatmap: Off"; legend.hidden = !on;
+    /* (update 1508) off: the heatmap (and the pin radar) taken off, the pin kept: painted again, not the whole layer hidden */
+    if (Z && size.w) paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin: pinNow, rot, heat: on }); };
   heatBtn.addEventListener("click", (e) => { e.stopPropagation(); st.heatOn = st.heatOn === false; setHeat(); });
   const hist = el("div", { class: "sh-hist" });
   const trKey = el("div", { class: "sh-legend sh-tr-key", hidden: true }); // (the past shots' colours)
@@ -162,7 +164,11 @@ export async function drawHeat(ctx, course) {
     const out = { ...P, rows: pin.rows.filter((r) => !/^tee$/i.test(r.lie) && yd(r) != null && yd(r) >= lo && yd(r) <= hi) }; m.set(k, out); return out; };
   const zonesFor = (n, pid, parN) => {
     const H = data.holes?.[n] || { pins: {} }, k = kOf(n, parN), p = pinForShot(H.pins[pid], k); // (update 753: where shot k finished, again: the area band took in the drive zone on a par 5's Shot 2)
-    return zonesOf(p, parN, ix, { toGo: !!data.toGo, yards: H.yards || meta.yards?.[n - 1] || course.yards?.[n - 1] || null, dense: !!data.shots || (p.rows?.length || 0) > 600, played: k || null });
+    const Zs = zonesOf(p, parN, ix, { toGo: !!data.toGo, yards: H.yards || meta.yards?.[n - 1] || course.yards?.[n - 1] || null, dense: !!data.shots || (p.rows?.length || 0) > 600, played: k || null });
+    // (update 1508) the approach tab only where approaches finish: within 50 yds of the pin (a par 3's Shot 1, a par 4's
+    // Shot 2), 100 on a par 5's Shot 2; nothing back in the fairway
+    if (isApproachTab(k, parN)) { const lim = parN >= 5 ? 100 : 50; Zs.zones = Zs.zones.filter((z) => z.dp == null || z.dp <= lim); Zs.total = Zs.zones.reduce((t, z) => t + (z.n || 1), 0); }
+    return Zs;
   };
   // (update 1504) on the approach shot's tab the green shows where to aim (greenAim.js), not the heatmap
   const withAim = (o, Zp, n, pid, parN) => { if (!o || o.aimDone) return o; o.aimDone = true;
@@ -226,7 +232,7 @@ export async function drawHeat(ctx, course) {
       prewarm();
     }, 250);
   };
-  const drawAll = () => { drawTrails(); drawBoard(); drawSpot(); drawMisses(); drawCal(); paintBase(base, img, { W: size.w, H: size.h, rot }); if (Z && size.w) paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin: pinNow, rot }); placeDot(); };
+  const drawAll = () => { drawTrails(); drawBoard(); drawSpot(); drawMisses(); drawCal(); paintBase(base, img, { W: size.w, H: size.h, rot }); if (Z && size.w) paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin: pinNow, rot, heat: st.heatOn !== false }); placeDot(); };
   img.addEventListener("load", () => { rebuild(); drawAll(); drawLegend(); /* (update 1504: the green's aim key once its picture is in) */ });
   const seg = (box, list, key, onSet) => mount(box, list.map(([v, l, dis]) => { const b = el("button", { type: "button", class: `seg-btn${st[key] === v ? " on" : ""}`, "aria-pressed": String(st[key] === v), disabled: !!dis, title: dis || null }, l); b.addEventListener("click", () => { if (st[key] === v) return; st[key] = v; onSet(); }); return b; }));
   const go = (d) => { const i = holeNums.indexOf(st.hole) + d; if (i >= 0 && i < holeNums.length) { st.hole = holeNums[i]; showHole(); } };
@@ -383,7 +389,7 @@ export async function drawHeat(ctx, course) {
     Z = zonesFor(n, st.pin[n], par); // (update 458; 480: smoothed when shot by shot, or when there are lots of small zones; 482: or one shot's results)
     const K = keyZones(Z, usePlayer);
     rebuild();
-    paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin, rot });
+    paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin, rot, heat: st.heatOn !== false });
     drawLegend();
     // the key zones in words
     const line = (z) => { const b = el("button", { type: "button", class: `sh-key ${z.key.kind}` }, [el("strong", {}, `${z.key.n}`), ` ${lieList(z)}${z.dp ? ` · ${Math.round(z.dp)} yds out` : ""} · ${z.toGo ? `${z.raw.toFixed(2)} to hole out` : `${fmtPar(z.v)} to par`}`, el("span", { class: "muted" }, ` (${fmtPar(z.diff)} vs zones as far out)`)]); b.addEventListener("click", () => openZone(z)); return b; };
@@ -412,7 +418,7 @@ export async function drawHeat(ctx, course) {
     const aimKey = R ? el("span", { class: "sh-lg sh-aim-key" }, [
       el("b", {}, `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)}; at the pin ${sc(A.pinE)})`),
       ...AIM_COLS.map((c, i) => el("span", { class: "sh-lg" }, [el("i", { class: "sh-aim-sw", style: `background: rgb(${c.join(",")})` }), i === 0 ? "Best" : i < AIM_STEPS.length ? `+${AIM_STEPS[i - 1].toFixed(2)}` : `+${AIM_STEPS[i - 1].toFixed(2)} or more`])),
-      A.anyDead ? el("span", { class: "sh-lg" }, [el("i", { class: "sh-aim-sw rolls" }), "Nothing stays here"]) : null]) : null;
+      /* (update 1508: no "Nothing stays here" in the key) */]) : null;
     mount(legend, [aimKey, el("span", { class: "sh-lg" }, [A ? el("b", {}, "Off the green:") : null, par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
   }
   const lieList = (z) => { const m = new Map(); for (const r of z.rows) m.set(r.lie || "Any lie", (m.get(r.lie || "Any lie") || 0) + (r.n || 1)); return [...m].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 2).join(" / "); };
@@ -916,6 +922,16 @@ export async function drawHeat(ctx, course) {
         for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dy); if (!d || d > 3) continue; const x2 = a[0] + dx * ppyT, y2 = a[1] + dy * ppyT, n2 = inAt(x2, y2).length;
           if (n2 > best.n || (n2 === best.n && n2 > mem.length && d < best.d)) best = { n: n2, d, x: x2, y: y2 }; }
         if (best.n > mem.length) { cx = best.x; cy = best.y; mem = inAt(cx, cy); } }
+      /* (update 1508) a miss circle round the green covers at most 20% green, and a tee Avoid circle at most 10% fairway
+         (from the map's lies): moved the shortest way that does it (up to its own size, keeping at least 60% of its shots,
+         and never fewer than 5), else left out */
+      { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = capL === "green" ? 0.2 : 0.1, LM = ov?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
+        if (li >= 0) { const share = (x, y) => { let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue; const i = Math.round((x + xx) * ov.s), j = Math.round((y + yy) * ov.s); if (i < 0 || j < 0 || i >= ov.gw || j >= ov.gh) continue; t++; if (LM.cls[j * ov.gw + i] === li) c++; } return t ? c / t : 0; };
+          if (share(cx, cy) > cap) { const need = Math.max(5, Math.ceil(0.6 * mem.length)), offs = [];
+            for (let dy = -ry; dy <= ry; dy++) for (let dx = -ry; dx <= ry; dx++) { const d = Math.hypot(dx, dy); if (d && d <= ry) offs.push([d, dx, dy]); }
+            offs.sort((p, q) => p[0] - q[0]); let moved = false;
+            for (const [, dx, dy] of offs) { const x2 = cx + dx * ppyT, y2 = cy + dy * ppyT; if (share(x2, y2) > cap) continue; const m2 = inAt(x2, y2); if (m2.length < need) continue; cx = x2; cy = y2; mem = m2; moved = true; break; }
+            if (!moved) return null; } } }
       /* (update 1498) a place to aim a miss is never a sliver by water (a ball in the water or a drop within 5 yds of its
          edge); and the lie most of its shots are in, so a red circle is never the fairway or the green */
       const wetNear = it.k === "miss" && a[3] !== "bad" && list.some((q) => ids.has(q.pid) && q.lie === "water" && Math.hypot(q.x - cx, q.y - cy) <= R + 5 * ppyT);

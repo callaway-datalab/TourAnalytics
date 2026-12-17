@@ -954,13 +954,13 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   return { canvas: off, map, s, gw, gh };
 }
 /** The overlay over the image (turned when rot), then the key zones' rings and labels and the pin. */
-export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false }) {
+export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false, heat = true }) { // (update 1508: heat false, the heatmap switched off: the pin alone)
   const { cw, ch: chh, k: dpr } = sizeOf(canvas);
   canvas.width = cw; canvas.height = chh;
   const ctx = canvas.getContext("2d"); ctx.clearRect(0, 0, cw, chh);
   if (!W || !H) return;
   const DW = rot ? H : W, DH = rot ? W : H, sx = cw / DW, sy = chh / DH;
-  if (zones.length && ov) {
+  if (heat && zones.length && ov) {
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   let src = ov.canvas, sw = src.width, sh = src.height; const tw = rot ? chh : cw, th = rot ? cw : chh;
   const tmp = []; // (update 513: the in-between canvases, emptied after: a phone's canvas memory is small)
@@ -971,14 +971,14 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
   }
   if (pin && pin.x != null) { // the pin: a gold diamond (the same size on screen however far in)
     const z = Math.max(1, canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1));
-    const [qx, qy] = toDisp(pin.x, pin.y, W, rot), px = qx * sx, py = qy * sy, s = (5 * dpr) * Math.min(z, 2);
+    const [qx, qy] = toDisp(pin.x, pin.y, W, rot), px = qx * sx, py = qy * sy, s = (4 * dpr) * Math.min(z, 2); /* (update 1508: a fifth smaller) */
     ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
     ctx.beginPath(); ctx.moveTo(px, py - s); ctx.lineTo(px + s, py); ctx.lineTo(px, py + s); ctx.lineTo(px - s, py); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   // (update 1504; 1505; 1506: Option J) the pin radar on the approach tab: eight directions by three putt lengths round the
   // pin, each segment coloured by the score of aiming there against the best (1507: green, then yellow, orange, red)
   const A = ov?.aim, R = A?.radar;
-  if (R && zones.length && pin && pin.x != null) {
+  if (heat && R && zones.length && pin && pin.x != null) {
     const z = Math.max(1, canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1)), u = dpr * Math.min(z, 2);
     const at = (dx, dy) => { const [qx, qy] = toDisp(pin.x + dx * A.ppy, pin.y + dy * A.ppy, W, rot); return [qx * sx, qy * sy]; };
     const dirAt = (deg, r) => { const a = (deg * Math.PI) / 180; return [(R.f[0] * Math.cos(a) + R.r[0] * Math.sin(a)) * r, (R.f[1] * Math.cos(a) + R.r[1] * Math.sin(a)) * r]; };
@@ -988,10 +988,10 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
       ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
     ctx.save(); ctx.lineJoin = "round";
     for (const sg of R.segs) { if (sg === R.best) continue; const c = AIM_COLS[aimBand(sg.e - R.best.e)]; seg(sg); ctx.fillStyle = `rgba(${c.join(",")},0.55)`; ctx.fill(); ctx.strokeStyle = "rgba(17,17,17,0.7)"; ctx.lineWidth = 1 * u; ctx.stroke(); }
-    seg(R.best); ctx.fillStyle = `rgb(${AIM_COLS[0].join(",")})`; ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2 * u; ctx.stroke();
+    seg(R.best); ctx.fillStyle = `rgb(${AIM_COLS[0].join(",")})`; ctx.fill(); ctx.strokeStyle = "rgba(17,17,17,0.7)"; ctx.lineWidth = 1 * u; ctx.stroke(); /* (update 1508: no white edge) */
     ctx.restore();
     // the pin on top
-    const [cx, cy] = at(0, 0), s2 = (5 * dpr) * Math.min(z, 2); ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
+    const [cx, cy] = at(0, 0), s2 = (4 * dpr) * Math.min(z, 2); ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
     ctx.beginPath(); ctx.moveTo(cx, cy - s2); ctx.lineTo(cx + s2, cy); ctx.lineTo(cx, cy + s2); ctx.lineTo(cx - s2, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
 
   }
