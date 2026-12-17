@@ -18,7 +18,7 @@ import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (upda
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
 import { clientKey } from "../data.js"; // (update 500)
 import { goOf } from "../strategy.js";
-import { lieOfTip } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
+import { lieOfTip, capCircle } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
 
 const st = { hole: 1, pin: {}, view: "field", mode: "score", shot: "1", calOn: true /* (update 1199) Cal's targets on by default */ }; // (kept while the app is open)
 
@@ -964,6 +964,12 @@ export async function drawHeat(ctx, course) {
     const n = st.hole;
     let read = readFor(data.insights?.holes?.[n]?.strategy, pinNow?.merged || [st.pin[n]]);
     if (read && prof && who) read = playerAim(read, prof);
+    // (update 1522) the player's own Avoid off the tee (made here, for them) kept to the same rule as the rest: at most 5% fairway
+    if (read?.r?.items?.some((it) => it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) {
+      const M = [ov, greenMap()].find((o) => o?.map?.lies?.includes("fairway"));
+      if (M) read = { ...read, r: { ...read.r, items: read.r.items.map((it) => { if (!(it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) return it;
+        const a = it.at[0], p = capCircle(a[0], a[1], a[2], M, "fairway", 0.05); return p ? { ...it, at: [[p[0], p[1], ...a.slice(2)], ...it.at.slice(1)] } : { ...it, at: [] }; }) } };
+    }
     // (update 597) only the tips for the shot picked: Shot 1 on a par 4 or 5, the tee (aim, avoid); the approach shot (a
     // par 3's Shot 1, a par 4's Shot 2, a par 5's Shot 2 and 3), the misses; a par 5's Shot 2, going for it or laying up too
     const k = kOf(n, par), teeTip = (it) => it.k === "tee" || (it.k === "surprise" && /^Surprise: drives/.test(it.t));

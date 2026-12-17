@@ -161,8 +161,8 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null, shots = null, mAd
   /* (update 1521) smoother from one section to the next: each blended with the sections round it (itself twice, its neighbours
      round the radar and in and out once), twice; then never easier farther out on the same line: each ring at least as hard
      as the one inside it */
-  for (let pass = 0; pass < 2; pass++) { const at = new Map(segs.map((s) => [`${s.dir}|${s.band}`, s.e]));
-    for (const s of segs) { let t = 2 * at.get(`${s.dir}|${s.band}`), w = 2;
+  for (let pass = 0; pass < 1; pass++) { const at = new Map(segs.map((s) => [`${s.dir}|${s.band}`, s.e])); // (update 1522: lighter: once, itself counted four times)
+    for (const s of segs) { let t = 4 * at.get(`${s.dir}|${s.band}`), w = 4;
       for (const [dd, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = at.get(`${(s.dir + dd + RADAR_N) % RADAR_N}|${s.band + db}`); if (v != null) { t += v; w++; } }
       s.e = t / w; } }
   // (pooled, not lifted: where a ring is easier than the one inside it, the two (and any more caught up) take their average, weighted

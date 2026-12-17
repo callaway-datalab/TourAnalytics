@@ -107,3 +107,16 @@ export function calShots(rows) {
   for (const T of trails.values()) for (const q of T.qs) q.s = T.s;
   return by;
 }
+
+/** (update 1522) a circle kept to at most `cap` of one lie (from a map's lies: { map: { cls, lies }, s, gw, gh }): moved the
+ *  shortest way that does it, up to its own size; null when nowhere within that does (it's left out then). For the circles
+ *  made for the player picked (their own Avoid off the tee), which aren't in the targets the rebuild made final. */
+export function capCircle(cx, cy, R, lieMap, lie, cap = 0.05) {
+  const L = lieMap?.map, li = L?.lies ? L.lies.indexOf(lie) : -1; if (li < 0 || !(R > 0)) return [cx, cy];
+  const st = Math.max(0.5, R / 12), share = (x, y) => { let c = 0, t = 0; for (let yy = -R; yy <= R; yy += st) for (let xx = -R; xx <= R; xx += st) { if (xx * xx + yy * yy > R * R) continue;
+    const i = Math.round((x + xx) * lieMap.s), j = Math.round((y + yy) * lieMap.s); if (i < 0 || j < 0 || i >= lieMap.gw || j >= lieMap.gh) continue; t++; if (L.cls[j * lieMap.gw + i] === li) c++; } return t ? c / t : 0; };
+  if (share(cx, cy) <= cap) return [cx, cy];
+  const offs = []; for (let r = 1; r <= 8; r++) for (let a = 0; a < 16; a++) offs.push([(r * R) / 8, (a * Math.PI) / 8]);
+  for (const [d, a] of offs) { const x = cx + d * Math.cos(a), y = cy + d * Math.sin(a); if (share(x, y) <= cap) return [x, y]; }
+  return null;
+}
