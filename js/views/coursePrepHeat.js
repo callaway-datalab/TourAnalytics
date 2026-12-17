@@ -18,7 +18,7 @@ import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (upda
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
 import { clientKey } from "../data.js"; // (update 500)
 import { goOf } from "../strategy.js";
-import { lieOfTip, capCircle, shotEdge, tabPool, teeReach, distPrior, teeAim } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
+import { lieOfTip, capCircle, shotEdge, tabPool, teeReach, distPrior, teeAim, teeAvoid } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
 
 const st = { hole: 1, pin: {}, view: "field", mode: "score", shot: "1", calOn: true /* (update 1199) Cal's targets on by default */ }; // (kept while the app is open)
 
@@ -1027,12 +1027,17 @@ export async function drawHeat(ctx, course) {
       const zs = ai >= 0 ? rawZones(Z, n, st.pin[n], par, 1) : null, ta = zs?.raw ? teeAim(zs.zones, { ppy: zs.ppy, teeAt: zs.teeAt, reach: zs.hiY, par, prior: zs.prior }) : null;
       if (ta) { const items = [...read.r.items], it = items[ai];
         items[ai] = { ...it, t: String(it.t).replace(/^Aim for .+? around \d+ yds off the tee \([^)]*\)/, `Aim for ${ta.name} around ${ta.yds} yds off the tee (${ta.v}, ${ta.n < 15 ? "only " : ""}${ta.n} samples)`), at: [[Math.round(ta.x), Math.round(ta.y), ta.R, "good"]] };
+        /* (update 1536) and their Avoid the same way: the worst rough or bunker spot on their heatmap, at most 5% fairway, clear of
+           the aim; none when nothing is 0.1 worse than the aim */
+        const vi = items.findIndex((it) => it.mine && it.k === "tee" && it.h === "Avoid"), tv = teeAvoid(zs.zones, { ppy: zs.ppy, teeAt: zs.teeAt, reach: zs.hiY, par, prior: zs.prior, aim: ta });
+        const av = tv ? { k: "tee", h: "Avoid", t: `Stay out of ${tv.name} around ${tv.yds} yds off the tee (${tv.v}, ${tv.n < 15 ? "only " : ""}${tv.n} samples).`, at: [[Math.round(tv.x), Math.round(tv.y), tv.R, "bad"]], mine: true, placed: true } : null;
+        if (vi >= 0) { if (av) items[vi] = av; else items.splice(vi, 1); } else if (av) items.splice(ai + 1, 0, av);
         read = { ...read, r: { ...read.r, items } }; } }
     // (update 1522) the player's own Avoid off the tee (made here, for them) kept to the same rule as the rest: at most 5% fairway
     if (read?.r?.items?.some((it) => it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) {
       const M = [ov, greenMap()].find((o) => o?.map?.lies?.includes("fairway")), shotsH = rawBy?.get(st.hole)?.shots || [], ppyH = ppyOf(st.hole, shotsH) || 3;
       const edge = shotsH.length ? shotEdge(shotsH, ppyH) : null; // (update 1524: the fairway's edge from the shots' lies)
-      if (M || edge) read = { ...read, r: { ...read.r, items: read.r.items.map((it) => { if (!(it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) return it;
+      if (M || edge) read = { ...read, r: { ...read.r, items: read.r.items.map((it) => { if (!(it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length) || it.placed) return it; /* (update 1536: one placed by teeAvoid already keeps to 5%) */
         const a = it.at[0], p = capCircle(a[0], a[1], a[2], M, "fairway", 0.05, edge);
         /* (update 1524) its outline (drawn in place of the circle) moved with it: before, only the centre moved, so it looked unmoved */
         return p ? { ...it, at: [[p[0], p[1], a[2], a[3], Array.isArray(a[4]) ? a[4].map(([hx, hy]) => [hx + p[0] - a[0], hy + p[1] - a[1]]) : a[4], ...a.slice(5)], ...it.at.slice(1)] } : { ...it, at: [] }; }) } };

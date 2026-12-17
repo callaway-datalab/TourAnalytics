@@ -36,7 +36,12 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       if (ai >= 0 && par >= 4) { const { teeAt, hiY } = teeReach(list, ids, ppyT);
         const zones = tabPool(list, ids, 1, par, ppyT).filter((q) => q.s != null && (!teeAt || Math.hypot(q.x - teeAt[0], q.y - teeAt[1]) / ppyT <= hiY)).map((q) => ({ x: q.x, y: q.y, L: q.lie, v: q.s, field: q.s, px: q.px, py: q.py }));
         const ta = teeAim(zones, { ppy: ppyT, teeAt, reach: hiY, par });
-        if (ta) { src = [...src]; src[ai] = { k: "tee", h: "Aim", t: `Aim for ${ta.name} around ${ta.yds} yds off the tee (${ta.v}, ${nTxt(ta.n)}).`, at: [[Math.round(ta.x), Math.round(ta.y), Math.round(ta.R * 10) / 10, "good", 10, false]], fixed: 1 }; } } }
+        if (ta) { src = [...src]; src[ai] = { k: "tee", h: "Aim", t: `Aim for ${ta.name} around ${ta.yds} yds off the tee (${ta.v}, ${nTxt(ta.n)}).`, at: [[Math.round(ta.x), Math.round(ta.y), Math.round(ta.R * 10) / 10, "good", 10, false]], fixed: 1 };
+          /* (update 1536) and the Avoid the same way (the worst rough or bunker spot as the heatmap colours it); none when nothing is
+             worse than the aim by 0.1 */
+          const tv = teeAvoid(zones, { ppy: ppyT, teeAt, reach: hiY, par, aim: ta }), vi = src.findIndex((it) => it.k === "tee" && !it.mine && (it.h === "Avoid" || /^Stay out/.test(it.t)));
+          const av = tv ? { k: "tee", h: "Avoid", t: `Stay out of ${tv.name} around ${tv.yds} yds off the tee (${tv.v}, ${nTxt(tv.n)}).`, at: [[Math.round(tv.x), Math.round(tv.y), Math.round(tv.R * 10) / 10, "bad", 10, false]], fixed: 1, mainLie: tv.lie } : null;
+          if (vi >= 0) { if (av) src[vi] = av; else src.splice(vi, 1); } else if (av) src.splice(ai + 1, 0, av); } } }
     const fin1 = (it) => { if (it.fixed) { const { fixed: _f, ...o } = it; return o; }
       // (update 738) a miss with no lie named ("miss long"): every shot in its circle that missed the green
       const a = it.at?.[0], L = a ? (it.k === "miss" || it.k === "tee" ? "miss" : lieOfTip(it)) : null; if (!a || !L) return it; /* (update 997: a target counts every shot off the green inside it, whatever its lie) */
@@ -213,7 +218,7 @@ export function distPrior(zones, ppy) {
 export const discW = (d) => (d <= 1 ? 1 : d < 1.1 ? (1.1 - d) / 0.1 : 0);
 /** the best spot for a circle of R yds on a lie's shots: lowest score as the heatmap colours it, with minN or more of that
  *  lie's shots inside; ok(x, y): a spot it may sit on. { x, y, n, avg (the shots' own average, as the circle tool shows), val } */
-export function bestAim(zones, { ppy, R = 10, k0 = 3, minN = 10, prior, ok = () => true, lie = "fairway" }) {
+export function bestAim(zones, { ppy, R = 10, k0 = 3, minN = 10, prior, ok = () => true, lie = "fairway", worst = false }) { // (update 1536: worst, the highest instead: Cal's Avoid)
   const fw = zones.filter((z) => z.L === lie); if (fw.length < minN) return null;
   const rp = R * (ppy || 3), cell = 1.1 * rp, G = new Map();
   for (const z of fw) { const kk = `${Math.floor(z.x / cell)}|${Math.floor(z.y / cell)}`; (G.get(kk) || G.set(kk, []).get(kk)).push(z); }
@@ -225,7 +230,8 @@ export function bestAim(zones, { ppy, R = 10, k0 = 3, minN = 10, prior, ok = () 
       const d = Math.hypot(z.x - x, z.y - y) / rp, e = discW(d); if (!e) continue; s += e * z.v; w += e; if (d <= 1) { n++; sf += z.field ?? z.v; } }
     if (n < minN || !ok(x, y)) continue;
     const val = (s + k0 * prior.at(lie, x, y)) / (w + k0);
-    if (!best || val < best.val - 1e-9 || (Math.abs(val - best.val) <= 1e-9 && n > best.n)) best = { x, y, n, avg: sf / n, val };
+    const better = worst ? val > (best?.val ?? -Infinity) + 1e-9 : val < (best?.val ?? Infinity) - 1e-9;
+    if (!best || better || (Math.abs(val - best.val) <= 1e-9 && n > best.n)) best = { x, y, n, avg: sf / n, val, lie };
   }
   return best;
 }
@@ -243,4 +249,22 @@ export function teeAim(zones, { ppy, teeAt, reach = Infinity, par = 4, prior = n
   const ls = fw.map((z) => lat(z.x, z.y)).sort((a, c) => a - c), t1 = ls[Math.floor(ls.length / 3)], t2 = ls[Math.floor((2 * ls.length) / 3)], la = lat(b.x, b.y);
   const name = ls.length < 24 ? "the fairway" : la < t1 ? "the left side of the fairway" : la > t2 ? "the right side of the fairway" : "the middle of the fairway";
   return { ...b, name, yds: Math.round(far(b.x, b.y) / 5) * 5, R: 10 * (ppy || 3), v: (par + b.avg).toFixed(2) };
+}
+
+/** (update 1536) Cal's tee Avoid placed the same way: the highest-scoring spot on the rough or the bunkers as the heatmap colours
+ *  them, a 10 yd circle with 8 or more of that lie's shots inside, at most 5% of it over the fairway (read from the shots' lies),
+ *  no farther than reach, clear of the aim, and worse than the aim by 0.1 or more; named by its side and lie */
+export function teeAvoid(zones, { ppy, teeAt, reach = Infinity, par = 4, prior = null, aim = null }) {
+  if (!teeAt) return null;
+  const pr = prior || distPrior(zones, ppy), lieAt = lieByShots(zones, ppy), far = (x, y) => Math.hypot(x - teeAt[0], y - teeAt[1]) / (ppy || 3), rp = 10 * (ppy || 3);
+  const ring = []; for (let r = 0.2; r <= 1.001; r += 0.2) for (let k = 0; k < Math.round(12 * r) + 4; k++) { const a = (2 * Math.PI * k) / (Math.round(12 * r) + 4); ring.push([r * Math.cos(a), r * Math.sin(a)]); }
+  const fwShare = (x, y) => { let c = 0, t = 0; for (const [dx, dy] of ring) { const l = lieAt(x + dx * rp, y + dy * rp); if (!l) continue; t++; if (l === "fairway") c++; } return t ? c / t : 0; };
+  const clear = (x, y) => !aim || Math.hypot(x - aim.x, y - aim.y) >= rp + (aim.R || rp) - 2 * (ppy || 3);
+  let b = null;
+  for (const lie of ["rough", "bunker"]) { const c = bestAim(zones, { ppy, R: 10, minN: 8, prior: pr, lie, worst: true, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === lie && clear(x, y) && fwShare(x, y) <= 0.05 }); if (c && (!b || c.val > b.val)) b = c; }
+  if (!b || (aim && b.val < aim.val + 0.1)) return null;
+  const fw = zones.filter((z) => z.L === "fairway"); if (!fw.length) return null;
+  const mx = fw.reduce((t, z) => t + z.x, 0) / fw.length, my = fw.reduce((t, z) => t + z.y, 0) / fw.length, ux = mx - teeAt[0], uy = my - teeAt[1], ul = Math.hypot(ux, uy) || 1;
+  const la = (ux * (b.y - teeAt[1]) - uy * (b.x - teeAt[0])) / ul, side = la < 0 ? "left" : "right";
+  return { ...b, name: b.lie === "bunker" ? `the ${side} fairway bunkers` : `the ${side} rough`, yds: Math.round(far(b.x, b.y) / 5) * 5, R: rp, v: (par + b.avg).toFixed(2) };
 }

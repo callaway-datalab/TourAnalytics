@@ -34,10 +34,10 @@ const wQuant = (pairs, q) => { const a = pairs.filter((p) => Number.isFinite(p[0
 export const AIM_STEPS = [0.03, 0.08, 0.15];
 export const AIM_COLS = [[48, 209, 88], [255, 214, 10], [255, 159, 10], [255, 69, 58]];
 export const aimBand = (d) => { let b = 0; while (b < AIM_STEPS.length && d > AIM_STEPS[b] + 1e-9) b++; return b; };
-export const RADAR_FT = [10, 20, 30, 40, 50, 60, 70, 80]; // (update 1528: an eighth ring, to 80 ft)
+export const RADAR_FT = [10, 20, 30, 40, 50, 60, 70, 80, 90]; // (update 1528: an eighth ring, to 80 ft; 1536: a ninth, to 90)
 // (update 1517: a fifth ring; 1518: seven, out to 70 ft)
 // (update 1513) sixteen directions (each of the eight cut in half), clockwise from long as the player looks at the pin
-const DIRS = ["long", "long, a touch right", "long-right", "right, a touch long", "right", "right, a touch short", "short-right", "short, a touch right", "short", "short, a touch left", "short-left", "left, a touch short", "left", "left, a touch long", "long-left", "long, a touch left"];
+const DIRS = ["long", "long-right", "right", "short-right", "short", "short-left", "left", "long-left"]; // (update 1536: eight to a ring, was sixteen)
 export const RADAR_N = DIRS.length, RADAR_DEG = 360 / RADAR_N;
 export function greenAim(Z, ov, pin, { scale = 1, from = null, shots = null, mAdj = 0 } = {}) { // (mAdj: the map's scores to a birdie putt's: par - 2 less the shots played to get there) // (update 1520) shots: every putt at this pin ({ x, y, n, s: its strokes to hole out less 2 })
   const map = ov?.map, gi = map?.lies ? map.lies.indexOf("green") : -1;
@@ -181,9 +181,9 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null, shots = null, mAd
     /* (update 1526) with the putts: the block whose putts holed out best (their own average, at least 5 of them), so the best
        zone and the pop-up's numbers are the same thing */
     if (shots) { const ks = four.map((s) => `${s.dir}|${s.band}`), n = ks.reduce((t, k) => t + (secN.get(k) || 0), 0); if (n < 5) continue;
-      const e = ks.reduce((t, k) => t + (secS.get(k) || 0), 0) / n; if (!box || e < box.e) box = { dir: d, band: b, e, n, name: DIRS[d % 2 ? d2 : d] }; continue; }
+      const e = ks.reduce((t, k) => t + (secS.get(k) || 0), 0) / n; if (!box || e < box.e) box = { dir: d, band: b, e, n, name: `${DIRS[d]} to ${DIRS[d2]}` }; continue; }
     const e = four.reduce((t, s) => t + s.e, 0) / 4;
-    if (!box || e < box.e) box = { dir: d, band: b, e, name: DIRS[d % 2 ? d2 : d] }; }
+    if (!box || e < box.e) box = { dir: d, band: b, e, name: `${DIRS[d]} to ${DIRS[d2]}` }; }
   const radar = { f: [fx, fy], r: [rx, ry], radii, segs, best: bestSeg, box };
   let anyDead = false; for (let k = 0; k < dead.length && !anyDead; k++) if (dead[k]) anyDead = true;
   return { radar, anyDead, mask, Eat, deadPx, best: { x: pin.x + best.u * ppy, y: pin.y + best.v * ppy, e: best.e }, pinE: Eat(pin.x, pin.y), onGreen: onP, puttFt: onP ? (3 * putt) / onP : null, spread: [Math.sqrt(l1), Math.sqrt(l2)], ppy };

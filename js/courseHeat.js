@@ -984,8 +984,8 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     const at = (dx, dy) => { const [qx, qy] = toDisp(pin.x + dx * A.ppy, pin.y + dy * A.ppy, W, rot); return [qx * sx, qy * sy]; };
     const dirAt = (deg, r) => { const a = (deg * Math.PI) / 180; return [(R.f[0] * Math.cos(a) + R.r[0] * Math.sin(a)) * r, (R.f[1] * Math.cos(a) + R.r[1] * Math.sin(a)) * r]; };
     const seg = (sg) => { const r1 = R.radii[sg.band], r2 = R.radii[sg.band + 1], a0 = (sg.dir - 0.5) * RADAR_DEG, pts = []; // (update 1513: sixteen to a ring)
-      for (let t = 0; t <= 8; t++) pts.push(at(...dirAt(a0 + (RADAR_DEG * t) / 8, r2)));
-      for (let t = 8; t >= 0; t--) pts.push(at(...dirAt(a0 + (RADAR_DEG * t) / 8, r1)));
+      for (let t = 0; t <= 16; t++) pts.push(at(...dirAt(a0 + (RADAR_DEG * t) / 16, r2))); /* (update 1536: wider sections, smoother arcs) */
+      for (let t = 16; t >= 0; t--) pts.push(at(...dirAt(a0 + (RADAR_DEG * t) / 16, r1)));
       g2.beginPath(); pts.forEach(([x, y], i) => (i ? g2.lineTo(x, y) : g2.moveTo(x, y))); g2.closePath(); };
     /* (update 1518) the sections drawn on their own layer, then cut to the green's outline (the green read from the map), so the
        ones running off the green end at its edge */
