@@ -178,9 +178,20 @@ export async function drawHeat(ctx, course) {
      regulation, k shots, plus its strokes to hole out from there) */
   /* (update 1520) every putt at this pin (whatever shot it was), each as a birdie putt: its strokes to hole out less 2 (a spot's
      number read as the heatmap reads it: strokes to hole out, a hole score, or already against par in regulation) */
-  const greenShots = (P, parN) => (P?.rows || []).filter((r) => r.x != null && lieName(r.lie) === "green" && Number.isFinite(r.v)).map((r) => ({ x: r.x, y: r.y, n: r.n || 1, s: data.toGo ? r.v - 2 : r.v >= 1.5 ? r.v - parN : r.v }));
-  const withAim = (o, Zp, n, pid, parN) => { if (!o || o.aimDone) return o; o.aimDone = true;
-    if (isApproachTab(kOf(n, parN), parN)) { try { const P = data.holes?.[n]?.pins?.[pid], A = greenAim(Zp, o, P, { scale: aimScale(n, P, parN), from: aimFrom(n, P, parN), shots: greenShots(P, parN), mAdj: parN - 2 - (kOf(n, parN) || parN - 2) /* (update 1518; 1519: sections where approaches finished on the green, coloured by their scores) */ }); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
+  /* (update 1526) the putts from the raw shots when the course has them (the same ones the pop-up counts, so the radar, its best
+     zone and the pop-up agree): each its strokes to hole out less 2; else the map's rows */
+  const rawPutts = (n, pid) => { const P = data.holes?.[n]?.pins?.[pid], ids = new Set((P?.merged || [pid]).map(String));
+    return (rawBy?.get(n)?.shots || []).filter((q) => ids.has(q.pid) && q.lie === "green" && Number.isFinite(q.v)); };
+  const greenShots0 = (P, parN) => (P?.rows || []).filter((r) => r.x != null && lieName(r.lie) === "green" && Number.isFinite(r.v)).map((r) => ({ x: r.x, y: r.y, n: r.n || 1, s: data.toGo ? r.v - 2 : r.v >= 1.5 ? r.v - parN : r.v }));
+  const greenShots = (P, parN, n, pid) => (meta.rawChunks ? rawPutts(n, pid).map((q) => ({ x: q.x, y: q.y, n: 1, s: q.v - 2 })) : greenShots0(P, parN));
+  let rawWait = null;
+  const withAim = (o, Zp, n, pid, parN) => { if (!o || o.aimDone) return o;
+    // (update 1526) a course with raw shots: the radar waits for them (it appears once, from the putts the pop-up counts)
+    if (meta.rawChunks && !rawBy && isApproachTab(kOf(n, parN), parN)) { o.aimWait = true;
+      rawWait ||= rawIndex().catch(() => null).then(() => { if (ov?.aimWait) { ov.aimWait = false; withAim(ov, Z, st.hole, st.pin[st.hole], par); paint(); } });
+      return o; }
+    o.aimDone = true; o.aimWait = false;
+    if (isApproachTab(kOf(n, parN), parN)) { try { const P = data.holes?.[n]?.pins?.[pid], A = greenAim(Zp, o, P, { scale: aimScale(n, P, parN), from: aimFrom(n, P, parN), shots: greenShots(P, parN, n, pid), mAdj: parN - 2 - (kOf(n, parN) || parN - 2) /* (update 1518; 1519: sections where approaches finished on the green, coloured by their scores) */ }); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
     return o; };
   // (update 1505) the spread is the field's, scaled by the player picked's approach skill from where the field usually hits
   // its approach (the shot before's finishes; a par 3's yardage): strokes gained a shot s, spread e^(−s / 0.4) times the
@@ -667,17 +678,18 @@ export async function drawHeat(ctx, course) {
     const shadeLine = (act) => (act == null || Math.abs(act - pSel) >= 0.05 ? el("p", { class: "muted small" }, `Shaded as ${pSel.toFixed(2)}${act == null ? "" : " (few putts here, so blended with the green's putting round it)"}; best zone ${(ref.e + 2).toFixed(2)}.`) : el("p", { class: "muted small" }, `Best zone ${(ref.e + 2).toFixed(2)}.`));
     const aimLine = shadeLine(null);
     mount(pop, [head, title, aimLine, el("p", { class: "muted small" }, "Loading the shots\u2026")]); pop.hidden = false; placeDot(); drawSpot(); requestAnimationFrame(placeDot);
-    const got = await spotShots(); if (!spot || spot.sel !== sel) return;
+    await rawIndex().catch(() => null); if (!spot || spot.sel !== sel) return;
     // the shots that finished in the sections (as the circle counts them: each as if there in regulation)
-    const keys = new Set(sel.map((q) => `${q.dir}|${q.band}`)), inSel = (got?.pool || []).filter((q) => { if (q.lie !== "green") return false; /* (update 1525: putts only, as the radar) */ const o = radarOf(q.x, q.y); return o && keys.has(`${o.dir}|${o.band}`); });
+    const keys = new Set(sel.map((q) => `${q.dir}|${q.band}`)), inSel = rawPutts(st.hole, st.pin[st.hole]).filter((q) => { const o = radarOf(q.x, q.y); return o && keys.has(`${o.dir}|${o.band}`); }); /* (update 1526: every putt at this pin, as the radar counts them) */
     const act = inSel.length ? inSel.reduce((t, q) => t + q.v, 0) / inSel.length : null;
     const putLine = act == null ? null : el("p", { class: "small" }, [`Putts from here: `, el("b", {}, act.toFixed(2)), ` to hole out (${inSel.length} ${inSel.length === 1 ? "putt" : "putts"})`]);
-    const stats = (qs, label) => { const sv0 = qs.filter((q) => q.s != null), n = qs.length; if (!n) return null; const pct = (f) => `${Math.round((100 * qs.filter(f).length) / n)}%`, avgV = qs.reduce((t, q) => t + q.v, 0) / n;
-      const hs = sv0.length ? sv0.reduce((t, q) => t + q.s, 0) / sv0.length : null, pc = (f) => (sv0.length ? `${Math.round((100 * sv0.filter(f).length) / sv0.length)}%` : "\u2014");
-      return el("tr", {}, [el("td", {}, label), el("td", { class: "num" }, String(n)), el("td", { class: "num" }, hs == null ? "\u2014" : sc(hs)), el("td", { class: "num" }, avgV.toFixed(2)), el("td", { class: "num" }, pct((q) => q.v <= 1)), el("td", { class: "num" }, pct((q) => q.v >= 3)), el("td", { class: "num" }, pc((q) => q.s < 0)), el("td", { class: "num" }, pc((q) => q.s > 0))]); };
+    /* (update 1526) the putts' own numbers: how many, their average, how often one, two, three or more, and the score that is
+       on in regulation (par less 2, plus the putts) */
+    const stats = (qs, label) => { const n = qs.length; if (!n) return null; const pct = (f) => `${Math.round((100 * qs.filter(f).length) / n)}%`, avgV = qs.reduce((t, q) => t + q.v, 0) / n;
+      return el("tr", {}, [el("td", {}, label), el("td", { class: "num" }, String(n)), el("td", { class: "num" }, avgV.toFixed(2)), el("td", { class: "num" }, pct((q) => q.v <= 1)), el("td", { class: "num" }, pct((q) => q.v === 2)), el("td", { class: "num" }, pct((q) => q.v >= 3)), el("td", { class: "num" }, sc(avgV - 2))]); };
     const mine = who ? inSel.filter((q) => q.key === who.key) : [];
     const rows = [stats(inSel, "All"), mine.length ? stats(mine, String(who.label || "").split(" ").filter(Boolean).at(-1) || "Player") : null].filter(Boolean);
-    mount(pop, [head, title, putLine, shadeLine(act), rows.length ? el("table", { class: "plain sh-pop-t sh-radar-tbl" }, [el("thead", {}, el("tr", {}, ["", "Putts", "Score", "Avg putts", "1-putt", "3-putt", "Birdie", "Bogey+"].map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows)])
+    mount(pop, [head, title, putLine, shadeLine(act), rows.length ? el("table", { class: "plain sh-pop-t sh-radar-tbl" }, [el("thead", {}, el("tr", {}, ["", "Putts", "Avg putts", "1-putt", "2-putt", "3-putt+", "Score on in reg."].map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows)])
       : el("p", { class: "muted small" }, sel.length > 1 ? "No putts from these sections on this pin." : "No putts from this section on this pin. Tap + to take in the sections round it.")]);
     requestAnimationFrame(placeDot);
   }

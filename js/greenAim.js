@@ -176,7 +176,12 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null, shots = null, mAd
      other, all four on the green) with the lowest average score; its name from the main direction of the two (the even one) */
   const segAt = new Map(segs.map((s) => [`${s.dir}|${s.band}`, s])); let box = null;
   for (let d = 0; d < RADAR_N; d++) for (let b = 0; b + 1 < RADAR_FT.length; b++) { const d2 = (d + 1) % RADAR_N, four = [[d, b], [d2, b], [d, b + 1], [d2, b + 1]].map(([x, y]) => segAt.get(`${x}|${y}`));
-    if (four.some((s) => !s)) continue; const e = four.reduce((t, s) => t + s.e, 0) / 4;
+    if (four.some((s) => !s)) continue;
+    /* (update 1526) with the putts: the block whose putts holed out best (their own average, at least 5 of them), so the best
+       zone and the pop-up's numbers are the same thing */
+    if (shots) { const ks = four.map((s) => `${s.dir}|${s.band}`), n = ks.reduce((t, k) => t + (secN.get(k) || 0), 0); if (n < 5) continue;
+      const e = ks.reduce((t, k) => t + (secS.get(k) || 0), 0) / n; if (!box || e < box.e) box = { dir: d, band: b, e, n, name: DIRS[d % 2 ? d2 : d] }; continue; }
+    const e = four.reduce((t, s) => t + s.e, 0) / 4;
     if (!box || e < box.e) box = { dir: d, band: b, e, name: DIRS[d % 2 ? d2 : d] }; }
   const radar = { f: [fx, fy], r: [rx, ry], radii, segs, best: bestSeg, box };
   let anyDead = false; for (let k = 0; k < dead.length && !anyDead; k++) if (dead[k]) anyDead = true;
