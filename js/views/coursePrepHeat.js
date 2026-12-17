@@ -415,9 +415,9 @@ export async function drawHeat(ctx, course) {
     const bar = el("i", { class: "sh-grad" }); bar.style.background = `linear-gradient(90deg, ${stops.map(([t]) => `rgb(${rgbAt(t)}) ${t * 100}%`).join(", ")})`;
     // (update 1504; 1505; 1506: Option J) the pin radar's key: the best segment, the colours against it, the pin itself
     const A = ov?.aim, R = A?.radar, sc = (e) => (A.par + e).toFixed(2);
-    const ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`;
+    const ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`, ftOf2 = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b + 1]} ft`;
     const aimKey = R ? el("span", { class: "sh-lg sh-aim-key" }, [
-      el("b", {}, `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)})`), /* (update 1513: no "at the pin"; the radar in the heat map's colours, so one key below) */]) : null;
+      el("b", {}, R.box ? `Pin radar: best zone (white) ${ftOf2(R.box.band)} ${R.box.name} (${sc(R.box.e)})` : `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)})`), /* (update 1514: the white 2 x 2 zone) */ /* (update 1513: no "at the pin"; the radar in the heat map's colours, so one key below) */]) : null;
     mount(legend, [aimKey, el("span", { class: "sh-lg" }, [par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
   }
   const lieList = (z) => { const m = new Map(); for (const r of z.rows) m.set(r.lie || "Any lie", (m.get(r.lie || "Any lie") || 0) + (r.n || 1)); return [...m].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 2).join(" / "); };

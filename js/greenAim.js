@@ -151,7 +151,13 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null } = {}) {
     if (on) segs.push({ dir: di, band: b, e: t / c, name: DIRS[di] }); }
   if (!segs.length) return null;
   const bestSeg = segs.reduce((m, x) => (x.e < m.e ? x : m), segs[0]);
-  const radar = { f: [fx, fy], r: [rx, ry], radii, segs, best: bestSeg };
+  /* (update 1514) the best scoring zone: the 2 x 2 block of sections (two side-by-side directions by two rings next to each
+     other, all four on the green) with the lowest average score; its name from the main direction of the two (the even one) */
+  const segAt = new Map(segs.map((s) => [`${s.dir}|${s.band}`, s])); let box = null;
+  for (let d = 0; d < RADAR_N; d++) for (let b = 0; b + 1 < RADAR_FT.length; b++) { const d2 = (d + 1) % RADAR_N, four = [[d, b], [d2, b], [d, b + 1], [d2, b + 1]].map(([x, y]) => segAt.get(`${x}|${y}`));
+    if (four.some((s) => !s)) continue; const e = four.reduce((t, s) => t + s.e, 0) / 4;
+    if (!box || e < box.e) box = { dir: d, band: b, e, name: DIRS[d % 2 ? d2 : d] }; }
+  const radar = { f: [fx, fy], r: [rx, ry], radii, segs, best: bestSeg, box };
   let anyDead = false; for (let k = 0; k < dead.length && !anyDead; k++) if (dead[k]) anyDead = true;
   return { radar, anyDead, mask, Eat, deadPx, best: { x: pin.x + best.u * ppy, y: pin.y + best.v * ppy, e: best.e }, pinE: Eat(pin.x, pin.y), onGreen: onP, puttFt: onP ? (3 * putt) / onP : null, spread: [Math.sqrt(l1), Math.sqrt(l2)], ppy };
 }
