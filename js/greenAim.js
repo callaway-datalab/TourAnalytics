@@ -38,7 +38,7 @@ export const RADAR_FT = [10, 20, 30, 40, 50, 60, 70]; // (update 1517: a fifth r
 // (update 1513) sixteen directions (each of the eight cut in half), clockwise from long as the player looks at the pin
 const DIRS = ["long", "long, a touch right", "long-right", "right, a touch long", "right", "right, a touch short", "short-right", "short, a touch right", "short", "short, a touch left", "short-left", "left, a touch short", "left", "left, a touch long", "long-left", "long, a touch left"];
 export const RADAR_N = DIRS.length, RADAR_DEG = 360 / RADAR_N;
-export function greenAim(Z, ov, pin, { scale = 1, from = null, shots = null } = {}) { // (update 1518; 1519) shots: the approaches that finished on the green ({ x, y, n, s: the hole's score against par }): a radar section wherever one did, coloured by theirs alone
+export function greenAim(Z, ov, pin, { scale = 1, from = null, shots = null, mAdj = 0 } = {}) { // (mAdj: the map's scores to a birdie putt's: par - 2 less the shots played to get there) // (update 1520) shots: every putt at this pin ({ x, y, n, s: its strokes to hole out less 2 })
   const map = ov?.map, gi = map?.lies ? map.lies.indexOf("green") : -1;
   if (!Z?.zones?.length || gi < 0 || pin?.x == null || pin?.y == null) return null;
   const { gw, gh, s } = ov, cls = map.cls;
@@ -144,15 +144,18 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null, shots = null } = 
   // (update 1518) the approaches that finished in each section
   const secN = new Map(), secS = new Map(); if (shots) for (const q of shots) { if (q?.x == null) continue; const dx = (q.x - pin.x) / ppy, dy = (q.y - pin.y) / ppy, fw = dx * fx + dy * fy, rt = dx * rx + dy * ry, rr = Math.hypot(fw, rt);
     const b = radii.findIndex((v, i) => i && rr <= v) - 1; if (b < 0) continue; const d = ((Math.round(Math.atan2(rt, fw) / ((RADAR_DEG * Math.PI) / 180)) % RADAR_N) + RADAR_N) % RADAR_N, key = `${d}|${b}`, w = q.n || 1; secN.set(key, (secN.get(key) || 0) + w); if (q.s != null) secS.set(key, (secS.get(key) || 0) + q.s * w); }
-  for (let di = 0; di < RADAR_N; di++) for (let b = 0; b < RADAR_FT.length; b++) { let t = 0, c = 0;
+  for (let di = 0; di < RADAR_N; di++) for (let b = 0; b < RADAR_FT.length; b++) { let t = 0, c = 0, tg = 0, cg = 0;
     for (let ai = -1; ai <= 1; ai++) for (let ri = 0; ri < 3; ri++) { const a = ((di * RADAR_DEG + ai * RADAR_DEG / 3) * Math.PI) / 180, r = radii[b] + ((ri + 0.5) / 3) * (radii[b + 1] - radii[b]);
-      const dx = (fx * Math.cos(a) + rx * Math.sin(a)) * r, dy = (fy * Math.cos(a) + ry * Math.sin(a)) * r; t += Eat(pin.x + dx * ppy, pin.y + dy * ppy); c++; }
+      const dx = (fx * Math.cos(a) + rx * Math.sin(a)) * r, dy = (fy * Math.cos(a) + ry * Math.sin(a)) * r, X = pin.x + dx * ppy, Y = pin.y + dy * ppy;
+      if (shots) { const v = Eat(X, Y); t += v; c++; if (onGreen(X, Y)) { tg += v; cg++; } } else { t += Eat(X, Y); c++; } }
     // (update 1509; 1510) a segment 90% or more off the green (checked on a finer grid, 9 x 5 spots) isn't drawn or picked
     let gIn = 0, gAll = 0; for (let ai = -4; ai <= 4; ai++) for (let ri = 0; ri < 5; ri++) { const a = ((di * RADAR_DEG + ai * RADAR_DEG / 9) * Math.PI) / 180, r = radii[b] + ((ri + 0.5) / 5) * (radii[b + 1] - radii[b]);
       gAll++; if (onGreen(pin.x + (fx * Math.cos(a) + rx * Math.sin(a)) * r * ppy, pin.y + (fy * Math.cos(a) + ry * Math.sin(a)) * r * ppy)) gIn++; }
     const on = gIn / gAll > 0.1, key = `${di}|${b}`, sn = shots ? (secN.get(key) || 0) : null;
-    // (update 1519) with the shots: every section with at least one putt in it (however much of it is off the green), its score theirs
-    if (shots) { if (sn >= 1 && secS.has(key)) segs.push({ dir: di, band: b, e: secS.get(key) / sn, name: DIRS[di], n: sn }); }
+    /* (update 1520) with the putts: every section on the green (or with a putt in it), as a birdie putt from there (strokes
+       against par in regulation: one putt -1, two 0, three +1): the putts in it, with three putts' worth of the score of
+       finishing there (the putting fitted to this green: what's filled in where there are none, and what steadies a few) */
+    if (shots) { if (on || sn >= 1) { const m = (cg ? tg / cg : t / c) + mAdj, k0 = 3, e = ((secS.get(key) || 0) + k0 * m) / ((sn || 0) + k0); segs.push({ dir: di, band: b, e, name: DIRS[di], n: sn || 0, m }); } }
     else if (on) segs.push({ dir: di, band: b, e: t / c, name: DIRS[di], n: null }); }
   if (!segs.length) return null;
   const bestSeg = segs.reduce((m, x) => (x.e < m.e ? x : m), segs[0]);

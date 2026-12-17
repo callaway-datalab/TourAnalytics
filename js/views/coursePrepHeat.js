@@ -175,10 +175,11 @@ export async function drawHeat(ctx, course) {
   // (update 1504) on the approach shot's tab the green shows where to aim (greenAim.js), not the heatmap
   /* (update 1519) the approaches that finished on the green at this pin: each spot's hole score against par (the approach in
      regulation, k shots, plus its strokes to hole out from there) */
-  const greenShots = (P, n, parN) => { const k = kOf(n, parN) || Math.max(1, Math.min(2, parN - 2));
-    return (pinForShot(P, k)?.rows || []).filter((r) => r.x != null && lieName(r.lie) === "green" && Number.isFinite(r.v)).map((r) => ({ x: r.x, y: r.y, n: r.n || 1, s: data.toGo ? k + r.v - parN : r.v >= 1.5 ? r.v - parN : r.v /* (as the heatmap reads a spot's number: zonesOf) */ })); };
+  /* (update 1520) every putt at this pin (whatever shot it was), each as a birdie putt: its strokes to hole out less 2 (a spot's
+     number read as the heatmap reads it: strokes to hole out, a hole score, or already against par in regulation) */
+  const greenShots = (P, parN) => (P?.rows || []).filter((r) => r.x != null && lieName(r.lie) === "green" && Number.isFinite(r.v)).map((r) => ({ x: r.x, y: r.y, n: r.n || 1, s: data.toGo ? r.v - 2 : r.v >= 1.5 ? r.v - parN : r.v }));
   const withAim = (o, Zp, n, pid, parN) => { if (!o || o.aimDone) return o; o.aimDone = true;
-    if (isApproachTab(kOf(n, parN), parN)) { try { const P = data.holes?.[n]?.pins?.[pid], A = greenAim(Zp, o, P, { scale: aimScale(n, P, parN), from: aimFrom(n, P, parN), shots: greenShots(P, n, parN) /* (update 1518; 1519: sections where approaches finished on the green, coloured by their scores) */ }); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
+    if (isApproachTab(kOf(n, parN), parN)) { try { const P = data.holes?.[n]?.pins?.[pid], A = greenAim(Zp, o, P, { scale: aimScale(n, P, parN), from: aimFrom(n, P, parN), shots: greenShots(P, parN), mAdj: parN - 2 - (kOf(n, parN) || parN - 2) /* (update 1518; 1519: sections where approaches finished on the green, coloured by their scores) */ }); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
     return o; };
   // (update 1505) the spread is the field's, scaled by the player picked's approach skill from where the field usually hits
   // its approach (the shot before's finishes; a par 3's yardage): strokes gained a shot s, spread e^(−s / 0.4) times the
@@ -644,7 +645,8 @@ export async function drawHeat(ctx, course) {
     const title = el("p", { class: "sh-radar-t" }, [el("b", {}, `${b0 ? RADAR_FT[b0 - 1] : 0}\u2013${RADAR_FT[b1]} ft ${sg0.name}`), sel.length > 1 ? ` (around ${ftOf(sg0.band)} ${sg0.name})` : ""]);
     const sc = (e) => (A.par + e).toFixed(2), eSel = sel.reduce((t, q) => t + q.e, 0) / sel.length, ref = R.box || R.best;
     const nSel = sel.reduce((t, q) => t + (q.n || 0), 0), eW = nSel ? sel.reduce((t, q) => t + q.e * (q.n || 0), 0) / nSel : eSel; /* (update 1519: the putts' own scores, weighted by how many) */
-    const aimLine = el("p", { class: "small" }, [`On the green here: `, el("b", {}, sc(eW)), ` for the hole from ${nSel || "?"} ${nSel === 1 ? "approach" : "approaches"} (best zone ${sc(ref.e)}${eW - ref.e < 0.005 ? ", this is it" : `, +${(eW - ref.e).toFixed(2)}`})`]);
+    const pSel = sel.reduce((t, q) => t + (q.e + 2) * ((q.n || 0) + 3), 0) / sel.reduce((t, q) => t + (q.n || 0) + 3, 0); /* (update 1520: as birdie putts: strokes to hole out) */
+    const aimLine = el("p", { class: "small" }, [`Putts from here: `, el("b", {}, pSel.toFixed(2)), ` to hole out (${nSel} ${nSel === 1 ? "putt" : "putts"} here${nSel < 10 ? ", filled out from the green's putting" : ""}; best zone ${(ref.e + 2).toFixed(2)})`]);
     mount(pop, [head, title, aimLine, el("p", { class: "muted small" }, "Loading the shots\u2026")]); pop.hidden = false; placeDot(); drawSpot(); requestAnimationFrame(placeDot);
     const got = await spotShots(); if (!spot || spot.sel !== sel) return;
     // the shots that finished in the sections (as the circle counts them: each as if there in regulation)
