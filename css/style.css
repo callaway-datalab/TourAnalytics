@@ -7096,3 +7096,8 @@ html[data-theme="light"] .admin-usage .ua-cv.dark { fill: #fff !important; }
 .sh-lg i.sh-aim-sw.gold { background: rgba(212, 180, 131, 0.75); box-shadow: inset 0 0 0 2px #d4b483; }
 .sh-lg i.sh-aim-sw.holds { background: repeating-linear-gradient(45deg, rgba(163, 230, 53, 0.95) 0 2px, rgba(163, 230, 53, 0.18) 2px 5px); }
 .sh-lg i.sh-aim-sw.rolls { background: repeating-linear-gradient(-45deg, #ff453a 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px rgba(255, 69, 58, 0.5); }
+
+/* (update 1515) Zoom to Green beside the zoom buttons; on a phone above them, clear of the heatmap button */
+.sh-zbar .sh-zrow { display: flex; gap: 4px; }
+.sh-zgreen { white-space: nowrap; }
+@media (max-width: 600px) { .sh-zbar { flex-direction: column; align-items: flex-end; } }

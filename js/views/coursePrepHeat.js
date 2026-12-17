@@ -87,13 +87,14 @@ export async function drawHeat(ctx, course) {
   const trKey = el("div", { class: "sh-legend sh-tr-key", hidden: true }); // (the past shots' colours)
   const dot = el("i", { class: "sh-dot", hidden: true, "aria-hidden": "true" });
   const zIn = el("button", { type: "button", class: "sh-zb", "aria-label": "Zoom in" }, "+"), zOut = el("button", { type: "button", class: "sh-zb", "aria-label": "Zoom out" }, "\u2212"), zFit = el("button", { type: "button", class: "sh-zb sh-zfit", "aria-label": "Whole hole", hidden: true }, "Fit");
+  const zGreen = el("button", { type: "button", class: "sh-zb sh-zfit sh-zgreen", "aria-label": "Zoom to the green" }, "Zoom to Green"); // (update 1515)
   // (update 986) a hole with no picture (none uploaded, or it wouldn't load): said, not a blank box
   const imgNote = el("p", { class: "sh-noimg-note", hidden: true });
   const stage = el("div", { class: "sh-stage" }, [zoomBox, dot, imgNote]); // (update 1385: its buttons on the frame, in its corners)
   const sayNoImg = (n, why) => { imgNote.hidden = !why; if (why) imgNote.textContent = why === "none" ? `No image for hole ${n} yet. ${ctx.state?.isAdmin && !effectiveTeam(ctx.state).preview ? `Upload this course\u2019s hole images on Upload Data \u2192 Strategy Maps (a folder named ${meta.courseNum || "with its courseNum"}).` : "It\u2019s on its way."}` : `Hole ${n}\u2019s image couldn\u2019t be loaded. Check your connection and open the hole again.`; };
   /* (update 1331) Cal's targets switched on but none for this shot (too few shots to circle): said on the map */
   const noTgt = el("div", { class: "sh-notgt", hidden: true, role: "status" });
-  const frame = el("div", { class: "sh-frame" }, [stage, pastBtn, heatBtn, el("div", { class: "sh-zbar" }, [zIn, zOut, zFit])]); // (update 1383) the map's box the page's width, blank either side of a narrow hole
+  const frame = el("div", { class: "sh-frame" }, [stage, pastBtn, heatBtn, el("div", { class: "sh-zbar" }, [zGreen, el("div", { class: "sh-zrow" }, [zIn, zOut, zFit])])]); // (update 1383) the map's box the page's width, blank either side of a narrow hole
   const stageWrap = el("div", { class: "sh-stage-wrap", "data-own-taps": "" /* (update 1373: its taps move the circle; not "outside" its pop-up) */ }, [frame, pop, noTgt]); // (update 501: the popup can sit above or below the map)
   const legend = el("div", { class: "sh-legend" });
   queueMicrotask(setHeat); /* (update 997: the button's state once everything's made) */
@@ -745,6 +746,26 @@ export async function drawHeat(ctx, course) {
   function zoomAt(f, cx, cy) { const nz = Math.max(1, Math.min(6, zm.z * f)), k = nz / zm.z; zm.tx = cx - (cx - zm.tx) * k; zm.ty = cy - (cy - zm.ty) * k; zm.z = nz; clampZoom(); applyZoom(); }
   function resetZoom(draw = true) { zm.z = 1; zm.tx = 0; zm.ty = 0; zoomBox.style.transform = ""; stage.classList.remove("zoomed"); zFit.hidden = true; zOut.disabled = true; zIn.disabled = false; if (draw) drawAll(); }
   const mid = () => [stage.clientWidth / 2, stage.clientHeight / 2];
+  /* (update 1515) Zoom to Green: the green (the patch of green the pin sits on, from the map's lies) in the middle, about 60 yds
+     of the hole round it on every side (more along the map's longer side); the green unread, 15 yds round the pin */
+  function greenBox() { const P = pinNow; if (!P || P.x == null || !size.w) return null;
+    const ppy = ov?.aim?.ppy || ppyMemo.get(st.hole) || 3;
+    for (const M of [ov, greenMap()]) { const L = M?.map; if (!L?.cls || !L.lies?.includes("green")) continue;
+      const gi = L.lies.indexOf("green"), gw = M.gw, gh = M.gh, s0 = M.s, cap = 60 * ppy * s0, pi = Math.round(P.x * s0), pj = Math.round(P.y * s0);
+      let seed = -1; for (let r = 0; r <= Math.ceil(3 * ppy * s0) && seed < 0; r++) for (let dj = -r; dj <= r && seed < 0; dj++) for (let di = -r; di <= r; di++) { const i = pi + di, j = pj + dj; if (i >= 0 && j >= 0 && i < gw && j < gh && L.cls[j * gw + i] === gi) { seed = j * gw + i; break; } }
+      if (seed < 0) continue;
+      const seen = new Uint8Array(gw * gh), q = [seed]; seen[seed] = 1; let x0 = gw, x1 = 0, y0 = gh, y1 = 0;
+      while (q.length) { const k = q.pop(), i = k % gw, j = (k - i) / gw; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i2 = i + a, j2 = j + b, k2 = j2 * gw + i2; if (i2 < 0 || j2 < 0 || i2 >= gw || j2 >= gh || seen[k2] || L.cls[k2] !== gi || Math.hypot(i2 - pi, j2 - pj) > cap) continue; seen[k2] = 1; q.push(k2); } }
+      return { x0: x0 / s0, x1: (x1 + 1) / s0, y0: y0 / s0, y1: (y1 + 1) / s0, ppy }; }
+    return { x0: P.x - 15 * ppy, x1: P.x + 15 * ppy, y0: P.y - 15 * ppy, y1: P.y + 15 * ppy, ppy }; }
+  function zoomGreen() { const G = greenBox(); if (!G) return; const m = 60 * G.ppy;
+    // the box's corners on screen as at the whole hole (screenOf is at the zoom now: undone)
+    const pts = [[G.x0 - m, G.y0 - m], [G.x1 + m, G.y0 - m], [G.x0 - m, G.y1 + m], [G.x1 + m, G.y1 + m], [(G.x0 + G.x1) / 2, (G.y0 + G.y1) / 2]].map(([x, y]) => { const [a, b] = screenOf(x, y); return [(a - zm.tx) / zm.z, (b - zm.ty) / zm.z]; });
+    const xs = pts.slice(0, 4).map((p) => p[0]), ys = pts.slice(0, 4).map((p) => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys), [cx, cy] = pts[4];
+    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || !bw || !bh) return;
+    zm.z = Math.max(1, Math.min(6, Math.min(w / bw, h / bh))); zm.tx = w / 2 - cx * zm.z; zm.ty = h / 2 - cy * zm.z; clampZoom(); applyZoom(); }
+  zGreen.addEventListener("click", (e) => { e.stopPropagation(); zoomGreen(); });
   zIn.addEventListener("click", (e) => { e.stopPropagation(); zoomAt(1.6, ...mid()); });
   zOut.addEventListener("click", (e) => { e.stopPropagation(); zoomAt(1 / 1.6, ...mid()); });
   zFit.addEventListener("click", (e) => { e.stopPropagation(); resetZoom(); });
