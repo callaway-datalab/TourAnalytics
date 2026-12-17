@@ -34,7 +34,7 @@ const wQuant = (pairs, q) => { const a = pairs.filter((p) => Number.isFinite(p[0
 export const AIM_STEPS = [0.03, 0.08, 0.15];
 export const AIM_COLS = [[48, 209, 88], [255, 214, 10], [255, 159, 10], [255, 69, 58]];
 export const aimBand = (d) => { let b = 0; while (b < AIM_STEPS.length && d > AIM_STEPS[b] + 1e-9) b++; return b; };
-export const RADAR_FT = [10, 20, 30, 40]; // (the radar's rings; update 1513: a fourth, 30-40 ft)
+export const RADAR_FT = [10, 20, 30, 40, 50]; // (update 1517: a fifth ring, 40-50 ft)
 // (update 1513) sixteen directions (each of the eight cut in half), clockwise from long as the player looks at the pin
 const DIRS = ["long", "long, a touch right", "long-right", "right, a touch long", "right", "right, a touch short", "short-right", "short, a touch right", "short", "short, a touch left", "short-left", "left, a touch short", "left", "left, a touch long", "long-left", "long, a touch left"];
 export const RADAR_N = DIRS.length, RADAR_DEG = 360 / RADAR_N;

@@ -26,7 +26,7 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       const a = it.at?.[0], L = a ? (it.k === "miss" || it.k === "tee" ? "miss" : lieOfTip(it)) : null; if (!a || !L) return it; /* (update 997: a target counts every shot off the green inside it, whatever its lie) */
       const kk = it.k === "tee" ? 1 : k && k > 1 ? k : Math.max(1, Math.min(2, par - 2)); // (the shot whose results the tip is about; update 747: a par 5's approach is Shot 2)
       const pool = list.filter((q) => ids.has(q.pid) && q.v != null && q.st >= 2).map((q) => ({ ...q, s: q.s == null ? null : q.s - q.st + kk + 1 })); // (update 747: every shot from there, as in regulation)
-      const ry = [8, 10].sort((p, q) => Math.abs(p * ppyT - a[2]) - Math.abs(q * ppyT - a[2]))[0], R = ry * ppyT;
+      const ry = it.k === "miss" ? 8 /* (update 1517: every miss round the green an 8 yd circle) */ : [8, 10].sort((p, q) => Math.abs(p * ppyT - a[2]) - Math.abs(q * ppyT - a[2]))[0], R = ry * ppyT;
       const fits = (q) => q.s != null && (L === "miss" ? q.lie !== "green" : q.lie === L);
       const inAt = (cx, cy) => pool.filter((q) => fits(q) && Math.hypot(q.x - cx, q.y - cy) <= R);
       // (update 738) a thin miss circle (under 10 shots): moved up to 3 yds when that takes in shots sitting just outside it

@@ -801,14 +801,16 @@ export async function drawHeat(ctx, course) {
       const seen = new Uint8Array(gw * gh), q = [seed]; seen[seed] = 1; let x0 = gw, x1 = 0, y0 = gh, y1 = 0;
       while (q.length) { const k = q.pop(), i = k % gw, j = (k - i) / gw; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i2 = i + a, j2 = j + b, k2 = j2 * gw + i2; if (i2 < 0 || j2 < 0 || i2 >= gw || j2 >= gh || seen[k2] || L.cls[k2] !== gi || Math.hypot(i2 - pi, j2 - pj) > cap) continue; seen[k2] = 1; q.push(k2); } }
-      return { x0: x0 / s0, x1: (x1 + 1) / s0, y0: y0 / s0, y1: (y1 + 1) / s0, ppy }; }
+      /* (update 1517) a green read bigger than greens are (the fringe or a fairway the same colour): at most 20 yds either side of its middle */
+      const mx = (x0 + x1 + 1) / 2 / s0, my = (y0 + y1 + 1) / 2 / s0, hx = Math.min(20 * ppy, (x1 + 1 - x0) / 2 / s0), hy = Math.min(20 * ppy, (y1 + 1 - y0) / 2 / s0);
+      return { x0: mx - hx, x1: mx + hx, y0: my - hy, y1: my + hy, ppy }; }
     return { x0: P.x - 15 * ppy, x1: P.x + 15 * ppy, y0: P.y - 15 * ppy, y1: P.y + 15 * ppy, ppy }; }
   function zoomGreen() { const G = greenBox(); if (!G) return; const m = 60 * G.ppy;
     // the box's corners on screen as at the whole hole (screenOf is at the zoom now: undone)
     const pts = [[G.x0 - m, G.y0 - m], [G.x1 + m, G.y0 - m], [G.x0 - m, G.y1 + m], [G.x1 + m, G.y1 + m], [(G.x0 + G.x1) / 2, (G.y0 + G.y1) / 2]].map(([x, y]) => { const [a, b] = screenOf(x, y); return [(a - zm.tx) / zm.z, (b - zm.ty) / zm.z]; });
     const xs = pts.slice(0, 4).map((p) => p[0]), ys = pts.slice(0, 4).map((p) => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys), [cx, cy] = pts[4];
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || !bw || !bh) return;
-    zm.z = Math.max(1, Math.min(6, Math.min(w / bw, h / bh))); zm.tx = w / 2 - cx * zm.z; zm.ty = h / 2 - cy * zm.z; clampZoom(); applyZoom(); }
+    zm.z = Math.max(1, Math.min(6, Math.max(w / bw, h / bh))); /* (update 1517: the box fills the map: about 60 yds of hole each side along the map's long side, less along its short side) */ zm.tx = w / 2 - cx * zm.z; zm.ty = h / 2 - cy * zm.z; clampZoom(); applyZoom(); }
   zGreen.addEventListener("click", (e) => { e.stopPropagation(); zoomGreen(); });
   zIn.addEventListener("click", (e) => { e.stopPropagation(); zoomAt(1.6, ...mid()); });
   zOut.addEventListener("click", (e) => { e.stopPropagation(); zoomAt(1 / 1.6, ...mid()); });

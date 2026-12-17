@@ -989,7 +989,7 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     ctx.save(); ctx.lineJoin = "round";
     /* (update 1513) each section in the heat map's colours, on the same scale (blue: birdie more likely, white: par, red: bogey
        more likely; sg.e is the score against par) */
-    for (const sg of R.segs) { const c = rdbu(scoreT(sg.e, A.par || 4)); seg(sg); ctx.fillStyle = `rgba(${c.join(",")},0.85)`; ctx.fill(); ctx.strokeStyle = "rgba(17,17,17,0.7)"; ctx.lineWidth = 1 * u; ctx.stroke(); }
+    for (const sg of R.segs) { const c = rdbu(scoreT(sg.e, A.par || 4)); seg(sg); ctx.fillStyle = `rgba(${c.join(",")},0.85)`; ctx.fill(); ctx.strokeStyle = "rgba(17,17,17,0.18)" /* (update 1517: the borders 75% see-through) */; ctx.lineWidth = 1 * u; ctx.stroke(); }
     /* (update 1514) the best scoring zone (2 x 2 sections) outlined in white, with a dark edge under it so it shows on white sections too */
     if (R.box) { const B = R.box, r1 = R.radii[B.band], r2 = R.radii[B.band + 2], a0 = (B.dir - 0.5) * RADAR_DEG, pts = [];
       for (let t = 0; t <= 16; t++) pts.push(at(...dirAt(a0 + (2 * RADAR_DEG * t) / 16, r2)));
