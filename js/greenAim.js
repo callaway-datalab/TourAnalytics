@@ -158,6 +158,19 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null, shots = null, mAd
     if (shots) { if (on || sn >= 1) { const m = (cg ? tg / cg : t / c) + mAdj, k0 = 3, e = ((secS.get(key) || 0) + k0 * m) / ((sn || 0) + k0); segs.push({ dir: di, band: b, e, name: DIRS[di], n: sn || 0, m }); } }
     else if (on) segs.push({ dir: di, band: b, e: t / c, name: DIRS[di], n: null }); }
   if (!segs.length) return null;
+  /* (update 1521) smoother from one section to the next: each blended with the sections round it (itself twice, its neighbours
+     round the radar and in and out once), twice; then never easier farther out on the same line: each ring at least as hard
+     as the one inside it */
+  for (let pass = 0; pass < 2; pass++) { const at = new Map(segs.map((s) => [`${s.dir}|${s.band}`, s.e]));
+    for (const s of segs) { let t = 2 * at.get(`${s.dir}|${s.band}`), w = 2;
+      for (const [dd, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = at.get(`${(s.dir + dd + RADAR_N) % RADAR_N}|${s.band + db}`); if (v != null) { t += v; w++; } }
+      s.e = t / w; } }
+  // (pooled, not lifted: where a ring is easier than the one inside it, the two (and any more caught up) take their average, weighted
+  // by their putts, so one odd section by the pin doesn't paint its whole line)
+  for (let di = 0; di < RADAR_N; di++) { const line = segs.filter((q) => q.dir === di).sort((a, b) => a.band - b.band), blocks = [];
+    for (const sg of line) { blocks.push({ e: sg.e, w: (sg.n || 0) + 3, m: [sg] });
+      while (blocks.length > 1 && blocks.at(-2).e > blocks.at(-1).e) { const b2 = blocks.pop(), b1 = blocks.pop(); blocks.push({ e: (b1.e * b1.w + b2.e * b2.w) / (b1.w + b2.w), w: b1.w + b2.w, m: [...b1.m, ...b2.m] }); } }
+    for (const bl of blocks) for (const sg of bl.m) sg.e = bl.e; }
   const bestSeg = segs.reduce((m, x) => (x.e < m.e ? x : m), segs[0]);
   /* (update 1514) the best scoring zone: the 2 x 2 block of sections (two side-by-side directions by two rings next to each
      other, all four on the green) with the lowest average score; its name from the main direction of the two (the even one) */

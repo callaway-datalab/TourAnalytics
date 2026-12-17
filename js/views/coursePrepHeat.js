@@ -27,6 +27,7 @@ export async function drawHeat(ctx, course) {
   const back = el("button", { type: "button", class: "link" }, `← ${course.name}`);
   back.addEventListener("click", () => ctx.go({ name: "prepMenu", course }));
   const body = el("div", {}, el("p", { class: "muted ta-loading" }, "Loading the zones…"));
+  let whoLoading = false; // (update 1521) a player picked and their numbers still loading: Cal's circles held till they're in (one set, not the field's then theirs)
   let prof = null, stockOnly = null; // (update 1333: stockOnly, "Me" from the bag alone)
   // (update 594) the player picked: their driving and best approach range, for Cal's Read
   let who = null, ix = null, mineHere = null, trails = null, ready = false; // (trails: the player picked: their rounds here, shot by shot)
@@ -1031,6 +1032,7 @@ export async function drawHeat(ctx, course) {
     while (calSvg.firstChild) calSvg.removeChild(calSvg.firstChild);
     calSvg.style.display = "none"; calKey.hidden = true; noTgt.hidden = true;
     const kS = kOf(st.hole, par), noneMsg = () => { noTgt.textContent = `Not enough shots here for Cal\u2019s targets${kS ? ` on Shot ${kS}` : ""}${pinNow?.merged?.length > 1 || !st.pin[st.hole] ? "" : " to this pin"}.`; noTgt.hidden = false; };
+    if (whoLoading) return; // (update 1521: held till the player's numbers are in)
     if (st.calOn && size.w && data.insights?.holes && !calRead?.r?.items?.some((it) => it.at?.length)) { noneMsg(); return; } // (only where the course has Cal's reads at all)
     if (!st.calOn || !calRead || !size.w) return;
     const W = size.w, Hh = size.h;
@@ -1267,7 +1269,8 @@ export async function drawHeat(ctx, course) {
     requestAnimationFrame(() => placePop(px, py));
   }
   const stockTxt = () => !stockOnly ? "" : stockOnly.drive?.stock ? ` Cal\u2019s targets use your stock yardages from What\u2019s in the Bag (Driver ${stockOnly.drive.stock} yds).` : " Cal\u2019s targets use your stock yardages from What\u2019s in the Bag (add a Driver yardage there to fit the tee shot to you).";
-  async function loadWho() {
+  async function loadWho() { whoLoading = !!who; const me0 = who; try { await loadWho0(); } finally { if (who === me0) { whoLoading = false; paint(); } } }
+  async function loadWho0() {
     ix = null; mineHere = null; trails = null; prof = null; stockOnly = null;
     if (!who) { whoLine.textContent = ""; paint(); return; }
     const me = who; whoLine.textContent = `Loading ${who.label}’s stats…`; paint();
@@ -1298,6 +1301,7 @@ export async function drawHeat(ctx, course) {
     paint();
   }
   ready = true;
+  whoLoading = !!who;
   showHole();
   if (who) loadWho();
 }
