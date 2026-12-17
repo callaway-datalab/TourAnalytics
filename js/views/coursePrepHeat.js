@@ -190,10 +190,13 @@ export async function drawHeat(ctx, course) {
     if (!(yds > 30)) return 1;
     const sk = skillFor(ix, { cat: "Approach", lie: k >= 2 ? "fairway" : "tee", d: `${Math.round(yds)} yds` });
     return sk && Number.isFinite(sk.sg) ? Math.max(0.6, Math.min(1.8, Math.exp(-sk.sg / 0.4))) : 1; };
+  // (update 1511) the overlay of hole n once it's built (its lie map: the same for every pin and shot), or null after 10 s
+  let ovHole = null, ovImg = false;
+  const ovFor = (n) => new Promise((res) => { const t0 = Date.now(), want = `${meta.id}|${n}`; const tick = () => { if (ov && ovHole === want && (ov.map || ovImg)) return res(ov); /* (a picture with one lie has no map: no limits to apply) */ if (Date.now() - t0 > 10000 || st.hole !== n) return res(null); setTimeout(tick, 100); }; tick(); });
   const rebuild = () => {
     if (!Z || !size.w) { ov = null; return; }
     const k = memoKey(st.hole, st.pin[st.hole], par, img.naturalWidth ? 1 : 0);
-    ov = withAim(ovMemo.get(k) || buildOverlay(img.naturalWidth ? img : null, Z, { W: size.w, H: size.h, par, mode: "score", learn: learnOf(data.holes?.[st.hole]), learnKey: `${meta.id}|${st.hole}` }), Z, st.hole, st.pin[st.hole], par);
+    ovHole = `${meta.id}|${st.hole}`; ovImg = !!img.naturalWidth; ov = withAim(ovMemo.get(k) || buildOverlay(img.naturalWidth ? img : null, Z, { W: size.w, H: size.h, par, mode: "score", learn: learnOf(data.holes?.[st.hole]), learnKey: `${meta.id}|${st.hole}` }), Z, st.hole, st.pin[st.hole], par);
     memoPut(k, ov);
     prewarm();
   };
@@ -897,7 +900,10 @@ export async function drawHeat(ctx, course) {
     const k = kOf(n, par), teeTip = (it) => it.k === "tee" || (it.k === "surprise" && /^Surprise: drives/.test(it.t));
     const keep = (it) => (!k ? true : k === 1 && par >= 4 ? teeTip(it) : it.k === "layup" ? par >= 5 && k === 2 : !teeTip(it));
     if (read?.r?.items) { const items = read.r.items.filter(keep); read = { ...read, r: { ...read.r, items: items.length ? items : [{ k: "", h: "", t: `No tips for Shot ${k} on this pin yet.` }] } }; }
-    calRead = read;
+    // (update 1511) circles that still need their recount aren't drawn until it's done: the stored ones showed first and
+    // jumped a moment later (a red circle over the fairway, then moved off it)
+    const pending = !!read?.r?.items?.some((it) => it.at?.length && !it.recounted);
+    calRead = pending ? { ...read, pending: true } : read;
     if (!read?.r?.items?.length) { stratBox.hidden = true; mount(stratBox, null); return; }
     // (update 721) each tip's circle counted again the way the circle tool counts it (this pin, combined pins together, the
     // shot's own results, the tool's yards), so the numbers in the tip are what the tool shows for that circle
@@ -907,6 +913,7 @@ export async function drawHeat(ctx, course) {
   }
   async function recountRead(read, n, k) {
     const by = await rawIndex(); if (!by) return null;
+    const holeOv = await ovFor(n); // (update 1511: this hole's lie map, for the circles' green and fairway limits)
     const list = by.get(n)?.shots || [], ids = new Set(pinNow?.merged || [st.pin[n]]), ppyT = ppyOf(n, list);
     // (update 752) a miss is never on the green ("If you miss the green" isn't its lie): its lie from the rest of the text
     const nTxt = (m) => `${m < 15 ? "only " : ""}${m} sample${m === 1 ? "" : "s"}`;
@@ -924,11 +931,11 @@ export async function drawHeat(ctx, course) {
         for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dy); if (!d || d > 3) continue; const x2 = a[0] + dx * ppyT, y2 = a[1] + dy * ppyT, n2 = inAt(x2, y2).length;
           if (n2 > best.n || (n2 === best.n && n2 > mem.length && d < best.d)) best = { n: n2, d, x: x2, y: y2 }; }
         if (best.n > mem.length) { cx = best.x; cy = best.y; mem = inAt(cx, cy); } }
-      /* (update 1508; 1509: 10%) a miss circle round the green covers at most 10% green, and a tee Avoid circle at most 10% fairway
+      /* (update 1508; 1509; 1511: 5% each) a miss circle round the green covers at most 5% green, and a tee Avoid circle at most 5% fairway
          (from the map's lies): moved the shortest way that does it (up to its own size, keeping at least 60% of its shots,
          and never fewer than 5), else left out */
-      { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = 0.1 /* (update 1509: a miss circle at most 10% green too, not 20%) */, LM = ov?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
-        if (li >= 0) { const share = (x, y) => { let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue; const i = Math.round((x + xx) * ov.s), j = Math.round((y + yy) * ov.s); if (i < 0 || j < 0 || i >= ov.gw || j >= ov.gh) continue; t++; if (LM.cls[j * ov.gw + i] === li) c++; } return t ? c / t : 0; };
+      { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = 0.05 /* (update 1509; 1511: a miss circle at most 5% green, a tee Avoid at most 5% fairway) */, LM = holeOv?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
+        if (li >= 0) { const share = (x, y) => { let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue; const i = Math.round((x + xx) * holeOv.s), j = Math.round((y + yy) * holeOv.s); if (i < 0 || j < 0 || i >= holeOv.gw || j >= holeOv.gh) continue; t++; if (LM.cls[j * holeOv.gw + i] === li) c++; } return t ? c / t : 0; };
           if (share(cx, cy) > cap) { const need = Math.max(5, Math.ceil(0.6 * mem.length)), offs = [];
             for (let dy = -ry; dy <= ry; dy++) for (let dx = -ry; dx <= ry; dx++) { const d = Math.hypot(dx, dy); if (d && d <= ry) offs.push([d, dx, dy]); }
             offs.sort((p, q) => p[0] - q[0]); let moved = false;
@@ -1033,6 +1040,7 @@ export async function drawHeat(ctx, course) {
   function drawCal() {
     while (calSvg.firstChild) calSvg.removeChild(calSvg.firstChild);
     calSvg.style.display = "none"; calKey.hidden = true; noTgt.hidden = true;
+    if (calRead?.pending) return; // (update 1511: its circles once Cal's recount is in)
     const kS = kOf(st.hole, par), noneMsg = () => { noTgt.textContent = `Not enough shots here for Cal\u2019s targets${kS ? ` on Shot ${kS}` : ""}${pinNow?.merged?.length > 1 || !st.pin[st.hole] ? "" : " to this pin"}.`; noTgt.hidden = false; };
     if (st.calOn && size.w && data.insights?.holes && !calRead?.r?.items?.some((it) => it.at?.length)) { noneMsg(); return; } // (only where the course has Cal's reads at all)
     if (!st.calOn || !calRead || !size.w) return;

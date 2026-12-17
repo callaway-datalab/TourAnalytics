@@ -161,11 +161,7 @@ export function paintAim(ov, A) {
   const { gw, gh, s } = ov, c = document.createElement("canvas"); c.width = gw; c.height = gh;
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(ov.canvas, 0, 0);
   const im = g.getImageData(0, 0, gw, gh), d = im.data;
-  const per = Math.max(5, 1.4 * A.ppy * s), lw = per * 0.32; // (a hatch line every 1.4 yds)
-  for (let k = 0; k < gw * gh; k++) { if (!A.mask[k]) continue; const i = k % gw, j = (k - i) / gw, o = k * 4;
-    if (!A.deadPx((i + 0.5) / s, (j + 0.5) / s)) { d[o + 3] = 0; continue; }
-    const line = ((((i - j) % per) + per) % per) < lw, rgba = line ? [255, 69, 58, 240] : [255, 69, 58, 55];
-    d[o] = rgba[0]; d[o + 1] = rgba[1]; d[o + 2] = rgba[2]; d[o + 3] = rgba[3]; }
+  for (let k = 0; k < gw * gh; k++) if (A.mask[k]) d[k * 4 + 3] = 0; // (update 1511: the green left clear, no red hatch)
   g.putImageData(im, 0, 0);
   ov.canvas.width = 0; ov.canvas.height = 0; // (the old picture's memory back)
   ov.canvas = c; ov.aim = A;
