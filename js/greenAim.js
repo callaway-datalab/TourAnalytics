@@ -34,8 +34,10 @@ const wQuant = (pairs, q) => { const a = pairs.filter((p) => Number.isFinite(p[0
 export const AIM_STEPS = [0.03, 0.08, 0.15];
 export const AIM_COLS = [[48, 209, 88], [255, 214, 10], [255, 159, 10], [255, 69, 58]];
 export const aimBand = (d) => { let b = 0; while (b < AIM_STEPS.length && d > AIM_STEPS[b] + 1e-9) b++; return b; };
-export const RADAR_FT = [10, 20, 30]; // (the radar's rings)
-const DIRS = ["long", "long-right", "right", "short-right", "short", "short-left", "left", "long-left"];
+export const RADAR_FT = [10, 20, 30, 40]; // (the radar's rings; update 1513: a fourth, 30-40 ft)
+// (update 1513) sixteen directions (each of the eight cut in half), clockwise from long as the player looks at the pin
+const DIRS = ["long", "long, a touch right", "long-right", "right, a touch long", "right", "right, a touch short", "short-right", "short, a touch right", "short", "short, a touch left", "short-left", "left, a touch short", "left", "left, a touch long", "long-left", "long, a touch left"];
+export const RADAR_N = DIRS.length, RADAR_DEG = 360 / RADAR_N;
 export function greenAim(Z, ov, pin, { scale = 1, from = null } = {}) {
   const map = ov?.map, gi = map?.lies ? map.lies.indexOf("green") : -1;
   if (!Z?.zones?.length || gi < 0 || pin?.x == null || pin?.y == null) return null;
@@ -139,11 +141,11 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null } = {}) {
   let fx = 0, fy = -1; if (from?.x != null) { const L = Math.hypot(pin.x - from.x, pin.y - from.y); if (L > ppy) { fx = (pin.x - from.x) / L; fy = (pin.y - from.y) / L; } }
   const rx = -fy, ry = fx; // (the player's right, facing the pin; image y runs down)
   const radii = [0, ...RADAR_FT.map((ft) => ft / 3)] /* (update 1509: inside 10 ft right to the pin) */, segs = [];
-  for (let di = 0; di < 8; di++) for (let b = 0; b < RADAR_FT.length; b++) { let t = 0, c = 0;
-    for (let ai = -1; ai <= 1; ai++) for (let ri = 0; ri < 3; ri++) { const a = ((di * 45 + ai * 15) * Math.PI) / 180, r = radii[b] + ((ri + 0.5) / 3) * (radii[b + 1] - radii[b]);
+  for (let di = 0; di < RADAR_N; di++) for (let b = 0; b < RADAR_FT.length; b++) { let t = 0, c = 0;
+    for (let ai = -1; ai <= 1; ai++) for (let ri = 0; ri < 3; ri++) { const a = ((di * RADAR_DEG + ai * RADAR_DEG / 3) * Math.PI) / 180, r = radii[b] + ((ri + 0.5) / 3) * (radii[b + 1] - radii[b]);
       const dx = (fx * Math.cos(a) + rx * Math.sin(a)) * r, dy = (fy * Math.cos(a) + ry * Math.sin(a)) * r; t += Eat(pin.x + dx * ppy, pin.y + dy * ppy); c++; }
     // (update 1509; 1510) a segment 90% or more off the green (checked on a finer grid, 9 x 5 spots) isn't drawn or picked
-    let gIn = 0, gAll = 0; for (let ai = -4; ai <= 4; ai++) for (let ri = 0; ri < 5; ri++) { const a = ((di * 45 + ai * 5) * Math.PI) / 180, r = radii[b] + ((ri + 0.5) / 5) * (radii[b + 1] - radii[b]);
+    let gIn = 0, gAll = 0; for (let ai = -4; ai <= 4; ai++) for (let ri = 0; ri < 5; ri++) { const a = ((di * RADAR_DEG + ai * RADAR_DEG / 9) * Math.PI) / 180, r = radii[b] + ((ri + 0.5) / 5) * (radii[b + 1] - radii[b]);
       gAll++; if (onGreen(pin.x + (fx * Math.cos(a) + rx * Math.sin(a)) * r * ppy, pin.y + (fy * Math.cos(a) + ry * Math.sin(a)) * r * ppy)) gIn++; }
     const on = gIn / gAll > 0.1;
     if (on) segs.push({ dir: di, band: b, e: t / c, name: DIRS[di] }); }

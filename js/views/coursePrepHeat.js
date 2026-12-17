@@ -11,7 +11,7 @@ const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green",
 import { readFor, readCard, playerProfile, playerAim, driveFor } from "../calRead.js"; // (update 589; 594: a player's own aim)
 // (update 594) the Off the tee misses and Up & down by miss boxes: hidden for now (true brings them back)
 const SHOW_MISS_MAPS = false;
-import { greenAim, paintAim, isApproachTab, AIM_STEPS, AIM_COLS, RADAR_FT } from "../greenAim.js";
+import { greenAim, paintAim, isApproachTab, RADAR_FT } from "../greenAim.js";
 import { greenRoom, holeCrop, holeTees, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, skillFor, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
 import { pickWho, playerData } from "./coursePrepExtras.js";
 import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (update 479; 503: eKey)
@@ -417,12 +417,8 @@ export async function drawHeat(ctx, course) {
     const A = ov?.aim, R = A?.radar, sc = (e) => (A.par + e).toFixed(2);
     const ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`;
     const aimKey = R ? el("span", { class: "sh-lg sh-aim-key" }, [
-      el("b", {}, `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)}; at the pin ${sc(A.pinE)})`),
-      /* (update 1509) each colour as total scores (the best segment's score up to where the colour ends), not strokes over it */
-      ...AIM_COLS.map((c, i) => { const lo = i ? sc(R.best.e + AIM_STEPS[i - 1]) : sc(R.best.e), hi = i < AIM_STEPS.length ? sc(R.best.e + AIM_STEPS[i]) : null;
-        return el("span", { class: "sh-lg" }, [el("i", { class: "sh-aim-sw", style: `background: rgb(${c.join(",")})` }), hi ? `${lo}\u2013${hi}` : `${lo}+`]); }),
-      /* (update 1508: no "Nothing stays here" in the key) */]) : null;
-    mount(legend, [aimKey, el("span", { class: "sh-lg" }, [A ? el("b", {}, "Off the green:") : null, par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
+      el("b", {}, `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)})`), /* (update 1513: no "at the pin"; the radar in the heat map's colours, so one key below) */]) : null;
+    mount(legend, [aimKey, el("span", { class: "sh-lg" }, [par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
   }
   const lieList = (z) => { const m = new Map(); for (const r of z.rows) m.set(r.lie || "Any lie", (m.get(r.lie || "Any lie") || 0) + (r.n || 1)); return [...m].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 2).join(" / "); };
   // (update 752) a Cal tip's lie: a miss is never on the green ("If you miss the green" isn't its lie), so from the rest of
