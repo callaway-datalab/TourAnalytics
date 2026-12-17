@@ -465,7 +465,7 @@ export async function drawHeat(ctx, course) {
     const ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`, ftOf2 = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b + 1]} ft`;
     const aimKey = R ? el("span", { class: "sh-lg sh-aim-key" }, [
       el("b", {}, R.box ? `Pin radar: best zone ${ftOf2(R.box.band)} ${R.box.name} (${sc(R.box.e)})` : `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)})`), /* (update 1514: the white 2 x 2 zone) */ /* (update 1513: no "at the pin"; the radar in the heat map's colours, so one key below) */]) : null;
-    mount(legend, [/* (update 1531: no pin radar line) */ R && st.heatOn !== false ? el("span", { class: "sh-lg sh-aim-key" }, `Pin radar: each ring is ${RADAR_FT[0]} ft`) /* (update 1538) */ : null, el("span", { class: "sh-lg" }, [par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
+    mount(legend, [/* (update 1531: no pin radar line) */ el("span", { class: "sh-lg" }, [par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"]), R && st.heatOn !== false ? el("span", { class: "sh-lg sh-aim-key" }, `Pin radar: each ring is ${RADAR_FT[0]} ft`) /* (update 1538) */ : null /* (update 1539: after the colour key, beside it) */]); // (update 1386: no description under it)
   }
   const lieList = (z) => { const m = new Map(); for (const r of z.rows) m.set(r.lie || "Any lie", (m.get(r.lie || "Any lie") || 0) + (r.n || 1)); return [...m].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 2).join(" / "); };
   // (update 752) a Cal tip's lie: a miss is never on the green ("If you miss the green" isn't its lie), so from the rest of
