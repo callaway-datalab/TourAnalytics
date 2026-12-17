@@ -7101,3 +7101,7 @@ html[data-theme="light"] .admin-usage .ua-cv.dark { fill: #fff !important; }
 .sh-zbar .sh-zrow { display: flex; gap: 4px; }
 .sh-zgreen { white-space: nowrap; }
 @media (max-width: 600px) { .sh-zbar { flex-direction: column; align-items: flex-end; } }
+
+/* (update 1516) a pin radar section's numbers */
+.sh-radar-t { margin: 0 0 4px; }
+.sh-radar-tbl th, .sh-radar-tbl td { padding: 3px 4px; font-size: 0.82em; white-space: nowrap; }
