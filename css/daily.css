@@ -6842,3 +6842,7 @@ html[data-theme] .glance-section .usage-wrap > .usage-box { margin-top: 0; }
    it sits inside the switch's padding with room all round, rounded like the switch */
 .sh-calrow-l > .sh-shot-row .seg.seg-sm { padding: 7px; border-radius: 999px; }
 .sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn { min-height: 0; border-radius: 999px; padding-inline: 16px; }
+/* (update 1506) the site's theme squares every switch button (3px, !important), so the gold box's corners ran into the
+   switch's round ends: the switch rounded like Cal's Way's box (12px), 8px of room round the gold, its corners 5px */
+html[data-theme] .sh-calrow-l > .sh-shot-row .seg.seg-sm { padding: 8px !important; border-radius: 12px !important; gap: 6px; }
+html[data-theme] .sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn { border-radius: 5px !important; padding-inline: 14px; }

@@ -11,6 +11,7 @@
  * Stored in Firestore like the reports (Cloud Storage would need billing): courseHeat/{id} (the course: holes, pars, image
  * sizes, chunk counts) and courseHeat/{id}/chunks/{file_i} (the data as JSON, each image as webp, in pieces).
  */
+import { AIM_COLS, aimBand } from "./greenAim.js";
 import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp, Bytes } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
 import { getDev, putDev, devKey } from "./devCache.js";
@@ -974,17 +975,27 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
     ctx.beginPath(); ctx.moveTo(px, py - s); ctx.lineTo(px + s, py); ctx.lineTo(px, py + s); ctx.lineTo(px - s, py); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-  // (update 1504; 1505: Option H) 10 and 20 ft rings round the pin on the approach tab's green: the putt an aim leaves
-  const A = ov?.aim;
-  if (A && zones.length && pin && pin.x != null) {
+  // (update 1504; 1505; 1506: Option J) the pin radar on the approach tab: eight directions by three putt lengths round the
+  // pin, each segment coloured by the score of aiming there against the best (gold), long and short named
+  const A = ov?.aim, R = A?.radar;
+  if (R && zones.length && pin && pin.x != null) {
     const z = Math.max(1, canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1)), u = dpr * Math.min(z, 2);
-    const [qx, qy] = toDisp(pin.x, pin.y, W, rot), cx = qx * sx, cy = qy * sy;
-    ctx.save(); ctx.setLineDash([3 * u, 4 * u]); ctx.lineWidth = 1.5 * u; ctx.font = `600 ${10 * u}px Inter, system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-    for (const ft of [10, 20]) { const r = (ft / 3) * A.ppy * sx; ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.stroke();
-      ctx.lineWidth = 3 * u; ctx.strokeStyle = "rgba(0,0,0,0.8)"; ctx.setLineDash([]); ctx.strokeText(`${ft} ft`, cx + r * 0.71, cy - r * 0.71); ctx.fillStyle = "#f2f2f2"; ctx.fillText(`${ft} ft`, cx + r * 0.71, cy - r * 0.71); ctx.setLineDash([3 * u, 4 * u]); ctx.lineWidth = 1.5 * u; }
+    const at = (dx, dy) => { const [qx, qy] = toDisp(pin.x + dx * A.ppy, pin.y + dy * A.ppy, W, rot); return [qx * sx, qy * sy]; };
+    const dirAt = (deg, r) => { const a = (deg * Math.PI) / 180; return [(R.f[0] * Math.cos(a) + R.r[0] * Math.sin(a)) * r, (R.f[1] * Math.cos(a) + R.r[1] * Math.sin(a)) * r]; };
+    const seg = (sg) => { const r1 = R.radii[sg.band], r2 = R.radii[sg.band + 1], a0 = sg.dir * 45 - 22.5, pts = [];
+      for (let t = 0; t <= 8; t++) pts.push(at(...dirAt(a0 + (45 * t) / 8, r2)));
+      for (let t = 8; t >= 0; t--) pts.push(at(...dirAt(a0 + (45 * t) / 8, r1)));
+      ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
+    ctx.save(); ctx.lineJoin = "round";
+    for (const sg of R.segs) { if (sg === R.best) continue; const c = AIM_COLS[aimBand(sg.e - R.best.e)]; seg(sg); ctx.fillStyle = `rgba(${c.join(",")},0.55)`; ctx.fill(); ctx.strokeStyle = "rgba(17,17,17,0.7)"; ctx.lineWidth = 1 * u; ctx.stroke(); }
+    seg(R.best); ctx.fillStyle = `rgb(${AIM_COLS[0].join(",")})`; ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2 * u; ctx.stroke();
+    // long and short, just outside the rings
+    ctx.font = `800 ${10 * u}px Inter, system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 3 * u;
+    const out = R.radii[R.radii.length - 1] + 2.2 * (12 * u) / (A.ppy * sx);
+    for (const [deg, t] of [[0, "LONG"], [180, "SHORT"]]) { const [x, y] = at(...dirAt(deg, out)); ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.strokeText(t, x, y); ctx.fillStyle = "#f2f2f2"; ctx.fillText(t, x, y); }
     ctx.restore();
-    // the pin on top of the rings
-    const s2 = (5 * dpr) * Math.min(z, 2); ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
+    // the pin on top
+    const [cx, cy] = at(0, 0), s2 = (5 * dpr) * Math.min(z, 2); ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
     ctx.beginPath(); ctx.moveTo(cx, cy - s2); ctx.lineTo(cx + s2, cy); ctx.lineTo(cx, cy + s2); ctx.lineTo(cx - s2, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
 
   }

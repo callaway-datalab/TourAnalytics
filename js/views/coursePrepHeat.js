@@ -11,7 +11,7 @@ const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green",
 import { readFor, readCard, playerProfile, playerAim, driveFor } from "../calRead.js"; // (update 589; 594: a player's own aim)
 // (update 594) the Off the tee misses and Up & down by miss boxes: hidden for now (true brings them back)
 const SHOW_MISS_MAPS = false;
-import { greenAim, paintAim, isApproachTab } from "../greenAim.js";
+import { greenAim, paintAim, isApproachTab, AIM_STEPS, AIM_COLS, RADAR_FT } from "../greenAim.js";
 import { greenRoom, holeCrop, holeTees, LOW_MEM, freeCanvases, lieName, heatData, heatImage, pinsOn, pinLabel, renamePin, setPinOff, withMerges, mergePins, splitPins, zonesOf, keyZones, skillFor, buildOverlay, paintHeat, paintBase, toDisp, toImg, zoneAt, zoneCat, learnOf, skillIndex, fmtPar, scoreT, pinForShot, shotsFor } from "../courseHeat.js";
 import { pickWho, playerData } from "./coursePrepExtras.js";
 import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (update 479; 503: eKey)
@@ -166,11 +166,16 @@ export async function drawHeat(ctx, course) {
   };
   // (update 1504) on the approach shot's tab the green shows where to aim (greenAim.js), not the heatmap
   const withAim = (o, Zp, n, pid, parN) => { if (!o || o.aimDone) return o; o.aimDone = true;
-    if (isApproachTab(kOf(n, parN), parN)) { try { const P = data.holes?.[n]?.pins?.[pid], A = greenAim(Zp, o, P, { scale: aimScale(n, P, parN) }); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
+    if (isApproachTab(kOf(n, parN), parN)) { try { const P = data.holes?.[n]?.pins?.[pid], A = greenAim(Zp, o, P, { scale: aimScale(n, P, parN), from: aimFrom(n, P, parN) }); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
     return o; };
   // (update 1505) the spread is the field's, scaled by the player picked's approach skill from where the field usually hits
   // its approach (the shot before's finishes; a par 3's yardage): strokes gained a shot s, spread e^(−s / 0.4) times the
   // field's (+0.1 a shot: about a fifth tighter), kept between 0.6 and 1.8 times
+  // (update 1506) where the approach is played from, for the radar's long and short: the shot before's usual finish (its
+  // spots' centre, weighted by their shots), a par 3's tee
+  const aimFrom = (n, P, parN) => { const k = kOf(n, parN);
+    if (k >= 2) { const rows = (pinForShot(P, k - 1)?.rows || []).filter((r) => !/^green$/i.test(r.lie || "")); let sx = 0, sy = 0, w = 0; for (const r of rows) { const q = r.n || 1; sx += r.x * q; sy += r.y * q; w += q; } return w ? { x: sx / w, y: sy / w } : null; }
+    const T = holeTees(data, n); return T.length ? { x: T[0][0], y: T[0][1] } : null; };
   const aimScale = (n, P, parN) => { if (!isP() || !ix || !P) return 1;
     const k = kOf(n, parN), H = data.holes?.[n] || {};
     let yds = null;
@@ -401,9 +406,13 @@ export async function drawHeat(ctx, course) {
   function drawLegend() {
     const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => { const v = t < 0.5 ? (t - 0.5) * (par >= 5 ? 2 : 1) : t - 0.5; return [t, scoreT(v, par)]; });
     const bar = el("i", { class: "sh-grad" }); bar.style.background = `linear-gradient(90deg, ${stops.map(([t]) => `rgb(${rgbAt(t)}) ${t * 100}%`).join(", ")})`;
-    // (update 1504; 1505: Option H) what the green's marks mean
-    const A = ov?.aim, sw = (cls) => el("i", { class: `sh-aim-sw ${cls}` });
-    const aimKey = A ? el("span", { class: "sh-lg sh-aim-key" }, [el("span", { class: "sh-lg" }, [sw("gold"), "Aim zone"]), el("span", { class: "sh-lg" }, [sw("holds"), "Green that holds"]), el("span", { class: "sh-lg" }, [sw("rolls"), "Nothing stays here"])]) : null;
+    // (update 1504; 1505; 1506: Option J) the pin radar's key: the best segment, the colours against it, the pin itself
+    const A = ov?.aim, R = A?.radar, sc = (e) => (A.par + e).toFixed(2);
+    const ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`;
+    const aimKey = R ? el("span", { class: "sh-lg sh-aim-key" }, [
+      el("b", {}, `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)}; at the pin ${sc(A.pinE)})`),
+      ...AIM_COLS.map((c, i) => el("span", { class: "sh-lg" }, [el("i", { class: "sh-aim-sw", style: `background: rgb(${c.join(",")})` }), i === 0 ? "Best" : i < AIM_STEPS.length ? `+${AIM_STEPS[i - 1].toFixed(2)}` : `+${AIM_STEPS[i - 1].toFixed(2)} or more`])),
+      A.anyDead ? el("span", { class: "sh-lg" }, [el("i", { class: "sh-aim-sw rolls" }), "Nothing stays here"]) : null]) : null;
     mount(legend, [aimKey, el("span", { class: "sh-lg" }, [A ? el("b", {}, "Off the green:") : null, par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
   }
   const lieList = (z) => { const m = new Map(); for (const r of z.rows) m.set(r.lie || "Any lie", (m.get(r.lie || "Any lie") || 0) + (r.n || 1)); return [...m].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 2).join(" / "); };
