@@ -238,12 +238,15 @@ export function bestAim(zones, { ppy, R = 10, k0 = 3, minN = 10, prior, ok = () 
 /** the lie of a spot from the nearest shot within 4 yds (null: none near) */
 export const lieByShots = (zones, ppy) => { const B = 4 * (ppy || 3), G = new Map(); for (const z of zones) { const kk = `${Math.floor(z.x / B)}|${Math.floor(z.y / B)}`; (G.get(kk) || G.set(kk, []).get(kk)).push(z); }
   return (x, y) => { const bx = Math.floor(x / B), by = Math.floor(y / B); let best = null, bd = B * B; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const z of G.get(`${bx + dx}|${by + dy}`) || []) { const d = (z.x - x) ** 2 + (z.y - y) ** 2; if (d <= bd) { bd = d; best = z.L; } } return best; }; };
+/** (update 1537) how much of a circle (r pixels) is a lie: points through it, each its nearest shot's lie (none near: not counted) */
+const RING = (() => { const o = []; for (let r = 0.2; r <= 1.001; r += 0.2) { const m = Math.round(12 * r) + 4; for (let k = 0; k < m; k++) { const a = (2 * Math.PI * k) / m; o.push([r * Math.cos(a), r * Math.sin(a)]); } } return o; })();
+export const lieShare = (lieAt, x, y, r, is) => { let c = 0, t = 0; for (const [dx, dy] of RING) { const l = lieAt(x + dx * r, y + dy * r); if (!l) continue; t++; if (is(l)) c++; } return t ? c / t : 0; };
 /** Cal's tee aim placed by bestAim: on the fairway, no farther than reach (yds from the tee); named by its third of the
  *  fairway and how far it is. zones: the tee tab's shots ({ x, y, L, v, field, px, py }) */
 export function teeAim(zones, { ppy, teeAt, reach = Infinity, par = 4, prior = null }) {
   if (!teeAt) return null;
   const pr = prior || distPrior(zones, ppy), lieAt = lieByShots(zones, ppy), far = (x, y) => Math.hypot(x - teeAt[0], y - teeAt[1]) / (ppy || 3);
-  const b = bestAim(zones, { ppy, R: 10, prior: pr, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === "fairway" }); if (!b) return null;
+  const b = bestAim(zones, { ppy, R: 10, prior: pr, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === "fairway" && lieShare(lieAt, x, y, 10 * (ppy || 3), (l) => l !== "fairway") <= 0.05 /* (update 1537: at most 5% off the fairway) */ }); if (!b) return null;
   const fw = zones.filter((z) => z.L === "fairway"), mx = fw.reduce((t, z) => t + z.x, 0) / fw.length, my = fw.reduce((t, z) => t + z.y, 0) / fw.length;
   const ux = mx - teeAt[0], uy = my - teeAt[1], ul = Math.hypot(ux, uy) || 1, lat = (x, y) => (ux * (y - teeAt[1]) - uy * (x - teeAt[0])) / ul;
   const ls = fw.map((z) => lat(z.x, z.y)).sort((a, c) => a - c), t1 = ls[Math.floor(ls.length / 3)], t2 = ls[Math.floor((2 * ls.length) / 3)], la = lat(b.x, b.y);
@@ -257,8 +260,7 @@ export function teeAim(zones, { ppy, teeAt, reach = Infinity, par = 4, prior = n
 export function teeAvoid(zones, { ppy, teeAt, reach = Infinity, par = 4, prior = null, aim = null }) {
   if (!teeAt) return null;
   const pr = prior || distPrior(zones, ppy), lieAt = lieByShots(zones, ppy), far = (x, y) => Math.hypot(x - teeAt[0], y - teeAt[1]) / (ppy || 3), rp = 10 * (ppy || 3);
-  const ring = []; for (let r = 0.2; r <= 1.001; r += 0.2) for (let k = 0; k < Math.round(12 * r) + 4; k++) { const a = (2 * Math.PI * k) / (Math.round(12 * r) + 4); ring.push([r * Math.cos(a), r * Math.sin(a)]); }
-  const fwShare = (x, y) => { let c = 0, t = 0; for (const [dx, dy] of ring) { const l = lieAt(x + dx * rp, y + dy * rp); if (!l) continue; t++; if (l === "fairway") c++; } return t ? c / t : 0; };
+  const fwShare = (x, y) => lieShare(lieAt, x, y, rp, (l) => l === "fairway");
   const clear = (x, y) => !aim || Math.hypot(x - aim.x, y - aim.y) >= rp + (aim.R || rp) - 2 * (ppy || 3);
   let b = null;
   for (const lie of ["rough", "bunker"]) { const c = bestAim(zones, { ppy, R: 10, minN: 8, prior: pr, lie, worst: true, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === lie && clear(x, y) && fwShare(x, y) <= 0.05 }); if (c && (!b || c.val > b.val)) b = c; }
