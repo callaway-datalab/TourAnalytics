@@ -437,11 +437,11 @@ export async function drawHeat(ctx, course) {
     const r = cv.getBoundingClientRect(), DW = rot ? size.h : size.w, DH = rot ? size.w : size.h;
     const [x, y] = toImg(((e.clientX - r.left) / r.width) * DW, ((e.clientY - r.top) / r.height) * DH, size.w, rot);
     // (update 1516) a tap on a pin radar section: that section's numbers (not a circle and its dots)
-    if (meta.rawChunks && st.heatOn !== false) { const sg = radarAt(x, y); if (sg) { st.radN = 0; st.radTap = { x, y }; openRadar(sg); return; } }
+    if (meta.rawChunks && st.heatOn !== false) { const sg = radarAt(x, y); if (sg) { st.radTap = { x, y }; openRadar(sg); return; } } // (update 1525: the size picked kept from tap to tap)
     // (update 738) a tap inside one of Cal's circles opens that circle exactly (its centre and size; a miss circle with the
     // green left out), so the numbers are the ones in Cal's text
     if (meta.rawChunks && st.calOn && calRead?.r?.items) {
-      const hit = calRead.r.items.flatMap((it) => (it.at || []).map((c) => ({ it, c }))).filter(({ c }) => Math.hypot(x - c[0], y - c[1]) <= c[2]).sort((p, q) => Math.hypot(x - p.c[0], y - p.c[1]) - Math.hypot(x - q.c[0], y - q.c[1]))[0];
+      const hit = calRead.r.items.flatMap((it) => (it.at || []).map((c) => ({ it, c: it.k === "miss" && missPx() ? [c[0], c[1], missPx(), c[3], 8, ...c.slice(5)] : c }))).filter(({ c }) => Math.hypot(x - c[0], y - c[1]) <= c[2]).sort((p, q) => Math.hypot(x - p.c[0], y - p.c[1]) - Math.hypot(x - q.c[0], y - q.c[1]))[0];
       // (update 754) its size in yds: kept on a recounted circle; else from its radius on the map (one the circle tool has).
       // (A circle that wasn't recounted keeps its outline's points there, which were shown as its size.)
       if (hit) { const miss = hit.it.k === "miss";
@@ -452,7 +452,7 @@ export async function drawHeat(ctx, course) {
     const z = zoneAt(Z.zones, x, y, ov);
     if (!z) { pop.hidden = true; hideDot(); return; } // (no colour there: nothing to show)
     if (z.none) { // (update 465) a lie with no shots from it for this pin (a bunker no one found): said so
-      pop.classList.remove("sh-pop-spot", "sh-pop-trail");
+      pop.classList.remove("sh-pop-radar", "sh-pop-spot", "sh-pop-trail");
       tapAt = { x, y };
       const xb = el("button", { type: "button", class: "sh-pop-x", "aria-label": "Close" }, "\u2715"); xb.addEventListener("click", () => { pop.hidden = true; hideDot(); });
       const name = { bunker: "bunker", fairway: "fairway", rough: "rough", green: "green", tee: "tee" }[z.L] || z.L;
@@ -475,7 +475,7 @@ export async function drawHeat(ctx, course) {
   function placePop(px, py) {
     // (update 501) clear of the circle tapped: its radius on screen added to the gap
     const sr = stage.getBoundingClientRect(), rs = spot?.R ? (() => { const [a, b] = screenOf(spot.x, spot.y), [c, d] = screenOf(spot.x + spot.R, spot.y); return Math.hypot(c - a, d - b); })() : 0, gap = 16 + rs;
-    const pw = pop.classList.contains("sh-pop-spot") || pop.classList.contains("sh-pop-trail") /* (update 1381: a past shot's too: its lines ran out of a pop-up as narrow as the map) */ ? Math.min(360, window.innerWidth - 16) : Math.min(320, sr.width - 16); pop.style.width = `${pw}px`; // (update 504: the circle's popup as wide as the screen allows)
+    const pw = pop.classList.contains("sh-pop-radar") ? Math.min(460, window.innerWidth - 16) /* (update 1525: room for the table) */ : pop.classList.contains("sh-pop-spot") || pop.classList.contains("sh-pop-trail") /* (update 1381: a past shot's too: its lines ran out of a pop-up as narrow as the map) */ ? Math.min(360, window.innerWidth - 16) : Math.min(320, sr.width - 16); pop.style.width = `${pw}px`; // (update 504: the circle's popup as wide as the screen allows)
     const ph = pop.offsetHeight || 200;
     let left, top;
     if (sr.width - px - gap >= pw + 8 || px - gap >= pw + 8) { // beside it
@@ -572,7 +572,12 @@ export async function drawHeat(ctx, course) {
     const r0 = Math.max(W, Hh) / 450;
     if (spot.sel) { const A = ov?.aim, R = A?.radar, P = pinNow; if (!R || P?.x == null) return;
       const pt = (deg, rr) => { const a = (deg * Math.PI) / 180, u = (R.f[0] * Math.cos(a) + R.r[0] * Math.sin(a)) * rr * A.ppy, v = (R.f[1] * Math.cos(a) + R.r[1] * Math.sin(a)) * rr * A.ppy; return `${P.x + u},${P.y + v}`; };
-      for (const sg of spot.sel) { const r1 = R.radii[sg.band], r2 = R.radii[sg.band + 1], a0 = (sg.dir - 0.5) * RADAR_DEG, pts = [];
+      /* (update 1525) the sections picked: one outline round the lot (as the best zone's), no lines or fill inside it */
+      { const Bk = spot.sel.block || { d0: spot.sel[0].dir, b0: spot.sel[0].band, s0: 1 }, r1 = R.radii[Bk.b0], r2 = R.radii[Math.min(R.radii.length - 1, Bk.b0 + Bk.s0)], span = Math.min(Bk.s0, RADAR_N) * RADAR_DEG, a0 = (Bk.d0 - 0.5) * RADAR_DEG, nT = 8 * Bk.s0, pts = [];
+        for (let t = 0; t <= nT; t++) pts.push(pt(a0 + (span * t) / nT, r2)); if (r1 > 0) for (let t = nT; t >= 0; t--) pts.push(pt(a0 + (span * t) / nT, r1)); else pts.push(pt(0, 0));
+        g.appendChild(sv("polygon", { points: pts.join(" "), fill: "none", stroke: "rgba(17,17,17,0.7)", "stroke-width": 2.75, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" }));
+        g.appendChild(sv("polygon", { points: pts.join(" "), fill: "none", stroke: "#fff", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" })); }
+      if (false) for (const sg of spot.sel) { const r1 = R.radii[sg.band], r2 = R.radii[sg.band + 1], a0 = (sg.dir - 0.5) * RADAR_DEG, pts = [];
         for (let t = 0; t <= 8; t++) pts.push(pt(a0 + (RADAR_DEG * t) / 8, r2)); for (let t = 8; t >= 0; t--) pts.push(pt(a0 + (RADAR_DEG * t) / 8, r1));
         g.appendChild(sv("polygon", { points: pts.join(" "), fill: "rgba(255,255,255,0.28)", stroke: "#fff", "stroke-width": 1.25 /* (update 1523: thinner) */, "vector-effect": "non-scaling-stroke" })); }
       return; } // (update 1516: a radar section picked: it outlined, no dots)
@@ -640,12 +645,12 @@ export async function drawHeat(ctx, course) {
       let a = Math.atan2(rt, fw) / ((RADAR_DEG * Math.PI) / 180); while (a - sg0.dir > RADAR_N / 2) a -= RADAR_N; while (sg0.dir - a > RADAR_N / 2) a += RADAR_N; dF = a; bF = Math.hypot(fw, rt) / R.radii[1]; }
     const d0 = Math.round(dF - (s0 - 1) / 2), b0 = Math.max(0, Math.min(nb - s0, Math.round(bF - s0 / 2)));
     const dirs = new Set(Array.from({ length: Math.min(s0, RADAR_N) }, (_, i) => (((d0 + i) % RADAR_N) + RADAR_N) % RADAR_N));
-    return R.segs.filter((sg) => dirs.has(sg.dir) && sg.band >= b0 && sg.band < b0 + s0); };
+    const out = R.segs.filter((sg) => dirs.has(sg.dir) && sg.band >= b0 && sg.band < b0 + s0); out.block = { d0, b0, s0 }; return out; };
   async function openRadar(sg0) {
     const A = ov.aim, R = A.radar, ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`;
     const c = R.radii[sg0.band + 1] * 0.5 + R.radii[sg0.band] * 0.5, a = (sg0.dir * RADAR_DEG * Math.PI) / 180, P = pinNow;
     const cx = P.x + (R.f[0] * Math.cos(a) + R.r[0] * Math.sin(a)) * c * A.ppy, cy = P.y + (R.f[1] * Math.cos(a) + R.r[1] * Math.sin(a)) * c * A.ppy;
-    pop.classList.add("sh-pop-spot"); pop.classList.remove("sh-pop-trail");
+    pop.classList.add("sh-pop-spot", "sh-pop-radar"); pop.classList.remove("sh-pop-trail");
     const sel = radarSel(sg0, st.radN || 0); tapAt = { x: cx, y: cy }; spot = { x: cx, y: cy, R: Math.max(...sel.map((q) => R.radii[q.band + 1])) * A.ppy * 0.6, inside: [], sel };
     const xb = el("button", { type: "button", class: "sh-pop-x", "aria-label": "Close" }, "\u2715"); xb.addEventListener("click", () => { pop.hidden = true; hideDot(); });
     const steps = 3, lv = st.radN || 0, less = el("button", { type: "button", class: "sh-zb sh-rad-b", "aria-label": "Fewer sections", disabled: lv <= 0 }, "\u2212"), more = el("button", { type: "button", class: "sh-zb sh-rad-b", "aria-label": "More sections", disabled: lv >= steps }, "+");
@@ -657,23 +662,28 @@ export async function drawHeat(ctx, course) {
     const sc = (e) => (A.par + e).toFixed(2), eSel = sel.reduce((t, q) => t + q.e, 0) / sel.length, ref = R.box || R.best;
     const nSel = sel.reduce((t, q) => t + (q.n || 0), 0), eW = nSel ? sel.reduce((t, q) => t + q.e * (q.n || 0), 0) / nSel : eSel; /* (update 1519: the putts' own scores, weighted by how many) */
     const pSel = sel.reduce((t, q) => t + (q.e + 2) * ((q.n || 0) + 3), 0) / sel.reduce((t, q) => t + (q.n || 0) + 3, 0); /* (update 1520: as birdie putts: strokes to hole out) */
-    const aimLine = el("p", { class: "small" }, [`Putts from here: `, el("b", {}, pSel.toFixed(2)), ` to hole out (${nSel} ${nSel === 1 ? "putt" : "putts"} here${nSel < 10 ? ", filled out from the green's putting" : ""}; best zone ${(ref.e + 2).toFixed(2)})`]);
+    /* (update 1525) one number: the putts that finished in the sections (the table's), once loaded; the shading's own number
+       (the map's putts there, blended with the green's putting and its neighbours) only said when it differs */
+    const shadeLine = (act) => (act == null || Math.abs(act - pSel) >= 0.05 ? el("p", { class: "muted small" }, `Shaded as ${pSel.toFixed(2)}${act == null ? "" : " (few putts here, so blended with the green's putting round it)"}; best zone ${(ref.e + 2).toFixed(2)}.`) : el("p", { class: "muted small" }, `Best zone ${(ref.e + 2).toFixed(2)}.`));
+    const aimLine = shadeLine(null);
     mount(pop, [head, title, aimLine, el("p", { class: "muted small" }, "Loading the shots\u2026")]); pop.hidden = false; placeDot(); drawSpot(); requestAnimationFrame(placeDot);
     const got = await spotShots(); if (!spot || spot.sel !== sel) return;
     // the shots that finished in the sections (as the circle counts them: each as if there in regulation)
-    const keys = new Set(sel.map((q) => `${q.dir}|${q.band}`)), inSel = (got?.pool || []).filter((q) => { const o = radarOf(q.x, q.y); return o && keys.has(`${o.dir}|${o.band}`); });
+    const keys = new Set(sel.map((q) => `${q.dir}|${q.band}`)), inSel = (got?.pool || []).filter((q) => { if (q.lie !== "green") return false; /* (update 1525: putts only, as the radar) */ const o = radarOf(q.x, q.y); return o && keys.has(`${o.dir}|${o.band}`); });
+    const act = inSel.length ? inSel.reduce((t, q) => t + q.v, 0) / inSel.length : null;
+    const putLine = act == null ? null : el("p", { class: "small" }, [`Putts from here: `, el("b", {}, act.toFixed(2)), ` to hole out (${inSel.length} ${inSel.length === 1 ? "putt" : "putts"})`]);
     const stats = (qs, label) => { const sv0 = qs.filter((q) => q.s != null), n = qs.length; if (!n) return null; const pct = (f) => `${Math.round((100 * qs.filter(f).length) / n)}%`, avgV = qs.reduce((t, q) => t + q.v, 0) / n;
       const hs = sv0.length ? sv0.reduce((t, q) => t + q.s, 0) / sv0.length : null, pc = (f) => (sv0.length ? `${Math.round((100 * sv0.filter(f).length) / sv0.length)}%` : "\u2014");
       return el("tr", {}, [el("td", {}, label), el("td", { class: "num" }, String(n)), el("td", { class: "num" }, hs == null ? "\u2014" : sc(hs)), el("td", { class: "num" }, avgV.toFixed(2)), el("td", { class: "num" }, pct((q) => q.v <= 1)), el("td", { class: "num" }, pct((q) => q.v >= 3)), el("td", { class: "num" }, pc((q) => q.s < 0)), el("td", { class: "num" }, pc((q) => q.s > 0))]); };
     const mine = who ? inSel.filter((q) => q.key === who.key) : [];
     const rows = [stats(inSel, "All"), mine.length ? stats(mine, String(who.label || "").split(" ").filter(Boolean).at(-1) || "Player") : null].filter(Boolean);
-    mount(pop, [head, title, aimLine, rows.length ? el("table", { class: "plain sh-pop-t sh-radar-tbl" }, [el("thead", {}, el("tr", {}, ["", "Shots", "Score", "To hole out", "1-putt", "3-putt", "Birdie", "Bogey+"].map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows)])
-      : el("p", { class: "muted small" }, sel.length > 1 ? "No shots finished in these sections on this pin." : "No shots finished in this section on this pin. Tap + to take in the sections round it.")]);
+    mount(pop, [head, title, putLine, shadeLine(act), rows.length ? el("table", { class: "plain sh-pop-t sh-radar-tbl" }, [el("thead", {}, el("tr", {}, ["", "Putts", "Score", "Avg putts", "1-putt", "3-putt", "Birdie", "Bogey+"].map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows)])
+      : el("p", { class: "muted small" }, sel.length > 1 ? "No putts from these sections on this pin." : "No putts from this section on this pin. Tap + to take in the sections round it.")]);
     requestAnimationFrame(placeDot);
   }
   function showSpot({ pool, ppy }) {
     spot.pool = pool; spot.ppy = ppy; // (update 502: for dragging the circle)
-    pop.classList.remove("sh-pop-trail"); pop.classList.add("sh-pop-spot"); // (update 504: the circle's compact popup)
+    pop.classList.remove("sh-pop-radar", "sh-pop-trail"); pop.classList.add("sh-pop-spot"); // (update 504: the circle's compact popup)
     const R = st.spotR * ppy, inside = pool.filter((q) => q.lie !== "green" /* (update 1518: no shots on the green: the pin radar has those) */ && Math.hypot(q.x - spot.x, q.y - spot.y) <= R);
     spot.R = R; spot.inside = inside;
     const avg = (l) => (l.length ? l.reduce((t, q) => t + q.v, 0) / l.length : null);
@@ -756,7 +766,7 @@ export async function drawHeat(ctx, course) {
   const actualOf = (z) => { let t = 0, w = 0; for (const r of z.rows) { const n = r.n || 1; t += (r.raw ?? r.v) * n; w += n; } return w ? t / w : z.raw; };
   const fmtToGo = (v, n) => (n === 1 || Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2));
   function openZone(z, at = null) {
-    pop.classList.remove("sh-pop-spot", "sh-pop-trail");
+    pop.classList.remove("sh-pop-radar", "sh-pop-spot", "sh-pop-trail");
     tapAt = at || { x: z.x, y: z.y };
     const usePlayer = isP() && !!ix;
     const cat = zoneCat(z), catN = Z.zones.filter((o) => zoneCat(o) === cat).reduce((t, o) => t + (o.n || 0), 0);
@@ -969,6 +979,7 @@ export async function drawHeat(ctx, course) {
   // combined pin: its pins added up; a course uploaded before update 492: the hole's)
   // (update 588) Strategy: what the shots say to aim for and to avoid on this hole, to this pin (a combined pin: its member
   // with the most rounds; too few rounds to the pin: every pin on the hole together, said so)
+  const missPx = () => 8 * (ov?.aim?.ppy || ppyMemo.get(st.hole) || 0); // (update 1525) a miss circle round the green: 8 yds
   let calRead = null, calOpen = false; // (update 595) Cal's Read starts folded each time Strategy Maps opens
   function drawStrat() { // (update 589: as Cal's Read; 592: its spots circled on the map; 594: folds, a player's own aim)
     const n = st.hole;
@@ -1063,13 +1074,25 @@ export async function drawHeat(ctx, course) {
       for (let i = 0; i < n; i++) { const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
         d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }
       return `${d} Z`; };
-    for (const it of calRead.r.items) for (const [x, y, r, tone, hull] of it.at || []) {
+    /* (update 1525) the misses round the green: under the green (and its pin radar): the part of a circle over the green
+       hidden, with a mask of the green read from the map */
+    let gMask = null; const AA = ov?.aim;
+    if (AA?.mask && ov.gw && calRead.r.items.some((it) => it.k === "miss" && it.at?.length)) {
+      const url = AA._maskUrl || (AA._maskUrl = (() => { const m = document.createElement("canvas"); m.width = ov.gw; m.height = ov.gh; const mg = m.getContext("2d"), im = mg.createImageData(ov.gw, ov.gh);
+        for (let k = 0; k < AA.mask.length; k++) if (AA.mask[k]) im.data[k * 4 + 3] = 255; mg.putImageData(im, 0, 0); const u = m.toDataURL("image/png"); m.width = m.height = 0; return u; })());
+      const DW = rot ? Hh : W, DH = rot ? W : Hh, mk = sv("mask", { id: "shCalGreen", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: DW, height: DH });
+      mk.appendChild(sv("rect", { x: 0, y: 0, width: DW, height: DH, fill: "#fff" }));
+      const gg = sv("g", rot ? { transform: `translate(0 ${W}) rotate(-90)` } : {}); gg.appendChild(sv("image", { href: url, x: 0, y: 0, width: W, height: Hh, preserveAspectRatio: "none" })); mk.appendChild(gg);
+      const defs = sv("defs"); defs.appendChild(mk); calSvg.appendChild(defs); gMask = "url(#shCalGreen)"; }
+    for (const it of calRead.r.items) for (let [x, y, r, tone, hull] of it.at || []) {
+      if (it.k === "miss") { const m8 = missPx(); if (m8) { r = m8; hull = null; } } // (update 1525) every miss round the green drawn as an 8 yd circle round its centre
       const [dx, dy] = toDisp(x, y, W, rot), [c, f] = TONE[it.k === "layup" ? "layup" : tone] || TONE.ok;
       // (update 595) thinner and dashed, 10% see-through, a faint dark edge under it so it shows on any grass
       // (update 614) the outline round where those shots finished when the build has it (a course built before 614: the circle)
       const shape = (attrs) => (hull?.length >= 3 ? sv("path", { d: smooth(hull.map(([hx, hy]) => toDisp(hx, hy, W, rot))), ...attrs }) : sv("circle", { cx: dx, cy: dy, r, ...attrs }));
-      calSvg.appendChild(shape({ fill: f, stroke: "#000", "stroke-opacity": 0.35, "stroke-width": 3.5, "stroke-dasharray": "8 6", "vector-effect": "non-scaling-stroke" }));
-      calSvg.appendChild(shape({ fill: "none", stroke: c, "stroke-opacity": 1, "stroke-width": 1.75, /* (update 603: fully opaque) */ "stroke-dasharray": "8 6", "vector-effect": "non-scaling-stroke" }));
+      const host = it.k === "miss" && gMask ? (() => { const gm = sv("g", { mask: gMask }); calSvg.appendChild(gm); return gm; })() : calSvg;
+      host.appendChild(shape({ fill: f, stroke: "#000", "stroke-opacity": 0.35, "stroke-width": 3.5, "stroke-dasharray": "8 6", "vector-effect": "non-scaling-stroke" }));
+      host.appendChild(shape({ fill: "none", stroke: c, "stroke-opacity": 1, "stroke-width": 1.75, /* (update 603: fully opaque) */ "stroke-dasharray": "8 6", "vector-effect": "non-scaling-stroke" }));
       any = true;
     }
     if (any) {
@@ -1274,7 +1297,7 @@ export async function drawHeat(ctx, course) {
     return t.s != null ? E[k0] - 1 : null;
   };
   function trailPop(t, e) {
-    pop.classList.remove("sh-pop-spot"); pop.classList.add("sh-pop-trail");
+    pop.classList.remove("sh-pop-radar", "sh-pop-spot"); pop.classList.add("sh-pop-trail");
     const sr = stage.getBoundingClientRect(), px = e.clientX - sr.left, py = e.clientY - sr.top;
     const x = el("button", { type: "button", class: "sh-pop-x", "aria-label": "Close" }, "\u2715"); x.addEventListener("click", () => { pop.hidden = true; pop.classList.remove("sh-pop-trail"); trState.one = null; drawTrails(); }); /* (update 510: closing it lets the trail go) */
     const pinName = (() => { const b = [...pinBar.querySelectorAll(".sh-pin")].find((q) => q.title === String(t.p)); return b ? b.textContent : String(t.p).replace(/[-_]+/g, " "); })();

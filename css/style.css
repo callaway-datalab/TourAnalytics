@@ -7104,4 +7104,8 @@ html[data-theme="light"] .admin-usage .ua-cv.dark { fill: #fff !important; }
 
 /* (update 1516) a pin radar section's numbers */
 .sh-radar-t { margin: 0 0 4px; }
-.sh-radar-tbl th, .sh-radar-tbl td { padding: 3px 4px; font-size: 0.82em; white-space: nowrap; }
+/* (update 1525) the table fits the pop-up: full width, fixed columns, headings may wrap */
+.sh-pop .sh-radar-tbl { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.sh-pop .sh-radar-tbl th, .sh-pop .sh-radar-tbl td { padding: 3px 2px; font-size: 0.78em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-pop .sh-radar-tbl th { white-space: normal; line-height: 1.15; letter-spacing: 0 !important; font-size: 0.66em; vertical-align: bottom; }
+.sh-pop .sh-radar-tbl th:first-child, .sh-pop .sh-radar-tbl td:first-child { width: 17%; }
