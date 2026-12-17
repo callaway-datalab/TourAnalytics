@@ -5347,6 +5347,7 @@ html.rep-ov-open, html.rep-ov-open body { overflow: hidden; }
 .sh-lg i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; }
 .sh-sw-g { background: rgba(48,209,88,0.8); } .sh-sw-r { background: rgba(255,69,58,0.8); } .sh-sw-p { background: #ffd60a; border-radius: 2px !important; transform: rotate(45deg) scale(0.75); }
 .sh-lg i.sh-grad { width: 140px; height: 10px; border-radius: 5px; }
+.sh-ring-note { white-space: nowrap; } /* (update 1540) */
 .sh-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 16px; margin-top: 8px; }
 .sh-k-h { margin: 4px 0; font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; }
 .sh-key { display: block; width: 100%; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: inherit; font: inherit; font-size: 0.88em; padding: 6px 10px; margin-bottom: 4px; cursor: pointer; }
