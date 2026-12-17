@@ -943,7 +943,7 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   for (let k = 0; k < N; k++) {
     if (!(wt[k] > 1e-4)) continue;
     if (px && (px[k * 4 + 3] < 128 || px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2] < 45)) continue; /* (update 993: never off the course) */
-    const v = prior ? (sum[k] + prior.k0 * prior.m) / (wt[k] + prior.k0) : sum[k] / wt[k], c = 1 - Math.exp(-(mode === "zones" ? 1.8 : 3) * cov[k]), o = k * 4;
+    const pm = prior ? (prior.by && map ? prior.by[map.lies[map.cls[k]]] ?? prior.m : prior.m) : 0 /* (update 1531: its own lie's average) */, v = prior ? (sum[k] + prior.k0 * pm) / (wt[k] + prior.k0) : sum[k] / wt[k], c = 1 - Math.exp(-(mode === "zones" ? 1.8 : 3) * cov[k]), o = k * 4;
     let rgb, a;
     if (mode === "zones") { const t = Math.min(1, Math.abs(v) / 0.25); rgb = v < 0 ? [48, 209, 88] : [255, 69, 58]; a = (0.12 + 0.68 * t) * c; }
     else { rgb = rdbu(scoreT(v, par)); a = 0.92 * c * (hasN ? faint(cnt[k]) : 1); }

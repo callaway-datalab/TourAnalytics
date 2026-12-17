@@ -224,15 +224,18 @@ export async function drawHeat(ctx, course) {
     const byL = new Map(); for (const z of zones) (byL.get(z.L) || byL.set(z.L, []).get(z.L)).push(z);
     for (const L of byL.values()) for (const z of L) { const ds = []; for (const o of L) if (o !== z) ds.push((o.x - z.x) ** 2 + (o.y - z.y) ** 2); ds.sort((a, b) => a - b);
       const d3 = ds.length ? Math.sqrt(ds[Math.min(2, ds.length - 1)]) : 8 * (ppy || 3); z.rk = Math.max(rk, Math.min(8 * (ppy || 3), d3)); }
-    const m = zones.length ? zones.reduce((t, z) => t + z.v, 0) / zones.length : 0; // (update 1531: the hole's average, what a spot with few shots is pulled toward)
-    return { ...Zp, zones, hasN: true, total: zones.length, raw: true, mean: m };
+    /* (update 1531) what a spot with few shots is pulled toward: its own lie's average here (itself pulled toward the hole's
+       when that lie has few shots), so a chip from the rough round the green isn't pulled to the putts' par */
+    const m = zones.length ? zones.reduce((t, z) => t + z.v, 0) / zones.length : 0, by = {};
+    for (const [L, a] of byL) by[L] = (a.reduce((t, z) => t + z.v, 0) + 3 * m) / (a.length + 3);
+    return { ...Zp, zones, hasN: true, total: zones.length, raw: true, mean: m, byLie: by };
   };
   let rawKick = false, __rz = null;
   // (update 1530) raw shots count one each: full strength from about 3 nearby (the map's rows needed 8), never under 40%
   const rawFaint = () => (rawBy ? (c) => (c >= 3 ? 1 : 0.4 + 0.2 * c) : undefined);
   /* (update 1531) a raw heatmap's spots: a shot reaches 1.5 times its reach, no further; and a spot's number is pulled toward
      the hole's average as if 3 average shots were there too, so two bad shots in the rough don't paint it full red */
-  const rawOpt = (zs) => (zs?.raw ? { faint: rawFaint(), cut: 2.25, prior: { k0: 3, m: zs.mean || 0 } } : { faint: rawFaint() });
+  const rawOpt = (zs) => (zs?.raw ? { faint: rawFaint(), cut: 2.25, prior: { k0: 3, m: zs.mean || 0, by: zs.byLie || null } } : { faint: rawFaint() });
   const rebuild = () => {
     if (!Z || !size.w) { ov = null; return; }
     if (meta.rawChunks && !rawBy) { ov = null; if (!rawKick) { rawKick = true; rawIndex().catch(() => null).then(() => { rebuild(); drawAll(); drawLegend(); }); } return; } // (update 1529: the heatmap waits for the raw shots: drawn once, from them)

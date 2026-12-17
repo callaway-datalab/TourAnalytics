@@ -117,7 +117,7 @@ export function strategyOf(recs, par, geo = {}) {
   // (update 714) circles over shots that finished somewhere (pts: [{ x, y, lie, r }]): around a shot of a lie that fits, at
   // each size, both where it is and moved onto the middle of that lie's shots inside it; each judged on that lie's shots
   // inside it (what the circle tool's row for that lie shows), kept with minN or more and when 60%+ of what's inside is that lie
-  const spotsOf = (pts, fits, radii, minN) => {
+  const spotsOf = (pts, fits, radii, minN, judge = null) => { // (update 1531: judge: the lies a circle is judged on, the rest inside it left out)
     const out = [], seen = new Set(), S = thin(pts), G = gridIdx(S), GF = S === pts ? G : gridIdx(pts);
     for (const ry of radii) { const rr = ry * PPY;
       for (const c of startsOf(S, ry, fits)) for (const shift of [false, true]) {
@@ -127,7 +127,7 @@ export function strategyOf(recs, par, geo = {}) {
         const sig = `${c.lie}|${ry}|${Math.round(x / (2 * PPY))}|${Math.round(y / (2 * PPY))}`; if (seen.has(sig)) continue; seen.add(sig);
         // (update 997) judged on every shot inside it, whatever its lie (was: only the lie it started on, 60%+ of what's
         // inside); named by its main lie, which has to fit (an aim mostly fairway, an avoid mostly rough or bunker)
-        const mem = GF.near(x, y, rr), lie = lieMix(mem).split("+")[0];
+        const all = GF.near(x, y, rr), lie = lieMix(all).split("+")[0], mem = judge ? all.filter((p) => judge(p.lie)) : all;
         if (mem.length < minN || !fits(lie)) continue;
         const avg = mean(mem.map(pv));
         out.push({ ry, x, y, lie, mem, n: mem.length, avg, ...steady(GF, x, y, rr, null, avg, minN) });
@@ -196,12 +196,12 @@ export function strategyOf(recs, par, geo = {}) {
     const dLen = dpts.map((p) => Math.hypot(p.x - p.d.q1[1], p.y - p.d.q1[2]) / geo.ppy).sort((a, b) => a - b), pq = (f) => dLen[Math.min(dLen.length - 1, Math.floor(f * dLen.length))];
     const lo25 = dLen.length ? pq(0.1) : 0, hi75 = dLen.length ? pq(0.9) : Infinity, /* (update 998: the middle 80% of drives, 10th to 90th percentile; was 25th to 75th) */ inBand = (g, lo, hi) => { const L = Math.hypot(g.x - tee0[0], g.y - tee0[1]) / geo.ppy; return L >= lo && L <= hi; };
     // (update 718) 10 shots or more when there are such circles (else 8); an aim ranked on its worst nudge, an avoid on its best
-    const atLeast = (fits) => { const a = tee0 ? spotsOf(dpts, fits, R_SET, MIN_T) : []; return a.length ? a : tee0 ? spotsOf(dpts, fits, R_SET, MIN_N) : []; };
-    const aimAll = atLeast((l) => l === "fairway").sort((a, b) => adjT(a, a.hi) - adjT(b, b.hi) || b.n - a.n);
+    const atLeast = (fits) => { const a = tee0 ? spotsOf(dpts, fits, R_SET, MIN_T, fits) : []; return a.length ? a : tee0 ? spotsOf(dpts, fits, R_SET, MIN_N, fits) : []; }; // (update 1531: an aim judged on its fairway shots, an avoid on its rough and bunker shots, as the circle tool's rows show them)
+    const aimAll = atLeast((l) => l === "fairway").sort((a, b) => adjT(a) - adjT(b) || b.n - a.n); /* (update 1531: on its own average, pulled toward the hole's by how few shots; was its worst nudge, which marked down a circle beside the rough) */
     // (update 1021) a place to avoid can be any lie drives finish on, the fairway too (a part of the fairway that plays
     // badly, a blocked angle or a long club in, was never flagged)
     /* (update 1498) not the fairway again: a red circle is a miss, never the fairway (update 1021 had allowed it) */
-    const badAll = atLeast((l) => l === "rough" || l === "bunker").filter((g) => nameAt(g)).sort((a, b) => adjT(b, b.lo) - adjT(a, a.lo) || b.n - a.n);
+    const badAll = atLeast((l) => l === "rough" || l === "bunker").filter((g) => nameAt(g)).sort((a, b) => adjT(b) - adjT(a) || b.n - a.n); /* (update 1531: was its best nudge, which marked down a rough circle beside the fairway) */
     // (update 715) every circle kept for a player's own aim and avoid (worked out where they're viewed), with how far it is
     if (tee0 && (aimAll.length || badAll.length)) {
       const opt = (g, kind) => ({ kind, z: nameAt(g), len: ydsAt(g), n: g.n, avg: Math.round(g.avg * 1000) / 1000, adj: Math.round(adjT(g) * 1000) / 1000, left: med(g.mem.map((p) => p.d.q2[4])), at: ring(g.x, g.y, g.ry * PPY, kind === "aim" ? "good" : "bad") });
@@ -214,7 +214,7 @@ export function strategyOf(recs, par, geo = {}) {
       for (const z of zones.filter((z) => !isFw(z) && z.avg <= aimC.avg - 0.05).slice(0, 1))
         items.push({ k: "tee", h: "Surprise", t: `Drives finishing in ${z.k} have scored better than the aim ${vn(z.avg, z.n)}.` });
       const offAim = (g) => Math.hypot(g.x - aimC.x, g.y - aimC.y) >= (g.ry + aimC.ry - 2) * PPY; // (update 1021: never on top of the aim)
-      const badC = badAll.find((g) => g.lo >= aimC.avg + 0.1 && inBand(g, lo25, hi75) && offAim(g));
+      const badC = badAll.find((g) => g.avg >= aimC.avg + 0.1 && inBand(g, lo25, hi75) && offAim(g));
       if (badC) items.push({ k: "tee", h: "Avoid", t: `Stay out of ${nameAt(badC)} around ${ydsAt(badC)} yds off the tee ${vn(badC.avg, badC.n)}.`, at: [ring(badC.x, badC.y, badC.ry * PPY, "bad")] });
     } else if (tgt) items.push({ k: "tee", h: "Aim", t: `Aim for ${tgt.k} off the tee ${vn(tgt.avg, tgt.n)}.` }); // (no circle with enough drives: the fairway third, as a whole)
   }
