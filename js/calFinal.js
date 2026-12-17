@@ -28,6 +28,7 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
     const lieNear = (x, y) => { const bx = Math.floor(x / B), by = Math.floor(y / B); let best = null, bd = B * B;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const q of buck.get(`${bx + dx}|${by + dy}`) || []) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d <= bd) { bd = d; best = q.lie; } }
       return best; };
+    const edgeM = shotEdge(list, ppyT);
     const items = read.r.items.map((it) => {
       // (update 738) a miss with no lie named ("miss long"): every shot in its circle that missed the green
       const a = it.at?.[0], L = a ? (it.k === "miss" || it.k === "tee" ? "miss" : lieOfTip(it)) : null; if (!a || !L) return it; /* (update 997: a target counts every shot off the green inside it, whatever its lie) */
@@ -46,7 +47,7 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
          (from the map's lies): moved the shortest way that does it (up to its own size, keeping at least 60% of its shots,
          and never fewer than 5), else left out */
       { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = 0.05 /* (update 1509; 1511: a miss circle at most 5% green, a tee Avoid at most 5% fairway) */, LM = lieMap?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
-        if (capL) { const share = (x, y) => { let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue;
+        if (capL) { const share = (x, y) => { const e = edgeM.share(x, y, R, capL); if (e != null) return e; /* (update 1524: the edge from the shots' lies) */ let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue;
             const nl = lieNear(x + xx, y + yy); if (nl) { t++; if (nl === capL) c++; continue; }
             if (li < 0) continue; const i = Math.round((x + xx) * lieMap.s), j = Math.round((y + yy) * lieMap.s); if (i < 0 || j < 0 || i >= lieMap.gw || j >= lieMap.gh) continue; t++; if (LM.cls[j * lieMap.gw + i] === li) c++; } return t ? c / t : 0; };
           if (share(cx, cy) > cap) { const need = Math.max(5, Math.ceil(0.6 * mem.length)), offs = [];
@@ -120,13 +121,36 @@ export function calShots(rows) {
 /** (update 1522) a circle kept to at most `cap` of one lie (from a map's lies: { map: { cls, lies }, s, gw, gh }): moved the
  *  shortest way that does it, up to its own size; null when nowhere within that does (it's left out then). For the circles
  *  made for the player picked (their own Avoid off the tee), which aren't in the targets the rebuild made final. */
-export function capCircle(cx, cy, R, lieMap, lie, cap = 0.05, lieAt = null) { // (update 1523) lieAt(x, y): a spot's lie from the shots near it (null: none near), before the picture's colours
-  const L = lieMap?.map, li = L?.lies ? L.lies.indexOf(lie) : -1; if ((li < 0 && !lieAt) || !(R > 0)) return [cx, cy];
-  const st = Math.max(0.5, R / 12), share = (x, y) => { let c = 0, t = 0; for (let yy = -R; yy <= R; yy += st) for (let xx = -R; xx <= R; xx += st) { if (xx * xx + yy * yy > R * R) continue;
-    const nl = lieAt ? lieAt(x + xx, y + yy) : null; if (nl) { t++; if (nl === lie) c++; continue; } if (li < 0) continue;
+export function capCircle(cx, cy, R, lieMap, lie, cap = 0.05, edge = null) { // (update 1524: edge, shotEdge's: the shots' lies first) // (update 1523) lieAt(x, y): a spot's lie from the shots near it (null: none near), before the picture's colours
+  const L = lieMap?.map, li = L?.lies ? L.lies.indexOf(lie) : -1; if ((li < 0 && !edge) || !(R > 0)) return [cx, cy];
+  const st = Math.max(0.5, R / 12), share = (x, y) => { const e = edge ? edge.share(x, y, R, lie) : null; if (e != null) return e; if (li < 0) return 0; let c = 0, t = 0; for (let yy = -R; yy <= R; yy += st) for (let xx = -R; xx <= R; xx += st) { if (xx * xx + yy * yy > R * R) continue;
     const i = Math.round((x + xx) * lieMap.s), j = Math.round((y + yy) * lieMap.s); if (i < 0 || j < 0 || i >= lieMap.gw || j >= lieMap.gh) continue; t++; if (L.cls[j * lieMap.gw + i] === li) c++; } return t ? c / t : 0; };
   if (share(cx, cy) <= cap) return [cx, cy];
   const offs = []; for (let r = 1; r <= 8; r++) for (let a = 0; a < 16; a++) offs.push([(r * R) / 8, (a * Math.PI) / 8]);
   for (const [d, a] of offs) { const x = cx + d * Math.cos(a), y = cy + d * Math.sin(a); if (share(x, y) <= cap) return [x, y]; }
   return null;
 }
+
+/** (update 1524) where a lie's edge runs near a spot, from the shots' own lies: the shots within twice a circle's size of it,
+ *  those in the lie against those in any other (the tee left out), with a straight edge fitted between them (a logistic fit,
+ *  kept steady); the share of the circle on the lie's side. Too few of either to fit: the nearest shot's lie (within 4 yds)
+ *  point by point when the lie's shots are there; null when none of the lie's are near (the picture's colours decide then). */
+export function shotEdge(list, ppy) {
+  const B = 4 * ppy, buck = new Map(); for (const q of list) { if (!q.lie || q.x == null || q.lie === "tee") continue; const kb = `${Math.floor(q.x / B)}|${Math.floor(q.y / B)}`; (buck.get(kb) || buck.set(kb, []).get(kb)).push(q); }
+  const near = (x, y, r) => { const out = [], k = Math.ceil(r / B), bx = Math.floor(x / B), by = Math.floor(y / B);
+    for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) for (const q of buck.get(`${bx + dx}|${by + dy}`) || []) if ((q.x - x) ** 2 + (q.y - y) ** 2 <= r * r) out.push(q); return out; };
+  const lieAt = (x, y) => { let best = null, bd = B * B; for (const q of near(x, y, B)) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d <= bd) { bd = d; best = q.lie; } } return best; };
+  const pts = (R) => { const o = [], st = R / 8; for (let yy = -R; yy <= R; yy += st) for (let xx = -R; xx <= R; xx += st) if (xx * xx + yy * yy <= R * R) o.push([xx, yy]); return o; };
+  return { lieAt, share(x, y, R, lie) {
+    const Q = near(x, y, 2 * R), pos = Q.filter((q) => q.lie === lie), neg = Q.length - pos.length; if (!pos.length) return null;
+    const P = pts(R);
+    if (pos.length >= 3 && neg >= 3) { // the edge: w0 + w1 u + w2 v > 0 on the lie's side (u, v: in circle sizes from the spot)
+      let w = [0, 0, 0]; const X = Q.map((q) => [1, (q.x - x) / R, (q.y - y) / R, q.lie === lie ? 1 : 0]), lam = 0.3;
+      for (let it = 0; it < 12; it++) { const H = [[lam, 0, 0], [0, lam, 0], [0, 0, lam]], g = [-lam * w[0], -lam * w[1], -lam * w[2]]; H[0][0] = 1e-6;
+        for (const [a, b, c, yv] of X) { const z = w[0] * a + w[1] * b + w[2] * c, p = 1 / (1 + Math.exp(-z)), s = p * (1 - p), f = [a, b, c]; for (let i = 0; i < 3; i++) { g[i] += (yv - p) * f[i]; for (let j = 0; j < 3; j++) H[i][j] += s * f[i] * f[j]; } }
+        const d = solve3(H, g); if (!d) break; w = w.map((v, i) => v + d[i]); if (Math.hypot(...d) < 1e-4) break; }
+      return P.filter(([u, v]) => w[0] + (w[1] * u) / R + (w[2] * v) / R > 0).length / P.length; }
+    let c = 0, t = 0; for (const [u, v] of P) { const l = lieAt(x + u, y + v); if (!l) continue; t++; if (l === lie) c++; } return t ? c / t : null; } };
+}
+function solve3(A, b) { const M = A.map((r, i) => [...r, b[i]]); for (let i = 0; i < 3; i++) { let p = i; for (let r = i + 1; r < 3; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]]; if (Math.abs(M[i][i]) < 1e-12) return null;
+  for (let r = 0; r < 3; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let c = i; c < 4; c++) M[r][c] -= f * M[i][c]; } } return [M[0][3] / M[0][0], M[1][3] / M[1][1], M[2][3] / M[2][2]]; }

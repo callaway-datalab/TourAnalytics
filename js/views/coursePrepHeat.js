@@ -18,7 +18,7 @@ import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (upda
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
 import { clientKey } from "../data.js"; // (update 500)
 import { goOf } from "../strategy.js";
-import { lieOfTip, capCircle } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
+import { lieOfTip, capCircle, shotEdge } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
 
 const st = { hole: 1, pin: {}, view: "field", mode: "score", shot: "1", calOn: true /* (update 1199) Cal's targets on by default */ }; // (kept while the app is open)
 
@@ -977,11 +977,11 @@ export async function drawHeat(ctx, course) {
     // (update 1522) the player's own Avoid off the tee (made here, for them) kept to the same rule as the rest: at most 5% fairway
     if (read?.r?.items?.some((it) => it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) {
       const M = [ov, greenMap()].find((o) => o?.map?.lies?.includes("fairway")), shotsH = rawBy?.get(st.hole)?.shots || [], ppyH = ppyOf(st.hole, shotsH) || 3;
-      const B = 4 * ppyH, buck = new Map(); for (const q of shotsH) { if (!q.lie || q.x == null) continue; const kb = `${Math.floor(q.x / B)}|${Math.floor(q.y / B)}`; (buck.get(kb) || buck.set(kb, []).get(kb)).push(q); }
-      const lieAt = buck.size ? (x, y) => { const bx = Math.floor(x / B), by = Math.floor(y / B); let best = null, bd = B * B;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const q of buck.get(`${bx + dx}|${by + dy}`) || []) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d <= bd) { bd = d; best = q.lie; } } return best; } : null;
-      if (M || lieAt) read = { ...read, r: { ...read.r, items: read.r.items.map((it) => { if (!(it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) return it;
-        const a = it.at[0], p = capCircle(a[0], a[1], a[2], M, "fairway", 0.05, lieAt); return p ? { ...it, at: [[p[0], p[1], ...a.slice(2)], ...it.at.slice(1)] } : { ...it, at: [] }; }) } };
+      const edge = shotsH.length ? shotEdge(shotsH, ppyH) : null; // (update 1524: the fairway's edge from the shots' lies)
+      if (M || edge) read = { ...read, r: { ...read.r, items: read.r.items.map((it) => { if (!(it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) return it;
+        const a = it.at[0], p = capCircle(a[0], a[1], a[2], M, "fairway", 0.05, edge);
+        /* (update 1524) its outline (drawn in place of the circle) moved with it: before, only the centre moved, so it looked unmoved */
+        return p ? { ...it, at: [[p[0], p[1], a[2], a[3], Array.isArray(a[4]) ? a[4].map(([hx, hy]) => [hx + p[0] - a[0], hy + p[1] - a[1]]) : a[4], ...a.slice(5)], ...it.at.slice(1)] } : { ...it, at: [] }; }) } };
     }
     // (update 597) only the tips for the shot picked: Shot 1 on a par 4 or 5, the tee (aim, avoid); the approach shot (a
     // par 3's Shot 1, a par 4's Shot 2, a par 5's Shot 2 and 3), the misses; a par 5's Shot 2, going for it or laying up too
