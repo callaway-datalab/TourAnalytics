@@ -174,7 +174,7 @@ export async function drawHeat(ctx, course) {
   };
   // (update 1504) on the approach shot's tab the green shows where to aim (greenAim.js), not the heatmap
   const withAim = (o, Zp, n, pid, parN) => { if (!o || o.aimDone) return o; o.aimDone = true;
-    if (isApproachTab(kOf(n, parN), parN)) { try { const P = data.holes?.[n]?.pins?.[pid], A = greenAim(Zp, o, P, { scale: aimScale(n, P, parN), from: aimFrom(n, P, parN) }); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
+    if (isApproachTab(kOf(n, parN), parN)) { try { const P = data.holes?.[n]?.pins?.[pid], A = greenAim(Zp, o, P, { scale: aimScale(n, P, parN), from: aimFrom(n, P, parN), shots: (pinForShot(P, kOf(n, parN))?.rows || []).filter((r) => r.x != null) /* (update 1518: sections only where an approach finished) */ }); if (A) { A.par = parN; paintAim(o, A); } } catch (err) { console.warn("green aim", err); } }
     return o; };
   // (update 1505) the spread is the field's, scaled by the player picked's approach skill from where the field usually hits
   // its approach (the shot before's finishes; a par 3's yardage): strokes gained a shot s, spread e^(−s / 0.4) times the
@@ -622,7 +622,7 @@ export async function drawHeat(ctx, course) {
     const dx = (x - P.x) / A.ppy, dy = (y - P.y) / A.ppy, fw = dx * R.f[0] + dy * R.f[1], rt = dx * R.r[0] + dy * R.r[1], rr = Math.hypot(fw, rt);
     const band = R.radii.findIndex((v, i) => i && rr <= v) - 1; if (band < 0) return null;
     return { dir: ((Math.round(Math.atan2(rt, fw) / ((RADAR_DEG * Math.PI) / 180)) % RADAR_N) + RADAR_N) % RADAR_N, band }; };
-  const radarAt = (x, y) => { const o = radarOf(x, y); return o ? ov.aim.radar.segs.find((sg) => sg.dir === o.dir && sg.band === o.band) || null : null; };
+  const radarAt = (x, y) => { const A = ov?.aim, i = Math.round(x * (ov?.s || 0)), j = Math.round(y * (ov?.s || 0)); if (!A?.mask || i < 0 || j < 0 || i >= ov.gw || j >= ov.gh || !A.mask[j * ov.gw + i]) return null; /* (update 1518: on the green only, as the sections are drawn) */ const o = radarOf(x, y); return o ? ov.aim.radar.segs.find((sg) => sg.dir === o.dir && sg.band === o.band) || null : null; };
   /* the sections picked: the one tapped, then (+) every section within 1, 2 or 3 steps of it (round the radar and across rings) */
   const radarSel = (sg0, n) => ov.aim.radar.segs.filter((sg) => { const dd = Math.abs(sg.dir - sg0.dir), d = Math.min(dd, RADAR_N - dd); return d <= n && Math.abs(sg.band - sg0.band) <= n; });
   async function openRadar(sg0) {
@@ -656,7 +656,7 @@ export async function drawHeat(ctx, course) {
   function showSpot({ pool, ppy }) {
     spot.pool = pool; spot.ppy = ppy; // (update 502: for dragging the circle)
     pop.classList.remove("sh-pop-trail"); pop.classList.add("sh-pop-spot"); // (update 504: the circle's compact popup)
-    const R = st.spotR * ppy, inside = pool.filter((q) => Math.hypot(q.x - spot.x, q.y - spot.y) <= R);
+    const R = st.spotR * ppy, inside = pool.filter((q) => q.lie !== "green" /* (update 1518: no shots on the green: the pin radar has those) */ && Math.hypot(q.x - spot.x, q.y - spot.y) <= R);
     spot.R = R; spot.inside = inside;
     const avg = (l) => (l.length ? l.reduce((t, q) => t + q.v, 0) / l.length : null);
     const a = avg(inside), fmt = (v, n) => (n === 1 || Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2));

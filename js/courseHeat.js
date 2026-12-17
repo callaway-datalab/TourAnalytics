@@ -985,11 +985,20 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     const seg = (sg) => { const r1 = R.radii[sg.band], r2 = R.radii[sg.band + 1], a0 = (sg.dir - 0.5) * RADAR_DEG, pts = []; // (update 1513: sixteen to a ring)
       for (let t = 0; t <= 8; t++) pts.push(at(...dirAt(a0 + (RADAR_DEG * t) / 8, r2)));
       for (let t = 8; t >= 0; t--) pts.push(at(...dirAt(a0 + (RADAR_DEG * t) / 8, r1)));
-      ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
-    ctx.save(); ctx.lineJoin = "round";
+      g2.beginPath(); pts.forEach(([x, y], i) => (i ? g2.lineTo(x, y) : g2.moveTo(x, y))); g2.closePath(); };
+    /* (update 1518) the sections drawn on their own layer, then cut to the green's outline (the green read from the map), so the
+       ones running off the green end at its edge */
+    const lay = document.createElement("canvas"); lay.width = cw; lay.height = chh; const g2 = lay.getContext("2d"); g2.lineJoin = "round";
     /* (update 1513) each section in the heat map's colours, on the same scale (blue: birdie more likely, white: par, red: bogey
        more likely; sg.e is the score against par) */
-    for (const sg of R.segs) { const c = rdbu(scoreT(sg.e, A.par || 4)); seg(sg); ctx.fillStyle = `rgba(${c.join(",")},0.85)`; ctx.fill(); ctx.strokeStyle = "rgba(17,17,17,0.18)" /* (update 1517: the borders 75% see-through) */; ctx.lineWidth = 1 * u; ctx.stroke(); }
+    for (const sg of R.segs) { const c = rdbu(scoreT(sg.e, A.par || 4)); seg(sg); g2.fillStyle = `rgba(${c.join(",")},0.85)`; g2.fill(); g2.strokeStyle = "rgba(17,17,17,0.18)" /* (update 1517: the borders 75% see-through) */; g2.lineWidth = 1 * u; g2.stroke(); }
+    if (A.mask && ov.gw && ov.gh) { const mk = A._clip || (A._clip = (() => { const m = document.createElement("canvas"); m.width = ov.gw; m.height = ov.gh; const mg = m.getContext("2d"), im = mg.createImageData(ov.gw, ov.gh);
+        for (let k = 0; k < A.mask.length; k++) if (A.mask[k]) im.data[k * 4 + 3] = 255; mg.putImageData(im, 0, 0); return m; })());
+      g2.globalCompositeOperation = "destination-in"; g2.imageSmoothingEnabled = true;
+      if (rot) { g2.save(); g2.translate(0, chh); g2.rotate(-Math.PI / 2); g2.drawImage(mk, 0, 0, chh, cw); g2.restore(); } else g2.drawImage(mk, 0, 0, cw, chh);
+      g2.globalCompositeOperation = "source-over"; }
+    ctx.drawImage(lay, 0, 0); lay.width = lay.height = 0;
+    ctx.save(); ctx.lineJoin = "round";
     /* (update 1514) the best scoring zone (2 x 2 sections) outlined in white, with a dark edge under it so it shows on white sections too */
     if (R.box) { const B = R.box, r1 = R.radii[B.band], r2 = R.radii[B.band + 2], a0 = (B.dir - 0.5) * RADAR_DEG, pts = [];
       for (let t = 0; t <= 16; t++) pts.push(at(...dirAt(a0 + (2 * RADAR_DEG * t) / 16, r2)));
