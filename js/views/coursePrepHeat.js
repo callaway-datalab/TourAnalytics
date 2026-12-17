@@ -209,10 +209,24 @@ export async function drawHeat(ctx, course) {
     if (!(yds > 30)) return 1;
     const sk = skillFor(ix, { cat: "Approach", lie: k >= 2 ? "fairway" : "tee", d: `${Math.round(yds)} yds` });
     return sk && Number.isFinite(sk.sg) ? Math.max(0.6, Math.min(1.8, Math.exp(-sk.sg / 0.4))) : 1; };
+  /* (update 1529) the heatmap from the raw shots, as the circle counts them: each shot its own small spot (about 10 yds of
+     reach, as the circle), smoothed within its own lie only (a fairway never takes on a bunker's or the rough's numbers) */
+  const rawZones = (Zp, n, pid, parN) => {
+    if (!meta.rawChunks || !rawBy) return Zp;
+    const P = data.holes?.[n]?.pins?.[pid], ids = new Set((P?.merged || [pid]).map(String)), k = kOf(n, parN), { pool, ppy } = poolFor(n, ids, k, parN);
+    const lim = isApproachTab(k, parN) ? (parN >= 5 ? 100 : 50) : Infinity, usePl = isP() && !!ix, rk = 4.5 * (ppy || 3);
+    const zones = [];
+    for (const q of pool) { if (q.s == null) continue; const dp = q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null; if (dp != null && dp > lim) continue;
+      let v = q.s; if (usePl) { const sk = skillFor(ix, { lie: q.lie, d: q.lie === "green" ? `${Math.round((dp || 0) * 3)} ft` : `${Math.round(q.d ?? dp ?? 0)} yds` }); if (sk && Number.isFinite(sk.sg)) v -= sk.sg; }
+      zones.push({ x: q.x, y: q.y, L: q.lie, n: 1, v, field: q.s, rk, dp }); }
+    return { ...Zp, zones, hasN: true, total: zones.length, raw: true };
+  };
+  let rawKick = false;
   const rebuild = () => {
     if (!Z || !size.w) { ov = null; return; }
+    if (meta.rawChunks && !rawBy) { ov = null; if (!rawKick) { rawKick = true; rawIndex().catch(() => null).then(() => { rebuild(); drawAll(); drawLegend(); }); } return; } // (update 1529: the heatmap waits for the raw shots: drawn once, from them)
     const k = memoKey(st.hole, st.pin[st.hole], par, img.naturalWidth ? 1 : 0);
-    ov = withAim(ovMemo.get(k) || buildOverlay(img.naturalWidth ? img : null, Z, { W: size.w, H: size.h, par, mode: "score", learn: learnOf(data.holes?.[st.hole]), learnKey: `${meta.id}|${st.hole}` }), Z, st.hole, st.pin[st.hole], par);
+    ov = withAim(ovMemo.get(k) || buildOverlay(img.naturalWidth ? img : null, rawZones(Z, st.hole, st.pin[st.hole], par), { ownLie: true /* (update 1529: every lie smoothed on its own) */, W: size.w, H: size.h, par, mode: "score", learn: learnOf(data.holes?.[st.hole]), learnKey: `${meta.id}|${st.hole}` }), Z, st.hole, st.pin[st.hole], par);
     memoPut(k, ov);
     prewarm();
   };
@@ -227,11 +241,11 @@ export async function drawHeat(ctx, course) {
       const im = new Image(); im.src = url; await im.decode();
       const p0 = st.pin[nx] && pinsByHard(nx).includes(st.pin[nx]) ? st.pin[nx] : pinsByHard(nx)[0];
       const parN = H.par || meta.par?.[nx - 1] || course.par?.[nx - 1] || 4;
-      if (!p0 || ovMemo.has(memoKey(nx, p0, parN))) return;
+      if (!p0 || ovMemo.has(memoKey(nx, p0, parN)) || (meta.rawChunks && !rawBy)) return;
       await new Promise((r) => setTimeout(r, 200));
       const Zp = zonesFor(nx, p0, parN);
       keyZones(Zp, isP() && !!ix);
-      memoPut(memoKey(nx, p0, parN), withAim(buildOverlay(im, Zp, { W: hm.w, H: hm.h, par: parN, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${nx}` }), Zp, nx, p0, parN));
+      memoPut(memoKey(nx, p0, parN), withAim(buildOverlay(im, rawZones(Zp, nx, p0, parN), { ownLie: true /* (update 1529: every lie smoothed on its own) */, W: hm.w, H: hm.h, par: parN, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${nx}` }), Zp, nx, p0, parN));
     } catch { /* (it's only a head start) */ }
   };
   // (update 480) the hole's other pins worked out while the map is looked at, one at a time, so switching is instant
@@ -240,14 +254,14 @@ export async function drawHeat(ctx, course) {
     clearTimeout(warmT);
     if (LOW_MEM) return; // (update 513) not on a phone: each pin worked out ahead is another big picture kept
     warmT = setTimeout(() => {
-      if (!img.naturalWidth || !size.w) return;
+      if (!img.naturalWidth || !size.w || (meta.rawChunks && !rawBy)) return;
       const n = st.hole, H = data.holes?.[n]; if (!H) return;
       const vk = `${vkOf()}|s${Number(st.shot) || 0}`;
       const next = pinsByHard(n).find((p) => !ovMemo.has(memoKey(n, p, par)));
       if (!next) { warmNextHole(vk); return; }
       const Zp = zonesFor(n, next, par);
       keyZones(Zp, isP() && !!ix);
-      memoPut(memoKey(n, next, par), withAim(buildOverlay(img, Zp, { W: size.w, H: size.h, par, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${n}` }), Zp, n, next, par));
+      memoPut(memoKey(n, next, par), withAim(buildOverlay(img, rawZones(Zp, n, next, par), { ownLie: true /* (update 1529: every lie smoothed on its own) */, W: size.w, H: size.h, par, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${n}` }), Zp, n, next, par));
       prewarm();
     }, 250);
   };
@@ -429,7 +443,7 @@ export async function drawHeat(ctx, course) {
     }));
   }
   function drawLegend() {
-    const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => { const v = t < 0.5 ? (t - 0.5) * (par >= 5 ? 2 : 1) : t - 0.5; return [t, scoreT(v, par)]; });
+    const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => { const v = t < 0.5 ? (t - 0.5) * 2 * (par >= 5 ? 1.3 : 0.8) : (t - 0.5) * 1.6; /* (update 1529: the wider scale) */ return [t, scoreT(v, par)]; });
     const bar = el("i", { class: "sh-grad" }); bar.style.background = `linear-gradient(90deg, ${stops.map(([t]) => `rgb(${rgbAt(t)}) ${t * 100}%`).join(", ")})`;
     // (update 1504; 1505; 1506: Option J) the pin radar's key: the best segment, the colours against it, the pin itself
     const A = ov?.aim, R = A?.radar, sc = (e) => (A.par + e).toFixed(2);
@@ -561,7 +575,12 @@ export async function drawHeat(ctx, course) {
   const ydOf = (q) => (q.d == null ? null : q.lie === "green" ? q.d / 3 : q.d);
   const spotShots = async () => {
     const by = await rawIndex(); if (!by) return null;
-    const n = st.hole, list = by.get(n)?.shots || [], ids = new Set(pinNow?.merged || [st.pin[n]]), k = kOf(n, par);
+    return poolFor(st.hole, new Set(pinNow?.merged || [st.pin[st.hole]]), kOf(st.hole, par), par);
+  };
+  /* (update 1529) the shots a Shot tab counts (the circle's and, now, the heatmap's), from the raw shots: each scored as if
+     there in k shots */
+  const poolFor = (n, ids, k, par) => {
+    const list = rawBy?.get(n)?.shots || [];
     // (update 747) every shot played from there, whatever its stroke number, scored as if you got there in k shots
     // (update 965) only where shot k really finishes (within a 5-yd square, or the 8 round it, of a shot that was stroke k + 1),
     // as the map is: on a par 5's Shot 1, a circle 99 yds out held third shots scored "as if you got here in 1 shot"

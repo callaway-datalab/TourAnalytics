@@ -652,7 +652,8 @@ const rdbu = (t) => { const x = Math.max(0, Math.min(1, Number.isFinite(t) ? t :
 /** As in the course report: par 3s and 4s from −0.5 to +0.5, par 5s from −1 to +0.5 (par in the middle of each). */
 // (update 947) white at par, full red half a stroke over; (update 948) full blue half a stroke under, or a whole stroke
 // under on a par 5 (eagle: 4.0). The colour says which way a spot leans: blue, more birdies (eagles on a par 5) than bogeys
-export const scoreT = (v, par) => (v < 0 ? 0.5 + 0.5 * v / (par >= 5 ? 1 : 0.5) : 0.5 + v);
+// (update 1529) wider: full blue 0.8 under par (1.3 on a par 5), full red 0.8 over, so 3.3 and 3.5 on a par 4 no longer look the same
+export const scoreT = (v, par) => Math.max(0, Math.min(1, v < 0 ? 0.5 + 0.5 * v / (par >= 5 ? 1.3 : 0.8) : 0.5 + 0.5 * v / 0.8));
 /** The zones over an image: mode "zones" (aim / avoid against zones as far out) or "score" (the scoring itself). */
 // (update 461) a canvas as big as it shows (zoomed in too, so it stays sharp), kept under what phones allow (~16 MP)
 // (update 532) a phone: each canvas at most 2.5 million pixels (about 10 MB); a computer 14 million. iPhones reload the
@@ -903,7 +904,7 @@ export const LOW_MEM = typeof navigator !== "undefined" && (/iphone|ipad|ipod|an
 /** (update 513) a canvas's memory handed back straight away (iPhones count canvas memory against a small limit and reload the page past it) */
 export const freeCanvases = (list) => { for (const c of list || []) if (c) { c.width = 0; c.height = 0; } };
 const lieMapMemo = new Map(); // (update 480) the lie map is the same for every pin on a hole: worked out once
-export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 800 : 1100, learn = null, learnKey = null }) { // (update 513: smaller on a phone; 996: worked out at 800 px wide on a phone, 1100 on a computer, then scaled up smoothly: the heat is soft, so it looks the same and builds about 3 to 5 times faster)
+export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 800 : 1100, learn = null, learnKey = null, ownLie = false }) { // (update 1529: ownLie: each lie smoothed alone, never filled from the other grass) // (update 513: smaller on a phone; 996: worked out at 800 px wide on a phone, 1100 on a computer, then scaled up smoothly: the heat is soft, so it looks the same and builds about 3 to 5 times faster)
   const gw = Math.max(40, Math.min(res, Math.round(W))), gh = Math.max(1, Math.round(H * gw / W)), s = gw / W;
   const off = document.createElement("canvas"); off.width = gw; off.height = gh;
   if (!zones.length) return { canvas: off, map: null, s };
@@ -918,7 +919,7 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   // band with no rough shots of its own near it takes the fairway's colour (and the other way round); real rough, with its
   // own shots, keeps its own
   const grass = map ? new Set(map.lies.map((l, i) => (/^(fairway|rough)$/i.test(String(l)) ? i : -1)).filter((i) => i >= 0)) : new Set();
-  const sum2 = grass.size > 1 ? new Float32Array(N) : null, wt2 = sum2 ? new Float32Array(N) : null, cov2 = sum2 ? new Float32Array(N) : null, cnt2 = sum2 ? new Float32Array(N) : null;
+  const sum2 = grass.size > 1 && !ownLie ? new Float32Array(N) : null, wt2 = sum2 ? new Float32Array(N) : null, cov2 = sum2 ? new Float32Array(N) : null, cnt2 = sum2 ? new Float32Array(N) : null;
   for (const z of zones) {
     const zl = map ? map.lies.indexOf(z.L) : -1, R = z.rk * 2.2 * s, cx = z.x * s, cy = z.y * s, rk = z.rk * s;
     const val = mode === "zones" ? z.diff : z.v, nw = Math.sqrt(z.n || 1), irk2 = 1 / (rk * rk);
