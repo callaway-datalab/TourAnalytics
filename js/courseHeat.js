@@ -955,7 +955,7 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   return { canvas: off, map, s, gw, gh };
 }
 /** The overlay over the image (turned when rot), then the key zones' rings and labels and the pin. */
-export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false, heat = true }) { // (update 1508: heat false, the heatmap switched off: the pin alone)
+export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false, heat = true, under = null }) { // (update 1534: under: Cal's miss circles, drawn here with the green cut out, so they sit under the radar at every zoom) // (update 1508: heat false, the heatmap switched off: the pin alone)
   const { cw, ch: chh, k: dpr } = sizeOf(canvas);
   canvas.width = cw; canvas.height = chh;
   const ctx = canvas.getContext("2d"); ctx.clearRect(0, 0, cw, chh);
@@ -993,8 +993,17 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     /* (update 1513) each section in the heat map's colours, on the same scale (blue: birdie more likely, white: par, red: bogey
        more likely; sg.e is the score against par) */
     for (const sg of R.segs) { /* (update 1525: each section also edged in its own colour, so no light seams show between them) */ const c = rdbu(sg.m != null ? Math.max(0, Math.min(1, 0.5 + sg.e / 2)) /* (update 1520; 1527: wider: full blue at 1 putt, white at 2, full red at 3, so 1.1 and 1.45 putts no longer look the same) */ : scoreT(sg.e, A.par || 4)); seg(sg); g2.fillStyle = `rgba(${c.join(",")},0.85)`; g2.fill(); g2.strokeStyle = `rgba(${c.join(",")},0.85)`; g2.lineWidth = 1 * u; g2.stroke(); g2.strokeStyle = "rgba(17,17,17,0.07)" /* (update 1517: 75% see-through; 1523; 1525: 10% more) */; g2.lineWidth = 0.75 * u; g2.stroke(); }
-    if (A.mask && ov.gw && ov.gh) { const mk = A._clip || (A._clip = (() => { const m = document.createElement("canvas"); m.width = ov.gw; m.height = ov.gh; const mg = m.getContext("2d"), im = mg.createImageData(ov.gw, ov.gh);
+    const clipOf = () => A._clip || (A._clip = (() => { const m = document.createElement("canvas"); m.width = ov.gw; m.height = ov.gh; const mg = m.getContext("2d"), im = mg.createImageData(ov.gw, ov.gh);
         for (let k = 0; k < A.mask.length; k++) if (A.mask[k]) im.data[k * 4 + 3] = 255; mg.putImageData(im, 0, 0); return m; })());
+    /* (update 1534) Cal's miss circles round the green, under the radar: the part over the green cut away */
+    if (under?.length && A.mask && ov.gw && ov.gh) { const l3 = document.createElement("canvas"); l3.width = cw; l3.height = chh; const g3 = l3.getContext("2d");
+      for (const c0 of under) { const [qx, qy] = toDisp(c0.x, c0.y, W, rot), cx = qx * sx, cy = qy * sy, rr = c0.r * (sx + sy) / 2;
+        g3.setLineDash([]); g3.beginPath(); g3.arc(cx, cy, rr, 0, 2 * Math.PI); g3.fillStyle = c0.f; g3.fill();
+        g3.setLineDash([8 * u, 6 * u]); g3.strokeStyle = "rgba(0,0,0,0.35)"; g3.lineWidth = 3.5 * u; g3.stroke(); g3.strokeStyle = c0.c; g3.lineWidth = 1.75 * u; g3.stroke(); }
+      g3.globalCompositeOperation = "destination-out"; g3.imageSmoothingEnabled = true; const mk3 = clipOf();
+      if (rot) { g3.save(); g3.translate(0, chh); g3.rotate(-Math.PI / 2); g3.drawImage(mk3, 0, 0, chh, cw); g3.restore(); } else g3.drawImage(mk3, 0, 0, cw, chh);
+      ctx.drawImage(l3, 0, 0); l3.width = l3.height = 0; }
+    if (A.mask && ov.gw && ov.gh) { const mk = clipOf();
       g2.globalCompositeOperation = "destination-in"; g2.imageSmoothingEnabled = true;
       if (rot) { g2.save(); g2.translate(0, chh); g2.rotate(-Math.PI / 2); g2.drawImage(mk, 0, 0, chh, cw); g2.restore(); } else g2.drawImage(mk, 0, 0, cw, chh);
       g2.globalCompositeOperation = "source-over"; }

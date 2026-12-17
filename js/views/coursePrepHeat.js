@@ -8,7 +8,7 @@ import { el, mount, infoTip } from "../ui.js";
 import { sameCourse } from "../sg.js";
 import { effectiveTeam } from "../preview.js";
 const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green", PUTT: "Putting" };
-import { readFor, readCard, playerProfile, playerAim, driveFor } from "../calRead.js"; // (update 589; 594: a player's own aim)
+import { readFor, readCard, playerProfile, playerAim, driveFor, driveHere } from "../calRead.js"; // (update 589; 594: a player's own aim)
 // (update 594) the Off the tee misses and Up & down by miss boxes: hidden for now (true brings them back)
 const SHOW_MISS_MAPS = false;
 import { greenAim, paintAim, isApproachTab, RADAR_FT, RADAR_N, RADAR_DEG } from "../greenAim.js";
@@ -27,6 +27,7 @@ export async function drawHeat(ctx, course) {
   const back = el("button", { type: "button", class: "link" }, `← ${course.name}`);
   back.addEventListener("click", () => ctx.go({ name: "prepMenu", course }));
   const body = el("div", {}, el("p", { class: "muted ta-loading" }, "Loading the zones…"));
+  let calUnder = null; // (update 1534) Cal's miss circles for the map to draw under the radar
   let whoLoading = false; // (update 1521) a player picked and their numbers still loading: Cal's circles held till they're in (one set, not the field's then theirs)
   let prof = null, stockOnly = null; // (update 1333: stockOnly, "Me" from the bag alone)
   // (update 594) the player picked: their driving and best approach range, for Cal's Read
@@ -82,7 +83,7 @@ export async function drawHeat(ctx, course) {
   const heatBtn = el("button", { type: "button", class: "sh-heat-btn on", "aria-pressed": "true" }, "Turn Heatmap Off");
   const setHeat = () => { const on = st.heatOn !== false; heatBtn.classList.toggle("on", on); heatBtn.setAttribute("aria-pressed", String(on)); heatBtn.textContent = on ? "Turn Heatmap Off" : "Turn Heatmap On"; /* (update 1510: says what a tap does) */ legend.hidden = !on;
     /* (update 1508) off: the heatmap (and the pin radar) taken off, the pin kept: painted again, not the whole layer hidden */
-    if (Z && size.w) paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin: pinNow, rot, heat: on }); };
+    drawCal(); /* (update 1534: the miss circles move between the map and the outline layer with the heatmap) */ if (Z && size.w) paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin: pinNow, rot, heat: on, under: calUnder }); };
   heatBtn.addEventListener("click", (e) => { e.stopPropagation(); st.heatOn = st.heatOn === false; setHeat(); });
   const hist = el("div", { class: "sh-hist" });
   const trKey = el("div", { class: "sh-legend sh-tr-key", hidden: true }); // (the past shots' colours)
@@ -155,7 +156,7 @@ export async function drawHeat(ctx, course) {
   // (update 482) the shot picked (where shot 1, 2 or 3 finished), when this hole has it: 0 for every shot
   // (update 484) no All shots: shot 1 unless another is picked (0 only for courses uploaded before update 482)
   const kOf = (n, parN) => { const H = data.holes?.[n]; if (!Object.values(H?.pins || {}).some((p) => p.byShot)) return 0; const k = Number(st.shot) || 1; return shotsFor(parN).includes(k) ? k : 1; };
-  const vkOf = () => (isP() && ix ? `p:${who?.key}` : "f");
+  const vkOf = () => (isP() && ix ? `p:${who?.key}${prof?.drive ? ":d" : ""}` /* (update 1534: and once their driving is in: Shot 1 is cut at their reach) */ : "f");
   const memoKey = (n, pid, parN, im = 1) => `${n}|${pid}|${vkOf()}|s${kOf(n, parN)}|${im}`;
   // (update 747) a Shot tab's map: every shot played from that shot's area (where shot k usually finishes: the middle 90% of
   // their distances to the pin, 5 yds either way), whatever its stroke number, scored as if you got there in k shots
@@ -215,8 +216,14 @@ export async function drawHeat(ctx, course) {
     if (!meta.rawChunks || !rawBy) return Zp;
     const P = data.holes?.[n]?.pins?.[pid], ids = new Set((P?.merged || [pid]).map(String)), k = kOf(n, parN), { pool, ppy } = poolFor(n, ids, k, parN);
     const lim = isApproachTab(k, parN) ? (parN >= 5 ? 100 : 50) : Infinity, usePl = isP() && !!ix, rk = 4.5 * (ppy || 3);
+    /* (update 1534) Shot 1: nothing past where Cal's aim can go: the 98th percentile of this hole's drives (a player picked:
+       theirs, moved by how much farther the field drives it here), so the heatmap's best spot is one Cal can pick */
+    let teeAt = null, hiY = Infinity;
+    if (k === 1) { const tees = (rawBy?.get(n)?.shots || []).filter((q) => ids.has(q.pid) && q.st === 1); if (tees.length) teeAt = [tees.reduce((t, q) => t + q.x, 0) / tees.length, tees.reduce((t, q) => t + q.y, 0) / tees.length];
+      if (teeAt) { if (isP() && ix && prof?.drive) { const rd = readFor(data.insights?.holes?.[n]?.strategy, [...ids]); const h = rd?.r ? driveHere(rd.r, prof).hi : 0; if (h > 0) hiY = h; }
+        if (!Number.isFinite(hiY)) { const L = (rawBy?.get(n)?.shots || []).filter((q) => ids.has(q.pid) && q.st === 2).map((q) => Math.hypot(q.x - teeAt[0], q.y - teeAt[1]) / (ppy || 3)).sort((a, b) => a - b); if (L.length >= 10) hiY = L[Math.min(L.length - 1, Math.floor(0.98 * L.length))]; } } }
     const zones = [];
-    for (const q of pool) { if (q.s == null) continue; const dp = q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null; if (dp != null && dp > lim) continue;
+    for (const q of pool) { if (q.s == null) continue; if (teeAt && Math.hypot(q.x - teeAt[0], q.y - teeAt[1]) / (ppy || 3) > hiY) continue; const dp = q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null; if (dp != null && dp > lim) continue;
       let v = q.s; if (usePl) { const sk = skillFor(ix, { lie: q.lie, d: q.lie === "green" ? `${Math.round((dp || 0) * 3)} ft` : `${Math.round(q.d ?? dp ?? 0)} yds` }); if (sk && Number.isFinite(sk.sg)) v -= sk.sg; }
       zones.push({ x: q.x, y: q.y, L: q.lie, n: 1, v, field: q.s, rk, dp }); }
     /* (update 1530; 1531: tighter) each shot's reach from how close its neighbours in the same lie are: about the distance to
@@ -279,7 +286,7 @@ export async function drawHeat(ctx, course) {
       prewarm();
     }, 250);
   };
-  const drawAll = () => { drawTrails(); drawBoard(); drawSpot(); drawMisses(); drawCal(); paintBase(base, img, { W: size.w, H: size.h, rot }); if (Z && size.w) paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin: pinNow, rot, heat: st.heatOn !== false }); placeDot(); };
+  const drawAll = () => { drawTrails(); drawBoard(); drawSpot(); drawMisses(); drawCal(); paintBase(base, img, { W: size.w, H: size.h, rot }); if (Z && size.w) paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin: pinNow, rot, heat: st.heatOn !== false, under: calUnder }); placeDot(); };
   img.addEventListener("load", () => { rebuild(); drawAll(); drawLegend(); /* (update 1504: the green's aim key once its picture is in) */ });
   const seg = (box, list, key, onSet) => mount(box, list.map(([v, l, dis]) => { const b = el("button", { type: "button", class: `seg-btn${st[key] === v ? " on" : ""}`, "aria-pressed": String(st[key] === v), disabled: !!dis, title: dis || null }, l); b.addEventListener("click", () => { if (st[key] === v) return; st[key] = v; onSet(); }); return b; }));
   const go = (d) => { const i = holeNums.indexOf(st.hole) + d; if (i >= 0 && i < holeNums.length) { st.hole = holeNums[i]; showHole(); } };
@@ -436,7 +443,7 @@ export async function drawHeat(ctx, course) {
     Z = zonesFor(n, st.pin[n], par); // (update 458; 480: smoothed when shot by shot, or when there are lots of small zones; 482: or one shot's results)
     const K = keyZones(Z, usePlayer);
     rebuild();
-    paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin, rot, heat: st.heatOn !== false });
+    paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin, rot, heat: st.heatOn !== false, under: calUnder });
     drawLegend();
     // the key zones in words
     const line = (z) => { const b = el("button", { type: "button", class: `sh-key ${z.key.kind}` }, [el("strong", {}, `${z.key.n}`), ` ${lieList(z)}${z.dp ? ` · ${Math.round(z.dp)} yds out` : ""} · ${z.toGo ? `${z.raw.toFixed(2)} to hole out` : `${fmtPar(z.v)} to par`}`, el("span", { class: "muted" }, ` (${fmtPar(z.diff)} vs zones as far out)`)]); b.addEventListener("click", () => openZone(z)); return b; };
@@ -1103,6 +1110,7 @@ export async function drawHeat(ctx, course) {
   // (update 592) Cal's spots circled; (594) lime: where to aim and the best miss, gold: the second best, red: where to stay
   // out of and the worst miss; what they mean in the key above the map (no names on the map)
   function drawCal() {
+    calUnder = null;
     while (calSvg.firstChild) calSvg.removeChild(calSvg.firstChild);
     calSvg.style.display = "none"; calKey.hidden = true; noTgt.hidden = true;
     const kS = kOf(st.hole, par), noneMsg = () => { noTgt.textContent = `Not enough shots here for Cal\u2019s targets${kS ? ` on Shot ${kS}` : ""}${pinNow?.merged?.length > 1 || !st.pin[st.hole] ? "" : " to this pin"}.`; noTgt.hidden = false; };
@@ -1121,7 +1129,7 @@ export async function drawHeat(ctx, course) {
     /* (update 1525) the misses round the green: under the green (and its pin radar): the part of a circle over the green
        hidden, with a mask of the green read from the map */
     let gMask = null; const AA = ov?.aim;
-    if (AA?.mask && ov.gw && calRead.r.items.some((it) => it.k === "miss" && it.at?.length)) {
+    if (false && AA?.mask && ov.gw && calRead.r.items.some((it) => it.k === "miss" && it.at?.length)) {
       const url = AA._maskUrl || (AA._maskUrl = (() => { const m = document.createElement("canvas"); m.width = ov.gw; m.height = ov.gh; const mg = m.getContext("2d"), im = mg.createImageData(ov.gw, ov.gh);
         for (let k = 0; k < AA.mask.length; k++) if (AA.mask[k]) im.data[k * 4 + 3] = 255; mg.putImageData(im, 0, 0); const u = m.toDataURL("image/png"); m.width = m.height = 0; return u; })());
       const DW = rot ? Hh : W, DH = rot ? W : Hh, mk = sv("mask", { id: "shCalGreen", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: DW, height: DH });
@@ -1131,6 +1139,9 @@ export async function drawHeat(ctx, course) {
     for (const it of calRead.r.items) for (let [x, y, r, tone, hull] of it.at || []) {
       if (it.k === "miss") { const m8 = missPx(); if (m8) { r = m8; hull = null; } } // (update 1525) every miss round the green drawn as an 8 yd circle round its centre
       const [dx, dy] = toDisp(x, y, W, rot), [c, f] = TONE[it.k === "layup" ? "layup" : tone] || TONE.ok;
+      /* (update 1534) with the radar showing, a miss round the green is drawn on the map itself, under the radar (the mask here
+         wasn't always applied when the whole hole showed) */
+      if (it.k === "miss" && AA?.mask && st.heatOn !== false) { (calUnder ||= []).push({ x, y, r, c, f }); any = true; continue; }
       // (update 595) thinner and dashed, 10% see-through, a faint dark edge under it so it shows on any grass
       // (update 614) the outline round where those shots finished when the build has it (a course built before 614: the circle)
       const shape = (attrs) => (hull?.length >= 3 ? sv("path", { d: smooth(hull.map(([hx, hy]) => toDisp(hx, hy, W, rot))), ...attrs }) : sv("circle", { cx: dx, cy: dy, r, ...attrs }));

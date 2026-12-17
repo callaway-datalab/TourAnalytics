@@ -103,8 +103,8 @@ export async function playerProfile(rounds, ix, label) {
   const vals = statRounds(rounds, "drive").flatMap((rd) => rd.shots.map((o) => o.v)).filter((v) => v >= 150 && v <= 420).sort((a, b) => a - b);
   const pct = (f) => vals[Math.min(vals.length - 1, Math.floor(f * vals.length))];
   // (update 715) and the 10th to 90th percentile: the range their aim and avoid off the tee are picked in
-  const drive = vals.length >= 10 ? { typical: Math.round(pct(0.5)), reach: Math.round(pct(0.85)), p10: Math.round(pct(0.1)), p90: Math.round(pct(0.9)), p95: Math.round(pct(0.95)), n: vals.length }
-    : vals.length ? (() => { const a = vals.reduce((t, v) => t + v, 0) / vals.length; return { typical: Math.round(a), reach: Math.round(a + 12), p10: Math.round(a - 15), p90: Math.round(a + 12), p95: Math.round(a + 18), n: vals.length }; })() : null;
+  const drive = vals.length >= 10 ? { typical: Math.round(pct(0.5)), reach: Math.round(pct(0.85)), p10: Math.round(pct(0.1)), p90: Math.round(pct(0.9)), p95: Math.round(pct(0.95)), p98: Math.round(pct(0.98)), n: vals.length }
+    : vals.length ? (() => { const a = vals.reduce((t, v) => t + v, 0) / vals.length; return { typical: Math.round(a), reach: Math.round(a + 12), p10: Math.round(a - 15), p90: Math.round(a + 12), p95: Math.round(a + 18), p98: Math.round(a + 24), n: vals.length }; })() : null;
   let best = null; const app = [];
   for (const b of ix?.bands?.get("APP") || []) {
     const a = ix.m.get(`APP|${b}|*`), rg = yRange(b); if (!a || a.w < 15 || !rg || rg.lo < 50 || rg.hi > 300) continue;
@@ -147,8 +147,8 @@ export function fieldDriveHere(r) {
 export function withStock(P, stock, label) {
   if (!stock) return P;
   const d = P?.drive, n = d?.n || 0, k = 10, typ = Math.round(d ? (stock * k + d.typical * n) / (k + n) : stock);
-  const lo = d && n >= 10 ? typ - (d.typical - d.p10) : typ - 18, hi = d && n >= 10 ? typ + ((d.p95 ?? d.p90) - d.typical) : typ + 20; // (update 1532: to the 95th percentile)
-  const drive = { typical: typ, reach: Math.round(Math.max(typ + 10, d && n >= 10 ? typ + (d.reach - d.typical) : typ + 10)), p10: Math.round(lo), p90: Math.round(hi), p95: Math.round(hi), n, stock };
+  const lo = d && n >= 10 ? typ - (d.typical - d.p10) : typ - 18, hi = d && n >= 10 ? typ + ((d.p98 ?? d.p95 ?? d.p90) - d.typical) : typ + 24; // (update 1532: to the 95th percentile; 1534: the 98th)
+  const drive = { typical: typ, reach: Math.round(Math.max(typ + 10, d && n >= 10 ? typ + (d.reach - d.typical) : typ + 10)), p10: Math.round(lo), p90: Math.round(hi), p95: Math.round(hi), p98: Math.round(hi), n, stock };
   const first = P?.first || String(label || "You").split(" ").at(-1);
   return { ...(P || { label, first, best: null, app: [] }), drive };
 }
@@ -170,7 +170,7 @@ export async function driveFor(P, who, d) {
 export function driveHere(r, P) {
   if (!P?.drive) return { lo: 0, hi: 0, shift: 0, typical: null };
   const here = fieldDriveHere(r), norm = P.fieldDrive || TOUR_DRIVE, shift = here ? Math.max(-80, Math.min(80, Math.round(here - norm))) : 0;
-  return { lo: (P.drive.p10 ?? 0) + shift, hi: (P.drive.p95 ?? P.drive.p90 ?? P.drive.reach + 10) + shift, /* (update 1532: their 95th percentile) */ shift, typical: P.drive.typical + shift, here, norm };
+  return { lo: (P.drive.p10 ?? 0) + shift, hi: (P.drive.p98 ?? P.drive.p95 ?? P.drive.p90 ?? P.drive.reach + 10) + shift, /* (update 1532: their 95th percentile; 1534: their 98th) */ shift, typical: P.drive.typical + shift, here, norm };
 }
 export function playerAim(read, P) {
   if (!read?.r || !P) return read;
@@ -182,7 +182,7 @@ export function playerAim(read, P) {
   const { lo, hi, shift } = driveHere(r, P), circ = r.teeOpts?.some((o) => o.kind);
   const shiftTxt = Math.abs(shift) >= 5 ? ` (${shift > 0 ? "+" : "\u2212"}${Math.abs(shift)} yds: the field drives it ${shift > 0 ? "farther" : "shorter"} here than usual)` : "";
   if (circ && P.drive) {
-    const inR = (o) => o.len >= lo && o.len <= hi, by = (o) => o.adj ?? o.avg;
+    const inR = (o) => o.len <= hi /* (update 1534: no lower limit: they can always hit it shorter) */, by = (o) => o.adj ?? o.avg;
     const aim = r.teeOpts.filter((o) => o.kind === "aim" && inR(o)).sort((a, b) => by(a) - by(b) || b.n - a.n)[0];
     const bad = aim ? r.teeOpts.filter((o) => o.kind === "avoid" && !onFw(o.z) && inR(o) && o.avg >= aim.avg + 0.1 && (!o.at || !aim.at || Math.hypot(o.at[0] - aim.at[0], o.at[1] - aim.at[1]) >= o.at[2] + aim.at[2] - 6)) /* (update 1021: a fairway avoid never on top of the aim) */.sort((a, b) => by(b) - by(a) || b.n - a.n)[0] : null;
     const range = `your driving distance here, ${lo}-${hi} yds${shiftTxt}${P.drive.stock ? `, from your stock Driver ${P.drive.stock} yds${P.drive.n ? " and your rounds" : ""}` : ""}`;
