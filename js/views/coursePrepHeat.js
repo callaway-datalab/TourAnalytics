@@ -219,14 +219,21 @@ export async function drawHeat(ctx, course) {
     for (const q of pool) { if (q.s == null) continue; const dp = q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null; if (dp != null && dp > lim) continue;
       let v = q.s; if (usePl) { const sk = skillFor(ix, { lie: q.lie, d: q.lie === "green" ? `${Math.round((dp || 0) * 3)} ft` : `${Math.round(q.d ?? dp ?? 0)} yds` }); if (sk && Number.isFinite(sk.sg)) v -= sk.sg; }
       zones.push({ x: q.x, y: q.y, L: q.lie, n: 1, v, field: q.s, rk, dp }); }
+    /* (update 1530) each shot's reach from how close its neighbours in the same lie are: about the distance to its 5th nearest
+       (4.5 to 15 yds), so where shots are thin they still join up and where they're thick it stays sharp */
+    const byL = new Map(); for (const z of zones) (byL.get(z.L) || byL.set(z.L, []).get(z.L)).push(z);
+    for (const L of byL.values()) for (const z of L) { const ds = []; for (const o of L) if (o !== z) ds.push((o.x - z.x) ** 2 + (o.y - z.y) ** 2); ds.sort((a, b) => a - b);
+      const d5 = ds.length ? Math.sqrt(ds[Math.min(4, ds.length - 1)]) : 15 * (ppy || 3); z.rk = Math.max(rk, Math.min(15 * (ppy || 3), d5)); }
     return { ...Zp, zones, hasN: true, total: zones.length, raw: true };
   };
   let rawKick = false;
+  // (update 1530) raw shots count one each: full strength from about 3 nearby (the map's rows needed 8), never under 40%
+  const rawFaint = () => (rawBy ? (c) => (c >= 3 ? 1 : 0.4 + 0.2 * c) : undefined);
   const rebuild = () => {
     if (!Z || !size.w) { ov = null; return; }
     if (meta.rawChunks && !rawBy) { ov = null; if (!rawKick) { rawKick = true; rawIndex().catch(() => null).then(() => { rebuild(); drawAll(); drawLegend(); }); } return; } // (update 1529: the heatmap waits for the raw shots: drawn once, from them)
     const k = memoKey(st.hole, st.pin[st.hole], par, img.naturalWidth ? 1 : 0);
-    ov = withAim(ovMemo.get(k) || buildOverlay(img.naturalWidth ? img : null, rawZones(Z, st.hole, st.pin[st.hole], par), { ownLie: true /* (update 1529: every lie smoothed on its own) */, W: size.w, H: size.h, par, mode: "score", learn: learnOf(data.holes?.[st.hole]), learnKey: `${meta.id}|${st.hole}` }), Z, st.hole, st.pin[st.hole], par);
+    ov = withAim(ovMemo.get(k) || buildOverlay(img.naturalWidth ? img : null, rawZones(Z, st.hole, st.pin[st.hole], par), { ownLie: true /* (update 1529: every lie smoothed on its own) */, faint: rawFaint(), W: size.w, H: size.h, par, mode: "score", learn: learnOf(data.holes?.[st.hole]), learnKey: `${meta.id}|${st.hole}` }), Z, st.hole, st.pin[st.hole], par);
     memoPut(k, ov);
     prewarm();
   };
@@ -245,7 +252,7 @@ export async function drawHeat(ctx, course) {
       await new Promise((r) => setTimeout(r, 200));
       const Zp = zonesFor(nx, p0, parN);
       keyZones(Zp, isP() && !!ix);
-      memoPut(memoKey(nx, p0, parN), withAim(buildOverlay(im, rawZones(Zp, nx, p0, parN), { ownLie: true /* (update 1529: every lie smoothed on its own) */, W: hm.w, H: hm.h, par: parN, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${nx}` }), Zp, nx, p0, parN));
+      memoPut(memoKey(nx, p0, parN), withAim(buildOverlay(im, rawZones(Zp, nx, p0, parN), { ownLie: true /* (update 1529: every lie smoothed on its own) */, faint: rawFaint(), W: hm.w, H: hm.h, par: parN, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${nx}` }), Zp, nx, p0, parN));
     } catch { /* (it's only a head start) */ }
   };
   // (update 480) the hole's other pins worked out while the map is looked at, one at a time, so switching is instant
@@ -261,7 +268,7 @@ export async function drawHeat(ctx, course) {
       if (!next) { warmNextHole(vk); return; }
       const Zp = zonesFor(n, next, par);
       keyZones(Zp, isP() && !!ix);
-      memoPut(memoKey(n, next, par), withAim(buildOverlay(img, rawZones(Zp, n, next, par), { ownLie: true /* (update 1529: every lie smoothed on its own) */, W: size.w, H: size.h, par, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${n}` }), Zp, n, next, par));
+      memoPut(memoKey(n, next, par), withAim(buildOverlay(img, rawZones(Zp, n, next, par), { ownLie: true /* (update 1529: every lie smoothed on its own) */, faint: rawFaint(), W: size.w, H: size.h, par, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${n}` }), Zp, n, next, par));
       prewarm();
     }, 250);
   };

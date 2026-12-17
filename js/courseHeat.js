@@ -904,7 +904,7 @@ export const LOW_MEM = typeof navigator !== "undefined" && (/iphone|ipad|ipod|an
 /** (update 513) a canvas's memory handed back straight away (iPhones count canvas memory against a small limit and reload the page past it) */
 export const freeCanvases = (list) => { for (const c of list || []) if (c) { c.width = 0; c.height = 0; } };
 const lieMapMemo = new Map(); // (update 480) the lie map is the same for every pin on a hole: worked out once
-export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 800 : 1100, learn = null, learnKey = null, ownLie = false }) { // (update 1529: ownLie: each lie smoothed alone, never filled from the other grass) // (update 513: smaller on a phone; 996: worked out at 800 px wide on a phone, 1100 on a computer, then scaled up smoothly: the heat is soft, so it looks the same and builds about 3 to 5 times faster)
+export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 800 : 1100, learn = null, learnKey = null, ownLie = false, faint = FAINT }) { // (update 1530: faint: how see-through by the shots nearby) // (update 1529: ownLie: each lie smoothed alone, never filled from the other grass) // (update 513: smaller on a phone; 996: worked out at 800 px wide on a phone, 1100 on a computer, then scaled up smoothly: the heat is soft, so it looks the same and builds about 3 to 5 times faster)
   const gw = Math.max(40, Math.min(res, Math.round(W))), gh = Math.max(1, Math.round(H * gw / W)), s = gw / W;
   const off = document.createElement("canvas"); off.width = gw; off.height = gh;
   if (!zones.length) return { canvas: off, map: null, s };
@@ -946,7 +946,7 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
     const v = sum[k] / wt[k], c = 1 - Math.exp(-(mode === "zones" ? 1.8 : 3) * cov[k]), o = k * 4;
     let rgb, a;
     if (mode === "zones") { const t = Math.min(1, Math.abs(v) / 0.25); rgb = v < 0 ? [48, 209, 88] : [255, 69, 58]; a = (0.12 + 0.68 * t) * c; }
-    else { rgb = rdbu(scoreT(v, par)); a = 0.92 * c * (hasN ? FAINT(cnt[k]) : 1); }
+    else { rgb = rdbu(scoreT(v, par)); a = 0.92 * c * (hasN ? faint(cnt[k]) : 1); }
     im.data[o] = rgb[0]; im.data[o + 1] = rgb[1]; im.data[o + 2] = rgb[2]; im.data[o + 3] = Math.round(255 * Math.min(mode === "zones" ? 0.85 : 0.92, a));
   }
   // (update 469) softened by about a pixel (colour and edge), so edges are smooth, not stepped, when zoomed in
