@@ -21,6 +21,13 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
   if (!read?.r?.items?.length) return read;
     // (update 752) a miss is never on the green ("If you miss the green" isn't its lie): its lie from the rest of the text
     const nTxt = (m) => `${m < 15 ? "only " : ""}${m} sample${m === 1 ? "" : "s"}`;
+    /* (update 1523) a spot's lie for the 5% rules: the lie of the nearest shot within 4 yds of it (every shot on the hole, any
+       pin), else the picture's colours (which read a fairway's lighter stripes or first cut as rough, so a circle passed when
+       it plainly sat over the fairway) */
+    const B = 4 * ppyT, buck = new Map(); for (const q of list) { if (!q.lie || q.x == null) continue; const kb = `${Math.floor(q.x / B)}|${Math.floor(q.y / B)}`; (buck.get(kb) || buck.set(kb, []).get(kb)).push(q); }
+    const lieNear = (x, y) => { const bx = Math.floor(x / B), by = Math.floor(y / B); let best = null, bd = B * B;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const q of buck.get(`${bx + dx}|${by + dy}`) || []) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d <= bd) { bd = d; best = q.lie; } }
+      return best; };
     const items = read.r.items.map((it) => {
       // (update 738) a miss with no lie named ("miss long"): every shot in its circle that missed the green
       const a = it.at?.[0], L = a ? (it.k === "miss" || it.k === "tee" ? "miss" : lieOfTip(it)) : null; if (!a || !L) return it; /* (update 997: a target counts every shot off the green inside it, whatever its lie) */
@@ -39,7 +46,9 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
          (from the map's lies): moved the shortest way that does it (up to its own size, keeping at least 60% of its shots,
          and never fewer than 5), else left out */
       { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = 0.05 /* (update 1509; 1511: a miss circle at most 5% green, a tee Avoid at most 5% fairway) */, LM = lieMap?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
-        if (li >= 0) { const share = (x, y) => { let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue; const i = Math.round((x + xx) * lieMap.s), j = Math.round((y + yy) * lieMap.s); if (i < 0 || j < 0 || i >= lieMap.gw || j >= lieMap.gh) continue; t++; if (LM.cls[j * lieMap.gw + i] === li) c++; } return t ? c / t : 0; };
+        if (capL) { const share = (x, y) => { let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue;
+            const nl = lieNear(x + xx, y + yy); if (nl) { t++; if (nl === capL) c++; continue; }
+            if (li < 0) continue; const i = Math.round((x + xx) * lieMap.s), j = Math.round((y + yy) * lieMap.s); if (i < 0 || j < 0 || i >= lieMap.gw || j >= lieMap.gh) continue; t++; if (LM.cls[j * lieMap.gw + i] === li) c++; } return t ? c / t : 0; };
           if (share(cx, cy) > cap) { const need = Math.max(5, Math.ceil(0.6 * mem.length)), offs = [];
             for (let dy = -ry; dy <= ry; dy++) for (let dx = -ry; dx <= ry; dx++) { const d = Math.hypot(dx, dy); if (d && d <= ry) offs.push([d, dx, dy]); }
             offs.sort((p, q) => p[0] - q[0]); let moved = false;
@@ -111,9 +120,10 @@ export function calShots(rows) {
 /** (update 1522) a circle kept to at most `cap` of one lie (from a map's lies: { map: { cls, lies }, s, gw, gh }): moved the
  *  shortest way that does it, up to its own size; null when nowhere within that does (it's left out then). For the circles
  *  made for the player picked (their own Avoid off the tee), which aren't in the targets the rebuild made final. */
-export function capCircle(cx, cy, R, lieMap, lie, cap = 0.05) {
-  const L = lieMap?.map, li = L?.lies ? L.lies.indexOf(lie) : -1; if (li < 0 || !(R > 0)) return [cx, cy];
+export function capCircle(cx, cy, R, lieMap, lie, cap = 0.05, lieAt = null) { // (update 1523) lieAt(x, y): a spot's lie from the shots near it (null: none near), before the picture's colours
+  const L = lieMap?.map, li = L?.lies ? L.lies.indexOf(lie) : -1; if ((li < 0 && !lieAt) || !(R > 0)) return [cx, cy];
   const st = Math.max(0.5, R / 12), share = (x, y) => { let c = 0, t = 0; for (let yy = -R; yy <= R; yy += st) for (let xx = -R; xx <= R; xx += st) { if (xx * xx + yy * yy > R * R) continue;
+    const nl = lieAt ? lieAt(x + xx, y + yy) : null; if (nl) { t++; if (nl === lie) c++; continue; } if (li < 0) continue;
     const i = Math.round((x + xx) * lieMap.s), j = Math.round((y + yy) * lieMap.s); if (i < 0 || j < 0 || i >= lieMap.gw || j >= lieMap.gh) continue; t++; if (L.cls[j * lieMap.gw + i] === li) c++; } return t ? c / t : 0; };
   if (share(cx, cy) <= cap) return [cx, cy];
   const offs = []; for (let r = 1; r <= 8; r++) for (let a = 0; a < 16; a++) offs.push([(r * R) / 8, (a * Math.PI) / 8]);

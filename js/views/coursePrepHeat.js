@@ -437,7 +437,7 @@ export async function drawHeat(ctx, course) {
     const r = cv.getBoundingClientRect(), DW = rot ? size.h : size.w, DH = rot ? size.w : size.h;
     const [x, y] = toImg(((e.clientX - r.left) / r.width) * DW, ((e.clientY - r.top) / r.height) * DH, size.w, rot);
     // (update 1516) a tap on a pin radar section: that section's numbers (not a circle and its dots)
-    if (meta.rawChunks && st.heatOn !== false) { const sg = radarAt(x, y); if (sg) { st.radN = 0; openRadar(sg); return; } }
+    if (meta.rawChunks && st.heatOn !== false) { const sg = radarAt(x, y); if (sg) { st.radN = 0; st.radTap = { x, y }; openRadar(sg); return; } }
     // (update 738) a tap inside one of Cal's circles opens that circle exactly (its centre and size; a miss circle with the
     // green left out), so the numbers are the ones in Cal's text
     if (meta.rawChunks && st.calOn && calRead?.r?.items) {
@@ -509,6 +509,7 @@ export async function drawHeat(ctx, course) {
   st.spotOff ||= new Set(); // (update 507: the lies left out of All)
   st.udOff ||= new Set(); // (update 557: the same for an up & down miss square's pop-up)
   const LIE_N = ["tee", "fairway", "rough", "bunker", "green", "water", "other"];
+  let rawBy = null; // (update 1523: the raw index once loaded, for the player's own Avoid)
   const rawIndex = () => (rawP ||= Promise.all([import("../courseRaw.js"), import("../courseShots.js")]).then(([R, CS]) => R.loadRaw(meta).then((rows) => {
     const by = new Map(), num0 = (v) => (v == null || v === "" ? null : Number(v)), LI = ["tee", "fairway", "rough", "bunker", "green", "water", "other"];
     const trails = new Map();
@@ -541,6 +542,7 @@ export async function drawHeat(ctx, course) {
         if (side) T.miss = { side, x: m.nq[1], y: m.nq[2], lie: m.nq[3], made: m.nq[5] != null && m.nq[5] <= 2 };
       }
     }
+    rawBy = by;
     return by;
   })).catch((err) => { console.warn(err); rawP = null; return null; }));
   const ppyMemo = new Map();
@@ -572,7 +574,7 @@ export async function drawHeat(ctx, course) {
       const pt = (deg, rr) => { const a = (deg * Math.PI) / 180, u = (R.f[0] * Math.cos(a) + R.r[0] * Math.sin(a)) * rr * A.ppy, v = (R.f[1] * Math.cos(a) + R.r[1] * Math.sin(a)) * rr * A.ppy; return `${P.x + u},${P.y + v}`; };
       for (const sg of spot.sel) { const r1 = R.radii[sg.band], r2 = R.radii[sg.band + 1], a0 = (sg.dir - 0.5) * RADAR_DEG, pts = [];
         for (let t = 0; t <= 8; t++) pts.push(pt(a0 + (RADAR_DEG * t) / 8, r2)); for (let t = 8; t >= 0; t--) pts.push(pt(a0 + (RADAR_DEG * t) / 8, r1));
-        g.appendChild(sv("polygon", { points: pts.join(" "), fill: "rgba(255,255,255,0.28)", stroke: "#fff", "stroke-width": 2, "vector-effect": "non-scaling-stroke" })); }
+        g.appendChild(sv("polygon", { points: pts.join(" "), fill: "rgba(255,255,255,0.28)", stroke: "#fff", "stroke-width": 1.25 /* (update 1523: thinner) */, "vector-effect": "non-scaling-stroke" })); }
       return; } // (update 1516: a radar section picked: it outlined, no dots)
     for (const q of spot.inside || []) if (!st.spotOff?.has(q.lie)) g.appendChild(sv("circle", { cx: q.x, cy: q.y, r: r0, fill: q.s == null ? "#8e8e93" : scColor(Math.max(-2, Math.min(2, q.s))), /* (update 501: the hole's score) */ stroke: "#111", "stroke-width": 1, "vector-effect": "non-scaling-stroke", opacity: 0.9 }));
     if (spot.R) {
@@ -630,7 +632,15 @@ export async function drawHeat(ctx, course) {
     return { dir: ((Math.round(Math.atan2(rt, fw) / ((RADAR_DEG * Math.PI) / 180)) % RADAR_N) + RADAR_N) % RADAR_N, band }; };
   const radarAt = (x, y) => { const A = ov?.aim, i = Math.round(x * (ov?.s || 0)), j = Math.round(y * (ov?.s || 0)); if (!A?.mask || i < 0 || j < 0 || i >= ov.gw || j >= ov.gh || !A.mask[j * ov.gw + i]) return null; /* (update 1518: on the green only, as the sections are drawn) */ const o = radarOf(x, y); return o ? ov.aim.radar.segs.find((sg) => sg.dir === o.dir && sg.band === o.band) || null : null; };
   /* the sections picked: the one tapped, then (+) every section within 1, 2 or 3 steps of it (round the radar and across rings) */
-  const radarSel = (sg0, n) => ov.aim.radar.segs.filter((sg) => { const dd = Math.abs(sg.dir - sg0.dir), d = Math.min(dd, RADAR_N - dd); return d <= n && Math.abs(sg.band - sg0.band) <= n; });
+  /* (update 1523) a square of sections: 1, then 2 x 2 (4), 3 x 3 (9), 4 x 4 (16), round the spot tapped (an even square to the side
+     of the section nearer the tap; kept inside the rings) */
+  const radarSel = (sg0, n) => { const A = ov.aim, R = A.radar, P = pinNow, s0 = n + 1, nb = R.radii.length - 1, T = st.radTap || null;
+    let dF = sg0.dir, bF = sg0.band + 0.5;
+    if (T && P?.x != null) { const dx = (T.x - P.x) / A.ppy, dy = (T.y - P.y) / A.ppy, fw = dx * R.f[0] + dy * R.f[1], rt = dx * R.r[0] + dy * R.r[1];
+      let a = Math.atan2(rt, fw) / ((RADAR_DEG * Math.PI) / 180); while (a - sg0.dir > RADAR_N / 2) a -= RADAR_N; while (sg0.dir - a > RADAR_N / 2) a += RADAR_N; dF = a; bF = Math.hypot(fw, rt) / R.radii[1]; }
+    const d0 = Math.round(dF - (s0 - 1) / 2), b0 = Math.max(0, Math.min(nb - s0, Math.round(bF - s0 / 2)));
+    const dirs = new Set(Array.from({ length: Math.min(s0, RADAR_N) }, (_, i) => (((d0 + i) % RADAR_N) + RADAR_N) % RADAR_N));
+    return R.segs.filter((sg) => dirs.has(sg.dir) && sg.band >= b0 && sg.band < b0 + s0); };
   async function openRadar(sg0) {
     const A = ov.aim, R = A.radar, ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`;
     const c = R.radii[sg0.band + 1] * 0.5 + R.radii[sg0.band] * 0.5, a = (sg0.dir * RADAR_DEG * Math.PI) / 180, P = pinNow;
@@ -966,9 +976,12 @@ export async function drawHeat(ctx, course) {
     if (read && prof && who) read = playerAim(read, prof);
     // (update 1522) the player's own Avoid off the tee (made here, for them) kept to the same rule as the rest: at most 5% fairway
     if (read?.r?.items?.some((it) => it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) {
-      const M = [ov, greenMap()].find((o) => o?.map?.lies?.includes("fairway"));
-      if (M) read = { ...read, r: { ...read.r, items: read.r.items.map((it) => { if (!(it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) return it;
-        const a = it.at[0], p = capCircle(a[0], a[1], a[2], M, "fairway", 0.05); return p ? { ...it, at: [[p[0], p[1], ...a.slice(2)], ...it.at.slice(1)] } : { ...it, at: [] }; }) } };
+      const M = [ov, greenMap()].find((o) => o?.map?.lies?.includes("fairway")), shotsH = rawBy?.get(st.hole)?.shots || [], ppyH = ppyOf(st.hole, shotsH) || 3;
+      const B = 4 * ppyH, buck = new Map(); for (const q of shotsH) { if (!q.lie || q.x == null) continue; const kb = `${Math.floor(q.x / B)}|${Math.floor(q.y / B)}`; (buck.get(kb) || buck.set(kb, []).get(kb)).push(q); }
+      const lieAt = buck.size ? (x, y) => { const bx = Math.floor(x / B), by = Math.floor(y / B); let best = null, bd = B * B;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const q of buck.get(`${bx + dx}|${by + dy}`) || []) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d <= bd) { bd = d; best = q.lie; } } return best; } : null;
+      if (M || lieAt) read = { ...read, r: { ...read.r, items: read.r.items.map((it) => { if (!(it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) return it;
+        const a = it.at[0], p = capCircle(a[0], a[1], a[2], M, "fairway", 0.05, lieAt); return p ? { ...it, at: [[p[0], p[1], ...a.slice(2)], ...it.at.slice(1)] } : { ...it, at: [] }; }) } };
     }
     // (update 597) only the tips for the shot picked: Shot 1 on a par 4 or 5, the tee (aim, avoid); the approach shot (a
     // par 3's Shot 1, a par 4's Shot 2, a par 5's Shot 2 and 3), the misses; a par 5's Shot 2, going for it or laying up too
@@ -1275,7 +1288,7 @@ export async function drawHeat(ctx, course) {
     requestAnimationFrame(() => placePop(px, py));
   }
   const stockTxt = () => !stockOnly ? "" : stockOnly.drive?.stock ? ` Cal\u2019s targets use your stock yardages from What\u2019s in the Bag (Driver ${stockOnly.drive.stock} yds).` : " Cal\u2019s targets use your stock yardages from What\u2019s in the Bag (add a Driver yardage there to fit the tee shot to you).";
-  async function loadWho() { whoLoading = !!who; const me0 = who; try { await loadWho0(); } finally { if (who === me0) { whoLoading = false; paint(); } } }
+  async function loadWho() { whoLoading = !!who; const me0 = who; try { if (who && meta.rawChunks) await rawIndex().catch(() => null); /* (update 1523: the shots nearby, for their Avoid) */ await loadWho0(); } finally { if (who === me0) { whoLoading = false; paint(); } } }
   async function loadWho0() {
     ix = null; mineHere = null; trails = null; prof = null; stockOnly = null;
     if (!who) { whoLine.textContent = ""; paint(); return; }

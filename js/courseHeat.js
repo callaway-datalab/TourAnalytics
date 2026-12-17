@@ -991,7 +991,7 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     const lay = document.createElement("canvas"); lay.width = cw; lay.height = chh; const g2 = lay.getContext("2d"); g2.lineJoin = "round";
     /* (update 1513) each section in the heat map's colours, on the same scale (blue: birdie more likely, white: par, red: bogey
        more likely; sg.e is the score against par) */
-    for (const sg of R.segs) { const c = rdbu(sg.m != null ? Math.max(0, Math.min(1, 0.5 + sg.e)) /* (update 1520: a birdie putt: full blue under -0.5 (holed more often than not), white 0, full red over +0.5) */ : scoreT(sg.e, A.par || 4)); seg(sg); g2.fillStyle = `rgba(${c.join(",")},0.85)`; g2.fill(); g2.strokeStyle = "rgba(17,17,17,0.18)" /* (update 1517: the borders 75% see-through) */; g2.lineWidth = 1 * u; g2.stroke(); }
+    for (const sg of R.segs) { const c = rdbu(sg.m != null ? Math.max(0, Math.min(1, 0.5 + sg.e)) /* (update 1520: a birdie putt: full blue under -0.5 (holed more often than not), white 0, full red over +0.5) */ : scoreT(sg.e, A.par || 4)); seg(sg); g2.fillStyle = `rgba(${c.join(",")},0.85)`; g2.fill(); g2.strokeStyle = "rgba(17,17,17,0.08)" /* (update 1517: the borders 75% see-through; 1523: 10 points more) */; g2.lineWidth = 1 * u; g2.stroke(); }
     if (A.mask && ov.gw && ov.gh) { const mk = A._clip || (A._clip = (() => { const m = document.createElement("canvas"); m.width = ov.gw; m.height = ov.gh; const mg = m.getContext("2d"), im = mg.createImageData(ov.gw, ov.gh);
         for (let k = 0; k < A.mask.length; k++) if (A.mask[k]) im.data[k * 4 + 3] = 255; mg.putImageData(im, 0, 0); return m; })());
       g2.globalCompositeOperation = "destination-in"; g2.imageSmoothingEnabled = true;
@@ -1004,7 +1004,7 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
       for (let t = 0; t <= 16; t++) pts.push(at(...dirAt(a0 + (2 * RADAR_DEG * t) / 16, r2)));
       for (let t = 16; t >= 0; t--) pts.push(at(...dirAt(a0 + (2 * RADAR_DEG * t) / 16, r1)));
       ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
-      ctx.strokeStyle = "rgba(17,17,17,0.85)"; ctx.lineWidth = 4.5 * u; ctx.stroke(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5 * u; ctx.stroke(); }
+      ctx.strokeStyle = "rgba(17,17,17,0.7)"; ctx.lineWidth = 2.75 * u; ctx.stroke(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5 * u; ctx.stroke(); } /* (update 1523: thinner) */
     ctx.restore();
     // the pin on top
     const [cx, cy] = at(0, 0), s2 = (4 * dpr) * Math.min(z, 2); ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
