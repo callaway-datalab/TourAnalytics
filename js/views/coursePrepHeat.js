@@ -18,7 +18,7 @@ import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (upda
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
 import { clientKey } from "../data.js"; // (update 500)
 import { goOf } from "../strategy.js";
-import { lieOfTip, capCircle, shotEdge } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
+import { lieOfTip, capCircle, shotEdge, tabPool, teeReach, distPrior, teeAim } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
 
 const st = { hole: 1, pin: {}, view: "field", mode: "score", shot: "1", calOn: true /* (update 1199) Cal's targets on by default */ }; // (kept while the app is open)
 
@@ -212,37 +212,31 @@ export async function drawHeat(ctx, course) {
     return sk && Number.isFinite(sk.sg) ? Math.max(0.6, Math.min(1.8, Math.exp(-sk.sg / 0.4))) : 1; };
   /* (update 1529) the heatmap from the raw shots, as the circle counts them: each shot its own small spot (about 10 yds of
      reach, as the circle), smoothed within its own lie only (a fairway never takes on a bunker's or the rough's numbers) */
-  const rawZones = (Zp, n, pid, parN) => {
+  const rawZones = (Zp, n, pid, parN, kk = null) => { // (update 1535: kk, a tab other than the one showing)
     if (!meta.rawChunks || !rawBy) return Zp;
-    const P = data.holes?.[n]?.pins?.[pid], ids = new Set((P?.merged || [pid]).map(String)), k = kOf(n, parN), { pool, ppy } = poolFor(n, ids, k, parN);
+    const P = data.holes?.[n]?.pins?.[pid], ids = new Set((P?.merged || [pid]).map(String)), k = kk ?? kOf(n, parN), { pool, ppy } = poolFor(n, ids, k, parN);
     const lim = isApproachTab(k, parN) ? (parN >= 5 ? 100 : 50) : Infinity, usePl = isP() && !!ix, rk = 4.5 * (ppy || 3);
     /* (update 1534) Shot 1: nothing past where Cal's aim can go: the 98th percentile of this hole's drives (a player picked:
        theirs, moved by how much farther the field drives it here), so the heatmap's best spot is one Cal can pick */
     let teeAt = null, hiY = Infinity;
-    if (k === 1) { const tees = (rawBy?.get(n)?.shots || []).filter((q) => ids.has(q.pid) && q.st === 1); if (tees.length) teeAt = [tees.reduce((t, q) => t + q.x, 0) / tees.length, tees.reduce((t, q) => t + q.y, 0) / tees.length];
-      if (teeAt) { if (isP() && ix && prof?.drive) { const rd = readFor(data.insights?.holes?.[n]?.strategy, [...ids]); const h = rd?.r ? driveHere(rd.r, prof).hi : 0; if (h > 0) hiY = h; }
-        if (!Number.isFinite(hiY)) { const L = (rawBy?.get(n)?.shots || []).filter((q) => ids.has(q.pid) && q.st === 2).map((q) => Math.hypot(q.x - teeAt[0], q.y - teeAt[1]) / (ppy || 3)).sort((a, b) => a - b); if (L.length >= 10) hiY = L[Math.min(L.length - 1, Math.floor(0.98 * L.length))]; } } }
+    if (k === 1) { ({ teeAt, hiY } = teeReach(rawBy?.get(n)?.shots || [], ids, ppy)); /* (update 1535: the one the rebuild's aim uses) */
+      if (teeAt && isP() && ix && prof?.drive) { const rd = readFor(data.insights?.holes?.[n]?.strategy, [...ids]); const h = rd?.r ? driveHere(rd.r, prof).hi : 0; if (h > 0) hiY = h; } }
     const zones = [];
     for (const q of pool) { if (q.s == null) continue; if (teeAt && Math.hypot(q.x - teeAt[0], q.y - teeAt[1]) / (ppy || 3) > hiY) continue; const dp = q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null; if (dp != null && dp > lim) continue;
       let v = q.s; if (usePl) { const sk = skillFor(ix, { lie: q.lie, d: q.lie === "green" ? `${Math.round((dp || 0) * 3)} ft` : `${Math.round(q.d ?? dp ?? 0)} yds` }); if (sk && Number.isFinite(sk.sg)) v -= sk.sg; }
-      zones.push({ x: q.x, y: q.y, L: q.lie, n: 1, v, field: q.s, rk, dp }); }
-    /* (update 1530; 1531: tighter) each shot's reach from how close its neighbours in the same lie are: about the distance to
-       its 3rd nearest (4.5 to 8 yds), and it stops at 1.5 times that (rawOpt), so no colour where there are no shots */
-    const byL = new Map(); for (const z of zones) (byL.get(z.L) || byL.set(z.L, []).get(z.L)).push(z);
-    for (const L of byL.values()) for (const z of L) { const ds = []; for (const o of L) if (o !== z) ds.push((o.x - z.x) ** 2 + (o.y - z.y) ** 2); ds.sort((a, b) => a - b);
-      const d3 = ds.length ? Math.sqrt(ds[Math.min(2, ds.length - 1)]) : 8 * (ppy || 3); z.rk = Math.max(rk, Math.min(8 * (ppy || 3), d3)); }
-    /* (update 1531) what a spot with few shots is pulled toward: its own lie's average here (itself pulled toward the hole's
-       when that lie has few shots), so a chip from the rough round the green isn't pulled to the putts' par */
-    const m = zones.length ? zones.reduce((t, z) => t + z.v, 0) / zones.length : 0, by = {};
-    for (const [L, a] of byL) by[L] = (a.reduce((t, z) => t + z.v, 0) + 3 * m) / (a.length + 3);
-    return { ...Zp, zones, hasN: true, total: zones.length, raw: true, mean: m, byLie: by };
+      zones.push({ x: q.x, y: q.y, L: q.lie, n: 1, v, field: q.s, rk, dp, px: q.px, py: q.py }); }
+    /* (update 1535) each spot scored as a circle centred there would be (10 yds off the tee, 8 round the green, its own lie's
+       shots), leaning toward what that lie scores at about the same distance from the pin: the same scoring Cal's tee aim is
+       placed by, so the aim sits on the bluest spot */
+    const pr = distPrior(zones, ppy);
+    return { ...Zp, zones, hasN: true, total: zones.length, raw: true, prior: pr, disc: (isApproachTab(k, parN) ? 8 : 10) * (ppy || 3), teeAt, hiY, ppy };
   };
   let rawKick = false, __rz = null;
   // (update 1530) raw shots count one each: full strength from about 3 nearby (the map's rows needed 8), never under 40%
   const rawFaint = () => (rawBy ? (c) => (c >= 3 ? 1 : 0.4 + 0.2 * c) : undefined);
   /* (update 1531) a raw heatmap's spots: a shot reaches 1.5 times its reach, no further; and a spot's number is pulled toward
      the hole's average as if 3 average shots were there too, so two bad shots in the rough don't paint it full red */
-  const rawOpt = (zs) => (zs?.raw ? { faint: rawFaint(), cut: 2.25, prior: { k0: 3, m: zs.mean || 0, by: zs.byLie || null } } : { faint: rawFaint() });
+  const rawOpt = (zs) => (zs?.raw ? { faint: rawFaint(), disc: zs.disc, prior: { k0: 3, at: zs.prior.at } } : { faint: rawFaint() });
   const rebuild = () => {
     if (!Z || !size.w) { ov = null; return; }
     if (meta.rawChunks && !rawBy) { ov = null; if (!rawKick) { rawKick = true; rawIndex().catch(() => null).then(() => { rebuild(); drawAll(); drawLegend(); }); } return; } // (update 1529: the heatmap waits for the raw shots: drawn once, from them)
@@ -600,18 +594,9 @@ export async function drawHeat(ctx, course) {
   };
   /* (update 1529) the shots a Shot tab counts (the circle's and, now, the heatmap's), from the raw shots: each scored as if
      there in k shots */
-  const poolFor = (n, ids, k, par) => {
-    const list = rawBy?.get(n)?.shots || [];
-    // (update 747) every shot played from there, whatever its stroke number, scored as if you got there in k shots
-    // (update 965) only where shot k really finishes (within a 5-yd square, or the 8 round it, of a shot that was stroke k + 1),
-    // as the map is: on a par 5's Shot 1, a circle 99 yds out held third shots scored "as if you got here in 1 shot"
-    const ppy = ppyOf(n, list), A = 5 * (ppy || 3), on = new Set(); if (k) for (const q of list) if (ids.has(q.pid) && q.st === k + 1) on.add(`${Math.floor(q.x / A)}|${Math.floor(q.y / A)}`);
-    const inArea = (q) => { const cx = Math.floor(q.x / A), cy = Math.floor(q.y / A); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (on.has(`${cx + dx}|${cy + dy}`)) return true; return false; };
-    // (update 974) and not back where shot k is played from (as the map: re-tees and drops left out)
-    const yq = (q) => ydOf(q) ?? (q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null);
-    const back = (() => { if (!k) return Infinity; if (k === Math.max(1, par - 2)) return 50; /* (update 987: the approach tab, within 50 yds) */ const ds = list.filter((q) => ids.has(q.pid) && q.st === k).map(yq).filter((y) => y != null).sort((a, b) => a - b); if (ds.length < 5) return Infinity; const m = ds[Math.floor(ds.length / 2)]; return k === 1 ? 0.85 * m : m; })();
-    const pool = !k ? list.filter((q) => ids.has(q.pid) && q.v != null) : list.filter((q) => ids.has(q.pid) && q.v != null && q.st >= 2 && inArea(q) && (yq(q) ?? 0) <= back).map((q) => ({ ...q, s: q.s == null ? null : q.s - q.st + k + 1, o: q }));
-    return { pool, ppy };
+  const poolFor = (n, ids, k, par) => { // (update 1535: the shared one, calFinal.js tabPool, which the rebuild's aim uses too)
+    const list = rawBy?.get(n)?.shots || [], ppy = ppyOf(n, list);
+    return { pool: tabPool(list, ids, k, par, ppy), ppy };
   };
   function drawSpot() {
     while (spSvg.firstChild) spSvg.removeChild(spSvg.firstChild);
@@ -1036,6 +1021,13 @@ export async function drawHeat(ctx, course) {
     const n = st.hole;
     let read = readFor(data.insights?.holes?.[n]?.strategy, pinNow?.merged || [st.pin[n]]);
     if (read && prof && who) read = playerAim(read, prof);
+    /* (update 1535) their own aim off the tee on the heatmap's bluest fairway spot for them (their reach, their skill), placed
+       the same way the rebuild places the field's */
+    if (read && prof && who && rawBy && par >= 4) { const ai = read.r.items.findIndex((it) => it.mine && it.k === "tee" && it.h === "Aim" && it.at?.length);
+      const zs = ai >= 0 ? rawZones(Z, n, st.pin[n], par, 1) : null, ta = zs?.raw ? teeAim(zs.zones, { ppy: zs.ppy, teeAt: zs.teeAt, reach: zs.hiY, par, prior: zs.prior }) : null;
+      if (ta) { const items = [...read.r.items], it = items[ai];
+        items[ai] = { ...it, t: String(it.t).replace(/^Aim for .+? around \d+ yds off the tee \([^)]*\)/, `Aim for ${ta.name} around ${ta.yds} yds off the tee (${ta.v}, ${ta.n < 15 ? "only " : ""}${ta.n} samples)`), at: [[Math.round(ta.x), Math.round(ta.y), ta.R, "good"]] };
+        read = { ...read, r: { ...read.r, items } }; } }
     // (update 1522) the player's own Avoid off the tee (made here, for them) kept to the same rule as the rest: at most 5% fairway
     if (read?.r?.items?.some((it) => it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length)) {
       const M = [ov, greenMap()].find((o) => o?.map?.lies?.includes("fairway")), shotsH = rawBy?.get(st.hole)?.shots || [], ppyH = ppyOf(st.hole, shotsH) || 3;

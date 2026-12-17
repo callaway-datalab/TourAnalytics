@@ -904,7 +904,7 @@ export const LOW_MEM = typeof navigator !== "undefined" && (/iphone|ipad|ipod|an
 /** (update 513) a canvas's memory handed back straight away (iPhones count canvas memory against a small limit and reload the page past it) */
 export const freeCanvases = (list) => { for (const c of list || []) if (c) { c.width = 0; c.height = 0; } };
 const lieMapMemo = new Map(); // (update 480) the lie map is the same for every pin on a hole: worked out once
-export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 800 : 1100, learn = null, learnKey = null, ownLie = false, faint = FAINT, cut = 4.84, prior = null }) { // (update 1531: cut: how far a shot reaches, in its reach squared; prior: few shots pulled toward the hole's average) // (update 1530: faint: how see-through by the shots nearby) // (update 1529: ownLie: each lie smoothed alone, never filled from the other grass) // (update 513: smaller on a phone; 996: worked out at 800 px wide on a phone, 1100 on a computer, then scaled up smoothly: the heat is soft, so it looks the same and builds about 3 to 5 times faster)
+export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 800 : 1100, learn = null, learnKey = null, ownLie = false, faint = FAINT, cut = 4.84, prior = null, disc = 0 }) { // (update 1535: disc: each shot counted whole within this many pixels (the circle tool's circle), fading over the next tenth; prior.at(lie, x, y): what a spot with few shots leans toward) // (update 1531: cut: how far a shot reaches, in its reach squared; prior: few shots pulled toward the hole's average) // (update 1530: faint: how see-through by the shots nearby) // (update 1529: ownLie: each lie smoothed alone, never filled from the other grass) // (update 513: smaller on a phone; 996: worked out at 800 px wide on a phone, 1100 on a computer, then scaled up smoothly: the heat is soft, so it looks the same and builds about 3 to 5 times faster)
   const gw = Math.max(40, Math.min(res, Math.round(W))), gh = Math.max(1, Math.round(H * gw / W)), s = gw / W;
   const off = document.createElement("canvas"); off.width = gw; off.height = gh;
   if (!zones.length) return { canvas: off, map: null, s };
@@ -921,15 +921,15 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   const grass = map ? new Set(map.lies.map((l, i) => (/^(fairway|rough)$/i.test(String(l)) ? i : -1)).filter((i) => i >= 0)) : new Set();
   const sum2 = grass.size > 1 && !ownLie ? new Float32Array(N) : null, wt2 = sum2 ? new Float32Array(N) : null, cov2 = sum2 ? new Float32Array(N) : null, cnt2 = sum2 ? new Float32Array(N) : null;
   for (const z of zones) {
-    const zl = map ? map.lies.indexOf(z.L) : -1, R = z.rk * 2.2 * s, cx = z.x * s, cy = z.y * s, rk = z.rk * s;
+    const zl = map ? map.lies.indexOf(z.L) : -1, R = disc ? disc * 1.1 * s : z.rk * 2.2 * s, cx = z.x * s, cy = z.y * s, rk = disc ? disc * s : z.rk * s;
     const val = mode === "zones" ? z.diff : z.v, nw = Math.sqrt(z.n || 1), irk2 = 1 / (rk * rk);
     const i0 = Math.max(0, Math.floor(cx - R)), i1 = Math.min(gw - 1, Math.ceil(cx + R)), j0 = Math.max(0, Math.floor(cy - R)), j1 = Math.min(gh - 1, Math.ceil(cy + R));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const dd = ((i - cx) * (i - cx) + (j - cy) * (j - cy)) * irk2; if (dd > cut) continue; /* (update 996: the distance first, squared: quicker) */
+      const dd = ((i - cx) * (i - cx) + (j - cy) * (j - cy)) * irk2; if (disc ? dd > 1.21 : dd > cut) continue; /* (update 996: the distance first, squared: quicker) */
       const k = j * gw + i;
       const other = map && map.cls[k] !== zl;
       if (other ? !(sum2 && grass.has(zl) && grass.has(map.cls[k])) : !map && px && (px[k * 4 + 3] < 128 || px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2] < 45)) continue; // (only its own lie, or the other grass; never off the course)
-      const e = Math.exp(-0.9 * dd);
+      const e = disc ? (dd <= 1 ? 1 : (1.1 - Math.sqrt(dd)) / 0.1) : Math.exp(-0.9 * dd);
       if (other) { sum2[k] += e * nw * val; wt2[k] += e * nw; cov2[k] += e; cnt2[k] += e * (z.n || 1); continue; }
       sum[k] += e * nw * val; wt[k] += e * nw; cov[k] += e; cnt[k] += e * (z.n || 1);
     }
@@ -943,7 +943,7 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   for (let k = 0; k < N; k++) {
     if (!(wt[k] > 1e-4)) continue;
     if (px && (px[k * 4 + 3] < 128 || px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2] < 45)) continue; /* (update 993: never off the course) */
-    const pm = prior ? (prior.by && map ? prior.by[map.lies[map.cls[k]]] ?? prior.m : prior.m) : 0 /* (update 1531: its own lie's average) */, v = prior ? (sum[k] + prior.k0 * pm) / (wt[k] + prior.k0) : sum[k] / wt[k], c = 1 - Math.exp(-(mode === "zones" ? 1.8 : 3) * cov[k]), o = k * 4;
+    const pm = prior ? (prior.at ? prior.at(map ? map.lies[map.cls[k]] : null, (k % gw) / s, Math.floor(k / gw) / s) : prior.by && map ? prior.by[map.lies[map.cls[k]]] ?? prior.m : prior.m) : 0 /* (update 1531: its own lie's average) */, v = prior ? (sum[k] + prior.k0 * pm) / (wt[k] + prior.k0) : sum[k] / wt[k], c = 1 - Math.exp(-(mode === "zones" ? 1.8 : 3) * cov[k]), o = k * 4;
     let rgb, a;
     if (mode === "zones") { const t = Math.min(1, Math.abs(v) / 0.25); rgb = v < 0 ? [48, 209, 88] : [255, 69, 58]; a = (0.12 + 0.68 * t) * c; }
     else { rgb = rdbu(scoreT(v, par)); a = 0.92 * c * (hasN ? faint(cnt[k]) : 1); }

@@ -29,7 +29,15 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const q of buck.get(`${bx + dx}|${by + dy}`) || []) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d <= bd) { bd = d; best = q.lie; } }
       return best; };
     const edgeM = shotEdge(list, ppyT);
-    const fin1 = (it) => {
+    /* (update 1535) the tee aim: placed on the heatmap's bluest fairway spot (teeAim: the same scoring the heatmap colours by),
+       within the 98th percentile of this hole's drives; its numbers the circle tool's fairway row there */
+    let src = read.r.items;
+    { const ai = src.findIndex((it) => it.k === "tee" && !it.mine && (it.h === "Aim" || /^Aim for/.test(it.t)) && it.at?.length);
+      if (ai >= 0 && par >= 4) { const { teeAt, hiY } = teeReach(list, ids, ppyT);
+        const zones = tabPool(list, ids, 1, par, ppyT).filter((q) => q.s != null && (!teeAt || Math.hypot(q.x - teeAt[0], q.y - teeAt[1]) / ppyT <= hiY)).map((q) => ({ x: q.x, y: q.y, L: q.lie, v: q.s, field: q.s, px: q.px, py: q.py }));
+        const ta = teeAim(zones, { ppy: ppyT, teeAt, reach: hiY, par });
+        if (ta) { src = [...src]; src[ai] = { k: "tee", h: "Aim", t: `Aim for ${ta.name} around ${ta.yds} yds off the tee (${ta.v}, ${nTxt(ta.n)}).`, at: [[Math.round(ta.x), Math.round(ta.y), Math.round(ta.R * 10) / 10, "good", 10, false]], fixed: 1 }; } } }
+    const fin1 = (it) => { if (it.fixed) { const { fixed: _f, ...o } = it; return o; }
       // (update 738) a miss with no lie named ("miss long"): every shot in its circle that missed the green
       const a = it.at?.[0], L = a ? (it.k === "miss" || it.k === "tee" ? "miss" : lieOfTip(it)) : null; if (!a || !L) return it; /* (update 997: a target counts every shot off the green inside it, whatever its lie) */
       const kk = it.k === "tee" ? 1 : k && k > 1 ? k : Math.max(1, Math.min(2, par - 2)); // (the shot whose results the tip is about; update 747: a par 5's approach is Shot 2)
@@ -71,7 +79,7 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       const firm = mem.length >= 10, t2 = firm ? t.replace(/^Too few misses to rank firmly; so far, /, "If you miss the green, ").replace(/^Worst so far: /, "Worst: ") : t, h2 = firm ? String(it.h).replace(/ so far$/, "") : it.h;
       return { ...it, h: h2, t: t2, at: [[cx, cy, R, a[3], ry, it.k === "miss"], ...(it.at.slice(1))], recounted: true, mainLie }; // (ry: its size in yds; a miss circle: the green left out)
     };
-    const items = read.r.items.map(fin1).filter(Boolean);
+    const items = src.map(fin1).filter(Boolean);
     /* (update 1498/1499) red off the tee: never the fairway; around the green: the fairway or fringe is fine, the green isn't */
     const redOK = (it) => (it.k === "tee" && it.h === "Avoid") ? !/^(fairway|green)$/.test(it.mainLie || "") : it.k === "miss" ? it.mainLie !== "green" : true;
     for (let i = items.length - 1; i >= 0; i--) if (items[i].at?.[0]?.[3] === "bad" && !redOK(items[i])) items.splice(i, 1);
@@ -165,3 +173,74 @@ export function shotEdge(list, ppy) {
 }
 function solve3(A, b) { const M = A.map((r, i) => [...r, b[i]]); for (let i = 0; i < 3; i++) { let p = i; for (let r = i + 1; r < 3; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]]; if (Math.abs(M[i][i]) < 1e-12) return null;
   for (let r = 0; r < 3; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let c = i; c < 4; c++) M[r][c] -= f * M[i][c]; } } return [M[0][3] / M[0][0], M[1][3] / M[1][1], M[2][3] / M[2][2]]; }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+ * (update 1535) ONE way to score a spot, shared by the heatmap (Strategy Maps) and Cal's tee aim (made at the rebuild), so
+ * the aim circle always sits on the heatmap's bluest point: a spot is what a circle centred there scores (its own lie's shots
+ * inside it, 10 yds off the tee and 8 round the green, as the circle tool counts), pulled toward what that lie scores at about
+ * the same distance from the pin as if 3 such shots were in it too.
+ * ------------------------------------------------------------------------------------------------------------------- */
+/** the shots a Shot tab counts (k: the tab; null: every shot), each scored as if there in k shots: only where shot k really
+ *  finishes (a 5 yd square, or the 8 round it, holding a stroke k + 1) and not back where shot k is played from */
+export function tabPool(list, ids, k, par, ppy) {
+  const A = 5 * (ppy || 3), on = new Set(); if (k) for (const q of list) if (ids.has(q.pid) && q.st === k + 1) on.add(`${Math.floor(q.x / A)}|${Math.floor(q.y / A)}`);
+  const inArea = (q) => { const cx = Math.floor(q.x / A), cy = Math.floor(q.y / A); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (on.has(`${cx + dx}|${cy + dy}`)) return true; return false; };
+  const ydOf = (q) => (q.d == null ? null : q.lie === "green" ? q.d / 3 : q.d), yq = (q) => ydOf(q) ?? (q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null);
+  const back = (() => { if (!k) return Infinity; if (k === Math.max(1, par - 2)) return 50; const ds = list.filter((q) => ids.has(q.pid) && q.st === k).map(yq).filter((y) => y != null).sort((a, b) => a - b); if (ds.length < 5) return Infinity; const m = ds[Math.floor(ds.length / 2)]; return k === 1 ? 0.85 * m : m; })();
+  return !k ? list.filter((q) => ids.has(q.pid) && q.v != null) : list.filter((q) => ids.has(q.pid) && q.v != null && q.st >= 2 && inArea(q) && (yq(q) ?? 0) <= back).map((q) => ({ ...q, s: q.s == null ? null : q.s - q.st + k + 1, o: q }));
+}
+/** where the tee is (the tee shots' middle) and how far a drive goes here at most: the 98th percentile of this hole's drives */
+export function teeReach(list, ids, ppy) {
+  const tees = list.filter((q) => ids.has(q.pid) && q.st === 1); if (!tees.length) return { teeAt: null, hiY: Infinity };
+  const teeAt = [tees.reduce((t, q) => t + q.x, 0) / tees.length, tees.reduce((t, q) => t + q.y, 0) / tees.length];
+  const L = list.filter((q) => ids.has(q.pid) && q.st === 2).map((q) => Math.hypot(q.x - teeAt[0], q.y - teeAt[1]) / (ppy || 3)).sort((a, b) => a - b);
+  return { teeAt, hiY: L.length >= 10 ? L[Math.min(L.length - 1, Math.floor(0.98 * L.length))] : Infinity };
+}
+/** what a lie scores at about a distance from the pin: its shots within 15 yds of that distance (in 5 yd steps), pulled toward
+ *  the lie's own average as if 5 of its shots were there too (and the lie's toward the hole's, as if 3) */
+export function distPrior(zones, ppy) {
+  const pz = zones.filter((z) => z.px != null), pin = pz.length ? [pz.reduce((t, z) => t + z.px, 0) / pz.length, pz.reduce((t, z) => t + z.py, 0) / pz.length] : null;
+  const all = zones.length ? zones.reduce((t, z) => t + z.v, 0) / zones.length : 0, byL = new Map(), lieM = {}, table = {}, B = 5, Wd = 15;
+  const dOf = (x, y) => (pin ? Math.hypot(x - pin[0], y - pin[1]) / (ppy || 3) : 0);
+  for (const z of zones) (byL.get(z.L) || byL.set(z.L, []).get(z.L)).push([dOf(z.x, z.y), z.v]);
+  for (const [L, a] of byL) { const mL = (a.reduce((t, p) => t + p[1], 0) + 3 * all) / (a.length + 3); lieM[L] = mL;
+    const top = Math.ceil(Math.max(...a.map((p) => p[0])) / B) + 4, t = new Float32Array(top + 1);
+    for (let b = 0; b <= top; b++) { let s = 0, n = 0; for (const [d, v] of a) if (Math.abs(d - b * B) <= Wd) { s += v; n++; } t[b] = (s + 5 * mL) / (n + 5); }
+    table[L] = t; }
+  return { pin, at(L, x, y) { const t = table[L]; if (!t) return lieM[L] ?? all; return t[Math.max(0, Math.min(t.length - 1, Math.round(dOf(x, y) / B)))]; } };
+}
+/** a shot's weight in a circle: whole inside it, fading out over the next tenth of its size (the heatmap's edges stay soft) */
+export const discW = (d) => (d <= 1 ? 1 : d < 1.1 ? (1.1 - d) / 0.1 : 0);
+/** the best spot for a circle of R yds on a lie's shots: lowest score as the heatmap colours it, with minN or more of that
+ *  lie's shots inside; ok(x, y): a spot it may sit on. { x, y, n, avg (the shots' own average, as the circle tool shows), val } */
+export function bestAim(zones, { ppy, R = 10, k0 = 3, minN = 10, prior, ok = () => true, lie = "fairway" }) {
+  const fw = zones.filter((z) => z.L === lie); if (fw.length < minN) return null;
+  const rp = R * (ppy || 3), cell = 1.1 * rp, G = new Map();
+  for (const z of fw) { const kk = `${Math.floor(z.x / cell)}|${Math.floor(z.y / cell)}`; (G.get(kk) || G.set(kk, []).get(kk)).push(z); }
+  const xs = fw.map((z) => z.x), ys = fw.map((z) => z.y), step = 2 * (ppy || 3);
+  let best = null;
+  for (let y = Math.min(...ys); y <= Math.max(...ys); y += step) for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) {
+    let s = 0, w = 0, n = 0, sf = 0; const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const z of G.get(`${cx + dx}|${cy + dy}`) || []) {
+      const d = Math.hypot(z.x - x, z.y - y) / rp, e = discW(d); if (!e) continue; s += e * z.v; w += e; if (d <= 1) { n++; sf += z.field ?? z.v; } }
+    if (n < minN || !ok(x, y)) continue;
+    const val = (s + k0 * prior.at(lie, x, y)) / (w + k0);
+    if (!best || val < best.val - 1e-9 || (Math.abs(val - best.val) <= 1e-9 && n > best.n)) best = { x, y, n, avg: sf / n, val };
+  }
+  return best;
+}
+/** the lie of a spot from the nearest shot within 4 yds (null: none near) */
+export const lieByShots = (zones, ppy) => { const B = 4 * (ppy || 3), G = new Map(); for (const z of zones) { const kk = `${Math.floor(z.x / B)}|${Math.floor(z.y / B)}`; (G.get(kk) || G.set(kk, []).get(kk)).push(z); }
+  return (x, y) => { const bx = Math.floor(x / B), by = Math.floor(y / B); let best = null, bd = B * B; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const z of G.get(`${bx + dx}|${by + dy}`) || []) { const d = (z.x - x) ** 2 + (z.y - y) ** 2; if (d <= bd) { bd = d; best = z.L; } } return best; }; };
+/** Cal's tee aim placed by bestAim: on the fairway, no farther than reach (yds from the tee); named by its third of the
+ *  fairway and how far it is. zones: the tee tab's shots ({ x, y, L, v, field, px, py }) */
+export function teeAim(zones, { ppy, teeAt, reach = Infinity, par = 4, prior = null }) {
+  if (!teeAt) return null;
+  const pr = prior || distPrior(zones, ppy), lieAt = lieByShots(zones, ppy), far = (x, y) => Math.hypot(x - teeAt[0], y - teeAt[1]) / (ppy || 3);
+  const b = bestAim(zones, { ppy, R: 10, prior: pr, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === "fairway" }); if (!b) return null;
+  const fw = zones.filter((z) => z.L === "fairway"), mx = fw.reduce((t, z) => t + z.x, 0) / fw.length, my = fw.reduce((t, z) => t + z.y, 0) / fw.length;
+  const ux = mx - teeAt[0], uy = my - teeAt[1], ul = Math.hypot(ux, uy) || 1, lat = (x, y) => (ux * (y - teeAt[1]) - uy * (x - teeAt[0])) / ul;
+  const ls = fw.map((z) => lat(z.x, z.y)).sort((a, c) => a - c), t1 = ls[Math.floor(ls.length / 3)], t2 = ls[Math.floor((2 * ls.length) / 3)], la = lat(b.x, b.y);
+  const name = ls.length < 24 ? "the fairway" : la < t1 ? "the left side of the fairway" : la > t2 ? "the right side of the fairway" : "the middle of the fairway";
+  return { ...b, name, yds: Math.round(far(b.x, b.y) / 5) * 5, R: 10 * (ppy || 3), v: (par + b.avg).toFixed(2) };
+}
