@@ -435,7 +435,7 @@ export async function drawHeat(ctx, course) {
     const A = ov?.aim, R = A?.radar, sc = (e) => (A.par + e).toFixed(2);
     const ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`, ftOf2 = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b + 1]} ft`;
     const aimKey = R ? el("span", { class: "sh-lg sh-aim-key" }, [
-      el("b", {}, R.box ? `Pin radar: best zone (white) ${ftOf2(R.box.band)} ${R.box.name} (${sc(R.box.e)})` : `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)})`), /* (update 1514: the white 2 x 2 zone) */ /* (update 1513: no "at the pin"; the radar in the heat map's colours, so one key below) */]) : null;
+      el("b", {}, R.box ? `Pin radar: best zone ${ftOf2(R.box.band)} ${R.box.name} (${sc(R.box.e)})` : `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)})`), /* (update 1514: the white 2 x 2 zone) */ /* (update 1513: no "at the pin"; the radar in the heat map's colours, so one key below) */]) : null;
     mount(legend, [aimKey, el("span", { class: "sh-lg" }, [par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
   }
   const lieList = (z) => { const m = new Map(); for (const r of z.rows) m.set(r.lie || "Any lie", (m.get(r.lie || "Any lie") || 0) + (r.n || 1)); return [...m].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 2).join(" / "); };
@@ -586,8 +586,7 @@ export async function drawHeat(ctx, course) {
       /* (update 1525) the sections picked: one outline round the lot (as the best zone's), no lines or fill inside it */
       { const Bk = spot.sel.block || { d0: spot.sel[0].dir, b0: spot.sel[0].band, s0: 1 }, r1 = R.radii[Bk.b0], r2 = R.radii[Math.min(R.radii.length - 1, Bk.b0 + Bk.s0)], span = Math.min(Bk.s0, RADAR_N) * RADAR_DEG, a0 = (Bk.d0 - 0.5) * RADAR_DEG, nT = 8 * Bk.s0, pts = [];
         for (let t = 0; t <= nT; t++) pts.push(pt(a0 + (span * t) / nT, r2)); if (r1 > 0) for (let t = nT; t >= 0; t--) pts.push(pt(a0 + (span * t) / nT, r1)); else pts.push(pt(0, 0));
-        g.appendChild(sv("polygon", { points: pts.join(" "), fill: "none", stroke: "rgba(17,17,17,0.7)", "stroke-width": 2.75, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" }));
-        g.appendChild(sv("polygon", { points: pts.join(" "), fill: "none", stroke: "#fff", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" })); }
+        g.appendChild(sv("polygon", { points: pts.join(" "), fill: "none", stroke: "#fff", "stroke-width": 1.25, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" })); } // (update 1528: one plain thin white line, no dark edge under it)
       if (false) for (const sg of spot.sel) { const r1 = R.radii[sg.band], r2 = R.radii[sg.band + 1], a0 = (sg.dir - 0.5) * RADAR_DEG, pts = [];
         for (let t = 0; t <= 8; t++) pts.push(pt(a0 + (RADAR_DEG * t) / 8, r2)); for (let t = 8; t >= 0; t--) pts.push(pt(a0 + (RADAR_DEG * t) / 8, r1));
         g.appendChild(sv("polygon", { points: pts.join(" "), fill: "rgba(255,255,255,0.28)", stroke: "#fff", "stroke-width": 1.25 /* (update 1523: thinner) */, "vector-effect": "non-scaling-stroke" })); }

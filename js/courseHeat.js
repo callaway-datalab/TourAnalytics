@@ -1000,7 +1000,7 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     ctx.drawImage(lay, 0, 0); lay.width = lay.height = 0;
     ctx.save(); ctx.lineJoin = "round";
     /* (update 1514) the best scoring zone (2 x 2 sections) outlined in white, with a dark edge under it so it shows on white sections too */
-    if (R.box) { const B = R.box, r1 = R.radii[B.band], r2 = R.radii[B.band + 2], a0 = (B.dir - 0.5) * RADAR_DEG, pts = [];
+    if (false && R.box) { /* (update 1528: no best zone outline on the map) */ const B = R.box, r1 = R.radii[B.band], r2 = R.radii[B.band + 2], a0 = (B.dir - 0.5) * RADAR_DEG, pts = [];
       for (let t = 0; t <= 16; t++) pts.push(at(...dirAt(a0 + (2 * RADAR_DEG * t) / 16, r2)));
       for (let t = 16; t >= 0; t--) pts.push(at(...dirAt(a0 + (2 * RADAR_DEG * t) / 16, r1)));
       ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
