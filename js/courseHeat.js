@@ -1008,6 +1008,13 @@ export function zoneAt(zones, x, y, ov = null) {
   for (const z of zones) { if (L && z.L !== L) continue; const d = Math.hypot(x - z.x, y - z.y) / (z.rk || 1); if (d > 1.2) continue; const w = Math.exp(-0.9 * d * d) * Math.sqrt(z.n || 1); if (w > bw) { bw = w; best = z; } }
   return best;
 }
+/** (update 1512) a hole picture's lies for the rebuild (Cal's targets' green and fairway limits): { map: { cls, lies }, s, gw, gh }
+ *  at 1100 px wide (as a computer's map), or null when the picture shows fewer than two lies */
+export function holeLieMap(img, hole, W, H, res = 1100) {
+  const learn = learnOf(hole); if (!img?.naturalWidth || !learn.length || !W || !H) return null;
+  const gw = Math.max(40, Math.min(res, Math.round(W))), gh = Math.max(1, Math.round(H * gw / W)), map = lieMap(img, learn, W, gw, gh, learn);
+  return map ? { map, s: gw / W, gw, gh } : null;
+}
 /** (update 465) every pin's zone centres on a hole, with their lie: what the lies look like on its image */
 export const learnOf = (hole) => Object.values(hole?.pins || {}).flatMap((p) => p.rows.map((r) => ({ x: r.x, y: r.y, L: lieOf(r.lie) || "any" })));
 /** (update 464) a zone's part of the game: from the tee, the green, around it (30 yards in) or an approach */

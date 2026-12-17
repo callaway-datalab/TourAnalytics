@@ -17,6 +17,8 @@ import { listHeatCourses, writeChunksZ, readChunks, heatId, resetHeatList, lieNa
 import { sameCourse } from "./sg.js";
 import { clientKey } from "./data.js";
 import { strategyOf, goOf } from "./strategy.js";
+import { finalizeRead, calShots, ppyOfShots } from "./calFinal.js"; // (update 1512)
+import { prepRead } from "./calRead.js";
 import { simTables } from "./holeSim.js"; // (update 1018: Shots you'll face, hole by hole) // (update 588; 595: going for it or laying up, one rule)
 
 const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -624,8 +626,22 @@ export function mapIdFor(courseNum, name, existing) {
 /* (update 1339) a moment for the page to draw between holes, only while it's on screen: a hidden tab (another tab, the screen
    locked) slows these waits to one a second, then one a minute, which is what made a rebuild stall in the background */
 export const breathe = () => (typeof document !== "undefined" && document.hidden ? Promise.resolve() : new Promise((r) => setTimeout(r, 0)));
-export async function uploadShotCourses(list, onStatus = () => {}, { into = null } = {}) {
+/* (update 1512) one hole's Cal reads made final: each pin's with that pin's shots, every pin's ("*") with all of them; the green
+   and fairway limits from the hole picture's lies (none when it has no picture) */
+async function finalHole(meta, c, h, X, list) {
+  if (!list.length || !X.strategy || !Object.keys(X.strategy).length) return;
+  const ppyT = ppyOfShots(list), par = X.par || c.data?.holes?.[h]?.par || 4;
+  let lieMap = null; const hm = meta?.holes?.[h];
+  if (hm?.w && hm?.h) try { const { heatImage, holeLieMap } = await import("./courseHeat.js"); const url = await heatImage(meta, Number(h));
+    if (url) { const im = new Image(); im.crossOrigin = "anonymous"; im.src = url; await im.decode(); lieMap = holeLieMap(im, c.data?.holes?.[h], hm.w, hm.h); im.src = ""; } } catch (err) { console.warn("hole picture", h, err); }
+  const all = new Set(list.map((q) => q.pid));
+  for (const [pp, rd] of Object.entries(X.strategy)) { if (!rd?.items) continue;
+    X.strategy[pp] = finalizeRead({ r: prepRead(rd) }, { list, ids: pp === "*" ? all : new Set([String(pp)]), ppyT, par, lieMap }).r; X.strategy[pp].fin = 1; }
+}
+export async function uploadShotCourses(list, onStatus = () => {}, { into = null, finalize = null } = {}) {
   const existing = await listHeatCourses(true);
+  // (update 1512) a rebuild makes Cal's targets final here, once, for every page: { meta, rows } (rows: the raw shots in pixels)
+  const calBy = finalize?.rows ? calShots(finalize.rows) : null;
   for (const [ci, c] of list.entries()) {
     // (update 716) each hole's strategy, one at a time, letting the page draw between them (it froze when they all ran at once)
     for (const [h, X] of Object.entries(c.data?.insights?.holes || {})) {
@@ -634,6 +650,7 @@ export async function uploadShotCourses(list, onStatus = () => {}, { into = null
       await breathe();
       try { X.strategy = X._strat(); } catch (err) { console.warn("Strategy insights", err); X.strategy = {}; }
       delete X._strat;
+      if (calBy) try { await finalHole(finalize.meta, c, h, X, calBy.get(Number(h)) || []); } catch (err) { console.warn("Cal's targets", h, err); }
     }
     onStatus(`Saving ${c.name} (${ci + 1} of ${list.length})…`);
     // (update 485) the map already there: any of its courseNums, else the same name

@@ -44,8 +44,10 @@ const notRed = (it) => {
 };
 const noRed = (r) => (r?.items ? { ...r, items: r.items.filter(notRed) } : r);
 export const redOk = notRed;
+/** (update 1512) what readFor does to a stored read first (the rebuild does it once, before making it final) */
+export const prepRead = (r) => noRed(twoSpots(r));
 export function readFor(S0, ids) {
-  const S = Object.fromEntries(Object.entries(S0 || {}).map(([k, r]) => [k, noRed(twoSpots(r))]));
+  const S = Object.fromEntries(Object.entries(S0 || {}).map(([k, r]) => [k, r?.fin ? r : prepRead(r)])); // (update 1512: a read made final at the rebuild is used as it is)
   const r = (ids || []).map((id) => S[id]).filter(Boolean).sort((a, b) => b.n - a.n)[0];
   // (update 592) a pin too thin for its own tee read: the tee shot from every pin on the hole (it hardly depends on the pin)
   if (r) {
