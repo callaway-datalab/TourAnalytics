@@ -15,7 +15,7 @@
  * The spread is the field's, scaled by the player picked's approach skill from the field's usual approach distance.
  * (update 1506) Drawn as Option J, the pin radar: eight directions round the pin as the player looks at it (long, right,
  * short, left and between) by three putt lengths (0-10, 10-20, 20-30 ft), each segment coloured by the score of aiming
- * there, gold the best. Only the green nothing stays on is still marked on the green (red hatch); the heatmap is off it.
+ * there, green the best (1507: then yellow, orange, red; no Long / Short words). Only the green nothing stays on is still marked on the green (red hatch); the heatmap is off it.
  * Everything comes from the map data already loaded: nothing more is read.
  */
 
@@ -30,8 +30,9 @@ const wQuant = (pairs, q) => { const a = pairs.filter((p) => Number.isFinite(p[0
  * par); ov: the overlay buildOverlay made (its lie map finds the green). Returns null when there's too little to go on
  * (no green on the map near the pin, or under 15 shots on the green), and the heatmap stays as it is.
  */
-export const AIM_STEPS = [0.03, 0.07, 0.12, 0.2]; // (update 1506: strokes over the best segment where each colour ends)
-export const AIM_COLS = [[212, 180, 131], [163, 230, 53], [255, 214, 10], [255, 159, 10], [255, 69, 58]];
+// (update 1506; 1507: green the best, then yellow, orange, red) strokes over the best segment where each colour ends
+export const AIM_STEPS = [0.03, 0.08, 0.15];
+export const AIM_COLS = [[48, 209, 88], [255, 214, 10], [255, 159, 10], [255, 69, 58]];
 export const aimBand = (d) => { let b = 0; while (b < AIM_STEPS.length && d > AIM_STEPS[b] + 1e-9) b++; return b; };
 export const RADAR_FT = [10, 20, 30]; // (the radar's rings)
 const DIRS = ["long", "long-right", "right", "short-right", "short", "short-left", "left", "long-left"];

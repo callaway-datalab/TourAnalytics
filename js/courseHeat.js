@@ -976,7 +976,7 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     ctx.beginPath(); ctx.moveTo(px, py - s); ctx.lineTo(px + s, py); ctx.lineTo(px, py + s); ctx.lineTo(px - s, py); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   // (update 1504; 1505; 1506: Option J) the pin radar on the approach tab: eight directions by three putt lengths round the
-  // pin, each segment coloured by the score of aiming there against the best (gold), long and short named
+  // pin, each segment coloured by the score of aiming there against the best (1507: green, then yellow, orange, red)
   const A = ov?.aim, R = A?.radar;
   if (R && zones.length && pin && pin.x != null) {
     const z = Math.max(1, canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1)), u = dpr * Math.min(z, 2);
@@ -989,10 +989,6 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     ctx.save(); ctx.lineJoin = "round";
     for (const sg of R.segs) { if (sg === R.best) continue; const c = AIM_COLS[aimBand(sg.e - R.best.e)]; seg(sg); ctx.fillStyle = `rgba(${c.join(",")},0.55)`; ctx.fill(); ctx.strokeStyle = "rgba(17,17,17,0.7)"; ctx.lineWidth = 1 * u; ctx.stroke(); }
     seg(R.best); ctx.fillStyle = `rgb(${AIM_COLS[0].join(",")})`; ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2 * u; ctx.stroke();
-    // long and short, just outside the rings
-    ctx.font = `800 ${10 * u}px Inter, system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 3 * u;
-    const out = R.radii[R.radii.length - 1] + 2.2 * (12 * u) / (A.ppy * sx);
-    for (const [deg, t] of [[0, "LONG"], [180, "SHORT"]]) { const [x, y] = at(...dirAt(deg, out)); ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.strokeText(t, x, y); ctx.fillStyle = "#f2f2f2"; ctx.fillText(t, x, y); }
     ctx.restore();
     // the pin on top
     const [cx, cy] = at(0, 0), s2 = (5 * dpr) * Math.min(z, 2); ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5 * dpr;
