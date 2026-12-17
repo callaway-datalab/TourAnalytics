@@ -672,7 +672,7 @@ export async function drawHeat(ctx, course) {
     const title = el("p", { class: "sh-radar-t" }, [el("b", {}, `${b0 ? RADAR_FT[b0 - 1] : 0}\u2013${RADAR_FT[b1]} ft ${sg0.name}`), sel.length > 1 ? ` (around ${ftOf(sg0.band)} ${sg0.name})` : ""]);
     const sc = (e) => (A.par + e).toFixed(2), eSel = sel.reduce((t, q) => t + q.e, 0) / sel.length, ref = R.box || R.best;
     const nSel = sel.reduce((t, q) => t + (q.n || 0), 0), eW = nSel ? sel.reduce((t, q) => t + q.e * (q.n || 0), 0) / nSel : eSel; /* (update 1519: the putts' own scores, weighted by how many) */
-    const pSel = sel.reduce((t, q) => t + (q.e + 2) * ((q.n || 0) + 3), 0) / sel.reduce((t, q) => t + (q.n || 0) + 3, 0); /* (update 1520: as birdie putts: strokes to hole out) */
+    const pSel = sel.reduce((t, q) => t + (q.e + 2) * ((q.n || 0) + 1), 0) / sel.reduce((t, q) => t + (q.n || 0) + 1, 0); /* (update 1520: as birdie putts: strokes to hole out) */
     /* (update 1525) one number: the putts that finished in the sections (the table's), once loaded; the shading's own number
        (the map's putts there, blended with the green's putting and its neighbours) only said when it differs */
     const shadeLine = (act) => (act == null || Math.abs(act - pSel) >= 0.05 ? el("p", { class: "muted small" }, `Shaded as ${pSel.toFixed(2)}${act == null ? "" : " (few putts here, so blended with the green's putting round it)"}; best zone ${(ref.e + 2).toFixed(2)}.`) : el("p", { class: "muted small" }, `Best zone ${(ref.e + 2).toFixed(2)}.`));

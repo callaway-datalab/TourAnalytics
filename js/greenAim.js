@@ -155,7 +155,7 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null, shots = null, mAd
     /* (update 1520) with the putts: every section on the green (or with a putt in it), as a birdie putt from there (strokes
        against par in regulation: one putt -1, two 0, three +1): the putts in it, with three putts' worth of the score of
        finishing there (the putting fitted to this green: what's filled in where there are none, and what steadies a few) */
-    if (shots) { if (on || sn >= 1) { const m = (cg ? tg / cg : t / c) + mAdj, k0 = 3, e = ((secS.get(key) || 0) + k0 * m) / ((sn || 0) + k0); segs.push({ dir: di, band: b, e, name: DIRS[di], n: sn || 0, m }); } }
+    if (shots) { if (on || sn >= 1) { const m = (cg ? tg / cg : t / c) + mAdj, k0 = 1 /* (update 1527: one putt's worth, not three: a section's own putts lead) */, e = ((secS.get(key) || 0) + k0 * m) / ((sn || 0) + k0); segs.push({ dir: di, band: b, e, name: DIRS[di], n: sn || 0, m }); } }
     else if (on) segs.push({ dir: di, band: b, e: t / c, name: DIRS[di], n: null }); }
   if (!segs.length) return null;
   /* (update 1521) smoother from one section to the next: each blended with the sections round it (itself twice, its neighbours
