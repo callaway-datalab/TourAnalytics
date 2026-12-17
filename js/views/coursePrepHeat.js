@@ -219,21 +219,25 @@ export async function drawHeat(ctx, course) {
     for (const q of pool) { if (q.s == null) continue; const dp = q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null; if (dp != null && dp > lim) continue;
       let v = q.s; if (usePl) { const sk = skillFor(ix, { lie: q.lie, d: q.lie === "green" ? `${Math.round((dp || 0) * 3)} ft` : `${Math.round(q.d ?? dp ?? 0)} yds` }); if (sk && Number.isFinite(sk.sg)) v -= sk.sg; }
       zones.push({ x: q.x, y: q.y, L: q.lie, n: 1, v, field: q.s, rk, dp }); }
-    /* (update 1530) each shot's reach from how close its neighbours in the same lie are: about the distance to its 5th nearest
-       (4.5 to 15 yds), so where shots are thin they still join up and where they're thick it stays sharp */
+    /* (update 1530; 1531: tighter) each shot's reach from how close its neighbours in the same lie are: about the distance to
+       its 3rd nearest (4.5 to 8 yds), and it stops at 1.5 times that (rawOpt), so no colour where there are no shots */
     const byL = new Map(); for (const z of zones) (byL.get(z.L) || byL.set(z.L, []).get(z.L)).push(z);
     for (const L of byL.values()) for (const z of L) { const ds = []; for (const o of L) if (o !== z) ds.push((o.x - z.x) ** 2 + (o.y - z.y) ** 2); ds.sort((a, b) => a - b);
-      const d5 = ds.length ? Math.sqrt(ds[Math.min(4, ds.length - 1)]) : 15 * (ppy || 3); z.rk = Math.max(rk, Math.min(15 * (ppy || 3), d5)); }
-    return { ...Zp, zones, hasN: true, total: zones.length, raw: true };
+      const d3 = ds.length ? Math.sqrt(ds[Math.min(2, ds.length - 1)]) : 8 * (ppy || 3); z.rk = Math.max(rk, Math.min(8 * (ppy || 3), d3)); }
+    const m = zones.length ? zones.reduce((t, z) => t + z.v, 0) / zones.length : 0; // (update 1531: the hole's average, what a spot with few shots is pulled toward)
+    return { ...Zp, zones, hasN: true, total: zones.length, raw: true, mean: m };
   };
-  let rawKick = false;
+  let rawKick = false, __rz = null;
   // (update 1530) raw shots count one each: full strength from about 3 nearby (the map's rows needed 8), never under 40%
   const rawFaint = () => (rawBy ? (c) => (c >= 3 ? 1 : 0.4 + 0.2 * c) : undefined);
+  /* (update 1531) a raw heatmap's spots: a shot reaches 1.5 times its reach, no further; and a spot's number is pulled toward
+     the hole's average as if 3 average shots were there too, so two bad shots in the rough don't paint it full red */
+  const rawOpt = (zs) => (zs?.raw ? { faint: rawFaint(), cut: 2.25, prior: { k0: 3, m: zs.mean || 0 } } : { faint: rawFaint() });
   const rebuild = () => {
     if (!Z || !size.w) { ov = null; return; }
     if (meta.rawChunks && !rawBy) { ov = null; if (!rawKick) { rawKick = true; rawIndex().catch(() => null).then(() => { rebuild(); drawAll(); drawLegend(); }); } return; } // (update 1529: the heatmap waits for the raw shots: drawn once, from them)
     const k = memoKey(st.hole, st.pin[st.hole], par, img.naturalWidth ? 1 : 0);
-    ov = withAim(ovMemo.get(k) || buildOverlay(img.naturalWidth ? img : null, rawZones(Z, st.hole, st.pin[st.hole], par), { ownLie: true /* (update 1529: every lie smoothed on its own) */, faint: rawFaint(), W: size.w, H: size.h, par, mode: "score", learn: learnOf(data.holes?.[st.hole]), learnKey: `${meta.id}|${st.hole}` }), Z, st.hole, st.pin[st.hole], par);
+    ov = withAim(ovMemo.get(k) || buildOverlay(img.naturalWidth ? img : null, (__rz = rawZones(Z, st.hole, st.pin[st.hole], par)), { ownLie: true /* (update 1529: every lie smoothed on its own) */, ...rawOpt(__rz), W: size.w, H: size.h, par, mode: "score", learn: learnOf(data.holes?.[st.hole]), learnKey: `${meta.id}|${st.hole}` }), Z, st.hole, st.pin[st.hole], par);
     memoPut(k, ov);
     prewarm();
   };
@@ -252,7 +256,7 @@ export async function drawHeat(ctx, course) {
       await new Promise((r) => setTimeout(r, 200));
       const Zp = zonesFor(nx, p0, parN);
       keyZones(Zp, isP() && !!ix);
-      memoPut(memoKey(nx, p0, parN), withAim(buildOverlay(im, rawZones(Zp, nx, p0, parN), { ownLie: true /* (update 1529: every lie smoothed on its own) */, faint: rawFaint(), W: hm.w, H: hm.h, par: parN, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${nx}` }), Zp, nx, p0, parN));
+      memoPut(memoKey(nx, p0, parN), withAim(buildOverlay(im, (__rz = rawZones(Zp, nx, p0, parN)), { ownLie: true /* (update 1529: every lie smoothed on its own) */, ...rawOpt(__rz), W: hm.w, H: hm.h, par: parN, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${nx}` }), Zp, nx, p0, parN));
     } catch { /* (it's only a head start) */ }
   };
   // (update 480) the hole's other pins worked out while the map is looked at, one at a time, so switching is instant
@@ -268,7 +272,7 @@ export async function drawHeat(ctx, course) {
       if (!next) { warmNextHole(vk); return; }
       const Zp = zonesFor(n, next, par);
       keyZones(Zp, isP() && !!ix);
-      memoPut(memoKey(n, next, par), withAim(buildOverlay(img, rawZones(Zp, n, next, par), { ownLie: true /* (update 1529: every lie smoothed on its own) */, faint: rawFaint(), W: size.w, H: size.h, par, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${n}` }), Zp, n, next, par));
+      memoPut(memoKey(n, next, par), withAim(buildOverlay(img, (__rz = rawZones(Zp, n, next, par)), { ownLie: true /* (update 1529: every lie smoothed on its own) */, ...rawOpt(__rz), W: size.w, H: size.h, par, mode: "score", learn: learnOf(H), learnKey: `${meta.id}|${n}` }), Zp, n, next, par));
       prewarm();
     }, 250);
   };
@@ -457,7 +461,7 @@ export async function drawHeat(ctx, course) {
     const ftOf = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b]} ft`, ftOf2 = (b) => `${b ? RADAR_FT[b - 1] : 0}\u2013${RADAR_FT[b + 1]} ft`;
     const aimKey = R ? el("span", { class: "sh-lg sh-aim-key" }, [
       el("b", {}, R.box ? `Pin radar: best zone ${ftOf2(R.box.band)} ${R.box.name} (${sc(R.box.e)})` : `Pin radar: best ${ftOf(R.best.band)} ${R.best.name} (${sc(R.best.e)})`), /* (update 1514: the white 2 x 2 zone) */ /* (update 1513: no "at the pin"; the radar in the heat map's colours, so one key below) */]) : null;
-    mount(legend, [aimKey, el("span", { class: "sh-lg" }, [par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
+    mount(legend, [/* (update 1531: no pin radar line) */ el("span", { class: "sh-lg" }, [par >= 5 ? "Eagle" : "Birdie", bar, "Bogey"])]); // (update 1386: no description under it)
   }
   const lieList = (z) => { const m = new Map(); for (const r of z.rows) m.set(r.lie || "Any lie", (m.get(r.lie || "Any lie") || 0) + (r.n || 1)); return [...m].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 2).join(" / "); };
   // (update 752) a Cal tip's lie: a miss is never on the green ("If you miss the green" isn't its lie), so from the rest of

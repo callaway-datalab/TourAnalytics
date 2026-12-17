@@ -904,7 +904,7 @@ export const LOW_MEM = typeof navigator !== "undefined" && (/iphone|ipad|ipod|an
 /** (update 513) a canvas's memory handed back straight away (iPhones count canvas memory against a small limit and reload the page past it) */
 export const freeCanvases = (list) => { for (const c of list || []) if (c) { c.width = 0; c.height = 0; } };
 const lieMapMemo = new Map(); // (update 480) the lie map is the same for every pin on a hole: worked out once
-export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 800 : 1100, learn = null, learnKey = null, ownLie = false, faint = FAINT }) { // (update 1530: faint: how see-through by the shots nearby) // (update 1529: ownLie: each lie smoothed alone, never filled from the other grass) // (update 513: smaller on a phone; 996: worked out at 800 px wide on a phone, 1100 on a computer, then scaled up smoothly: the heat is soft, so it looks the same and builds about 3 to 5 times faster)
+export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", res = LOW_MEM ? 800 : 1100, learn = null, learnKey = null, ownLie = false, faint = FAINT, cut = 4.84, prior = null }) { // (update 1531: cut: how far a shot reaches, in its reach squared; prior: few shots pulled toward the hole's average) // (update 1530: faint: how see-through by the shots nearby) // (update 1529: ownLie: each lie smoothed alone, never filled from the other grass) // (update 513: smaller on a phone; 996: worked out at 800 px wide on a phone, 1100 on a computer, then scaled up smoothly: the heat is soft, so it looks the same and builds about 3 to 5 times faster)
   const gw = Math.max(40, Math.min(res, Math.round(W))), gh = Math.max(1, Math.round(H * gw / W)), s = gw / W;
   const off = document.createElement("canvas"); off.width = gw; off.height = gh;
   if (!zones.length) return { canvas: off, map: null, s };
@@ -925,7 +925,7 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
     const val = mode === "zones" ? z.diff : z.v, nw = Math.sqrt(z.n || 1), irk2 = 1 / (rk * rk);
     const i0 = Math.max(0, Math.floor(cx - R)), i1 = Math.min(gw - 1, Math.ceil(cx + R)), j0 = Math.max(0, Math.floor(cy - R)), j1 = Math.min(gh - 1, Math.ceil(cy + R));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const dd = ((i - cx) * (i - cx) + (j - cy) * (j - cy)) * irk2; if (dd > 4.84) continue; /* (update 996: the distance first, squared: quicker) */
+      const dd = ((i - cx) * (i - cx) + (j - cy) * (j - cy)) * irk2; if (dd > cut) continue; /* (update 996: the distance first, squared: quicker) */
       const k = j * gw + i;
       const other = map && map.cls[k] !== zl;
       if (other ? !(sum2 && grass.has(zl) && grass.has(map.cls[k])) : !map && px && (px[k * 4 + 3] < 128 || px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2] < 45)) continue; // (only its own lie, or the other grass; never off the course)
@@ -943,7 +943,7 @@ export function buildOverlay(img, { zones, hasN }, { W, H, par, mode = "zones", 
   for (let k = 0; k < N; k++) {
     if (!(wt[k] > 1e-4)) continue;
     if (px && (px[k * 4 + 3] < 128 || px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2] < 45)) continue; /* (update 993: never off the course) */
-    const v = sum[k] / wt[k], c = 1 - Math.exp(-(mode === "zones" ? 1.8 : 3) * cov[k]), o = k * 4;
+    const v = prior ? (sum[k] + prior.k0 * prior.m) / (wt[k] + prior.k0) : sum[k] / wt[k], c = 1 - Math.exp(-(mode === "zones" ? 1.8 : 3) * cov[k]), o = k * 4;
     let rgb, a;
     if (mode === "zones") { const t = Math.min(1, Math.abs(v) / 0.25); rgb = v < 0 ? [48, 209, 88] : [255, 69, 58]; a = (0.12 + 0.68 * t) * c; }
     else { rgb = rdbu(scoreT(v, par)); a = 0.92 * c * (hasN ? faint(cnt[k]) : 1); }
