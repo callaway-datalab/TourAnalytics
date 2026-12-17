@@ -77,8 +77,8 @@ export async function drawHeat(ctx, course) {
   const zoomBox = el("div", { class: "sh-zoom" }, [cropBox]);
   const pastBtn = el("button", { type: "button", class: "sh-past", hidden: true }, "Show Past Shots");
   // (update 997) the heatmap on or off (on to start; kept while the page is open)
-  const heatBtn = el("button", { type: "button", class: "sh-heat-btn on", "aria-pressed": "true" }, "Heatmap: On");
-  const setHeat = () => { const on = st.heatOn !== false; heatBtn.classList.toggle("on", on); heatBtn.setAttribute("aria-pressed", String(on)); heatBtn.textContent = on ? "Heatmap: On" : "Heatmap: Off"; legend.hidden = !on;
+  const heatBtn = el("button", { type: "button", class: "sh-heat-btn on", "aria-pressed": "true" }, "Turn Heatmap Off");
+  const setHeat = () => { const on = st.heatOn !== false; heatBtn.classList.toggle("on", on); heatBtn.setAttribute("aria-pressed", String(on)); heatBtn.textContent = on ? "Turn Heatmap Off" : "Turn Heatmap On"; /* (update 1510: says what a tap does) */ legend.hidden = !on;
     /* (update 1508) off: the heatmap (and the pin radar) taken off, the pin kept: painted again, not the whole layer hidden */
     if (Z && size.w) paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin: pinNow, rot, heat: on }); };
   heatBtn.addEventListener("click", (e) => { e.stopPropagation(); st.heatOn = st.heatOn === false; setHeat(); });

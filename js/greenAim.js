@@ -142,9 +142,10 @@ export function greenAim(Z, ov, pin, { scale = 1, from = null } = {}) {
   for (let di = 0; di < 8; di++) for (let b = 0; b < RADAR_FT.length; b++) { let t = 0, c = 0;
     for (let ai = -1; ai <= 1; ai++) for (let ri = 0; ri < 3; ri++) { const a = ((di * 45 + ai * 15) * Math.PI) / 180, r = radii[b] + ((ri + 0.5) / 3) * (radii[b + 1] - radii[b]);
       const dx = (fx * Math.cos(a) + rx * Math.sin(a)) * r, dy = (fy * Math.cos(a) + ry * Math.sin(a)) * r; t += Eat(pin.x + dx * ppy, pin.y + dy * ppy); c++; }
-    // (update 1509) a segment with no green in it at all (checked on a finer grid) isn't drawn or picked
-    let on = false; for (let ai = -4; ai <= 4 && !on; ai++) for (let ri = 0; ri <= 4 && !on; ri++) { const a = ((di * 45 + ai * 5.5) * Math.PI) / 180, r = radii[b] + (ri / 4) * (radii[b + 1] - radii[b]);
-      if (onGreen(pin.x + (fx * Math.cos(a) + rx * Math.sin(a)) * r * ppy, pin.y + (fy * Math.cos(a) + ry * Math.sin(a)) * r * ppy)) on = true; }
+    // (update 1509; 1510) a segment 90% or more off the green (checked on a finer grid, 9 x 5 spots) isn't drawn or picked
+    let gIn = 0, gAll = 0; for (let ai = -4; ai <= 4; ai++) for (let ri = 0; ri < 5; ri++) { const a = ((di * 45 + ai * 5) * Math.PI) / 180, r = radii[b] + ((ri + 0.5) / 5) * (radii[b + 1] - radii[b]);
+      gAll++; if (onGreen(pin.x + (fx * Math.cos(a) + rx * Math.sin(a)) * r * ppy, pin.y + (fy * Math.cos(a) + ry * Math.sin(a)) * r * ppy)) gIn++; }
+    const on = gIn / gAll > 0.1;
     if (on) segs.push({ dir: di, band: b, e: t / c, name: DIRS[di] }); }
   if (!segs.length) return null;
   const bestSeg = segs.reduce((m, x) => (x.e < m.e ? x : m), segs[0]);
