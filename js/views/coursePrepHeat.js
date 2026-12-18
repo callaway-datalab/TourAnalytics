@@ -233,7 +233,7 @@ export async function drawHeat(ctx, course) {
   };
   let rawKick = false, __rz = null;
   // (update 1530) raw shots count one each: full strength from about 3 nearby (the map's rows needed 8), never under 40%
-  const rawFaint = () => (rawBy ? (c) => (c >= 3 ? 1 : 0.4 + 0.2 * c) : undefined);
+  const rawFaint = () => (rawBy ? (c) => Math.min(1, 0.2 + 0.08 * c) /* (update 1547: full only with 10 shots in the circle, as Cal's circles need; 1 shot about a quarter, 5 about 60%) */ : undefined);
   /* (update 1531) a raw heatmap's spots: a shot reaches 1.5 times its reach, no further; and a spot's number is pulled toward
      the hole's average as if 3 average shots were there too, so two bad shots in the rough don't paint it full red */
   const rawOpt = (zs) => (zs?.raw ? { faint: rawFaint(), disc: zs.disc, prior: { k0: 3, at: zs.prior.at } } : { faint: rawFaint() });
