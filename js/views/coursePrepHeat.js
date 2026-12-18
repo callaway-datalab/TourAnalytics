@@ -454,7 +454,7 @@ export async function drawHeat(ctx, course) {
     mount(shotSeg, shotsFor(par).map((i) => [String(i), `Shot ${i}`]).map(([v, l]) => {
       const on = Number(v) === k;
       const b = el("button", { type: "button", class: `seg-btn${on ? " on" : ""}`, "aria-pressed": String(on), title: `Where shot ${v} finished: the spots shot ${Number(v) + 1} was hit from` }, l);
-      b.addEventListener("click", () => { if (on) return; st.shot = v; paint(); if (Number(v) === 2) zoomGreen(); /* (update 1545: Shot 2 opens on the green) */ });
+      b.addEventListener("click", () => { if (on) return; st.shot = v; if (Number(v) === 1) resetZoom(false); /* (update 1546: Shot 1 back to the whole hole, as Fit) */ paint(); if (Number(v) === 2) zoomGreen(); /* (update 1545: Shot 2 opens on the green) */ });
       return b;
     }));
   }
