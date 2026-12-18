@@ -437,6 +437,7 @@ export async function drawHeat(ctx, course) {
     Z = zonesFor(n, st.pin[n], par); // (update 458; 480: smoothed when shot by shot, or when there are lots of small zones; 482: or one shot's results)
     const K = keyZones(Z, usePlayer);
     rebuild();
+    drawCal(); /* (update 1542) again, now this shot's map (and its green) is in: drawn before it, the misses went on top of the green map */
     paintHeat(cv, Z, ov, { W: size.w, H: size.h, pin, rot, heat: st.heatOn !== false, under: calUnder });
     drawLegend();
     // the key zones in words
