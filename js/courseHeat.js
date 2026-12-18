@@ -993,19 +993,35 @@ export function paintHeat(canvas, { zones }, ov, { W, H, pin = null, rot = false
     /* (update 1513) each section in the heat map's colours, on the same scale (blue: birdie more likely, white: par, red: bogey
        more likely; sg.e is the score against par) */
     for (const sg of R.segs) { /* (update 1525: each section also edged in its own colour, so no light seams show between them) */ const c = rdbu(sg.m != null ? Math.max(0, Math.min(1, 0.5 + sg.e / 2)) /* (update 1520; 1527: wider: full blue at 1 putt, white at 2, full red at 3, so 1.1 and 1.45 putts no longer look the same) */ : scoreT(sg.e, A.par || 4)); seg(sg); g2.fillStyle = `rgba(${c.join(",")},0.85)`; g2.fill(); g2.strokeStyle = `rgba(${c.join(",")},0.85)`; g2.lineWidth = 1 * u; g2.stroke(); g2.strokeStyle = "rgba(17,17,17,0.07)" /* (update 1517: 75% see-through; 1523; 1525: 10% more) */; g2.lineWidth = 0.75 * u; g2.stroke(); }
-    const clipOf = () => A._clip || (A._clip = (() => { const m = document.createElement("canvas"); m.width = ov.gw; m.height = ov.gh; const mg = m.getContext("2d"), im = mg.createImageData(ov.gw, ov.gh);
-        for (let k = 0; k < A.mask.length; k++) if (A.mask[k]) im.data[k * 4 + 3] = 255; mg.putImageData(im, 0, 0); return m; })());
+    /* (update 1543) the green's outline smooth: the map's green (a grid of cells) softened, then drawn 8 times finer round the
+       green alone and cut at the middle of the soft edge, so the edge is a curve, not steps, however far in */
+    const clipOf = () => A._clip || (A._clip = (() => { const gw = ov.gw, gh = ov.gh, M = A.mask; let x0 = gw, y0 = gh, x1 = -1, y1 = -1;
+        for (let k = 0; k < M.length; k++) if (M[k]) { const i = k % gw, j = (k - i) / gw; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+        if (x1 < 0) return null; x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(gw - 1, x1 + 4); y1 = Math.min(gh - 1, y1 + 4);
+        const bw = x1 - x0 + 1, bh = y1 - y0 + 1; let f = new Float32Array(bw * bh);
+        for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) f[j * bw + i] = M[(y0 + j) * gw + x0 + i] ? 1 : 0;
+        for (let pass = 0; pass < 2; pass++) { const t = new Float32Array(bw * bh); // a soft edge: a 3-cell average across, then down, twice
+          for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { let a = 0, n = 0; for (let d = -1; d <= 1; d++) { const ii = i + d; if (ii >= 0 && ii < bw) { a += f[j * bw + ii]; n++; } } t[j * bw + i] = a / n; }
+          for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { let a = 0, n = 0; for (let d = -1; d <= 1; d++) { const jj = j + d; if (jj >= 0 && jj < bh) { a += t[jj * bw + i]; n++; } } f[j * bw + i] = a / n; } }
+        const S = Math.max(1, Math.min(8, Math.floor(1600 / Math.max(bw, bh)))), W2 = bw * S, H2 = bh * S, m = document.createElement("canvas"); m.width = W2; m.height = H2;
+        const mg = m.getContext("2d"), im = mg.createImageData(W2, H2), at = (i, j) => f[Math.max(0, Math.min(bh - 1, j)) * bw + Math.max(0, Math.min(bw - 1, i))];
+        for (let J = 0; J < H2; J++) { const v = (J + 0.5) / S - 0.5, j = Math.floor(v), fy = v - j;
+          for (let I = 0; I < W2; I++) { const u = (I + 0.5) / S - 0.5, i = Math.floor(u), fx = u - i;
+            const val = (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy;
+            const t = Math.max(0, Math.min(1, (val - 0.42) / 0.16)); im.data[(J * W2 + I) * 4 + 3] = Math.round(255 * t * t * (3 - 2 * t)); } }
+        mg.putImageData(im, 0, 0); return { c: m, x0, y0, bw, bh }; })());
+    // the smooth green drawn where it belongs on the map (turned with it); g's whole canvas is affected by destination-in
+    const drawClip = (g, K) => { const gw = ov.gw, gh = ov.gh; if (rot) { g.save(); g.translate(0, chh); g.rotate(-Math.PI / 2); const ax = chh / gw, ay = cw / gh; g.drawImage(K.c, K.x0 * ax, K.y0 * ay, K.bw * ax, K.bh * ay); g.restore(); }
+      else { const ax = cw / gw, ay = chh / gh; g.drawImage(K.c, K.x0 * ax, K.y0 * ay, K.bw * ax, K.bh * ay); } };
     /* (update 1534) Cal's miss circles round the green, under the radar: the part over the green cut away */
     if (under?.length && A.mask && ov.gw && ov.gh) { const l3 = document.createElement("canvas"); l3.width = cw; l3.height = chh; const g3 = l3.getContext("2d");
       for (const c0 of under) { const [qx, qy] = toDisp(c0.x, c0.y, W, rot), cx = qx * sx, cy = qy * sy, rr = c0.r * (sx + sy) / 2;
         g3.setLineDash([]); g3.beginPath(); g3.arc(cx, cy, rr, 0, 2 * Math.PI); g3.fillStyle = c0.f; g3.fill();
         g3.setLineDash([8 * u, 6 * u]); g3.strokeStyle = "rgba(0,0,0,0.35)"; g3.lineWidth = 3.5 * u; g3.stroke(); g3.strokeStyle = c0.c; g3.lineWidth = 1.75 * u; g3.stroke(); }
-      g3.globalCompositeOperation = "destination-out"; g3.imageSmoothingEnabled = true; const mk3 = clipOf();
-      if (rot) { g3.save(); g3.translate(0, chh); g3.rotate(-Math.PI / 2); g3.drawImage(mk3, 0, 0, chh, cw); g3.restore(); } else g3.drawImage(mk3, 0, 0, cw, chh);
+      g3.globalCompositeOperation = "destination-out"; g3.imageSmoothingEnabled = true; const mk3 = clipOf(); if (mk3) drawClip(g3, mk3);
       ctx.drawImage(l3, 0, 0); l3.width = l3.height = 0; }
     if (A.mask && ov.gw && ov.gh) { const mk = clipOf();
-      g2.globalCompositeOperation = "destination-in"; g2.imageSmoothingEnabled = true;
-      if (rot) { g2.save(); g2.translate(0, chh); g2.rotate(-Math.PI / 2); g2.drawImage(mk, 0, 0, chh, cw); g2.restore(); } else g2.drawImage(mk, 0, 0, cw, chh);
+      g2.globalCompositeOperation = "destination-in"; g2.imageSmoothingEnabled = true; if (mk) drawClip(g2, mk); else g2.clearRect(0, 0, cw, chh);
       g2.globalCompositeOperation = "source-over"; }
     ctx.drawImage(lay, 0, 0); lay.width = lay.height = 0;
     ctx.save(); ctx.lineJoin = "round";
