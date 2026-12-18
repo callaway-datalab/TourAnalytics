@@ -238,10 +238,12 @@ export function bestAim(zones, { ppy, R = 10, k0 = 3, minN = 10, prior, ok = () 
   const xs = fw.map((z) => z.x), ys = fw.map((z) => z.y), step = 2 * (ppy || 3);
   let best = null;
   for (let y = Math.min(...ys); y <= Math.max(...ys); y += step) for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) {
-    let s = 0, w = 0, n = 0, sf = 0; const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
+    let s = 0, w = 0, n = 0, sf = 0, sx = 0, sy = 0, nIn = 0; const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const z of G.get(`${cx + dx}|${cy + dy}`) || []) {
-      const d = Math.hypot(z.x - x, z.y - y) / rp, e = discW(d); if (!e) continue; s += e * z.v; w += e; if (d <= 1) { n++; sf += z.field ?? z.v; } }
-    if (n < minN || !ok(x, y)) continue;
+      const d = Math.hypot(z.x - x, z.y - y) / rp, e = discW(d); if (!e) continue; s += e * z.v; w += e; if (d <= 1) { n++; sf += z.field ?? z.v; sx += z.x - x; sy += z.y - y; if (d <= 0.6) nIn++; } }
+    if (n < minN) continue;
+    if (Math.hypot(sx / n, sy / n) > 0.3 * rp || nIn < 0.35 * n) continue; // (update 1548) the circle sits over its shots: their middle within 30% of the radius of its centre, and a third or more of them in its inner 60% (shots bunched on one edge no longer count)
+    if (!ok(x, y)) continue;
     const val = (s + k0 * prior.at(lie, x, y)) / (w + k0);
     const better = worst ? val > (best?.val ?? -Infinity) + 1e-9 : val < (best?.val ?? Infinity) - 1e-9;
     if (!best || better || (Math.abs(val - best.val) <= 1e-9 && n > best.n)) best = { x, y, n, avg: sf / n, val, lie };

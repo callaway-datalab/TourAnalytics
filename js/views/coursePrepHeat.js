@@ -586,6 +586,7 @@ export async function drawHeat(ctx, course) {
     rawBy = by;
     return by;
   })).catch((err) => { console.warn(err); rawP = null; return null; }));
+  if (meta.rawChunks) rawIndex(); // (update 1548) the shots start loading as the course opens, alongside the hole's picture (they waited for it)
   const ppyMemo = new Map();
   const ppyOf = (n, list) => { if (ppyMemo.has(n)) return ppyMemo.get(n); const rs = list.filter((q) => q.lie !== "green" && q.d > 15 && q.px != null).slice(0, 4000).map((q) => Math.hypot(q.x - q.px, q.y - q.py) / q.d).sort((a, b) => a - b); const k = rs.length ? rs[Math.floor(rs.length / 2)] : 3; ppyMemo.set(n, k); return k; };
   const ydOf = (q) => (q.d == null ? null : q.lie === "green" ? q.d / 3 : q.d);

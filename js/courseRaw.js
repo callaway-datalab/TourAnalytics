@@ -154,7 +154,7 @@ async function loadRawFeet(meta) {
     for (const s of snaps) { if (!s.exists()) continue; for (const r of await readChunk(s.data())) out.push(r); }
     try { await idbDo("readwrite", (st) => st.put({ rows: out, at: Date.now() }, sk));
       const keys = await idbDo("readonly", (st) => st.getAllKeys()); const mine = (keys || []).filter((k) => String(k).startsWith(`${meta.id}|`) && k !== sk); for (const k of mine) await idbDo("readwrite", (st) => st.delete(k));
-      const all = (await idbDo("readonly", (st) => st.getAllKeys())) || []; if (all.length > 3) for (const k of all.slice(0, all.length - 3)) if (k !== sk) await idbDo("readwrite", (st) => st.delete(k)); } catch { /* */ }
+      const all = (await idbDo("readonly", (st) => st.getAllKeys())) || []; const keepN = typeof navigator !== "undefined" && /iphone|ipad|ipod|android/i.test(navigator.userAgent || "") ? 4 : 8; /* (update 1548: the last 8 courses kept on the device (4 on a phone), was 3: opening a fourth downloaded every shot again) */ if (all.length > keepN) for (const k of all.slice(0, all.length - keepN)) if (k !== sk) await idbDo("readwrite", (st) => st.delete(k)); } catch { /* */ }
     return out; })();
   return p;
 }
