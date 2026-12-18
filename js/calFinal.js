@@ -42,6 +42,19 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
           const tv = teeAvoid(zones, { ppy: ppyT, teeAt, reach: hiY, par, aim: ta }), vi = src.findIndex((it) => it.k === "tee" && !it.mine && (it.h === "Avoid" || /^Stay out/.test(it.t)));
           const av = tv ? { k: "tee", h: "Avoid", t: `Stay out of ${tv.name} around ${tv.yds} yds off the tee (${tv.v}, ${nTxt(tv.n)}).`, at: [[Math.round(tv.x), Math.round(tv.y), Math.round(tv.R * 10) / 10, "bad", 10, false]], fixed: 1, mainLie: tv.lie } : null;
           if (vi >= 0) { if (av) src[vi] = av; else src.splice(vi, 1); } else if (av) src.splice(ai + 1, 0, av); } } }
+    /* (update 1544) the misses round the green placed the same way (greenMisses): best, 2nd best and worst replace the build's */
+    let missesPlaced = false;
+    { const ROLE0 = /^(Best miss|2nd best miss|Worst miss)( so far)?$/, kkM = k && k > 1 ? k : Math.max(1, Math.min(2, par - 2));
+      if (src.some((it) => it.k === "miss" && ROLE0.test(it.h))) {
+        const lim = par >= 5 ? 100 : 50, pool = tabPool(list, ids, kkM, par, ppyT).filter((q) => q.s != null && (q.px == null || Math.hypot(q.x - q.px, q.y - q.py) / ppyT <= lim));
+        const st0 = list.filter((q) => ids.has(q.pid) && q.st === kkM && q.lie !== "green"), from = st0.length ? [st0.reduce((t, q) => t + q.x, 0) / st0.length, st0.reduce((t, q) => t + q.y, 0) / st0.length] : null;
+        const gm = greenMisses(pool, { ppy: ppyT, par, from });
+        if (gm?.length) { const at0 = src.findIndex((it) => it.k === "miss" && ROLE0.test(it.h)); src = src.filter((it) => !(it.k === "miss" && ROLE0.test(it.h)));
+          const tone = { best: "good", second: "ok", worst: "bad" };
+          const mk = gm.map((b) => ({ k: "miss", h: b.role === "best" ? "Best miss" : b.role === "second" ? "2nd best miss" : "Worst miss",
+            t: b.role === "best" ? `If you miss the green, miss ${b.lab}: ${b.v} (${nTxt(b.n)}).` : b.role === "second" ? `Second best: ${b.lab} (${b.v}, ${nTxt(b.n)}).` : `Worst: ${b.lab} (${b.v}, ${nTxt(b.n)}).`,
+            at: [[Math.round(b.x), Math.round(b.y), Math.round(b.R * 10) / 10, tone[b.role], 8, true]], fixed: 1, mainLie: b.mainLie }));
+          src.splice(Math.max(0, Math.min(at0, src.length)), 0, ...mk); missesPlaced = true; } } }
     const fin1 = (it) => { if (it.fixed) { const { fixed: _f, ...o } = it; return o; }
       // (update 738) a miss with no lie named ("miss long"): every shot in its circle that missed the green
       const a = it.at?.[0], L = a ? (it.k === "miss" || it.k === "tee" ? "miss" : lieOfTip(it)) : null; if (!a || !L) return it; /* (update 997: a target counts every shot off the green inside it, whatever its lie) */
@@ -94,13 +107,13 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       let needG = 2 - items.filter((it) => role(it) === "g" && it.at?.length).length, needB = 1 - items.filter((it) => role(it) === "b" && it.at?.length).length;
       const over = (c) => items.some((o) => role(o) && o.at?.[0] && c[2] + o.at[0][2] - Math.hypot(c[0] - o.at[0][0], c[1] - o.at[0][1]) > 2 * ppyT);
       const hasMiss = read.r.items.some((it) => role(it));
-      for (const alt of hasMiss ? alts : []) { const r0 = role(alt); if (r0 === "g" ? needG <= 0 : needB <= 0) continue;
+      for (const alt of hasMiss && !missesPlaced ? alts : []) { const r0 = role(alt); if (r0 === "g" ? needG <= 0 : needB <= 0) continue;
         const f = fin1(alt); if (!f || !f.at?.[0] || (r0 === "b" && !redOK(f)) || over(f.at[0])) continue;
         items.push(f); if (r0 === "g") needG--; else needB--; if (needG <= 0 && needB <= 0) break; } }
     // (update 723) best, 2nd best and worst kept in order of their numbers after the recount: best lowest, each strictly
     // better than the next (one showing the same average as the one before it is left out); renamed and recoloured to fit
     const ROLE = /^(Best miss|2nd best miss|Worst miss)$/, misses = items.filter((it) => it.k === "miss" && ROLE.test(it.h) && it.at?.length);
-    if (misses.length >= 2) {
+    if (misses.length >= 2 && !missesPlaced) { // (update 1544: placed by greenMisses: already in order, on the same scoring as the heatmap)
       const val = (it) => { const m = /(?:\(|: )(\d+\.\d{2})[ ,]/.exec(String(it.t)); return m ? Number(m[1]) : null; };
       const place = (it) => (/^If you miss the green, miss (.+?): \d/.exec(it.t) || /^Second best: (.+?) \(/.exec(it.t) || /^Worst: (.+?) \(/.exec(it.t) || [])[1];
       const cnt = (it) => (/\(?(?:\d+\.\d{2})(?:,| \() ?((?:only )?\d+ samples?)\)/.exec(it.t) || [])[1];
@@ -269,4 +282,43 @@ export function teeAvoid(zones, { ppy, teeAt, reach = Infinity, par = 4, prior =
   const mx = fw.reduce((t, z) => t + z.x, 0) / fw.length, my = fw.reduce((t, z) => t + z.y, 0) / fw.length, ux = mx - teeAt[0], uy = my - teeAt[1], ul = Math.hypot(ux, uy) || 1;
   const la = (ux * (b.y - teeAt[1]) - uy * (b.x - teeAt[0])) / ul, side = la < 0 ? "left" : "right";
   return { ...b, name: b.lie === "bunker" ? `the ${side} fairway bunkers` : `the ${side} rough`, yds: Math.round(far(b.x, b.y) / 5) * 5, R: rp, v: (par + b.avg).toFixed(2) };
+}
+
+/** (update 1544) Cal's best, 2nd best and worst misses round the green placed the same way as the tee targets: each an 8 yd
+ *  circle scored on every shot off the green inside it (the circle tool's "All" row), leaning toward what misses score at about
+ *  the same distance from the pin. Best: the lowest such spot (8+ shots, at most 40% green, not a thin strip of fringe, not
+ *  within 5 yds of water); 2nd best: the next lowest clear of it and no worse than the average miss; worst: the highest (8+
+ *  shots, else 5+), clear of both. zones: the approach tab's shots ({ x, y, lie, s, px, py }), green ones included. */
+export function greenMisses(pool, { ppy, par = 4, from = null }) {
+  const P = ppy || 3, R = 8 * P, all = pool.filter((q) => q.s != null && q.x != null);
+  const off = all.filter((q) => q.lie !== "green"), greens = all.filter((q) => q.lie === "green"); if (off.length < 8) return null;
+  const pz = all.filter((q) => q.px != null); if (!pz.length) return null;
+  const pin = [pz.reduce((t, q) => t + q.px, 0) / pz.length, pz.reduce((t, q) => t + q.py, 0) / pz.length];
+  const zones = off.map((q) => ({ x: q.x, y: q.y, L: "miss", v: q.s, field: q.s, px: q.px, py: q.py, lie: q.lie }));
+  const pr = distPrior(zones, P), lieAt = lieByShots(all.map((q) => ({ x: q.x, y: q.y, L: q.lie })), P);
+  const inside = (x, y) => zones.filter((z) => Math.hypot(z.x - x, z.y - y) <= R);
+  const nearGreen = (p) => greens.some((g) => Math.hypot(g.x - p.x, g.y - p.y) <= 3 * P);
+  const wet = off.filter((q) => q.lie === "water"), dry = (x, y) => !wet.some((q) => Math.hypot(q.x - x, q.y - y) <= R + 5 * P);
+  const green40 = (x, y) => lieShare(lieAt, x, y, R, (l) => l === "green") <= 0.4;
+  const apart = (o) => (x, y) => !o || Math.hypot(x - o.x, y - o.y) >= 2 * R - 2 * P;
+  const safe = (x, y) => green40(x, y) && dry(x, y) && !fringeStrip(inside(x, y), P, nearGreen);
+  const best = bestAim(zones, { ppy: P, R: 8, minN: 8, prior: pr, lie: "miss", ok: safe }); if (!best) return null;
+  const avgMiss = zones.reduce((t, z) => t + z.v, 0) / zones.length;
+  let second = bestAim(zones, { ppy: P, R: 8, minN: 8, prior: pr, lie: "miss", ok: (x, y) => apart(best)(x, y) && safe(x, y) }); if (second && second.val > avgMiss) second = null;
+  const wOk = (x, y) => green40(x, y) && apart(best)(x, y) && apart(second)(x, y);
+  let worst = bestAim(zones, { ppy: P, R: 8, minN: 8, prior: pr, lie: "miss", worst: true, ok: wOk }) || bestAim(zones, { ppy: P, R: 8, minN: 5, prior: pr, lie: "miss", worst: true, ok: wOk });
+  if (worst && worst.val <= (second || best).val) worst = null;
+  // named by where it sits from the pin (against the way the approach comes in) and the lie most of its shots are in
+  const org = from; // (where the approach is played from: long is past the pin that way)
+  const fx = org ? pin[0] - org[0] : 0, fy = org ? pin[1] - org[1] : -1, fl = Math.hypot(fx, fy) || 1;
+  const DIR = ["long", "long-right", "right", "short-right", "short", "short-left", "left", "long-left"];
+  const LI = { fairway: "in the fairway", rough: "in the rough", bunker: "in a bunker", water: "in the water", other: "elsewhere" }, LN = { fairway: "the fairway", rough: "the rough", bunker: "a bunker", water: "the water", other: "other ground" };
+  const name = (b) => { const dx = b.x - pin[0], dy = b.y - pin[1], along = (dx * fx + dy * fy) / fl, lat = (fx * dy - fy * dx) / fl;
+    const a = ((Math.atan2(lat, along) * 180) / Math.PI + 360) % 360, side = DIR[Math.round(a / 45) % 8];
+    const cnt = new Map(); for (const z of inside(b.x, b.y)) cnt.set(z.lie, (cnt.get(z.lie) || 0) + 1); const top = [...cnt].sort((p, q) => q[1] - p[1]);
+    const lie = !top.length ? "other" : top[0][1] >= 0.6 * b.n || top.length < 2 ? top[0][0] : `${top[0][0]}+${top[1][0]}`;
+    const lieTxt = lie.includes("+") ? `in ${lie.split("+").map((x) => LN[x] || "other ground").join(" or ")}` : LI[lie] || "elsewhere";
+    return { lab: `${side} ${lieTxt}`, mainLie: top[0]?.[0] || null }; };
+  const out = (b, role) => b && { ...b, ...name(b), role, v: (par + b.avg).toFixed(2), R };
+  return [out(best, "best"), out(second, "second"), out(worst, "worst")].filter(Boolean);
 }
