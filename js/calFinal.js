@@ -251,6 +251,8 @@ export function bestAim(zones, { ppy, R = 10, k0 = 3, minN = 10, prior, ok = () 
 /** the lie of a spot from the nearest shot within 4 yds (null: none near) */
 export const lieByShots = (zones, ppy) => { const B = 4 * (ppy || 3), G = new Map(); for (const z of zones) { const kk = `${Math.floor(z.x / B)}|${Math.floor(z.y / B)}`; (G.get(kk) || G.set(kk, []).get(kk)).push(z); }
   return (x, y) => { const bx = Math.floor(x / B), by = Math.floor(y / B); let best = null, bd = B * B; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const z of G.get(`${bx + dx}|${by + dy}`) || []) { const d = (z.x - x) ** 2 + (z.y - y) ** 2; if (d <= bd) { bd = d; best = z.L; } } return best; }; };
+/** (update 1545) every Cal circle holds 10 or more shots, 6 or more of them in one lie: lieOf(z) each shot's lie */
+export const enoughIn = (zones, x, y, r, lieOf = (z) => z.L) => { let n = 0; const c = new Map(); for (const z of zones) if (Math.hypot(z.x - x, z.y - y) <= r) { n++; const l = lieOf(z); c.set(l, (c.get(l) || 0) + 1); } return n >= 10 && Math.max(0, ...c.values()) >= 6; };
 /** (update 1537) how much of a circle (r pixels) is a lie: points through it, each its nearest shot's lie (none near: not counted) */
 const RING = (() => { const o = []; for (let r = 0.2; r <= 1.001; r += 0.2) { const m = Math.round(12 * r) + 4; for (let k = 0; k < m; k++) { const a = (2 * Math.PI * k) / m; o.push([r * Math.cos(a), r * Math.sin(a)]); } } return o; })();
 export const lieShare = (lieAt, x, y, r, is) => { let c = 0, t = 0; for (const [dx, dy] of RING) { const l = lieAt(x + dx * r, y + dy * r); if (!l) continue; t++; if (is(l)) c++; } return t ? c / t : 0; };
@@ -259,7 +261,7 @@ export const lieShare = (lieAt, x, y, r, is) => { let c = 0, t = 0; for (const [
 export function teeAim(zones, { ppy, teeAt, reach = Infinity, par = 4, prior = null }) {
   if (!teeAt) return null;
   const pr = prior || distPrior(zones, ppy), lieAt = lieByShots(zones, ppy), far = (x, y) => Math.hypot(x - teeAt[0], y - teeAt[1]) / (ppy || 3);
-  const b = bestAim(zones, { ppy, R: 10, prior: pr, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === "fairway" && lieShare(lieAt, x, y, 10 * (ppy || 3), (l) => l !== "fairway") <= 0.05 /* (update 1537: at most 5% off the fairway) */ }); if (!b) return null;
+  const b = bestAim(zones, { ppy, R: 10, prior: pr, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === "fairway" && enoughIn(zones, x, y, 10 * (ppy || 3)) && lieShare(lieAt, x, y, 10 * (ppy || 3), (l) => l !== "fairway") <= 0.05 /* (update 1537: at most 5% off the fairway) */ }); if (!b) return null;
   const fw = zones.filter((z) => z.L === "fairway"), mx = fw.reduce((t, z) => t + z.x, 0) / fw.length, my = fw.reduce((t, z) => t + z.y, 0) / fw.length;
   const ux = mx - teeAt[0], uy = my - teeAt[1], ul = Math.hypot(ux, uy) || 1, lat = (x, y) => (ux * (y - teeAt[1]) - uy * (x - teeAt[0])) / ul;
   const ls = fw.map((z) => lat(z.x, z.y)).sort((a, c) => a - c), t1 = ls[Math.floor(ls.length / 3)], t2 = ls[Math.floor((2 * ls.length) / 3)], la = lat(b.x, b.y);
@@ -276,7 +278,7 @@ export function teeAvoid(zones, { ppy, teeAt, reach = Infinity, par = 4, prior =
   const fwShare = (x, y) => lieShare(lieAt, x, y, rp, (l) => l === "fairway");
   const clear = (x, y) => !aim || Math.hypot(x - aim.x, y - aim.y) >= rp + (aim.R || rp) - 2 * (ppy || 3);
   let b = null;
-  for (const lie of ["rough", "bunker"]) { const c = bestAim(zones, { ppy, R: 10, minN: 8, prior: pr, lie, worst: true, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === lie && clear(x, y) && fwShare(x, y) <= 0.05 }); if (c && (!b || c.val > b.val)) b = c; }
+  for (const lie of ["rough", "bunker"]) { const c = bestAim(zones, { ppy, R: 10, minN: 6, prior: pr, lie, worst: true, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === lie && clear(x, y) && fwShare(x, y) <= 0.05 && enoughIn(zones, x, y, rp) /* (update 1545: 10+ shots, 6+ in one lie) */ }); if (c && (!b || c.val > b.val)) b = c; }
   if (!b || (aim && b.val < aim.val + 0.1)) return null;
   const fw = zones.filter((z) => z.L === "fairway"); if (!fw.length) return null;
   const mx = fw.reduce((t, z) => t + z.x, 0) / fw.length, my = fw.reduce((t, z) => t + z.y, 0) / fw.length, ux = mx - teeAt[0], uy = my - teeAt[1], ul = Math.hypot(ux, uy) || 1;
@@ -301,12 +303,13 @@ export function greenMisses(pool, { ppy, par = 4, from = null }) {
   const wet = off.filter((q) => q.lie === "water"), dry = (x, y) => !wet.some((q) => Math.hypot(q.x - x, q.y - y) <= R + 5 * P);
   const green40 = (x, y) => lieShare(lieAt, x, y, R, (l) => l === "green") <= 0.4;
   const apart = (o) => (x, y) => !o || Math.hypot(x - o.x, y - o.y) >= 2 * R - 2 * P;
-  const safe = (x, y) => green40(x, y) && dry(x, y) && !fringeStrip(inside(x, y), P, nearGreen);
-  const best = bestAim(zones, { ppy: P, R: 8, minN: 8, prior: pr, lie: "miss", ok: safe }); if (!best) return null;
+  const enough = (x, y) => enoughIn(zones, x, y, R, (z) => z.lie); // (update 1545: 10+ shots off the green, 6+ in one lie)
+  const safe = (x, y) => enough(x, y) && green40(x, y) && dry(x, y) && !fringeStrip(inside(x, y), P, nearGreen);
+  const best = bestAim(zones, { ppy: P, R: 8, minN: 10, prior: pr, lie: "miss", ok: safe }); if (!best) return null;
   const avgMiss = zones.reduce((t, z) => t + z.v, 0) / zones.length;
-  let second = bestAim(zones, { ppy: P, R: 8, minN: 8, prior: pr, lie: "miss", ok: (x, y) => apart(best)(x, y) && safe(x, y) }); if (second && second.val > avgMiss) second = null;
-  const wOk = (x, y) => green40(x, y) && apart(best)(x, y) && apart(second)(x, y);
-  let worst = bestAim(zones, { ppy: P, R: 8, minN: 8, prior: pr, lie: "miss", worst: true, ok: wOk }) || bestAim(zones, { ppy: P, R: 8, minN: 5, prior: pr, lie: "miss", worst: true, ok: wOk });
+  let second = bestAim(zones, { ppy: P, R: 8, minN: 10, prior: pr, lie: "miss", ok: (x, y) => apart(best)(x, y) && safe(x, y) }); if (second && second.val > avgMiss) second = null;
+  const wOk = (x, y) => enough(x, y) && green40(x, y) && apart(best)(x, y) && apart(second)(x, y);
+  let worst = bestAim(zones, { ppy: P, R: 8, minN: 10, prior: pr, lie: "miss", worst: true, ok: wOk });
   if (worst && worst.val <= (second || best).val) worst = null;
   // named by where it sits from the pin (against the way the approach comes in) and the lie most of its shots are in
   const org = from; // (where the approach is played from: long is past the pin that way)

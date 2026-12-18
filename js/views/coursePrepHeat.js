@@ -215,7 +215,7 @@ export async function drawHeat(ctx, course) {
   const rawZones = (Zp, n, pid, parN, kk = null) => { // (update 1535: kk, a tab other than the one showing)
     if (!meta.rawChunks || !rawBy) return Zp;
     const P = data.holes?.[n]?.pins?.[pid], ids = new Set((P?.merged || [pid]).map(String)), k = kk ?? kOf(n, parN), { pool, ppy } = poolFor(n, ids, k, parN);
-    const lim = isApproachTab(k, parN) ? (parN >= 5 ? 100 : 50) : Infinity, usePl = isP() && !!ix, rk = 4.5 * (ppy || 3);
+    const lim = isApproachTab(k, parN) ? (parN >= 5 ? 200 /* (update 1545: a par 5's Shot 2 out to 200 yds, the lay-up too) */ : 50) : Infinity, usePl = isP() && !!ix, rk = 4.5 * (ppy || 3);
     /* (update 1534) Shot 1: nothing past where Cal's aim can go: the 98th percentile of this hole's drives (a player picked:
        theirs, moved by how much farther the field drives it here), so the heatmap's best spot is one Cal can pick */
     let teeAt = null, hiY = Infinity;
@@ -454,7 +454,7 @@ export async function drawHeat(ctx, course) {
     mount(shotSeg, shotsFor(par).map((i) => [String(i), `Shot ${i}`]).map(([v, l]) => {
       const on = Number(v) === k;
       const b = el("button", { type: "button", class: `seg-btn${on ? " on" : ""}`, "aria-pressed": String(on), title: `Where shot ${v} finished: the spots shot ${Number(v) + 1} was hit from` }, l);
-      b.addEventListener("click", () => { if (on) return; st.shot = v; paint(); });
+      b.addEventListener("click", () => { if (on) return; st.shot = v; paint(); if (Number(v) === 2) zoomGreen(); /* (update 1545: Shot 2 opens on the green) */ });
       return b;
     }));
   }
@@ -591,7 +591,10 @@ export async function drawHeat(ctx, course) {
   const ydOf = (q) => (q.d == null ? null : q.lie === "green" ? q.d / 3 : q.d);
   const spotShots = async () => {
     const by = await rawIndex(); if (!by) return null;
-    return poolFor(st.hole, new Set(pinNow?.merged || [st.pin[st.hole]]), kOf(st.hole, par), par);
+    const k = kOf(st.hole, par), P = poolFor(st.hole, new Set(pinNow?.merged || [st.pin[st.hole]]), k, par);
+    // (update 1545) a par 5's Shot 2: nothing past 200 yds from the pin, as the heatmap
+    if (par >= 5 && isApproachTab(k, par)) P.pool = P.pool.filter((q) => q.px == null || Math.hypot(q.x - q.px, q.y - q.py) / (P.ppy || 3) <= 200);
+    return P;
   };
   /* (update 1529) the shots a Shot tab counts (the circle's and, now, the heatmap's), from the raw shots: each scored as if
      there in k shots */
@@ -871,11 +874,15 @@ export async function drawHeat(ctx, course) {
       return { x0: mx - hx, x1: mx + hx, y0: my - hy, y1: my + hy, ppy }; }
     return { x0: P.x - 15 * ppy, x1: P.x + 15 * ppy, y0: P.y - 15 * ppy, y1: P.y + 15 * ppy, ppy }; }
   function zoomGreen() { const G = greenBox(); if (!G) return; const m = 60 * G.ppy;
+    /* (update 1545) a par 5: the lay-up spot in view too (its circle and 15 yds round it), the whole box shown */
+    const lay = par >= 5 ? (calRead?.r?.items || []).filter((it) => it.k === "layup" && it.at?.length).map((it) => it.at[0]) : [];
+    const box = [[G.x0 - m, G.y0 - m], [G.x1 + m, G.y0 - m], [G.x0 - m, G.y1 + m], [G.x1 + m, G.y1 + m]];
+    for (const [lx, ly, lr] of lay) { const e = (lr || 0) + 15 * G.ppy; box.push([lx - e, ly - e], [lx + e, ly - e], [lx - e, ly + e], [lx + e, ly + e]); }
     // the box's corners on screen as at the whole hole (screenOf is at the zoom now: undone)
-    const pts = [[G.x0 - m, G.y0 - m], [G.x1 + m, G.y0 - m], [G.x0 - m, G.y1 + m], [G.x1 + m, G.y1 + m], [(G.x0 + G.x1) / 2, (G.y0 + G.y1) / 2]].map(([x, y]) => { const [a, b] = screenOf(x, y); return [(a - zm.tx) / zm.z, (b - zm.ty) / zm.z]; });
-    const xs = pts.slice(0, 4).map((p) => p[0]), ys = pts.slice(0, 4).map((p) => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys), [cx, cy] = pts[4];
+    const pts = box.map(([x, y]) => { const [a, b] = screenOf(x, y); return [(a - zm.tx) / zm.z, (b - zm.ty) / zm.z]; });
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys), cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || !bw || !bh) return;
-    zm.z = Math.max(1, Math.min(6, Math.max(w / bw, h / bh))); /* (update 1517: the box fills the map: about 60 yds of hole each side along the map's long side, less along its short side) */ zm.tx = w / 2 - cx * zm.z; zm.ty = h / 2 - cy * zm.z; clampZoom(); applyZoom(); }
+    zm.z = Math.max(1, Math.min(6, lay.length ? Math.min(w / bw, h / bh) : Math.max(w / bw, h / bh))); /* (update 1517: the box fills the map: about 60 yds of hole each side along the map's long side, less along its short side) */ zm.tx = w / 2 - cx * zm.z; zm.ty = h / 2 - cy * zm.z; clampZoom(); applyZoom(); }
   zGreen.addEventListener("click", (e) => { e.stopPropagation(); zoomGreen(); });
   zIn.addEventListener("click", (e) => { e.stopPropagation(); zoomAt(1.6, ...mid()); });
   zOut.addEventListener("click", (e) => { e.stopPropagation(); zoomAt(1 / 1.6, ...mid()); });
