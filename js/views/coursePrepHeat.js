@@ -8,7 +8,7 @@ import { el, mount, infoTip } from "../ui.js";
 import { sameCourse } from "../sg.js";
 import { effectiveTeam } from "../preview.js";
 const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green", PUTT: "Putting" };
-import { readFor, readCard, playerProfile, playerAim, driveFor, driveHere } from "../calRead.js"; // (update 589; 594: a player's own aim)
+import { readFor, readCard, playerProfile, playerAim, driveFor, driveHere, fieldDriveHere, TOUR_DRIVE } from "../calRead.js"; // (update 589; 594: a player's own aim)
 // (update 594) the Off the tee misses and Up & down by miss boxes: hidden for now (true brings them back)
 const SHOW_MISS_MAPS = false;
 import { greenAim, paintAim, isApproachTab, RADAR_FT, RADAR_N, RADAR_DEG } from "../greenAim.js";
@@ -1008,7 +1008,7 @@ export async function drawHeat(ctx, course) {
     // (update 480) Player view with no past shots: say why (not in this course's shot data, or not on this hole)
     if (isP() && who && !mine.length && data.shots) {
       const nP = Object.keys(meta.players || {}).length, inData = !!meta.players?.[who.key];
-      const stockNote = stockOnly ? (stockOnly.drive?.stock ? ` Cal\u2019s targets use your stock yardages.` : ` Add a stock Driver yardage in What\u2019s in the Bag to fit Cal\u2019s tee targets to you.`) : "";
+      const stockNote = prof?.drive?.n ? ` Cal\u2019s targets use your driving distance from your rounds${prof.drive.stock ? " and your stock Driver" : ""}${prof.course ? `, weighted by your ${prof.course.n} drive${prof.course.n === 1 ? "" : "s"} on this course` : ""}.` /* (update 1550: it said stock yardages with rounds behind it) */ : stockOnly ? (stockOnly.drive?.stock ? ` Cal\u2019s targets use your stock yardages.` : ` Add a stock Driver yardage in What\u2019s in the Bag to fit Cal\u2019s tee targets to you.`) : "";
       lines.push(el("p", { class: "muted small sh-hl-none" }, inData ? `No past shots for ${who.label} on this hole.${stockNote}` : stockOnly ? `No past shots for you in this course\u2019s data yet.${stockNote}` : `No shots for ${who.label} in this course\u2019s shot data${nP ? ` (it has ${nP} players, matched by playerID)` : ""}.`));
     }
     const shown = lines.filter(Boolean);
@@ -1392,9 +1392,16 @@ export async function drawHeat(ctx, course) {
       const latest = Math.max(0, ...d.rounds.map(dayMs)), recentFrom = Date.now() - YEAR;
       const lvlRounds = d.rounds.filter((rd) => dayMs(rd) >= (latest >= recentFrom ? recentFrom : latest - YEAR));
       ix = lvlRounds.length ? skillIndex(lvlRounds) : null;
-      prof = await playerProfile(lvlRounds, ix, me.label).catch(() => null); if (who !== me) return; // (update 594)
+      prof = await playerProfile(d.rounds, ix, me.label).catch(() => null); if (who !== me) return; // (update 594; 1550: their driving distance from every round they have, their level still the last 12 months)
       prof = (await driveFor(prof, me, d).catch(() => prof)) || stockOnly; if (who !== me) return; /* (update 1276) "Me": the stock Driver too; the field's usual drive */
       mineHere = d.rounds.filter((rd) => sameCourse(rd.course, course.name));
+      /* (update 1550) their drives on this course weight their range here: how much farther than their usual they hit it here,
+         against how much farther the field hits it here than usual (all its par 4s and 5s) */
+      if (prof?.drive && mineHere.length) { try { const { statRounds } = await import("../sg.js"), dv = (rs) => statRounds(rs, "drive").flatMap((rd) => rd.shots.map((o) => o.v)).filter((v) => v >= 150 && v <= 420), mean = (a) => a.reduce((t, v) => t + v, 0) / a.length;
+        const here = dv(mineHere), all = dv(d.rounds);
+        if (here.length && all.length) { const norm = prof.fieldDrive || TOUR_DRIVE, sh = [];
+          for (const [hn, HH] of Object.entries(data.holes || {})) { if ((Number(HH.par || meta.par?.[hn - 1] || course.par?.[hn - 1]) || 4) < 4) continue; const rd0 = readFor(data.insights?.holes?.[hn]?.strategy, Object.keys(HH.pins || {})), f = rd0?.r ? fieldDriveHere(rd0.r) : null; if (f) sh.push(f - norm); }
+          prof = { ...prof, course: { n: here.length, delta: mean(here) - mean(all), field: sh.length ? mean(sh) : null } }; } } catch (e) { console.warn(e); } }
       const sgR = mineHere.length ? mineHere.reduce((t, rd) => t + rd.shots.reduce((u, s) => u + s.sg, 0), 0) / mineHere.length : null;
       const link = el("button", { type: "button", class: "link" }, "Course History ›"); link.addEventListener("click", () => ctx.go({ name: "prepHistory", course }));
       // (update 461) one flat list (a list inside it is what made this say it couldn't load their stats)
