@@ -49,7 +49,7 @@ export async function render(main, { previewClient } = {}) {
   // ---- who's who ----
   let labels = new Map();
   if (team.isTeam) labels = teamLabels(team.teamAccess);
-  const myName = plainName(previewClient?.label || state.profile?.name || state.user?.displayName || "");
+  const myName = plainName(previewClient?.label || (team.preview ? team.name : state.profile?.name || state.user?.displayName) || ""); // (update 1551: a portal looked at as its user: their name, not yours)
   if (selfKey) labels = new Map([[selfKey, myName || "You"]]);
   const nameOf = (k) => plainName(labels.get(k) || (typeof field !== "undefined" && field.find?.((p) => p.key === k)?.name) || String(k || "").replace(/^c_/, "")); /* (update 734: the field's full name when there's no label) */
   // (update 796) a player named by one name is always the last name ("Burns", not "Sam"): kept as firstOf for the callers
@@ -58,7 +58,7 @@ export async function render(main, { previewClient } = {}) {
   let focus = selfKey || (teamKeys.length === 1 ? teamKeys[0] : null);
   // (update 742) staff's own game: the rounds they enter for themselves (Enter New Round, with their WITB) under their own key
   // (the admin: "a_<uid>", as Enter New Round saves them); "Me" at the top, written as "you"
-  const ownKey = !selfKey && state.user?.uid ? (state.isAdmin && !state.profile?.clientKey ? `a_${state.user.uid}` : state.profile?.clientKey || null) : null;
+  const ownKey = team.preview ? team.selfKey || null /* (update 1551: a user's portal: their own entered rounds, not the admin's) */ : !selfKey && state.user?.uid ? (state.isAdmin && !state.profile?.clientKey ? `a_${state.user.uid}` : state.profile?.clientKey || null) : null;
   const isMe = (k) => (!!selfKey && k === selfKey) || (!!ownKey && k === ownKey);
   const poss = (n) => `${n}’${/s$/i.test(n) ? "" : "s"}`; // (update 727: "Blades’", "Sam’s")
   const W = (k) => (isMe(k) ? { I: "I", my: "my", me: "me", am: "am I", do: "do I", have: "have I", s: "" } : { I: firstOf(k), my: poss(firstOf(k)), me: firstOf(k), am: `is ${firstOf(k)}`, do: `does ${firstOf(k)}`, have: `has ${firstOf(k)}`, s: "s" });
