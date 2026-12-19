@@ -227,7 +227,7 @@ async function render() {
     const u = await getUserProfile(decodeURIComponent(raw.slice("/view-as-member/".length).split("?")[0])).catch(() => null);
     if (!u) { navigate(homeFor(state)); return; }
     if (isTeamKey(u.clientKey)) {
-      setPreviewTeam({ uid: u.uid, name: u.name, email: u.email, kind: u.kind || null, access: u.access || {}, clientKey: u.clientKey }); // (update 307: clientKey, their own rounds)
+      setPreviewTeam({ uid: u.uid, name: u.name, email: u.email, kind: u.kind || null, access: u.access || {}, clientKey: u.clientKey, allPlayers: !!u.allPlayers /* (update 1552) */ }); // (update 307: clientKey, their own rounds)
       previewClient = null; lastTeamPlayer = null;
       await previewIn(null);
       navigate("/team");
@@ -251,7 +251,7 @@ async function render() {
       if (person) t = { uid: null, name: person.name, email: id, kind: null, access: person.access };
     } else {
       const inv = await fetchInvite(id).catch(() => null);
-      if (inv) t = { uid: null, name: inv.clientLabel || "this person", email: inv.email || null, kind: inv.kind || null, access: inv.access || {}, clientKey: inv.clientKey || null };
+      if (inv) t = { uid: null, name: inv.clientLabel || "this person", email: inv.email || null, kind: inv.kind || null, access: inv.access || {}, clientKey: inv.clientKey || null, allPlayers: !!inv.allPlayers /* (update 1552) */ };
     }
     if (!t) { navigate(homeFor(state)); return; }
     setPreviewTeam(t);

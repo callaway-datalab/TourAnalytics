@@ -1097,7 +1097,7 @@ export async function render(main, { previewClient } = {}) {
   // ---- (update 863) a new account: no favorites and no players of your own (a coach's players count) ----
   // The page: the players on each tour, ranked, to search and star (Pick your players), the next event's Course Strategy
   // and Around the Tour. Starring one keeps you here; "See your Tour Report" switches to your favorites.
-  const isFresh = () => staff && !selfKey && !ownOnly && !keys.filter((k) => k !== ownKey).length && !picked.size && !(team.isTeam && teamKeys.length);
+  const isFresh = () => staff && !selfKey && !ownOnly && !keys.filter((k) => k !== ownKey).length && !picked.size && !(team.isTeam && teamKeys.length && !team.allPlayers /* (update 1552: every player and no favorites yet: the new account's start, pick some) */);
   let freshQ = "", freshAdded = new Set();
   /* (update 1212) one favorite star everywhere on Home (Pick your players, the player types' lists, Your favorites): it adds or
      removes the player from your favorites, then the parts of the page that list them are drawn again */
@@ -2521,7 +2521,7 @@ export async function render(main, { previewClient } = {}) {
       if (!confirm(`Take all ${favs.length} player${favs.length === 1 ? "" : "s"} off your favorites?`)) return;
       b.disabled = true;
       try { const wl = await import("../watchlist.js"); await wl.loadWatch().catch(() => {}); await wl.saveWatch({ players: [] }); } catch (e) { console.error(e); alert("Couldn’t clear your favorites just now."); b.disabled = false; return; }
-      favs = []; freshAdded = new Set(); keys = admin || !team.isTeam ? keys.filter((k) => k === ownKey) : teamKeys.slice(0, 12); focus = keys[0] || null;
+      favs = []; freshAdded = new Set(); keys = admin || !team.isTeam || team.allPlayers /* (update 1552) */ ? keys.filter((k) => k === ownKey) : teamKeys.slice(0, 12); focus = keys[0] || null;
       ovTop.dataset.sig = ""; window.scrollTo({ top: 0 }); refresh(); drawOvTop().catch(() => {}); });
     return b;
   }
@@ -2591,7 +2591,7 @@ export async function render(main, { previewClient } = {}) {
       let fav = []; try { const wl = await import("../watchlist.js"); await wl.loadWatch(true).catch(() => {}); fav = wl.watchPrefs().players || []; } catch { /* */ }
       /* (update 1477) no favorites made for you: a new account starts with none (update 863 saved a coach's players as favorites) */
       favs = admin ? fav : fav.filter((k) => teamKeys.includes(k));
-      keys = admin ? fav : [...fav.filter((k) => teamKeys.includes(k)), ...teamKeys.filter((k) => !fav.includes(k))];
+      keys = admin ? fav : [...fav.filter((k) => teamKeys.includes(k)), ...(team.allPlayers ? [] /* (update 1552: access to every player: their favorites only, not the first 12 of the whole list) */ : teamKeys.filter((k) => !fav.includes(k)))];
       keys = keys.slice(0, 12); focus ||= keys[0] || null;
     }
     if (homeGone()) return; hT("favorites"); const via = keys[0] || teamKeys[0];
