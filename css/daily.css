@@ -3097,6 +3097,9 @@ html[data-theme] .td-agg-db .z { display: none; }
 /* (update 1119) My bag: the player's bag's columns (Club, Brand / model, Seasons, Rounds, SG per round); your own rounds,
    strokes gained, Edit and Remove are in each club's pop-up */
 html[data-theme] .club-table.witb-mine :is(td, th):is(.c-rounds, .c-sg, .actions) { display: none !important; }
+/* (update 1549) no stats data behind the bag: the tour columns (all dashes) go, your own rounds and SG per attempt show, phones too */
+html[data-theme] .club-table.witb-mine.witb-owncols :is(td, th):is(.c-rounds, .c-sg) { display: table-cell !important; }
+html[data-theme] .club-table.witb-mine.witb-owncols :is(td, th):is(.c-trd, .c-tsg, .c-tsh) { display: none !important; }
 .witb-mine tr.witb-virt td { color: color-mix(in srgb, currentColor 78%, transparent); }
 .witb-mine tr.witb-virt td .c-club strong, .witb-mine tr.witb-virt strong { font-weight: 600; }
 .witb-pop-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }

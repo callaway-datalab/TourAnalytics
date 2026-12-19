@@ -220,7 +220,7 @@ export async function drawHeat(ctx, course) {
        theirs, moved by how much farther the field drives it here), so the heatmap's best spot is one Cal can pick */
     let teeAt = null, hiY = Infinity;
     if (k === 1) { ({ teeAt, hiY } = teeReach(rawBy?.get(n)?.shots || [], ids, ppy)); /* (update 1535: the one the rebuild's aim uses) */
-      if (teeAt && isP() && ix && prof?.drive) { const rd = readFor(data.insights?.holes?.[n]?.strategy, [...ids]); const h = rd?.r ? driveHere(rd.r, prof).hi : 0; if (h > 0) hiY = h; } }
+      if (teeAt && isP() && prof?.drive) { /* (update 1549: no ix needed: you with stock yardages only, your stock reach, not the field's) */ const rd = readFor(data.insights?.holes?.[n]?.strategy, [...ids]); const h = rd?.r ? driveHere(rd.r, prof).hi : 0; if (h > 0) hiY = h; } }
     const zones = [];
     for (const q of pool) { if (q.s == null) continue; if (teeAt && Math.hypot(q.x - teeAt[0], q.y - teeAt[1]) / (ppy || 3) > hiY) continue; const dp = q.px != null ? Math.hypot(q.x - q.px, q.y - q.py) / (ppy || 3) : null; if (dp != null && dp > lim) continue;
       let v = q.s; if (usePl) { const sk = skillFor(ix, { lie: q.lie, d: q.lie === "green" ? `${Math.round((dp || 0) * 3)} ft` : `${Math.round(q.d ?? dp ?? 0)} yds` }); if (sk && Number.isFinite(sk.sg)) v -= sk.sg; }

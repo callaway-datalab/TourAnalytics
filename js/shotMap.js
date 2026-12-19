@@ -261,13 +261,16 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           el("span", { class: "smx-bt" }, [el("i", { style: fill }), div ? el("b", { style: `left:${(pos(0) * 100).toFixed(1)}%` }) : null]),
           el("span", { class: "smx-bk num" }, c ? `${Math.round(c.w)} shot${Math.round(c.w) === 1 ? "" : "s"}` : "no shots")]);
         b.disabled = true; b.classList.add("smx-nopop"); return b; };
-      const headR = el("div", { class: "smx-bh" }, [el("span", {}, unit || "Distance"), el("span", { class: "num" }, short(stat)),
+      const headR = el("div", { class: "smx-bh" }, [el("span", {}, unit || (part === "OTT" ? "Club" /* (update 1549: the rows are clubs, not distances: no "Distance" twice) */ : "Distance")), el("span", { class: "num" }, short(stat)),
         el("span", { class: "smx-bhr" }, [el("span", {}, ends(lo)), div ? el("span", { style: `left:${(pos(0) * 100).toFixed(1)}%` }, "0") : null, el("span", {}, ends(hi))]), el("span", { class: "num" }, "Shots")]);
+      /* (update 1549) the first column as wide as its longest name (Non-Driver on one line, not under its number) */
+      const barsR = el("div", { class: "smx-bars smx-bars-raw" }, [headR, ...ds.map(rawBar)]);
+      { let n = 0; const go = () => { if (!barsR.isConnected || !barsR.offsetWidth) { if (n++ < 60) requestAnimationFrame(go); return; } const w = Math.max(...[...barsR.querySelectorAll(".smx-bd")].map((x) => Math.ceil(x.scrollWidth)), 0); if (w) barsR.style.setProperty("--smx-c1", `${w + 2}px`); }; requestAnimationFrame(go); }
       mount(box, [
         el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats · ${short(stat)}`), el("h2", { class: "smx-h" }, "From every distance")]),
         segEl(), chipsEl(),
         el("div", { class: "pm-pills smx-ddrow" }, [pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); })]),
-        el("div", { class: "smx-bars smx-bars-raw" }, [headR, ...ds.map(rawBar)]),
+        barsR,
       ]);
       return;
     }
