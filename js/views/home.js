@@ -1391,6 +1391,7 @@ export async function render(main, { previewClient } = {}) {
   // chart (each part of the game's tour percentile, as the chart has it). A tap on a type: every player of that type on the
   // tour picked (not only favorites), best strokes gained per round first; a tap on a player makes them the header's player.
   function typesCard() { try {
+    if (noRk()) return null; /* (update 1554) Practice: no player types (they were the tour's players, its ranks and SG, under a Practice label; Practice has no ranks) */
     const SY = seasonYr(), R = ranksFor(SY).by, list = R["TOTAL$"] || [];
     const pc = (c, k) => { const r = R[c]?.get(k), n = R[`${c}#`]; return r && n > 1 ? Math.round((100 * (n - r)) / (n - 1)) : null; };
     /* (update 1138) who's in: the Rankings rule (Stats › Rankings' default Min. rounds): strokes-gained rounds this season, at
