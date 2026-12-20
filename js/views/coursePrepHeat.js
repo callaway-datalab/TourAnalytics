@@ -626,7 +626,7 @@ export async function drawHeat(ctx, course) {
     if (par >= 4 && kOf(st.hole, par) === 1) /* (update 1555: Shot 1 on a par 4 or 5 only) */ for (const p0 of spot.inside || []) { if (st.spotOff?.has(p0.lie)) continue; const pts = []; let q = p0.o || p0; const end = q;
       for (let i = 0; q && i < 15; i++, q = q.nx) pts.push(`${q.x},${q.y}`);
       let last = end; while (last.nx) last = last.nx; if (last.px != null && end.s != null) pts.push(`${last.px},${last.py}`); /* (a finished hole: its last shot went in) */
-      if (pts.length > 1) g.appendChild(sv("polyline", { points: pts.join(" "), fill: "none", stroke: p0.s == null ? "#d1d1d6" : scColor(Math.max(-2, Math.min(2, p0.s))), "stroke-width": 1, "stroke-opacity": 0.45, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" })); }
+      if (pts.length > 1) g.appendChild(sv("polyline", { points: pts.join(" "), fill: "none", stroke: p0.s == null ? "#d1d1d6" : scColor(Math.max(-2, Math.min(2, p0.s))), "stroke-width": 1, "stroke-opacity": p0.s === 0 || p0.s == null ? 0.25 : 0.55 /* (update 1557: pars (white) fainter, so the birdies and bogeys stand out) */, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" })); }
     for (const q of spot.inside || []) if (!st.spotOff?.has(q.lie)) g.appendChild(sv("circle", { cx: q.x, cy: q.y, r: r0, fill: q.s == null ? "#8e8e93" : scColor(Math.max(-2, Math.min(2, q.s))), /* (update 501: the hole's score) */ stroke: "#111", "stroke-width": 1, "vector-effect": "non-scaling-stroke", opacity: 0.9 }));
     if (spot.R) {
       g.appendChild(sv("circle", { cx: spot.x, cy: spot.y, r: spot.R, fill: "rgba(255,255,255,0.06)", stroke: "rgba(0,0,0,0.6)", "stroke-width": 4, "vector-effect": "non-scaling-stroke" }));
