@@ -72,7 +72,7 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       /* (update 1508; 1509; 1511: 5% each) a miss circle round the green covers at most 5% green, and a tee Avoid circle at most 5% fairway
          (from the map's lies): moved the shortest way that does it (up to its own size, keeping at least 60% of its shots,
          and never fewer than 5), else left out */
-      { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = it.k === "miss" ? 0.4 : 0.05 /* (update 1509; 1511; 1532: a miss circle at most 40% green, a tee Avoid at most 5% fairway) */, LM = lieMap?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
+      { const capL = it.k === "miss" ? "green" : it.k === "tee" && it.h === "Avoid" ? "fairway" : null, cap = it.k === "miss" ? 0.4 : 0.1 /* (update 1556: a tee Avoid up to 10% fairway) */ /* (update 1509; 1511; 1532: a miss circle at most 40% green, a tee Avoid at most 5% fairway) */, LM = lieMap?.map, li = capL && LM?.lies ? LM.lies.indexOf(capL) : -1;
         if (capL) { const share = (x, y) => { const e = edgeM.share(x, y, R, capL); if (e != null) return e; /* (update 1524: the edge from the shots' lies) */ let c = 0, t = 0; const st0 = Math.max(0.5, ppyT / 2) ; for (let yy = -R; yy <= R; yy += st0) for (let xx = -R; xx <= R; xx += st0) { if (xx * xx + yy * yy > R * R) continue;
             const nl = lieNear(x + xx, y + yy); if (nl) { t++; if (nl === capL) c++; continue; }
             if (li < 0) continue; const i = Math.round((x + xx) * lieMap.s), j = Math.round((y + yy) * lieMap.s); if (i < 0 || j < 0 || i >= lieMap.gw || j >= lieMap.gh) continue; t++; if (LM.cls[j * lieMap.gw + i] === li) c++; } return t ? c / t : 0; };
@@ -231,6 +231,9 @@ export function distPrior(zones, ppy) {
 export const discW = (d) => (d <= 1 ? 1 : d < 1.1 ? (1.1 - d) / 0.1 : 0);
 /** the best spot for a circle of R yds on a lie's shots: lowest score as the heatmap colours it, with minN or more of that
  *  lie's shots inside; ok(x, y): a spot it may sit on. { x, y, n, avg (the shots' own average, as the circle tool shows), val } */
+/** (update 1556) shots bunched on a circle's edge, not spread through it: their middle more than half the radius from its centre,
+ *  or under a fifth of them in its inner 60% (it needn't be centred, only not all out on the rim) */
+export const offEdge = (offR, innerShare) => offR > 0.5 || innerShare < 0.2;
 export function bestAim(zones, { ppy, R = 10, k0 = 3, minN = 10, prior, ok = () => true, lie = "fairway", worst = false }) { // (update 1536: worst, the highest instead: Cal's Avoid)
   const fw = zones.filter((z) => z.L === lie); if (fw.length < minN) return null;
   const rp = R * (ppy || 3), cell = 1.1 * rp, G = new Map();
@@ -242,7 +245,7 @@ export function bestAim(zones, { ppy, R = 10, k0 = 3, minN = 10, prior, ok = () 
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const z of G.get(`${cx + dx}|${cy + dy}`) || []) {
       const d = Math.hypot(z.x - x, z.y - y) / rp, e = discW(d); if (!e) continue; s += e * z.v; w += e; if (d <= 1) { n++; sf += z.field ?? z.v; sx += z.x - x; sy += z.y - y; if (d <= 0.6) nIn++; } }
     if (n < minN) continue;
-    if (Math.hypot(sx / n, sy / n) > 0.3 * rp || nIn < 0.35 * n) continue; // (update 1548) the circle sits over its shots: their middle within 30% of the radius of its centre, and a third or more of them in its inner 60% (shots bunched on one edge no longer count)
+    if (offEdge(Math.hypot(sx / n, sy / n) / rp, nIn / n)) continue; /* (update 1556: looser, offEdge) */ // (update 1548) the circle sits over its shots: their middle within 30% of the radius of its centre, and a third or more of them in its inner 60% (shots bunched on one edge no longer count)
     if (!ok(x, y)) continue;
     const val = (s + k0 * prior.at(lie, x, y)) / (w + k0);
     const better = worst ? val > (best?.val ?? -Infinity) + 1e-9 : val < (best?.val ?? Infinity) - 1e-9;
@@ -280,7 +283,7 @@ export function teeAvoid(zones, { ppy, teeAt, reach = Infinity, par = 4, prior =
   const fwShare = (x, y) => lieShare(lieAt, x, y, rp, (l) => l === "fairway");
   const clear = (x, y) => !aim || Math.hypot(x - aim.x, y - aim.y) >= rp + (aim.R || rp) - 2 * (ppy || 3);
   let b = null;
-  for (const lie of ["rough", "bunker"]) { const c = bestAim(zones, { ppy, R: 10, minN: 6, prior: pr, lie, worst: true, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === lie && clear(x, y) && fwShare(x, y) <= 0.05 && enoughIn(zones, x, y, rp) /* (update 1545: 10+ shots, 6+ in one lie) */ }); if (c && (!b || c.val > b.val)) b = c; }
+  for (const lie of ["rough", "bunker"]) { const c = bestAim(zones, { ppy, R: 10, minN: 6, prior: pr, lie, worst: true, ok: (x, y) => far(x, y) <= reach && lieAt(x, y) === lie && clear(x, y) && fwShare(x, y) <= 0.1 /* (update 1556: up to 10% over the fairway) */ && enoughIn(zones, x, y, rp) /* (update 1545: 10+ shots, 6+ in one lie) */ }); if (c && (!b || c.val > b.val)) b = c; }
   if (!b || (aim && b.val < aim.val + 0.1)) return null;
   const fw = zones.filter((z) => z.L === "fairway"); if (!fw.length) return null;
   const mx = fw.reduce((t, z) => t + z.x, 0) / fw.length, my = fw.reduce((t, z) => t + z.y, 0) / fw.length, ux = mx - teeAt[0], uy = my - teeAt[1], ul = Math.hypot(ux, uy) || 1;
@@ -339,11 +342,11 @@ export function avoidWhyNot(zones, { ppy, teeAt, reach = Infinity, aim = null, p
     if (far(cx, cy) > reach) f.push(`past reach: ${Math.round(far(cx, cy))} yds, the limit ${Math.round(reach)}`);
     const lc = lieAt(cx, cy); if (lc !== lie) f.push(`its centre reads as ${lc || "no shots within 4 yds"}, not ${lie}`);
     if (aim && Math.hypot(cx - aim.x, cy - aim.y) < rp + (aim.R || rp) - 2 * P) f.push("on top of the aim");
-    const fs = lieShare(lieAt, cx, cy, rp, (l) => l === "fairway"); if (fs > 0.05) f.push(`${Math.round(100 * fs)}% of it reads as fairway (5% at most)`);
+    const fs = lieShare(lieAt, cx, cy, rp, (l) => l === "fairway"); if (fs > 0.1) f.push(`${Math.round(100 * fs)}% of it reads as fairway (10% at most)`);
     if (!enoughIn(zones, cx, cy, rp)) f.push("under 10 shots, or under 6 from one lie");
     if (n < 6) f.push(`${n} ${lie} shots (6 needed)`);
     else { const mx = own.reduce((t, z) => t + z.x - cx, 0) / n, my = own.reduce((t, z) => t + z.y - cy, 0) / n, nIn = own.filter((z) => Math.hypot(z.x - cx, z.y - cy) <= 0.6 * rp).length;
-      if (Math.hypot(mx, my) > 0.3 * rp || nIn < 0.35 * n) f.push(`the ${lie} shots sit toward one edge, not round the centre`); }
+      if (offEdge(Math.hypot(mx, my) / rp, nIn / n)) f.push(`the ${lie} shots are bunched on the circle's edge`); }
     let s = 0, w = 0; for (const z of zones) { if (z.L !== lie) continue; const e = discW(Math.hypot(z.x - cx, z.y - cy) / rp); if (e) { s += e * z.v; w += e; } }
     const val = w ? (s + 3 * pr.at(lie, cx, cy)) / (w + 3) : null;
     if (aim && val != null && val < aim.val + 0.1) f.push("not 0.1 worse than the aim");

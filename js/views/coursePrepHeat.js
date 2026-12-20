@@ -787,9 +787,9 @@ export async function drawHeat(ctx, course) {
     const avoidBox = (() => { try {
       if (!isAdmin || par < 4 || kOf(st.hole, par) !== 1 || !rawBy) return null;
       const zs = rawZones(Z, st.hole, st.pin[st.hole], par, 1); if (!zs?.raw || !zs.teeAt) return null;
-      const o = { ppy: zs.ppy, teeAt: zs.teeAt, reach: zs.hiY, par, prior: zs.prior }, ta = teeAim(zs.zones, o), tv = teeAvoid(zs.zones, { ...o, aim: ta }), rs = avoidWhyNot(zs.zones, { ...o, aim: ta }, spot.x, spot.y);
+      const o = { ppy: zs.ppy, teeAt: zs.teeAt, reach: zs.hiY, par, prior: zs.prior }, ta = teeAim(zs.zones, o), tv = teeAvoid(zs.zones, { ...o, aim: ta }), onCal = !!tv && Math.hypot(spot.x - tv.x, spot.y - tv.y) <= 0.5 * tv.R /* (update 1556: a tap on Cal's Avoid circle checks that circle, not the tap a few yds off it) */, rs = avoidWhyNot(zs.zones, { ...o, aim: ta }, onCal ? tv.x : spot.x, onCal ? tv.y : spot.y);
       if (!rs.length) return null; const f2 = (v) => (par + v).toFixed(2);
-      return el("div", { class: "small sh-avchk" }, [el("p", {}, [el("strong", {}, "Cal\u2019s Avoid check: "), tv ? `Cal picks ${tv.name} at ${tv.yds} yds (${f2(tv.val)})` : "Cal has no Avoid on this hole"]),
+      return el("div", { class: "small sh-avchk" }, [el("p", {}, [el("strong", {}, "Cal\u2019s Avoid check: "), tv ? `Cal picks ${tv.name} at ${tv.yds} yds (${f2(tv.val)})${onCal ? ": this circle (checked at its centre)" : ""}` : "Cal has no Avoid on this hole"]),
         ...rs.map((r) => el("p", {}, [el("strong", {}, `${r.lie[0].toUpperCase()}${r.lie.slice(1)}${r.val != null ? ` ${f2(r.val)}` : ""}: `), r.fails.length ? `not here: ${r.fails.join("; ")}.${r.near ? ` A spot ${Math.round(Math.hypot(r.near.x - spot.x, r.near.y - spot.y) / zs.ppy)} yds away passes (${f2(r.near.val)}).` : ""}` : "passes every rule."]))]);
     } catch (e) { console.warn(e); return null; } })();
     mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), roomOf(ppy), basedOn, goBox, avoidBox,
@@ -1066,7 +1066,7 @@ export async function drawHeat(ctx, course) {
       const M = [ov, greenMap()].find((o) => o?.map?.lies?.includes("fairway")), shotsH = rawBy?.get(st.hole)?.shots || [], ppyH = ppyOf(st.hole, shotsH) || 3;
       const edge = shotsH.length ? shotEdge(shotsH, ppyH) : null; // (update 1524: the fairway's edge from the shots' lies)
       if (M || edge) read = { ...read, r: { ...read.r, items: read.r.items.map((it) => { if (!(it.mine && it.k === "tee" && it.h === "Avoid" && it.at?.length) || it.placed) return it; /* (update 1536: one placed by teeAvoid already keeps to 5%) */
-        const a = it.at[0], p = capCircle(a[0], a[1], a[2], M, "fairway", 0.05, edge);
+        const a = it.at[0], p = capCircle(a[0], a[1], a[2], M, "fairway", 0.1 /* (update 1556: 10%) */, edge);
         /* (update 1524) its outline (drawn in place of the circle) moved with it: before, only the centre moved, so it looked unmoved */
         return p ? { ...it, at: [[p[0], p[1], a[2], a[3], Array.isArray(a[4]) ? a[4].map(([hx, hy]) => [hx + p[0] - a[0], hy + p[1] - a[1]]) : a[4], ...a.slice(5)], ...it.at.slice(1)] } : { ...it, at: [] }; }) } };
     }
