@@ -623,7 +623,7 @@ export async function drawHeat(ctx, course) {
       return; } // (update 1516: a radar section picked: it outlined, no dots)
     /* (update 1554) each shot's trail for the rest of the hole: thin, see-through lines from it shot by shot to the hole, in its
        score's colour, under the dots */
-    for (const p0 of spot.inside || []) { if (st.spotOff?.has(p0.lie)) continue; const pts = []; let q = p0.o || p0; const end = q;
+    if (par >= 4 && kOf(st.hole, par) === 1) /* (update 1555: Shot 1 on a par 4 or 5 only) */ for (const p0 of spot.inside || []) { if (st.spotOff?.has(p0.lie)) continue; const pts = []; let q = p0.o || p0; const end = q;
       for (let i = 0; q && i < 15; i++, q = q.nx) pts.push(`${q.x},${q.y}`);
       let last = end; while (last.nx) last = last.nx; if (last.px != null && end.s != null) pts.push(`${last.px},${last.py}`); /* (a finished hole: its last shot went in) */
       if (pts.length > 1) g.appendChild(sv("polyline", { points: pts.join(" "), fill: "none", stroke: p0.s == null ? "#d1d1d6" : scColor(Math.max(-2, Math.min(2, p0.s))), "stroke-width": 1, "stroke-opacity": 0.45, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" })); }
@@ -805,9 +805,12 @@ export async function drawHeat(ctx, course) {
         const keep = cols.filter(([, f]) => [...rowsL.map(([, qs]) => qs), inside].some((qs) => (pctOf(qs, f) || 0) > 0));
         const avgS = (qs) => { const k = qs.filter((q) => q.s != null); return k.length ? (par + k.reduce((t, q) => t + q.s, 0) / k.length).toFixed(2) : "\u2014"; };
         const SCV = { Eagle: -2, Birdie: -1, Par: 0, Bogey: 1, "Dbl+": 2 };
-        const row = (label, qs, cls = null) => el("tr", { class: [cls, qs.length < 5 ? "sh-few" : null].filter(Boolean).join(" ") || null, title: qs.length < 5 ? "Fewer than 5 shots" : null }, [ /* (update 506: under 5 shots in italics) */el("td", {}, label), el("td", { class: "num" }, String(qs.length)), el("td", { class: "num" }, avgS(qs)), ...keep.map(([h, f]) => el("td", { class: "num", style: `color:${scColor(SCV[h])}` }, `${pctOf(qs, f) ?? "\u2014"}%`)), el("td", { class: "num" }, ud(qs))]);
+        /* (update 1555) proximity: where the shot played from here finished, from the pin (holed: 0); feet, yds from 100 ft */
+        const proxS = (qs) => { let t = 0, n = 0; for (const p0 of qs) { const o = p0.o || p0, nx = o.nx; if (nx) { const px = nx.px ?? o.px, py = nx.py ?? o.py; if (px == null) continue; t += (3 * Math.hypot(nx.x - px, nx.y - py)) / (ppy || 3); n++; } else if (o.s != null) n++; }
+          if (!n) return "\u2014"; const ft = t / n; return ft >= 100 ? `${Math.round(ft / 3)} yds` : `${Math.round(ft)} ft`; };
+        const row = (label, qs, cls = null) => el("tr", { class: [cls, qs.length < 5 ? "sh-few" : null].filter(Boolean).join(" ") || null, title: qs.length < 5 ? "Fewer than 5 shots" : null }, [ /* (update 506: under 5 shots in italics) */el("td", {}, label), el("td", { class: "num" }, String(qs.length)), el("td", { class: "num" }, avgS(qs)), el("td", { class: "num" }, proxS(qs)), ...keep.map(([h, f]) => el("td", { class: "num", style: `color:${scColor(SCV[h])}` }, `${pctOf(qs, f) ?? "\u2014"}%`)), el("td", { class: "num" }, ud(qs))]);
         const SCK = { Eagle: -2, Birdie: -1, Par: 0, Bogey: 1, "Dbl+": 2 }; // (update 505: each score column in its dots' colour)
-        return el("table", { class: "plain sh-pop-t sh-spot-t" }, [el("thead", {}, el("tr", {}, ["Lie", "Shots", "Avg", ...keep.map(([h]) => h), "U&D"].map((h, j2) => el("th", { class: j2 ? "num" : null, ...(h in SCK ? { style: `color:${scColor(SCK[h])}` } : {}) }, h)))),
+        return el("table", { class: "plain sh-pop-t sh-spot-t" }, [el("thead", {}, el("tr", {}, ["Lie", "Shots", "Avg", "Prox", ...keep.map(([h]) => h), "U&D"].map((h, j2) => el("th", { class: j2 ? "num" : null, ...(h in SCK ? { style: `color:${scColor(SCK[h])}` } : {}) }, h)))),
           // (update 507) a tap on a lie's row greys it out and leaves it out of All (again: back in)
           el("tbody", {}, [...rowsL.map(([l, qs]) => { const off = st.spotOff.has(l), tr = row(el("span", { class: `sh-lie sh-lie-${["green", "fairway", "rough", "bunker"].includes(l) ? l : "other"}` }, nm(l)), qs, off ? "sh-off" : null);
             tr.classList.add("sh-tap-row"); tr.title = off ? "Left out of All: tap to put it back" : "Tap to leave it out of All";
