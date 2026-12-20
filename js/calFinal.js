@@ -327,3 +327,29 @@ export function greenMisses(pool, { ppy, par = 4, from = null }) {
   const out = (b, role) => b && { ...b, ...name(b), role, v: (par + b.avg).toFixed(2), R };
   return [out(best, "best"), out(second, "second"), out(worst, "worst")].filter(Boolean);
 }
+
+/** (update 1553) why Cal's tee Avoid is or isn't at a spot: teeAvoid's rules one by one for a circle centred at (x, y), each lie it
+ *  can name (rough, bunker), and whether a spot within 6 yds passes them all. For the circle tool (admins), so a spot Cal skipped
+ *  says why. zones, ppy, teeAt, reach, aim: as teeAvoid's. Returns [{ lie, fails: [text], val, near: { x, y, val } | null }] */
+export function avoidWhyNot(zones, { ppy, teeAt, reach = Infinity, aim = null, prior = null }, x, y) {
+  if (!teeAt) return [];
+  const P = ppy || 3, rp = 10 * P, pr = prior || distPrior(zones, P), lieAt = lieByShots(zones, P), far = (a, b) => Math.hypot(a - teeAt[0], b - teeAt[1]) / P;
+  const test = (lie, cx, cy) => {
+    const f = [], own = zones.filter((z) => z.L === lie && Math.hypot(z.x - cx, z.y - cy) <= rp), n = own.length;
+    if (far(cx, cy) > reach) f.push(`past reach: ${Math.round(far(cx, cy))} yds, the limit ${Math.round(reach)}`);
+    const lc = lieAt(cx, cy); if (lc !== lie) f.push(`its centre reads as ${lc || "no shots within 4 yds"}, not ${lie}`);
+    if (aim && Math.hypot(cx - aim.x, cy - aim.y) < rp + (aim.R || rp) - 2 * P) f.push("on top of the aim");
+    const fs = lieShare(lieAt, cx, cy, rp, (l) => l === "fairway"); if (fs > 0.05) f.push(`${Math.round(100 * fs)}% of it reads as fairway (5% at most)`);
+    if (!enoughIn(zones, cx, cy, rp)) f.push("under 10 shots, or under 6 from one lie");
+    if (n < 6) f.push(`${n} ${lie} shots (6 needed)`);
+    else { const mx = own.reduce((t, z) => t + z.x - cx, 0) / n, my = own.reduce((t, z) => t + z.y - cy, 0) / n, nIn = own.filter((z) => Math.hypot(z.x - cx, z.y - cy) <= 0.6 * rp).length;
+      if (Math.hypot(mx, my) > 0.3 * rp || nIn < 0.35 * n) f.push(`the ${lie} shots sit toward one edge, not round the centre`); }
+    let s = 0, w = 0; for (const z of zones) { if (z.L !== lie) continue; const e = discW(Math.hypot(z.x - cx, z.y - cy) / rp); if (e) { s += e * z.v; w += e; } }
+    const val = w ? (s + 3 * pr.at(lie, cx, cy)) / (w + 3) : null;
+    if (aim && val != null && val < aim.val + 0.1) f.push("not 0.1 worse than the aim");
+    return { fails: f, val };
+  };
+  return ["rough", "bunker"].map((lie) => { const t = test(lie, x, y); let near = null;
+    if (t.fails.length) for (let dy = -6; dy <= 6; dy += 2) for (let dx = -6; dx <= 6; dx += 2) { if (dx * dx + dy * dy > 36) continue; const cx = x + dx * P, cy = y + dy * P, u = test(lie, cx, cy); if (!u.fails.length && (!near || u.val > near.val)) near = { x: cx, y: cy, val: u.val }; }
+    return { lie, ...t, near }; }).filter((r) => zones.some((z) => z.L === r.lie && Math.hypot(z.x - x, z.y - y) <= rp));
+}

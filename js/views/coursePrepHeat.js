@@ -18,7 +18,7 @@ import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (upda
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
 import { clientKey } from "../data.js"; // (update 500)
 import { goOf } from "../strategy.js";
-import { lieOfTip, capCircle, shotEdge, tabPool, teeReach, distPrior, teeAim, teeAvoid } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
+import { lieOfTip, capCircle, shotEdge, tabPool, teeReach, distPrior, teeAim, teeAvoid, avoidWhyNot } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
 
 const st = { hole: 1, pin: {}, view: "field", mode: "score", shot: "1", calOn: true /* (update 1199) Cal's targets on by default */ }; // (kept while the app is open)
 
@@ -776,7 +776,17 @@ export async function drawHeat(ctx, course) {
         el("p", { class: `small${best === "lay" ? " sh-go-on" : ""}` }, `Laid up (${lay.length}): ${la.toFixed(2)} for the hole`),
         /* (update 1294: no explanation line) */]);
     })();
-    mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), roomOf(ppy), basedOn, goBox,
+    /* (update 1553) admins, Shot 1: Cal's tee Avoid's rules for this circle, each lie: why it is or isn't Cal's Avoid, as a rebuild
+       would place it now */
+    const avoidBox = (() => { try {
+      if (!isAdmin || par < 4 || kOf(st.hole, par) !== 1 || !rawBy) return null;
+      const zs = rawZones(Z, st.hole, st.pin[st.hole], par, 1); if (!zs?.raw || !zs.teeAt) return null;
+      const o = { ppy: zs.ppy, teeAt: zs.teeAt, reach: zs.hiY, par, prior: zs.prior }, ta = teeAim(zs.zones, o), tv = teeAvoid(zs.zones, { ...o, aim: ta }), rs = avoidWhyNot(zs.zones, { ...o, aim: ta }, spot.x, spot.y);
+      if (!rs.length) return null; const f2 = (v) => (par + v).toFixed(2);
+      return el("div", { class: "small sh-avchk" }, [el("p", {}, [el("strong", {}, "Cal\u2019s Avoid check: "), tv ? `Cal picks ${tv.name} at ${tv.yds} yds (${f2(tv.val)})` : "Cal has no Avoid on this hole"]),
+        ...rs.map((r) => el("p", {}, [el("strong", {}, `${r.lie[0].toUpperCase()}${r.lie.slice(1)}${r.val != null ? ` ${f2(r.val)}` : ""}: `), r.fails.length ? `not here: ${r.fails.join("; ")}.${r.near ? ` A spot ${Math.round(Math.hypot(r.near.x - spot.x, r.near.y - spot.y) / zs.ppy)} yds away passes (${f2(r.near.val)}).` : ""}` : "passes every rule."]))]);
+    } catch (e) { console.warn(e); return null; } })();
+    mount(pop, [el("div", { class: "sh-pop-h sh-rad-h" }, [radRow, toPin(ppy), xb]), roomOf(ppy), basedOn, goBox, avoidBox,
       mine.length ? el("p", { class: "small" }, [`${who.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1)}: `, el("strong", {}, fmt(avg(mine), mine.length)), ` to hole out (${mine.length} ${mine.length === 1 ? "shot" : "shots"})`]) : null,
       // (update 504) by lie: shots, the average hole score, how the hole was scored (eagle+ to double+; a column that's 0%
       // in every row left out) and up & down
