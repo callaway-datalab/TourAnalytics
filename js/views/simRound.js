@@ -30,7 +30,7 @@ let WHO = null; // the player picked (kept while the app is open)
 async function whoPicker(ctx, onPick) {
   const W = await pickWho(ctx, (p) => { WHO = p; onPick(p); });
   if (W.who && !WHO) WHO = W.who;
-  return W.node || (WHO ? el("span", { class: "sx-who-me" }, `${WHO.label}\u2019s numbers`) : null);
+  return el("span", {}, [W.node, WHO ? el("span", { class: "sx-who-me" }, `${WHO.label}\u2019s numbers`) : null]); /* (update 1587: the top bar's player, for everyone) */
 }
 
 /* ================================================ the hub ================================================ */

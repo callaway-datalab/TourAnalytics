@@ -24,9 +24,9 @@ export async function openReportDialog(ctx, course, btn) {
   const shade = el("div", { class: "cr-shade" });
   const box = el("div", { class: "cr-dlg", role: "dialog", "aria-label": "Generate the course report" });
   const W = await pickWho(ctx, (p) => { who = p; note.textContent = p ? `For ${p.label}` : ""; });
-  const mine = !W.node && W.who; // (a player: their own, or the field)
+  const mine = W.who; // (a player: their own, or the field) (update 1587: the top bar's player, for everyone)
   const note = el("p", { class: "muted small" }, "");
-  const useMine = mine ? el("label", { class: "cr-check" }, [el("input", { type: "checkbox", checked: true }), ` Use my shots (${W.who.label})`]) : null;
+  const useMine = mine ? el("label", { class: "cr-check" }, [el("input", { type: "checkbox", checked: true }), W.who.label === "You" ? ` Use my shots` : ` Use ${W.who.label}'s shots`]) : null;
   const go = el("button", { type: "button", class: "btn" }, "Generate PDF"), cancel = el("button", { type: "button", class: "btn ghost" }, "Cancel");
   const close = () => { shade.remove(); box.remove(); };
   cancel.addEventListener("click", close); shade.addEventListener("click", close);
@@ -47,7 +47,7 @@ export async function openReportDialog(ctx, course, btn) {
     }
   });
   mount(box, [el("h2", {}, "Filter by player?"), el("p", { class: "muted small" }, "Optional. Leave it blank for the field’s numbers; a player with no shots at this course gets the field’s too."),
-    W.node || useMine, note, el("div", { class: "cr-acts" }, [cancel, go])]);
+    W.node, useMine, note, el("div", { class: "cr-acts" }, [cancel, go])]);
   document.body.append(shade, box);
 }
 

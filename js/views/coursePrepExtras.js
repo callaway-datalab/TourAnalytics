@@ -217,32 +217,24 @@ const perRound = (rs, cat = null, dist = null) => (rs.length ? rs.reduce((t, rd)
 const distsOf = (rs, cat) => { const m = new Set(); for (const rd of rs) for (const s of rd.shots) if (s.cat === cat && s.dist) m.add(s.dist); return [...m].sort((a, b) => distLead(a) - distLead(b) || a.localeCompare(b)); };
 const scoring = (rs) => { let v = 0, w = 0; for (const rd of rs) for (const o of rd.obs || []) if (o.k === "scoring") { v += o.v * o.w; w += o.w; } return w ? v / w : null; };
 
-/** (update 456) Whose numbers: a player sees theirs; a coach picks one of their players; the admin searches. */
+/** (update 456) Whose numbers. (update 1587) The same for everyone: the top bar's player (the chip), followed when it changes;
+    no picker on the page (the admin had a search, a coach a dropdown). A player sees theirs; a team member, one of theirs (else
+    their own rounds); the admin, anyone (no one picked: none). */
 export async function pickWho(ctx, onPick) {
-  const state = ctx.state, team = effectiveTeam(state);
-  let who = null, node = null;
-  if (state.isAdmin && !team.preview) {
-    const [{ adminAllClients }, { playerPicker }] = await Promise.all([import("../store.js"), import("../playerPicker.js")]);
-    const { labels: all, ids } = await adminAllClients();
-    // (update 510) you too (your own entered rounds), at the top of the list
-    const { myEntryKey, myName } = await import("./dataEntry.js"), me = myEntryKey(state);
-    const labels = me && !all.has(me) ? new Map([[me, `${myName(state)} (me)`], ...all]) : all;
-    node = playerPicker(labels, (p) => onPick(p), ids, me).node;
-  } else if (team.isTeam) {
-    const names = teamLabels(team.teamAccess);
-    const keys = Object.keys(team.teamAccess).sort((a, b) => (names.get(a) || a).localeCompare(names.get(b) || b));
-    // (update 859) the header's player first (one of theirs), and a new pick in the header switches the page to them
-    const { currentPlayer, onCurrent, setCurrent } = await import("../current.js"), hc = currentPlayer();
-    const pref = hc && team.teamAccess[hc.key] ? hc.key : ctx.previewClient && team.teamAccess[ctx.previewClient.key] ? ctx.previewClient.key : keys[0];
-    let selRef = null, lastK = pref;
-    const off = onCurrent((c) => { if (!selRef || !selRef.isConnected) { off(); return; } /* (this page's picker gone: stop following) */ if (!c || !team.teamAccess[c.key] || c.key === lastK) return; lastK = c.key; selRef.value = c.key; onPick({ key: c.key, label: names.get(c.key) || c.label || c.key }); });
-    who = pref ? { key: pref, label: names.get(pref) || pref } : null;
-    if (keys.length > 1) {
-      const sel = el("select", { "aria-label": "Player" }, keys.map((k) => el("option", { value: k, selected: k === pref }, names.get(k) || k)));
-      selRef = sel; sel.addEventListener("change", () => { const p = { key: sel.value, label: names.get(sel.value) || sel.value }; lastK = p.key; setCurrent(p); onPick(p); });
-      node = el("label", { class: "inline-select" }, ["Player", sel]);
-    }
-  } else if (state.profile?.clientKey) who = { key: state.profile.clientKey, label: state.profile.name || "You" };
+  const state = ctx.state, team = effectiveTeam(state), adminAll = state.isAdmin && !team.preview;
+  const { currentPlayer, onCurrent } = await import("../current.js");
+  if (!state.isAdmin && !team.isTeam && state.profile?.clientKey) return { who: { key: state.profile.clientKey, label: state.profile.name || "You" }, node: null };
+  let ownKey = null, ownLabel = "Me";
+  if (adminAll) { const { myEntryKey } = await import("./dataEntry.js"); ownKey = myEntryKey(state); } else if (team.isTeam) { ownKey = team.selfKey || null; ownLabel = (team.preview ? team.name : state.profile?.name) || "Me"; }
+  const names = team.isTeam ? teamLabels(team.teamAccess) : new Map();
+  const ok = (k) => !!k && (adminAll || k === ownKey || !!team.teamAccess?.[k]);
+  const lab = (c) => (c.key === ownKey ? ownLabel : names.get(c.key) || c.label || c.key);
+  const hc = currentPlayer(), keys = Object.keys(team.teamAccess || {});
+  const pref = hc && ok(hc.key) ? hc : !adminAll && ctx.previewClient && ok(ctx.previewClient.key) ? ctx.previewClient : !adminAll && keys.length === 1 ? { key: keys[0] } : !adminAll && ownKey && !keys.length ? { key: ownKey } : null;
+  const who = pref ? { key: pref.key, label: lab(pref) } : null;
+  const node = el("span", { class: "who-follow", hidden: true }); let lastK = who?.key || null, seen = false;
+  const off = onCurrent((c) => { if (node.isConnected) seen = true; else if (seen) { off(); return; } if (!c || !ok(c.key) || c.key === lastK) return; lastK = c.key; onPick({ key: c.key, label: lab(c) }); });
+  setTimeout(() => { if (!node.isConnected && !seen) seen = true; }, 5000);
   return { who, node };
 }
 /** Whose history: a player sees theirs; a coach picks one of their players; the admin searches. */
