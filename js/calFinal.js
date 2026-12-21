@@ -17,6 +17,9 @@ import { clientKey } from "./data.js";
 /** (update 752; 975) a Cal tip's lie: a miss is never on the green, so from the rest of the text ("miss" when it names none) */
 export const lieOfTip = (it) => { const t = String(it.t).replace(/miss(?:ing)? (?:it|the green)/gi, ""); if (it.k === "miss" && !/bunker|rough|fairway/i.test(t)) return "miss"; if (it.k === "tee" && /^Aim/.test(t)) return "fairway"; return /bunker/i.test(t) ? "bunker" : /rough/i.test(t) ? "rough" : /fairway/i.test(t) ? "fairway" : /green/i.test(t) ? "green" : null; };
 
+/* (update 1570) a best, 2nd best or worst miss: within 50 yds of the pin (its circle's centre), whatever the par */
+const MISS_MAX = 50;
+const pinOf = (qs) => { const pz = qs.filter((q) => q.px != null); return pz.length ? [pz.reduce((t, q) => t + q.px, 0) / pz.length, pz.reduce((t, q) => t + q.py, 0) / pz.length] : null; };
 export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = null }) {
   if (!read?.r?.items?.length) return read;
     // (update 752) a miss is never on the green ("If you miss the green" isn't its lie): its lie from the rest of the text
@@ -43,12 +46,14 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
           const av = tv ? { k: "tee", h: "Avoid", t: `Stay out of ${tv.name} around ${tv.yds} yds off the tee (${tv.v}, ${nTxt(tv.n)}).`, at: [[Math.round(tv.x), Math.round(tv.y), Math.round(tv.R * 10) / 10, "bad", 10, false]], fixed: 1, mainLie: tv.lie } : null;
           if (vi >= 0) { if (av) src[vi] = av; else src.splice(vi, 1); } else if (av) src.splice(ai + 1, 0, av); } } }
     /* (update 1544) the misses round the green placed the same way (greenMisses): best, 2nd best and worst replace the build's */
-    let missesPlaced = false;
+    let missesPlaced = false, missPin = null;
     { const ROLE0 = /^(Best miss|2nd best miss|Worst miss)( so far)?$/, kkM = k && k > 1 ? k : Math.max(1, Math.min(2, par - 2));
       if (src.some((it) => it.k === "miss" && ROLE0.test(it.h))) {
-        const lim = par >= 5 ? 100 : 50, pool = tabPool(list, ids, kkM, par, ppyT).filter((q) => q.s != null && (q.px == null || Math.hypot(q.x - q.px, q.y - q.py) / ppyT <= lim));
+        /* (update 1570) every miss within 50 yds of the pin, a par 5's Shot 2 too (it was 100 there): its shots and its circle's centre */
+        const lim = MISS_MAX, pool = tabPool(list, ids, kkM, par, ppyT).filter((q) => q.s != null && (q.px == null || Math.hypot(q.x - q.px, q.y - q.py) / ppyT <= lim));
+        missPin = pinOf(pool);
         const st0 = list.filter((q) => ids.has(q.pid) && q.st === kkM && q.lie !== "green"), from = st0.length ? [st0.reduce((t, q) => t + q.x, 0) / st0.length, st0.reduce((t, q) => t + q.y, 0) / st0.length] : null;
-        const gm = greenMisses(pool, { ppy: ppyT, par, from });
+        const gm = greenMisses(pool, { ppy: ppyT, par, from, maxD: lim });
         if (gm?.length) { const at0 = src.findIndex((it) => it.k === "miss" && ROLE0.test(it.h)); src = src.filter((it) => !(it.k === "miss" && ROLE0.test(it.h)));
           const tone = { best: "good", second: "ok", worst: "bad" };
           const mk = gm.map((b) => ({ k: "miss", h: b.role === "best" ? "Best miss" : b.role === "second" ? "2nd best miss" : "Worst miss",
@@ -98,6 +103,9 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       return { ...it, h: h2, t: t2, at: [[cx, cy, R, a[3], ry, it.k === "miss"], ...(it.at.slice(1))], recounted: true, mainLie }; // (ry: its size in yds; a miss circle: the green left out)
     };
     const items = src.map(fin1).filter(Boolean);
+    /* (update 1570) a best, 2nd best or worst miss from the build (none placed above) farther than 50 yds from the pin: left out */
+    const farMiss = (it) => it.k === "miss" && /^(Best miss|2nd best miss|Worst miss)( so far)?$/.test(it.h) && missPin && it.at?.[0] && Math.hypot(it.at[0][0] - missPin[0], it.at[0][1] - missPin[1]) / ppyT > MISS_MAX;
+    for (let i = items.length - 1; i >= 0; i--) if (farMiss(items[i])) items.splice(i, 1);
     /* (update 1498/1499) red off the tee: never the fairway; around the green: the fairway or fringe is fine, the green isn't */
     const redOK = (it) => (it.k === "tee" && it.h === "Avoid") ? !/^(fairway|green)$/.test(it.mainLie || "") : it.k === "miss" ? it.mainLie !== "green" : true;
     for (let i = items.length - 1; i >= 0; i--) if (items[i].at?.[0]?.[3] === "bad" && !redOK(items[i])) items.splice(i, 1);
@@ -108,7 +116,7 @@ export function finalizeRead(read, { list, ids, ppyT, par, lieMap = null, k = nu
       const over = (c) => items.some((o) => role(o) && o.at?.[0] && c[2] + o.at[0][2] - Math.hypot(c[0] - o.at[0][0], c[1] - o.at[0][1]) > 2 * ppyT);
       const hasMiss = read.r.items.some((it) => role(it));
       for (const alt of hasMiss && !missesPlaced ? alts : []) { const r0 = role(alt); if (r0 === "g" ? needG <= 0 : needB <= 0) continue;
-        const f = fin1(alt); if (!f || !f.at?.[0] || (r0 === "b" && !redOK(f)) || over(f.at[0])) continue;
+        const f = fin1(alt); if (!f || !f.at?.[0] || farMiss(f) || (r0 === "b" && !redOK(f)) || over(f.at[0])) continue;
         items.push(f); if (r0 === "g") needG--; else needB--; if (needG <= 0 && needB <= 0) break; } }
     // (update 723) best, 2nd best and worst kept in order of their numbers after the recount: best lowest, each strictly
     // better than the next (one showing the same average as the one before it is left out); renamed and recoloured to fit
@@ -296,7 +304,7 @@ export function teeAvoid(zones, { ppy, teeAt, reach = Infinity, par = 4, prior =
  *  the same distance from the pin. Best: the lowest such spot (8+ shots, at most 40% green, not a thin strip of fringe, not
  *  within 5 yds of water); 2nd best: the next lowest clear of it and no worse than the average miss; worst: the highest (8+
  *  shots, else 5+), clear of both. zones: the approach tab's shots ({ x, y, lie, s, px, py }), green ones included. */
-export function greenMisses(pool, { ppy, par = 4, from = null }) {
+export function greenMisses(pool, { ppy, par = 4, from = null, maxD = Infinity }) { // (update 1570) maxD: each circle's centre at most this many yds from the pin
   const P = ppy || 3, R = 8 * P, all = pool.filter((q) => q.s != null && q.x != null);
   const off = all.filter((q) => q.lie !== "green"), greens = all.filter((q) => q.lie === "green"); if (off.length < 8) return null;
   const pz = all.filter((q) => q.px != null); if (!pz.length) return null;
@@ -308,7 +316,8 @@ export function greenMisses(pool, { ppy, par = 4, from = null }) {
   const wet = off.filter((q) => q.lie === "water"), dry = (x, y) => !wet.some((q) => Math.hypot(q.x - x, q.y - y) <= R + 5 * P);
   const green40 = (x, y) => lieShare(lieAt, x, y, R, (l) => l === "green") <= 0.4;
   const apart = (o) => (x, y) => !o || Math.hypot(x - o.x, y - o.y) >= 2 * R - 2 * P;
-  const enough = (x, y) => enoughIn(zones, x, y, R, (z) => z.lie); // (update 1545: 10+ shots off the green, 6+ in one lie)
+  const enough0 = (x, y) => enoughIn(zones, x, y, R, (z) => z.lie); // (update 1545: 10+ shots off the green, 6+ in one lie)
+  const enough = (x, y) => Math.hypot(x - pin[0], y - pin[1]) / P <= maxD && enough0(x, y); /* (update 1570) and within maxD of the pin */
   const safe = (x, y) => enough(x, y) && green40(x, y) && dry(x, y) && !fringeStrip(inside(x, y), P, nearGreen);
   const best = bestAim(zones, { ppy: P, R: 8, minN: 10, prior: pr, lie: "miss", ok: safe }); if (!best) return null;
   const avgMiss = zones.reduce((t, z) => t + z.v, 0) / zones.length;
