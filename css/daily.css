@@ -6959,3 +6959,17 @@ html[data-theme] .club-table .witb-tags .witb-fixbtn:focus-visible { outline: 2p
 /* (update 1578) the number / loft picker: a row of chips for each make the data lumps together */
 .witb-res-part { display: flex; flex-direction: column; gap: 6px; }
 .witb-res-mk { margin: 0; font-weight: 800; font-size: 0.85rem; }
+/* (update 1579) Available Clubs: a ✕ at the end of each of the player's own clubs and sets (asks first) */
+html[data-theme] .club-table.witb-mine.witb-del :is(td, th).actions { display: table-cell !important; width: 36px; padding-left: 0 !important; padding-right: 4px !important; text-align: right; }
+html[data-theme] .club-table.witb-mine.witb-del td.actions .entry-del { opacity: 0.55; }
+html[data-theme] .club-table.witb-mine.witb-del tr:hover td.actions .entry-del, html[data-theme] .club-table.witb-mine.witb-del td.actions .entry-del:focus-visible { opacity: 1; color: var(--danger, #ff453a); }
+/* the number / loft picker wraps inside the table (no sideways scroll) */
+html[data-theme] .club-table tr.witb-resolve td { white-space: normal; max-width: 0; }
+html[data-theme] .club-table .witb-res, html[data-theme] .club-table .witb-res * { white-space: normal; }
+html[data-theme] .club-table .witb-res p { overflow-wrap: anywhere; }
+/* Add a club: the set's dropdown fits its cell (its list can be wider) */
+html[data-theme] .witb-add .club-add > .set-box { min-width: 0; width: 100%; flex: 1 1 auto !important; }
+html[data-theme] .witb-add .set-pick { min-width: 0 !important; width: 100% !important; max-width: 100% !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme] .witb-add .set-panel { min-width: 12rem; }
+html[data-theme] .club-table.witb-mine.witb-del td.actions .entry-del { position: static; transform: none; width: 2rem; height: 2rem; }
+html[data-theme] .witb-add .club-add > .set-box { align-self: stretch; } html[data-theme] .witb-add .set-pick { height: 100%; min-height: 2.75rem; border-radius: 8px; }

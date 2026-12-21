@@ -71,7 +71,11 @@ export function shotClubEstimator(bag) {
     let list = w && w.type === w.cat ? pool[w.cat] : null, gear = null;
     /* (update 1578) "Callaway/Titleist Apex MB 26/Vokey SM11": only the bag's clubs of those makes, and the shot takes that club's make */
     const gi = s.gear ? gearInfo(s.gear) : null, parts = gi ? splitMake(gi.brand, gi.model) : [];
-    if (list?.length && parts.length > 1) { const ks = new Set(parts.map((x) => nrmMk(`${x.brand} ${x.model}`))); list = list.filter((c) => ks.has(mkOf(c))); }
+    /* (update 1579) the bag's clubs of the shot's own make when it has any (a T100 shot isn't the bag's U505 2i); none: any of the
+       bag's (the data's newer clubs); a make lumped with slashes: only those makes */
+    if (list?.length && parts.length) { const ks = new Set(parts.map((x) => nrmMk(`${x.brand} ${x.model}`))), same = list.filter((c) => ks.has(mkOf(c)));
+      const waiting = (bag || []).some((c) => c.cat === w.cat && c.type === c.cat && ks.has(mkOf(c))); /* (its numbers not picked yet: no guess) */
+      list = waiting ? [] : same.length || parts.length > 1 ? same : list; }
     const d = list?.length ? distYds(s.dist) : null;
     const c = d ? list.reduce((a, b) => (Math.abs(yd(b) - d) < Math.abs(yd(a) - d) ? b : a)) : null;
     if (c && parts.length > 1) gear = `${kind || c.cat}|${`${c.brand || ""} ${c.model || ""}`.trim()}`;
