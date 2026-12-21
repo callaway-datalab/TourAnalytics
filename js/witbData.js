@@ -107,5 +107,7 @@ export async function tourBag(key, name, have = null, bag = null) { // (update 1
   const ov = await import("./productEdits.js").then((m) => m.bagOf(key)).catch(() => ({})), mk = (c) => `${c.brand} ${c.model}`.trim();
   for (const c of career) { c.dataInBag = c.inBag; if (Object.prototype.hasOwnProperty.call(ov, c.label)) c.inBag = !!ov[c.label] && ov[c.label] === mk(c); }
   for (const b of ballList) { b.dataInBag = b.inBag; if (Object.prototype.hasOwnProperty.call(ov, "Ball")) b.inBag = !!ov.Ball && ov.Ball === b.model; }
-  return { year, tour, events: recent.map((e) => `${PI.evName(e.event)} ${e.year}`), clubs, ball, career, balls: ballList };
+  /* (update 1577) the data's latest round (its date and how many rounds): when it changes, a new round is in, and the bag follows the Active clubs */
+  const stamp = `${rounds.reduce((m, r) => (String(r.date || "") > m ? String(r.date || "") : m), "")}|${rounds.length}`;
+  return { stamp, year, tour, events: recent.map((e) => `${PI.evName(e.event)} ${e.year}`), clubs, ball, career, balls: ballList };
 }

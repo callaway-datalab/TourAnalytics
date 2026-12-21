@@ -162,7 +162,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   const adminEdit = !!viewing && !!state.isAdmin; /* (update 1433) the admin, in a player's bag: can change it too */
   const readOnly = !!viewing && !caddieFor && !adminEdit; // (their caddie can change it)
   const ownKey = !viewing && state.profile?.clientKey && !state.isTeam && !state.profile?.kind ? state.profile.clientKey : null;
-  let library = [], inBag = [], rounds = [], loaded = false, tourAuto = []; // (update 1571) tourAuto: the active clubs already put in the bag once
+  let library = [], inBag = [], rounds = [], loaded = false, tourAuto = [], tourSync = null; /* (update 1577) tourSync: the tour data round the bag was last set from */ // (update 1571) tourAuto: the active clubs already put in the bag once
   const status = el("span", { class: "save-status", role: "status" });
 
   /* (update 1573) saved quietly (a line only when it fails); the stats data read again when the bag's yardages change (its plain
@@ -173,7 +173,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   const save = async () => {
     if (readOnly) return;
     status.textContent = "";
-    try { await saveLibrary(uid, library, inBag, caddieFor || (adminEdit ? entryKey : ownKey), { tourAuto }); status.textContent = ""; reTour(); }
+    try { await saveLibrary(uid, library, inBag, caddieFor || (adminEdit ? entryKey : ownKey), { tourAuto, tourSync }); status.textContent = ""; reTour(); }
     catch { status.textContent = "Not saved \u2014 check your connection"; }
   };
 
@@ -720,17 +720,32 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   /* (update 1571) the clubs the stats data has them playing now ("On tour"): put in the bag by themselves, each once (one the
      player then takes out stays out), in place of a club of the same kind and type; never on the admin's or a viewer's visit */
   const autoKey = (c) => `${c.cat}|${c.type}|${nrm(`${c.brand || ""} ${c.model || ""}`)}`;
+  /* (update 1577) the tour data's Active clubs (the ones hit at the last events) are the bag: after each new round in the data, every
+     Active club goes in, in place of the bag's club in that slot (the same club and number or loft), whatever was picked or entered
+     since. A plain "Iron" / "Wedge" (no numbers or lofts in the data): the bag's irons / wedges become that make, number for number
+     (their stock yardages kept); none in the bag: it goes in to have its numbers picked. Between rounds the bag is the player's to
+     change (it only drives Enter New Round); the admin's visit counts too */
   const syncActive = (T) => {
-    if (readOnly || adminEdit || !T || !loaded) return;
-    const same = (a, b) => (a.cat === b.cat && a.type === b.type) && nrm(clubMake(a)) === nrm(`${b.brand || ""} ${b.model || ""}`);
-    let changed = false;
-    for (const t of T.career) { if (!t.inBag || !t.cat || !t.type || isGeneric(t)) continue; /* (update 1573: an iron with no number, a wedge with no loft: picked in Available Clubs first) */ const k = autoKey(t); if (tourAuto.includes(k)) continue;
-      let c = library.find((y) => same(y, t));
-      if (!c) { c = { id: newClubId(), cat: t.cat, type: t.type, brand: t.brand, model: t.model, note: "From the stats data" }; library = [...library, c]; }
-      if (!inBag.includes(c.id)) { const out = new Set(inBag.filter((id) => { const o = library.find((y) => y.id === id); return o && o.cat === c.cat && o.type === c.type; }));
-        const next = [...inBag.filter((id) => !out.has(id)), c.id]; if (next.length > MAX_CLUBS) continue; /* (a full bag: tried again next time) */ inBag = next; }
-      tourAuto = [...tourAuto, k]; changed = true; }
-    if (changed) { draw(); save(); } };
+    if (readOnly || !T || !loaded || !T.stamp || tourSync === T.stamp) return;
+    const mk = (t) => nrm(`${t.brand || ""} ${t.model || ""}`), libOf = (id) => library.find((y) => y.id === id);
+    const get = (t, type, extra = {}) => { let c = library.find((y) => y.cat === t.cat && y.type === type && nrm(clubMake(y)) === mk(t));
+      if (!c) { c = { id: newClubId(), cat: t.cat, type, brand: t.brand, model: t.model, note: STATS_NOTE, ...extra }; library = [...library, c]; } return c; };
+    let bag = [...inBag];
+    const put = (c, outIf) => { bag = bag.filter((id) => { const o = libOf(id); return !o || o.id === c.id || !outIf(o); }); if (!bag.includes(c.id)) bag.push(c.id); };
+    const act = T.career.filter((t) => t.inBag && t.cat && t.type);
+    const byMake = (x) => isGeneric(x) || x.est; /* (a club worked out by yardage: the data only knows the make) */
+    for (const t of act.filter((x) => !byMake(x))) { const was = bag.map(libOf).find((o) => o && o.cat === t.cat && o.type === t.type), c = get(t, t.type, { yards: was?.yards || "" }); put(c, (o) => o.cat === c.cat && o.type === c.type); }
+    const makes = new Map(); for (const t of act.filter(byMake)) { const k = `${t.cat}|${mk(t)}`; if (!makes.has(k)) makes.set(k, { ...t, type: t.cat }); }
+    for (const t of makes.values()) {
+      const mine0 = bag.map(libOf).filter((o) => o && o.cat === t.cat && !isGeneric(o));
+      if (mine0.some((o) => nrm(clubMake(o)) === mk(t))) { bag = bag.filter((id) => { const o = libOf(id); return !(o && o.cat === t.cat && !isGeneric(o) && nrm(clubMake(o)) !== mk(t) && mine0.some((m) => m.type === o.type && nrm(clubMake(m)) === mk(t))); }); continue; } /* (already that make) */
+      if (mine0.length) { for (const o of mine0) { const c = get(t, o.type, { yards: o.yards || "" }); if (!c.yards && o.yards) library = library.map((y) => (y.id === c.id ? { ...y, yards: o.yards } : y)); put(c, (x) => x.cat === o.cat && x.type === o.type); } continue; }
+      const c = get(t, t.cat); put(c, (o) => o.cat === t.cat && isGeneric(o)); }
+    tourSync = T.stamp;
+    const keep = new Set(bag.filter((id) => !inBag.includes(id) || act.some((t) => { const o = libOf(id); return o && o.cat === t.cat && (o.type === t.type || isGeneric(t) || t.est) && nrm(clubMake(o)) === mk(t); })));
+    while (bag.length > MAX_CLUBS) { const i = bag.findLastIndex((id) => !keep.has(id)); if (i < 0) break; bag.splice(i, 1); } /* (a full bag: the Active clubs stay; the player's others go, last added first) */
+    if (bag.length > MAX_CLUBS) bag = bag.slice(0, MAX_CLUBS);
+    inBag = bag; draw(); save(); };
   // eslint-disable-next-line prefer-const
   tourBox = tourCard(dataKey, dataName, (T) => { tourT = T; draw(); /* (update 842: into the one table) */ if (T && !readOnly && !tourBox.querySelector(".witb-fill")) { const b = el("button", { type: "button", class: "btn ghost witb-fill" }, "Add the career to the list (and today\u2019s clubs to the bag)"); b.addEventListener("click", () => fillFrom(T, false)); tourBox.append(b); }
     if (T && !filled && loaded && !library.length && !adminEdit) { filled = true; fillFrom(T, true); } syncActive(T); }, () => (loaded ? bagNow() : null)); /* (update 1433: never filled by the admin's visit) (update 1573: the bag, for the yardages) */
@@ -757,7 +772,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   const unBag = watchBagDoc(uid, (d) => {
     if (loaded) return; // after the first load the page is the source of truth
     loaded = true;
-    ({ library, inBag } = libraryFrom(d)); tourAuto = Array.isArray(d.tourAuto) ? d.tourAuto : [];
+    ({ library, inBag } = libraryFrom(d)); tourAuto = Array.isArray(d.tourAuto) ? d.tourAuto : []; tourSync = d.tourSync || null;
     draw();
     if (!Array.isArray(d.library) && library.length) save(); // first visit after the update: keep the built list
     if (!library.length && tourT && !filled && !adminEdit) { filled = true; fillFrom(tourT, true); } // (update 828: an empty bag, from the stats data)
