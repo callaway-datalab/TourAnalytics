@@ -2846,6 +2846,10 @@ html[data-theme] .pr-course.prc[hidden], html[data-theme] .pr-course[hidden] { d
 .cp-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
 .cp-head .cp-make { font-size: 1.05rem; }
 .cp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0 0 14px; }
+/* (update 1571) the pop-up's Entered and Tour numbers, one row above the other, column for column */
+.cp-rows { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 8px; align-items: stretch; margin: 0 0 14px; }
+.cp-rlab { align-self: center; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; padding-right: 4px; }
+@media (max-width: 520px) { .cp-rows { gap: 6px; } .cp-rows .cp-tile { padding: 8px 8px; } .cp-rows .cp-tile b { font-size: 0.98rem; white-space: nowrap; letter-spacing: -0.01em; } .cp-rows .cp-tile span { font-size: 0.6rem; letter-spacing: 0.04em; } .cp-rlab { writing-mode: vertical-rl; transform: rotate(180deg); padding: 0; } }
 .cp-tile { background: rgba(127, 127, 127, 0.1); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
 .cp-tile b { font-size: 1.25rem; font-variant-numeric: tabular-nums; } .cp-tile span { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
 .cp-tile b.pos, .cp-evs td.pos { color: #30d158; } .cp-tile b.neg, .cp-evs td.neg { color: #ff453a; }
@@ -3096,10 +3100,14 @@ html[data-theme] .td-agg-t2 .td-agg-dc { padding-left: 6px !important; padding-r
 html[data-theme] .td-agg-db .z { display: none; }
 /* (update 1119) My bag: the player's bag's columns (Club, Brand / model, Seasons, Rounds, SG per round); your own rounds,
    strokes gained, Edit and Remove are in each club's pop-up */
-html[data-theme] .club-table.witb-mine :is(td, th):is(.c-rounds, .c-sg, .actions) { display: none !important; }
+html[data-theme] .club-table.witb-mine :is(td, th):is(.c-rounds, .c-esr, .c-sg, .actions) { display: none !important; }
 /* (update 1549) no stats data behind the bag: the tour columns (all dashes) go, your own rounds and SG per attempt show, phones too */
-html[data-theme] .club-table.witb-mine.witb-owncols :is(td, th):is(.c-rounds, .c-sg) { display: table-cell !important; }
+html[data-theme] .club-table.witb-mine.witb-owncols :is(td, th):is(.c-rounds, .c-esr, .c-sg) { display: table-cell !important; }
 html[data-theme] .club-table.witb-mine.witb-owncols :is(td, th):is(.c-trd, .c-tsg, .c-tsh) { display: none !important; }
+/* (update 1571) tour numbers and entered rounds both: all six columns (phones too), under a Tour and an Entered heading */
+html[data-theme] .club-table.witb-mine.witb-both :is(td, th):is(.c-rounds, .c-esr, .c-sg, .c-trd, .c-tsg, .c-tsh) { display: table-cell !important; }
+html[data-theme] .club-table.witb-both th.witb-g { text-align: center; border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding-bottom: 4px; }
+html[data-theme] .club-table.witb-both tr.witb-grp th[rowspan] { vertical-align: bottom; }
 .witb-mine tr.witb-virt td { color: color-mix(in srgb, currentColor 78%, transparent); }
 .witb-mine tr.witb-virt td .c-club strong, .witb-mine tr.witb-virt strong { font-weight: 600; }
 .witb-pop-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
@@ -4376,8 +4384,12 @@ html[data-theme] .st-cmp .td.cx > .cx-card:first-child { margin-top: 0 !importan
    rankings (top, the player picked and their neighbours, the bottom), then the tour's stories, as the Player Stats cards */
 html[data-theme] .rk-on .stats-row2 { display: none !important; } /* (the stat and categories are picked on the card) */
 html[data-theme] .rk-on .sg-panel { display: block; }
+/* (update 1571) no space between the cards, as on Player Stats: the panel's 1rem gap and each card's 12px margin went on top of
+   the pills' own padding; side by side on a computer the columns meet and are the same height */
+html[data-theme] .rk-on .sg-panel { gap: 0 !important; align-items: stretch !important; }
+html[data-theme] .rk-on .sg-panel > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 @media (min-width: 900px) {
-  html[data-theme] .rk-on .sg-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
+  html[data-theme] .rk-on .sg-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0; }
   html[data-theme] .rk-on .sg-panel > .rk-full, html[data-theme] .rk-on .sg-panel > :not(.pm-block) { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {

@@ -5,7 +5,7 @@ import * as PI from "./playerInsights.js";
 import { gearInfo } from "./sg.js";
 // (the club order as bag.js sorts it: driver, woods, hybrids, irons, wedges, putter; kept here so this needs no database)
 function clubRank(label) { const t = String(label), n = parseFloat(t.replace(/[^\d.]/g, "")) || 0;
-  if (/^driver/i.test(t)) return n / 100; if (/^non\W*driver/i.test(t)) return 0.5; if (/^\d+w$/i.test(t)) return 1 + n / 100; if (/^\d+H$/.test(t)) return 2 + n / 100; if (/^\d+i$/i.test(t)) return 3 + n / 100;
+  if (/^driver/i.test(t)) return n / 100; if (/^non\W*driver/i.test(t)) return 0.5; if (/^\d+w$/i.test(t)) return 1 + n / 100; if (/^\d+H$/.test(t)) return 2 + n / 100; if (/^\d+i$/i.test(t)) return 3 + n / 100; if (/^iron$/i.test(t)) return 3.5;
   if (/^PW$/i.test(t)) return 3.98; if (/^AW$/i.test(t)) return 3.99; if (/wedge/i.test(t)) return 4 + n / 1000; if (/putter/i.test(t)) return 5; return 6; }
 
 const deg = (n) => `${n}°`;
@@ -25,6 +25,9 @@ export function witbClub(label, kind) {
   const l = num(/(\d{2})\s*(?:°|deg|degree)?\s*(?:wedge|w)?$/) ?? num(/(\d{2})\s*(?:°|deg)/); if (l && l >= 40 && l <= 66) return { cat: "Wedge", type: deg(near(WEDGE_LOFTS, l)) };
   if (/^(sw|sand)/.test(t)) return { cat: "Wedge", type: "Wedge" };
   if (/^(lw|lob)/.test(t)) return { cat: "Wedge", type: "Wedge" };
+  /* (update 1571) the data's plain "Iron" and "Wedge" (no number or loft: every iron, or wedge, as one): a club the bag can hold */
+  if (/^irons?$/.test(t)) return { cat: "Iron", type: "Iron" };
+  if (/^wedges?$/.test(t)) return { cat: "Wedge", type: "Wedge" };
   return null;
 }
 

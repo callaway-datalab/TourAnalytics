@@ -11,7 +11,7 @@ export const CLUB_TYPES = {
   "Non-Driver": ["Non-Driver"], // (update 1285: a wood or hybrid from the stats data, which can't say which; the player can edit it to what it is)
   "Fairway Wood": ["2w", "3w", "4w", "5w", "7w", "9w", "11w"],
   Hybrid: ["2H", "3H", "4H", "5H", "6H", "7H"],
-  Iron: ["1i", "2i", "3i", "4i", "5i", "6i", "7i", "8i", "9i", "PW", "AW"],
+  Iron: ["1i", "2i", "3i", "4i", "5i", "6i", "7i", "8i", "9i", "PW", "AW", "Iron"], // (update 1571: "Iron": which one not recorded, as the stats data's irons)
   Wedge: [...deg([44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64]), "Wedge"],
   Putter: ["Putter"],
 };
@@ -34,6 +34,7 @@ export function clubRank(label) {
   if (/^\d+w$/i.test(s)) return 1 + n / 100;
   if (/^\d+H$/.test(s)) return 2 + n / 100;
   if (/^\d+i$/i.test(s)) return 3 + n / 100;
+  if (/^iron$/i.test(s)) return 3.5; // (update 1571)
   if (/^PW$/i.test(s)) return 3.98;
   if (/^AW$/i.test(s)) return 3.99;
   if (/wedge/i.test(s)) return 4 + n / 1000;
@@ -110,10 +111,10 @@ export function libraryFrom(d) {
 }
 
 /** Save the library and which clubs are in the bag (the bag itself is copied to .clubs). */
-export function saveLibrary(uid, library, inBag, playerKey = null) {
+export function saveLibrary(uid, library, inBag, playerKey = null, extra = {}) { // (update 1571) extra: more fields (tourAuto)
   const clubs = inBag.map((id) => library.find((c) => c.id === id)).filter(Boolean)
     .map(({ id, cat, type, brand, model, note, shaft = "", flex = "", weight = "", yards = "" }) => ({ id, cat, type, brand, model, note, shaft, flex, weight, yards }));
-  return setDoc(doc(db, "bags", uid), { library, inBag, clubs: clubs.slice(0, MAX_CLUBS), ...(playerKey ? { playerKey } : {}), updatedAt: serverTimestamp() }, { merge: true });
+  return setDoc(doc(db, "bags", uid), { library, inBag, clubs: clubs.slice(0, MAX_CLUBS), ...(playerKey ? { playerKey } : {}), ...extra, updatedAt: serverTimestamp() }, { merge: true });
 }
 
 /** Does a shot's club match this library club? */
