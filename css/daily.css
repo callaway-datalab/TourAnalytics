@@ -6925,3 +6925,22 @@ button.wb-slot:hover, button.wb-slot:focus-visible { background: color-mix(in sr
 /* the On tour / Which irons? tags go under the club's name when the column is narrow (never over Brand / model) */
 html[data-theme] .club-table.witb-mine td.c-club .c-lab { white-space: normal; }
 html[data-theme] .club-table.witb-mine td.c-club .c-lab .tag { position: static !important; transform: none !important; white-space: nowrap; display: inline-block; vertical-align: 1px; margin: 2px 0 2px 6px !important; }
+/* (update 1574) My Clubs: Tour / Entered Rounds toggle, sortable headings, sections that open and close, the club in one cell */
+html[data-theme] .witb-mode { display: inline-flex; margin: 0 0 12px; }
+html[data-theme] .witb-mode .seg-btn { flex: none; min-height: 2.2rem; padding: 0 16px; }
+.club-table .witb-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
+.club-table .witb-sort:hover, .club-table .witb-sort.on { color: var(--bx-gold, #e3b866); }
+.club-table .witb-sort:focus-visible { outline: 2px solid var(--bx-gold, #e3b866); outline-offset: 2px; }
+.club-table .witb-arr { font-size: 0.7em; min-width: 0.8em; }
+.club-table th.num .witb-sort { justify-content: flex-end; }
+.club-table .witb-gbtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; padding: 4px 8px; }
+.club-table .witb-gbtn:hover { color: var(--ink, #fff); }
+.club-table .witb-gbtn:focus-visible { outline: 2px solid var(--bx-gold, #e3b866); outline-offset: 2px; }
+html[data-theme] .club-table.witb-mine td.c-club, html[data-theme] .club-table.witb-mine td.c-club .club-note { text-align: left !important; }
+html[data-theme] .club-table.witb-mine th.c-club { text-align: left; }
+.witb-nm { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.witb-nm .set-caret { color: var(--muted); }
+.witb-tl { flex: none; min-width: 2.6em; font-weight: 800; color: var(--bx-gold, #e3b866); }
+.witb-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+html[data-theme] .club-table .witb-tags .tag { display: inline-block !important; position: static !important; transform: none !important; margin: 0 !important; }
+.club-table.witb-mine td.c-club .club-note { display: block; }
