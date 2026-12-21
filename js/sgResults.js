@@ -102,6 +102,8 @@ export function resultsView(S, rounds, field) {
   if (S.resPopup) st.resTour = "all";
   else { const g = TP.getTour(), was = st.resTour; st.resTour = g === TP.ALL_TOURS ? (toursAll.length > 1 ? "all" : toursAll[0] || "all") : toursAll.includes(g) ? g : toursAll[0] || "all";
     if (was && was !== st.resTour && !st.resKeyKeep) { st.resOpen = false; st.resX = null; }
+    /* (update 1584) the player's own tours from their rounds (only entered ones: Practice), so the top bar can show Practice */
+    if (toursAll.length && me?.key) { TP.setPlayerTours(me.key, toursAll); if (rsAll.some((r) => r.entered)) TP.setHasEntered(me.key, true); }
     if (toursAll.length) { TP.setTourOptions(toursAll); TP.showing(st.resTour === "all" ? TP.ALL_TOURS : st.resTour); } }
   const rs0 = rsAll.filter((r) => st.resTour === "all" || r.tour === st.resTour);
   /* (update 1458) entered rounds (the Practice tour) are your own rounds, never a tour's tournament: no official leaderboard,

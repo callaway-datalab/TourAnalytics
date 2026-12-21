@@ -19,7 +19,7 @@ let pTours = {}; try { pTours = JSON.parse(localStorage.getItem(LSP) || "{}") ||
 export function setPlayerTours(key, list) {
   const xs = [...new Set((list || []).map(String).filter((t) => t && t !== ALL_TOURS))];
   if (!key || !xs.length || xs.join("|") === (pTours[key] || []).join("|")) return;
-  pTours[key] = xs; const ks = Object.keys(pTours); if (ks.length > 200) delete pTours[ks[0]];
+  pTours[key] = xs; if (key === currentPlayer()?.key) toTheirs(); /* (update 1584) a player found to have other tours than the one showing (only Practice): theirs */ const ks = Object.keys(pTours); if (ks.length > 200) delete pTours[ks[0]];
   try { localStorage.setItem(LSP, JSON.stringify(pTours)); } catch { /* */ }
 }
 /** the tours the top bar offers (All is added when there are two or more): the picked player's, once known; else every tour */
