@@ -22,14 +22,33 @@ export async function clubPop({ kicker, title, make, inBag, tiles = [], rows = n
   const { popup } = await import("./insightPages.js");
   const list = evs ? [...evs].sort((a, b) => String(b.date || b.year).localeCompare(String(a.date || a.year))) : [];
   const btn = action ? el("button", { type: "button", class: `btn${inBag ? " ghost" : ""} cp-act` }, inBag ? "Remove from Bag" : "Put in Bag") : null, msg = el("p", { class: "muted small", role: "status" });
+  /* (update 1575) a club played in more than one year: a year filter; a year shows that year's tour numbers (from its
+     tournaments) in place of the career's, and only that year's tournaments */
+  const years = [...new Set(list.map((e) => String(e.year || "")).filter(Boolean))].sort().reverse();
+  let yr = null;
+  const topBox = el("div"), evBox = el("div");
+  const yearTiles = (xs) => { const n = xs.reduce((t, e) => t + (e.rounds || 0), 0), sgs = xs.filter((e) => e.sg != null), sh = sgs.reduce((t, e) => t + (e.shots || 0), 0), sg = sgs.reduce((t, e) => t + e.sg, 0), rn = sgs.reduce((t, e) => t + (e.rounds || 0), 0);
+    const pn = (v, dp) => [v == null ? "\u2014" : sgF(v, dp), v == null ? "" : v >= 0 ? "pos" : "neg"];
+    return [["Season", yr], ["Rounds", String(n)], ["SG / Round", ...pn(rn ? sg / rn : null, 2)], ["SG / Attempt", ...pn(sh ? sg / sh : null, 3)]]; };
+  const drawTop = () => {
+    const ls = yr ? list.filter((e) => String(e.year) === yr) : list;
+    const rows0 = rows && yr ? rows.map(([lab, ts]) => (lab === "Tour" ? [lab, yearTiles(ls)] : [lab, ts])) : rows, tiles0 = yr && !rows?.length ? yearTiles(ls) : tiles;
+    { const rows = rows0, tiles = tiles0;
+      mount(topBox, rows?.length ? el("div", { class: "cp-rows" }, rows.flatMap(([lab, ts]) => [el("span", { class: "cp-rlab" }, lab), ...ts.map(([k, v, cls]) => el("div", { class: "cp-tile" }, [el("b", { class: cls || "" }, v), el("span", {}, k)]))]))
+      : tiles.length ? el("div", { class: "cp-tiles" }, tiles.map(([k, v, cls]) => el("div", { class: "cp-tile" }, [el("b", { class: cls || "" }, v), el("span", {}, k)]))) : null); }
+    { const list = ls; mount(evBox, list.length ? el("div", { class: "ip-tw" }, el("table", { class: "ip-t cp-evs" }, [el("thead", {}, el("tr", {}, ["Tournament", "Year", "Rounds", ...(list.some((e) => e.sg != null) ? ["Shots", "SG per round", "SG per shot"] : [])].map((h, i) => el("th", { class: i >= 1 ? "num" : null }, h)))),
+      el("tbody", {}, list.map((e) => el("tr", {}, [el("td", {}, e.event || "—"), el("td", { class: "num" }, String(e.year || "")), el("td", { class: "num" }, String(e.rounds)),
+        ...(list.some((x) => x.sg != null) ? [el("td", { class: "num" }, e.shots ? String(e.shots) : "—"), el("td", { class: `num ${e.sg == null ? "" : e.sg / Math.max(1, e.rounds) >= 0 ? "pos" : "neg"}` }, e.sg == null ? "—" : sgF(e.sg / Math.max(1, e.rounds))), el("td", { class: `num ${e.sg == null || !e.shots ? "" : e.sg >= 0 ? "pos" : "neg"}` }, e.sg == null || !e.shots ? "—" : sgF(e.sg / e.shots, 3))] : [])])))])) : evNote ? el("p", { class: "muted small" }, evNote) : null); }
+  };
+  const yrSeg = years.length > 1 ? el("div", { class: "seg cp-years", role: "group", "aria-label": "Year" }, [null, ...years].map((y) => {
+    const b = el("button", { type: "button", class: `seg-btn${y === yr ? " on" : ""}`, "aria-pressed": String(y === yr) }, y || "All");
+    b.addEventListener("click", () => { yr = y; for (const x of yrSeg.children) { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); } drawTop(); }); return b; })) : null;
+  drawTop();
   const close = popup(title, [
     el("div", { class: "cp-head" }, [el("strong", { class: "cp-make" }, make || "—"), inBag ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null]),
-    rows?.length ? el("div", { class: "cp-rows" }, rows.flatMap(([lab, ts]) => [el("span", { class: "cp-rlab" }, lab), ...ts.map(([k, v, cls]) => el("div", { class: "cp-tile" }, [el("b", { class: cls || "" }, v), el("span", {}, k)]))]))
-      : tiles.length ? el("div", { class: "cp-tiles" }, tiles.map(([k, v, cls]) => el("div", { class: "cp-tile" }, [el("b", { class: cls || "" }, v), el("span", {}, k)]))) : null,
+    yrSeg, topBox,
     extra ? el("div", { class: "cp-extra" }, extra) : null,
-    list.length ? el("div", { class: "ip-tw" }, el("table", { class: "ip-t cp-evs" }, [el("thead", {}, el("tr", {}, ["Tournament", "Year", "Rounds", ...(list.some((e) => e.sg != null) ? ["Shots", "SG per round", "SG per shot"] : [])].map((h, i) => el("th", { class: i >= 1 ? "num" : null }, h)))),
-      el("tbody", {}, list.map((e) => el("tr", {}, [el("td", {}, e.event || "—"), el("td", { class: "num" }, String(e.year || "")), el("td", { class: "num" }, String(e.rounds)),
-        ...(list.some((x) => x.sg != null) ? [el("td", { class: "num" }, e.shots ? String(e.shots) : "—"), el("td", { class: `num ${e.sg == null ? "" : e.sg / Math.max(1, e.rounds) >= 0 ? "pos" : "neg"}` }, e.sg == null ? "—" : sgF(e.sg / Math.max(1, e.rounds))), el("td", { class: `num ${e.sg == null || !e.shots ? "" : e.sg >= 0 ? "pos" : "neg"}` }, e.sg == null || !e.shots ? "—" : sgF(e.sg / e.shots, 3))] : [])])))])) : evNote ? el("p", { class: "muted small" }, evNote) : null,
+    evBox,
     btn ? el("div", { class: "cp-btns" }, [btn]) : null, msg], kicker);
   btn?.addEventListener("click", async () => { btn.disabled = true; msg.textContent = "Saving…"; try { await action(!inBag); close(); } catch (err) { console.error(err); btn.disabled = false; msg.textContent = "Couldn’t save that. Only the admin can change a tour player’s bag."; } });
   return close;
@@ -46,7 +65,7 @@ function tourCard(key, name, onData, bagFn = null) { // (update 1573) bagFn: the
   const load = () => tourBag(key, name, null, bagFn?.() || null).then((T) => {
     if (!T || !T.clubs.length) { box.hidden = true; onData?.(null); return; }
     const fmt = (v) => (v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}`);
-    // (update 830) the whole career, grouped as My Bag is (Drivers, Fairway woods … Putters, then the balls); the ones in the bag now lit
+    // (update 830) the whole career, grouped as My Current Bag is (Drivers, Fairway woods … Putters, then the balls); the ones in the bag now lit
     // (update 831) the data's own kinds: Drivers apart from Non-Drivers (woods and irons off the tee), Irons apart from Wedges;
     // each group best first by strokes gained per round, the values coloured
     const GROUPS = [["Driver", "Drivers"], ["Non-Driver", "Non-Driver"], ["Fairway Wood", "Fairway woods"], ["Hybrid", "Hybrids"], ["Iron", "Irons"], ["Wedge", "Wedges"], ["Putter", "Putters"], [null, "Other clubs"]];
@@ -54,7 +73,7 @@ function tourCard(key, name, onData, bagFn = null) { // (update 1573) bagFn: the
     const bySg = (a, b) => (b.sg ?? -99) - (a.sg ?? -99);
     const sgTd = (v, dp = 2) => el("td", { class: "num strong", style: v == null ? "" : `color:${sgColor(v * (dp === 3 ? 20 : 1))}` }, v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(dp)}`);
     const rows = [];
-    // irons of the same model are a set, one row ("4 Iron–PW set"), as My Bag shows them
+    // irons of the same model are a set, one row ("4 Iron–PW set"), as My Current Bag shows them
     const setsOf = (list) => { const by = new Map(); for (const c of list) { const k = `${c.brand} ${c.model}`.trim().toLowerCase(); (by.get(k) || by.set(k, []).get(k)).push(c); }
       const out = []; for (const xs of by.values()) { if (xs.length < 2) { out.push(...xs); continue; } out.push({ ...xs[0], label: `${xs[0].label}–${xs.at(-1).label} set`, rounds: Math.max(...xs.map((x) => x.rounds)), sg: xs.reduce((t, x) => t + (x.sg || 0) * x.rounds, 0) / Math.max(1, xs.reduce((t, x) => t + x.rounds, 0)), seasons: (() => { const y = [...new Set(xs.flatMap((x) => [...(x.yrs || [])]))].sort(); return y.length > 1 ? `${y[0]}-${String(y.at(-1)).slice(2)}` : y[0] || xs[0].seasons; })(), inBag: xs.some((x) => x.inBag), n: xs.length, members: xs, shots: xs.reduce((t, x) => t + (x.shots || 0), 0) }); }
       return out.sort(bySg); };
@@ -298,8 +317,8 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     saveB.addEventListener("click", async () => {
       const next = { ...c, cat: ecat.value, type: etype.value, brand: eb.value.trim(), model: em.value.trim(), note: en.value.trim(),
         shaft: es.value.trim(), flex: ef.value, weight: ew.value ? String(Math.round(Number(ew.value))) : "", yards: ey.value ? String(Math.round(Number(ey.value))) : "" };
-      /* (update 1573) a club in My Bag needs its stock yardage (all but the putter) */
-      if (inBag.includes(c.id) && next.cat !== "Putter" && !isGeneric(next) && !(Number(next.yards) > 0)) { flash("A club in My Bag needs its stock yardage (how far you carry it on a stock shot).", "error"); ey.focus(); return; }
+      /* (update 1573) a club in My Current Bag needs its stock yardage (all but the putter) */
+      if (inBag.includes(c.id) && next.cat !== "Putter" && !isGeneric(next) && !(Number(next.yards) > 0)) { flash("A club in My Current Bag needs its stock yardage (how far you carry it on a stock shot).", "error"); ey.focus(); return; }
       /* (update 1430) a new name: the stats data's club of that name follows (every event); the same club and name as another in the list: the two merge */
       const tm = tourMatch(c), renamed = nrm(clubMake(next)) !== nrm(clubMake(c)), twin = library.find((x) => x.id !== c.id && x.cat === next.cat && x.type === next.type && nrm(clubMake(x)) === nrm(clubMake(next)));
       /* (update 1433) a merge is asked about first */
@@ -351,7 +370,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   /* ---------- the list and the bag ---------- */
   const listBox = el("div");
   const bagBox = el("div");
-  /* (update 1573) My Bag: an iron needs its number and a wedge its loft (the stats data's plain "Iron" / "Wedge" can't go in until
+  /* (update 1573) My Current Bag: an iron needs its number and a wedge its loft (the stats data's plain "Iron" / "Wedge" can't go in until
      they're picked: resolving), and every club but the putter its stock yardage (bagEdit: the one open to fill it in) */
   const isGeneric = (c) => !!c && ((c.cat === "Iron" && c.type === "Iron") || (c.cat === "Wedge" && c.type === "Wedge"));
   const needsYards = (c) => !!c && c.cat !== "Putter" && !(Number(c.yards) > 0);
@@ -385,11 +404,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   const sameKind = (c) => (c.cat === "Driver" || c.cat === "Putter" ? c.cat : clubLabel(c)); // "the same club": any driver; otherwise the same club (7i, 56° wedge)
   const fmtAtt = (v) => (v == null ? "\u2014" : (Math.round(v * 10) / 10).toFixed(1));
   const sgRCell = (v) => el("td", { class: "num c-esr", style: v == null ? "" : `color:${sgColor(v)}` }, v == null ? "\u2014" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}`); // (update 1571) entered rounds' SG a round
-  /* (update 1573) My Clubs' first column: in My Bag (✓) or not (+); "?" a club that needs its number or loft first */
+  /* (update 1573) My Clubs' first column: in My Current Bag (✓) or not (+); "?" a club that needs its number or loft first */
   const bagCell = (on, fn, { fix = false, part = false, label = "" } = {}) => {
     if (readOnly) return el("td", { class: "c-bag" }, on ? el("span", { class: "witb-bagbtn on ro", title: "In the bag" }, "\u2713") : null);
     const b = el("button", { type: "button", class: `witb-bagbtn${on ? " on" : ""}${part ? " part" : ""}${fix ? " fix" : ""}`, "aria-pressed": String(on),
-      title: on ? "In My Bag: tap to take it out" : fix ? "Pick its number or loft first" : "Put it in My Bag", "aria-label": on ? `Take ${label} out of My Bag` : `Put ${label} in My Bag` }, on ? "\u2713" : fix ? "?" : "+");
+      title: on ? "In My Current Bag: tap to take it out" : fix ? "Pick its number or loft first" : "Put it in My Current Bag", "aria-label": on ? `Take ${label} out of My Current Bag` : `Put ${label} in My Current Bag` }, on ? "\u2713" : fix ? "?" : "+");
     b.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
     return el("td", { class: "c-bag" }, b); };
   const fixTag = (c) => (isGeneric(c) ? el("span", { class: "tag witb-fix" }, c.cat === "Iron" ? "Which irons?" : "Which lofts?") : null);
@@ -413,7 +432,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   const tourMatch = (c) => (tourT?.career || []).filter((t) => ndSame(c, t) && nrm(`${t.brand} ${t.model}`) === nrm(clubMake(c)));
   const tAgg = (list) => { if (!list.length) return null; const n = list.reduce((a, t) => a + (t.rounds || 0), 0), yrs = [...new Set(list.flatMap((t) => [...(t.yrs || [])]))].sort();
     return { rounds: Math.max(...list.map((t) => t.rounds || 0)), sg: (() => { const L = list.filter((t) => t.sg != null), m = L.reduce((a, t) => a + (t.rounds || 0), 0); return m ? L.reduce((a, t) => a + t.sg * (t.rounds || 0), 0) / m : null; })(), /* (update 1285: a Non-Driver has none) */ seasons: yrs.length > 1 ? `${yrs[0]}-${String(yrs.at(-1)).slice(2)}` : yrs[0] || list[0].seasons || "", shot: perShot(list), gear: list[0].gear || null, inBag: list.some((t) => t.inBag) }; };
-  const tourCells = (a) => [el("td", { class: "num c-trd" }, a ? String(a.rounds) : "\u2014"),
+  const tourCells = (a, zero = false) => [el("td", { class: "num c-trd" }, a ? String(a.rounds) : zero ? "0" : "\u2014"), /* (update 1575) zero: one of their clubs the stats data has no shots with (0 rounds, not blank) */
     el("td", { class: "num c-tsg strong", style: a?.sg == null ? "" : `color:${sgColor(a.sg)}` }, a?.sg == null ? "\u2014" : `${a.sg >= 0 ? "+" : ""}${a.sg.toFixed(2)}`),
     el("td", { class: "num c-tsh strong", style: a?.shot == null ? "" : `color:${sgColor(a.shot * 20)}` }, a?.shot == null ? "\u2014" : `${a.shot >= 0 ? "+" : ""}${a.shot.toFixed(3)}`)];
   const dataNote = (gear) => { const t = gear ? notesOfData()[gear] : null; return t ? el("span", { class: "club-note witb-dnote" }, t) : null; };
@@ -430,7 +449,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const gen = parts.some(isGeneric), toBag = () => { if (!canAdd) { flash("This club from the stats data can\u2019t be told apart (no club type): edit it first.", "error"); return; } if (gen) { resolving = { v: vKey(parts.find(isGeneric)) }; draw(); return; } go(); };
     const tr = el("tr", { class: `club-row witb-virt${inSet ? " in-set" : ""}`, "data-rk": `v:${vKey(gen ? parts.find(isGeneric) : t)}`, ...(!canAdd ? {} : { tabindex: "0", role: "button", title: "From the stats data. Tap for its numbers." }) }, [
       bagCell(false, toBag, { fix: gen, label: t.label }),
-      el("td", { class: "c-club" }, clubCell({ lbl: t.label, make: `${t.brand} ${t.model}`.trim(), tags: [t.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null, gen ? fixTag(parts.find(isGeneric)) : null, t.est ? el("span", { class: "tag witb-est", title: "Its club worked out from the distance and your stock yardages" }, "est.") : null],
+      el("td", { class: "c-club" }, clubCell({ lbl: t.label, make: `${t.brand} ${t.model}`.trim(), tags: [gen ? fixTag(parts.find(isGeneric)) : null, t.est ? el("span", { class: "tag witb-est", title: "Its club worked out from the distance and your stock yardages" }, "est.") : null],
         extra: [origEl(parts.map((x) => x.gear)) /* (update 1432) */, dataNote(t.gear)] })), ...tourCells(tAgg(t.members || [t])), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-esr" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, add)]);
     const go = () => { const xs = addAll(); if (xs.length === 1) toggle(xs[0]); else if (xs.length) { inBag = [...new Set([...inBag, ...xs.map((x) => x.id)])].slice(0, MAX_CLUBS); draw(); save(); } };
     /* (update 1100) a tap opens the club's pop-up; Put in Bag there adds it to the list and the bag */
@@ -461,9 +480,9 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const tr = el("tr", { class: "club-row" + (on ? " in-bag" : "") + (inSet ? " in-set" : ""), "data-rk": `c:${c.id}`, tabindex: "0", role: "button", "aria-pressed": on ? "true" : "false",
       title: "Tap for this club\u2019s numbers" }, [
       bagCell(on && !isGeneric(c), () => (isGeneric(c) ? (resolving = { id: c.id }, bagEdit = null, draw()) : toggle(c)), { fix: isGeneric(c), label: clubLabel(c) }), /* "?" opens the number / loft picker, in the bag or not */
-      el("td", { class: "c-club" }, clubCell({ lbl: clubLabel(c), make, star: starEl, tags: [tourMatch(c).some((t) => t.inBag) ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null, fixTag(c)],
+      el("td", { class: "c-club" }, clubCell({ lbl: clubLabel(c), make, star: starEl, tags: [fixTag(c)],
         extra: [origEl(tourMatch(c).map((t) => t.gear)) /* (update 1432) */, noteOf(c) ? el("span", { class: "club-note witb-unote" }, noteOf(c)) : null /* (update 1431) */, dataNote(tAgg(tourMatch(c))?.gear)] })),
-      ...tourCells(tAgg(tourMatch(c))), /* (update 842) */
+      ...tourCells(tAgg(tourMatch(c)), true), /* (update 842) */
       el("td", { class: "num c-rounds" }, String(use.used)),
       sgRCell(use.sgRound),
       sgCell(use.avg),
@@ -521,8 +540,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       btn.addEventListener("click", () => { if (openGroups.has(k)) openGroups.delete(k); else openGroups.add(k); draw(); });
       rows.push(el("tr", { class: `club-group${open ? " open" : ""}` }, el("th", { colspan: "9", scope: "colgroup" }, btn)));
       if (open) for (const it of sortItems(items)) rows.push(...it.rows()); };
+    /* (update 1575) a club once added from the stats data that the data no longer has a shot with (its name or kind changed
+       since, or an old file's leftovers): not shown, unless it's in the bag or in entered rounds */
+    const stale = (c) => hasTour && c.note === STATS_NOTE && !inBag.includes(c.id) && !(use.get(c.id)?.used > 0) && !tourMatch(c).length && c.id !== editing && c.id !== resolving?.id;
     for (const cat of CLUB_CATS) {
-      const list = sorted(library.filter((c) => c.cat === cat));
+      const list = sorted(library.filter((c) => c.cat === cat && !stale(c)));
       const vl = virt.filter((t) => t.cat === cat), vRows = (cat === "Iron" ? virtSets(vl) : vl).sort((a, b) => (b.sg ?? -99) - (a.sg ?? -99)); // (update 842)
       if (!list.length && !vRows.length) continue;
       const items = [], clubItem = (c) => ({ v: valsOf(tAgg(tourMatch(c)), use.get(c.id), clubMake(c)), rows: () => [clubRow(c, use.get(c.id), starred.has(c.id))] });
@@ -546,7 +568,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
               bagCell(nBag === set.length, () => bagSet(set), { part: nBag > 0 && nBag < set.length, label: `${range} set` }),
               el("td", { class: "c-club" }, clubCell({ pre: el("span", { class: "set-caret", "aria-hidden": "true" }, open ? "\u25BE" : "\u25B8"), lbl: `${range} set`, make: clubMake(set[0]),
                 extra: [el("span", { class: "club-note" }, `${set.length} clubs${nBag ? ` \u00b7 ${nBag} in bag` : ""}`), dataNote(tAgg(set.flatMap(tourMatch))?.gear)] })),
-              ...tourCells(tAgg(set.flatMap(tourMatch))), /* (update 842) */
+              ...tourCells(tAgg(set.flatMap(tourMatch)), true), /* (update 842) */
               el("td", { class: "num c-rounds" }, String(u.used)),
               sgRCell(u.sgRound),
               sgCell(u.avg),
@@ -577,30 +599,31 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       for (const [g, xs] of other) group(`o:${g}`, g, xs.length, 0, xs.sort((a, b) => (b.sg ?? -99) - (a.sg ?? -99)).map((t) => ({ v: valsOf(tAgg([t]), null, `${t.brand} ${t.model}`.trim()), rows: () => [virtRow(t)] })));
       const balls = tourT?.balls || [];
       if (balls.length) group("balls", "Balls", balls.length, 0, balls.map((b) => ({ v: valsOf({ rounds: b.rounds }, null, b.model), rows: () => [el("tr", { class: "club-row witb-virt" }, [el("td", { class: "c-bag" }),
-        el("td", { class: "c-club" }, clubCell({ make: b.model, tags: [b.inBag ? el("span", { class: "tag type-player bag-tag witb-ontour" }, "On tour") : null], extra: [dataNote(b.gear)] })),
+        el("td", { class: "c-club" }, clubCell({ make: b.model, extra: [dataNote(b.gear)] })),
         el("td", { class: "num c-trd" }, String(b.rounds)), el("td", { class: "num c-tsg" }, "\u2014"), el("td", { class: "num c-tsh" }, "\u2014"), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-esr" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, null)])] })));
     }
     /* (update 1574) one row of headings (the toggle says whose numbers); a tap on one sorts each section by it, again the other way */
     const COLS = [["Brand / model", "c-club", "make", null], ["Rounds", "num c-trd", "trd", "Rounds on tour (stats data)"], ["SG / Round", "num c-tsg", "tsg", "Strokes gained per round on tour, in its part of the game (stats data)"], ["SG / Attempt", "num c-tsh", "tsh", "Strokes gained per shot on tour with it (stats data)"],
       ["Rounds", "num c-rounds", "rounds", "Rounds entered in Data Entry"], ["SG / Round", "num c-esr", "esr", "Strokes gained per round in the rounds entered"], ["SG / Attempt", "num c-sg", "sg", "Strokes gained per attempt in the rounds entered"]];
-    const head = el("tr", {}, [el("th", { class: "c-bag" }, el("span", { class: "sr-only" }, "In My Bag")), ...COLS.map(([h, cls, k, tip]) => {
+    const head = el("tr", {}, [el("th", { class: "c-bag" }, el("span", { class: "sr-only" }, "In My Current Bag")), ...COLS.map(([h, cls, k, tip]) => {
       const on = sortBy === k, b = el("button", { type: "button", class: `witb-sort${on ? " on" : ""}`, title: tip ? `${tip}. Tap to sort.` : "Tap to sort" }, h); /* (the arrow: the site's th[aria-sort] style) */
       b.addEventListener("click", () => { if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === "make" ? 1 : -1; } draw(); });
       return el("th", { class: cls, "aria-sort": on ? (sortDir > 0 ? "ascending" : "descending") : null }, b); }), el("th", { class: "actions" }, "")]);
     const modeSeg = both ? el("div", { class: "seg witb-mode", role: "group", "aria-label": "Whose numbers" }, [["tour", "Tour"], ["own", "Entered Rounds"]].map(([k, l]) => {
       const b = el("button", { type: "button", class: `seg-btn${mode === k ? " on" : ""}`, "aria-pressed": String(mode === k) }, l);
       b.addEventListener("click", () => { if (statMode === k) return; statMode = k; try { localStorage.setItem("ta:witbMode", k); } catch { /* fine */ } draw(); }); return b; })) : null;
-    mount(listBox, library.length || hasTour ? [modeSeg, el("div", { class: "table-scroll" }, el("table", { class: `plain club-table witb-tour-t witb-mine${mode === "own" ? " witb-owncols" : ""}` /* (update 1549: no stats data for them: their own rounds and SG in place of the empty tour columns, phones included) */ }, [ /* (update 1119) the player's bag's look and columns */
+    const listHead = el("div", { class: "wb-head witb-lhead" }, [el("div", {}, [el("p", { class: "pm-kick wb-kick" }, "Every club played"), el("h2", { class: "wb-title" }, "Available Clubs")]), modeSeg]); /* (update 1575) */
+    mount(listBox, library.length || hasTour ? [listHead, el("div", { class: "table-scroll" }, el("table", { class: `plain club-table witb-tour-t witb-mine${mode === "own" ? " witb-owncols" : ""}` /* (update 1549: no stats data for them: their own rounds and SG in place of the empty tour columns, phones included) */ }, [ /* (update 1119) the player's bag's look and columns */
       el("thead", {}, head), /* (update 842: the stats data's numbers beside your own) */
       el("tbody", {}, rows),
     ]))] : el("p", { class: "empty" }, "No clubs yet. Add the clubs you play below."));
-    /* (update 1573) a club that needs its number or loft: the row to pick them, under its row in My Clubs */
+    /* (update 1573) a club that needs its number or loft: the row to pick them, under its row in Available Clubs */
     if (resolving && !readOnly) { const tr0 = listBox.querySelector(`tr[data-rk="${resolving.id ? `c:${resolving.id}` : `v:${resolving.v}`}"]`), src = resolving.id ? library.find((x) => x.id === resolving.id) : virtList.find((t) => vKey(t) === resolving.v);
       if (tr0 && src) tr0.after(resolverRow(src, !!resolving.id)); else resolving = null; }
     drawBag();
   }
   /* (update 1573) the stats data's plain "Iron" (a set) or "Wedge": its irons' numbers or wedges' lofts picked; each becomes a club
-     of its own (same make), into My Bag (as many as fit), the first without a stock yardage opened to fill it in */
+     of its own (same make), into My Current Bag (as many as fit), the first without a stock yardage opened to fill it in */
   function resolverRow(c0, lib) {
     const cat = c0.cat, opts = (CLUB_TYPES[cat] || []).filter((x) => x !== cat), picked = new Set(), make = lib ? clubMake(c0) : `${c0.brand || ""} ${c0.model || ""}`.trim();
     const chips = opts.map((x) => { const b = el("button", { type: "button", class: "witb-chip", "aria-pressed": "false" }, x);
@@ -616,12 +639,12 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       let room = MAX_CLUBS - inBag.length, left = 0; for (const x of made) { if (inBag.includes(x.id)) continue; if (room > 0) { inBag = [...inBag, x.id]; room--; } else left++; }
       if (cat === "Iron" && made.length > 1) { openSets.add(nrm(make)); keepOpenSets(); }
       bagEdit = made.find((x) => inBag.includes(x.id) && needsYards(x))?.id || null; resolving = null; draw(); save();
-      flash(`${types.join(", ")} \u00b7 ${make || cat} in My Clubs${left ? `; ${left} didn\u2019t fit in the bag (14 clubs)` : " and My Bag"}. Add each one\u2019s stock yardage in My Bag.`, "info"); });
+      flash(`${types.join(", ")} \u00b7 ${make || cat} in Available Clubs${left ? `; ${left} didn\u2019t fit in the bag (14 clubs)` : " and My Current Bag"}. Add each one\u2019s stock yardage in My Current Bag.`, "info"); });
     return el("tr", { class: "club-edit witb-resolve" }, el("td", { colspan: "9" }, el("div", { class: "witb-res" }, [
       el("p", { class: "small" }, [el("strong", {}, make || cat), `: the stats data only says \u201c${cat}\u201d. Tap ${cat === "Iron" ? "the irons in this set" : "the lofts of these wedges"}, then Save.`]),
       el("div", { class: "witb-chips" }, chips), el("div", { class: "witb-res-btns" }, [saveB, cancelB])])));
   }
-  /* (update 1573) My Bag: the active clubs (the ones Enter New Round offers), each with its stock yardage and notes; tap one to
+  /* (update 1573) My Current Bag: the active clubs (the ones Enter New Round offers), each with its stock yardage and notes; tap one to
      fill them in or take it out. Every club but the putter needs a stock yardage */
   const bagSet = (set) => { if (readOnly) return; const all = set.every((x) => inBag.includes(x.id));
     if (all) inBag = inBag.filter((id) => !set.some((x) => x.id === id));
@@ -651,16 +674,16 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const slot = (c) => {
       if (bagEdit === c.id && !readOnly) return bagEditor(c);
       const yd = Number(c.yards) > 0 ? el("span", { class: "wb-y" }, [String(c.yards), el("small", {}, "stock")]) : c.cat === "Putter" ? el("span", { class: "wb-y muted" }, "\u2014") : el("span", { class: "wb-y wb-miss" }, [readOnly ? "\u2014" : "Add", el("small", {}, "stock")]);
-      const row = el(readOnly ? "div" : "button", { ...(readOnly ? {} : { type: "button", title: isGeneric(c) ? "Pick its number or loft in My Clubs" : "Stock yardage, notes, take it out" }), class: `wb-slot${isGeneric(c) ? " fix" : ""}` }, [
+      const row = el(readOnly ? "div" : "button", { ...(readOnly ? {} : { type: "button", title: isGeneric(c) ? "Pick its number or loft in Available Clubs" : "Stock yardage, notes, take it out" }), class: `wb-slot${isGeneric(c) ? " fix" : ""}` }, [
         el("span", { class: "wb-c" }, clubLabel(c)),
-        el("span", { class: "wb-m" }, [el("span", { class: "wb-mk" }, clubMake(c) || "\u2014"), isGeneric(c) ? el("span", { class: "wb-n wb-bad" }, c.cat === "Iron" ? "Which irons? Pick them in My Clubs" : "Which lofts? Pick them in My Clubs") : noteOf(c) ? el("span", { class: "wb-n" }, noteOf(c)) : null]), yd]);
+        el("span", { class: "wb-m" }, [el("span", { class: "wb-mk" }, clubMake(c) || "\u2014"), isGeneric(c) ? el("span", { class: "wb-n wb-bad" }, c.cat === "Iron" ? "Which irons? Pick them in Available Clubs" : "Which lofts? Pick them in Available Clubs") : noteOf(c) ? el("span", { class: "wb-n" }, noteOf(c)) : null]), yd]);
       if (!readOnly) row.addEventListener("click", () => { if (isGeneric(c)) { resolving = { id: c.id }; bagEdit = null; draw(); listBox.querySelector(".witb-resolve")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; } bagEdit = c.id; draw(); });
       return row; };
     const groups = BAG_GROUPS.map(([g, cats]) => { const xs = bag.filter((c) => cats.includes(c.cat)); return xs.length ? [el("p", { class: "wb-sect" }, g), ...xs.map(slot)] : []; }).flat();
     mount(bagBox, [
-      el("div", { class: "wb-head" }, [el("div", {}, [el("p", { class: "pm-kick wb-kick" }, readOnly ? "Active" : "Active \u00b7 the clubs in Enter New Round"), el("h2", { class: "wb-title" }, readOnly ? `${viewing}\u2019s bag` : "My Bag")]), el("span", { class: "wb-count" }, [el("b", {}, String(bag.length)), ` of ${MAX_CLUBS}`])]),
+      el("div", { class: "wb-head" }, [el("div", {}, [el("p", { class: "pm-kick wb-kick" }, readOnly ? "Active" : "Active \u00b7 the clubs in Enter New Round"), el("h2", { class: "wb-title" }, readOnly ? `${viewing}\u2019s current bag` : "My Current Bag")]), el("span", { class: "wb-count" }, [el("b", {}, String(bag.length)), ` of ${MAX_CLUBS}`])]),
       missing && !readOnly ? el("p", { class: "wb-warn" }, `${missing} club${missing === 1 ? " needs" : "s need"} ${bag.some(isGeneric) ? "a number, loft or" : "a"} stock yardage: tap ${missing === 1 ? "it" : "each"} to fill it in.`) : null,
-      bag.length ? el("div", { class: "wb-list" }, groups) : el("p", { class: "muted small" }, readOnly ? "Their bag is empty." : "Your bag is empty. Tap + beside a club in My Clubs to put it in."),
+      bag.length ? el("div", { class: "wb-list" }, groups) : el("p", { class: "muted small" }, readOnly ? "Their bag is empty." : "Your bag is empty. Tap + beside a club in Available Clubs to put it in."),
       !readOnly ? el("p", { class: "muted small wb-foot" }, "Tour shots the stats data only calls \u201cIron\u201d or \u201cWedge\u201d get the club here whose stock yardage is nearest the distance they went (marked est.); entered rounds suggest a club by these yardages.") : null]);
   }
   // (update 828) the stats data's bag for this player; an empty bag that can be changed is filled from it (once)
@@ -686,7 +709,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     if (readOnly || adminEdit || !T || !loaded) return;
     const same = (a, b) => (a.cat === b.cat && a.type === b.type) && nrm(clubMake(a)) === nrm(`${b.brand || ""} ${b.model || ""}`);
     let changed = false;
-    for (const t of T.career) { if (!t.inBag || !t.cat || !t.type || isGeneric(t)) continue; /* (update 1573: an iron with no number, a wedge with no loft: picked in My Clubs first) */ const k = autoKey(t); if (tourAuto.includes(k)) continue;
+    for (const t of T.career) { if (!t.inBag || !t.cat || !t.type || isGeneric(t)) continue; /* (update 1573: an iron with no number, a wedge with no loft: picked in Available Clubs first) */ const k = autoKey(t); if (tourAuto.includes(k)) continue;
       let c = library.find((y) => same(y, t));
       if (!c) { c = { id: newClubId(), cat: t.cat, type: t.type, brand: t.brand, model: t.model, note: "From the stats data" }; library = [...library, c]; }
       if (!inBag.includes(c.id)) { const out = new Set(inBag.filter((id) => { const o = library.find((y) => y.id === id); return o && o.cat === c.cat && o.type === c.type; }));
@@ -697,21 +720,21 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   tourBox = tourCard(dataKey, dataName, (T) => { tourT = T; draw(); /* (update 842: into the one table) */ if (T && !readOnly && !tourBox.querySelector(".witb-fill")) { const b = el("button", { type: "button", class: "btn ghost witb-fill" }, "Add the career to the list (and today\u2019s clubs to the bag)"); b.addEventListener("click", () => fillFrom(T, false)); tourBox.append(b); }
     if (T && !filled && loaded && !library.length && !adminEdit) { filled = true; fillFrom(T, true); } syncActive(T); }, () => (loaded ? bagNow() : null)); /* (update 1433: never filled by the admin's visit) (update 1573: the bag, for the yardages) */
 
-  /* (update 1573) two tables: My Clubs (every club played, add and edit them) and My Bag (the active clubs, with their stock
-     yardages and notes); side by side on a computer, My Bag first on a phone */
+  /* (update 1573) two tables: My Clubs (every club played, add and edit them) and My Current Bag (the active clubs, with their stock
+     yardages and notes); side by side on a computer, My Current Bag first on a phone */
   const who0 = viewing ? `${viewing}\u2019s clubs` : "My Clubs";
   const sub0 = readOnly ? `Every club ${viewing} has played. Only ${viewing} and their caddie can change them.`
     : adminEdit ? "As the admin you can change them: + puts a club in the bag, tap a club for its numbers and Edit." /* (update 1433) */
     : caddieFor ? `Every club ${viewing} has played. As their caddie you can change them: + puts a club in their bag.`
-    : "Every club you\u2019ve played, from the stats data and the ones you\u2019ve added. Tap + to put one in My Bag; tap a club for its numbers and Edit.";
+    : "Every club you\u2019ve played, from the stats data and the ones you\u2019ve added. Tap + to put one in My Current Bag; tap a club for its numbers and Edit.";
   mount(main, [
     el("header", { class: "page-head witb-head" }, [el("h1", {}, who0), picker, el("p", { class: "muted small" }, sub0)]),
     el("div", { class: "witb-two" }, [
+      el("aside", { class: "panel bag-panel witb-bagside" }, [bagBox, status]), /* (update 1575) My Current Bag on the left */
       el("div", { class: "witb-left" }, [
         el("section", { class: `panel bag-panel${readOnly ? " witb-readonly" : ""}` }, [listBox]),
         readOnly ? null : el("details", { class: "panel bag-panel witb-add" }, [el("summary", {}, el("h3", {}, "Add a club")), addForm, setToggle]), /* (update 849: folded away until opened) */
       ]),
-      el("aside", { class: "panel bag-panel witb-bagside" }, [bagBox, status]),
     ]),
   ]);
   draw();

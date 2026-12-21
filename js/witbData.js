@@ -19,8 +19,8 @@ export function witbClub(label, kind) {
   if (/driver|^dr$|^1w$/.test(t) || (kind === "Driver" && !/wood|\dw\b/.test(t))) { const l = num(/(\d+(?:\.\d+)?)\s*(?:°|deg)/); return { cat: "Driver", type: l ? deg(near(DRIVER_LOFTS, l)) : "Driver" }; }
   const w = num(/^(\d+)\s*(?:w|wood|fw|fairway)\b/) ?? num(/(\d+)\s*wood/); if (w) return { cat: "Fairway Wood", type: `${w}w` };
   const h = num(/^(\d+)\s*(?:h|hy|hyb|hybrid|rescue)\b/) ?? num(/(\d+)\s*hybrid/); if (h) return { cat: "Hybrid", type: `${h}H` };
-  if (/^(pw|p|pitching)/.test(t)) return { cat: "Iron", type: "PW" };
-  if (/^(aw|gw|uw|approach|gap)/.test(t)) return { cat: "Iron", type: "AW" };
+  if (/^(pw|p|pitching)\b/.test(t)) /* (update 1575: a whole word: "Paradym" isn't a PW) */ return { cat: "Iron", type: "PW" };
+  if (/^(aw|gw|uw|approach|gap)\b/.test(t)) return { cat: "Iron", type: "AW" };
   const i = num(/^(\d+)\s*(?:i|iron)\b/) ?? num(/(\d+)\s*iron/); if (i) return { cat: "Iron", type: `${i}i` };
   const l = num(/(\d{2})\s*(?:°|deg|degree)?\s*(?:wedge|w)?$/) ?? num(/(\d{2})\s*(?:°|deg)/); if (l && l >= 40 && l <= 66) return { cat: "Wedge", type: deg(near(WEDGE_LOFTS, l)) };
   if (/^(sw|sand)/.test(t)) return { cat: "Wedge", type: "Wedge" };

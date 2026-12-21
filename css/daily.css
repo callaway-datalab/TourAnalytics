@@ -6944,3 +6944,11 @@ html[data-theme] .club-table.witb-mine th.c-club { text-align: left; }
 .witb-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 html[data-theme] .club-table .witb-tags .tag { display: inline-block !important; position: static !important; transform: none !important; margin: 0 !important; }
 .club-table.witb-mine td.c-club .club-note { display: block; }
+/* (update 1575) My Current Bag on the left, Available Clubs on the right (its heading, with the Tour / Entered Rounds toggle) */
+.witb-two { grid-template-columns: 380px minmax(0, 1fr); }
+@media (max-width: 1000px) { .witb-two { grid-template-columns: minmax(0, 1fr); } }
+html[data-theme] .witb-lhead { align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+html[data-theme] .witb-lhead .witb-mode { margin: 0; }
+/* the club pop-up's year filter */
+html[data-theme] .cp-years { display: inline-flex; flex-wrap: wrap; margin: 4px 0 10px; }
+html[data-theme] .cp-years .seg-btn { flex: none; min-height: 2rem; padding: 0 12px; }
