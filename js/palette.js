@@ -20,15 +20,17 @@ async function index() {
   const statsHref = st.isAdmin && !window.__previewClient ? "#/admin/player-stats" : who?.self ? "#/dashboard" : "#/player-stats";
   const players = who ? [...who.labels].map(([key, label]) => ({ kind: "player", key, label, fav: who.favs.includes(key), self: who.self === key, statsHref })) : [];
   // (update 829) "Me": your own entered rounds (Data Entry), for the admin and Callaway's people (a player is always themself)
-  if (!who?.self && !(st.isAdmin && (window.__previewClient || (await import("./preview.js")).getPreviewTeam()))) /* (update 1581: not the admin's own "Me" inside someone's portal) */ { try { const meKey = st.isAdmin && !st.profile?.clientKey ? `a_${st.user?.uid}` : st.profile?.clientKey; /* (as Data Entry's myEntryKey) */ if (meKey && !players.some((p) => p.key === meKey)) players.unshift({ kind: "player", key: meKey, label: "Me", me: true, fav: false, self: false, statsHref }); } catch { /* */ } }
+  /* (update 1582) a team member (or the admin in their portal): "Me" is their own entered rounds, at the top */
+  { const T = (await import("./preview.js")).effectiveTeam(st); if (T.isTeam && T.selfKey) { const i = players.findIndex((p) => p.key === T.selfKey), me = { kind: "player", key: T.selfKey, label: "Me", me: true, fav: false, self: false, statsHref, name: i >= 0 ? players[i].label : "" }; if (i >= 0) players.splice(i, 1); players.unshift(me); } }
+  if (!players.some((p) => p.me) && !who?.self && !(st.isAdmin && (window.__previewClient || (await import("./preview.js")).getPreviewTeam()))) /* (update 1581: not the admin's own "Me" inside someone's portal) */ { try { const meKey = st.isAdmin && !st.profile?.clientKey ? `a_${st.user?.uid}` : st.profile?.clientKey; /* (as Data Entry's myEntryKey) */ if (meKey && !players.some((p) => p.key === meKey)) players.unshift({ kind: "player", key: meKey, label: "Me", me: true, fav: false, self: false, statsHref }); } catch { /* */ } }
   const crs = (courses || []).map((c) => ({ kind: "course", id: c.id, label: c.name, raw: !!c.rawChunks, sub: (c.events || []).map((e) => e.name).join(", ") }));
-  idx = { players, courses: crs }; idxAt = Date.now(); return idx;
+  idx = { players, courses: crs, team: !who?.admin && !who?.self }; idxAt = Date.now(); return idx;
 }
 // a word-start match scores best, then anywhere in the text, then the letters in order
 const score = (text, q) => { const t = String(text || "").toLowerCase(); if (!q) return 1; if (t.startsWith(q)) return 100 - t.length / 100; if (t.split(/[\s·,-]+/).some((w) => w.startsWith(q))) return 80 - t.length / 100; const i = t.indexOf(q); if (i >= 0) return 60 - i / 10;
   let j = 0; for (const ch of t) if (ch === q[j]) j++; return j === q.length ? 20 - t.length / 100 : 0; };
 
-function go(href, p = null) { if (p) setCurrent({ key: p.key, label: p.label }); close(); if (href.startsWith("stats:")) { const [, v, sub] = href.split(":"); openStatsTab(v, sub || null); return; } if (location.hash === href) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = href; try { import("./perf.js").then((m) => m.clickPath?.("search", href)).catch(() => {}); } catch { /* */ } }
+function go(href, p = null) { if (p) setCurrent({ key: p.key, label: p.name || p.label }); close(); if (href.startsWith("stats:")) { const [, v, sub] = href.split(":"); openStatsTab(v, sub || null); return; } if (location.hash === href) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = href; try { import("./perf.js").then((m) => m.clickPath?.("search", href)).catch(() => {}); } catch { /* */ } }
 /* (update 1070) on a phone the keyboard shrinks the visible screen and iPhone scrolls the page, which pushed the
    search box off the top: the box is fitted to the part of the screen that's showing (above the keyboard) */
 let vvOff = null;
@@ -51,7 +53,7 @@ export async function openPalette(q0 = "", { pick = false } = {}) {
   const draw = async () => {
     const I = await index(); if (!box) return;
     const q = input.value.trim().toLowerCase(), cur = currentPlayer();
-    const P = I.players.map((p) => ({ ...p, s: q ? score(p.label, q) : (p.key === cur?.key ? 3 : p.me ? 2.8 : p.self ? 2.5 : p.fav ? 2 : 0) })).filter((p) => p.s > 0).sort((a, b) => b.s - a.s || String(a.label).localeCompare(String(b.label))).slice(0, pick ? (q ? 20 : 14) : 6);
+    const P = I.players.map((p) => ({ ...p, s: q ? Math.max(score(p.label, q), score(p.name, q)) : (p.key === cur?.key ? 3 : p.me ? 2.8 : p.self ? 2.5 : p.fav ? 2 : I.team ? 1 : 0) })).filter((p) => p.s > 0).sort((a, b) => b.s - a.s || String(a.label).localeCompare(String(b.label))).slice(0, pick ? (q ? 20 : 14) : 6);
     const G = pick ? [] : pages.map((p) => ({ kind: "page", ...p, s: score(`${p.label} ${p.group || ""} ${p.words || ""}`, q) })).filter((p) => p.s > 0).sort((a, b) => b.s - a.s).slice(0, q ? 6 : 8);
     const C = q && !pick ? I.courses.map((c) => ({ ...c, s: Math.max(score(c.label, q), score(c.sub, q) * 0.9) })).filter((c) => c.s > 0).sort((a, b) => b.s - a.s).slice(0, 4) : [];
     // the best match leads, whatever its kind
@@ -64,7 +66,7 @@ export async function openPalette(q0 = "", { pick = false } = {}) {
   const row = (r, i) => {
     const on = i === at, base = { class: `pal-row${on ? " on" : ""}`, role: "option", "aria-selected": String(on), id: `pal-${i}` };
     if (r.kind === "player" && pick) { const n = el("div", base, el("button", { type: "button", class: "pal-main" }, [el("b", {}, r.label), el("span", { class: "pal-sub" }, r.key === currentPlayer()?.key ? "Picked now" : r.me ? "Your own entered rounds" : r.self ? "You" : r.fav ? "★ Favorite" : "")]));
-      n.querySelector(".pal-main").addEventListener("click", () => { setCurrent({ key: r.key, label: r.label }); close(); try { import("./perf.js").catch(() => {}); } catch { /* */ } });
+      n.querySelector(".pal-main").addEventListener("click", () => { setCurrent({ key: r.key, label: r.name || r.label }); close(); try { import("./perf.js").catch(() => {}); } catch { /* */ } });
       // (update 850) the player picked now: a star to make them a favorite (or not) right here (the admin and Callaway's people)
       const st0 = window.__authState || {};
       if (r.key === currentPlayer()?.key && !r.me && !r.self && (st0.isAdmin || st0.isTeam)) { const star = el("button", { type: "button", class: `pal-star${r.fav ? " on" : ""}` });

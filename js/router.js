@@ -108,7 +108,13 @@ async function previewOut() {
 let teamChipOn = false;
 function hookTeamChip() { if (teamChipOn) return; teamChipOn = true;
   import("./current.js").then((C) => C.onCurrent((c) => { const st = getState(), team = effectiveTeam(st);
-    if (!team.isTeam || !["dashboard", "player-stats", "documents"].includes(window.__routeId)) return;
+    if (!team.isTeam) return;
+    /* (update 1582) any other page (Home …): the page's player becomes the one picked (it kept the last one's name) */
+    if (!["dashboard", "player-stats", "documents"].includes(window.__routeId)) { const pc = window.__previewClient;
+      if ((c?.key || null) === (pc?.key || null)) return;
+      if (c && c.key !== team.selfKey && !team.teamAccess?.[c.key]) return;
+      previewClient = !c ? null : c.key === team.selfKey ? (team.preview ? { key: c.key, label: team.name || "Them", teamSelf: true } : { key: c.key, label: st.profile?.name || "Me", self: true }) : { key: c.key, label: teamLabels(team.teamAccess).get(c.key) || c.label || c.key, role: team.teamAccess[c.key].role };
+      window.__previewClient = previewClient; window.dispatchEvent(new HashChangeEvent("hashchange")); return; }
     if (!c) { if (window.__routeId !== "player-stats") { previewClient = null; navigate("/player-stats"); } return; }
     if (c.key === window.__previewClient?.key) return;
     if (c.key !== team.selfKey && !team.teamAccess?.[c.key]) return;
