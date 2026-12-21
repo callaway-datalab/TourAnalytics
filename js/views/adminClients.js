@@ -85,8 +85,12 @@ export async function render(main, { flash }) {
     /* (update 1476) each person's type, for Usage: a player; staff (employees, analysts, the admin); a coach or caddie; or other */
     const types = new Map((c.usersSnap?.docs || []).map((d) => { const u = d.data(), roles = Object.values(u.access || {}).map((g) => g?.role);
       return [d.id, !isTeamKey(u.clientKey) ? "player" : u.kind === "analyst" || u.kind === "employee" ? "staff" : roles.some((r) => r === "coach" || r === "caddy") ? "coach" : "other"]; }));
-    return { nameOf: (uid) => (uid === me ? "You" : names.get(uid) || "Someone (account removed)"), typeOf: (uid) => (uid === me ? "staff" : types.get(uid) || "other"), labels: c.labels, byName };
-  }).catch(() => ({ nameOf: () => "Someone", typeOf: () => "other", labels: new Map(), byName: new Map() })));
+    /* (update 1572) a team account's key (t_…: a coach, caddie or staff, picked as the current player on their own pages) by its
+       person's name, and each person's own key, so Usage can say who a pick was ("(self)" for their own) */
+    const keyNames = new Map(), keyOf = new Map();
+    for (const d of c.usersSnap?.docs || []) { const u = d.data(); if (!u.clientKey) continue; keyOf.set(d.id, u.clientKey); if (isTeamKey(u.clientKey) && !keyNames.has(u.clientKey)) keyNames.set(u.clientKey, u.name || u.email || "A team member"); }
+    return { nameOf: (uid) => (uid === me ? "You" : names.get(uid) || "Someone (account removed)"), typeOf: (uid) => (uid === me ? "staff" : types.get(uid) || "other"), labels: c.labels, byName, keyNames, keyOf: (uid) => keyOf.get(uid) || null };
+  }).catch(() => ({ nameOf: () => "Someone", typeOf: () => "other", labels: new Map(), byName: new Map(), keyNames: new Map(), keyOf: () => null })));
   const msOf = (t) => t?.toMillis?.() ?? 0;
   const whenTxt = (t) => (t ? formatWhen(t) : "—");
   const topList = (m, n = 3) => { const l = [...m].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])); return l.slice(0, n).map(([k, c]) => (m.size > 1 ? `${k} (${c})` : k)).join(", ") + (l.length > n ? `, +${l.length - n} more` : ""); };

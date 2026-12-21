@@ -7040,6 +7040,13 @@ html[data-theme="light"] .admin-usage { --ua-gold: #855f25; --ua-rule: rgba(0, 0
 .admin-usage .ua-kpi dt { font: 800 var(--fs-2xs) var(--font-head); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ua-mute); }
 .admin-usage .ua-kpi dd { margin: 0.3rem 0 0.15rem; font: 800 1.45rem var(--font-head); font-variant-numeric: tabular-nums; }
 .admin-usage .ua-kpi small { font-size: var(--fs-sm); color: var(--ua-mute); }
+/* (update 1572) a person's cards open their detail */
+.admin-usage .ua-kpi-tap { position: relative; display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.admin-usage .ua-kpi-tap:hover { border-color: color-mix(in srgb, var(--ua-mute) 60%, transparent); }
+.admin-usage .ua-kpi-tap.on { border-color: var(--gold, #d4b483); }
+.admin-usage .ua-kpi-tap dd { margin: 0.3rem 0 0.15rem; }
+.admin-usage .ua-kpi-more { position: absolute; top: 0.55rem; right: 0.7rem; font-size: 0.75rem; color: var(--ua-mute); }
+.admin-usage .ua-kpi-detail { margin-top: 0.6rem; }
 .admin-usage .ua-up { color: var(--ua-up); } .admin-usage .ua-dn { color: var(--ua-dn); }
 .admin-usage .ua-grid { display: grid; gap: 0.8rem; }
 .admin-usage .ua-g2 { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } .admin-usage .ua-g2e { grid-template-columns: repeat(2, minmax(0, 1fr)); } .admin-usage .ua-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -43,7 +43,7 @@ const NOTE = { chip: "picked a player", search: "searched", cal_ask: "asked Cal"
  */
 export function usageDash({ load, who, sortTable, pageName, dur, HOW }) {
   const box = el("section", { class: "usage-box admin-usage" }, el("p", { class: "muted small ta-loading" }, "Loading usage…"));
-  const S = { span: "30", group: "all", tab: "overview", person: null, fr: null };
+  const S = { span: "30", group: "all", tab: "overview", person: null, fr: null, kpi: null }; // (update 1572) kpi: the person's card opened for its detail
   const cache = new Map();
   const today = ds(new Date());
   const spanDays = () => ({ "7": 7, "30": 30, "90": 90 }[S.span] || null);
@@ -55,6 +55,11 @@ export function usageDash({ load, who, sortTable, pageName, dur, HOW }) {
   }
   const seg = (opts, cur, pick, cls = "") => el("div", { class: `seg small ${cls}` }, opts.map(([v, l]) => { const b = el("button", { type: "button", class: `seg-btn${cur === v ? " on" : ""}`, "aria-pressed": String(cur === v) }, l); b.addEventListener("click", () => { if (cur !== v) pick(v); }); return b; }));
   const kpi = (label, value, sub, cls = "") => el("div", { class: "ua-kpi" }, [el("dt", {}, label), el("dd", { class: cls }, value), sub ? el("small", {}, sub) : null]);
+  /* (update 1572) a player key by name: a player's, else a team account's (a coach, caddie or staff), "(self)" for the person's own */
+  const keyName = (W, k, own = null) => { const n = W.labels.get(k) || W.keyNames?.get(k) || k.replace(/^c_/, ""); return k === own ? `${n} (self)` : n; };
+  /* (update 1572) a person's card that opens its detail underneath (tap again to close) */
+  const kpiTap = (id, label, value, sub) => { const b = el("button", { type: "button", class: `ua-kpi ua-kpi-tap${S.kpi === id ? " on" : ""}`, "aria-expanded": String(S.kpi === id) }, [el("dt", {}, label), el("dd", {}, value), sub ? el("small", {}, sub) : null, el("span", { class: "ua-kpi-more", "aria-hidden": "true" }, S.kpi === id ? "\u25B4" : "\u25BE")]);
+    b.addEventListener("click", () => { S.kpi = S.kpi === id ? null : id; draw(); }); return b; };
   const card = (title, sub, body, cls = "") => el("div", { class: `ua-card ${cls}` }, [el("h4", {}, title), sub ? el("p", { class: "ua-sub" }, sub) : null, ...[].concat(body)]);
   const since1476 = (what) => el("p", { class: "muted small ua-empty" }, `No ${what} recorded yet: it's counted from update 1476 on.`);
 
@@ -217,7 +222,7 @@ export function usageDash({ load, who, sortTable, pageName, dur, HOW }) {
         card("Ask Cal", "Questions asked, by topic", sum(cal) ? hbars(Object.entries(cal).sort((a, b) => b[1] - a[1]).map(([k, v]) => [CAL_T[k] || k, v, `${CAL_T[k] || k}: ${v} questions`])) : since1476("Ask Cal questions")),
       ]),
       el("div", { class: "ua-grid ua-g2e" }, [
-        card("Players people look at", "Most picked in the header chip and Search", picks.size ? sortTable("ua-picks", [{ key: "name", label: "Player", get: (p) => W.labels.get(p.k) || p.k.replace(/^c_/, "") },
+        card("Players people look at", "Most picked in the header chip and Search", picks.size ? sortTable("ua-picks", [{ key: "name", label: "Player", get: (p) => keyName(W, p.k) || p.k.replace(/^c_/, "") },
           { key: "n", label: "Picks", num: 1, get: (p) => p.n }, { key: "who", label: "People", num: 1, get: (p) => p.who.size }], [...picks.values()], draw, { key: "n", dir: -1 }) : since1476("player picks")),
         card("Search", "What people typed (3+ letters), and what found nothing", qs.size ? sortTable("ua-q", [{ key: "t", label: "Search", get: (q) => q.t },
           { key: "n", label: "Times", num: 1, get: (q) => q.n }, { key: "hit", label: "Found", num: 1, get: (q) => (q.hit ? 1 : 0), show: (q) => (q.hit ? "✓" : el("span", { class: "ua-dn" }, "✕ none")) }], [...qs.values()], draw, { key: "n", dir: -1 }) : since1476("searches")),
@@ -313,7 +318,7 @@ export function usageDash({ load, who, sortTable, pageName, dur, HOW }) {
   }
   function personView(X, uid) {
     const { cur, W, typeOf } = X, mine = cur.filter((d) => d.uid === uid), type = typeOf(uid);
-    const back = el("button", { type: "button", class: "linklike ua-back" }, "← Everyone"); back.addEventListener("click", () => { S.person = null; draw(); });
+    const back = el("button", { type: "button", class: "linklike ua-back" }, "← Everyone"); back.addEventListener("click", () => { S.person = null; S.kpi = null; draw(); });
     const head = el("div", { class: "ua-phead" }, [back, el("h3", {}, [W.nameOf(uid), " ", el("span", { class: "ua-tag" }, GROUP1[type])])]);
     if (!mine.length) return [head, el("p", { class: "muted small" }, "No usage from them in this period. Try a longer one.")];
     const secs = mine.reduce((t, d) => t + (d.seconds || 0), 0), dev = {}, pageSec = {}, picks = {}, ev = {};
@@ -328,19 +333,35 @@ export function usageDash({ load, who, sortTable, pageName, dur, HOW }) {
     const { A, rows } = featureRows(X);
     const everMine = new Set(X.G.filter((d) => d.uid === uid).flatMap((d) => [...Object.keys(d.ev || {}), ...Object.keys(PAGE_FEATS).filter((p) => d.pages?.[p]).map((p) => `page:${p}`)]));
     const never = rows.filter((r) => !everMine.has(r.k) && (r[type] ?? r.p) >= 30 && (A[type]?.size || 0) > 1).sort((a, b) => (b[type] ?? b.p) - (a[type] ?? a.p)).slice(0, 5);
+    /* (update 1572) each card's detail: what its number is made of */
+    const own = W.keyOf?.(uid) || null;
+    const tbl = (heads, rows) => rows.length ? el("table", { class: "plain ua-t" }, [el("thead", {}, el("tr", {}, heads.map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows.map((r) => el("tr", {}, r.map((v, i) => el("td", { class: i ? "num" : null }, v))))) ]) : el("p", { class: "muted small" }, "Nothing recorded in this period.");
+    const byShare = (o) => Object.entries(o).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const kpiDetail = () => { if (!S.kpi) return null; const days = [...mine].sort((a, b) => b.day.localeCompare(a.day));
+      const visitsOn = (day) => visits.filter((v) => v.day === day);
+      const D = {
+        last: ["Their latest visits", "When each visit started, on what, and for how long", tbl(["Visit", "Device", "Length"], visits.slice(0, 15).map((v) => [`${fmtDayW(v.day)} · ${t12(v.t)}`, devName(v.d), dur((v.s || []).reduce((t, x) => t + (x.t || 0), 0))]))],
+        days: ["The days they were active", "Each day in this period they used the site", tbl(["Day", "Visits", "Time"], days.map((d) => [fmtDayW(d.day), String(visitsOn(d.day).length || "\u2014"), dur(d.seconds || 0)]))],
+        time: ["Where the time went", "Active time each day, and its longest visit", tbl(["Day", "Time", "Longest visit"], days.map((d) => { const L = visitsOn(d.day).map((v) => (v.s || []).reduce((t, x) => t + (x.t || 0), 0)); return [fmtDayW(d.day), dur(d.seconds || 0), L.length ? dur(Math.max(...L)) : "\u2014"]; }))],
+        dev: ["Devices", "Their active time on each kind of device", tbl(["Device", "Time", "Share"], byShare(dev).map(([k, v]) => [devName(k), dur(v), `${pct(v, sum(dev))}%`]))],
+        page: ["Pages", "Their time on each page", tbl(["Page", "Time", "Share"], byShare(pageSec).map(([k, v]) => [pageName(k), dur(v), `${pct(v, sum(pageSec))}%`]))],
+        picks: ["Players they picked", "Each player picked in the header chip or Search, and how often", tbl(["Player", "Times", "Share"], byShare(picks).map(([k, v]) => [keyName(W, k, own), String(v), `${pct(v, sum(picks))}%`]))],
+      }[S.kpi];
+      return D ? card(D[0], D[1], D[2], "ua-kpi-detail") : null; };
     const label = (k) => (k.startsWith("filter@") ? `Filters · ${pageName(k.slice(7))}` : EV[k] || k);
     const flow = (v) => el("div", { class: "ua-visit" }, [el("p", { class: "ua-sub" }, `${fmtDayW(v.day)} · ${t12(v.t)} · ${devName(v.d)} · ${dur((v.s || []).reduce((t, x) => t + (x.t || 0), 0))}`),
       el("div", { class: "ua-flow" }, (v.s || []).flatMap((x, i) => [i ? el("span", { class: "ua-arr" }, `${x.v ? `${x.v} ` : ""}→`) : null,
         el("span", { class: "ua-step" }, [el("b", {}, pageName(x.p)), el("small", {}, [dur(x.t), ...(x.x || []).map((e) => NOTE[e] || label(e)).filter(Boolean).map((t) => ` · ${t}`)].join(""))])]).filter(Boolean))]);
     return [head,
-      el("dl", { class: "ua-kpis" }, [
-        kpi("Last seen", fmtDay(lastDay), lastV ? `${devName(lastV.d)} · ${t12(lastV.t)}` : ""),
-        kpi("Days active", String(mine.length), `of the last ${X.days}`),
-        kpi("Active time", dur(secs), lens.length ? `median visit ${dur(median(lens))}` : ""),
-        kpi("Mostly", devTop ? devName(devTop[0]) : "—", devTop ? `${pct(devTop[1], sum(dev))}% of time` : "counted from update 1476"),
-        kpi("Favorite page", pgTop ? pageName(pgTop[0]) : "—", pgTop ? `${pct(pgTop[1], sum(pageSec))}% of time` : ""),
-        kpi("Players picked", String(Object.keys(picks).length), pkTop ? `${W.labels.get(pkTop[0]) || pkTop[0].replace(/^c_/, "")} most` : "counted from update 1476"),
+      el("div", { class: "ua-kpis" }, [
+        kpiTap("last", "Last seen", fmtDay(lastDay), lastV ? `${devName(lastV.d)} · ${t12(lastV.t)}` : ""),
+        kpiTap("days", "Days active", String(mine.length), `of the last ${X.days}`),
+        kpiTap("time", "Active time", dur(secs), lens.length ? `median visit ${dur(median(lens))}` : ""),
+        kpiTap("dev", "Mostly", devTop ? devName(devTop[0]) : "—", devTop ? `${pct(devTop[1], sum(dev))}% of time` : "counted from update 1476"),
+        kpiTap("page", "Favorite page", pgTop ? pageName(pgTop[0]) : "—", pgTop ? `${pct(pgTop[1], sum(pageSec))}% of time` : ""),
+        kpiTap("picks", "Players picked", String(Object.keys(picks).length), pkTop ? `${keyName(W, pkTop[0], own)} most` : "counted from update 1476"),
       ]),
+      kpiDetail(),
       el("div", { class: "ua-grid ua-g2" }, [
         card("Their last visits", "Each visit, page by page: how they got there, the time on each, and what they did", visits.length ? visits.slice(0, 6).map(flow) : since1476("visits")),
         card("Features", "Used in this period, and what their peers use that they never have", [
