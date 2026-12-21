@@ -111,8 +111,10 @@ export function libraryFrom(d) {
 }
 
 /** Save the library and which clubs are in the bag (the bag itself is copied to .clubs). */
+/** (update 1573) a club the stats data only calls "Iron" or "Wedge": no number or loft yet, so not for entering shots */
+export const isGenericClub = (c) => !!c && ((c.cat === "Iron" && c.type === "Iron") || (c.cat === "Wedge" && c.type === "Wedge"));
 export function saveLibrary(uid, library, inBag, playerKey = null, extra = {}) { // (update 1571) extra: more fields (tourAuto)
-  const clubs = inBag.map((id) => library.find((c) => c.id === id)).filter(Boolean)
+  const clubs = inBag.map((id) => library.find((c) => c.id === id)).filter((c) => c && !isGenericClub(c)) /* (update 1573) "Iron" or "Wedge" alone waits for its numbers or lofts */
     .map(({ id, cat, type, brand, model, note, shaft = "", flex = "", weight = "", yards = "" }) => ({ id, cat, type, brand, model, note, shaft, flex, weight, yards }));
   return setDoc(doc(db, "bags", uid), { library, inBag, clubs: clubs.slice(0, MAX_CLUBS), ...(playerKey ? { playerKey } : {}), ...extra, updatedAt: serverTimestamp() }, { merge: true });
 }

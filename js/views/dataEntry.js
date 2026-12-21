@@ -15,7 +15,7 @@ import { detectCardGrid, gridValues, splitRow } from "../cardGrid.js";
 import { tesseractEngine } from "../scorecardReader.js";
 import { courseCombobox, courseHistory } from "../courseSearch.js";
 import { myCourseCards, saveCourseCard, deleteCourseCard } from "../courseCards.js";
-import { getBag, clubLabel, clubRank, clubMake, shaftText } from "../bag.js";
+import { getBag, clubLabel, clubRank, clubMake, shaftText, isGenericClub } from "../bag.js";
 import { parseShots, golfFix, golfScore, suggestFromBag } from "../voiceShots.js";
 import { listener, isIOS, whyNothing, canListen } from "../listen.js";
 import { curHole, markHole } from "../caddie.js";
@@ -786,7 +786,7 @@ function renderRound(main, params, flash, previewClient) {
   // Your clubs (WITB), for the optional Club on each shot.
   let bag = [];
   const bagReady = getBag(state.user.uid).catch(() => []).then((clubs = []) => {
-    bag = clubs.map((c) => ({ id: c.id || null, label: clubLabel(c), model: clubMake(c), note: c.note || "", shaft: shaftText(c), cat: c.cat, type: c.type, yards: Number(c.yards) || null })).filter((c) => c.label).sort((a, b) => clubRank(a.label) - clubRank(b.label));
+    bag = clubs.filter((c) => !isGenericClub(c)).map((c) => ({ id: c.id || null, label: clubLabel(c), model: clubMake(c), note: c.note || "", shaft: shaftText(c), cat: c.cat, type: c.type, yards: Number(c.yards) || null })).filter((c) => c.label).sort((a, b) => clubRank(a.label) - clubRank(b.label));
     if (round && round.holes && strokes.length && holeBox?.isConnected) { chain(); drawHole(); } // (the bag arrived: suggest clubs)
     if (round && holeIdx >= 0 && bag.length) drawHole();
   }).catch(() => {});
