@@ -6956,3 +6956,6 @@ html[data-theme] .cp-years .seg-btn { flex: none; min-height: 2rem; padding: 0 1
 html[data-theme] .club-table .witb-tags .witb-fixbtn { cursor: pointer; font: inherit; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
 html[data-theme] .club-table .witb-tags .witb-fixbtn:hover { background: color-mix(in srgb, var(--danger, #ff453a) 28%, transparent); }
 html[data-theme] .club-table .witb-tags .witb-fixbtn:focus-visible { outline: 2px solid var(--danger, #ff453a); outline-offset: 2px; }
+/* (update 1578) the number / loft picker: a row of chips for each make the data lumps together */
+.witb-res-part { display: flex; flex-direction: column; gap: 6px; }
+.witb-res-mk { margin: 0; font-weight: 800; font-size: 0.85rem; }
