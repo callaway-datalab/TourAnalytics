@@ -86,7 +86,7 @@ export async function render(main, { flash, routeId }) {
   const pickerSlot = el("div", { class: "analyze-picker" }, [pickerBox]); // (no portal link: that's on Player Access)
   // (update 1059) Equipment: no player search (it uses the main menu bar's player)
   const pickerShow = () => { pickerSlot.style.display = viewNow() === "equip" ? "none" : "";
-    pickerBox.style.display = ["bag", "practice"].includes(viewNow()) ? "none" : ""; }; /* (update 1502) the bag and Practice & Goals: no player search (the menu bar's player picker is the one) */
+    pickerBox.style.display = !board || ["bag", "practice"].includes(viewNow()) ? "none" : ""; }; /* (update 1586) Player Stats: no search on the page (the top bar's player chip picks, as in everyone's portal) */ /* (update 1502) the bag and Practice & Goals: no player search (the menu bar's player picker is the one) */
   pickerShow(); { const here1 = internalHash().split("?")[0]; const onPV = () => { if (internalHash().split("?")[0] !== here1 && !pickerSlot.isConnected) { removeEventListener("ta-stats-view", onPV); return; } pickerShow(); setTimeout(pickerShow, 0); }; addEventListener("ta-stats-view", onPV); }
   // the Stats / Performance Reports / WITB / … row goes under the player search (it travels with it)
   const undoTop = relocateSectionNav(main, pickerSlot);
@@ -422,6 +422,9 @@ export async function render(main, { flash, routeId }) {
     if (source === "tour" && fileId === ds.id) { if (players?.length && dash) await applyDetail(ds, dk, tour, wantYears); else await Promise.resolve(refresh()).catch(() => {}); }
   }
 
+  /* (update 1586) no one picked: the same note and button as everyone's portal */
+  const pickEmpty = () => { const b = el("button", { type: "button", class: "btn" }, "Pick a player"); b.addEventListener("click", () => import("../palette.js").then((m) => m.openPalette("", { pick: true })));
+    return el("div", { class: "empty center pick-empty" }, [el("p", {}, "Pick a player in the top bar to see their stats."), b]); };
   function drawLite(ds, idx, players, note, paused = false, opt = {}) {
     holdOff();
     fieldPlayers = players;
@@ -435,11 +438,12 @@ export async function render(main, { flash, routeId }) {
     }
     const me = meFrom();
     if (!fieldPlayers.length) {
-      mount(body, el("p", { class: "empty center ta-loading" }, player ? `Loading ${player.label}\u2026` : "Pick a player above."));
+      mount(body, player ? el("p", { class: "empty center ta-loading" }, `Loading ${player.label}\u2026`) : pickEmpty());
       showPills();
       if (player) pickerRef?.select?.(player.key);
       return;
     }
+    if (!board && !player && viewNow() === "full") { dash?.destroy?.(); dash = null; mount(body, pickEmpty()); showPills(); return; } /* (update 1586) Player Stats with no one picked: the note (it was blank) */
     const box = el("div");
     mount(body, box);
     dash = sgDashboard(box, { me: me && !me.summaryOnly ? me : null, field: fieldPlayers, idx, mode: "admin", state: dashState, viewHost, updatedAt: ds.uploadedAt?.toMillis?.() ?? null, ...dashOpts(), ...(opt.noRanks ? { rankings: false } : {}),
@@ -486,7 +490,7 @@ export async function render(main, { flash, routeId }) {
   function drawEntered() {
     dash?.destroy(); dash = null; sourceHome.hidden = true;
     const me = meFrom();
-    if (!player) { emptyDash("Pick a player above to see their entered rounds."); return; }
+    if (!player) { emptyDash("Pick a player in the top bar to see their entered rounds."); return; }
     if (!me) { emptyDash(`${player.label} hasn't entered any rounds yet${player.key === myEntryKey(getState()) ? " \u2014 record one in Enter New Round." : "."}`); return; }
     const box = el("div");
     mount(body, box);
@@ -509,7 +513,7 @@ export async function render(main, { flash, routeId }) {
   const practiceState = {};
   async function refreshPractice() {
     dash?.destroy(); dash = null; sourceHome.hidden = true;
-    if (!player) { emptyDash("Pick a player above to see their practice.", { practice: true }); return; }
+    if (!player) { emptyDash("Pick a player in the top bar to see their practice.", { practice: true }); return; }
     const token = ++loadToken;
     status.textContent = "Loading practice\u2026";
     const { loadPracticeFor } = await import("../practice/toStats.js");
