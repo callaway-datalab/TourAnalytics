@@ -640,9 +640,15 @@ const memoRows = (k, fn) => {
 import("./memory.js").then((m) => m.onFree("stats", "players' rows", () => { rowsMemo.clear(); })).catch(() => {}); // (update 556)
 export const rowsMemoInfo = () => ({ players: rowsMemo.size, stats: statsMemo.size });
 export function getDatasetRowsListed(clientKey, datasetId) { return memoRows(`L|${clientKey}|${datasetId}`, () => fetchRowsListed(clientKey, datasetId)); }
+/* (update 1568) only the pieces below the player's record's count, as the cloud rebuild reads them: an upload that replaced a
+   file left the old copy's extra pieces behind (tour_upload.py, fixed there too), and reading every piece listed counted
+   those rounds twice (Sam Burns +1.17 on Player Stats, +1.09 in the rankings). The record is read alongside the list. */
 async function fetchRowsListed(clientKey, datasetId) {
-  const snap = await getDocs(collection(db, "clientData", clientKey, "datasets", datasetId, "chunks"));
-  return (await Promise.all(snap.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((d) => readChunk(d.data())))).flat();
+  const base = doc(db, "clientData", clientKey, "datasets", datasetId);
+  const [meta, snap] = await Promise.all([getDoc(base), getDocs(collection(base, "chunks"))]);
+  const n = meta.exists() ? Number(meta.data().chunkCount) || 0 : 0;
+  const docs = snap.docs.filter((d) => /^\d+$/.test(d.id) && Number(d.id) < n).sort((a, b) => Number(a.id) - Number(b.id));
+  return (await Promise.all(docs.map((d) => readChunk(d.data())))).flat();
 }
 
 /** Every clientKey known to the system, with a display label, from users/invites/datasets. */

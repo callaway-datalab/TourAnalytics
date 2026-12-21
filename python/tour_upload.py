@@ -451,23 +451,31 @@ def _upload_direct(df, name, description, id_column, wait, timeout, key_path):
             "playerNames": {p["key"]: p["name"] for p in ds["players"] if p["name"]},
             "uploadedAt": firestore.SERVER_TIMESTAMP, "source": "python"})
         # a replaced file: the old pieces past each player's new count, and players no longer in it
+        # (update 1568) each player's stored pieces are listed, not worked out from their record's count: that count was read
+        # after the record above had been overwritten with the new one, so no old piece was ever deleted, and the site,
+        # which reads every piece there is, counted a player's leftover rounds twice. Listing also clears those already left.
         if old_keys:
             step("Clearing the old copy's leftovers")
             counts = {p["key"]: len(p["chunks"]) for p in ds["players"]}
+            gone = [k for k in old_keys if k not in counts]
+
+            def stale(key):
+                base = db.collection("clientData").document(key).collection("datasets").document(dataset_id)
+                keep = counts.get(key, 0)
+                return [r for r in base.collection("chunks").list_documents(page_size=300)
+                        if not (r.id.isdigit() and int(r.id) < keep)]
+
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(16) as pool:
+                leftovers = [r for refs in pool.map(stale, list(dict.fromkeys([*counts, *old_keys]))) for r in refs]
             set_doc, delete_doc, close = _writer(db)
-            for i in range(0, len(old_keys), 300):
-                refs = [db.collection("clientData").document(k).collection("datasets").document(dataset_id) for k in old_keys[i:i + 300]]
-                for snap in db.get_all(refs):
-                    if not snap.exists:
-                        continue
-                    key = snap.reference.parent.parent.id
-                    had = (snap.to_dict() or {}).get("chunkCount") or 0
-                    keep = counts.get(key, 0)
-                    for j in range(keep, had):
-                        delete_doc(snap.reference.collection("chunks").document(str(j)))
-                    if key not in counts:
-                        delete_doc(snap.reference)
+            for r in leftovers:
+                delete_doc(r)
+            for k in gone:
+                delete_doc(db.collection("clientData").document(k).collection("datasets").document(dataset_id))
             close()
+            if leftovers:
+                print(f"Cleared {len(leftovers):,} old pieces left from earlier uploads.", flush=True)
         live = {"datasetId": dataset_id, "rows": ds["rowCount"], "people": people, "blankIdRows": ds["blankIdRows"]}
         extra = f" ({ds['blankIdRows']:,} rows had no ID and won't show)" if ds["blankIdRows"] else ""
         print(f'Rows live: "{name}", {ds["rowCount"]:,} rows for {people:,} players{extra}. ({time.time() - t0:.0f}s)', flush=True)

@@ -9,7 +9,7 @@
 import { getDatasetRecord, getDatasetRowsListed } from "./store.js";
 
 const DB_NAME = "ta-cache", STORE = "datasets", PREFIX = "ds:";
-const FORMAT = 1; // bump if the stored shape changes
+const FORMAT = 2; // bump if the stored shape changes (update 1568: 2, copies made before then held an upload's leftover pieces, so some rounds twice)
 const memory = new Map(); // datasetId -> { version, players: Map<key, { label, rows }> }
 // (update 325) only one data file's rows in memory at a time (the newest one asked for); an older file's go
 const keepOne = (id) => { for (const k of [...memory.keys()]) if (k !== id) memory.delete(k); };
