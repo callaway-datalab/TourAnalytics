@@ -325,7 +325,11 @@ export async function render(main, { previewClient } = {}) {
     const live = ts.find((x) => x.status === "live");
     /* (update 1119) a tournament that ended in the last 2 days stays up (glowing green) until the next one starts */
     const over = live ? null : ts.filter((x) => x.status === "final" && day(x.end || x.start) >= now - 2 * 864e5).sort((a, b) => day(b.end) - day(a.end))[0] || null;
-    const on = live || over || ts.filter((x) => x.status !== "final" && day(x.start) >= now - 864e5).sort((a, b) => day(a.start) - day(b.start))[0];
+    let on = live || over || ts.filter((x) => x.status !== "final" && day(x.start) >= now - 864e5).sort((a, b) => day(a.start) - day(b.start))[0];
+    /* (update 1585) nothing on now: the tour's schedule too (the feed can lack next week's event and jump to a later one) */
+    if (!live && !over) { try { const PI = await import("../playerInsights.js"), tp = tourPick && tourPick !== ALL && tourPick !== PRAC ? tourPick : "PGA";
+      const e = ((await PI.upcomingFor(tp)).list || []).find((x) => x.start && day(x.start) >= now - 864e5);
+      if (e && (!on || day(e.start) < day(on.start))) on = { name: e.name, start: e.start, course: e.course || null, status: "upcoming" }; } catch { /* the feed's */ } }
     if (!on) return;
     /* (update 1119) live: someone on the course ("thru N" in the latest round) is a round in play (red), nobody is a round complete (blue) */
     let phase = live ? "live" : over ? "over" : "next", rdNo = null;
@@ -1138,7 +1142,7 @@ export async function render(main, { previewClient } = {}) {
     const sec = (id, title, sub, content, extra = null) => el("section", { class: "td-sec full", id: `td-${id}`, "data-sec": id }, [el("div", { class: "td-sh" }, [el("h2", {}, title), extra, sub ? el("span", {}, sub) : null]), content]);
     const chg = (() => { const b = el("button", { type: "button", class: "td-shuf td-chg" }, "Change event"); b.addEventListener("click", () => changeEvent().catch((e) => console.warn(e))); return b; })();
     const secs = [freshPlayers(), crs.length ? sec("course", "Next Event Course Strategy", upSub(), courseGroups(crs), chg) : null, trs.length ? sec("tour", "Around the Tour", "Briefs", tourGroups(trs)) : null].filter(Boolean);
-    mount(feed, [ownKey && ownAll.length ? myGame() : null, el("div", { class: "td-grid" }, secs)]);
+    mount(feed, [el("div", { class: "td-grid" }, secs)]); /* (update 1585) no "Your game so far" with no one picked (in anyone's portal, as in the admin's): it shows once "Me" is picked */
     const go2 = (id) => document.getElementById(`td-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
     mount(secNav, secs.map((x) => { const id = x.dataset.sec, a2 = el("a", { href: "#", "data-sec": id }, x.querySelector("h2")?.textContent || id); a2.addEventListener("click", (e) => { e.preventDefault(); go2(id); }); return a2; }));
   }

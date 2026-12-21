@@ -46,9 +46,10 @@ export async function render(main, { previewClient, flash }) {
   const uid = state.user.uid;
   // In the admin's preview of a player, their rounds show with Delete (acting as that player).
   const adminPreviewOfPlayer = state.isAdmin && previewClient && !previewClient.role && !previewClient.self;
-  const unsubTable = ownView
+  /* (update 1585) no rounds table under the stats (the admin's own page has none either: the rounds are in Results and Enter New Round) */
+  const unsubTable = false && ownView
     ? watchPlayerRounds(myEntryKey(state), (rounds) => mount(roundsTableBox, myRoundsTable(rounds, { flash, canDelete: (r) => r.ownerUid === uid })))
-    : adminPreviewOfPlayer
+    : false && adminPreviewOfPlayer
       ? watchPlayerRounds(clientKey, (rounds) => mount(roundsTableBox, myRoundsTable(rounds, { flash, title: `${previewClient.label}'s rounds` })))
       : () => {};
 
