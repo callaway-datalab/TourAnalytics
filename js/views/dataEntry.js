@@ -15,7 +15,8 @@ import { detectCardGrid, gridValues, splitRow } from "../cardGrid.js";
 import { tesseractEngine } from "../scorecardReader.js";
 import { courseCombobox, courseHistory } from "../courseSearch.js";
 import { myCourseCards, saveCourseCard, deleteCourseCard } from "../courseCards.js";
-import { getBag, clubLabel, clubRank, clubMake, shaftText, isGenericClub } from "../bag.js";
+import { getBag, bagOwnerOf, clubLabel, clubRank, clubMake, shaftText, isGenericClub } from "../bag.js";
+import { effectiveTeam } from "../preview.js";
 import { parseShots, golfFix, golfScore, suggestFromBag } from "../voiceShots.js";
 import { listener, isIOS, whyNothing, canListen } from "../listen.js";
 import { curHole, markHole } from "../caddie.js";
@@ -29,9 +30,13 @@ const toPar = (n) => (n === 0 ? "E" : n > 0 ? `+${n}` : `\u2212${-n}`); // (upda
 export async function render(main, { params, routeId, flash, previewClient }) {
   // Inside someone's portal (a preview), Data Entry is theirs: their rounds, and new rounds are theirs.
   // (only the admin's portal view; a coach looking at a player keeps their own Data Entry)
-  const viewing = getState().isAdmin && previewClient && !previewClient.self ? previewClient : null;
+  // (update 1580) a user's portal looked at by the admin (a team preview, "Previewing X's portal"): theirs too, by their own key
+  const state = getState(), team = effectiveTeam(state);
+  const pc = previewClient && !previewClient.self ? previewClient : state.isAdmin && team.preview ? { key: team.selfKey || null, label: team.name || "", portal: true } : null;
+  const viewing = state.isAdmin && pc ? pc : null;
+  if (viewing && !viewing.key) { mount(main, [el("header", { class: "page-head" }, el("h1", {}, "Enter New Round")), el("p", { class: "empty" }, `${viewing.label || "This user"} has no player key of their own, so there are no entered rounds to show here.`)]); return; }
   if (routeId === "entry-new") return renderNew(main, flash, viewing);
-  if (routeId === "entry-round") return renderRound(main, params, flash, previewClient);
+  if (routeId === "entry-round") return renderRound(main, params, flash, viewing || previewClient);
   return renderList(main, viewing);
 }
 
@@ -785,7 +790,8 @@ function renderRound(main, params, flash, previewClient) {
   const canEdit = () => round && (round.ownerUid === state.user.uid || (state.isAdmin && previewClient?.key === playerKey));
   // Your clubs (WITB), for the optional Club on each shot.
   let bag = [];
-  const bagReady = getBag(state.user.uid).catch(() => []).then((clubs = []) => {
+  /* (update 1580) the round's player's bag (the admin in someone's portal: theirs, not the admin's) */
+  const bagReady = (playerKey === myEntryKey(state) ? Promise.resolve(state.user.uid) : bagOwnerOf(playerKey)).then((u) => (u ? getBag(u) : [])).catch(() => []).then((clubs = []) => {
     bag = clubs.filter((c) => !isGenericClub(c)).map((c) => ({ id: c.id || null, label: clubLabel(c), model: clubMake(c), note: c.note || "", shaft: shaftText(c), cat: c.cat, type: c.type, yards: Number(c.yards) || null })).filter((c) => c.label).sort((a, b) => clubRank(a.label) - clubRank(b.label));
     if (round && round.holes && strokes.length && holeBox?.isConnected) { chain(); drawHole(); } // (the bag arrived: suggest clubs)
     if (round && holeIdx >= 0 && bag.length) drawHole();
