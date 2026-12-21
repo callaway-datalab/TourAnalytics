@@ -4,13 +4,15 @@
 import { el, mount } from "./ui.js";
 import { setCurrent, currentPlayer, openStatsTab, statsHref as statsLink } from "./current.js";
 
-let pagesFn = () => [], box = null, idx = null, idxAt = 0;
+let pagesFn = () => [], box = null, idx = null, idxAt = 0, idxSig = "";
 /** ui.js hands over the pages this person's menus show: [{ label, href, group }] */
 export const setPages = (f) => { pagesFn = f; };
 
 async function index() {
-  if (idx && Date.now() - idxAt < 5 * 60e3) return idx;
   const st = window.__authState || {};
+  /* (update 1581) per viewer: the admin's list isn't kept for someone's portal (it found no one there) */
+  const sig = `${st.user?.uid || ""}|${window.__previewClient?.key || ""}|${document.documentElement.dataset.previewTeam || ""}|${(await import("./preview.js")).effectiveTeam(st).uid || ""}`;
+  if (idx && idxSig === sig && Date.now() - idxAt < 5 * 60e3) return idx; idxSig = sig;
   const [who, courses] = await Promise.all([
     import("./views/insightPages.js").then((m) => m.whoCanBePicked(window.__previewClient || null)).catch(() => null),
     import("./courseHeat.js").then((m) => m.listHeatCourses()).catch(() => []),
@@ -18,7 +20,7 @@ async function index() {
   const statsHref = st.isAdmin && !window.__previewClient ? "#/admin/player-stats" : who?.self ? "#/dashboard" : "#/player-stats";
   const players = who ? [...who.labels].map(([key, label]) => ({ kind: "player", key, label, fav: who.favs.includes(key), self: who.self === key, statsHref })) : [];
   // (update 829) "Me": your own entered rounds (Data Entry), for the admin and Callaway's people (a player is always themself)
-  if (!who?.self) { try { const meKey = st.isAdmin && !st.profile?.clientKey ? `a_${st.user?.uid}` : st.profile?.clientKey; /* (as Data Entry's myEntryKey) */ if (meKey && !players.some((p) => p.key === meKey)) players.unshift({ kind: "player", key: meKey, label: "Me", me: true, fav: false, self: false, statsHref }); } catch { /* */ } }
+  if (!who?.self && !(st.isAdmin && (window.__previewClient || (await import("./preview.js")).getPreviewTeam()))) /* (update 1581: not the admin's own "Me" inside someone's portal) */ { try { const meKey = st.isAdmin && !st.profile?.clientKey ? `a_${st.user?.uid}` : st.profile?.clientKey; /* (as Data Entry's myEntryKey) */ if (meKey && !players.some((p) => p.key === meKey)) players.unshift({ kind: "player", key: meKey, label: "Me", me: true, fav: false, self: false, statsHref }); } catch { /* */ } }
   const crs = (courses || []).map((c) => ({ kind: "course", id: c.id, label: c.name, raw: !!c.rawChunks, sub: (c.events || []).map((e) => e.name).join(", ") }));
   idx = { players, courses: crs }; idxAt = Date.now(); return idx;
 }

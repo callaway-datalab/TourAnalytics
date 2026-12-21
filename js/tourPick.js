@@ -33,7 +33,7 @@ export function setHasEntered(key, on) {
   hasEnt[key] = !!on; const ks = Object.keys(hasEnt); if (ks.length > 300) delete hasEnt[ks[0]];
   try { localStorage.setItem(LSE, JSON.stringify(hasEnt)); } catch { /* */ }
   for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } } // (the top bar's menu again)
-  if (key === currentPlayer()?.key && tour === "Practice") toTheirs(); /* (update 1435) Practice, for a player found to have none */
+  if (key === currentPlayer()?.key) toTheirs(); /* (update 1435) Practice, for a player found to have none; (update 1581) or to Practice, for one with only entered rounds */
 }
 const withPractice = (xs, k) => { const base = (xs || []).filter((t) => t !== "Practice"), had = (xs || []).includes("Practice");
   return (k && hasEnt[k]) || (had && !(k && hasEnt[k] === false)) ? [...base, "Practice"] : base; }; /* (update 1425) a page's own data with Practice in it keeps it */
@@ -85,7 +85,7 @@ export const onTour = (f, quiet = false) => { if (quiet) f.quiet = true; subs.ad
    second tour's lie / distance load on top of the first, which ran a phone out of memory and left the page on Loading Data. */
 function toTheirs() {
   const k = currentPlayer()?.key; if (!k || fieldPage || tour === ALL_TOURS) return;
-  if (!pTours[k]?.length && !(lookup && lookup(k)?.length) && !(tour === "Practice" && hasEnt[k] === false)) return;
+  if (!pTours[k]?.length && !(lookup && lookup(k)?.length) && !(tour === "Practice" && hasEnt[k] === false) && !hasEnt[k]) return; /* (update 1581: only entered rounds: Practice) */
   const xs = tourOptions(); if (!xs.length || xs.includes(tour)) return;
   const to = xs.find((t) => t !== "Practice") || xs[0]; if (!to || to === tour) return;
   tour = to; try { localStorage.setItem(LS, to); } catch { /* */ }

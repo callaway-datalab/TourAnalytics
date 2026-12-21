@@ -11,5 +11,10 @@ export async function render(main) {
   const team = effectiveTeam(state);
   const search = team.isTeam ? teamPlayerSearch(null) : null;
   if (!search) { location.hash = team.isTeam && !Object.keys(team.teamAccess).length ? "#/team" : "#/dashboard"; return; }
-  mount(main, [search]);
+  /* (update 1581) the player is picked in the top bar (its chip): the one there already, else its search opens */
+  const { currentPlayer } = await import("../current.js"), c = currentPlayer();
+  if (c?.key && (c.key === team.selfKey || team.teamAccess[c.key])) { location.hash = `#/view-as/${encodeURIComponent(c.key)}?label=${encodeURIComponent(c.label || c.key)}&to=/dashboard`; return; }
+  const open = () => import("../palette.js").then((m) => m.openPalette("", { pick: true }));
+  const b = el("button", { type: "button", class: "btn" }, "Pick a player"); b.addEventListener("click", open);
+  mount(main, el("div", { class: "empty center" }, [el("p", {}, "Pick a player in the top bar to see their stats."), b])); open();
 }

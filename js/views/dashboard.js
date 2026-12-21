@@ -69,7 +69,7 @@ export async function render(main, { previewClient, flash }) {
   const sourceHome = el("div", { class: "pill-row source-home", hidden: true }, sourcePills);
   const showPills = () => { if (sourcePills.parentNode === sourceHome || !sourcePills.parentNode) { sourceHome.appendChild(sourcePills); sourceHome.hidden = false; } };
   // a coach with more than one player: the player search (update 158; one player: no search, it's just theirs)
-  picker = teamPlayerSearch(previewClient); syncTable();
+  picker = null; void teamPlayerSearch; syncTable(); /* (update 1581: the player is picked in the top bar's chip) */
   const secHome = el("div", { class: "sec-home" });
   mount(main, [picker, picker ? secHome : null, sourceHome, tourBox, enteredBox, practiceBox]);
   const undoTop = picker ? relocateSectionNav(main, secHome) : () => {};

@@ -103,6 +103,17 @@ async function previewOut() {
   const C = await import("./current.js"); try { C.setCurrent(JSON.parse(was)); } catch { C.setCurrent(null); }
 }
 
+/* (update 1581) the top bar's player on a team member's stats pages (and the admin in their portal): picked there, the page
+   opens on them; cleared, back to Player Stats (pick a player) */
+let teamChipOn = false;
+function hookTeamChip() { if (teamChipOn) return; teamChipOn = true;
+  import("./current.js").then((C) => C.onCurrent((c) => { const st = getState(), team = effectiveTeam(st);
+    if (!team.isTeam || !["dashboard", "player-stats", "documents"].includes(window.__routeId)) return;
+    if (!c) { if (window.__routeId !== "player-stats") { previewClient = null; navigate("/player-stats"); } return; }
+    if (c.key === window.__previewClient?.key) return;
+    if (c.key !== team.selfKey && !team.teamAccess?.[c.key]) return;
+    navigate(`/view-as/${encodeURIComponent(c.key)}?label=${encodeURIComponent(c.label || c.key)}&to=${window.__routeId === "documents" ? "/documents" : "/dashboard"}`); })).catch(() => {}); }
+
 // Each render gets a number; a render that's been overtaken by a newer one (e.g. signing in while
 // the log-in page is still loading) stops instead of drawing the wrong page over the right one.
 let renderGen = 0;
@@ -386,6 +397,10 @@ async function render() {
     if (team.selfKey) { previewClient = team.preview ? { key: team.selfKey, label: team.name || "Them", teamSelf: true } : { key: team.selfKey, label: state.profile?.name || "Me", self: true }; navigate("/dashboard"); return; }
   }
   if (previewClient?.role) lastTeamPlayer = previewClient.key;
+  /* (update 1581) a team member's player (or the admin in their portal): the top bar's chip shows them, and a pick there (or its ×)
+     switches the page; the old search bar on Player Stats is gone */
+  if (team.isTeam && previewClient?.key && !previewClient.auto) { window.__previewClient = previewClient; const C = await import("./current.js"); if (C.currentPlayer()?.key !== previewClient.key) C.setCurrent({ key: previewClient.key, label: previewClient.label }); }
+  hookTeamChip();
   if (guard === "client" && team.isTeam && !previewClient && PLAYER_PAGES.includes(routeId)) {
     // (Performance Reports and the like before a player was picked: the last one, or the first)
     const keys = teamKeys();

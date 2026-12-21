@@ -16,13 +16,14 @@ export const ord = (n) => `${n}${["th", "st", "nd", "rd"][((n % 100) - 20) % 10]
 export async function whoCanBePicked(previewClient) {
   const state = getState(), team = effectiveTeam(state);
   /* (update 1496) a team member's player (role) isn't them being that player: their pickers still offer all their players */
-  if (previewClient?.key && !previewClient.role) return { state, self: previewClient.key, labels: new Map([[previewClient.key, previewClient.label || "Player"]]), favs: [previewClient.key] };
+  if (previewClient?.key && !previewClient.role && !((previewClient.teamSelf || previewClient.self) && team.isTeam)) /* (update 1581: a team member's own rounds aren't them being a player) */ return { state, self: previewClient.key, labels: new Map([[previewClient.key, previewClient.label || "Player"]]), favs: [previewClient.key] };
   if (!state.isAdmin && !state.isTeam && state.profile?.clientKey) return { state, self: state.profile.clientKey, labels: new Map([[state.profile.clientKey, state.profile.name || "Me"]]), favs: [state.profile.clientKey] };
   let labels = new Map();
   /* (update 1496) the admin in someone's portal is them: only their players, their favorites, nobody else's */
   const adminAll = !!(state.isAdmin && !team.preview);
   if (adminAll) { const { adminAllClients } = await import("../store.js"); labels = new Map([...((await adminAllClients().catch(() => ({ labels: new Map() }))).labels)].map(([k, l]) => [k, plainName(l)])); }
   else labels = new Map([...teamLabels(team.teamAccess || {})].map(([k, l]) => [k, plainName(l)]));
+  if (!adminAll && team.selfKey && !labels.has(team.selfKey)) labels.set(team.selfKey, plainName((team.preview ? team.name : state.profile?.name) || "Me")); /* (update 1581) their own entered rounds */
   let favs = []; try { const wl = await import("../watchlist.js"); await wl.loadWatch(true).catch(() => {}); favs = (wl.watchPrefs().players || []).filter((k) => labels.has(k) || adminAll); } catch { /* */ }
   for (const k of favs) if (!labels.has(k)) labels.set(k, k.replace(/^c_/, ""));
   return { state, self: null, labels, favs, admin: adminAll };
