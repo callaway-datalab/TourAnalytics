@@ -396,7 +396,7 @@ export async function render(main, { previewClient } = {}) {
   }
   // ---- (update 731) the newspaper ----
   const SEC = { res: ["Milestones", ""] /* (update 1095: milestones only) */, form: ["Form", "The last 12 rounds against the 12 before"], gear: ["In the Bag", "New in the bag"],
-    rank: ["Rankings", "Where they stand on tour"], fact: ["Did You Know", ""], bestwk: ["Best Week", "Their best weeks of the season: overall, each part of the game, each distance"], spot: ["Top Skills", "Strengths, steadiness and what drives the good weeks"], focus: ["Needs Work", "The biggest opportunity, and the fix"], next: ["Next Event", ""], prac: ["Practice", "On the range"], tour: ["Around the Tour", "Briefs"], course: ["Course Strategy", upSub()] };
+    rank: ["Rankings", "Where they stand on tour"], fact: ["Did You Know", ""], bestwk: ["Best Week", "Their best weeks of the season: overall, each part of the game, each distance"], spot: ["Top Skills", "Strengths, steadiness and what separates the good weeks from the bad"], focus: ["Needs Work", "The biggest opportunity, and the fix"], next: ["Next Event", ""], prac: ["Practice", "On the range"], tour: ["Around the Tour", "Briefs"], course: ["Course Strategy", upSub()] };
   const SEC_OF = { /* (update 1095: no Results stories) */ Milestone: "res", Trend: "form", Slide: "form", Rank: "rank", Equipment: "gear", Focus: "focus", "Next event": "next", Practice: "prac", Tour: "tour", Course: "course", Spotlight: "spot", Fact: "fact", "Best week": "bestwk" };
   // (update 780) Player Spotlight beside Where to Improve, then Equipment, Rankings and Results & Milestones as a row of three
   const ORDER = ROLE === "caddy" ? ["next", "course", "fact", "spot", "focus", "res", "prac", "tour"] : ["fact", "spot", "focus", "res", "next", "course", "prac", "tour"]; // (update 839: no Form or Equipment sections)
@@ -545,7 +545,7 @@ export async function render(main, { previewClient } = {}) {
     const stats = (more) => [`Open Stats${who ? ` with ${who} picked` : ""} (Player Stats at the top).`, `Filters: Season ${SY} · Tour ${tourT}${more ? ` · ${more}` : ""}.`];
     const board = (c, more) => [`Open Leaderboards.`, `Filters: Season ${SY} · Tour ${tourT} · Part of the game: ${cN(c)}${more ? ` · ${more}` : ""}.`, who ? `Find ${who} in the Rankings table (the rank is their row).` : "The Rankings table is the leaderboard."];
     const sp = h.id.startsWith("sp-") ? h.id.split("-")[1] : null;
-    if (sp === "drives") return { steps: [...stats("Strokes Gained · All categories"), "Scroll to Best & worst tournaments: every tournament best to worst, each part of the game beside it.", "The bottom rows average the best 3 and the worst 3; the highlighted Difference is what drives the good weeks."],
+    if (sp === "drives") return { steps: [...stats("Strokes Gained · All categories"), "Scroll to Best & worst tournaments: every tournament best to worst, each part of the game beside it.", "The bottom rows average the best 3 and the worst 3; the highlighted Difference is what separates the good weeks from the bad."],
       run: () => toStats(k, { view2: "full", year: yA(SY), span: 0, cats: [] }, "Best & worst tournaments", null) };
     if (sp === "steady") return { steps: [...stats("Strokes Gained"), `Scroll to Ability vs Consistency and pick the ${cN(x.c)} tab.`, "Across: strokes gained per round. Up: how much the rounds swing (lower is steadier). The rank is how many players swing less."],
       run: () => toStats(k, { view2: "full", year: yA(SY), span: 0, cats: [], steadyCat: x.c || "TOTAL" }, "Ability vs Consistency", null) };
@@ -1570,7 +1570,7 @@ export async function render(main, { previewClient } = {}) {
     const evs = eventsOf(rs).filter((e) => e.rs.length >= 2);
     if (evs.length >= 6) { const byT = [...evs].sort((a, b) => b.avg - a.avg), top = byT.slice(0, 3), bot = byT.slice(-3);
       const d = cats.map((c) => { const a = avgOf(top.flatMap((e) => e.rs), (r) => inCat(r, c)), b = avgOf(bot.flatMap((e) => e.rs), (r) => inCat(r, c)); return [c, a - b, a, b]; }).sort((a, b) => b[1] - a[1])[0];
-      add("drives", "What wins", `${CATN[d[0]]} drives ${me ? "your" : P} good weeks`, `In ${me ? "your" : "the"} 3 best tournaments of ${SY}: ${sg2(d[2])} per round ${CAT_IN[d[0]]}; in the 3 worst: ${sg2(d[3])}`, () => toStats(k, { view2: "full", year: yA(SY), span: 0 }, "Tournaments", null), "Stats · Tournaments"); }
+      add("drives", "What wins", `${CATN[d[0]]} separates ${me ? "your" : P} good weeks from the bad` /* (update 1569: "drives" read as driving) */, `In ${me ? "your" : "the"} 3 best tournaments of ${SY}: ${sg2(d[2])} per round ${CAT_IN[d[0]]}; in the 3 worst: ${sg2(d[3])}`, () => toStats(k, { view2: "full", year: yA(SY), span: 0 }, "Tournaments", null), "Stats · Tournaments"); }
     // the gap to the leader, in a part of the game that changes with the day
     if (ok && F.ok.length >= 10) { const c = ["TOTAL", ...cats][Math.floor(hash(`${k}|${DAY}`) * 5)], nm = c === "TOTAL" ? "strokes gained" : CATN[c].toLowerCase();
       const vs = F.ok.map((p) => [p.k, avgOf(p.rs, c === "TOTAL" ? tot : (r) => inCat(r, c))]).sort((a, b) => b[1] - a[1]), i = vs.findIndex((x) => x[0] === k);

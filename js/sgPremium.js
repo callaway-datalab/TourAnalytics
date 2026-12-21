@@ -1042,7 +1042,7 @@ export function bestWorstBlock(S, mine) {
   const body = all ? list.map(tr) : [...top.map(tr), el("tr", { class: "pm-bw-gap" }, el("td", { colspan: String(6 + pcs.length) }, "⋯")), ...bot.map(tr)];
   const cmp = pickedCats(S).length < 2 ? [] : pickedCats(S).map((k) => { const a = avg(topT.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0, b = avg(botT.map((r) => S.perRoundOf(r.rs, k) ?? 0)) ?? 0; return { k, a, b, d: a - b }; }).sort((x, y) => y.d - x.d);
   const lead = (() => { const c = cmp[0];
-    return c ? el("p", { class: "pm-sc-line" }, [el("b", {}, `${NAME[c.k]} drives the good weeks`), `: ${sgTxt(c.d)} per round better in the best ${k3} than the worst ${k3}.`]) : null; })();
+    return c ? el("p", { class: "pm-sc-line" }, [el("b", {}, `${NAME[c.k]} separates the good weeks from the bad` /* (update 1569: "drives" read as driving) */), `: ${sgTxt(c.d)} per round better in the best ${k3} than the worst ${k3}.`]) : null; })();
   /* (update 1209) why: each part of the game, the worst weeks (hollow) to the best (filled), biggest difference first */
   const why = cmp.length ? (() => { const vs = cmp.flatMap((c) => [c.a, c.b]), lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), pd = (hi - lo) * 0.06 || 0.05, L0 = lo - pd, sp = hi + pd - L0 || 1, pos = (v) => `${(((v - L0) / sp) * 100).toFixed(1)}%`;
     return el("div", { class: "pm-bw-why" }, [el("div", { class: "pm-key" }, [el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot" }), ` Best ${k3}`]), el("span", { class: "pm-kv" }, [el("span", { class: "pm-dot hollow" }), ` Worst ${k3}`]), el("span", { class: "pm-kv muted" }, "Strokes gained per round")]),
@@ -1054,7 +1054,7 @@ export function bestWorstBlock(S, mine) {
           el("div", { class: "pm-cat-sub num" }, `Worst ${k3} ${sgTxt(c.b)} → best ${k3} ${sgTxt(c.a)}`)]); }))]); })() : null;
   /* (update 1179) how that line is worked out: each part of the game in the best weeks against the worst */
   const how = cmp.length ? el("details", { class: "pm-how" }, [el("summary", {}, "How this was worked out"),
-    el("p", {}, `For each part of the game: the average of its strokes gained per round in each of the best ${k3} tournaments (by SG a round), against the same for the worst ${k3}. The part with the biggest difference drives the good weeks.`),
+    el("p", {}, `For each part of the game: the average of its strokes gained per round in each of the best ${k3} tournaments (by SG a round), against the same for the worst ${k3}. The part with the biggest difference is what separates the good weeks from the bad.`),
     el("p", {}, `Each tournament counts the same (an average of its rounds), so a 4-round week doesn't outweigh a missed cut. Weeks with one round on record aren't in the best or worst.`)]) : null;
   const btn = el("button", { type: "button", class: "pm-link pm-ks-all" }, all ? `Show only the best and worst ${k3}` : `Show all ${rows.length} tournaments`); btn.addEventListener("click", () => { S.st.bwAll = !all; S.draw(); });
   /* (update 1233) the tournaments first; under them the one line on what drives the good weeks, and the part-by-part
