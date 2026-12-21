@@ -281,7 +281,10 @@ export function withSummary(summary, res, label = (p) => p) {
   const yearOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4));
   const covered = (rd) => yrs.has(yearOf(rd)) && (t == null || (rd.tour || "") === t);
   const byKey = new Map(det.map((p) => [p.key, p]));
-  const out = (summary || []).map((p) => { const dp = byKey.get(p.key); byKey.delete(p.key); const rest = p.rounds.filter((rd) => !covered(rd));
+  /* (update 1567) a round the detail has is never kept from the summary too, whatever tour its summary copy names: a round
+     whose tour differs between the two (blank in one) was kept twice, and its strokes gained counted double */
+  const rid = (rd) => `${rd.date}|${rd.event}|${rd.roundNo ?? ""}`;
+  const out = (summary || []).map((p) => { const dp = byKey.get(p.key); byKey.delete(p.key); const have = dp ? new Set(dp.rounds.map(rid)) : null; const rest = p.rounds.filter((rd) => !covered(rd) && !have?.has(rid(rd)));
     return label({ ...p, rounds: dp ? [...rest, ...dp.rounds].sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0)) : p.rounds }); });
   for (const p of byKey.values()) out.push(label(p));
   return out.filter((p) => p.rounds.length);
