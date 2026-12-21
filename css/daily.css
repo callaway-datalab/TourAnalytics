@@ -6952,3 +6952,7 @@ html[data-theme] .witb-lhead .witb-mode { margin: 0; }
 /* the club pop-up's year filter */
 html[data-theme] .cp-years { display: inline-flex; flex-wrap: wrap; margin: 4px 0 10px; }
 html[data-theme] .cp-years .seg-btn { flex: none; min-height: 2rem; padding: 0 12px; }
+/* (update 1576) "Which irons?" / "Which lofts?": a button too (opens the picker, as the "?") */
+html[data-theme] .club-table .witb-tags .witb-fixbtn { cursor: pointer; font: inherit; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
+html[data-theme] .club-table .witb-tags .witb-fixbtn:hover { background: color-mix(in srgb, var(--danger, #ff453a) 28%, transparent); }
+html[data-theme] .club-table .witb-tags .witb-fixbtn:focus-visible { outline: 2px solid var(--danger, #ff453a); outline-offset: 2px; }

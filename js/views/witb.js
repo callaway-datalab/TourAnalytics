@@ -315,7 +315,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const saveB = el("button", { type: "button", class: "btn" }, "Save");
     const cancelB = el("button", { type: "button", class: "link" }, "Cancel");
     saveB.addEventListener("click", async () => {
-      const next = { ...c, cat: ecat.value, type: etype.value, brand: eb.value.trim(), model: em.value.trim(), note: en.value.trim(),
+      const next = { ...c, mine: true, cat: ecat.value, type: etype.value, brand: eb.value.trim(), model: em.value.trim(), note: en.value.trim(),
         shaft: es.value.trim(), flex: ef.value, weight: ew.value ? String(Math.round(Number(ew.value))) : "", yards: ey.value ? String(Math.round(Number(ey.value))) : "" };
       /* (update 1573) a club in My Current Bag needs its stock yardage (all but the putter) */
       if (inBag.includes(c.id) && next.cat !== "Putter" && !isGeneric(next) && !(Number(next.yards) > 0)) { flash("A club in My Current Bag needs its stock yardage (how far you carry it on a stock shot).", "error"); ey.focus(); return; }
@@ -374,7 +374,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
      they're picked: resolving), and every club but the putter its stock yardage (bagEdit: the one open to fill it in) */
   const isGeneric = (c) => !!c && ((c.cat === "Iron" && c.type === "Iron") || (c.cat === "Wedge" && c.type === "Wedge"));
   const needsYards = (c) => !!c && c.cat !== "Putter" && !(Number(c.yards) > 0);
-  let resolving = null, bagEdit = null, virtList = [];
+  let resolving = null, bagEdit = null, virtList = [], splitWait = new Set();
   /* (update 1574) My Clubs: the sections start closed (open ones stay open while on the page); the numbers from the tour or
      from the entered rounds (a toggle, when there are both); a tap on a column's heading sorts each section by it */
   const openGroups = new Set();
@@ -385,9 +385,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   const clubCell = ({ lbl = null, make = "", star = null, pre = null, tags = [], extra = [] }) => [
     el("div", { class: "witb-nm" }, [pre, lbl && !HIDE_LBL.has(nrm(lbl)) ? el("span", { class: "witb-tl" }, lbl) : null, el("strong", { class: "c-lab" }, make || "\u2014"), star ? " " : null, star]),
     tags.some(Boolean) ? el("div", { class: "witb-tags" }, tags) : null, ...extra];
+  /* (update 1576) clubs the player (or their caddie, or the admin) has handled: always in Available Clubs */
+  const markMine = (ids) => { const k = new Set(ids); library = library.map((x) => (k.has(x.id) && !x.mine ? { ...x, mine: true } : x)); };
   const toggle = (c) => {
     if (readOnly) return; // (someone else's bag: look, don't change)
-    if (inBag.includes(c.id)) { inBag = inBag.filter((id) => id !== c.id); if (bagEdit === c.id) bagEdit = null; }
+    if (inBag.includes(c.id)) { inBag = inBag.filter((id) => id !== c.id); if (bagEdit === c.id) bagEdit = null; markMine([c.id]); }
     else if (isGeneric(c)) { resolving = { id: c.id }; draw(); return; }
     else if (inBag.length >= MAX_CLUBS) { flash(`Your bag already has ${MAX_CLUBS} clubs. Take one out first.`, "error"); return; }
     else { inBag = [...inBag, c.id]; if (needsYards(c)) bagEdit = c.id; }
@@ -411,7 +413,11 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       title: on ? "In My Current Bag: tap to take it out" : fix ? "Pick its number or loft first" : "Put it in My Current Bag", "aria-label": on ? `Take ${label} out of My Current Bag` : `Put ${label} in My Current Bag` }, on ? "\u2713" : fix ? "?" : "+");
     b.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
     return el("td", { class: "c-bag" }, b); };
-  const fixTag = (c) => (isGeneric(c) ? el("span", { class: "tag witb-fix" }, c.cat === "Iron" ? "Which irons?" : "Which lofts?") : null);
+  /* (update 1576) "Which irons?" / "Which lofts?": a button, as the "?" (opens the number / loft picker) */
+  const fixTag = (c, open = null) => { if (!isGeneric(c)) return null; const txt = c.cat === "Iron" ? "Which irons?" : "Which lofts?";
+    if (readOnly || !open) return el("span", { class: "tag witb-fix" }, txt);
+    const b = el("button", { type: "button", class: "tag witb-fix witb-fixbtn", title: c.cat === "Iron" ? "Pick the irons in this set" : "Pick the lofts of these wedges" }, txt);
+    b.addEventListener("click", (e) => { e.stopPropagation(); open(); }); return b; };
   const vKey = (t) => `${t.cat}|${nrm(`${t.brand} ${t.model}`)}|${t.label}`;
   const sgCell = (v) => el("td", { class: "num c-sg", style: v == null ? "" : `color:${sgColor(v)}` }, v == null ? "\u2014" : `${v >= 0 ? "+" : ""}${v.toFixed(3)}`);
   // (update 842) one table: every club in the list and every club in the stats data, each with its tour numbers (seasons,
@@ -446,10 +452,10 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const editV = () => { const before = new Set(library.map((x) => x.id)), xs = addAll(); if (!xs.length) return; for (const x of xs) if (!before.has(x.id)) { fresh.add(x.id); x.note = ""; }
       if (xs.length > 1) openSets.add(clubMake(xs[0]).toLowerCase()); editing = xs[0].id; draw(); setTimeout(() => listBox.querySelector(".club-edit")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
     add?.addEventListener("click", (e) => { e.stopPropagation(); editV(); });
-    const gen = parts.some(isGeneric), toBag = () => { if (!canAdd) { flash("This club from the stats data can\u2019t be told apart (no club type): edit it first.", "error"); return; } if (gen) { resolving = { v: vKey(parts.find(isGeneric)) }; draw(); return; } go(); };
+    const wait = parts.some((x) => splitWait.has(x)), gen = !wait && parts.some(isGeneric), toBag = () => { if (!canAdd) { flash("This club from the stats data can\u2019t be told apart (no club type): edit it first.", "error"); return; } if (gen) { resolving = { v: vKey(parts.find(isGeneric)) }; draw(); return; } go(); };
     const tr = el("tr", { class: `club-row witb-virt${inSet ? " in-set" : ""}`, "data-rk": `v:${vKey(gen ? parts.find(isGeneric) : t)}`, ...(!canAdd ? {} : { tabindex: "0", role: "button", title: "From the stats data. Tap for its numbers." }) }, [
-      bagCell(false, toBag, { fix: gen, label: t.label }),
-      el("td", { class: "c-club" }, clubCell({ lbl: t.label, make: `${t.brand} ${t.model}`.trim(), tags: [gen ? fixTag(parts.find(isGeneric)) : null, t.est ? el("span", { class: "tag witb-est", title: "Its club worked out from the distance and your stock yardages" }, "est.") : null],
+      wait ? el("td", { class: "c-bag" }) : bagCell(false, toBag, { fix: gen, label: t.label }),
+      el("td", { class: "c-club" }, clubCell({ lbl: t.label, make: `${t.brand} ${t.model}`.trim(), tags: [gen ? fixTag(parts.find(isGeneric), toBag) : null, wait ? el("span", { class: "tag witb-est", title: "The stats data only says Wedge. With each wedge's stock yardage in My Current Bag, these shots go to the wedge nearest their distance." }, "Split once stock yardages are in") : null, t.est ? el("span", { class: "tag witb-est", title: "Its club worked out from the distance and your stock yardages" }, "est.") : null],
         extra: [origEl(parts.map((x) => x.gear)) /* (update 1432) */, dataNote(t.gear)] })), ...tourCells(tAgg(t.members || [t])), el("td", { class: "num c-rounds" }, "\u2014"), el("td", { class: "num c-esr" }, "\u2014"), el("td", { class: "num c-sg" }, "\u2014"), el("td", { class: "actions" }, add)]);
     const go = () => { const xs = addAll(); if (xs.length === 1) toggle(xs[0]); else if (xs.length) { inBag = [...new Set([...inBag, ...xs.map((x) => x.id)])].slice(0, MAX_CLUBS); draw(); save(); } };
     /* (update 1100) a tap opens the club's pop-up; Put in Bag there adds it to the list and the bag */
@@ -480,7 +486,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const tr = el("tr", { class: "club-row" + (on ? " in-bag" : "") + (inSet ? " in-set" : ""), "data-rk": `c:${c.id}`, tabindex: "0", role: "button", "aria-pressed": on ? "true" : "false",
       title: "Tap for this club\u2019s numbers" }, [
       bagCell(on && !isGeneric(c), () => (isGeneric(c) ? (resolving = { id: c.id }, bagEdit = null, draw()) : toggle(c)), { fix: isGeneric(c), label: clubLabel(c) }), /* "?" opens the number / loft picker, in the bag or not */
-      el("td", { class: "c-club" }, clubCell({ lbl: clubLabel(c), make, star: starEl, tags: [fixTag(c)],
+      el("td", { class: "c-club" }, clubCell({ lbl: clubLabel(c), make, star: starEl, tags: [fixTag(c, () => { resolving = { id: c.id }; bagEdit = null; draw(); })],
         extra: [origEl(tourMatch(c).map((t) => t.gear)) /* (update 1432) */, noteOf(c) ? el("span", { class: "club-note witb-unote" }, noteOf(c)) : null /* (update 1431) */, dataNote(tAgg(tourMatch(c))?.gear)] })),
       ...tourCells(tAgg(tourMatch(c)), true), /* (update 842) */
       el("td", { class: "num c-rounds" }, String(use.used)),
@@ -524,7 +530,12 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     }
     const rows = [];
     // (update 842) the stats data's clubs not in the list (by club and model)
-    const virt = (tourT?.career || []).filter((t) => !library.some((c) => ndSame(c, t) && nrm(clubMake(c)) === nrm(`${t.brand} ${t.model}`))); virtList = virt;
+    /* (update 1576) the data's plain "Iron" / "Wedge" of a make whose numbers or lofts are picked (clubs of that make in the list):
+       no row of its own; its shots count in that make's set (until stock yardages split them club by club) */
+    const genOf = (cat, make) => (tourT?.career || []).filter((t) => t.cat === cat && t.type === cat && nrm(`${t.brand} ${t.model}`) === nrm(make));
+    const picked = (t) => t.cat && t.type === t.cat && (t.cat === "Iron" || t.cat === "Wedge") && library.some((c) => c.cat === t.cat && !isGeneric(c) && nrm(clubMake(c)) === nrm(`${t.brand} ${t.model}`));
+    splitWait = new Set((tourT?.career || []).filter((t) => t.cat === "Wedge" && picked(t))); /* (wedges have no set row: theirs stays, waiting) */
+    const virt = (tourT?.career || []).filter((t) => !(picked(t) && t.cat === "Iron") && !library.some((c) => ndSame(c, t) && nrm(clubMake(c)) === nrm(`${t.brand} ${t.model}`))); virtList = virt;
     /* (update 1574) which numbers show: the tour's or the entered rounds' (a toggle when there are both) */
     const hasTour = !!(tourT?.career?.length || tourT?.balls?.length), hasOwn = library.some((c) => use.get(c.id)?.used > 0), both = hasTour && hasOwn;
     const mode = both ? statMode : hasTour ? "tour" : "own";
@@ -542,7 +553,10 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       if (open) for (const it of sortItems(items)) rows.push(...it.rows()); };
     /* (update 1575) a club once added from the stats data that the data no longer has a shot with (its name or kind changed
        since, or an old file's leftovers): not shown, unless it's in the bag or in entered rounds */
-    const stale = (c) => hasTour && c.note === STATS_NOTE && !inBag.includes(c.id) && !(use.get(c.id)?.used > 0) && !tourMatch(c).length && c.id !== editing && c.id !== resolving?.id;
+    /* (update 1576) never one the player has handled, nor one whose make the stats data still has in that kind of club (a set
+       the data only calls "Iron" has no shots with its 4i, but it's theirs) */
+    const makeInData = (c) => (tourT?.career || []).some((t) => (t.cat === c.cat || ndSame(c, t)) && nrm(`${t.brand} ${t.model}`) === nrm(clubMake(c)));
+    const stale = (c) => hasTour && !c.mine && c.note === STATS_NOTE && !inBag.includes(c.id) && !(use.get(c.id)?.used > 0) && !tourMatch(c).length && !makeInData(c) && c.id !== editing && c.id !== resolving?.id;
     for (const cat of CLUB_CATS) {
       const list = sorted(library.filter((c) => c.cat === cat && !stale(c)));
       const vl = virt.filter((t) => t.cat === cat), vRows = (cat === "Iron" ? virtSets(vl) : vl).sort((a, b) => (b.sg ?? -99) - (a.sg ?? -99)); // (update 842)
@@ -560,15 +574,15 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
           if (done.has(k)) continue;
           done.add(k);
           const u = usage(set);
-          items.push({ v: valsOf(tAgg(set.flatMap(tourMatch)), u, clubMake(set[0])), rows: () => {
+          items.push({ v: valsOf(tAgg([...set.flatMap(tourMatch), ...genOf(cat, clubMake(set[0]))]), u, clubMake(set[0])), rows: () => {
             const open = openSets.has(k), nBag = set.filter((x) => inBag.includes(x.id)).length;
             const range = set.length > 1 ? `${clubLabel(set[0])}\u2013${clubLabel(set[set.length - 1])}` : clubLabel(set[0]);
             const tr = el("tr", { class: `club-set${open ? " open" : ""}${nBag ? " has-bag" : ""}`, tabindex: "0", role: "button", "aria-expanded": open ? "true" : "false",
               title: open ? "Close the set" : "Show the clubs in this set" }, [
               bagCell(nBag === set.length, () => bagSet(set), { part: nBag > 0 && nBag < set.length, label: `${range} set` }),
               el("td", { class: "c-club" }, clubCell({ pre: el("span", { class: "set-caret", "aria-hidden": "true" }, open ? "\u25BE" : "\u25B8"), lbl: `${range} set`, make: clubMake(set[0]),
-                extra: [el("span", { class: "club-note" }, `${set.length} clubs${nBag ? ` \u00b7 ${nBag} in bag` : ""}`), dataNote(tAgg(set.flatMap(tourMatch))?.gear)] })),
-              ...tourCells(tAgg(set.flatMap(tourMatch)), true), /* (update 842) */
+                extra: [el("span", { class: "club-note" }, `${set.length} clubs${nBag ? ` \u00b7 ${nBag} in bag` : ""}`), dataNote(tAgg([...set.flatMap(tourMatch), ...genOf(cat, clubMake(set[0]))])?.gear)] })),
+              ...tourCells(tAgg([...set.flatMap(tourMatch), ...genOf(cat, clubMake(set[0]))]), true), /* (update 842) */
               el("td", { class: "num c-rounds" }, String(u.used)),
               sgRCell(u.sgRound),
               sgCell(u.avg),
@@ -634,6 +648,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
       const types = opts.filter((x) => picked.has(x)); if (!types.length) { flash(cat === "Iron" ? "Tap the irons in this set." : "Tap the lofts of these wedges.", "error"); return; }
       const base = lib ? { brand: c0.brand || "", model: c0.model || "", note: c0.note || "", shaft: c0.shaft || "", flex: c0.flex || "", weight: c0.weight || "" } : { brand: c0.brand || "", model: c0.model || "", note: STATS_NOTE };
       const made = types.map((type) => library.find((y) => y.cat === cat && y.type === type && nrm(clubMake(y)) === nrm(make)) || { id: newClubId(), cat, type, ...base, yards: "" });
+      for (const x of made) x.mine = true; /* (update 1576) */
       if (lib) { library = library.filter((x) => x.id !== c0.id); inBag = inBag.filter((id) => id !== c0.id); }
       for (const x of made) if (!library.includes(x)) library = [...library, x];
       let room = MAX_CLUBS - inBag.length, left = 0; for (const x of made) { if (inBag.includes(x.id)) continue; if (room > 0) { inBag = [...inBag, x.id]; room--; } else left++; }
@@ -647,7 +662,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   /* (update 1573) My Current Bag: the active clubs (the ones Enter New Round offers), each with its stock yardage and notes; tap one to
      fill them in or take it out. Every club but the putter needs a stock yardage */
   const bagSet = (set) => { if (readOnly) return; const all = set.every((x) => inBag.includes(x.id));
-    if (all) inBag = inBag.filter((id) => !set.some((x) => x.id === id));
+    if (all) { inBag = inBag.filter((id) => !set.some((x) => x.id === id)); markMine(set.map((x) => x.id)); }
     else { let room = MAX_CLUBS - inBag.length; for (const x of set) if (!inBag.includes(x.id) && room > 0) { inBag = [...inBag, x.id]; room--; } if (set.some((x) => !inBag.includes(x.id))) flash(`Not all of the set fits: the bag holds ${MAX_CLUBS} clubs.`, "error"); bagEdit = set.find((x) => inBag.includes(x.id) && needsYards(x))?.id || null; }
     draw(); save(); };
   const BAG_GROUPS = [["Woods", ["Driver", "Non-Driver", "Fairway Wood", "Hybrid"]], ["Irons", ["Iron"]], ["Wedges", ["Wedge"]], ["Putter", ["Putter"]]];
@@ -657,7 +672,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
     const ok = el("button", { type: "button", class: "btn small" }, "Save"), no = el("button", { type: "button", class: "link" }, "Cancel"), out = el("button", { type: "button", class: "link wb-out" }, "\u2715 Take out of bag");
     ok.addEventListener("click", () => { const y = yi.value ? Math.round(Number(yi.value)) : 0;
       if (c.cat !== "Putter" && !(y > 0)) { flash("Every club needs its stock yardage (how far you carry it on a stock shot).", "error"); yi.focus(); return; }
-      library = library.map((x) => (x.id === c.id ? { ...x, yards: y > 0 ? String(y) : "", note: ni.value.trim() || (x.note === STATS_NOTE ? STATS_NOTE : "") } : x));
+      library = library.map((x) => (x.id === c.id ? { ...x, mine: true, yards: y > 0 ? String(y) : "", note: ni.value.trim() || (x.note === STATS_NOTE ? STATS_NOTE : "") } : x));
       const nextMissing = sorted(inBag.map((id) => library.find((x) => x.id === id)).filter(Boolean)).find((x) => x.id !== c.id && needsYards(x));
       bagEdit = nextMissing && needsYards(c) ? nextMissing.id : null; draw(); save(); });
     no.addEventListener("click", () => { bagEdit = null; draw(); });
