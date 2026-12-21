@@ -141,9 +141,13 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       const hi = k === ATT ? true : defOf(k).higher; if (!field || hi == null || !c || c.w < MIN) return null;
       const others = []; for (const p of field) { const o = cellOf(p, part, k, d, l, b); if (o && o.w >= MIN) others.push(o.v); }
       if (others.length < 10) return null;
-      return { r: others.filter((y) => (hi === false ? y < c.v - 1e-12 : y > c.v + 1e-12)).length + 1, of: others.length + 1 };
+      /* (update 1564) and the tour's spread there, for the bar: its worst, median and best values (the player among them) */
+      const all = [...others, c.v].sort((a, z) => a - z), med = all.length % 2 ? all[(all.length - 1) / 2] : (all[all.length / 2 - 1] + all[all.length / 2]) / 2;
+      return { r: others.filter((y) => (hi === false ? y < c.v - 1e-12 : y > c.v + 1e-12)).length + 1, of: others.length + 1, sc: { worst: hi === false ? all[all.length - 1] : all[0], med, best: hi === false ? all[0] : all[all.length - 1] } };
     };
     const rankOf = (c, d, l) => rankK(stat, c, d, l);
+    /* (update 1564) a value on the tour's scale there: 0 its worst, 0.5 its median, 1 its best (each half stretched on its own) */
+    const valPos = (v, { worst, med, best }) => { const half = (a, z) => (Math.abs(z - a) < 1e-12 ? 1 : (v - a) / (z - a)); const f = (best - med) * (v - med) >= 0 ? 0.5 + 0.5 * half(med, best) : 0.5 * half(worst, med); return Math.max(0, Math.min(1, f)); };
     /* (update 1358) a stat with no better or worse (back spin, launch and side angle, apex): the tour's average there instead of a rank */
     const tourAvg = (k, d, l, b = B) => { if (!field) return null; let t = 0, n = 0; for (const p of field) { const o = cellOf(p, part, k, d, l, b); if (o && o.w >= MIN && Number.isFinite(o.v)) { t += o.v; n++; } } return n >= 3 ? t / n : null; };
     const unranked = field && defOf(stat).higher == null && stat !== ATT;
@@ -283,13 +287,14 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           return el("button", { type: "button", class: `smx-br smx-br-u${c && c.w < MIN ? " few" : ""}`, "aria-label": `${aria}, ${c ? fmtOf(stat, c.v) : "no shots"}${ta != null ? `, tour average ${fmtOf(stat, ta)}` : ""}` }, [
             el("span", { class: "smx-bd" }, label), el("span", { class: "smx-bv num" }, c ? fmtOf(stat, c.v) : "\u2014"),
             el("span", { class: "smx-bu" }, ta != null ? `Tour avg ${fmtOf(stat, ta)}${dt}` : "No tour average from here"), el("span", { class: "smx-bk num" }, c ? (c.w < MIN ? `under ${MIN} shots` : "") : "no shots")]); }
-        const p = rk && rk.of > 1 ? 1 - (rk.r - 1) / (rk.of - 1) : null, h = p == null ? null : hue(p);
+        /* (update 1564) the bar by the value, not the rank: the tour's worst there at the left, its median at the middle line, its best at the right */
+        const p = rk?.sc && c ? valPos(c.v, rk.sc) : null, h = p == null ? null : hue(p);
         return el("button", { type: "button", class: `smx-br${p == null ? " few" : ""}`, "aria-label": `${aria}, ${c ? fmtOf(stat, c.v) : "no shots"}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` }, [
           el("span", { class: "smx-bd" }, label),
           el("span", { class: "smx-bv num", style: h == null ? null : `color:hsl(${h} 80% 68%)` }, c ? fmtOf(stat, c.v) : "\u2014"),
           el("span", { class: "smx-bt" }, [el("i", { style: p == null ? "width:0" : `width:${Math.max(2, Math.round(p * 100))}%;background:hsl(${h} 62% 46%)` }), el("b")]),
           el("span", { class: "smx-bk num" }, rk ? ordinal(rk.r) /* (update 1414: the rank alone) */ : c ? (c.w < MIN ? `under ${MIN} shots` : "not ranked") : "no shots")]); };
-      const head = (first) => el("div", { class: `smx-bh${unranked ? " smx-bh-u" : ""}` }, [el("span", {}, first), el("span", { class: "num" }, short(stat)), unranked ? el("span", {}, "Against the tour") : el("span", { class: "smx-bhs" }, [el("span", {}), el("span", {}, "Avg Tour Player"), el("span", {}, "Best on Tour")]) /* (update 1274) */, el("span", { class: "num" }, unranked ? "" : "Rank")]);
+      const head = (first) => el("div", { class: `smx-bh${unranked ? " smx-bh-u" : ""}` }, [el("span", {}, first), el("span", { class: "num" }, short(stat)), unranked ? el("span", {}, "Against the tour") : el("span", { class: "smx-bhs" }, [el("span", {}, "Worst on Tour"), el("span", {}, "Tour Median"), el("span", {}, "Best on Tour")]) /* (update 1564: the bar's ends and middle) */ /* (update 1274) */, el("span", { class: "num" }, unranked ? "" : "Rank")]);
       const byBrk = brkOn, byLie = !byBrk && ls.length > 1 && !ONE_LIE.has(part), splitW = byBrk ? "break" : "lie";
       const split = (d) => {
         const keys = byBrk ? ["*", ...bs] : ["*", ...ls], dl = `${dName(d)}${unit ? ` ${unit}` : ""}`;
