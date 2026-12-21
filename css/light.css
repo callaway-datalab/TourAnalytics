@@ -2140,3 +2140,4 @@ html[data-theme="light"] .sh-heat-btn.on { background: #835f27; color: #ededef; 
 html[data-theme="light"] .lv-feed-note { color: #3d3d3f; }
 html[data-theme="light"] .lv-feed-note.bad { color: #a35a00; }
 html[data-theme="light"] .pr-tog[aria-pressed="true"] { color: #ffffff; } /* (update 1063) */
+html[data-theme="light"] .sh-hb i.dk { color: #fff; } /* (update 1562) birdie dark blue, eagle purple: white numbers */

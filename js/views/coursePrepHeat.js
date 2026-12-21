@@ -811,9 +811,9 @@ export async function drawHeat(ctx, course) {
         /* (update 1555) proximity: where the shot played from here finished, from the pin (holed: 0); feet, yds from 100 ft */
         const proxS = (qs) => { let t = 0, n = 0; for (const p0 of qs) { const o = p0.o || p0, nx = o.nx; if (nx) { const px = nx.px ?? o.px, py = nx.py ?? o.py; if (px == null) continue; t += (3 * Math.hypot(nx.x - px, nx.y - py)) / (ppy || 3); n++; } else if (o.s != null) n++; }
           if (!n) return "\u2014"; const ft = t / n; return ft >= 100 ? `${Math.round(ft / 3)} yds` : `${Math.round(ft)} ft`; };
-        const row = (label, qs, cls = null) => el("tr", { class: [cls, qs.length < 5 ? "sh-few" : null].filter(Boolean).join(" ") || null, title: qs.length < 5 ? "Fewer than 5 shots" : null }, [ /* (update 506: under 5 shots in italics) */el("td", {}, label), el("td", { class: "num" }, String(qs.length)), el("td", { class: "num" }, avgS(qs)), el("td", { class: "num" }, proxS(qs)), ...keep.map(([h, f]) => el("td", { class: "num", style: `color:${scColor(SCV[h])}` }, `${pctOf(qs, f) ?? "\u2014"}%`)), el("td", { class: "num" }, ud(qs))]);
+        const row = (label, qs, cls = null) => el("tr", { class: [cls, qs.length < 5 ? "sh-few" : null].filter(Boolean).join(" ") || null, title: qs.length < 5 ? "Fewer than 5 shots" : null }, [ /* (update 506: under 5 shots in italics) */el("td", {}, label), el("td", { class: "num" }, String(qs.length)), el("td", { class: "num" }, avgS(qs)), el("td", { class: "num" }, proxS(qs)), ...keep.map(([h, f]) => el("td", { class: "num", style: `color:${scText(SCV[h])}` }, `${pctOf(qs, f) ?? "\u2014"}%`)), el("td", { class: "num" }, ud(qs))]);
         const SCK = { Eagle: -2, Birdie: -1, Par: 0, Bogey: 1, "Dbl+": 2 }; // (update 505: each score column in its dots' colour)
-        return el("table", { class: "plain sh-pop-t sh-spot-t" }, [el("thead", {}, el("tr", {}, ["Lie", "Shots", "Avg", "Prox", ...keep.map(([h]) => h), "U&D"].map((h, j2) => el("th", { class: j2 ? "num" : null, ...(h in SCK ? { style: `color:${scColor(SCK[h])}` } : {}) }, h)))),
+        return el("table", { class: "plain sh-pop-t sh-spot-t" }, [el("thead", {}, el("tr", {}, ["Lie", "Shots", "Avg", "Prox", ...keep.map(([h]) => h), "U&D"].map((h, j2) => el("th", { class: j2 ? "num" : null, ...(h in SCK ? { style: `color:${scText(SCK[h])}` } : {}) }, h)))),
           // (update 507) a tap on a lie's row greys it out and leaves it out of All (again: back in)
           el("tbody", {}, [...rowsL.map(([l, qs]) => { const off = st.spotOff.has(l), tr = row(el("span", { class: `sh-lie sh-lie-${["green", "fairway", "rough", "bunker"].includes(l) ? l : "other"}` }, nm(l)), qs, off ? "sh-off" : null);
             tr.classList.add("sh-tap-row"); tr.title = off ? "Left out of All: tap to put it back" : "Tap to leave it out of All";
@@ -1000,15 +1000,16 @@ export async function drawHeat(ctx, course) {
   /* ---------------- (update 479) hole history and past shots ---------------- */
   const SC = { "-2": "Eagle+", "-1": "Birdie", "0": "Par", "1": "Bogey", "2": "Double+" };
   const scName = (s) => (s <= -2 ? "Eagle or better" : s === -1 ? "Birdie" : s === 0 ? "Par" : s === 1 ? "Bogey" : s === 2 ? "Double bogey" : s > 2 ? `+${s}` : "");
-  const scColor = (s) => (s <= -2 ? "#1f4fd1" : s === -1 ? "#8fd3ff" : s === 0 ? "#f2f2f2" : s === 1 ? "#ff9f43" : "#ff453a"); // (update 501: eagle dark blue, birdie baby blue, par white, bogey orange, double+ red)
+  const scColor = (s) => (s <= -2 ? "#9b4dff" /* (update 1562: eagle purple) */ : s === -1 ? "#1f4fd1" /* (update 1562: birdie the dark blue eagles had) */ : s === 0 ? "#f2f2f2" : s === 1 ? "#ff9f43" : "#ff453a"); // (update 501: eagle dark blue, birdie baby blue, par white, bogey orange, double+ red)
   // (update 490) a row each: who, a bar of how the hole was scored (eagle+ to double+), the average to par; the counts on a
   // tap (or hover), the colours' key once below
+  const scText = (s) => (s <= -2 ? "#c9a3ff" : s === -1 ? "#7fa6ff" : scColor(s)); // (update 1562) as text on the dark pop-ups: lighter purple and blue, readable
   const histLine = (label, h, extra = null) => {
     const n = Object.values(h || {}).reduce((t, v) => t + v, 0); if (!n) return null;
     const avg = Object.entries(h).reduce((t, [k, v]) => t + Number(k) * v, 0) / n; // (doubles and worse counted as +2)
     const ks = ["-2", "-1", "0", "1", "2"].filter((k) => h[k]);
     const detail = `${n} ${n === 1 ? "sample" : "samples"} \u00b7 ${ks.map((k) => `${SC[k]} ${h[k]}`).join(", ")}`; // (update 505: no avg)
-    const bar = el("span", { class: "sh-hb" }, ks.map((k) => { const p = (100 * h[k]) / n; return el("i", { style: `width:${p}%;background:${scColor(Number(k))}`, class: k === "0" ? "par" : null }, p >= 14 ? `${Math.round(p)}%` : ""); }));
+    const bar = el("span", { class: "sh-hb" }, ks.map((k) => { const p = (100 * h[k]) / n; return el("i", { style: `width:${p}%;background:${scColor(Number(k))}`, class: k === "0" ? "par" : Number(k) < 0 ? "dk" /* (update 1562: white text on the dark blue and purple) */ : null }, p >= 14 ? `${Math.round(p)}%` : ""); }));
     const row = el("button", { type: "button", class: "sh-hl", title: detail, "aria-label": `${label}: ${detail}` }, [
       el("span", { class: "sh-hl-k" }, [label, el("small", {}, `${n} ${n === 1 ? "sample" : "samples"}`)]), bar,
       el("span", { class: `sh-hl-avg ${avg > 0.005 ? "neg" : avg < -0.005 ? "pos" : ""}` }, [el("small", {}, "Avg Score"), el("strong", {}, (par + avg).toFixed(2))])]); // (update 504)
@@ -1267,8 +1268,8 @@ export async function drawHeat(ctx, course) {
       const avgS = (qs) => { const k = qs.filter((q) => q.s != null); return k.length ? (par + k.reduce((t, q) => t + q.s, 0) / k.length).toFixed(2) : "\u2014"; };
       const ud = (qs) => `${Math.round((100 * qs.filter((q) => q.made).length) / qs.length)}%`;
       const row = (label, qs, cls = null) => el("tr", { class: [cls, qs.length < 5 ? "sh-few" : null].filter(Boolean).join(" ") || null, title: qs.length < 5 ? "Fewer than 5 attempts" : null }, [el("td", {}, label), el("td", { class: "num" }, String(qs.length)), el("td", { class: "num" }, avgS(qs)),
-        ...keep.map(([h, f]) => el("td", { class: "num", style: `color:${scColor(SCV[h])}` }, `${pctOf(qs, f) ?? "\u2014"}%`)), el("td", { class: "num" }, ud(qs))]);
-      mount(box, el("table", { class: "plain sh-pop-t sh-spot-t" }, [el("thead", {}, el("tr", {}, ["Lie", "Att", "Avg", ...keep.map(([h]) => h), "U&D"].map((h, j2) => el("th", { class: j2 ? "num" : null, ...(h in SCV ? { style: `color:${scColor(SCV[h])}` } : {}) }, h)))),
+        ...keep.map(([h, f]) => el("td", { class: "num", style: `color:${scText(SCV[h])}` }, `${pctOf(qs, f) ?? "\u2014"}%`)), el("td", { class: "num" }, ud(qs))]);
+      mount(box, el("table", { class: "plain sh-pop-t sh-spot-t" }, [el("thead", {}, el("tr", {}, ["Lie", "Att", "Avg", ...keep.map(([h]) => h), "U&D"].map((h, j2) => el("th", { class: j2 ? "num" : null, ...(h in SCV ? { style: `color:${scText(SCV[h])}` } : {}) }, h)))),
         // (update 557) a tap on a lie's row greys it out and leaves it out of All, the headline and the map (again: back in)
         el("tbody", {}, [...rowsL.map(([l, qs]) => { const off = st.udOff.has(l), tr = row(el("span", { class: `sh-lie sh-lie-${["green", "fairway", "rough", "bunker"].includes(l) ? l : "other"}` }, nm(l)), qs, off ? "sh-off" : null);
           tr.classList.add("sh-tap-row"); tr.title = off ? "Left out of All: tap to put it back" : "Tap to leave it out of All";
@@ -1386,7 +1387,7 @@ export async function drawHeat(ctx, course) {
     const pinName = (() => { const b = [...pinBar.querySelectorAll(".sh-pin")].find((q) => q.title === String(t.p)); return b ? b.textContent : String(t.p).replace(/[-_]+/g, " "); })();
     // (update 526) the file's true_distance (kept 8th) when it has it, else its distance
     const fmtD = (q) => { const dd = q[7] != null ? q[7] : q[4]; return dd == null ? "" : `${Math.round(dd)} ${q[3] === 4 ? "ft" : "yds"}`; };
-    mount(pop, [el("div", { class: "sh-pop-h" }, [el("strong", { style: `color:${scColor(t.s ?? 0)}` }, `${t.s != null ? `${scName(t.s)} (${par + t.s})` : "Unfinished"}`), x]),
+    mount(pop, [el("div", { class: "sh-pop-h" }, [el("strong", { style: `color:${scText(t.s ?? 0)}` }, `${t.s != null ? `${scName(t.s)} (${par + t.s})` : "Unfinished"}`), x]),
       el("p", { class: "muted small" }, `${t.y ? `${t.y} \u00b7 ` : ""}Round ${t.r || "?"} \u00b7 ${pinName}`),
       el("ol", { class: "sh-tr-list" }, [...t.shots.map((q, i) => { const g = sgOf(t, i); return el("li", {}, [ /* (update 526: every step number white) */el("strong", {}, LIE_NAMES[q[3]] || "Shot"), ` ${fmtD(q)}`, q[5] != null ? el("span", { class: "muted" }, ` \u00b7 ${Number(q[5]).toFixed(0)} to hole out`) : null,
         g != null ? el("span", { class: `sh-tr-sg ${g > 0.005 ? "pos" : g < -0.005 ? "neg" : ""}` }, ` SG ${g > 0.005 ? "+" : g < -0.005 ? "\u2212" : ""}${Math.abs(g).toFixed(2)}`) : null]); }),]), t.s != null ? el("p", { class: "sh-tr-in" }, "\u2713 In the hole") : null]);
