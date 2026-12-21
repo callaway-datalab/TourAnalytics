@@ -59,7 +59,9 @@ export function showing(t) {
   t = String(t || ""); if (!t || t === tour) return;
   if (t === "Practice" && currentPlayer()?.key && !tourOptions().includes("Practice")) return; /* (update 1435) a page still on the last player's Practice can't put it back */
   tour = t; try { localStorage.setItem(LS, t); } catch { /* */ }
-  for (const f of subs) { if (f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
+  /* (update 1588) only the top bar is told (it is the quiet listener): it was the other way round, so the chip kept the old tour
+     (PGA over a page of Practice rounds) and the other pages were told instead */
+  for (const f of subs) { if (!f.quiet) continue; try { f(tour); } catch (e) { console.warn(e); } }
 }
 /** a page that knows which tours there are (from its data) */
 // (update 1229) the selected player's tours: Practice too (rounds entered in Data Entry), so someone with only entered
