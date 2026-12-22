@@ -2139,3 +2139,15 @@ html[data-theme="light"] .lv-feed-note { color: #3d3d3f; }
 html[data-theme="light"] .lv-feed-note.bad { color: #a35a00; }
 html[data-theme="light"] .pr-tog[aria-pressed="true"] { color: #ffffff; } /* (update 1063) */
 html[data-theme="light"] .sh-hb i.dk { color: #fff; } /* (update 1562) birdie dark blue, eagle purple: white numbers */
+
+/* (update 1606) put back: classes built in code (k-${…}, t-${…}) that the update 1593 clean-up took for unused */
+html[data-theme="light"] .ce-row.k-hole { border-color: rgba(118, 88, 48, 0.9); background: rgba(118, 88, 48, 0.1); }
+html[data-theme="light"] .ce-row.k-ignore { border-color: rgba(0, 0, 0, 0.45); background: transparent; }
+html[data-theme="light"] .ce-chip.k-hole { background: #79582d; color: #efeff1; }
+html[data-theme="light"] .ce-chip.k-ignore { background: #c2c3c6; color: #151616; }
+html[data-theme="light"] .ce-opt.k-hole { background: #79582d; color: #efeff1; }
+html[data-theme="light"] .ce-opt.k-ignore { background: #c2c3c6; color: #111212; }
+html[data-theme="light"] .ge-chip.k-hole { background: #79582d; color: #efeff1; }
+html[data-theme="light"] .sh-calkey .k-good { border-color: #5f9506; background: rgba(93, 141, 14, 0.18); }
+html[data-theme="light"] .cal-read-circ.t-good { border-color: #5f9506; }
+html[data-theme="light"] .sh-calkey .k-layup { border-color: #6f00a8; background: rgba(108, 9, 159, 0.16); }

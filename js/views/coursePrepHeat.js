@@ -1076,14 +1076,22 @@ export async function drawHeat(ctx, course) {
     mountStrat(read);
   }
   // (update 993) how Cal picks a target, in plain words, folded under the tips
-  const calHow = () => el("details", { class: "cal-read-how" }, [el("summary", {}, "How Cal picks a target"), el("ul", {}, [
-    "Cal draws a circle 8 or 10 yds from its middle to its edge (16 to 20 yds across).",
-    "The circle needs at least 10 shots. If no spot on the hole has 10, 8 will do.",
-    "Every shot inside the circle counts, whatever its lie (the green left out). Half rough and half bunker is judged on all of them together.",
-    "Off the tee, the circle must also be at a normal driving distance for this hole (the middle 80% of drives).",
-    "Missed greens count only within 30 yds of the green.",
-    "Under 15 shots, Cal says “only N samples”. Treat those as a rough guide.",
-  ].map((t) => el("li", {}, t)))]);
+  /* (update 1606) the rules as they are now (calFinal.js: teeAim, teeAvoid, greenMisses; strategy.js: the lay-up) */
+  const calHow = () => el("details", { class: "cal-read-how" }, [el("summary", {}, "How Cal picks a target"),
+    el("p", { class: "muted small" }, "Every circle is scored on the shots inside it, the same way the heatmap is coloured, and needs at least 10 shots with 6 or more in one lie. A spot is judged against what shots from that lie and distance usually score, so a circle isn't good or bad just for being closer or farther away."),
+    ...[["Off the tee (par 4s and 5s)", [
+      "Aim: the best-scoring spot on the fairway, a circle 10 yds from its middle to its edge (20 yds across). At most 5% of it may be off the fairway.",
+      "It must be within reach: no farther than 98% of this hole's drives went.",
+      "Avoid: the worst-scoring spot in the rough or the fairway bunkers, the same size, at most 10% over the fairway and clear of the Aim. Cal only shows one when it's at least 0.1 a hole worse than the Aim."]],
+     ["If you miss the green", [
+      "Misses are circles 8 yds to the edge (16 yds across), centred within 50 yds of the pin. Every shot off the green inside counts, whatever its lie.",
+      "Best miss: the lowest-scoring spot that's at most 40% green, isn't a thin strip of fringe, and is at least 5 yds clear of water.",
+      "2nd best miss: the next lowest spot, clear of the best, and only if it scores no worse than the average miss.",
+      "Worst miss: the highest-scoring spot, clear of the other two, and only if it scores worse than both."]],
+     ["A par 5's second shot", [
+      "Lay-up spot: the 20-yd band of yards left to the pin that scores best after laying up, shown when 8 or more players laid up."]]]
+      .map(([h, xs]) => el("div", {}, [el("p", { class: "cal-how-h" }, h), el("ul", {}, xs.map((t) => el("li", {}, t)))])),
+    el("p", { class: "muted small" }, "Under 15 shots, Cal says \u201conly N samples\u201d: treat those as a rough guide. The circles are worked out when the maps are rebuilt, so every page shows the same ones.")]);
   function mountStrat(read) {
     stratBox.hidden = false;
     const has = read.r.items.some((it) => it.at?.length);

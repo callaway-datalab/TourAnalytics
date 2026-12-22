@@ -6964,3 +6964,15 @@ html[data-theme="light"] .admin-usage .ua-cv.dark { fill: #fff !important; }
 .sh-pop .sh-radar-tbl th { white-space: normal; line-height: 1.15; letter-spacing: 0 !important; font-size: 0.66em; vertical-align: bottom; }
 .sh-pop .sh-radar-tbl th:first-child, .sh-pop .sh-radar-tbl td:first-child { width: 17%; }
 .admin-usage .ua-nr { max-height: 220px; } /* (update 1600) */
+
+/* (update 1606) put back: classes built in code (k-${…}, t-${…}) that the update 1593 clean-up took for unused */
+.ce-row.k-hole { border-color: rgba(200, 169, 126, 0.9); background: rgba(200, 169, 126, 0.10); }
+.ce-row.k-ignore { border-color: rgba(142, 142, 147, 0.5); border-style: dashed; background: transparent; }
+.ce-chip.k-hole { background: #c8a97e; color: #0a0a0c; }
+.ce-chip.k-ignore { background: #3a3a3c; color: #d1d1d6; }
+.ce-opt.k-hole { background: #c8a97e; color: #0a0a0c; } .ce-opt.k-par { background: #0a84ff; color: #fff; } .ce-opt.k-hcp { background: #bf5af2; color: #fff; } .ce-opt.k-ignore { background: #3a3a3c; color: #fff; }
+.ge-chip.k-hole { background: #c8a97e; color: #0a0a0c; } .ge-chip.k-par { background: #0a84ff; color: #fff; } .ge-chip.k-hcp { background: #bf5af2; color: #fff; } .ge-chip.k-tee { background: #30d158; color: #04170a; }
+.sh-calkey .k-good { border-color: #a3e635; background: rgba(163,230,53,0.18); }
+.cal-read-circ.t-good { border-color: #a3e635; }
+.sh-calkey .k-layup { border-color: #bf5af2; background: rgba(191,90,242,0.16); } /* (update 744) */
+.cal-read-how .cal-how-h { margin: 10px 0 2px; font-weight: 700; } /* (update 1606) */
