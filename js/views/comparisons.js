@@ -9,6 +9,7 @@
  */
 import { shotMapData, smxCalc } from "../shotMap.js"; // (update 1255; 1257: and its grids for the PDF)
 import { el, mount } from "../ui.js";
+import { currentPlayer } from "../current.js"; // (update 1611: the header's player first in the player list)
 import * as TP from "../tourPick.js";
 import { getState } from "../auth.js";
 import { effectiveTeam } from "../preview.js";
@@ -318,9 +319,11 @@ export async function render(main) {
         : el("p", { class: "cx-muted" }, "Tap a name to pick one player, or tap + beside several to group them (their rounds pooled together)."));
       const fill = () => {
         const t = inp.value.trim().toLowerCase();
-        const hits = players.filter(([, l]) => !t || String(l).toLowerCase().includes(t)).slice(0, 200);
-        mount(list, hits.length ? hits.map(([k, l]) => el("div", { class: "cx-prow" }, [
-          el("button", { type: "button", class: `cx-opt${!s.who?.kind && !s.who?.members && s.who?.key === k ? " on" : ""}`, onclick: () => setWho({ key: k, label: l }) }, l),
+        /* (update 1611) the player picked in the header first */
+        const hk = currentPlayer()?.key, hits0 = players.filter(([, l]) => !t || String(l).toLowerCase().includes(t)), pin = hits0.find(([k]) => k === hk);
+        const hits = (pin ? [pin, ...hits0.filter((x) => x !== pin)] : hits0).slice(0, 200);
+        mount(list, hits.length ? hits.map(([k, l]) => el("div", { class: `cx-prow${k === hk ? " pinned" : ""}` }, [
+          el("button", { type: "button", class: `cx-opt${!s.who?.kind && !s.who?.members && s.who?.key === k ? " on" : ""}`, onclick: () => setWho({ key: k, label: l }) }, k === hk ? [el("span", {}, l), el("span", { class: "cx-n" }, "Picked at the top")] : l),
           el("button", { type: "button", class: `cx-tick${picked.has(k) ? " on" : ""}`, "aria-pressed": String(picked.has(k)), "aria-label": `${picked.has(k) ? "Take" : "Add"} ${l} ${picked.has(k) ? "out of" : "to"} the group`,
             onclick: () => { if (picked.has(k)) picked.delete(k); else picked.set(k, { key: k, label: l }); fill(); drawFoot(); } }, picked.has(k) ? "✓" : "+"),
         ])) : el("p", { class: "cx-muted" }, players.length ? "No player by that name." : "No players you can pick. Use Top, Everyone else or Products."));
@@ -468,15 +471,24 @@ export async function render(main) {
         const ed = editing && (editing.t === "dates" || editing.t === "xdates") ? editing : null;
         let mode = ed?.t === "xdates" ? "out" : "keep";
         const a = el("input", { type: "date", class: "cx-date", "aria-label": "From", min: first || null, max: last || null, value: ed?.v?.from || "" }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To", min: first || null, max: last || null, value: ed?.v?.to || "" });
-        const add = (from, to) => { if (!from && !to) return; if (from && to && from > to) [from, to] = [to, from]; const v = { from: from || null, to: to || null }; close(); put(mode === "keep" ? { t: "dates", v, label: dLabel(v) } : { t: "xdates", v, label: `Not ${dLabel(v)}` }); draw(); };
+        /* (update 1611) Excluding: dates or ranges inside the range kept that are left out (each its own "Not …" filter) */
+        const exs = [];
+        const add = (from, to) => { if (!from && !to) return; if (from && to && from > to) [from, to] = [to, from]; const v = { from: from || null, to: to || null }; close(); put(mode === "keep" ? { t: "dates", v, label: dLabel(v) } : { t: "xdates", v, label: `Not ${dLabel(v)}` });
+          if (mode === "keep") for (const x of exs) (all ? slotsAll() : [s]).forEach((y) => addChip(y, { t: "xdates", v: x, label: `Not ${dLabel(x)}`, ...(all ? { all: true } : {}) })); draw(); };
         const iso = (dt) => dk(dt), ago = (n) => { const d = new Date(last ? `${last}T12:00:00` : Date.now()); d.setDate(d.getDate() - n); return iso(d); };
         const modeRow = el("div", { class: "cx-seg cx-dmode", role: "group", "aria-label": "Keep or leave out" });
-        const drawMode = () => mount(modeRow, [["keep", "Only these dates"], ["out", "Leave these out"]].map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${mode === v ? " on" : ""}`, "aria-pressed": String(mode === v), onclick: () => { mode = v; drawMode(); go.textContent = mode === "keep" ? "Add these dates" : "Leave these dates out"; } }, l)));
+        const drawMode = () => mount(modeRow, [["keep", "Include these dates"], ["out", "Leave these out"]].map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${mode === v ? " on" : ""}`, "aria-pressed": String(mode === v), onclick: () => { mode = v; drawMode(); exBox.hidden = mode !== "keep"; go.textContent = mode === "keep" ? "Add these dates" : "Leave these dates out"; } }, l)));
+        const xa = el("input", { type: "date", class: "cx-date", "aria-label": "Leave out from", min: first || null, max: last || null }), xb = el("input", { type: "date", class: "cx-date", "aria-label": "Leave out to (optional)", min: first || null, max: last || null });
+        const exList = el("div", { class: "cx-chips cx-exlist" });
+        const drawEx = () => mount(exList, exs.map((x, i) => el("span", { class: "cx-chip" }, [`Not ${dLabel(x)}`, el("button", { type: "button", class: "cx-x", "aria-label": `Keep ${dLabel(x)}`, onclick: () => { exs.splice(i, 1); drawEx(); } }, "\u00d7")])));
+        const exAdd = el("button", { type: "button", class: "cx-add", onclick: () => { let f = xa.value, t = xb.value || xa.value; if (!f && !t) { xa.focus(); return; } if (!f) f = t; if (f > t) [f, t] = [t, f]; exs.push({ from: f, to: t }); xa.value = ""; xb.value = ""; drawEx(); } }, "+ Leave out");
+        const exBox = el("div", { class: "cx-ex" }, [el("p", { class: "cx-exh" }, ["Excluding ", el("span", { class: "cx-muted" }, "(optional): a day, or a range, inside these dates to leave out")]),
+          el("div", { class: "cx-exrow" }, [el("label", { class: "cx-dl" }, ["From", xa]), el("label", { class: "cx-dl" }, ["To", xb]), exAdd]), exList]);
         const go = el("button", { type: "button", class: "cx-go sm", onclick: () => { if (!a.value && !b.value) { a.focus(); return; } add(a.value, b.value || null); } }, "Add these dates");
-        drawMode();
+        drawMode(); exBox.hidden = mode !== "keep";
         const quick = last ? el("div", { class: "cx-dquick" }, [["Last 30 days", 30], ["Last 90 days", 90], ["Last 6 months", 182], ["Last 12 months", 365]].map(([l, n]) => el("button", { type: "button", class: "cx-dq", onclick: () => add(ago(n), last) }, l))) : null;
         extra = [modeRow, quick, el("p", { class: "cx-muted" }, first ? `Their rounds here run ${dLabel({ from: first, to: last })}. Add more than one range to keep (or leave out) several; for one day, pick it for both.` : "No rounds with dates here yet."),
-          el("label", { class: "cx-dl" }, ["From", a]), el("label", { class: "cx-dl" }, ["To", b]), go];
+          el("label", { class: "cx-dl" }, ["From", a]), el("label", { class: "cx-dl" }, ["To", b]), exBox, go];
       } else if (kind === "pl") {
         const m = count(rs, (rd) => rd.pk), all = [...m].map(([k, n]) => ({ k, n, l: FIELD?.names.get(k) || k })).sort((x, y) => y.n - x.n);
         const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a player", "aria-label": "Find a player" });
@@ -668,21 +680,21 @@ export async function render(main) {
   }
   function core(s, rs) {
     const n = rs.length;
-    const parts = {}, per = [];
+    const parts = {}, per = [], perW = []; /* (update 1611) perW: each round's shots, for the per-shot bars */
     for (const c of onParts()) parts[c] = { sg: 0, w: 0, d: new Map(), l: new Map() };
     for (const rd of rs) {
-      let t = 0;
+      let t = 0, tw = 0;
       for (const x of rd.shots) {
         if (!shotIn(x)) continue;
         const p = parts[x.cat]; const sg = x.sg || 0, w = x.w || 0;
-        p.sg += sg; p.w += w; t += sg;
+        p.sg += sg; p.w += w; t += sg; tw += w;
         if (distOk(x.dist)) { const d = p.d.get(x.dist) || p.d.set(x.dist, { sg: 0, w: 0 }).get(x.dist); d.sg += sg; d.w += w; }
         if (lieOk(x.lie)) { const d = p.l.get(x.lie) || p.l.set(x.lie, { sg: 0, w: 0 }).get(x.lie); d.sg += sg; d.w += w; }
       }
-      per.push(t);
+      per.push(t); perW.push(tw);
     }
     const all = Object.values(parts).reduce((a, p) => ({ sg: a.sg + p.sg, w: a.w + p.w }), { sg: 0, w: 0 });
-    return { s, rs, n, parts, all, per };
+    return { s, rs, n, parts, all, per, perW };
   }
   const val = (o, n) => (!o || !o.w ? null : o.ar !== undefined ? (S.per === "shot" ? o.as : o.ar) : S.per === "shot" ? o.sg / o.w : n ? o.sg / n : null);
   const unitWord = () => (S.per === "shot" ? "per shot" : "per round");
@@ -1241,6 +1253,32 @@ ${ends.map((e) => `<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="4.5"
     ]);
   }
   /* (update 1250) products from every player: month by month (strokes gained per shot each month), and who uses each */
+  /* (update 1611) date by date: a bar for each date each box has rounds on (its strokes gained there, in the unit picked; a
+     box with several rounds on one date, e.g. the top players, their average), the boxes side by side in their colours.
+     Scrolls sideways when there are many dates; tap or hover a bar for its date, tournament and value */
+  function datesN(E) {
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const by = E.map((e) => { const m = new Map(); e.X.rs.forEach((rd, i) => { const d = dk(rd.date); if (!d) return; const o = m.get(d) || m.set(d, { sg: 0, w: 0, n: 0, ev: new Set() }).get(d); o.sg += e.X.per[i] || 0; o.w += e.X.perW[i] || 0; o.n++; if (rd.event) o.ev.add(rd.event); }); return m; });
+    const days = [...new Set(by.flatMap((m) => [...m.keys()]))].sort(); if (days.length < 2) return null;
+    const v = (o) => (!o ? null : S.per === "shot" ? (o.w ? o.sg / o.w : null) : o.sg / o.n);
+    const vals = days.map((d) => by.map((m) => v(m.get(d))));
+    const all = vals.flat().filter((x) => x != null); if (!all.length) return null;
+    const hi = Math.max(1e-6, ...all.map(Math.abs));
+    const k = E.length, bw = k > 2 ? 6 : 9, gw = k * bw + 6, W = Math.max(320, 30 + days.length * gw), H = 200, top = 12, bot = 26, mid = top + (H - top - bot) / 2, sc = (H - top - bot) / 2 / hi;
+    let out = `<line x1="28" x2="${W}" y1="${mid}" y2="${mid}" class="cx-dz"/>`;
+    out += `<text x="24" y="${top + 4}" class="cx-dax" text-anchor="end">${esc(fmtV(hi))}</text><text x="24" y="${mid + 4}" class="cx-dax" text-anchor="end">0</text><text x="24" y="${H - bot + 4}" class="cx-dax" text-anchor="end">${esc(fmtV(-hi))}</text>`;
+    let lastM = "";
+    days.forEach((d, j) => { const x0 = 30 + j * gw;
+      if (d.slice(0, 7) !== lastM) { lastM = d.slice(0, 7); out += `<line x1="${x0 - 3}" x2="${x0 - 3}" y1="${top}" y2="${H - bot}" class="cx-dm"/><text x="${x0}" y="${H - 8}" class="cx-dax">${MONTHS[Number(d.slice(5, 7)) - 1]?.slice(0, 3) || ""} ${d.slice(2, 4)}</text>`; }
+      vals[j].forEach((y, i) => { if (y == null) return; const h = Math.max(1, Math.abs(y) * sc), o = by[i].get(d);
+        out += `<rect x="${x0 + i * bw}" y="${y >= 0 ? mid - h : mid}" width="${bw - 1}" height="${h}" rx="1" style="fill:${E[i].col}"><title>${esc(`${E[i].tag} · ${dLabel({ from: d, to: d })}${o.ev.size ? ` · ${[...o.ev].join(", ")}` : ""}${o.n > 1 ? ` · ${o.n} rounds` : ""}: ${fmtV(y)}`)}</title></rect>`; }); });
+    const box = el("div", { class: "cx-dscroll" }); box.innerHTML = `<svg class="cx-dsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Strokes gained ${unitWord()} on each date">${out}</svg>`;
+    requestAnimationFrame(() => { box.scrollLeft = box.scrollWidth; });
+    return el("section", { class: "cx-panel cx-dates" }, [
+      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Date by date"), el("h2", { class: "cx-h" }, `Strokes gained ${unitWord()} on each date`)])]),
+      box,
+      el("p", { class: "cx-note" }, `A bar for each date in the comparison, ${E.map((e) => e.tag).join(", ")} side by side in their colours (above the line: strokes gained; below: lost). Newest on the right; scroll back for earlier dates. Hover or tap a bar for its date and tournament.`)]);
+  }
   function monthsN(E) {
     if (!E.every((e) => e.s.who?.kind === "prod")) return null;
     const M = E.map((e) => { const m = new Map(); for (const rd of e.X.rs) { const k = dk(rd.date).slice(0, 7); if (k.length < 7) continue; const o = m.get(k) || m.set(k, { sg: 0, w: 0 }).get(k); for (const x of rd.shots) { o.sg += x.sg || 0; o.w += x.w || 0; } } return m; });
@@ -1358,6 +1396,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     if (card) for (const [k, r] of srows.entries()) if (r.def.higher == null) card.querySelectorAll("tbody tr")[k]?.querySelectorAll("td").forEach((td) => { td.style.removeProperty("--rc"); td.classList.remove("best"); });
     return el("div", { class: "cx-out" }, [
       head, legend(E), chipsBox, board,
+      datesN(E), /* (update 1611) */
       raceN(E) || monthsN(E),
       el("div", { class: "cx-duo" }, [partGrid, radarPanel(E)]),
       ...partStats, usersN(E),
