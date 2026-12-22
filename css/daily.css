@@ -7022,3 +7022,10 @@ html[data-theme] .ci8-ax.z { top: 50%; color: var(--pm-soft); } /* (update 1603)
 
 /* (update 1606) put back: classes built in code (k-${…}, t-${…}) that the update 1593 clean-up took for unused */
 .hole-mini-key .hm-ring.t-good { border-color: #a3e635; } .hole-mini-key .hm-ring.t-bad { border-color: #ff453a; } .hole-mini-key .hm-ring.t-layup { border-color: #bf5af2; }
+/* (update 1609) Rankings on a phone: the season, stat, distance and lie pills and Filters wrap onto a second row at their
+   full width, instead of squeezing into one row cut to a letter or two ("2…", "S…") */
+@media (max-width: 640px) {
+  html[data-theme] .pm-page-head.rk-pills .pm-pills { flex-wrap: wrap; row-gap: 8px; }
+  html[data-theme] .pm-page-head.rk-pills .pm-pills > * { flex: 0 0 auto; min-width: 0; max-width: 100%; }
+  html[data-theme] main .pm-page-head.rk-pills .pm-sel select { max-width: calc(100vw - 80px); }
+}

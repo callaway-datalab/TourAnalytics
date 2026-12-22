@@ -73,7 +73,7 @@ export async function render(main, { previewClient } = {}) {
   const go = (href, ex) => { if (ex) queueExplain(ex); location.hash = href; };
   // (update 737) a ranking opens the leaderboard (that part of the game, season and tour), not the player's own stats
   const boardHref = () => (admin ? "#/admin/analyze" : "#/leaderboards");
-  const toBoard = (st, scroll, ex) => { st = { tour: [tourPick || ALL], tourFor: "__field", view2: "full", span: 0, ...st }; try { sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st, scroll })); } catch { /* */ } if (ex) queueExplain(ex); location.hash = boardHref(); };
+  const toBoard = (st, scroll, ex) => { st = { tour: [tourPick || ALL], tourFor: "__field", view2: "full", span: 0, statWanted: "sg", cats: [], dist: [], lie: [], ...st }; /* (update 1609: strokes gained, no distance or lie unless asked: not what was picked there last) */ try { sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st, scroll })); } catch { /* */ } if (ex) queueExplain(ex); location.hash = boardHref(); };
   const cmpBase = (k) => `#/comparisons?player=${encodeURIComponent(k)}${tourPick && tourPick !== ALL ? `&tour=${encodeURIComponent(tourPick)}` : ""}`; // (update 729: Compare on the same tour)
 
   // ---- the data (filled in as it arrives) ----
@@ -190,7 +190,7 @@ export async function render(main, { previewClient } = {}) {
     course: { icon: "⛳", t: () => (next?.heat ? `How should I play ${next.name}?` : "How should I play my next tournament?"), to: "Course Prep · Strategy Maps", run: async (q) => { const id = next?.heat && !next.ask ? next.heat : await askCourse(q); if (id) toHole(id, 1, EX.course(q)); } },
     hole: { icon: "🎯", t: () => "Where should I aim and miss on a hole?", to: "Strategy Maps · Cal’s Targets", run: async (q) => { const id = await askCourse(q); if (!id) return; const h = await askHole(q, id); if (h) toHole(id, h, EX.hole(q)); } },
     insights: { icon: "🧭", t: () => "Which holes cost the field the most?", to: "Course Prep · Course Insights", run: async (q) => { const id = await askCourse(q); if (id) toHole(id, 1, EX.course(q)); } },
-    leaders: { icon: "🥇", t: () => "Who leads the tour in each part of the game?", to: "Leaderboards", run: async (q) => go(admin ? "#/admin/analyze" : "#/leaderboards", EX.lead(q)) },
+    leaders: { icon: "🥇", t: () => "Who leads the tour in each part of the game?", to: "Rankings", run: async (q) => go(admin ? "#/admin/analyze" : "#/leaderboards", EX.lead(q)) },
     live: { icon: "🔴", t: () => "What’s happening at this week’s tournament?", to: "Event Feed", run: async () => go("#/live") },
     bulk: { icon: "🗂️", t: () => "Make PDF reports for a group of players", to: "Bulk Reports", run: async () => go("#/bulk-reports") },
   };
@@ -548,7 +548,7 @@ export async function render(main, { previewClient } = {}) {
     const x = h.x || {}, t = h.id.split("-")[0], k = h.k, SY = seasonYr(), tourT = tourPick && tourPick !== ALL ? tourName(tourPick) : "All tours";
     const who = k ? nameOf(k) : "", cN = (c) => (c && c !== "TOTAL" ? CATN[c] : "All categories (SG: Total)");
     const stats = (more) => [`Open Stats${who ? ` with ${who} picked` : ""} (Player Stats at the top).`, `Filters: Season ${SY} · Tour ${tourT}${more ? ` · ${more}` : ""}.`];
-    const board = (c, more) => [`Open Leaderboards.`, `Filters: Season ${SY} · Tour ${tourT} · Part of the game: ${cN(c)}${more ? ` · ${more}` : ""}.`, who ? `Find ${who} in the Rankings table (the rank is their row).` : "The Rankings table is the leaderboard."];
+    const board = (c, more) => [`Open Rankings (under Stats).`, /* (update 1609: the page is Rankings) */ `Filters: Season ${SY} · Tour ${tourT} · Part of the game: ${cN(c)}${more ? ` · ${more}` : ""}.`, who ? `Find ${who} in the Rankings table (the rank is their row).` : "The Rankings table is the leaderboard."];
     const sp = h.id.startsWith("sp-") ? h.id.split("-")[1] : null;
     if (sp === "drives") return { steps: [...stats("Strokes Gained · All categories"), "Scroll to Best & worst tournaments: every tournament best to worst, each part of the game beside it.", "The bottom rows average the best 3 and the worst 3; the highlighted Difference is what separates the good weeks from the bad."],
       run: () => toStats(k, { view2: "full", year: yA(SY), span: 0, cats: [] }, "Best & worst tournaments", null) };
@@ -564,18 +564,23 @@ export async function render(main, { previewClient } = {}) {
       run: () => toStats(k, { view2: "full", year: yA(SY), span: 0, cats: [] }, "Best & worst tournaments", null) };
     if (t === "br" || t === "st") return { steps: [...stats("Strokes Gained · All categories"), "Tap the rounds pill on the hero card at the top (e.g. “64 rounds”): every round of the season as bars, oldest on the left, and as a list with where each ranked that day.", t === "br" ? "The tallest bar is the best round." : "The run of green bars at the right end is the streak."],
       run: () => toStats(k, { view2: "full", year: yA(SY), span: 0, cats: [], openRounds: true }, null, null) };
-    if (t === "eq") return { steps: [...stats("Strokes Gained"), `Scroll to SG Trends by Product and pick ${KIND_WORD[x.pill] || x.pill}.`, "Each bar is a tournament colored by the model used most; the table under it has each model's strokes gained per round and its rounds."] };
+    /* (update 1609) a product story opens Compare with the two models picked (the new one in A, the one before in B), over
+       the events the story compares, on the part of the game it's about */
+    if (t === "eq" && x.neuV && x.oldV) { const col = x.c && x.c !== "TOTAL" ? x.c : null;
+      return { steps: [`Open Compare${who ? ` with ${who}` : ""} (Products).`, `Pick ${x.neu} for A and ${x.old} for B${x.from ? `, from ${x.from} to ${x.to}` : ""}${col ? ` · Part of the game: ${CATN[col]}` : ""}.`, "The Verdict shows each model's strokes gained per round, part by part of the game."],
+        run: () => { const pp = { player: k, items: [x.neuV, x.oldV].map((v) => ({ value: v, name: v === x.neuV ? x.neu : x.old })), from: x.from, to: x.to, cats: col ? [col] : [] };
+          try { sessionStorage.setItem("ta.cmpProducts", JSON.stringify(pp)); } catch { /* */ } location.hash = `${cmpBase(k)}&prods=1`; } }; }
     if (t === "fx") { if (h.id.startsWith("fx-wk-")) { const c = h.id.split("-")[2]; return { steps: [...stats(`Strokes Gained · ${CATN[c]}`), "Pick the part of the game in the filters, then tap the events pill on the hero card at the top (e.g. “18 Events”): every tournament of the season as bars, oldest on the left, and as a list with where each finished.", "The tallest bar is the best week."], run: () => toStats(k, { view2: "full", year: yA(SY), span: 0, cats: [c], openEvents: true }, null, null) }; }
-      if (h.id.startsWith("fx-rd-")) return { steps: [...stats("Strokes Gained"), "Tap the rounds pill on the hero card at the top (e.g. “64 rounds”): every round of the season as bars, oldest on the left, and as a list with where each ranked that day.", "The tallest bar is the round; Leaderboards with the Round filter shows where it ranks among every round on tour."], run: () => toStats(k, { view2: "full", year: yA(SY), span: 0, cats: [], openRounds: true }, null, null) };
+      if (h.id.startsWith("fx-rd-")) return { steps: [...stats("Strokes Gained"), "Tap the rounds pill on the hero card at the top (e.g. “64 rounds”): every round of the season as bars, oldest on the left, and as a list with where each ranked that day.", "The tallest bar is the round; Rankings with the Round filter shows where it ranks among every round on tour."], run: () => toStats(k, { view2: "full", year: yA(SY), span: 0, cats: [], openRounds: true }, null, null) };
       const b = h.board || {}; const dist = /· ([^·]+) · /.exec(h.fx?.lbl || "")?.[1];
-      return { steps: board(b.c, `${dist && !b.c ? `Distance: ${dist} · ` : ""}${b.win === "l12" ? "Last 12 rounds (Range filter)" : ""}`.replace(/ · $/, "")), run: b.c ? () => toBoard({ year: yA(SY), cats: cats.includes(b.c) ? [b.c] : [], ...(b.win === "l12" ? { span: "12" } : {}) }, "Rankings", null) : null }; }
+      return { steps: board(b.c, `${dist ? `Distance: ${dist} · ` : ""}${b.win === "l12" ? "Last 12 rounds (Range filter)" : ""}`.replace(/ · $/, "")), run: b.c ? () => toBoard({ year: yA(SY), cats: cats.includes(b.c) ? [b.c] : [], ...(b.win === "l12" ? { span: "12" } : {}) }, "Rankings", null) : null }; }
     if (t === "dz" || t === "lie") return { steps: [...stats(`Strokes Gained · ${CATN[x.c] || "the part of the game"}`), "The table breaks it down by distance (and the Lie filter by lie): strokes gained per round in each.", "Focus with the same part of the game ranks the ranges and gives a drill."] };
     if (t === "up") return { steps: h.id.startsWith("up-me") ? [...stats(`Tournament: ${UPCOMING.name} (every year)`).map((x0) => x0.replace(`Season ${SY} · `, "Season: all · ")), "The hero card's strokes gained is the record here; take the Tournament filter off to compare with every other week."]
       : /^up-(skill|talk)/.test(h.id) ? ["Open Course Insights (Course Prep) for the course.", "What wins there: strokes gained by the top 10 against the rest of the field, part by part of the game and by distance."] /* (update 1108) */
       : ["Open Course Prep, then Strategy Maps for the course.", "Pick the hole: the map shows every shot the field hit there, colored by how it scored.", "Turn on Cal's Targets for where to aim and where to miss; tap a circle for its shots and scoring."] };
     if (t === "tb") return { steps: board(h.board?.c || null) };
     // (update 842) the newer cards: a distance's rank and the SG: Total rank (Leaderboards), and At a glance (Stats)
-    if (t === "ds" && x.c) return { steps: board(x.c, `Distance: ${x.d}`), run: () => toBoard({ year: yA(SY), cats: [x.c], dist: [x.d] }, "Rankings", null) };
+    if (t === "ds" && x.c) return { steps: board(x.c, `Distance: ${x.d}`), run: () => toBoard({ year: yA(SY), cats: [x.c], dist: [`${x.c}|${x.d}`] }, "Rankings", null) }; /* (update 1609: the distance as the filter keeps it, "APP|180-200 yds") */
     if (t === "fs") return { steps: board(null), run: () => toBoard({ year: yA(SY), cats: [] }, "Rankings", null) };
     if (t === "gl") { const g = h.id.split("-")[1];
       if (g === "steady") { const c = cats.find((c0) => h.kick?.includes(CATN[c0])) || null; return { steps: [...stats("Strokes Gained"), `Scroll to Ability vs Consistency and pick the ${cN(c)} tab.`, "Up: how much the rounds swing (lower is steadier); their dot is highlighted."], run: () => toStats(k, { view2: "full", year: yA(SY), span: 0, cats: [], steadyCat: c || "TOTAL" }, "Ability vs Consistency", null) }; }
@@ -857,7 +862,7 @@ export async function render(main, { previewClient } = {}) {
       const lbl = f.c === "TOTAL" ? "Total" : `${rkName(f.c)[0].toUpperCase()}${rkName(f.c).slice(1)}`; /* (update 744: "Total", not "Strokes gained") */
       const tr = el("tr", {}, [el("td", { class: `r${top ? " up" : bad ? " down" : ""}` }, String(f.r)), el("td", {}, `${staff ? `${nameOf(h.k)} · ` : ""}${lbl}`), el("td", { class: "v" }, f.v == null ? "" : sg2(f.v))]); /* (update 751: no bar) */
       tr.dataset.r = String(bad ? 1000 + f.r : f.r);
-      rows.push(tap(tr, { id: `rkrow-${f.c}-${h.k}`, k: h.k, kind: "Rank", kick: "Rankings", title: `${staff ? `${nameOf(h.k)}: ` : ""}${ordN(f.r)} of ${f.n} in ${f.c === "TOTAL" ? "strokes gained" : rkName(f.c)}`, detail: f.v == null ? "" : `${sg2(f.v)} per round in ${h.x.yr}`, board: { c: f.c }, to: "Leaderboards · Rankings", run: () => toBoard({ year: [h.x.yr], cats: f.c === "TOTAL" ? [] : [f.c] }, "Rankings", EX.lead(`Who leads in ${rkName(f.c)}?`)) })); } /* (update 751: a pop-up with that leaderboard) */
+      rows.push(tap(tr, { id: `rkrow-${f.c}-${h.k}`, k: h.k, kind: "Rank", kick: "Rankings", title: `${staff ? `${nameOf(h.k)}: ` : ""}${ordN(f.r)} of ${f.n} in ${f.c === "TOTAL" ? "strokes gained" : rkName(f.c)}`, detail: f.v == null ? "" : `${sg2(f.v)} per round in ${h.x.yr}`, board: { c: f.c }, to: "Rankings", run: () => toBoard({ year: [h.x.yr], cats: f.c === "TOTAL" ? [] : [f.c] }, "Rankings", EX.lead(`Who leads in ${rkName(f.c)}?`)) })); } /* (update 751: a pop-up with that leaderboard) */
     rows.sort((a, b) => Number(a.dataset.r) - Number(b.dataset.r));
     return el("table", { class: "td-box" }, el("tbody", {}, rows.slice(0, 14))); };
   // (update 754) "Did you know?" as cards: the number big, what it's for in a line, where they sit in the field (a dot for each
@@ -946,11 +951,11 @@ export async function render(main, { previewClient } = {}) {
   const distStory = (k, o, kick) => ({ id: `ds-${o.q}-${k}`, k, kind: "Rank", kick, title: `${isMe(k) ? "You rank" : `${nameOf(k)} ranks`} ${o.r === 1 ? "1st" : ordN(o.r)} of ${o.n} on tour in ${rngName(o.c, o.d)}`,
     detail: `${sg2(o.v)} strokes gained per round (${Math.round(o.shots)} shots) in ${seasonYr()} · ${o.r > 1 ? `the leader, ${nameOf(o.list[0][0])}: ${sg2(o.list[0][1])}` : `next best, ${nameOf(o.list[1][0])}: ${sg2(o.list[1][1])}`}`,
     board: { rows: o.list.map(([kk, v, n]) => [kk, v, `${sg2(v)} (${Math.round(n)} shots)`]), title: `Strokes gained per round, ${rngName(o.c, o.d)}, ${seasonYr()}` }, x: { c: o.c, d: o.d },
-    to: "Leaderboards · Rankings", run: () => toBoard({ year: yA(seasonYr()), cats: [o.c], dist: [o.d] }, "Rankings", null) }); // (update 842: a rank's leaderboard is on Leaderboards)
+    to: "Rankings", run: () => toBoard({ year: yA(seasonYr()), cats: [o.c], dist: [`${o.c}|${o.d}`] }, "Rankings", null) }); /* (update 1609: with its part of the game) */ // (update 842: a rank's leaderboard is on Leaderboards)
   function fixedSides(k, news0) {
     const SY = seasonYr(), R = ranksFor(SY).by, r = R.TOTAL?.get(k), n = R["TOTAL#"], season = sgRounds(rawOf(playerOf(k))).filter((x) => inYr(x, SY));
     const strat = news0.find((h) => h.id === "up-strat");
-    const rk = r ? { id: `fs-rk-${k}`, k, kind: "Rank", kick: "Tour rank", title: `${isMe(k) ? "You rank" : `${nameOf(k)} ranks`} ${r === 1 ? "1st" : ordN(r)} on tour in SG: Total`, detail: `${sg2(avgOf(season, tot))} strokes gained total per round in ${SY} · of ${n} players with enough rounds`, board: { c: "TOTAL" }, to: "Leaderboards · Rankings", run: () => toBoard({ year: yA(SY), cats: [] }, "Rankings", null) } : null;
+    const rk = r ? { id: `fs-rk-${k}`, k, kind: "Rank", kick: "Tour rank", title: `${isMe(k) ? "You rank" : `${nameOf(k)} ranks`} ${r === 1 ? "1st" : ordN(r)} on tour in SG: Total`, detail: `${sg2(avgOf(season, tot))} strokes gained total per round in ${SY} · of ${n} players with enough rounds`, board: { c: "TOTAL" }, to: "Rankings", run: () => toBoard({ year: yA(SY), cats: [] }, "Rankings", null) } : null;
     const wins = news0.find((h) => h.k === k && /^sp-drives/.test(h.id));
     const best = distsOf(k).sort((a, b) => a.r / a.n - b.r / b.n)[0];
     return [strat, rk, wins, best ? distStory(k, best, "Best distance") : null].filter(Boolean);
@@ -981,7 +986,7 @@ export async function render(main, { previewClient } = {}) {
   const rngCard = (k, o, good) => { const h = o.r ? distStory(k, o, good ? "Strength" : "Room to improve") : { id: `ds-${o.q}-${k}`, k, kind: "Spotlight", kick: CATN[o.c], title: rngName(o.c, o.d), detail: `${sg2(o.v)} strokes gained per round (${Math.round(o.shots)} shots) in ${seasonYr()}`, to: "Stats · Player Stats", run: () => toStats(k, { view2: "full", year: yA(seasonYr()), span: 0 }, null, null) };
     return tap(el("article", { class: "td-col td-rng" }, [/* (update 1084: no category tag; the title names it) */ el("h3", {}, o.c === "OTT" ? `Off the tee: ${o.d}` : `${CATN[o.c]} from ${o.d}`),
       o.r ? el("div", { class: `td-big ${good ? "up" : "down"}` }, `#${o.r}`) : el("div", { class: `td-big ${cls(o.v)}` }, sg2(o.v)),
-      el("p", {}, o.r ? `${sg2(o.v)} per round (${Math.round(o.shots)} shots)` /* (update 1416: no "of N on tour") */ : `strokes gained per round (${Math.round(o.shots)} shots)`) /* (update 1085: no "Leaderboards · Rankings" link; the card still opens it) */]), h); };
+      el("p", {}, o.r ? `${sg2(o.v)} per round (${Math.round(o.shots)} shots)` /* (update 1416: no "of N on tour") */ : `strokes gained per round (${Math.round(o.shots)} shots)`) /* (update 1085: no "Rankings" link; the card still opens it) */]), h); };
   const chev = () => el("span", { class: "td-rk-chev", "aria-hidden": "true" }, "▸");
   // (update 842) one part of the game open at a time: the rest of the table greys out until it's closed
   // (update 845) each column's colours scaled to the rows in view only: the open part of the game and its distances, else
@@ -1568,12 +1573,12 @@ export async function render(main, { previewClient } = {}) {
     // the weapon
     const best = cats.map((c) => [c, avgC(c)]).sort((a, b) => b[1] - a[1])[0];
     if (best && best[1] > 0.1) { const r = R[best[0]]?.get(k), n = R[`${best[0]}#`];
-      add("weapon", "Strength", `${CATN[best[0]]} is ${me ? "your" : P} weapon`, `${sg2(best[1])} strokes gained per round ${CAT_IN[best[0]]}${r ? `, ${ordN(r)} of ${n} on tour` : ""} in ${SY}${on}`, toB(best[0]), "Leaderboards · Rankings", 4.4, { c: best[0], all: cats.map((c0) => [c0, avgC(c0)]) }); }
+      add("weapon", "Strength", `${CATN[best[0]]} is ${me ? "your" : P} weapon`, `${sg2(best[1])} strokes gained per round ${CAT_IN[best[0]]}${r ? `, ${ordN(r)} of ${n} on tour` : ""} in ${SY}${on}`, toB(best[0]), "Rankings", 4.4, { c: best[0], all: cats.map((c0) => [c0, avgC(c0)]) }); }
     // steadiness against the tour, the part of the game where they rank best for it
     if (ok && F.ok.length >= 10) { let pick = null;
       for (const c of cats) { const sds = F.ok.map((p) => [p.k, sdOf(p.rs.filter((r) => !r.eventLevel).map((r) => inCat(r, c)))]).filter((x) => x[1] != null).sort((a, b) => a[1] - b[1]);
         const i = sds.findIndex((x) => x[0] === k); if (i < 0) continue; if (!pick || i < pick.i) pick = { c, i, rk: tieAt(sds, i, (x) => x[1]), sd: sds[i][1], typ: sds[Math.floor(sds.length / 2)][1], n: sds.length, pts: sds.map(([kk, sd]) => ({ x: avgOf(F.ok.find((p) => p.k === kk).rs, (r) => inCat(r, c)), y: sd, label: nameOf(kk), hot: kk === k })) }; }
-      if (pick && pick.i < pick.n / 3) add("steady", "Steady", `${S} ${me ? "are" : "is"} the ${pick.rk === 1 ? "" : `${ordN(pick.rk)} `}steadiest ${CAT_WHO[pick.c]} on tour`, `A round-to-round swing of ±${pick.sd.toFixed(2)} strokes ${CAT_IN[pick.c]}, against the tour's typical ±${pick.typ.toFixed(2)} (${SY}${on})`, toB(pick.c), "Leaderboards · Rankings", 4.2, { c: pick.c, pts: pick.pts }); }
+      if (pick && pick.i < pick.n / 3) add("steady", "Steady", `${S} ${me ? "are" : "is"} the ${pick.rk === 1 ? "" : `${ordN(pick.rk)} `}steadiest ${CAT_WHO[pick.c]} on tour`, `A round-to-round swing of ±${pick.sd.toFixed(2)} strokes ${CAT_IN[pick.c]}, against the tour's typical ±${pick.typ.toFixed(2)} (${SY}${on})`, toB(pick.c), "Rankings", 4.2, { c: pick.c, pts: pick.pts }); }
     // what drives the good weeks
     const evs = eventsOf(rs).filter((e) => e.rs.length >= 2);
     if (evs.length >= 6) { const byT = [...evs].sort((a, b) => b.avg - a.avg), top = byT.slice(0, 3), bot = byT.slice(-3);
@@ -1584,15 +1589,15 @@ export async function render(main, { previewClient } = {}) {
       const vs = F.ok.map((p) => [p.k, avgOf(p.rs, c === "TOTAL" ? tot : (r) => inCat(r, c))]).sort((a, b) => b[1] - a[1]), i = vs.findIndex((x) => x[0] === k);
       const xg = { c, board: { c } };
       const rkL = tieAt(vs, i, (x) => x[1]), shareL = vs.length > 1 && shown2(vs[0][1]) === shown2(vs[1][1]); // (update 1398: ties as shown)
-      if (rkL === 1 && shareL) add("gap", "Leader", `${S} share${me ? "" : "s"} the lead on tour in ${nm}`, `${sg2(vs[i][1])} per round, level with ${nameOf(vs[i === 0 ? 1 : 0][0])} (${SY}${on})`, toB(c), "Leaderboards · Rankings", 4.6, xg);
-      else if (i === 0) add("gap", "Leader", `${S} lead${me ? "" : "s"} the tour in ${nm}`, `${sg2(vs[0][1])} per round, ${(vs[0][1] - vs[1][1]).toFixed(2)} clear of ${nameOf(vs[1][0])} (${SY}${on})`, toB(c), "Leaderboards · Rankings", 4.6, xg);
-      else if (i > 0) add("gap", "The chase", `${S} ${me ? "are" : "is"} ${(vs[0][1] - vs[i][1]).toFixed(2)} behind the lead in ${nm}`, `${ordN(rkL)} at ${sg2(vs[i][1])} per round; ${nameOf(vs[0][0])} leads at ${sg2(vs[0][1])} (${SY}${on})`, toB(c), "Leaderboards · Rankings", 3.9, xg); }
+      if (rkL === 1 && shareL) add("gap", "Leader", `${S} share${me ? "" : "s"} the lead on tour in ${nm}`, `${sg2(vs[i][1])} per round, level with ${nameOf(vs[i === 0 ? 1 : 0][0])} (${SY}${on})`, toB(c), "Rankings", 4.6, xg);
+      else if (i === 0) add("gap", "Leader", `${S} lead${me ? "" : "s"} the tour in ${nm}`, `${sg2(vs[0][1])} per round, ${(vs[0][1] - vs[1][1]).toFixed(2)} clear of ${nameOf(vs[1][0])} (${SY}${on})`, toB(c), "Rankings", 4.6, xg);
+      else if (i > 0) add("gap", "The chase", `${S} ${me ? "are" : "is"} ${(vs[0][1] - vs[i][1]).toFixed(2)} behind the lead in ${nm}`, `${ordN(rkL)} at ${sg2(vs[i][1])} per round; ${nameOf(vs[0][0])} leads at ${sg2(vs[0][1])} (${SY}${on})`, toB(c), "Rankings", 3.9, xg); }
     // a stat, a different one each day
     if (ok && STAT_KEYS.length) { const order = [...STAT_KEYS].sort((a, b) => hash(`${a}|${k}|${DAY}`) - hash(`${b}|${k}|${DAY}`));
       for (const key of order) { const def = STAT_DEFS[key], vs = F.ok.map((p) => [p.k, obsAvg(p.rs, key)]).filter((x) => x[1] != null); if (vs.length < 10) continue;
         vs.sort((a, b) => (def.higher ? b[1] - a[1] : a[1] - b[1])); const i = vs.findIndex((x) => x[0] === k); if (i < 0) continue;
         add("stat", def.label, `${S}: ${ordN(tieAt(vs, i, (x) => x[1], (v) => fmtStat(def, v)))} on tour in ${def.label.replace(/ %$/, "").toLowerCase()}`, `${fmtStat(def, vs[i][1])}${i ? `; the leader, ${nameOf(vs[0][0])}: ${fmtStat(def, vs[0][1])}` : `; next: ${nameOf(vs[1][0])}, ${fmtStat(def, vs[1][1])}`} (${SY}${on}, of ${vs.length} players)`,
-          () => toBoard({ year: yA(SY) }, null, EX.lead(`Who leads in ${def.label}?`)), "Leaderboards", i < 10 ? 4.3 : 3.7, { board: { key } }); break; } }
+          () => toBoard({ year: yA(SY), statWanted: key }, "Rankings", null), "Rankings", i < 10 ? 4.3 : 3.7, { board: { key } }); /* (update 1609: on that stat) */ break; } }
     // year on year: the part of the game that's come on most since last season
     const prev = sgRounds(rawOf(playerOf(k))).filter((r) => yrOf(r) === String(Number(SY) - 1));
     if (prev.length >= 20 && rs.length >= 15) { const g = cats.map((c) => [c, avgC(c) - avgOf(prev, (r) => inCat(r, c))]).sort((a, b) => b[1] - a[1])[0];
@@ -1648,7 +1653,7 @@ export async function render(main, { previewClient } = {}) {
     const on = onTxt();
     const add = (id, kick, list, val, txt, big, small, title, extra = "") => { const L = list.filter((x) => val(x) != null).sort((a, b) => val(b) - val(a)); if (!L.length) return; const w = L[0];
       out.push({ id: `tl-${id}`, k: w.k, kind: "Fact", kick, score: 3.6 - out.length * 0.01, fx: { big: big(w), small, lbl: `${nameOf(w.k)} · ${SY}${on}` }, title: title(w), detail: `${extra ? `${extra(w, L)} · ` : ""}next: ${L.slice(1, 3).map((x) => `${nameOf(x.k)} ${txt(x)}`).join(", ")} · of ${L.length} players`,
-        board: { rows: L.map((x) => [x.k, val(x), txt(x)]), title: `${kick}, ${SY}${on}` }, to: "Leaderboards · Rankings", run: () => toBoard({ year: yA(SY), cats: [] }, "Rankings", null) }); };
+        board: { rows: L.map((x) => [x.k, val(x), txt(x)]), title: `${kick}, ${SY}${on}` }, to: "Rankings", run: () => toBoard({ year: yA(SY), cats: [] }, "Rankings", null) }); };
     add("green", "Most rounds in the green", P, (x) => x.green, (x) => `${Math.round(x.green * 100)}%`, (x) => `${Math.round(x.green * 100)}%`, "of rounds gaining strokes", (x) => `${nameOf(x.k)} gains strokes in ${Math.round(x.green * 100)}% of rounds${on}`, (x) => `${Math.round(x.green * x.n)} of ${x.n} rounds`);
     add("run", "Longest run", P, (x) => x.run, (x) => `${x.run} rounds`, (x) => String(x.run), "rounds in a row gaining", (x) => `${nameOf(x.k)}'s ${x.run} straight rounds gaining strokes is the longest run of ${SY}${on}`);
     add("steady", "Steadiest", P, (x) => (x.sd == null ? null : -x.sd), (x) => `±${x.sd.toFixed(2)}`, (x) => `±${x.sd.toFixed(2)}`, "typical swing round to round", (x) => `${nameOf(x.k)} is the steadiest player${on}: about ±${x.sd.toFixed(2)} strokes from one round to the next`);
@@ -1720,7 +1725,7 @@ export async function render(main, { previewClient } = {}) {
           const top = i < 10, bot = i >= vs.length - 10; if (!top && !bot) continue;
           const rkI = tieAt(vs, i, (x) => x[1]); // (update 1398: ties as shown)
           cand.push({ fx: { big: `#${rkI}`, small: `of ${vs.length}`, lbl: `${m.id === "TOTAL" ? "SG: Total" : `SG: ${CATN[m.id]}`} · ${w[0] === "l12" ? "last 12 rounds" : SY}` }, board: { c: m.id, win: w[0] }, id: `fx-${w[0]}-${m.id}-${k}`, k, kick: top ? "Top 10" : "Room to grow", title: `${N} ${me ? "rank" : "ranks"} ${ordN(rkI)} of ${vs.length} in ${m.lbl} ${w[1]}`, detail: `${m.fmt(vs[i][1])}${i ? `; the leader, ${nameOf(vs[0][0])}: ${m.fmt(vs[0][1])}` : `; next best, ${nameOf(vs[1][0])}: ${m.fmt(vs[1][1])}`}`,
-            run: () => toBoard({ year: yA(SY), cats: cats.includes(m.id) ? [m.id] : [] }, "Rankings", EX.lead(`Who leads in ${m.lbl}?`)), to: "Leaderboards" }); }
+            run: () => toBoard({ year: yA(SY), cats: cats.includes(m.id) ? [m.id] : [] }, "Rankings", EX.lead(`Who leads in ${m.lbl}?`)), to: "Rankings" }); }
         // their best week this season in each part of the game
         const pl = F.all.find((p) => p.k === k); if (!pl) continue; const evs = eventsOf(pl.rs).filter((e) => e.rs.length >= 2);
         if (evs.length >= 4) for (const c of cats) { const b = evs.map((e) => [e, avgOf(e.rs, (r) => inCat(r, c))]).sort((a, b) => b[1] - a[1])[0];
@@ -1755,7 +1760,7 @@ export async function render(main, { previewClient } = {}) {
           const rkI = tieAt(list, i, (x) => x[1], (v) => fmtV(v)); // (update 1398: ties as shown)
           cand.push({ fx: { big: `#${rkI}`, small: `of ${list.length}`, lbl: `${isSG ? `SG ${{ APP: "approach", ARG: "short game", PUTT: "putting" }[parts[1]] || ""}` : def.label.replace(/ %$/, " %")} · ${dist} · ${wn === "l12" ? "last 12 rounds" : SYd}` }, board: { rows: list.map(([kk, v, n]) => [kk, v, `${fmtV(v)} (${Math.round(n)})`]), title: `${lbl} ${w[1]}` }, id: `fx-${id}-${k}`, k, kick: top ? "Top 10" : "Room to grow", title: `${N} ${me ? "rank" : "ranks"} ${ordN(rkI)} of ${list.length} in ${lbl} ${w[1]}`,
             detail: `${fmtV(list[i][1])} (${Math.round(list[i][2])} ${isSG ? "shots" : "attempts"})${i ? `; the leader, ${nameOf(list[0][0])}: ${fmtV(list[0][1])}` : `; next best, ${nameOf(list[1][0])}: ${fmtV(list[1][1])}`}`,
-            run: () => toBoard({ year: [SYd], cats: isSG ? [parts[1]] : [], dist: [dist] }, "Rankings", null), to: "Leaderboards · Rankings" }); } } } // (update 842: Leaderboards, not the old Focus view)
+            run: () => toBoard(isSG ? { year: [SYd], cats: [parts[1]], dist: [`${parts[1]}|${dist}`] } : { year: [SYd], statWanted: parts[1], cats: [], dist: [`|${dist}`] }, "Rankings", null), to: "Rankings" }); /* (update 1609: the stat, its part of the game and the distance) */ } } } // (update 842: Leaderboards, not the old Focus view)
     // a different set each half day: shuffled by the slot, at most 2 a player when there are several
     cand.sort((a, b) => (factShuf ? (factSeen.has(a.id) ? 1 : 0) - (factSeen.has(b.id) ? 1 : 0) : 0) || hash(`${a.id}|${SLOT}|${factShuf}`) - hash(`${b.id}|${SLOT}|${factShuf}`));
     const out = [], per = new Map(); for (const x of cand) { if (out.length >= 8) break; const n = per.get(x.k) || 0; if (keysF.length > 1 && n >= 2) continue; per.set(x.k, n + 1); out.push({ ...x, kind: "Fact", score: 3.2 - out.length * 0.01 }); }
@@ -1842,7 +1847,7 @@ export async function render(main, { previewClient } = {}) {
         const r2 = (v) => Math.round(v * 100) / 100, myV = i >= 0 ? r2(vs[i][1]) : null, rk = i >= 0 ? 1 + vs.filter((x0) => r2(x0[1]) > myV).length : 0;
         if (i > 0 && vs.length >= 30) for (const T of [1, 10, 25]) { if (rk <= T) continue; const gap = r2(vs[T - 1][1]) - myV; if (gap > 0 && gap <= 0.12 && rk - T <= 6) {
           out.push({ id: `ap-rank-${k}`, k, x: { r: rk, T, gap }, kind: "Milestone", score: 5.3, title: `${isMe(k) ? "You're" : `${firstOf(k)} is`} ${gap.toFixed(2)} per round from ${T === 1 ? "the lead on tour" : `the tour's top ${T}`}`,
-            detail: `${ordN(rk).replace("No. ", "")} in strokes gained total in ${last} (${sg2(vs[i][1])} per round) · ${T === 1 ? `the leader, ${nameOf(vs[0][0])}` : `${ordN(T).replace("No. ", "")}, ${nameOf(vs[T - 1][0])}`}: ${sg2(vs[T - 1][1])}` /* (update 1589: no "of N players" line) */, board: { c: "TOTAL", focus: k }, to: "Leaderboards · Rankings", run: () => toBoard({ year: yA(last), cats: [] }, "Rankings", null) }); break; } } } catch { /* */ } }
+            detail: `${ordN(rk).replace("No. ", "")} in strokes gained total in ${last} (${sg2(vs[i][1])} per round) · ${T === 1 ? `the leader, ${nameOf(vs[0][0])}` : `${ordN(T).replace("No. ", "")}, ${nameOf(vs[T - 1][0])}`}: ${sg2(vs[T - 1][1])}` /* (update 1589: no "of N players" line) */, board: { c: "TOTAL", focus: k }, to: "Rankings", run: () => toBoard({ year: yA(last), cats: [] }, "Rankings", null) }); break; } } } catch { /* */ } }
     // form: the last 12 rounds against the 12 before, and each part of the game
     const fs = formSplit(rs); if (fs) { const a = fs.last, b = fs.prev, d = perRound(a) - perRound(b), FL = fs.lbl; /* (update 734: Form, as everywhere: 12 rounds; the DP World Tour 3 events) */ // (update 728: as Compare's Last 12 rounds and The 12 rounds before that)
       const FT = formTour(), fRk = !noRk() && FT.length >= 10 ? tieRank(FT.map((x0) => x0[1]), d) : null, fMed = FT.length ? FT.map((x0) => x0[1]).sort((a0, b0) => a0 - b0)[Math.floor(FT.length / 2)] : null; // (update 852)
@@ -1863,12 +1868,12 @@ export async function render(main, { previewClient } = {}) {
       // (update 743) a player picked at the top: all their ranks too (a mid-pack player otherwise has none to show)
       if ((isMe(k) || picked.has(k)) && all.length) { const tp = all[0];
         out.push({ id: `rk-${k}`, k, x: { hits: all, yr: last, all: true }, kind: "Rank", score: 5.5, title: `${isMe(k) ? "Your" : poss(nameOf(k))} tour ranks ${where}: ${ordN(tp.r)} in strokes gained`,
-          detail: all.slice(1).map((x) => `${ordN(x.r)} in ${nm(x.c)}`).join(", ") + ` · of ${tp.n} players with enough rounds`, to: "Leaderboards · Rankings", run: run(tp.c) }); }
+          detail: all.slice(1).map((x) => `${ordN(x.r)} in ${nm(x.c)}`).join(", ") + ` · of ${tp.n} players with enough rounds`, to: "Rankings", run: run(tp.c) }); }
       else {
         if (good.length) { const f = good[0]; out.push({ id: `rk-${k}`, k, x: { hits: good, yr: last }, kind: "Rank", score: 5 + (11 - Math.min(10, f.r)) * 0.25 + good.length * 0.2, title: `${ordN(f.r)} on tour in ${nm(f.c)} this season`,
-          detail: `${good.length > 1 ? `Also ${good.slice(1).map((x) => `${ordN(x.r)} in ${nm(x.c)}`).join(", ")} · ` : ""}out of ${f.n} players with enough rounds ${where}`, to: "Leaderboards · Rankings", run: run(f.c) }); }
+          detail: `${good.length > 1 ? `Also ${good.slice(1).map((x) => `${ordN(x.r)} in ${nm(x.c)}`).join(", ")} · ` : ""}out of ${f.n} players with enough rounds ${where}`, to: "Rankings", run: run(f.c) }); }
         if (bad.length) { const f = bad[0]; out.push({ id: `rkb-${k}`, k, x: { hits: bad, yr: last, bad: true }, kind: "Rank", score: 4.6 + (f.r / f.n) * 0.5, title: `${ordN(f.r)} of ${f.n} in ${nm(f.c)} this season`,
-          detail: `${bad.length > 1 ? `Also ${bad.slice(1).map((x) => `${ordN(x.r)} in ${nm(x.c)}`).join(", ")} · ` : ""}near the bottom of the players with enough rounds ${where}`, to: "Leaderboards · Rankings", run: run(f.c) }); } } }
+          detail: `${bad.length > 1 ? `Also ${bad.slice(1).map((x) => `${ordN(x.r)} in ${nm(x.c)}`).join(", ")} · ` : ""}near the bottom of the players with enough rounds ${where}`, to: "Rankings", run: run(f.c) }); } } }
     // (update 1130) every player gets at least one milestone, two at most: besides the news above, their best round (event on
     // the DP World Tour) of the season, their best elite stretch (in a row at a #1 level) and how many of their worst rounds
     // they'd drop to reach the next level (Signature event, Tour Championship, Contender, Best on Tour)
@@ -1911,8 +1916,8 @@ export async function render(main, { previewClient } = {}) {
       const lst = (xs) => xs.map(([k2, d]) => `${nameOf(k2)} ${sg2(d)}`).join(", ");
       if (mv.length >= 4) { const top = mv.filter((m) => m[1] > 0).slice(0, 3), bot = mv.filter((m) => m[1] < 0).slice(-3).reverse();
         const mvRows = mv.map(([k2, d, l, b0]) => [k2, d, `${sg2(d)} (${sg2(l)} last, ${sg2(b0)} before)`]);
-        if (top.length) out.push({ board: { rows: mvRows, title: `Change in strokes gained per round, the last ${FL0} against the ${FL0.split(" ")[0]} before` }, id: "movers", k: null, x: { top }, kind: "Tour", score: 5, title: `Heating up: ${lst(top)}`, detail: `Strokes gained total per round, the last ${FL0} against the ${FL0.split(" ")[0]} before (${where}), as Hot & Cold on Stats`, to: "Leaderboards", run: () => go(admin ? "#/admin/analyze" : "#/leaderboards", EX.lead("Who’s playing best?")) });
-        if (bot.length) out.push({ board: { rows: [...mvRows].reverse(), title: "The biggest drops first" }, id: "fallers", k: null, x: { top: bot }, kind: "Tour", score: 4, title: `Cooling off: ${lst(bot)}`, detail: `Strokes gained total per round, the last ${FL0} against the ${FL0.split(" ")[0]} before (${where}), as Hot & Cold on Stats`, to: "Leaderboards", run: () => go(admin ? "#/admin/analyze" : "#/leaderboards", EX.lead("Who’s playing best?")) }); }
+        if (top.length) out.push({ board: { rows: mvRows, title: `Change in strokes gained per round, the last ${FL0} against the ${FL0.split(" ")[0]} before` }, id: "movers", k: null, x: { top }, kind: "Tour", score: 5, title: `Heating up: ${lst(top)}`, detail: `Strokes gained total per round, the last ${FL0} against the ${FL0.split(" ")[0]} before (${where}), as Hot & Cold on Stats`, to: "Rankings", run: () => go(admin ? "#/admin/analyze" : "#/leaderboards", EX.lead("Who’s playing best?")) });
+        if (bot.length) out.push({ board: { rows: [...mvRows].reverse(), title: "The biggest drops first" }, id: "fallers", k: null, x: { top: bot }, kind: "Tour", score: 4, title: `Cooling off: ${lst(bot)}`, detail: `Strokes gained total per round, the last ${FL0} against the ${FL0.split(" ")[0]} before (${where}), as Hot & Cold on Stats`, to: "Rankings", run: () => go(admin ? "#/admin/analyze" : "#/leaderboards", EX.lead("Who’s playing best?")) }); }
     }
     out.push(...factsAll()); // (update 748)
     if (!picked.size) out.push(...tourBits(), ...courseBits());
@@ -1929,7 +1934,7 @@ export async function render(main, { previewClient } = {}) {
     const rl = (rs) => rs.filter((r) => !r.eventLevel); // single rounds only (not a whole event in one row)
     const most = Math.max(0, ...sp.map((p) => p.rs.length)), minR = minFor(most), ok = sp.filter((p) => p.rs.length >= minR);
     // (update 771) each in a sub-section: the last event, the last 3 months, or the year to date
-    const add = (id, score, title, detail, grp) => out.push({ id: `tb-${id}`, k: null, kind: "Tour", score, title, detail, to: "Leaderboards", run: toLead(title), grp: grp || (/^(week|ev-)/.test(id) ? "last" : "ytd") });
+    const add = (id, score, title, detail, grp) => out.push({ id: `tb-${id}`, k: null, kind: "Tour", score, title, detail, to: "Rankings", run: toLead(title), grp: grp || (/^(week|ev-)/.test(id) ? "last" : "ytd") });
     // the round of the year
     let best = null; for (const p of sp) for (const r of rl(p.rs)) { const v = tot(r); if (!best || v > best.v) best = { k: p.k, v, r }; }
     if (best) add("roy", 3.9, `Round of the year: ${nameOf(best.k)}, ${sg2(best.v)}`, `${best.r.event}${best.r.roundNo ? `, round ${best.r.roundNo}` : ""} · the best single round in ${W0}`);
@@ -1965,11 +1970,11 @@ export async function render(main, { previewClient } = {}) {
     // (update 740) rotating: a stat's leader (a different stat each day), the tightest race and the runaway leader
     if (ok.length >= 10) { const keyD = STAT_KEYS[Math.floor(hash(`stat|${DAY}`) * STAT_KEYS.length)], def = keyD && STAT_DEFS[keyD];
       if (def) { const vs = ok.map((p) => [p.k, obsAvg(p.rs, keyD)]).filter((x) => x[1] != null).sort((a, b) => (def.higher ? b[1] - a[1] : a[1] - b[1]));
-        if (vs.length >= 10) out.push({ board: { key: keyD }, id: `tb-stat-${keyD}`, k: null, kind: "Tour", grp: "ytd", ever: true, score: 3.75, title: `${def.label} leader: ${nameOf(vs[0][0])}, ${fmtStat(def, vs[0][1])}`, detail: `Then ${vs.slice(1, 3).map(([k2, v]) => `${nameOf(k2)} ${fmtStat(def, v)}`).join(", ")} (${W0}, ${minR}+ rounds)`, to: "Leaderboards", run: () => toBoard({ year: [yr0] }, null, EX.lead(`Who leads in ${def.label}?`)) }); }
+        if (vs.length >= 10) out.push({ board: { key: keyD }, id: `tb-stat-${keyD}`, k: null, kind: "Tour", grp: "ytd", ever: true, score: 3.75, title: `${def.label} leader: ${nameOf(vs[0][0])}, ${fmtStat(def, vs[0][1])}`, detail: `Then ${vs.slice(1, 3).map(([k2, v]) => `${nameOf(k2)} ${fmtStat(def, v)}`).join(", ")} (${W0}, ${minR}+ rounds)`, to: "Rankings", run: () => toBoard({ year: [yr0], statWanted: keyD }, "Rankings", null) }); /* (update 1609: on that stat) */ }
       const races = ["TOTAL", ...cats].map((c) => { const vs = ok.map((p) => [p.k, avgOf(p.rs, c === "TOTAL" ? tot : (r) => inCat(r, c))]).sort((a, b) => b[1] - a[1]); return { c, a: vs[0], b: vs[1], gap: vs[0][1] - vs[1][1] }; }).sort((a, b) => a.gap - b.gap);
       const nmC = (c) => (c === "TOTAL" ? "strokes gained" : CATN[c].toLowerCase()), tight = races[0], run = races.at(-1);
-      out.push({ board: { c: tight.c }, id: `tb-tight-${tight.c}`, k: null, kind: "Tour", grp: "ytd", ever: true, score: 3.55, title: `Tightest race: ${nmC(tight.c)}`, detail: `${nameOf(tight.a[0])} ${sg2(tight.a[1])} per round leads ${nameOf(tight.b[0])} ${sg2(tight.b[1])} by ${tight.gap.toFixed(2)} (${W0})`, to: "Leaderboards · Rankings", run: () => toBoard({ year: [yr0], cats: tight.c === "TOTAL" ? [] : [tight.c] }, "Rankings", null) });
-      out.push({ board: { c: run.c }, id: `tb-run-${run.c}`, k: null, kind: "Tour", grp: "ytd", ever: true, score: 3.5, title: `Runaway leader: ${nameOf(run.a[0])} in ${nmC(run.c)}`, detail: `${sg2(run.a[1])} per round, ${run.gap.toFixed(2)} clear of ${nameOf(run.b[0])} (${W0})`, to: "Leaderboards · Rankings", run: () => toBoard({ year: [yr0], cats: run.c === "TOTAL" ? [] : [run.c] }, "Rankings", null) }); }
+      out.push({ board: { c: tight.c }, id: `tb-tight-${tight.c}`, k: null, kind: "Tour", grp: "ytd", ever: true, score: 3.55, title: `Tightest race: ${nmC(tight.c)}`, detail: `${nameOf(tight.a[0])} ${sg2(tight.a[1])} per round leads ${nameOf(tight.b[0])} ${sg2(tight.b[1])} by ${tight.gap.toFixed(2)} (${W0})`, to: "Rankings", run: () => toBoard({ year: [yr0], cats: tight.c === "TOTAL" ? [] : [tight.c] }, "Rankings", null) });
+      out.push({ board: { c: run.c }, id: `tb-run-${run.c}`, k: null, kind: "Tour", grp: "ytd", ever: true, score: 3.5, title: `Runaway leader: ${nameOf(run.a[0])} in ${nmC(run.c)}`, detail: `${sg2(run.a[1])} per round, ${run.gap.toFixed(2)} clear of ${nameOf(run.b[0])} (${W0})`, to: "Rankings", run: () => toBoard({ year: [yr0], cats: run.c === "TOTAL" ? [] : [run.c] }, "Rankings", null) }); }
     // (update 771) the last 3 months (to the latest round on record): who's in form, the risers and fallers against their
     // year before then, the best in each part of the game, and the round of that stretch
     { const latest = sp.reduce((m, p) => p.rs.reduce((m2, r) => (String(r.date) > m2 ? String(r.date) : m2), m), ""), t1 = Date.parse(latest.slice(0, 10));
@@ -2316,7 +2321,7 @@ export async function render(main, { previewClient } = {}) {
     const hist = field.map((p) => { const rs = sgRounds(rawOf(p)).filter(isU); return rs.length ? { k: p.key, rs, v: perRound(rs), yrs: new Set(rs.map(yrOf)).size } : null; }).filter(Boolean);
     const horses = hist.filter((x) => x.rs.length >= 8).sort((a, b) => b.v - a.v).slice(0, 3);
     if (false /* (update 1193) Horses for courses removed */ && horses.length >= 2) out.push({ id: "up-horses", k: null, kind: "Course", score: 4.4, title: `Horses for courses at ${U.name}`, detail: horses.map((x) => `${nameOf(x.k)} ${sg2(x.v)} per round (${x.rs.length} rounds, ${x.yrs} year${x.yrs === 1 ? "" : "s"})`).join(" · "),
-      to: "Leaderboards", run: toLead(`Who plays ${U.name} best?`) });
+      to: "Rankings", run: toLead(`Who plays ${U.name} best?`) });
     // (update 760) the players picked: their record there, always with its context (is it good, is it enough to win, how
     // it compares with their other events), the skills that win here against theirs, and their own holes
     const ordS = (n) => `${n}${["th", "st", "nd", "rd"][((n % 100) - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th"}`;
@@ -2439,7 +2444,8 @@ export async function render(main, { previewClient } = {}) {
       // switch fairly recent (its first event within 120 days of their latest round)
       const since = String(evs[j].end || "").slice(0, 10), lastD = String(rs.at(-1).date || "").slice(0, 10), ripe = sure && !first && !!since && (Date.parse(lastD) - Date.parse(since)) / 864e5 <= 120;
       const dd = WA.v - WB.v, where = tourPick && tourPick !== ALL ? `every ${tourName(tourPick)} round in ${seasonYr()}` : `every round in ${seasonYr()}`;
-      out.push({ id: `eq-${k}-${pill}`, k, x: { pill, neu: nm(neu), old: nm(old), A, B, WA, WB, nW, winKeys, c, dd, where, first, sure, all, since, ripe }, kind: "Equipment", score: (first ? 6 : sure ? 7 : 5) + Math.abs(dd) * 2, title: `New ${KIND_WORD[pill] || "club"}: ${nm(neu)}, ${sg2(dd)} per round ${COL_IN[c]}`,
+      const dts = [...beforeE, ...afterE].flatMap((e) => e.rs).map((r) => String(r.date || "").slice(0, 10)).filter(Boolean).sort(); /* (update 1609) the dates the story compares, for Compare */
+      out.push({ id: `eq-${k}-${pill}`, k, x: { pill, neu: nm(neu), old: nm(old), neuV: neu, oldV: old, from: dts[0] || null, to: dts.at(-1) || null, A, B, WA, WB, nW, winKeys, c, dd, where, first, sure, all, since, ripe }, kind: "Equipment", score: (first ? 6 : sure ? 7 : 5) + Math.abs(dd) * 2, title: `New ${KIND_WORD[pill] || "club"}: ${nm(neu)}, ${sg2(dd)} per round ${COL_IN[c]}`,
         detail: `${first ? "Only one event so far, so it’s early: " : ""}${sg2(WA.v)} per round over the ${plural(WA.ev, "event")} since the switch (${plural(WA.n, "round")}), against ${sg2(WB.v)} over the ${plural(WB.ev, "event")} before it (${plural(WB.n, "round")}) · ${where}`,
         to: "Stats · SG Trends by Product", run: () => toStats(k, { view2: "full", productKind: pill, year: yA(seasonYr()), span: 0, cats: [] }, "SG Trends by Product", EX.product(`How is the new ${KIND_WORD[pill] || "club"} working?`, pill)) });
     }
