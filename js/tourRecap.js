@@ -77,13 +77,19 @@ export function puttBreaks(rounds) {
     the field that day, as Rankings and every other page show): each part of the game's difference is shared evenly across that part's
     shots. Strategy Maps measures each shot against the field at this course over every round on record, so a round that played
     easier or harder than the course's usual came out a stroke or so different from the official figure. */
+/** (update 1597) the same, for any list of a whole round's shots ({ cat, sg }): what to add to each shot's strokes gained, by part of
+    the game, so the round adds up to the stats file's round r (null: no such round). The scorecard uses it too. */
+export function officialShift(shots, r) {
+  if (!r?.shots?.length) return null;
+  const off = { OTT: 0, APP: 0, ARG: 0, PUTT: 0 }, mine = { OTT: 0, APP: 0, ARG: 0, PUTT: 0 }, n = { OTT: 0, APP: 0, ARG: 0, PUTT: 0 };
+  for (const x of r.shots) if (x.cat in off) off[x.cat] += Number(x.sg) || 0;
+  for (const q of shots) if (q.cat in mine && Number.isFinite(q.sg)) { mine[q.cat] += q.sg; n[q.cat]++; }
+  return Object.fromEntries(Object.keys(off).map((c) => [c, n[c] ? (off[c] - mine[c]) / n[c] : 0]));
+}
 function matchOfficial(p, stats) {
   const r = (stats || []).find((x) => !x.eventLevel && String(x.roundNo) === String(p.rd));
   if (!r?.shots?.length || Object.keys(p.shots).length < p.holes.length) return p; // (only a whole round: the official figure covers every hole)
-  const off = { OTT: 0, APP: 0, ARG: 0, PUTT: 0 }, mine = { OTT: 0, APP: 0, ARG: 0, PUTT: 0 }, n = { OTT: 0, APP: 0, ARG: 0, PUTT: 0 };
-  for (const x of r.shots) if (x.cat in off) off[x.cat] += Number(x.sg) || 0;
-  for (const hs of Object.values(p.shots)) for (const q of hs) if (q.catFix in mine && Number.isFinite(q.sgFix)) { mine[q.catFix] += q.sgFix; n[q.catFix]++; }
-  const d = Object.fromEntries(Object.keys(off).map((c) => [c, n[c] ? (off[c] - mine[c]) / n[c] : 0]));
+  const d = officialShift(Object.values(p.shots).flat().map((q) => ({ cat: q.catFix, sg: q.sgFix })), r);
   const shots = Object.fromEntries(Object.entries(p.shots).map(([h, hs]) => [h, hs.map((q) => (q.catFix in d && Number.isFinite(q.sgFix) ? { ...q, sgFix: q.sgFix + d[q.catFix] } : q))]));
   return { ...p, shots, official: true };
 }

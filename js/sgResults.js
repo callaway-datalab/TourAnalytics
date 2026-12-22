@@ -344,7 +344,7 @@ export function resultsView(S, rounds, field) {
   // Strategy Maps has the tournament's shots, each hole's strokes gained and, tapped, its shots on the hole's picture
   function cardFor(o) {
     const holder = el("div", { class: "tr-sc tr-sc-in" }, el("p", { class: "muted small" }, "Loading the scorecard…"));
-    wkP.then(({ W }) => {
+    Promise.all([wkP, import("./tourRecap.js").catch(() => null)]).then(([{ W }, TRm]) => {
       const C = o.C, pk = W ? ([...W.players.values()].find((p) => nameKey(p.name) === nameKey(o.name) || (o.key && p.pk === o.key))?.pk || null) : null;
       const myT = pk ? [...W.trails.values()].filter((t) => t.pk === pk) : [];
       if (pk && !myT.some((t) => t.qs.some((q) => q.myRank))) { const mineS = W.shots.filter((x) => x.pk === pk); mineS.forEach((x, i) => { x.q.myRank = tieAt(mineS, i, (y) => y.sg, fmtSG); }); }
@@ -360,7 +360,17 @@ export function resultsView(S, rounds, field) {
       const rdMeta = () => myT.find((t) => String(t.rd) === rd)?.meta || null;
       const parOf = (h) => { const t = tOf(h), m = rdMeta(); return t?.par || (m?.par?.[h - 1] > 0 ? m.par[h - 1] : null) || (C?.par?.[h - 1] > 0 ? C.par[h - 1] : null); };
       const scoreOf = (h) => { const v = C?.rounds?.[rd]?.[o.pid]?.[h - 1]; if (v > 0) return v; const t = tOf(h); return t?.s != null && parOf(h) != null ? parOf(h) + t.s : null; };
-      const sgOf = (h) => { const t = tOf(h); return t ? t.qs.reduce((a, q) => a + (q.sg || 0), 0) : null; };
+      /* (update 1597) a whole round with every hole's shots: each shot's strokes gained matched to the stats file's figure for the round (the
+         official one, against the field that day), as the recap below does, so the holes add up to the same total */
+      const evN0 = (e) => String(e || "").replace(/\s+\d{4}$/, "").trim().toLowerCase();
+      const statsRs = o.me ? evRs : ((field || []).find((p) => (o.key && p.key === o.key) || nameKey(p.label || p.name || "") === nameKey(o.name))?.rounds || []).filter((r) => evN0(r.event) === evN0(ev.event) && yrOf(r) === ev.year && !r.eventLevel);
+      const shiftMemo = new Map(), shiftOf = (r0) => { if (shiftMemo.has(r0)) return shiftMemo.get(r0);
+        const ts = myT.filter((t) => String(t.rd) === r0), sr = statsRs.find((r) => String(r.roundNo) === r0);
+        const nH = Array.isArray(C?.rounds?.[r0]?.[o.pid]) ? C.rounds[r0][o.pid].length || 18 : 18;
+        const v = sr && ts.length >= nH && TRm ? TRm.officialShift(ts.flatMap((t) => t.qs.map((q) => ({ cat: q.cat, sg: q.sg }))), sr) : null;
+        shiftMemo.set(r0, v); return v; };
+      const sgQ = (q) => (q.sg == null ? null : q.sg + (shiftOf(rd)?.[q.cat] || 0));
+      const sgOf = (h) => { const t = tOf(h); return t ? t.qs.reduce((a, q) => a + (sgQ(q) || 0), 0) : null; };
       const sgT = (v) => (matchMedia("(max-width: 520px)").matches ? `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(1)}` : fmtSG(v)); // (update 926: a phone's narrow cells, one decimal)
       const cardBox = el("div", { class: "tr-card" }), holeBox = el("div", { class: "tr-hole" }), tabs = el("div", { class: "tr-rounds", role: "group", "aria-label": "Round" });
       const draw = () => {
@@ -383,7 +393,7 @@ export function resultsView(S, rounds, field) {
       // a hole: its shots beside the hole's picture with the trail, into the cup
       const drawHole = () => {
         const h = hole, t = h ? tOf(h) : null; if (!t) { mount(holeBox, null); return; }
-        const rows = t.qs.map((q, i) => el("tr", {}, [el("td", {}, String(i + 1)), el("td", {}, cap(q.lie)), el("td", {}, q.d != null ? `${Math.round(q.d)} ${q.lie === "green" ? "ft" : "yds"}` : "—"), el("td", { class: `num ${cls(q.sg)}` }, q.sg != null ? fmtSG(q.sg) : ""), el("td", { class: `num ${q.myRank && q.myRank <= 10 ? "pos" : "muted"}` }, q.myRank ? `${ord(q.myRank)} of ${nOwn}` : "")]));
+        const rows = t.qs.map((q, i) => el("tr", {}, [el("td", {}, String(i + 1)), el("td", {}, cap(q.lie)), el("td", {}, q.d != null ? `${Math.round(q.d)} ${q.lie === "green" ? "ft" : "yds"}` : "—"), el("td", { class: `num ${cls(sgQ(q))}` }, q.sg != null ? fmtSG(sgQ(q)) : ""), el("td", { class: `num ${q.myRank && q.myRank <= 10 ? "pos" : "muted"}` }, q.myRank ? `${ord(q.myRank)} of ${nOwn}` : "")]));
         if (o.me && shotPop) rows.forEach((tr, i) => { const q = t.qs[i]; if (!q.myRank) return; tr.classList.add("tr-tap"); tr.setAttribute("role", "button"); tr.tabIndex = 0; const go = () => shotPop("mine", q); tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); }); });
         const pic = el("div", { class: "tr-pic" }, el("p", { class: "muted small" }, "Loading the hole…"));
         mount(holeBox, [el("h3", {}, [`Hole ${h}`, parOf(h) ? ` · par ${parOf(h)}` : "", scoreOf(h) != null ? ` · ${scoreOf(h)}` : "", sgOf(h) != null ? el("span", { class: `tr-hsg ${cls(sgOf(h))}` }, ` · SG ${fmtSG(sgOf(h))}`) : null]),
