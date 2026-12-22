@@ -44,9 +44,8 @@ function newVisit() {
   const d = new Date();
   visit = { id: `v${hhmm(d).replace(":", "")}${Math.random().toString(36).slice(2, 5)}`, day: dayOf(d), t: hhmm(d), d: DEV, s: [] };
   pend.visits++; step = null; if (page) addStep(page, null); jDirty = true;
-  /* (update 1607) saved 5 seconds in, not only at the minute: a short visit on a phone (opened, glanced at, swiped away)
-     was gone before the first save, so the sign-in counted but the visit didn't (Last seen days behind the last sign-in).
-     One more small write a visit. */
+  /* (update 1607) saved 5 seconds in, not only at the minute, so a visit shows in Last seen at once (1608: and what it
+     looked at is saved when the page is hidden or closed, however short the visit) */
   setTimeout(flush, 5000);
 }
 function addStep(p, how) {
@@ -70,24 +69,60 @@ function tick() {
 }
 const has = (m) => Object.keys(m).length > 0;
 const inc = (m, round = false) => Object.fromEntries(Object.entries(m).map(([k, n]) => [k, round ? Math.round(n) : n]).filter(([, n]) => n > 0).map(([k, n]) => [k, increment(n)]));
-async function flush() {
+/* (update 1608) the save as one batch: what's pending, taken out of pend. null: nothing to save */
+function takeBatch() {
   tick();
   const uid = auth.currentUser?.uid;
-  if (off()) { pend = fresh(); jDirty = false; return; }
+  if (off()) { pend = fresh(); jDirty = false; return null; }
   const secs = Math.round(pend.seconds), P = pend;
   const extra = P.visits || ["pages", "paths", "ev", "sec", "picks", "q", "qx", "fr"].some((k) => has(P[k]));
-  if (!uid || (!secs && !extra && !jDirty)) return;
+  if (!uid || (!secs && !extra && !jDirty)) return null;
   pend = { ...fresh(), seconds: P.seconds - secs };
-  const day = dayOf();
-  const data = { uid, day, at: serverTimestamp(), seconds: increment(secs) };
-  for (const k of ["pages", "paths", "ev", "sec", "picks", "q", "qx", "fr"]) if (has(P[k])) data[k] = inc(P[k]);
-  for (const k of ["pageSec", "dev", "hrs"]) { const m = inc(P[k], true); if (has(m)) data[k] = m; }
-  if (has(P.secN)) data.secN = P.secN;
-  if (P.visits) data.visits = increment(P.visits);
-  if (jDirty && visit && visit.day === day) { data.j = { [visit.id]: { t: visit.t, d: visit.d, s: visit.s.map((x) => ({ p: x.p, t: Math.round(x.t), v: x.v, x: x.x })) } }; }
+  const day = dayOf(), maps = {};
+  for (const k of ["pages", "paths", "ev", "sec", "picks", "q", "qx", "fr"]) if (has(P[k])) maps[k] = P[k];
+  for (const k of ["pageSec", "dev", "hrs"]) { const m = Object.fromEntries(Object.entries(P[k]).map(([x, n]) => [x, Math.round(n)]).filter(([, n]) => n > 0)); if (has(m)) maps[k] = m; }
+  const j = jDirty && visit && visit.day === day ? { [visit.id]: { t: visit.t, d: visit.d, s: visit.s.map((x) => ({ p: x.p, t: Math.round(x.t), v: x.v, x: x.x })) } } : null;
   jDirty = false;
-  try { await setDoc(doc(db, "usage", `${uid}_${day}`), data, { merge: true }); usageSaveError = null; }
+  return { uid, day, secs, maps, secN: has(P.secN) ? P.secN : null, visits: P.visits, j };
+}
+async function flush() {
+  const b = takeBatch(); if (!b) return;
+  const data = { uid: b.uid, day: b.day, at: serverTimestamp(), seconds: increment(b.secs) };
+  for (const [k, m] of Object.entries(b.maps)) data[k] = inc(m);
+  if (b.secN) data.secN = b.secN;
+  if (b.visits) data.visits = increment(b.visits);
+  if (b.j) data.j = b.j;
+  try { await setDoc(doc(db, "usage", `${b.uid}_${b.day}`), data, { merge: true }); usageSaveError = null; }
   catch (err) { usageSaveError = err?.code || "error"; console.warn("Usage not saved (republish firestore.rules)", err?.code || err); }
+}
+/* (update 1608) the save when the page is hidden or closed: a visit of a few seconds (opened, looked at, swiped away) was
+   lost, because the page was gone before the database's own save went out. This one goes through Firestore's web API as a
+   keepalive request, which the browser finishes after the page has closed. The same record, the same rules, one write.
+   It needs the sign-in's token ready beforehand (kept fresh below); until then, the usual save. */
+let tok = null;
+const freshTok = () => { auth.currentUser?.getIdToken().then((t) => { tok = t; }).catch(() => {}); };
+const EMU = new URLSearchParams(location.search).get("emulators") === "1";
+const enc = (v) => typeof v === "string" ? { stringValue: v } : typeof v === "number" ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v })
+  : typeof v === "boolean" ? { booleanValue: v } : v == null ? { nullValue: null } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } }
+  : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } };
+const fp = (...a) => a.map((k, i) => (i ? `\`${String(k).replace(/[`\\]/g, "\\$&")}\`` : k)).join(".");
+function flushOnLeave() {
+  const pid = window.PORTAL_CONFIG?.firebase?.projectId;
+  if (EMU || !tok || !pid || typeof fetch !== "function") { flush(); return; }
+  const b = takeBatch(); if (!b) return;
+  const name = `projects/${pid}/databases/(default)/documents/usage/${b.uid}_${b.day}`;
+  const fields = { uid: enc(b.uid), day: enc(b.day) }, mask = ["uid", "day"];
+  const incr = (path, n) => ({ fieldPath: path, increment: Number.isInteger(n) ? { integerValue: String(n) } : { doubleValue: n } });
+  const tf = [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }, incr("seconds", b.secs)];
+  if (b.visits) tf.push(incr("visits", b.visits));
+  for (const [k, m] of Object.entries(b.maps)) for (const [x, n] of Object.entries(m)) if (n > 0) tf.push(incr(fp(k, x), n));
+  const put = (k, o) => { if (!o) return; fields[k] = { mapValue: { fields: {} } }; for (const [x, v] of Object.entries(o)) { fields[k].mapValue.fields[x] = enc(v); mask.push(fp(k, x)); } };
+  put("secN", b.secN); put("j", b.j);
+  const body = JSON.stringify({ writes: [{ update: { name, fields }, updateMask: { fieldPaths: mask }, updateTransforms: tf }] });
+  try {
+    fetch(`https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents:commit`, { method: "POST", keepalive: true, headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" }, body })
+      .then((r) => { usageSaveError = r.ok ? null : r.status === 403 ? "permission-denied" : `http-${r.status}`; if (!r.ok) console.warn("Usage not saved (republish firestore.rules)", r.status); }).catch(() => {});
+  } catch { flush(); }
 }
 
 /* ---- friction: rage taps, page errors, slow loads, forms left half-filled ---- */
@@ -128,8 +163,9 @@ function start() {
   for (const ev of ["pointerdown", "keydown", "scroll", "wheel", "touchstart"]) window.addEventListener(ev, seen, { passive: true, capture: true });
   setInterval(tick, TICK_MS);
   setInterval(flush, FLUSH_MS);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); else { lastTick = Date.now(); lastInput = Date.now(); } });
-  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushOnLeave(); else { lastTick = Date.now(); lastInput = Date.now(); freshTok(); } });
+  window.addEventListener("pagehide", flushOnLeave);
+  freshTok(); setInterval(freshTok, 10 * 60 * 1000); /* (update 1608) the token for the save on leaving (an hour long: renewed well before) */
   frictionWatch();
   newVisit(); lastActive = Date.now();
 }
