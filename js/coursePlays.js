@@ -67,7 +67,7 @@ export function playsOf(I) {
   for (const h of hs) {
     const PS = I.holes?.[h]?.pinStats || {}, F = I.holes?.[h]?.field, hAvg = F?.n ? F.sum / F.n : avg[h];
     const xs = Object.entries(PS).map(([p, P]) => { const f = P.field || {}; if (!f.n) return null; const a = f.sum / f.n;
-      return { p, n: f.n, avg: parOf(h) + a, vs: a - hAvg, birdie: ((f.e || 0) + (f.b || 0)) / f.n, few: f.n < MIN_PIN }; }).filter(Boolean);
+      return { p, n: f.n, avg: parOf(h) + a, vs: a - hAvg, birdie: ((f.e || 0) + (f.b || 0)) / f.n, bogey: (f.g || 0) / f.n /* (update 1604) */, few: f.n < MIN_PIN }; }).filter(Boolean);
     if (xs.length) pins[h] = xs.sort((a, b) => b.vs - a.vs);
   }
   const fieldToPar = (k) => { const o = plays[k]; if (!o || !hs.every((h) => o[h]?.[0])) return null; return hs.reduce((a, h) => a + o[h][1] / o[h][0], 0); };

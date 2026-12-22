@@ -252,9 +252,9 @@ function pinsCard(o, PL, pinName, toMap) {
   if (!xs?.length) return card("ci8-pins", `The pins on No. ${o.h}`, null, [note(PL ? "No pins on record for this hole." : "Each pin's scoring shows here once the maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps)."), map]);
   const rows = [...xs].sort((a, b) => b.vs - a.vs);
   return card("ci8-pins", `The pins on No. ${o.h}`, null, [
-    el("table", { class: "ci8-tb" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Pin"), el("th", { class: "n" }, "Avg"), el("th", { class: "n" }, "vs hole"), el("th", { class: "n" }, "Birdie+"), el("th", { class: "n" }, "Scores")])),
+    el("table", { class: "ci8-tb" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Pin"), el("th", { class: "n" }, "Avg"), el("th", { class: "n" }, "vs hole"), el("th", { class: "n" }, "Birdie+"), el("th", { class: "n" }, "Bogey+"), el("th", { class: "n" }, "Scores")])),
       el("tbody", {}, rows.map((p) => { const tr = el("tr", { class: p.few ? "few" : null, title: toMap ? "Open this pin in Strategy Maps" : null }, [el("td", {}, pinName ? pinName(o.h, p.p) : p.p), el("td", { class: "n num" }, p.avg.toFixed(2)),
-        el("td", { class: `n num ${p.few ? "" : p.vs >= 0.05 ? "neg" : p.vs <= -0.05 ? "pos" : ""}` }, sg2(p.vs)), el("td", { class: "n num" }, pct(p.birdie)), el("td", { class: "n num" }, String(p.n))]);
+        el("td", { class: `n num ${p.few ? "" : p.vs >= 0.05 ? "neg" : p.vs <= -0.05 ? "pos" : ""}` }, sg2(p.vs)), el("td", { class: "n num" }, pct(p.birdie)), el("td", { class: "n num" }, p.bogey != null ? pct(p.bogey) : "—"), el("td", { class: "n num" }, String(p.n))]);
         if (toMap) tr.addEventListener("click", () => toMap(o.h, p.p)); return tr; }))]),
     note(`vs hole: the field's average on that pin against the hole's. Greyed: under ${PL.minPin} scores, too few to trust · tap a pin to open it in Strategy Maps.`), map]);
 }
