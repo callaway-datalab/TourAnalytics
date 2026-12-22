@@ -7029,3 +7029,7 @@ html[data-theme] .ci8-ax.z { top: 50%; color: var(--pm-soft); } /* (update 1603)
   html[data-theme] .pm-page-head.rk-pills .pm-pills > * { flex: 0 0 auto; min-width: 0; max-width: 100%; }
   html[data-theme] main .pm-page-head.rk-pills .pm-sel select { max-width: calc(100vw - 80px); }
 }
+/* (update 1610) Compare: a filter chip's name opens it to change */
+html[data-theme] .td.cx .cx-chip-t { all: unset; cursor: pointer; font: inherit; color: inherit; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
+html[data-theme] .td.cx .cx-chip-t:hover { text-decoration: underline; text-underline-offset: 3px; }
+html[data-theme] .td.cx .cx-chip-t:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 2px; border-radius: 4px; }

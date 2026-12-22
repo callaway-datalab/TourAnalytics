@@ -350,6 +350,9 @@ window.addEventListener("hashchange", () => { for (const m of liveMenus()) m.set
   let at = null;
   document.addEventListener("pointerdown", (e) => { const ps = openPops(); at = ps.length ? { ps, x: e.clientX, y: e.clientY, t: e.target } : null; }, true);
   document.addEventListener("click", (e) => { const s0 = at; at = null; if (!s0 || e.detail === 0) return;
+    /* (update 1610) a tap on something its own click took away (a list redrawn: Compare's filters, Season or Dates) was inside:
+       the pop-up had shrunk away from where the tap was, so it read as outside and the pop-up shut */
+    if (!s0.t?.isConnected || !e.target?.isConnected) return;
     const d = s0.ps.at(-1), p = panelOf(d); if (!p) return;
     const inn = (t) => t !== d && p.contains(t); /* a <dialog>'s backdrop reports the dialog itself */
     if (d.tagName === "DIALOG" ? false : inn(s0.t) || inn(e.target)) return;

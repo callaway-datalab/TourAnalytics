@@ -195,7 +195,7 @@ export async function render(main) {
   function baseOk(chips) {
     const by = new Map();
     for (const c of chips) if (!WINDOW_TYPES.has(c.t) && c.t !== "gear") (by.get(c.t) || by.set(c.t, []).get(c.t)).push(c.v);
-    const is = (t, v, rd) => (t === "tour" ? (rd.tour || "") === v : t === "year" ? yearOf(rd) === String(v) : t === "event" || t === "xevent" ? evKey(rd) === v
+    const is = (t, v, rd) => (t === "tour" ? (rd.tour || "") === v : t === "year" ? yearOf(rd) === String(v) : t === "event" || t === "xevent" ? (String(v).startsWith("n:") ? rd.event === v.slice(2) /* (update 1610: a tournament by name, every year) */ : evKey(rd) === v)
       : t === "course" ? (rd.course || "") === v : t === "round" || t === "xround" ? String(rd.roundNo || "") === String(v) : t === "month" ? monthOf(rd) === Number(v)
         : t === "dates" || t === "xdates" ? (!v.from || dk(rd.date) >= v.from) && (!v.to || dk(rd.date) <= v.to) : t === "pl" ? rd.pk === v : true);
     return (rd) => {
@@ -260,6 +260,8 @@ export async function render(main) {
 
   /* ---------------- names ---------------- */
   const chipText = (c) => c.label;
+  /* (update 1610) a filter's chip: tap its name to change it */
+  const editBtn = (c, fn) => el("button", { type: "button", class: "cx-chip-t", title: "Tap to change", "aria-label": `Change ${chipText(c)}`, onclick: fn }, chipText(c));
   function sideName(s) {
     const o = other(s), who = whoName(s.who);
     const mine = s.chips.filter((c) => c.t !== "tour").map(chipText), theirs = o.chips.filter((c) => c.t !== "tour").map(chipText);
@@ -414,9 +416,11 @@ export async function render(main) {
     close = await pop(only ? "Whose rounds?" : MODES.length === 1 && MODES[0][0] === "prod" ? `Pick products for ${tag}` : `What is ${tag}?`, MODES.length > 1 ? [tabs, body] : [body], allow.includes("prod") ? "Products · every player\u2019s shots with them" : MODES.length > 1 ? "Players, the top players or everyone else" : "A player");
   }
   /* (update 1327) all = true: a filter for every box at once (s is then the first box with a pick, for the choices offered) */
-  async function addFilter(s, tag, startKind = null, all = false) {
+  /* (update 1610) editing: a filter already on (its chip tapped): the list opens on its kind and what's picked takes its place */
+  async function addFilter(s, tag, startKind = null, all = false, editing = null) {
     let close = () => {};
-    const put = (chip) => { if (all) { for (const x of slotsAll()) addChip(x, { ...chip, all: true }); } else addChip(s, chip); };
+    const drop = () => { if (!editing) return; if (all) { for (const x of slotsAll()) x.chips = x.chips.filter((y) => !(y.all && ckey(y) === ckey(editing))); } else s.chips = s.chips.filter((x) => x !== editing); };
+    const put = (chip) => { drop(); if (all) { for (const x of slotsAll()) addChip(x, { ...chip, all: true }); } else addChip(s, chip); };
     const body = el("div", { class: "cx-fbody" });
     const rsFor = (kind) => (all ? slotsAll().filter((x) => x.who).flatMap((x) => roundsOf(x, kind)) : roundsOf(s, kind));
     const count = (rs, fn) => { const m = new Map(); for (const rd of rs) { const k = fn(rd); if (k == null || k === "") continue; m.set(k, (m.get(k) || 0) + 1); } return m; };
@@ -438,7 +442,8 @@ export async function render(main) {
           ...[25, 50].map((p) => opt(`Worst ${p}% of rounds`, Math.max(1, Math.round(rs.length * p / 100)), { t: "worst", v: { pct: p }, label: `Worst ${p}%` })),
         ];
       } else if (kind === "event") {
-        const m = new Map(); for (const rd of rs) if (rd.event) { const k = evKey(rd); const e = m.get(k) || m.set(k, { k, l: `${rd.event} ${yearOf(rd)}`, n: 0, d: "" }).get(k); e.n++; if (dk(rd.date) > e.d) e.d = dk(rd.date); }
+        /* (update 1610) a tournament by its name, every year it was played (add a Season filter for one year) */
+        const m = new Map(); for (const rd of rs) if (rd.event) { const k = `n:${rd.event}`; const e = m.get(k) || m.set(k, { k, l: rd.event, n: 0, d: "" }).get(k); e.n++; if (dk(rd.date) > e.d) e.d = dk(rd.date); }
         const evs = [...m.values()].sort((a, b) => b.d.localeCompare(a.d));
         const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a tournament", "aria-label": "Find a tournament" });
         const list = el("div", { class: "cx-list" });
@@ -460,8 +465,9 @@ export async function render(main) {
       else if (kind === "dates") {
         /* (update 1276) date ranges to keep or to leave out: quick ranges, or any From / To (both the same day for one day); add as many as wanted */
         const ds = rs.map((rd) => dk(rd.date)).filter(Boolean).sort(), first = ds[0] || "", last = ds.at(-1) || "";
-        let mode = "keep";
-        const a = el("input", { type: "date", class: "cx-date", "aria-label": "From", min: first || null, max: last || null }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To", min: first || null, max: last || null });
+        const ed = editing && (editing.t === "dates" || editing.t === "xdates") ? editing : null;
+        let mode = ed?.t === "xdates" ? "out" : "keep";
+        const a = el("input", { type: "date", class: "cx-date", "aria-label": "From", min: first || null, max: last || null, value: ed?.v?.from || "" }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To", min: first || null, max: last || null, value: ed?.v?.to || "" });
         const add = (from, to) => { if (!from && !to) return; if (from && to && from > to) [from, to] = [to, from]; const v = { from: from || null, to: to || null }; close(); put(mode === "keep" ? { t: "dates", v, label: dLabel(v) } : { t: "xdates", v, label: `Not ${dLabel(v)}` }); draw(); };
         const iso = (dt) => dk(dt), ago = (n) => { const d = new Date(last ? `${last}T12:00:00` : Date.now()); d.setDate(d.getDate() - n); return iso(d); };
         const modeRow = el("div", { class: "cx-seg cx-dmode", role: "group", "aria-label": "Keep or leave out" });
@@ -483,7 +489,7 @@ export async function render(main) {
     };
     const showKinds = () => mount(body, KINDS.filter(([k]) => (k !== "rest" || (!all && slotsAll().length === 2 && overlap())) && (all ? slotsAll().filter((x) => x.who).every((x) => kindOk(x.who, k)) && k !== "pl" : kindOk(s.who, k))).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
     if (startKind) showKind(startKind); else showKinds();
-    close = await pop(all ? "Add a filter to every box" : startKind === "gear" ? `Which product for ${tag}?` : `Add a filter to ${tag}`, body, all ? `${slotsAll().length} boxes` : whoName(s.who));
+    close = await pop(editing ? `Change ${all ? "the filter on every box" : `${tag}\u2019s filter`}: ${chipText(editing)}` : all ? "Add a filter to every box" : startKind === "gear" ? `Which product for ${tag}?` : `Add a filter to ${tag}`, body, all ? `${slotsAll().length} boxes` : whoName(s.who));
   }
 
   /* ---------------- the input screen ---------------- */
@@ -495,7 +501,7 @@ export async function render(main) {
     return el("div", { class: "cx-every" }, [
       el("span", { class: "cx-every-l" }, "Every box"),
       el("div", { class: "cx-chips" }, [
-        ...sh.map((c) => el("span", { class: "cx-chip all" }, [chipText(c), el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${chipText(c)} from every box`, onclick: () => { for (const x of slotsAll()) x.chips = x.chips.filter((y) => !(y.all && ckey(y) === ckey(c))); draw(); } }, "×")])),
+        ...sh.map((c) => el("span", { class: "cx-chip all" }, [editBtn(c, () => addFilter(src, "every box", kindOf(c.t), true, c)), el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${chipText(c)} from every box`, onclick: () => { for (const x of slotsAll()) x.chips = x.chips.filter((y) => !(y.all && ckey(y) === ckey(c))); draw(); } }, "×")])),
         el("button", { type: "button", class: "cx-add", disabled: !slotsAll().some((x) => x.who), title: slotsAll().some((x) => x.who) ? null : "Pick who or what is in the boxes first", onclick: () => addFilter(src, "every box", null, true) }, sh.length ? "+ filter" : "+ filter for every box")]),
       sh.length ? null : el("span", { class: "cx-every-h" }, "e.g. one time period for everyone")]);
   }
@@ -509,7 +515,7 @@ export async function render(main) {
       : one ? null
         : el("button", { type: "button", class: "cx-who", onclick: () => pickWho(s, tag) }, [s.who ? whoName(s.who) : S.mode === "prod" ? "Pick products" : "Pick a player", el("span", { class: "cx-caret" }, " ▾")]);
     const many = slotsAll().length > 1;
-    const chips = s.chips.filter((c) => !c.all).map((c) => el("span", { class: `cx-chip${c.cal ? " bycal" : ""}` }, [c.cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, chipText(c),
+    const chips = s.chips.filter((c) => !c.all).map((c) => el("span", { class: `cx-chip${c.cal ? " bycal" : ""}` }, [c.cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, editBtn(c, () => addFilter(s, tag, kindOf(c.t), false, c)),
       /* (update 1327) copy this filter to every box (it then shows once, above the boxes) */
       many && c.t !== "rest" ? el("button", { type: "button", class: "cx-all1", title: "Apply to every box", "aria-label": `Apply ${chipText(c)} to every box`, onclick: () => { s.chips = s.chips.filter((x) => x !== c); for (const x of slotsAll()) addChip(x, { ...c, cal: false, all: true }); draw(); } }, "⇉ all") : null,
       el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${chipText(c)}`, onclick: () => { s.chips = s.chips.filter((x) => x !== c); draw(); } }, "×")]));
@@ -748,13 +754,13 @@ export async function render(main) {
     if (w?.members?.length > 1) for (const m of w.members) items.push({ label: fullName(m.label), off: () => { s.who = groupWho(w.members.filter((x) => x !== m)); } });
     else if (w?.kind === "prod" && w.specs?.length > 1) for (const sp of w.specs) items.push({ label: specLabel(sp), off: () => { const rest = w.specs.filter((x) => x !== sp); s.who = { kind: "prod", specs: rest, key: `prod:${rest.map(specKey).sort().join(",")}`, label: specsLabel(rest) }; } });
     const whoTxt = w?.members?.length > 1 ? "Players" : w?.kind === "prod" && w.specs?.length > 1 ? "Products" : whoName(w);
-    const chip = (label, off, cal) => el("span", { class: `cx-chip${cal ? " bycal" : ""}` }, [cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, label,
-      el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${label}`, onclick: () => { off(); draw(); } }, "×")]);
+    const chip = (label, off, cal, name = label) => el("span", { class: `cx-chip${cal ? " bycal" : ""}` }, [cal ? el("span", { class: "cx-star", title: "Filled in by Cal" }, "✦ ") : null, label,
+      el("button", { type: "button", class: "cx-x", "aria-label": `Remove ${name}`, onclick: () => { off(); draw(); } }, "×")]);
     return el("div", { class: `cx-cb ${col ? "a" : tag.toLowerCase()}`, style: col ? `--cx-a:${col}` : null }, [
       el("span", { class: "cx-tag" }, tag),
       oneWho() ? null : el("button", { type: "button", class: "cx-ow", "aria-label": `Change who ${tag} is`, onclick: () => pickWho(s, tag) }, [whoTxt, el("span", { class: "cx-caret" }, " ▾")]), /* (update 1248: one player for every box: said once, in the header) */
       ...items.map((it) => chip(it.label, it.off)),
-      ...s.chips.map((c) => chip(chipText(c), () => { s.chips = s.chips.filter((x) => x !== c); }, c.cal)),
+      ...s.chips.map((c) => chip(c.all ? chipText(c) : editBtn(c, () => addFilter(s, tag, kindOf(c.t), false, c)), () => { s.chips = s.chips.filter((x) => x !== c); }, c.cal, chipText(c))),
       el("button", { type: "button", class: "cx-add", onclick: () => addFilter(s, tag) }, "+ Add"),
     ]);
   }
