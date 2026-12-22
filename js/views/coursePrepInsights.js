@@ -212,7 +212,7 @@ function skillChart(c, kick, key = null, scale = null) { /* (update 1598) one ba
       return el("div", { class: `ci8-gr${i === 0 ? " tot" : ""}${key && r.k === key ? " key" : ""}` }, [
         el("span", { class: "ci8-gl" }, [el("b", {}, r.k), key && r.k === key ? el("em", { class: "ci8-tag" }, "Key") : null]),
         el("b", { class: `ci8-gv num ${g >= 0.005 ? "up" : g <= -0.005 ? "dn" : ""}` }, f2(g)),
-        el("span", { class: "ci8-gt", style: `--z:${Z}%` }, g >= 0 ? gradBar(g, m, `left:${Z}%;width:${w.toFixed(1)}%;background-size:${(((100 - Z) / Math.max(0.1, w)) * 100).toFixed(1)}% 100%`) : el("i", { class: "neg", style: `left:${(Z - w).toFixed(1)}%;width:${w.toFixed(1)}%` })),
+        el("span", { class: "ci8-gt", style: `--z:${Z}%` }, g >= 0 ? gradBar(g, m, `left:${Z}%;width:${w.toFixed(1)}%`) : el("i", { class: "neg", style: `left:${(Z - w).toFixed(1)}%;width:${w.toFixed(1)}%` })),
         el("small", { class: "ci8-gn" }, `Top 10 ${f2(r.a)} · ${c.lb === "Rest of the field" ? "field" : c.lb} ${f2(r.b)}`)]); })]);
 }
 

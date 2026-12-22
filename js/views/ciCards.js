@@ -193,9 +193,10 @@ export function playsCard(PL, { rank = null, mark = null } = {}) {
 }
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
 
-/** (update 1600) a bar coloured along the track: yellow at 0 to green at the most (the colour at its end shows how far it reached); below 0, red */
-export const gradBar = (v, mx, style = "") => { const w = Math.min(100, (Math.abs(v) / Math.max(0.001, mx)) * 100);
-  return el("i", { class: v >= 0 ? "gr" : "neg", style: `width:${w.toFixed(1)}%;${v >= 0 && w > 0 ? `background-size:${((100 / w) * 100).toFixed(1)}% 100%;` : ""}${style}` }); };
+/** (update 1601) a bar in one colour, by its value: yellow near 0, green at the most (mx); below 0, red */
+export const gradBar = (v, mx, style = "") => { const f = Math.min(1, Math.abs(v) / Math.max(0.001, mx)), w = f * 100;
+  const col = v >= 0 ? `color-mix(in oklab, #34c759 ${Math.round(100 * f)}%, #f2c94c)` : "var(--pm-loss)"; /* an even blend: half way is half way */
+  return el("i", { class: v >= 0 ? "gv" : "neg", style: `width:${w.toFixed(1)}%;${style};background:${col}` }); };
 /** What wins here: the Top 10 against the field, each part of the game's total (G: courseStrategy for the field); more: the full charts */
 export function winsCard(G, more) {
   const N = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };

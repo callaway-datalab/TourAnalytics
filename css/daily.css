@@ -7018,8 +7018,7 @@ html[data-theme] .ci8-ratio strong small { font-weight: 700; color: var(--c); }
 @media (max-width: 420px) { html[data-theme] .ci8-ratio strong { margin-left: 0; align-items: flex-start; flex-basis: 100%; } }
 html[data-theme] .ci7-sdt tr.tee-end td { border-bottom: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); }
 /* (update 1600) What wins here: each bar yellow at 0 to green at the most; red below 0 */
-html[data-theme] :is(.ci8-t, .ci8-gt) > i.gr { background-image: linear-gradient(to right, #f2c94c, #a8d14a 55%, #34c759); background-repeat: no-repeat; background-color: transparent; }
 html[data-theme] :is(.ci8-t, .ci8-gt) > i.neg { background: var(--pm-loss); }
-html[data-theme] .ci8-gr.key .ci8-gt i.gr { box-shadow: none; }
+html[data-theme] .ci8-gr.key .ci8-gt i.gv { box-shadow: none; }
 @media (max-width: 560px) { html[data-theme] .ci7-sdt td.c.bar { min-width: 0; } html[data-theme] .ci7-sdt td:first-child { white-space: normal; font-size: 12px; }
   html[data-theme] .ci7-sdt thead th:not(:first-child) { padding-left: 6px !important; } html[data-theme] .ci7-sdt td.c.bar i { left: 6px; } }
