@@ -174,7 +174,7 @@ export function usageDash({ load, who, sortTable, pageName, dur, HOW }) {
     const W8 = []; for (let w = 7; w >= 0; w--) { const e = addD(today, -7 * w), s = addD(e, -6); if (s < loadedFrom) continue; const who = new Set(G.filter((d) => d.day >= s && d.day <= e).map((d) => d.uid)); let nw = 0; for (const u of who) if (firstOf.get(u) >= s) nw++; W8.push({ s, e, n: nw, r: who.size - nw }); }
     if (!W8.length) return el("p", { class: "muted small" }, "Not enough days loaded yet.");
     const mx = Math.max(1, ...W8.map((w) => w.n + w.r)), H = 96, bw = 28, gap = 10, sc = (H - 8) / mx;
-    const g = sv("svg", { viewBox: `0 0 ${W8.length * (bw + gap)} ${H + 20}`, class: "ua-svg ua-nr", role: "img", "aria-label": "New and returning people each week" });
+    const g = sv("svg", { viewBox: `0 0 ${Math.max(8, W8.length) * (bw + gap)} ${H + 20}`, class: "ua-svg ua-nr" /* (update 1600: always 8 weeks wide, so a week or two loaded aren't stretched to fill it) */, role: "img", "aria-label": "New and returning people each week" });
     W8.forEach((w, i) => { const x = i * (bw + gap), hr = w.r * sc, hn = w.n * sc;
       g.append(sv("g", {}, [tip(`${fmtDay(w.s)}–${fmtDay(w.e)}: ${w.n} new, ${w.r} returning`), sv("rect", { x, y: H - hr, width: bw, height: hr, rx: 2, class: "ua-ret" }), hn ? sv("rect", { x, y: H - hr - hn - (hr ? 2 : 0), width: bw, height: hn, rx: 2, class: "ua-new" }) : null]),
         sv("text", { x: x + bw / 2, y: H + 15, "text-anchor": "middle", class: "ua-ax" }, fmtDay(w.s))); });

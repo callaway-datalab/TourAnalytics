@@ -10,7 +10,7 @@ import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel } from "../cour
 import { pickWho, playerData, historyBody, hereSummary } from "./coursePrepExtras.js";
 import { playerTrails, trailSG, bucketOf, skillsOf } from "../courseShots.js";
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
-import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, roundsCard, setHoleOpener } from "./ciCards.js";
+import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, roundsCard, setHoleOpener, gradBar } from "./ciCards.js";
 import { playsOf } from "../coursePlays.js"; // (update 1598)
 import { sameCourse } from "../sg.js";
 import { holeCalls, parScoring } from "../courseCalls.js"; // (update 1200: the new page)
@@ -188,7 +188,8 @@ export function skillSec(I, H, S, who, course, meta) {
   /* (update 1487) the colour of each Diff.: the four totals on one scale, every distance (or club) on another */
   const dOf = (r) => (r.a != null && r.b != null ? Math.abs(r.b - r.a) : 0), A = G.skillAll || [];
   const scale = { tot: Math.max(0.001, ...A.map((x) => dOf(x.chart.rows[0] || {}))), row: Math.max(0.001, ...A.flatMap((x) => x.chart.rows.slice(1).map(dOf))) };
-  const charts = A.map((x) => skillChart(x.chart, { OTT: "Off the Tee", APP: "Approach", ARG: "Around the Green", PUTT: "Putting" }[x.c], x.decides ? "Total" : null, scale)).filter(Boolean);
+  const gOf = (x) => { const r = x.chart?.rows?.[0]; return r && r.a != null && r.b != null ? r.a - r.b : -9; }, gMax = Math.max(...A.map(gOf)); /* (update 1600) Key: the most, and any within 0.05 of it */
+  const charts = A.map((x) => skillChart(x.chart, { OTT: "Off the Tee", APP: "Approach", ARG: "Around the Green", PUTT: "Putting" }[x.c], gMax > 0 && gMax - gOf(x) <= 0.05 ? "Total" : null, scale)).filter(Boolean);
   if (!charts.length) return null;
   return sec("WHERE THE TOP 10 GAIN \u00b7 BY DISTANCE AND CLUB", el("div", { class: "ci8-gapw" }, charts), `Each bar: how many more strokes a round the Top 10 finishers gain than ${who ? who.label : "the rest of the field"} at ${course.name}, from that distance (off the tee, with that club). Longer: matters more. The totals share one scale, the distances another. Under each: the two numbers, strokes gained against this course's own field.`, "ci-sk");
 }
@@ -209,9 +210,9 @@ function skillChart(c, kick, key = null, scale = null) { /* (update 1598) one ba
     ...rows.map((r, i) => { const g = r.a - r.b, m = Math.max(0.001, scale ? (i === 0 ? scale.tot : scale.row) : Math.max(...rows.map((x) => Math.abs(x.a - x.b))));
       const w = g >= 0 ? Math.min(100 - Z, ((100 - Z) * g) / m) : Math.min(Z, (Z * -g) / m);
       return el("div", { class: `ci8-gr${i === 0 ? " tot" : ""}${key && r.k === key ? " key" : ""}` }, [
-        el("span", { class: "ci8-gl" }, [el("b", {}, r.k), key && r.k === key ? el("em", { class: "ci8-tag" }, "Decides it") : null]),
+        el("span", { class: "ci8-gl" }, [el("b", {}, r.k), key && r.k === key ? el("em", { class: "ci8-tag" }, "Key") : null]),
         el("b", { class: `ci8-gv num ${g >= 0.005 ? "up" : g <= -0.005 ? "dn" : ""}` }, f2(g)),
-        el("span", { class: "ci8-gt", style: `--z:${Z}%` }, el("i", { class: g >= 0 ? "up" : "dn", style: g >= 0 ? `left:${Z}%;width:${w.toFixed(1)}%` : `left:${(Z - w).toFixed(1)}%;width:${w.toFixed(1)}%` })),
+        el("span", { class: "ci8-gt", style: `--z:${Z}%` }, g >= 0 ? gradBar(g, m, `left:${Z}%;width:${w.toFixed(1)}%;background-size:${(((100 - Z) / Math.max(0.1, w)) * 100).toFixed(1)}% 100%`) : el("i", { class: "neg", style: `left:${(Z - w).toFixed(1)}%;width:${w.toFixed(1)}%` })),
         el("small", { class: "ci8-gn" }, `Top 10 ${f2(r.a)} · ${c.lb === "Rest of the field" ? "field" : c.lb} ${f2(r.b)}`)]); })]);
 }
 

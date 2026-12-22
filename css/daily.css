@@ -7009,3 +7009,17 @@ html[data-theme] .ci8-gt i { position: absolute; top: 0; bottom: 0; border-radiu
 html[data-theme] .ci8-gr.key .ci8-gt i.up { background: #f0b440; box-shadow: 0 0 0 1px #f0b440; }
 html[data-theme] .ci8-gv { text-align: right; font: 800 13.5px var(--font-body); } html[data-theme] .ci8-gv.up { color: var(--bx-gold); } html[data-theme] .ci8-gv.dn { color: #4da3ff; }
 html[data-theme] .ci8-pts li.warn { color: var(--pm-loss); }
+/* (update 1600) the hole's birdie against bogey numbers, and the tee club rows in Where the shots were played from */
+html[data-theme] .ci8-ratio { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px; padding: 10px 12px; border-radius: 10px; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); }
+html[data-theme] .ci8-ratio > span { display: flex; flex-direction: column; } html[data-theme] .ci8-ratio b { font: 900 24px/1.1 var(--font-body); }
+html[data-theme] .ci8-ratio small { font-size: 11.5px; color: var(--pm-mute); } html[data-theme] .ci8-ratio em { font-style: normal; color: var(--pm-mute); font-weight: 700; }
+html[data-theme] .ci8-ratio strong { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; font: 900 24px/1.1 var(--font-body); color: var(--c); }
+html[data-theme] .ci8-ratio strong small { font-weight: 700; color: var(--c); }
+@media (max-width: 420px) { html[data-theme] .ci8-ratio strong { margin-left: 0; align-items: flex-start; flex-basis: 100%; } }
+html[data-theme] .ci7-sdt tr.tee-end td { border-bottom: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); }
+/* (update 1600) What wins here: each bar yellow at 0 to green at the most; red below 0 */
+html[data-theme] :is(.ci8-t, .ci8-gt) > i.gr { background-image: linear-gradient(to right, #f2c94c, #a8d14a 55%, #34c759); background-repeat: no-repeat; background-color: transparent; }
+html[data-theme] :is(.ci8-t, .ci8-gt) > i.neg { background: var(--pm-loss); }
+html[data-theme] .ci8-gr.key .ci8-gt i.gr { box-shadow: none; }
+@media (max-width: 560px) { html[data-theme] .ci7-sdt td.c.bar { min-width: 0; } html[data-theme] .ci7-sdt td:first-child { white-space: normal; font-size: 12px; }
+  html[data-theme] .ci7-sdt thead th:not(:first-child) { padding-left: 6px !important; } html[data-theme] .ci7-sdt td.c.bar i { left: 6px; } }

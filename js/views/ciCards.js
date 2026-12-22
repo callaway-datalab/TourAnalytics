@@ -7,12 +7,12 @@
  *   stratCard    the strategy score: how close approach distances here are to the optimal for the pins played
  * The player at this course (their history and edge) follows, as before.
  */
-import { el, mount, infoTip } from "../ui.js";
+import { el, mount } from "../ui.js";
  /* (update 1216) */
 import { popup } from "./insightPages.js"; /* (update 1218: holes open in a small pop-up) */
 import { parScoring, holeCalls, fieldHoles } from "../courseCalls.js";
-import { FROM_ROWS, fromB } from "../courseShots.js";
-import { pctColor, pctOfRank } from "../defs.js";
+import { FROM_ROWS, fromB, TEE_CLUBS, teeClub } from "../courseShots.js";
+import { pctColor } from "../defs.js";
 import { dayWords } from "../coursePlays.js"; /* (update 1598) */
 
 /** open a hole in the list and scroll to it (from the Against the Top 10 rows) */
@@ -100,22 +100,22 @@ function shotTable(I, o, me, mine) {
 }
 /** (update 1222) where shots 2-4 were played from, counted from a player's rounds (trails) */
 export function fromOfTrails(own, par) { const fr = { n: own.length };
-  for (const t of own) { const qs = [...t.shots].sort((a, b) => a[0] - b[0]); for (let k = 2; k <= Math.min(4, par); k++) { const q = qs.find((x) => x[0] === k), b = q ? fromB(q) : "Holed"; if (!b) continue; const c = fr[k] || (fr[k] = {}); c[b] = (c[b] || 0) + 1; } }
+  for (const t of own) { const qs = [...t.shots].sort((a, b) => a[0] - b[0]); { const c0 = par >= 4 ? teeClub(qs.find((x) => x[0] === 1)) : null; if (c0) { const c = fr[1] || (fr[1] = {}); c[c0] = (c[c0] || 0) + 1; } } /* (update 1600) */ for (let k = 2; k <= Math.min(4, par); k++) { const q = qs.find((x) => x[0] === k), b = q ? fromB(q) : "Holed"; if (!b) continue; const c = fr[k] || (fr[k] = {}); c[b] = (c[b] || 0) + 1; } }
   return fr; }
 /** (update 1222) the "where the shots were played from" table (Course Insights' hole pop-up, Strategy Maps' pop-up); null with no data */
 export function fromTable(src, par, who = "field", where = "on this hole", { title = true } = {}) {
   if (!src?.n) return null; /* (the course's maps not rebuilt yet) */
-  const cols = []; for (let k = 2; k <= Math.min(4, par); k++) cols.push(k);
+  const cols = src[1] && par >= 4 ? [1] : []; for (let k = 2; k <= Math.min(4, par); k++) cols.push(k); /* (update 1600) the tee shot's club first (after a rebuild) */
   const n = src.n, v = (k, b) => (src[k]?.[b] || 0) / n;
-  const MIN = 0.005; /* (update 1302: every value again) */ /* (update 1298: only bars of 5% or more; 1299: every row kept, the rest blank) */ const rows = FROM_ROWS.filter((b) => cols.some((k) => v(k, b) >= 0.005));
-  const ORD = { 2: "2nd", 3: "3rd", 4: "4th" };
+  const MIN = 0.005; /* (update 1302: every value again) */ /* (update 1298: only bars of 5% or more; 1299: every row kept, the rest blank) */ const rows = [...TEE_CLUBS, ...FROM_ROWS].filter((b) => cols.some((k) => v(k, b) >= 0.005));
+  const ORD = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" };
   /* (update 1252) no numbers: each bar coloured by its share, 0 red, yellow halfway, green the column's most common */
   const cMax = Object.fromEntries(cols.map((k) => [k, Math.max(0.005, ...rows.map((b) => v(k, b)))]));
   const hue = (k, x) => `hsl(${Math.round(120 * Math.min(1, x / cMax[k]))} 72% 48%)`;
   return el("div", { class: "ci7-sd" }, [
     title ? el("p", { class: "ci7-sub" }, `Where the shots were played from · ${who}`) : null,
     el("table", { class: "ci7-sdt" }, [el("thead", {}, el("tr", {}, [el("th", {}, "From"), ...cols.map((k) => el("th", {}, `${ORD[k]} shot`))])),
-      el("tbody", {}, rows.map((b) => el("tr", {}, [el("td", {}, b === "Holed" ? "Holed already" : b.replace("-", "–")), ...cols.map((k) => { const x = v(k, b);
+      el("tbody", {}, rows.map((b) => el("tr", { class: b === TEE_CLUBS.filter((c) => rows.includes(c)).at(-1) ? "tee-end" : null }, [el("td", {}, b === "Holed" ? "Holed already" : b.replace(/(\d)-(\d)/, "$1–$2").replace("Non-", "Non\u2011")), ...cols.map((k) => { const x = v(k, b);
         return x < MIN ? el("td", { class: "z" }, "·") : el("td", { class: "c bar", title: x < 0.01 ? "<1%" : pct(x) }, el("i", { style: `width:calc((100% - 24px) * ${(Math.max(8, Math.min(100, (100 * x) / cMax[k])) / 100).toFixed(3)});background:${hue(k, x)}` }) /* (update 1292: from the left, a gap each side) */); })])))]),
     el("div", { class: "ci7-key" }, [el("span", {}, "Rare"), el("i"), el("span", {}, "Most common")]),
     note(`Each shot on its own scale, from ${who === "field" ? "the field’s" : `${who}’s`} ${n.toLocaleString()} rounds ${where}: the longer and greener the bar, the more often that shot was played from there`)]);
@@ -161,26 +161,11 @@ export function dblRows(rows, { who = "Player", low = false, fmt = (v) => p2(v),
 
 /* ---------------- 5. the player here (update 1200: as the mock-up) ---------------- */
 /** sm: hereSummary(); more: the full history (shown by the button) */
-export function playerCard(course, me, sm, more) {
+export function playerCard(course, me, sm, more) { /* (update 1600) the finish tiles, Course History and Course Edge taken out: the title and the rounds */
   if (!sm) return null;
-  const last = lastOf(me.label), evs = sm.events.slice(0, 3), tiles = evs.map((e) => el("div", { class: "ci7-tile", style: `--c:${e.pos ? pctColor(pctOfRank(e.pos, e.of || e.pos)) : "var(--bx-rule2)"}` }, [el("span", {}, e.year), el("b", { class: "num" }, e.fin)]));
-  /* (update 1216) Course History and Course Edge: the same numbers as Course Prep › Course Edges (filled in when they've loaded) */
-  const vTile = (lbl) => { const b = el("b", { class: "num" }, "…"), t = el("div", { class: "ci7-tile", style: "--c:var(--bx-rule2)" }, [el("span", {}, lbl), b]);
-    t.set = (v, sub = "") => { if (v == null) { b.textContent = "—"; return; } b.textContent = p2(v); b.className = `num ${v >= 0.005 ? "pos" : v <= -0.005 ? "neg" : ""}`; t.style.setProperty("--c", v >= 0 ? "var(--pm-gain)" : "var(--pm-loss)"); if (sub) t.append(el("small", { class: "ci7-tsub" }, sub)); }; return t; };
-  const tHist = vTile("Course History"), tEdge = vTile("Course Edge"); tiles.push(tHist, tEdge);
-  /* (update 1489) Course History: every round here against every round elsewhere (all seasons), as the rounds below */
-  tHist.set(sm.edge, `${sm.here} rds`);
-  import("./courseFit.js").then((M) => M.courseRowFor(me.key, me.label || me.key, course.name)).then((r) => { tEdge.set(r ? r.vs : null); }).catch(() => { tEdge.set(null); });
-  /* (update 1489) the dumbbells moved to Skill Importance; the rounds here in this card, no button */
+  const last = lastOf(me.label);
   const box = more ? el("div", { class: "ci7-more" }) : null; if (box) mount(box, more());
-  return card("ci7-me", `${last} at ${course.name}`, sm.best ? `Best finish ${sm.best.fin} (${sm.best.year})` : `${sm.here} ${sm.here === 1 ? "round" : "rounds"} here`, [
-    tiles.length ? el("div", { class: "ci7-tiles", style: `--n:${tiles.length}` }, tiles) : null,
-    el("div", { class: "ci7-noteline" }, [note("Finish by year · strokes gained a round"), infoTip([
-      "Finish: where they finished at this course each year (the latest three).",
-      `Course History: ${last}’s strokes gained a round in every round here, minus every round at other courses (all seasons).`,
-      `Course Edge: how much better (+) or worse (−) than the expected field ${last} should do here, in strokes a round. It starts from ${last}’s game (each part of it, times how much more or less that part counts here), moves toward how ${last} has played here against ${last}’s usual those seasons the more rounds there are here (half way at 8 rounds), then takes away the same number worked out for the expected field.`,
-      "Both are the same numbers as on Course Prep › Course Edges (History and Edge vs field)."], "What these numbers mean")]),
-    box]);
+  return card("ci7-me", `${last} at ${course.name}`, sm.best ? `Best finish ${sm.best.fin} (${sm.best.year})` : `${sm.here} ${sm.here === 1 ? "round" : "rounds"} here`, [box]);
 }
 
 
@@ -208,16 +193,21 @@ export function playsCard(PL, { rank = null, mark = null } = {}) {
 }
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
 
+/** (update 1600) a bar coloured along the track: yellow at 0 to green at the most (the colour at its end shows how far it reached); below 0, red */
+export const gradBar = (v, mx, style = "") => { const w = Math.min(100, (Math.abs(v) / Math.max(0.001, mx)) * 100);
+  return el("i", { class: v >= 0 ? "gr" : "neg", style: `width:${w.toFixed(1)}%;${v >= 0 && w > 0 ? `background-size:${((100 / w) * 100).toFixed(1)}% 100%;` : ""}${style}` }); };
 /** What wins here: the Top 10 against the field, each part of the game's total (G: courseStrategy for the field); more: the full charts */
 export function winsCard(G, more) {
   const N = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };
-  const rows = (G?.skillAll || []).map((x) => { const r = x.chart?.rows?.[0]; return r && r.a != null && r.b != null ? { k: N[x.c] || x.c, v: r.a - r.b, key: !!x.decides } : null; }).filter(Boolean).sort((a, b) => b.v - a.v);
+  const rows = (G?.skillAll || []).map((x) => { const r = x.chart?.rows?.[0]; return r && r.a != null && r.b != null ? { k: N[x.c] || x.c, v: r.a - r.b, key: false } : null; }).filter(Boolean).sort((a, b) => b.v - a.v);
   if (!rows.length) return null;
+  /* (update 1600) the most, and any other within 0.05 of it, are both Key */
+  for (const r of rows) if (rows[0].v > 0 && rows[0].v - r.v <= 0.05) r.key = true;
   const mx = Math.max(0.01, ...rows.map((r) => Math.abs(r.v))), box = el("div");
   const btn = more ? el("button", { type: "button", class: "ci8-more" }, "By distance and club ›") : null;
   if (btn) btn.addEventListener("click", () => { if (box.childElementCount) { mount(box, []); btn.textContent = "By distance and club ›"; } else { mount(box, [more()].filter(Boolean)); btn.textContent = "Hide the detail ‹"; } });
   return card("ci8-wins", "What wins here · Top 10 against the field", null, [
-    ...rows.map((r) => el("div", { class: "ci8-sk" }, [el("span", {}, [r.k, r.key ? el("em", { class: "ci8-tag" }, "Key") : null]), el("span", { class: "ci8-t" }, el("i", { style: `width:${((Math.max(0, r.v) / mx) * 100).toFixed(1)}%` })), el("b", { class: "num" }, sg2(r.v))])),
+    ...rows.map((r) => el("div", { class: "ci8-sk" }, [el("span", {}, [r.k, r.key ? el("em", { class: "ci8-tag" }, "Key") : null]), el("span", { class: "ci8-t" }, gradBar(r.v, mx)), el("b", { class: "num" }, sg2(r.v))])),
     note("Strokes gained a round: how much more the Top 10 finishers gained here than the rest of the field, each part of the game."), btn, box]);
 }
 
@@ -238,8 +228,11 @@ export function holesExplorer(I, H, { me = null, mine = null, toMap = null, pinN
     const avg = o.field?.n ? o.par + o.field.sum / o.field.n : null;
     const head = card("ci8-hole", `No. ${o.h} · par ${o.par}${yd.get(o.h) ? ` · ${yd.get(o.h)} yds` : ""}`, null, [
       el("div", { class: "ci8-hh" }, [el("h2", { class: "ci7-h" }, avg != null ? `Avg ${avg.toFixed(2)} · ${sg2(avg - o.par)}` : `No. ${o.h}`), el("span", { class: "ci8-call", style: `--c:${GC[g]}` }, GN[g])]),
-      note([`${o.f >= 0 ? "Birdie+ beats bogey+" : "Bogey+ beats birdie+"} by ${Math.round(Math.abs(o.f) * 100)}% · ${o.call.t}${o.call.vt ? ` · ${o.call.vt}` : ""}`,
-        HP?.swing != null ? ` · swings ±${HP.swing.toFixed(2)} day to day` : "", HP?.worst && HP.worst.diff >= 0.1 ? ` · worst day ${rdName(HP.worst.k)} (${sg2(HP.worst.diff)})` : ""].join("")),
+      /* (update 1600) the numbers behind the call, large: birdie or better against bogey or worse (the call's own line dropped: the chips below say it) */
+      el("div", { class: "ci8-ratio", style: `--c:${GC[g]}` }, [el("span", {}, [el("b", { class: "pos" }, pct(o.b)), el("small", {}, "birdie or better")]), el("em", {}, "vs"),
+        el("span", {}, [el("b", { class: "neg" }, pct(o.g)), el("small", {}, "bogey or worse")]),
+        el("strong", {}, [`${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)}%`, el("small", {}, g === "att" ? "10%+ more birdies: attack" : g === "hold" ? "10%+ more bogeys: hold back" : "within 10%: play it straight")])]),
+      HP?.swing != null || (HP?.worst && HP.worst.diff >= 0.1) ? note([HP?.swing != null ? `Swings ±${HP.swing.toFixed(2)} day to day` : "", HP?.worst && HP.worst.diff >= 0.1 ? `${HP?.swing != null ? " · " : ""}worst day ${rdName(HP.worst.k)} (${sg2(HP.worst.diff)})` : ""].join("")) : null,
       holeDetail(I, o, g, { me, mine, toMap: null })]);
     headEl = put(headEl, head); pinsEl = put(pinsEl, pinsCard(o, PL, pinName, toMap));
   };

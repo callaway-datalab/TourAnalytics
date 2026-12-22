@@ -149,6 +149,10 @@ const ftB = (d) => (d < 5 ? "<5 ft" : d < 10 ? "5-10 ft" : d < 15 ? "10-15 ft" :
 export const APP_R = ["30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"];
 /** (update 1200) where a shot was played from, for the hole's shot table: yards off the green, feet on it ("<3 ft" too) */
 export const FROM_ROWS = [">220 yds", "200-220 yds", "180-200 yds", "160-180 yds", "140-160 yds", "120-140 yds", "100-120 yds", "50-100 yds", "30-50 yds", "<30 yds", ">25 ft", "20-25 ft", "15-20 ft", "10-15 ft", "5-10 ft", "3-5 ft", "<3 ft", "Holed"];
+/** (update 1600) a tee shot's club, from the file's skill column: "Driver", "Non-Driver Wood", "Non-Driver Iron" (null: none) */
+export const TEE_CLUBS = ["Driver", "Non-Driver Wood", "Non-Driver Iron"];
+export function teeClub(q) { const k = String(q?.[6] || "").toLowerCase().replace(/[^a-z]/g, ""); if (!k) return null;
+  return k.includes("nondriver") ? (k.includes("iron") ? "Non-Driver Iron" : "Non-Driver Wood") : k.includes("driver") ? "Driver" : null; }
 export function fromB(q) { const d = dOf(q); if (d == null) return null; if (q[3] === 4) return d < 3 ? "<3 ft" : d < 5 ? "3-5 ft" : ftB(d); return ydB(d); }
 export function bucketOf(q, par, sg) {
   const L = q[3], d = dOf(q); // (update 537: true_distance when the file has it)
@@ -421,6 +425,8 @@ export function courseInsights(C) {
       /* (update 1221) and for the pin it was played to, as the rest of the report's hole page */
       const FP = X.fromP || (X.fromP = {}), fp = t.p != null ? FP[t.p] || (FP[t.p] = { n: 0 }) : null; if (fp) fp.n++;
       for (let k = 2; k <= Math.min(4, par); k++) { const q = at(k), b = q ? fromB(q) : "Holed"; if (!b) continue; const o = fr[k] || (fr[k] = {}); o[b] = (o[b] || 0) + 1; if (fp) { const o2 = fp[k] || (fp[k] = {}); o2[b] = (o2[b] || 0) + 1; } }
+      /* (update 1600) and the tee shot's club (Driver, Non-Driver Wood, Non-Driver Iron: the file's skill column) on a par 4 or 5 */
+      { const b = par >= 4 ? teeClub(at(1)) : null; if (b) { const o = fr[1] || (fr[1] = {}); o[b] = (o[b] || 0) + 1; if (fp) { const o2 = fp[1] || (fp[1] = {}); o2[b] = (o2[b] || 0) + 1; } } }
       /* (update 1200) each player's approach shots (30+ yds), each round's hole a pair of characters (the range, "." none), for the strategy score */
       const ap = qs.map((q) => APP_R.indexOf(bucketOf(q, par, false))).filter((i) => i >= 0), hn = Number(t.h);
       if (hn >= 1 && hn <= 30) { const P = appR[key] || (appR[key] = { nm: C.players.get(key)?.name || "", r: {} }), rk2 = `${t.y}|${t.r}`; let str = P.r[rk2] || ".".repeat(60);

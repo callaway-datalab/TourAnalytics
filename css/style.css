@@ -6963,3 +6963,4 @@ html[data-theme="light"] .admin-usage .ua-cv.dark { fill: #fff !important; }
 .sh-pop .sh-radar-tbl th, .sh-pop .sh-radar-tbl td { padding: 3px 2px; font-size: 0.78em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-pop .sh-radar-tbl th { white-space: normal; line-height: 1.15; letter-spacing: 0 !important; font-size: 0.66em; vertical-align: bottom; }
 .sh-pop .sh-radar-tbl th:first-child, .sh-pop .sh-radar-tbl td:first-child { width: 17%; }
+.admin-usage .ua-nr { max-height: 220px; } /* (update 1600) */
