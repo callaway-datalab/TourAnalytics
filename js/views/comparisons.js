@@ -1278,8 +1278,8 @@ ${ends.map((e) => `<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="4.5"
       let out = `<line x1="${L - 4}" x2="${W}" y1="${mid}" y2="${mid}" class="cx-dz"/><text x="${L - 7}" y="${top + 4}" class="cx-dax" text-anchor="end">${esc(fmtV(hi))}</text><text x="${L - 7}" y="${mid + 4}" class="cx-dax" text-anchor="end">0</text><text x="${L - 7}" y="${H - bot + 4}" class="cx-dax" text-anchor="end">${esc(fmtV(-hi))}</text>`;
       /* month marks, as many as fit (one in every 2, 3 … when tight) */
       const mk = []; let lastM = ""; G.keys.forEach((x, j) => { const m = (G.unit === "month" ? x : G.by.map((b) => b.get(x)).find(Boolean).a).slice(0, 7); if (m !== lastM) { lastM = m; mk.push([j, m]); } });
-      const every = Math.max(1, Math.ceil(mk.length / Math.max(1, Math.floor((W - L) / 46))));
-      mk.forEach(([j, m], n) => { const x0 = L + j * gw; out += `<line x1="${x0}" x2="${x0}" y1="${top}" y2="${H - bot}" class="cx-dm"/>`; if (n % every === 0 && x0 + 38 <= W) out += `<text x="${x0 + 2}" y="${H - 8}" class="cx-dax">${MONTHS[Number(m.slice(5, 7)) - 1] || ""} ${m.slice(2, 4)}</text>`; });
+      let lastX = -1e9; /* (update 1614) a label only where it clears the one before (dates bunch up, so months sit unevenly) */
+      mk.forEach(([j, m]) => { const x0 = L + j * gw; out += `<line x1="${x0}" x2="${x0}" y1="${top}" y2="${H - bot}" class="cx-dm"/>`; if (x0 - lastX >= 48 && x0 + 38 <= W && (lastX = x0)) out += `<text x="${x0 + 2}" y="${H - 8}" class="cx-dax">${MONTHS[Number(m.slice(5, 7)) - 1] || ""} ${m.slice(2, 4)}</text>`; });
       G.keys.forEach((x, j) => { const x0 = L + j * gw + pad / 2; vals[j].forEach((y, i) => { if (y == null) return; const h = Math.max(1, Math.abs(y) * sc), o = G.by[i].get(x), when = o.a === o.b ? dLabel({ from: o.a, to: o.a }) : dLabel({ from: o.a, to: o.b });
         out += `<rect x="${(x0 + i * bw).toFixed(1)}" y="${(y >= 0 ? mid - h : mid).toFixed(1)}" width="${Math.max(0.8, bw - (bw > 3 ? 1 : 0)).toFixed(1)}" height="${h.toFixed(1)}" style="fill:${E[i].col}"><title>${esc(`${E[i].tag} · ${when}${o.ev.size ? ` · ${[...o.ev].join(", ")}` : ""}${o.n > 1 ? ` · ${o.n} rounds` : ""}: ${fmtV(y)}`)}</title></rect>`; }); });
       return { svg: `<svg class="cx-dsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Strokes gained ${unitWord()} by ${G.unit === "day" ? "date" : G.unit}">${out}</svg>`, unit: G.unit };
@@ -1394,16 +1394,23 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     };
     const partGrid = cols.length >= 2 ? grid(parts.length === 1 ? `${PART[parts[0]]} by distance` : "Part by part", "Where it’s won", cols, R) : null;
     /* by distance for each part (pick a part) */
-    const dParts = parts.length > 1 ? parts.filter((c) => E.some((e) => e.X.parts[c].d.size > 1)) : [];
+    /* (update 1614) one panel, part by part: Strokes gained by distance, or The numbers (that part's own stats), picked with a
+       second row of buttons under the parts; a part shows when it has either */
+    const distCols = (c) => { const ds = [...new Set(E.flatMap((e) => [...e.X.parts[c].d.keys()]))].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
+      const dc = ds.map((d) => ({ label: d, vals: E.map((e) => { const o = e.X.parts[c].d.get(d); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) })).filter((c0) => c0.vals.filter((v) => v != null).length >= 2);
+      return parts.length > 1 && dc.length >= 2 ? dc : null; };
+    const statRows = (c) => { const b = statBy.get(c); const rows = S.stats && b ? b.rows.filter((r) => !r.dist && r.def.higher != null && r.values.filter((v) => v != null).length >= 2) : []; return rows.length ? rows : null; };
+    const dParts = parts.filter((c) => distCols(c) || statRows(c));
     if (!dParts.includes(S.royPart)) S.royPart = dParts[0] || null;
     let distGrid = null;
-    if (S.royPart) { const c = S.royPart; const ds = [...new Set(E.flatMap((e) => [...e.X.parts[c].d.keys()]))].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
-      const dc = ds.map((d) => ({ label: d, vals: E.map((e) => { const o = e.X.parts[c].d.get(d); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) })).filter((c0) => c0.vals.filter((v) => v != null).length >= 2);
-      if (dc.length >= 2) { distGrid = grid(`${PART[c]} by distance`, "Distance by distance", dc, R);
-        distGrid.querySelector(".cx-ptop").appendChild(el("div", { class: "cx-seg cx-dpick", role: "group", "aria-label": "Part of the game" }, dParts.map((c0) => el("button", { type: "button", class: `cx-seg-b${c0 === c ? " on" : ""}`, "aria-pressed": String(c0 === c), onclick: () => { S.royPart = c0; draw(); } }, PART[c0])))); } }
-    /* (update 1250) each part's own stats, ranked: for drivers, distance, fairways, ball speed */
-    const partStats = parts.map((c) => { const b = statBy.get(c); const rows = S.stats && b ? b.rows.filter((r) => !r.dist && r.def.higher != null && r.values.filter((v) => v != null).length >= 2) : [];
-      return rows.length ? grid(`${PART[c]} stats`, "The numbers", rows.map((r) => ({ label: r.label, vals: r.values })), R, (v, k) => fmtStat(rows[k].def, v), (k) => rows[k].def.higher !== false) : null; }).filter(Boolean);
+    if (S.royPart) { const c = S.royPart, dc = distCols(c), rows = statRows(c);
+      if (!S.royView || (S.royView === "sg" && !dc) || (S.royView === "stats" && !rows)) S.royView = dc ? "sg" : "stats";
+      distGrid = S.royView === "sg" ? grid(`${PART[c]} by distance`, "Part by part", dc, R)
+        : grid(`${PART[c]} stats`, "Part by part", rows.map((r) => ({ label: r.label, vals: r.values })), R, (v, k) => fmtStat(rows[k].def, v), (k) => rows[k].def.higher !== false);
+      const seg = (opts, cur, set, lab, cls) => el("div", { class: `cx-seg ${cls}`, role: "group", "aria-label": lab }, opts.map(([v, l, off]) => el("button", { type: "button", class: `cx-seg-b${v === cur ? " on" : ""}`, "aria-pressed": String(v === cur), disabled: !!off, title: off || null, onclick: () => { set(v); draw(); } }, l)));
+      distGrid.querySelector(".cx-ptop").append(
+        dParts.length > 1 ? seg(dParts.map((c0) => [c0, PART[c0]]), c, (v) => { S.royPart = v; }, "Part of the game", "cx-dpick") : null,
+        seg([["sg", "Strokes gained by distance", dc ? null : "Not enough shots at two or more distances"], ["stats", "The numbers", rows ? null : S.stats ? "No stats for this part" : "Turn on Traditional stats above"]], S.royView, (v) => { S.royView = v; }, "What to show", "cx-dpick cx-dview")); }
     /* the card */
     const sc = statBy.get("ROUND"), srows = S.stats && sc && !narrowed() ? sc.rows.filter((r) => !r.dist && r.values.filter((v) => v != null).length >= 2) : [];
     const card = srows.length ? grid("The card", "Scoring", srows.map((r) => ({ label: r.label, vals: r.values, def: r.def })), R, (v, k) => fmtStat(srows[k].def, v), (k) => srows[k].def.higher !== false) : null;
@@ -1413,7 +1420,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       datesN(E), /* (update 1611) */
       raceN(E) || monthsN(E),
       el("div", { class: "cx-duo" }, [partGrid, radarPanel(E)]),
-      ...partStats, usersN(E),
+      usersN(E),
       distGrid, card,
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}${S.per === "shot" ? " (strokes gained ÷ shots)" : " (strokes gained ÷ rounds)"}. Each row is coloured by rank: green the best, red the worst. Distances need ${MIN_W}+ shots. "Back" is the gap to the leader, with how sure that gap is.`),
     ]);

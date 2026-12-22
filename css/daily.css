@@ -7041,3 +7041,4 @@ html[data-theme] .td.cx .cx-dsvg .cx-dm { stroke: var(--td-rule, rgba(255,255,25
 html[data-theme] .td.cx .cx-dsvg .cx-dax { fill: var(--pm-mute, #8e8e93); font-size: 10px; font-weight: 600; }
 html[data-theme] .td.cx .cx-dsvg rect:hover { opacity: 0.75; }
 .ip-popwrap .cx-prow.pinned { box-shadow: inset 3px 0 0 var(--bx-gold, #e0b86c); } /* (update 1611) the header's player */
+html[data-theme] .td.cx .cx-dpick.cx-dview { margin-top: 8px; } html[data-theme] .td.cx .cx-dview .cx-seg-b[disabled] { opacity: 0.4; cursor: default; } /* (update 1614) SG by distance / The numbers */
