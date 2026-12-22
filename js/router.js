@@ -412,9 +412,22 @@ async function render() {
   if (guard === "admin") await previewOut(); /* (update 1496) back on the admin's pages: their own player again (also after a reload mid-preview) */
   if (guard === "client" && state.isAdmin && !previewClient && !team.preview) { navigate("/admin/clients"); return; }
   if (guard === "client" && !state.isAdmin && !state.profile && state.status === "ready") {
-    // Signed in, but no profile doc (e.g. access was removed by the admin).
-    document.getElementById("app").textContent =
-      "Your access to this portal has been removed. Contact Callaway Analysts if you think this is a mistake.";
+    // Signed in, but no profile doc: a sign-up that stopped half way (the login made, the access code never linked), or access
+    // removed by the admin. (update 1602) Not a dead end: the access code links this login now (a removed account needs a new code).
+    const { el: E, mount: M } = await import("./ui.js"), S = await import("./store.js"), { normalizeCode } = await import("./data.js");
+    const code = E("input", { class: "code-input", autocomplete: "off", spellcheck: false, required: true, placeholder: "ABCDE-FGHJK" });
+    code.addEventListener("input", () => { code.value = code.value.toUpperCase(); });
+    const nm = E("input", { autocomplete: "name", required: true, value: state.user?.displayName || "" }), err = E("div"), go = E("button", { class: "btn", type: "submit" }, "Link my account");
+    const out = E("button", { type: "button", class: "btn ghost" }, "Log out"); out.addEventListener("click", () => import("./auth.js").then((A) => A.signOut()).then(() => { location.hash = "#/login"; }));
+    const form = E("form", { onSubmit: async (e) => { e.preventDefault(); M(err, []); go.disabled = true; go.textContent = "Linking\u2026";
+      try { await S.claimInvite({ uid: state.user.uid, code: normalizeCode(code.value), name: nm.value.trim(), email: String(state.user.email || "").toLowerCase() }); location.reload(); }
+      catch (x) { console.error("claim invite", x); M(err, E("p", { class: "flash error", role: "alert" }, x instanceof S.UserError ? x.message : S.claimFailText(x))); }
+      finally { go.disabled = false; go.textContent = "Link my account"; } } }, [E("label", {}, ["Access code", code]), E("label", {}, ["Your name", nm]), go]);
+    M(document.getElementById("app"), E("div", { class: "auth" }, [
+      E("section", { class: "auth-intro" }, [E("h1", {}, "Finish setting up your account"),
+        E("p", {}, `You're logged in as ${state.user?.email || "this account"}, but it isn't linked to the portal yet. This happens when sign-up stopped part way, or if Callaway Analysts removed your access.`),
+        E("p", {}, "Enter the access code you were sent to link it. If the code says it's been used or isn't valid, ask Callaway Analysts for a new one.")]),
+      E("section", { class: "auth-form" }, [E("h2", {}, "Link your account"), err, form, out])]));
     return;
   }
 

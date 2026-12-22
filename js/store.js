@@ -35,10 +35,33 @@ export async function fetchInvite(code) {
   return snap.exists() ? snap.data() : null;
 }
 
-/** Creates the Firebase Auth account, claims the invite, and writes the user profile — atomically
- *  for the Firestore half. If the invite turns out to be already claimed (a race), the freshly
- *  created Auth account is left signed out and unlinked to any client; see README for the caveat
- *  that its email address stays reserved (Firebase has no client-side "delete this stranger" call). */
+/** (update 1602) Claims an invite for a signed-in account that has no profile yet: marks the invite used and writes the profile,
+ *  in one transaction. Used by sign-up, and by a login left without a profile (its sign-up stopped half way). */
+export async function claimInvite({ uid, code, name, email }) {
+  await runTransaction(db, async (tx) => {
+    const inviteRef = doc(db, "invites", code);
+    const invite = await tx.get(inviteRef);
+    if (!invite.exists() || invite.data().usedBy || invite.data().revoked
+        || (invite.data().expiresAt && invite.data().expiresAt.toMillis() < Date.now())) {
+      throw new UserError("That access code isn't valid anymore. Ask Callaway Analysts for a new one.");
+    }
+    if (invite.data().email && invite.data().email !== email) throw new UserError("This access code was issued for a different email address. Use the code sent to this email.");
+    tx.update(inviteRef, { usedBy: uid, usedAt: serverTimestamp() });
+    const profile = {
+      email, name, clientKey: invite.data().clientKey, clientLabel: invite.data().clientLabel,
+      inviteCode: code, createdAt: serverTimestamp(),
+    };
+    if (invite.data().access) profile.access = invite.data().access; // team member: players from the roster
+    if (invite.data().kind) profile.kind = invite.data().kind;         // "analyst" for Callaway Access
+    if (invite.data().allPlayers !== undefined) profile.allPlayers = invite.data().allPlayers;
+    tx.set(doc(db, "users", uid), profile);
+  });
+}
+
+/** Creates the Firebase Auth account, then claims the invite and writes the profile (claimInvite).
+ *  (update 1602) If the email already has a login with no profile (an earlier sign-up that stopped half way), the same email
+ *  and password sign in to it and finish the claim, instead of "an account already exists". A claim that fails leaves the
+ *  login signed in, so the page can say why, and the person can try the code again (the no-profile screen asks for it). */
 export async function signUpWithCode({ code, name, email, password }) {
   email = String(email).trim().toLowerCase();
   // Team-member codes from the roster are tied to one email address. Check before creating the
@@ -47,31 +70,26 @@ export async function signUpWithCode({ code, name, email, password }) {
   if (pre?.email && pre.email !== email) {
     throw new UserError("This access code was issued for a different email address. Sign up with the email address Callaway Analysts has for you.");
   }
-  const cred = await createUserWithEmailAndPassword(auth, email, password);
-  const uid = cred.user.uid;
-  try {
-    await runTransaction(db, async (tx) => {
-      const inviteRef = doc(db, "invites", code);
-      const invite = await tx.get(inviteRef);
-      if (!invite.exists() || invite.data().usedBy || invite.data().revoked
-          || (invite.data().expiresAt && invite.data().expiresAt.toMillis() < Date.now())) {
-        throw new UserError("That access code isn't valid anymore. Ask for a new one.");
-      }
-      tx.update(inviteRef, { usedBy: uid, usedAt: serverTimestamp() });
-      const profile = {
-        email, name, clientKey: invite.data().clientKey, clientLabel: invite.data().clientLabel,
-        inviteCode: code, createdAt: serverTimestamp(),
-      };
-      if (invite.data().access) profile.access = invite.data().access; // team member: players from the roster
-      if (invite.data().kind) profile.kind = invite.data().kind;         // "analyst" for Callaway Access
-      if (invite.data().allPlayers !== undefined) profile.allPlayers = invite.data().allPlayers;
-      tx.set(doc(db, "users", uid), profile);
-    });
-  } catch (err) {
-    await auth.signOut();
-    throw err;
+  let uid;
+  try { uid = (await createUserWithEmailAndPassword(auth, email, password)).user.uid; }
+  catch (err) {
+    if (err?.code !== "auth/email-already-in-use") throw err;
+    let cred; try { cred = await signInWithEmailAndPassword(auth, email, password); }
+    catch { throw new UserError("An account with that email already exists. Log in instead (or reset your password from the login page)."); }
+    uid = cred.user.uid;
+    const has = await getDoc(doc(db, "users", uid)).then((x) => x.exists()).catch(() => false);
+    if (has) throw new UserError("You already have an account. You're logged in.");
   }
+  try { await claimInvite({ uid, code, name, email }); }
+  catch (err) { throw err instanceof UserError ? err : new UserError(claimFailText(err)); }
   return uid;
+}
+/** (update 1602) why a claim failed, in words (the Firebase code kept, for Callaway Analysts) */
+export function claimFailText(err) {
+  const c = String(err?.code || err?.message || "unknown").replace("firestore/", "");
+  if (/permission-denied/.test(c)) return `Your login was created, but the portal refused to link it to your access code (permission-denied). Ask Callaway Analysts to republish the portal's security rules, then log in and enter your code again.`;
+  if (/unavailable|network|deadline/.test(c)) return "Your login was created, but the connection dropped before it was linked to your access code. Log in again and enter your code.";
+  return `Your login was created, but it couldn't be linked to your access code (${c}). Log in and enter your code again, or ask Callaway Analysts.`;
 }
 
 export function logIn(email, password) {
