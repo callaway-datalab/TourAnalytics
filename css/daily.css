@@ -6983,10 +6983,6 @@ html[data-theme] .ci8-tb td { padding: 8px 4px; border-bottom: 1px solid color-m
 html[data-theme] .ci8-tb td:first-child { white-space: normal; } html[data-theme] .ci8-tb .n { text-align: right; }
 html[data-theme] .ci8-tb tbody tr { cursor: pointer; } html[data-theme] .ci8-tb tbody tr:hover td { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 html[data-theme] .ci8-tb tr.few { opacity: 0.45; }
-html[data-theme] .ci8-rd { display: grid; grid-template-columns: 70px 46px minmax(0, 1fr) 60px; gap: 6px; align-items: center; padding: 8px 0; font-size: 13.5px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
-html[data-theme] .ci8-rd.hd { padding: 4px 0; font: 800 10px var(--font-body); letter-spacing: 0.07em; text-transform: uppercase; color: var(--pm-mute); }
-html[data-theme] .ci8-rd > :last-child { text-align: right; } html[data-theme] .ci8-day { font-size: 12px; color: var(--pm-mute); }
-html[data-theme] .ci8-rd.big { background: color-mix(in srgb, var(--bx-gold) 7%, transparent); }
 @media (max-width: 560px) { html[data-theme] :is(.ci7-scores, .ci8-plays) .ci7-tiles { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 5px; }
   html[data-theme] :is(.ci7-scores, .ci8-plays) .ci7-tile { padding: 8px 2px; } html[data-theme] :is(.ci7-scores, .ci8-plays) .ci7-tile b { font-size: 19px; }
   html[data-theme] :is(.ci7-scores, .ci8-plays) .ci7-tile span { letter-spacing: 0.04em; } html[data-theme] :is(.ci7-scores, .ci8-plays) .ci7-tile small { font-size: 10.5px; } }

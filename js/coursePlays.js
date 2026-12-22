@@ -49,7 +49,7 @@ export function swingOf(plays) {
  * On the page. I: the course's insights (I.plays, I.holes[h].par / .field / .pinStats). Returns null without plays (an older build).
  * { par, normal, swing, rounds: [{ k, y, r, diff, score, n }], hardest, easiest,
  *   holes: { h: { par, avg (strokes), toPar, swing, worst: { k, diff }, rounds: { k: diff } } },
- *   pins: { h: [{ p, n, avg, vs, birdie, few }] }, roundDiff(k), fieldToPar(k) }
+ *   pins: { h: [{ p, n, avg, vs, birdie, bogey, few }] } }
  */
 export function playsOf(I) {
   const plays = I?.plays; if (!plays || !Object.keys(plays).length) return null;
@@ -70,10 +70,9 @@ export function playsOf(I) {
       return { p, n: f.n, avg: parOf(h) + a, vs: a - hAvg, birdie: ((f.e || 0) + (f.b || 0)) / f.n, bogey: (f.g || 0) / f.n /* (update 1604) */, few: f.n < MIN_PIN }; }).filter(Boolean);
     if (xs.length) pins[h] = xs.sort((a, b) => b.vs - a.vs);
   }
-  const fieldToPar = (k) => { const o = plays[k]; if (!o || !hs.every((h) => o[h]?.[0])) return null; return hs.reduce((a, h) => a + o[h][1] / o[h][0], 0); };
   const byDiff = [...rounds].sort((a, b) => b.diff - a.diff);
   return { par, normal, swing: rounds.length >= 4 ? sd(rounds.map((x) => x.diff)) : null, rounds, hardest: byDiff[0] || null, easiest: byDiff.at(-1) || null,
-    holes, pins, roundDiff: (k) => rounds.find((x) => x.k === k)?.diff ?? null, fieldToPar, minPin: MIN_PIN };
+    holes, pins, minPin: MIN_PIN };
 }
 /** "+1.0 harder" / "−0.6 easier" / "normal" */
 export const dayWords = (d) => (d == null ? "" : Math.abs(d) < 0.25 ? "normal" : `${d > 0 ? "+" : "\u2212"}${Math.abs(d).toFixed(1)} ${d > 0 ? "harder" : "easier"}`);

@@ -10,9 +10,8 @@ import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel } from "../cour
 import { pickWho, playerData, historyBody, hereSummary } from "./coursePrepExtras.js";
 import { playerTrails, trailSG, bucketOf, skillsOf } from "../courseShots.js";
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
-import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, roundsCard, setHoleOpener, gradBar } from "./ciCards.js";
+import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, setHoleOpener, gradBar } from "./ciCards.js";
 import { playsOf } from "../coursePlays.js"; // (update 1598)
-import { sameCourse } from "../sg.js";
 import { holeCalls, parScoring } from "../courseCalls.js"; // (update 1200: the new page)
 // (update 951) a phone: the field's lie / distance detail (about 30 MB unpacked) isn't loaded here on top of the course maps; it ran
 // the phone out of memory and iPhone reloaded the page. Only the winners' distances column, which needs it, is left out.
@@ -118,10 +117,8 @@ export async function drawInsights(ctx, course) {
       const holes = () => [safe("Holes", () => holesExplorer(I, H, { me: me && mine ? me : null, mine, toMap, pinName, PL, pick: st.hole, onPick: (h) => { st.hole = h; } }))];
       const player = () => {
         if (!me) return [fitSec, ...vt].filter(Boolean).length ? [fitSec, ...vt] : [el("section", { class: "ci7" }, el("p", { class: "ci7-note" }, "Pick a player in the top bar to see their history here."))];
-        const statsHere = (pd?.rounds || []).filter((rd) => sameCourse(rd.course, course.name));
         return [histSec, safe("Player Outlook", () => (mine ? summarySec(I, H, S, me, course, meta, ["player"]) : null)),
           safe("Skill importance", () => (mine || sm ? skillDbl(sm, me, course, mine ? (() => { try { return vsTop(H, S, name, first, openHole, true); } catch (e) { console.warn("vs top", e); return null; } })() : null) : null)),
-          safe("Rounds here", () => (mine ? roundsCard(me, mine, PL, statsHere) : null)),
           histSec ? null : fitSec, ...(histSec || mine ? [] : vt)];
       };
       const show = (t) => { st.tab = t; bar.querySelectorAll("button").forEach((b) => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });

@@ -259,21 +259,3 @@ function pinsCard(o, PL, pinName, toMap) {
     note(`vs hole: the field's average on that pin against the hole's. Greyed: under ${PL.minPin} scores, too few to trust · tap a pin to open it in Strategy Maps.`), map]);
 }
 
-/** The player's rounds here: each with its score, how the day played and their strokes gained (the stats file's, against that day's field) */
-export function roundsCard(me, mine, PL, statsHere = []) {
-  const by = new Map(); for (const t of mine || []) { const k = `${t.y}|${t.r}`, a = by.get(k) || by.set(k, { k, y: t.y, r: t.r, n: 0, sc: 0, done: true }).get(k); a.n++; if (t.s == null || !t.par) a.done = false; else a.sc += t.par + t.s; }
-  const nH = Math.max(0, ...[...by.values()].map((a) => a.n));
-  const sgOf = (y, r) => { const rd = statsHere.find((x) => String(x.year) === String(y) && String(x.roundNo) === String(r) && !x.eventLevel); return rd ? rd.shots.reduce((a, q) => a + (Number(q.sg) || 0), 0) : null; };
-  const rs = [...by.values()].sort((a, b) => String(b.y).localeCompare(String(a.y)) || Number(b.r) - Number(a.r)); if (!rs.length) return null;
-  const list = el("div"), SHOW = 5; let all = false;
-  const row = (a) => { const d = PL?.roundDiff(a.k), sg = sgOf(a.y, a.r);
-    return el("div", { class: `ci8-rd${d != null && Math.abs(d) >= 0.75 ? " big" : ""}` }, [el("span", {}, rdName(a.k)), el("span", { class: "num" }, a.done && a.n === nH ? String(a.sc) : "—"),
-      el("span", { class: `ci8-day ${d == null || Math.abs(d) < 0.25 ? "" : d > 0 ? "neg" : "pos"}` }, d == null ? "—" : dayWords(d)), el("b", { class: `num ${sg == null ? "" : sg > 0.005 ? "pos" : sg < -0.005 ? "neg" : ""}` }, sg2(sg))]); };
-  const more = rs.length > SHOW ? el("button", { type: "button", class: "ci8-more" }) : null;
-  const draw = () => { mount(list, [el("div", { class: "ci8-rd hd" }, [el("span", {}, "Round"), el("span", {}, "Score"), el("span", {}, "The day"), el("span", {}, "SG")]), ...(all ? rs : rs.slice(0, SHOW)).map(row)]);
-    if (more) more.textContent = all ? "Fewer ‹" : `All ${rs.length} rounds ›`; };
-  if (more) more.addEventListener("click", () => { all = !all; draw(); });
-  draw();
-  return card("ci8-rounds", `${lastOf(me.label)}'s rounds here`, null, [list, more,
-    note(`The day: how the field scored that day against the course's normal${PL ? ` (${PL.normal.toFixed(1)})` : ""}. SG: strokes gained against that day's field (the stats file's), so a good score on a hard day counts for more.`)]);
-}
