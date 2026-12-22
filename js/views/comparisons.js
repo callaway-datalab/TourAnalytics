@@ -198,19 +198,19 @@ export async function render(main) {
   // same kind of filter: any of them (OR); different kinds: all of them (AND)
   function baseOk(chips) {
     const by = new Map();
-    for (const c of chips) if (!WINDOW_TYPES.has(c.t) && c.t !== "gear") (by.get(c.t) || by.set(c.t, []).get(c.t)).push(c.v);
+    for (const c of chips) if (!WINDOW_TYPES.has(c.t) && c.t !== "gear") { const k = c.out ? `!${c.t}` : c.t; (by.get(k) || by.set(k, []).get(k)).push(c.v); } /* (update 1613: "!" a filter leaving them out) */
     const is = (t, v, rd) => (t === "tour" ? (rd.tour || "") === v : t === "year" ? yearOf(rd) === String(v) : t === "event" || t === "xevent" ? (String(v).startsWith("n:") ? rd.event === v.slice(2) /* (update 1610: a tournament by name, every year) */ : evKey(rd) === v)
       : t === "course" ? (rd.course || "") === v : t === "round" || t === "xround" ? String(rd.roundNo || "") === String(v) : t === "month" ? monthOf(rd) === Number(v)
         : t === "dates" || t === "xdates" ? (!v.from || dk(rd.date) >= v.from) && (!v.to || dk(rd.date) <= v.to) : t === "pl" ? rd.pk === v : true);
     return (rd) => {
-      for (const [t, vs] of by) {
-        const out = t === "xevent" || t === "xround" || t === "xdates";
+      for (const [k, vs] of by) {
+        const t = k.replace(/^!/, ""), out = k[0] === "!" || t === "xevent" || t === "xround" || t === "xdates";
         if (out ? vs.some((v) => is(t, v, rd)) : !vs.some((v) => is(t, v, rd))) return false;
       }
       return true;
     };
   }
-  const gearOf = (chips) => { const g = chips.filter((c) => c.t === "gear").map((c) => c.v); return g.length ? new Set(g) : null; };
+  const gearOf = (chips, out = false) => { const g = chips.filter((c) => c.t === "gear" && !!c.out === out).map((c) => c.v); return g.length ? new Set(g) : null; }; /* (update 1613) out: the clubs or balls left out */
   const gearHit = (x, gs) => gs.has(x.gear) || (x.ball && gs.has(`Ball|${x.ball}`)) || (gs.brands ??= [...gs].filter((v) => v.startsWith("@b:")).map((v) => { const [tp, br] = v.slice(3).split("|"); return { t: "brand", type: tp || null, brand: br }; })).some((sp) => specHit(sp, x.gear) || (x.ball && specHit(sp, `Ball|${x.ball}`))); /* (update 1247: "@b:type|brand", a whole brand) */
   /** the SG rounds (oldest first) a slot's chips pick; skip: a chip left out (for counting the choices of one kind) */
   function roundsOf(s, skipKind = null, depth = 0) {
@@ -222,23 +222,25 @@ export async function render(main) {
     const chips = s.chips.filter((c) => !skipKind || kindOf(c.t) !== skipKind);
     let rs = sgRounds(raw(s)).filter(baseOk(chips));
     if (s.who?.kind === "prod") { const hit = prodTest(s); rs = rs.map((rd) => ({ ...rd, shots: rd.shots.filter(hit) })).filter((rd) => rd.shots.length); }
-    const gs = gearOf(chips);
+    const gs = gearOf(chips), gx = gearOf(chips, true);
     if (gs) rs = rs.map((rd) => ({ ...rd, shots: rd.shots.filter((x) => gearHit(x, gs)) })).filter((rd) => rd.shots.length);
+    if (gx) rs = rs.map((rd) => ({ ...rd, shots: rd.shots.filter((x) => !gearHit(x, gx)) })).filter((rd) => rd.shots.length);
+    /* (update 1613) the windows: kept ones narrow the rounds; one left out takes its rounds away (worked out on the rounds so far) */
+    const chAll = (t) => chips.filter((c) => c.t === t);
     const ch = (t) => chips.find((c) => c.t === t);
     if (ch("rest") && depth < 1) { const o = other(s); if (o.who && s.who && overlap()) { const drop = new Set(roundsOf(o, null, depth + 1).map(rdId)); rs = rs.filter((rd) => !drop.has(rdId(rd))); } }
-    const evOrder = () => [...new Set(rs.map(evKey))];
-    if (ch("lastEv")) { const keep = new Set(evOrder().slice(-ch("lastEv").v)); rs = rs.filter((rd) => keep.has(evKey(rd))); }
-    if (ch("prevEv")) { const n = ch("prevEv").v, o = evOrder(); const keep = new Set(o.slice(-2 * n, -n)); rs = rs.filter((rd) => keep.has(evKey(rd))); }
-    if (ch("last")) rs = rs.slice(-ch("last").v);
-    if (ch("prev")) { const n = ch("prev").v; rs = rs.slice(-2 * n, -n); }
-    const tot = (rd) => rd.shots.reduce((t, x) => t + (x.sg || 0), 0);
-    for (const t of ["best", "worst"]) {
-      const c = ch(t); if (!c) continue;
-      const n = c.v.pct ? Math.max(1, Math.round(rs.length * c.v.pct / 100)) : c.v.n;
-      const keep = new Set([...rs].sort((a, b) => tot(b) - tot(a)).slice(t === "best" ? 0 : Math.max(0, rs.length - n), t === "best" ? n : rs.length).map(rdId));
-      rs = rs.filter((rd) => keep.has(rdId(rd)));
-    }
-    if (ch("stretch")) rs = stretchOf(rs, ch("stretch").v);
+    const evOrder = () => [...new Set(rs.map(evKey))], tot = (rd) => rd.shots.reduce((t, x) => t + (x.sg || 0), 0);
+    const win = (c) => { const t = c.t;
+      if (t === "lastEv") { const keep = new Set(evOrder().slice(-c.v)); return rs.filter((rd) => keep.has(evKey(rd))); }
+      if (t === "prevEv") { const n = c.v, o = evOrder(), keep = new Set(o.slice(-2 * n, -n)); return rs.filter((rd) => keep.has(evKey(rd))); }
+      if (t === "last") return rs.slice(-c.v);
+      if (t === "prev") return rs.slice(-2 * c.v, -c.v);
+      if (t === "best" || t === "worst") { const n = c.v.pct ? Math.max(1, Math.round(rs.length * c.v.pct / 100)) : c.v.n;
+        const keep = new Set([...rs].sort((a, b) => tot(b) - tot(a)).slice(t === "best" ? 0 : Math.max(0, rs.length - n), t === "best" ? n : rs.length).map(rdId)); return rs.filter((rd) => keep.has(rdId(rd))); }
+      if (t === "stretch") return stretchOf(rs, c.v);
+      return rs; };
+    for (const t of ["lastEv", "prevEv", "last", "prev", "best", "worst", "stretch"]) for (const c of chAll(t)) {
+      const w = win(c); if (!c.out) rs = w; else { const drop = new Set(w.map(rdId)); rs = rs.filter((rd) => !drop.has(rdId(rd))); } }
     return rs;
   }
   /** the same rounds with their other stats (fairways, GIR, proximity …): every round (not only SG ones) */
@@ -246,8 +248,9 @@ export async function render(main) {
     const chips = s.chips;
     let all = [...raw(s)].sort((a, b) => dk(a.date).localeCompare(dk(b.date))).filter(baseOk(chips));
     if (chips.some((c) => WINDOW_TYPES.has(c.t))) { const ids = new Set(sgSet.map(rdId)), evs = new Set(sgSet.map(evKey)); all = all.filter((rd) => ids.has(rdId(rd)) || (rd.eventLevel && evs.has(evKey(rd)))); }
-    const gs = gearOf(chips);
+    const gs = gearOf(chips), gx = gearOf(chips, true);
     if (gs) all = all.map((rd) => { const obs = (rd.obs || []).filter((o) => gearHit(o, gs)); return { ...rd, obs }; }).filter((rd) => rd.obs.length);
+    if (gx) all = all.map((rd) => { const obs = (rd.obs || []).filter((o) => !gearHit(o, gx)); return { ...rd, obs }; }).filter((rd) => rd.obs.length);
     if (s.who?.kind === "prod") { const hit = prodTest(s); all = all.map((rd) => ({ ...rd, obs: (rd.obs || []).filter(hit) })).filter((rd) => rd.obs.length); }
     return all;
   }
@@ -282,11 +285,13 @@ export async function render(main) {
   const kindOf = (t) => (["last", "prev", "lastEv", "prevEv", "best", "worst", "stretch"].includes(t) ? "recent" : t === "xevent" ? "event" : t === "xround" ? "round" : t === "xdates" ? "dates" : t);
   function addChip(s, c) {
     const single = ["last", "prev", "lastEv", "prevEv", "best", "worst", "stretch", "rest"];
-    if (kindOf(c.t) === "recent") s.chips = s.chips.filter((x) => kindOf(x.t) !== "recent");
+    /* (update 1613) out: a filter that leaves those rounds (or shots) out; one recent-form window kept and one left out at most */
+    const same = (x) => !!x.out === !!c.out;
+    if (kindOf(c.t) === "recent") s.chips = s.chips.filter((x) => !(kindOf(x.t) === "recent" && same(x)));
     else if (single.includes(c.t)) s.chips = s.chips.filter((x) => x.t !== c.t);
     /* (update 1343) a filter put on every box takes the place of the same filter in each box (it then shows once, above them) */
-    if (c.all) s.chips = s.chips.filter((x) => !(x.t === c.t && JSON.stringify(x.v) === JSON.stringify(c.v)));
-    if (!s.chips.some((x) => x.t === c.t && JSON.stringify(x.v) === JSON.stringify(c.v))) s.chips = [...s.chips, c];
+    if (c.all) s.chips = s.chips.filter((x) => !(x.t === c.t && same(x) && JSON.stringify(x.v) === JSON.stringify(c.v)));
+    if (!s.chips.some((x) => x.t === c.t && same(x) && JSON.stringify(x.v) === JSON.stringify(c.v))) s.chips = [...s.chips, c];
     const order = KINDS.map(([k]) => k);
     s.chips.sort((a, b) => order.indexOf(kindOf(a.t)) - order.indexOf(kindOf(b.t)));
   }
@@ -430,7 +435,13 @@ export async function render(main) {
     const body = el("div", { class: "cx-fbody" });
     const rsFor = (kind) => (all ? slotsAll().filter((x) => x.who).flatMap((x) => roundsOf(x, kind)) : roundsOf(s, kind));
     const count = (rs, fn) => { const m = new Map(); for (const rd of rs) { const k = fn(rd); if (k == null || k === "") continue; m.set(k, (m.get(k) || 0) + 1); } return m; };
-    const opt = (label, n, chip) => el("button", { type: "button", class: "cx-opt", onclick: () => { close(); put(chip); draw(); } }, [el("span", {}, label), n != null ? el("span", { class: "cx-n" }, `${n} rds`) : null]);
+    /* (update 1613) every kind (not "Exclude the other group"): Include these, or Leave these out (the chip then reads "Not …") */
+    let incl = editing ? !(editing.out || /^x/.test(editing.t)) : true;
+    const asPicked = (chip) => (incl || chip.t === "rest" ? chip : { ...chip, out: true, label: `Not ${chip.label}` });
+    const inclRow = (onChange = null, inLabel = "Include these") => { const row = el("div", { class: "cx-seg cx-dmode", role: "group", "aria-label": "Include or leave out" });
+      const paint = () => mount(row, [[true, inLabel], [false, "Leave these out"]].map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${incl === v ? " on" : ""}`, "aria-pressed": String(incl === v), onclick: () => { incl = v; paint(); onChange?.(); } }, l)));
+      paint(); return row; };
+    const opt = (label, n, chip) => el("button", { type: "button", class: "cx-opt", onclick: () => { close(); put(asPicked(chip)); draw(); } }, [el("span", {}, label), n != null ? el("span", { class: "cx-n" }, `${n} rds`) : null]);
     const showKind = (kind) => {
       const rs = rsFor(kind);
       let items = [];
@@ -472,14 +483,12 @@ export async function render(main) {
         /* (update 1276) date ranges to keep or to leave out: quick ranges, or any From / To (both the same day for one day); add as many as wanted */
         const ds = rs.map((rd) => dk(rd.date)).filter(Boolean).sort(), first = ds[0] || "", last = ds.at(-1) || "";
         const ed = editing && (editing.t === "dates" || editing.t === "xdates") ? editing : null;
-        let mode = ed?.t === "xdates" ? "out" : "keep";
+        let mode = incl ? "keep" : "out"; /* (update 1613: the shared Include / Leave out) */
         const a = el("input", { type: "date", class: "cx-date", "aria-label": "From", min: first || null, max: last || null, value: ed?.v?.from || "" }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To", min: first || null, max: last || null, value: ed?.v?.to || "" });
         const add = (from, to) => { if (!from && !to) return; if (from && to && from > to) [from, to] = [to, from]; const v = { from: from || null, to: to || null }; close(); put(mode === "keep" ? { t: "dates", v, label: dLabel(v) } : { t: "xdates", v, label: xLabel(v) }); draw(); };
         const iso = (dt) => dk(dt), ago = (n) => { const d = new Date(last ? `${last}T12:00:00` : Date.now()); d.setDate(d.getDate() - n); return iso(d); };
-        const modeRow = el("div", { class: "cx-seg cx-dmode", role: "group", "aria-label": "Keep or leave out" });
-        const drawMode = () => mount(modeRow, [["keep", "Include these dates"], ["out", "Leave these out"]].map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${mode === v ? " on" : ""}`, "aria-pressed": String(mode === v), onclick: () => { mode = v; drawMode(); go.textContent = mode === "keep" ? "Add these dates" : "Leave these dates out"; } }, l)));
-        const go = el("button", { type: "button", class: "cx-go sm", onclick: () => { if (!a.value && !b.value) { a.focus(); return; } add(a.value, b.value || null); } }, "Add these dates");
-        drawMode();
+        const go = el("button", { type: "button", class: "cx-go sm", onclick: () => { if (!a.value && !b.value) { a.focus(); return; } add(a.value, b.value || null); } }, mode === "keep" ? "Add these dates" : "Leave these dates out");
+        const modeRow = inclRow(() => { mode = incl ? "keep" : "out"; go.textContent = mode === "keep" ? "Add these dates" : "Leave these dates out"; }, "Include these dates");
         const quick = last ? el("div", { class: "cx-dquick" }, [["Last 30 days", 30], ["Last 90 days", 90], ["Last 6 months", 182], ["Last 12 months", 365]].map(([l, n]) => el("button", { type: "button", class: "cx-dq", onclick: () => add(ago(n), last) }, l))) : null;
         extra = [modeRow, quick, el("p", { class: "cx-muted" }, first ? `Their rounds here run ${dLabel({ from: first, to: last })}. Add more than one range to keep (or leave out) several; for one day, pick it for both.` : "No rounds with dates here yet."),
           el("label", { class: "cx-dl" }, ["From", a]), el("label", { class: "cx-dl" }, ["To", b]), go];
@@ -489,9 +498,9 @@ export async function render(main) {
         const list = el("div", { class: "cx-list" });
         const fill = () => { const t = inp.value.trim().toLowerCase(); mount(list, all.filter((e) => !t || e.l.toLowerCase().includes(t)).slice(0, 150).map((e) => opt(e.l, e.n, { t: "pl", v: e.k, label: fullName(e.l) }))); };
         inp.addEventListener("input", fill); fill();
-        extra = [inp, el("p", { class: "cx-muted" }, "Only these players’ shots. Pick more than one for any of them."), list];
+        extra = [inp, el("p", { class: "cx-muted" }, "Only these players’ shots (or, left out, everyone else’s). Pick more than one for any of them."), list];
       } else if (kind === "rest") items = [opt(`Leave out every round that\u2019s in ${tag === "A" ? "B" : "A"}`, null, { t: "rest", v: 1, label: `Excluding ${tag === "A" ? "B" : "A"}` }), el("p", { class: "cx-muted" }, `For example: A is the last 5 events, B is 2026 excluding A, so B is the rest of 2026.`)];
-      mount(body, [el("button", { type: "button", class: "cx-back", onclick: () => showKinds() }, "‹ All filters"), ...(extra || (items.length ? items : [el("p", { class: "cx-muted" }, "Nothing to pick with the other filters on.")]))]);
+      mount(body, [el("button", { type: "button", class: "cx-back", onclick: () => showKinds() }, "‹ All filters"), kind === "rest" || kind === "dates" ? null : inclRow(), ...(extra || (items.length ? items : [el("p", { class: "cx-muted" }, "Nothing to pick with the other filters on.")]))]);
     };
     const showKinds = () => mount(body, KINDS.filter(([k]) => (k !== "rest" || (!all && slotsAll().length === 2 && overlap())) && (all ? slotsAll().filter((x) => x.who).every((x) => kindOk(x.who, k)) && k !== "pl" : kindOk(s.who, k))).map(([k, l]) => el("button", { type: "button", class: "cx-opt", onclick: () => showKind(k) }, [el("span", {}, l), el("span", { class: "cx-n" }, "›")])));
     if (startKind) showKind(startKind); else showKinds();
@@ -517,7 +526,7 @@ export async function render(main) {
     const one = oneWho(), prodPl = S.mode === "prod" && S.prodBy === "player";
     /* (update 1248) the box's main pick: a player (player vs player), products (from every player), a product from one player's
        bag, or nothing (player vs self: the player is picked once, above, and the boxes differ by their filters) */
-    const whoBtn = prodPl ? el("button", { type: "button", class: "cx-who", onclick: () => addFilter(s, tag, "gear") }, [s.chips.some((c) => c.t === "gear") ? "Another product" : "Pick a product", el("span", { class: "cx-caret" }, " ▾")])
+    const whoBtn = prodPl ? el("button", { type: "button", class: "cx-who", onclick: () => addFilter(s, tag, "gear") }, [s.chips.some((c) => c.t === "gear" && !c.out) ? "Another product" : "Pick a product", el("span", { class: "cx-caret" }, " ▾")])
       : one ? null
         : el("button", { type: "button", class: "cx-who", onclick: () => pickWho(s, tag) }, [s.who ? whoName(s.who) : S.mode === "prod" ? "Pick products" : "Pick a player", el("span", { class: "cx-caret" }, " ▾")]);
     const many = slotsAll().length > 1;
@@ -636,7 +645,7 @@ export async function render(main) {
     const list = slotsAll(), royale = true; /* (update 1326: no head to head) */
     const ready = list.every((x) => x.who) && !loading();
     const ns = list.map((x) => roundsOf(x).length);
-    const noProd = S.mode === "prod" && S.prodBy === "player" && list.some((x) => !x.chips.some((c) => c.t === "gear"));
+    const noProd = S.mode === "prod" && S.prodBy === "player" && list.some((x) => !x.chips.some((c) => c.t === "gear" && !c.out));
     const empty = list.findIndex((x, i) => !ns[i]);
     const why = list.some((x) => !x.who) ? (S.mode === "prod" ? `Pick products for every box.` : oneWho() ? "Pick a player." : `Pick a player for every box.`)
       : loading() ? "Loading rounds…" : list.some((x) => x.who?.kind) && fieldWhy ? fieldWhy : noProd ? "Pick a product for every box." : empty >= 0 ? `${TAGS[empty]} has no rounds with those filters. Take a filter off.` : "";
@@ -785,7 +794,7 @@ export async function render(main) {
     const a = S.A.who, b = S.B.who;
     if (!a || !b || a.kind || b.kind || a.members || b.members) return null;
     if (a.key !== b.key) return "players";
-    return [S.A, S.B].some((s) => s.chips.some((c) => c.t === "gear")) ? "switch" : "self";
+    return [S.A, S.B].some((s) => s.chips.some((c) => c.t === "gear" && !c.out)) ? "switch" : "self";
   }
   function niceTicks(lo, hi, n = 4) {
     const raw0 = (hi - lo) / n || 1, mag = 10 ** Math.floor(Math.log10(raw0)), st = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw0) || raw0;
@@ -1212,7 +1221,7 @@ ${mark ? `<line class="cx-rm" x1="${X(mark.x).toFixed(1)}" x2="${X(mark.x).toFix
   function raceN(E) {
     const ws = E.map((e) => e.s.who);
     if (!ws.every((w) => w && !w.kind && !w.members)) return null;
-    const one = ws.every((w) => w.key === ws[0].key), gear = E.some((e) => e.s.chips.some((c) => c.t === "gear"));
+    const one = ws.every((w) => w.key === ws[0].key), gear = E.some((e) => e.s.chips.some((c) => c.t === "gear" && !c.out));
     const kind = !one ? "players" : gear ? "switch" : "self";
     const pts = (X) => X.rs.map((rd, i) => ({ t: Date.parse(dk(rd.date)), v: X.per[i] })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
     const P = E.map((e) => pts(e.X));
