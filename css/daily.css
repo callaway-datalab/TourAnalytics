@@ -6929,3 +6929,8 @@ html[data-theme] .sp .sp-card.on strong { color: var(--gold); }
   html[data-theme] .actas-bar .actas-stop { padding: 4px 12px !important; font-size: 0.8rem !important; }
   html[data-theme] body.acting-as main { padding-bottom: 60px; }
 }
+/* (update 1594) Player types list: level + total on one line, the four parts' percentiles on the next, always on one line */
+.td.pt-pop .pt-row { row-gap: 0; }
+.td.pt-pop .pt-row > .pt-rk, .td.pt-pop .pt-row > .pt-mini { grid-row: 1 / span 2; }
+.td.pt-pop .pt-row > .pt-pcts { grid-column: 3 / -1; grid-row: 2; display: block; font-size: 0.72rem; color: var(--td-mute); font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.01em; }
+@media (max-width: 420px) { .td.pt-pop .pt-row > .pt-pcts { font-size: 0.68rem; } }

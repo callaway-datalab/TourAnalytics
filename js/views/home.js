@@ -1416,7 +1416,10 @@ export async function render(main, { previewClient } = {}) {
     const top10 = (xs) => { if (!xs.length) return null; const t = xs.slice(0, 5); return t.reduce((a, p) => a + p.v, 0) / t.length; };
     const open = async (t) => { const xs = by.get(t.id) || []; if (!xs.length) return; import("../usage.js").then((u) => u.trackEvent("types_tap")).catch(() => {}); // (update 1476)
       const { popup } = await import("./insightPages.js"); let close = null;
-      const rows = xs.map((p, i) => { const r = el("button", { type: "button", class: "pt-row" }, [el("span", { class: "pt-rk" }, String(tieRank(xs.map((q) => q.v), p.v) ?? i + 1)), mini(p.P, 13), el("span", { class: "pt-nm" }, [el("b", {}, nameOf(p.k)), el("small", {}, [p.lv ? el("em", { class: `pt-lv-t pt-lv-${p.lv.toLowerCase()}` }, p.lv) : null, cats.map((c) => `${CSH[c]} ${p.P[c]}`).join(" · ")])]), el("span", { class: `pt-v ${p.v >= 0 ? "up" : "down"}` }, sg2(p.v))]);
+      const rows = xs.map((p, i) => { const r = el("button", { type: "button", class: "pt-row" }, [el("span", { class: "pt-rk" }, String(tieRank(xs.map((q) => q.v), p.v) ?? i + 1)), mini(p.P, 13), el("span", { class: "pt-nm" }, [el("b", {}, nameOf(p.k)), /* (update 1594) the level and the total percentile on a line of their own, the four parts on the next */
+          el("small", { class: "pt-lvl" }, [p.lv ? el("em", { class: `pt-lv-t pt-lv-${p.lv.toLowerCase()}` }, p.lv) : null, pc("TOTAL", p.k) != null ? `Total ${pc("TOTAL", p.k)}` : null]),
+]), el("span", { class: `pt-v ${p.v >= 0 ? "up" : "down"}` }, sg2(p.v)),
+          el("small", { class: "pt-pcts" }, cats.map((c) => `${CSH[c]} ${p.P[c]}`).join(" · "))]); /* (under the name and SG, so it fits on one line) */
         r.addEventListener("click", () => { close?.(); setCurrent({ key: p.k, label: nameOf(p.k) }); window.scrollTo({ top: 0 }); });
         /* (update 1212) a star beside each name: add them to (or take them off) your favorites without leaving the list */
         return el("div", { class: "pt-roww" }, [starEl(p.k, nameOf(p.k), () => { freshRepaint?.(); if (!isFresh()) drawOvTop().catch(() => {}); }), r]); });
