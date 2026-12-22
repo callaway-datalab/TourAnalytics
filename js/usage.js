@@ -44,6 +44,10 @@ function newVisit() {
   const d = new Date();
   visit = { id: `v${hhmm(d).replace(":", "")}${Math.random().toString(36).slice(2, 5)}`, day: dayOf(d), t: hhmm(d), d: DEV, s: [] };
   pend.visits++; step = null; if (page) addStep(page, null); jDirty = true;
+  /* (update 1607) saved 5 seconds in, not only at the minute: a short visit on a phone (opened, glanced at, swiped away)
+     was gone before the first save, so the sign-in counted but the visit didn't (Last seen days behind the last sign-in).
+     One more small write a visit. */
+  setTimeout(flush, 5000);
 }
 function addStep(p, how) {
   if (!visit) return;
