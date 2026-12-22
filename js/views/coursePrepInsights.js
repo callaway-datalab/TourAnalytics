@@ -12,7 +12,8 @@ import { playerTrails, trailSG, bucketOf, skillsOf } from "../courseShots.js";
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
 import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, roundsCard, setHoleOpener } from "./ciCards.js";
 import { playsOf } from "../coursePlays.js"; // (update 1598)
-import { sameCourse } from "../sg.js"; // (update 1200: the new page)
+import { sameCourse } from "../sg.js";
+import { holeCalls, parScoring } from "../courseCalls.js"; // (update 1200: the new page)
 // (update 951) a phone: the field's lie / distance detail (about 30 MB unpacked) isn't loaded here on top of the course maps; it ran
 // the phone out of memory and iPhone reloaded the page. Only the winners' distances column, which needs it, is left out.
 const PHONE_951 = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
@@ -106,9 +107,10 @@ export async function drawInsights(ctx, course) {
       const bar = el("div", { class: "ci8-tabs", role: "tablist" });
       const overview = () => {
         const talk = (G0?.talk || []).filter((x) => x.kick !== "Talking point"), full = el("div");
-        const btn = talk.length > 3 || (G0?.skill || []).length ? el("button", { type: "button", class: "ci8-more" }, "All talking points ›") : null;
+        const btn = talk.length || (G0?.skill || []).length ? el("button", { type: "button", class: "ci8-more" }, "All talking points ›") : null;
         if (btn) btn.addEventListener("click", () => { if (full.childElementCount) { mount(full, []); btn.textContent = "All talking points ›"; } else { mount(full, [safe("Summary", () => summarySec(I, H0, S0, null, course, meta, ["talk", "skill"]))]); btn.textContent = "Fewer ‹"; } });
-        const top3 = talk.length ? el("section", { class: "ci7 ci8-top3" }, [el("p", { class: "ci7-kick" }, "The week in a few lines"), el("ul", { class: "ci8-pts" }, talk.slice(0, 3).map((x) => el("li", {}, x.title))), btn, full]) : null;
+        const pts = (() => { try { return weekLines(I, H0, pinName); } catch (e) { console.warn("week lines", e); return []; } })();
+        const top3 = pts.length || btn ? el("section", { class: "ci7 ci8-top3" }, [el("p", { class: "ci7-kick" }, "The week at a glance"), el("ul", { class: "ci8-pts" }, pts.map((x) => el("li", { class: x.warn ? "warn" : null }, x.t))), btn, full]) : null;
         return [top3, safe("Scores", () => scoresCard(I)), safe("How it plays", () => playsCard(PL, { rank })),
           !PL && ctx.state?.isAdmin && meta.rawChunks ? el("section", { class: "ci7" }, [el("p", { class: "ci7-kick" }, "How it plays · day to day"), el("p", { class: "ci7-note" }, "Press Rebuild maps (Upload Data \u203a Strategy Maps) to work out how each round, hole and pin played here.")]) : null,
           safe("Where the scoring is", () => parCard(I)), safe("What wins here", () => winsCard(G0, () => skillSec(I, H0, S0, null, course, meta)))];
@@ -143,6 +145,26 @@ export async function drawInsights(ctx, course) {
   await draw();
 }
 
+/** (update 1598) the week at a glance: the hole to attack, the one to hold back on, any clear difference between the par 3s, 4s
+ * and 5s, and any blow-up holes (6%+ doubles or worse). [{ t, warn }] */
+export function weekLines(I, H, pinName = null) {
+  const C = holeCalls(I, H, pinName), P = parScoring(I), out = [], pc = (v) => `${Math.round(v * 100)}%`, sg = (v) => `${v > 0.005 ? "+" : v < -0.005 ? "\u2212" : ""}${Math.abs(v).toFixed(2)}`;
+  if (C?.holes?.length) {
+    const by = [...C.holes].sort((a, b) => b.f - a.f), at = by.find((o) => o.grp === "att"), hb = [...by].reverse().find((o) => o.grp === "hold");
+    out.push({ t: at ? `Attack No. ${at.h} (par ${at.par}): ${pc(at.b)} birdie or better against ${pc(at.g)} bogey or worse` : `No hole to attack: the best chance is No. ${by[0].h} (par ${by[0].par}), ${pc(by[0].b)} birdie or better` });
+    const lo = by.at(-1);
+    out.push({ t: hb ? `Hold back on No. ${hb.h} (par ${hb.par}): ${pc(hb.g)} bogey or worse against ${pc(hb.b)} birdie or better` : `No hole to hold back on: the toughest is No. ${lo.h} (par ${lo.par}), ${pc(lo.g)} bogey or worse` });
+  }
+  if (P?.rows?.length >= 2) {
+    const rs = [...P.rows].sort((a, b) => a.perHole - b.perHole), lo = rs[0], hi = rs.at(-1), nm = (r) => `par ${r.pp}s`;
+    if (hi.perHole - lo.perHole >= 0.15) out.push({ t: `The ${nm(lo)} are where the scoring is: ${sg(lo.perHole)} a hole, against ${rs.slice(1).map((r) => `${sg(r.perHole)} on the ${nm(r)}`).join(" and ")}` });
+    else out.push({ t: `Par 3s, 4s and 5s play about the same: within ${(hi.perHole - lo.perHole).toFixed(2)} a hole of each other` });
+  }
+  const blow = (C?.holes || []).filter((o) => o.d2 >= 0.06).sort((a, b) => b.d2 - a.d2);
+  if (blow.length) out.push({ warn: true, t: `\u26a0 Blow-up ${blow.length === 1 ? "hole" : "holes"}: ${blow.slice(0, 3).map((o) => `No. ${o.h} (${pc(o.d2)} double or worse)`).join(", ")}` });
+  return out;
+}
+
 /** (update 1363) the Summary: Home's Talking Points, Player Outlook and Skill Importance as bullet points (each card's headline,
  * then its numbers under it); Hole Strategy stays on Home */
 export function summarySec(I, H, S, who, course, meta, only = null) { /* (update 1598) only: the groups to show */
@@ -168,7 +190,7 @@ export function skillSec(I, H, S, who, course, meta) {
   const scale = { tot: Math.max(0.001, ...A.map((x) => dOf(x.chart.rows[0] || {}))), row: Math.max(0.001, ...A.flatMap((x) => x.chart.rows.slice(1).map(dOf))) };
   const charts = A.map((x) => skillChart(x.chart, { OTT: "Off the Tee", APP: "Approach", ARG: "Around the Green", PUTT: "Putting" }[x.c], x.decides ? "Total" : null, scale)).filter(Boolean);
   if (!charts.length) return null;
-  return sec("SKILL IMPORTANCE \u2013 PERFORMANCE VS TOP 10 FINISHERS", el("div", { class: "ci-skw" }, charts), `Strokes gained per round at ${course.name} (each part’s total, then by distance; off the tee, by club), against this course’s own field. Diff.: ${who ? who.label : "the rest of the field"} against the Top 10 (minus: behind, plus: ahead).`, "ci-sk");
+  return sec("WHERE THE TOP 10 GAIN \u00b7 BY DISTANCE AND CLUB", el("div", { class: "ci8-gapw" }, charts), `Each bar: how many more strokes a round the Top 10 finishers gain than ${who ? who.label : "the rest of the field"} at ${course.name}, from that distance (off the tee, with that club). Longer: matters more. The totals share one scale, the distances another. Under each: the two numbers, strokes gained against this course's own field.`, "ci-sk");
 }
 /* (update 1489) Skill Importance with a player: each part of the game against the Top 10 here (Skill Importance's own Totals when the
    course has shot data, else the stats file's), then the holes and skills */
@@ -179,21 +201,18 @@ function skillDbl(sm, who, course, pair) {
   return sec("SKILL IMPORTANCE \u2013 PERFORMANCE VS TOP 10 FINISHERS", [d ? el("div", { class: "ci2-vcol ci-dparts" }, [el("h3", { class: "ci2-sub" }, "Parts of the game \u00b7 strokes gained a round"), d]) : null, pair].filter(Boolean),
     `${who.label} (filled) against the Top 10 finishers at ${course.name} (hollow), each season’s own Top 10 · strokes gained a round · green: ahead, red: behind · tap a hole to open it`, "ci-sk");
 }
-function skillChart(c, kick, key = null, scale = null) { /* (update 1487) scale: { tot, row }: the first row (a part's total) and the rest shaded on their own scales, shared across the charts */
-  const rows = (c.rows || []).filter((r) => r.a != null || r.b != null); if (!rows.length) return null;
-  const f3 = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
-  const absV = rows.flatMap((r) => [Math.abs(r.a ?? 0), Math.abs(r.b ?? 0)]).sort((p, q) => q - p);
-  const mx = Math.max(0.001, absV[1] && absV[0] > absV[1] * 2.5 ? absV[1] * 1.3 : absV[0] || 0);
-  const bar = (v, cls) => { if (v == null) return el("div", { class: `td-sk-bar ${cls}` }, [el("span", { class: "td-sk-none" }, "—")]); const w = Math.min(50, (Math.abs(v) / mx) * 50);
-    return el("div", { class: `td-sk-bar ${cls}` }, [el("i", { class: v >= 0 ? "pos" : "neg", style: `width:${w.toFixed(1)}%;${v >= 0 ? "left:50%" : `left:${(50 - w).toFixed(1)}%`}` }), el("span", { class: v >= 0 ? "up" : "down" }, f3(v))]); };
-  const dvOf = (r) => (r.a != null && r.b != null ? r.b - r.a : null), mxD = Math.max(0.001, ...rows.map((r) => Math.abs(dvOf(r) ?? 0)));
-  return el("div", { class: "td-chart td-skill ci-skc" }, [el("div", { class: "td-kick mute" }, kick),
-    el("div", { class: "td-sk-rows" }, [el("div", { class: "td-sk-row td-sk-hd" }, [el("span", {}, ""), el("span", {}, ""), el("span", { class: "td-sk-d" }, "Diff.")]),
-      ...rows.map((r, i) => { const dv = dvOf(r), m0 = scale ? (i === 0 ? scale.tot : scale.row) : mxD, t0 = dv == null ? 0 : 0.12 + 0.68 * Math.min(1, Math.abs(dv) / Math.max(0.001, m0));
-        return el("div", { class: `td-sk-row${key && r.k === key ? " key" : ""}` }, [el("span", { class: "td-sk-l" }, [r.k, key && r.k === key ? el("small", { class: "td-sk-tag" }, "decides it") : null]),
-          el("div", {}, [bar(r.b, "me"), bar(r.a, "top")]),
-          el("span", { class: "td-sk-d" }, dv == null ? "" : el("b", { class: "td-sk-dv", style: `background:rgba(${dv >= 0 ? "48,209,88" : "255,69,58"},${t0.toFixed(2)})` }, f3(dv)))]); })]),
-    el("div", { class: "td-legend" }, [el("span", { class: "gray" }, c.lb || "Rest of the field"), el("span", { class: "gold" }, c.la || "Top 10")])]);
+function skillChart(c, kick, key = null, scale = null) { /* (update 1598) one bar a row: the gap (how much more the Top 10 gain a round), on a
+   scale shared across the four parts (the totals on one, every distance or club on another); the two numbers under the row's name */
+  const rows = (c.rows || []).filter((r) => r.a != null && r.b != null); if (!rows.length) return null;
+  const f2 = (v) => `${v > 0.004 ? "+" : v < -0.004 ? "\u2212" : ""}${Math.abs(v).toFixed(2)}`, Z = rows.some((r) => r.a - r.b < -0.004) ? 18 : 0; /* the zero line, % from the left: room for a gap the other way only when there is one */
+  return el("div", { class: "ci8-gapc" }, [el("p", { class: "ci8-gk" }, kick),
+    ...rows.map((r, i) => { const g = r.a - r.b, m = Math.max(0.001, scale ? (i === 0 ? scale.tot : scale.row) : Math.max(...rows.map((x) => Math.abs(x.a - x.b))));
+      const w = g >= 0 ? Math.min(100 - Z, ((100 - Z) * g) / m) : Math.min(Z, (Z * -g) / m);
+      return el("div", { class: `ci8-gr${i === 0 ? " tot" : ""}${key && r.k === key ? " key" : ""}` }, [
+        el("span", { class: "ci8-gl" }, [el("b", {}, r.k), key && r.k === key ? el("em", { class: "ci8-tag" }, "Decides it") : null]),
+        el("b", { class: `ci8-gv num ${g >= 0.005 ? "up" : g <= -0.005 ? "dn" : ""}` }, f2(g)),
+        el("span", { class: "ci8-gt", style: `--z:${Z}%` }, el("i", { class: g >= 0 ? "up" : "dn", style: g >= 0 ? `left:${Z}%;width:${w.toFixed(1)}%` : `left:${(Z - w).toFixed(1)}%;width:${w.toFixed(1)}%` })),
+        el("small", { class: "ci8-gn" }, `Top 10 ${f2(r.a)} · ${c.lb === "Rest of the field" ? "field" : c.lb} ${f2(r.b)}`)]); })]);
 }
 
 
@@ -430,4 +449,4 @@ function vsTop(H, S, name, first, openHole, bare = false) { /* (update 1489) bar
   return [sec("AGAINST THE TOP 10 HERE", [pair],
     "The Top 10 here (hollow) against " + (S.field ? "the field" : first) + " (filled) \u00b7 holes: average score to par, even par in the middle, a lower score to the left; the number: strokes more (+) or fewer (\u2212) than the Top 10 \u00b7 skills: strokes gained a round, lowest to highest \u00b7 green: ahead, red: behind \u00b7 tap a hole to open it")];
 }
-export { holeShots as __holeShots, appDist as __appDist, scores as __scores, targetMix, vsTop as __vsTop, skillDbl as __skillDbl }; // (test pages only; targetMix: the course report, update 1063)
+export { holeShots as __holeShots, appDist as __appDist, scores as __scores, targetMix, vsTop as __vsTop, skillDbl as __skillDbl, skillChart as __skillChart }; // (test pages only; targetMix: the course report, update 1063)

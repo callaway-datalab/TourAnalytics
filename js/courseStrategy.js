@@ -92,11 +92,15 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
   out.skillAll = cat.map((x) => { const rs = [...x.rs].sort((a, b) => ydsOf(a.b) - ydsOf(b.b));
     return { c: x.c, decides: catS[0]?.c === x.c, chart: { type: "pair", la: "Top 10", lb: mine ? first : "Rest of the field", rows: [{ k: "Total", a: x.top, b: mine ? x.me : x.rest }, ...(rs.length > 1 ? rs.map((r) => ({ k: r.b, a: r.top, b: mine ? r.me : r.rest })) : [])] } }; });
   // ---- Skill Importance: each part of the game (biggest edge first), its distances ----
-  for (const x of catS.slice(0, 3)) {
+  /* (update 1598) each one its own place, not "what wins" three times: which part decides it, then the next, and its share of the Top 10's edge */
+  const gapAll = catS.reduce((t, x) => t + Math.max(0, x.d), 0);
+  const rankT = (x, i) => { const sh = gapAll > 0 && x.d > 0 ? ` (${Math.round((100 * x.d) / gapAll)}% of their edge)` : "", nmC = CATN[x.c];
+    return i === 0 ? `${nmC} decides it at ${nm}: the top 10 gain ${p2(x.d)} a round more${sh}` : i === 1 ? `Next most: ${nmC.toLowerCase()}, ${p2(x.d)} a round${sh}` : `Then ${nmC.toLowerCase()}, ${p2(x.d)} a round${sh}`; };
+  for (const [i, x] of catS.slice(0, 3).entries()) {
     const rs = [...x.rs].sort((a, b) => (x.c === "PUTT" ? ydsOf(a.b) - ydsOf(b.b) : ydsOf(a.b) - ydsOf(b.b)));
     const kb = [...x.rs].sort((a, b) => b.d - a.d)[0];
-    out.skill.push({ kick: "Skill importance", title: `What wins at ${nm}: ${CATN[x.c]}`,
-      lines: [`The top 10 gain ${p2(x.d)} per round more than the rest of the field in ${CATN[x.c].toLowerCase()} (${p2(x.top)} against ${p2(x.rest)})`,
+    out.skill.push({ kick: "Skill importance", title: rankT(x, i),
+      lines: [`Top 10 ${p2(x.top)} a round in ${CATN[x.c].toLowerCase()}, the rest of the field ${p2(x.rest)}`,
         rs.length > 1 && kb ? `Most of it from ${kb.b}: ${p2(kb.d)} per round` : null,
         mine ? `${who.label}: ${p2(x.me)} per round here` : null].filter(Boolean),
       chart: rs.length > 1 ? { type: "pair", la: "Top 10", lb: mine ? first : "Rest of the field", rows: rs.map((r) => ({ k: r.b, a: r.top, b: mine ? r.me : r.rest })) } : null });

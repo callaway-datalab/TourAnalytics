@@ -6991,3 +6991,21 @@ html[data-theme] .ci8-rd.big { background: color-mix(in srgb, var(--bx-gold) 7%,
   html[data-theme] :is(.ci7-scores, .ci8-plays) .ci7-tile { padding: 8px 2px; } html[data-theme] :is(.ci7-scores, .ci8-plays) .ci7-tile b { font-size: 19px; }
   html[data-theme] :is(.ci7-scores, .ci8-plays) .ci7-tile span { letter-spacing: 0.04em; } html[data-theme] :is(.ci7-scores, .ci8-plays) .ci7-tile small { font-size: 10.5px; } }
 html[data-theme] .ci8-tb :is(th, td) { text-align: left !important; } html[data-theme] .ci8-tb :is(th, td).n { text-align: right !important; } html[data-theme] .ci8-tb th { background: none !important; }
+/* (update 1598) Where the Top 10 gain: one bar a row, the gap */
+html[data-theme] .ci8-gapw { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+html[data-theme] .ci8-gapc { min-width: 0; padding: 0 16px; border-left: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+html[data-theme] .ci8-gapc:first-child { padding-left: 0; border-left: 0; } html[data-theme] .ci8-gapc:last-child { padding-right: 0; }
+@media (max-width: 1180px) { html[data-theme] .ci8-gapw { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; } html[data-theme] .ci8-gapc:nth-child(odd) { padding-left: 0; border-left: 0; } html[data-theme] .ci8-gapc:nth-child(even) { padding-right: 0; } }
+@media (max-width: 560px) { html[data-theme] .ci8-gapw { grid-template-columns: minmax(0, 1fr); } html[data-theme] .ci8-gapc { padding: 0 !important; border-left: 0 !important; } html[data-theme] .ci8-gapc + .ci8-gapc { padding-top: 14px !important; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); } }
+html[data-theme] .ci8-gk { margin: 0 0 6px; font: 800 11px var(--font-body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--pm-soft); }
+html[data-theme] .ci8-gr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent); }
+html[data-theme] .ci8-gr.tot { border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+html[data-theme] .ci8-gl { min-width: 0; } html[data-theme] .ci8-gl b { font: 600 13.5px var(--font-body); color: var(--ink); } html[data-theme] .ci8-gr.tot .ci8-gl b { font-weight: 800; }
+html[data-theme] .ci8-gn { grid-column: 1 / -1; font-size: 11px; color: var(--pm-mute); }
+html[data-theme] .ci8-gt { grid-column: 1 / -1; }
+html[data-theme] .ci8-gt { position: relative; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+html[data-theme] .ci8-gt::before { content: ""; position: absolute; left: var(--z); top: -3px; bottom: -3px; border-left: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+html[data-theme] .ci8-gt i { position: absolute; top: 0; bottom: 0; border-radius: 3px; } html[data-theme] .ci8-gt i.up { background: var(--bx-gold); } html[data-theme] .ci8-gt i.dn { background: #4da3ff; }
+html[data-theme] .ci8-gr.key .ci8-gt i.up { background: #f0b440; box-shadow: 0 0 0 1px #f0b440; }
+html[data-theme] .ci8-gv { text-align: right; font: 800 13.5px var(--font-body); } html[data-theme] .ci8-gv.up { color: var(--bx-gold); } html[data-theme] .ci8-gv.dn { color: #4da3ff; }
+html[data-theme] .ci8-pts li.warn { color: var(--pm-loss); }
