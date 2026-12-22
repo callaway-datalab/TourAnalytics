@@ -4,10 +4,10 @@
 //   Entered Rounds or Practice). Players see the same dashboard on their own My Stats page (see sgDashboard.js).
 import { tieRank } from "../rankTie.js"; // (update 1398)
 import { internalHash, hashViewOf } from "../pageUrls.js"; // (update 1004)
-import { el, mount, num, subNav, relocateSectionNav } from "../ui.js";
+import { el, mount, num, relocateSectionNav } from "../ui.js";
 import { adminAllClients, watchAdminDatasets, publishFieldStats, fieldStatsSource, getFieldStats } from "../store.js";
 import { loadDatasetPlayers, loadErrorText, reloadPlayerRows, isLiteDevice, setBigData } from "../fieldCache.js";
-import { publishFieldDetail, detailSource, getFieldDetail, billingState, unpauseOnce, activeTour } from "../fieldStore.js";
+import { publishFieldDetail, detailSource, getFieldDetail, unpauseOnce, activeTour } from "../fieldStore.js";
 import { playerPicker } from "../playerPicker.js";
 import { detectColumns, isShotData, prepare, buildFieldSummary, summaryPlayers } from "../sg.js";
 import { sgDashboard } from "../sgDashboard.js";

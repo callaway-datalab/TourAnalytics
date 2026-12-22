@@ -13,9 +13,9 @@ import { el, mount } from "./ui.js";
 import { tieRank } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { getState } from "./auth.js";
 import { watchClientDatasets, getDatasetRows, getFieldStats, uploadDocument, logReportRun } from "./store.js";
-import { detectColumns, isShotData, prepare, summaryPlayers, sliceTotals, sgBy, CATEGORIES, shortDate, defaultMinRounds, statRounds, statAgg, statDef, playedRd, fmtStat, statsIn, gearInfo, formWord } from "./sg.js";
-import { watchPlayerRounds, getAllRounds } from "./rounds.js";
-import { roundToPrepared, enteredPlayers, ENTERED_IDX } from "./roundCalc.js";
+import { detectColumns, isShotData, prepare, summaryPlayers, sliceTotals, CATEGORIES, shortDate, statRounds, statAgg, statDef, playedRd, fmtStat, statsIn, gearInfo, formWord } from "./sg.js";
+import { watchPlayerRounds } from "./rounds.js";
+import { roundToPrepared, ENTERED_IDX } from "./roundCalc.js";
 import { PdfDoc, wrap, textWidth } from "./pdfLite.js";
 import { eventBarsOf, drawEventBars, eventBarsHeight } from "./pdfCharts.js";
 import { formN } from "./defs.js"; // (update 814: the shared form window)
@@ -23,7 +23,6 @@ import { formN } from "./defs.js"; // (update 814: the shared form window)
 const PROD_COLORS = ["#2f9bff", "#30d158", "#ff9f0a", "#bf5af2", "#ff453a", "#64d2ff", "#ff375f", "#5e5ce6", "#00c7be", "#a2845e"];
 
 const CAT_NAME = Object.fromEntries(CATEGORIES.map(([k, l]) => [k, l]));
-const STEADY = 0.05; // a change smaller than ±0.05 strokes per round counts as steady
 // always 2 decimals (the Detail list)
 const fmt2 = (v) => (v == null || !Number.isFinite(v) ? "\u2014" : `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(2)}`);
 // (tiny numbers get a third decimal, so nothing shows as "−0.00")
@@ -33,29 +32,6 @@ const day = (d) => { const t = typeof d === "number" ? d : Date.parse(d); return
 const fmtDate = (d) => { const t = day(d); return t == null ? String(d || "") : new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 
-/* ============================== the numbers ============================== */
-/**
- * me: { key, label, rounds }  field: [{ key, label, rounds, summaryOnly? }]  (prepared rounds, as on the stats page)
- * opts: { from, to (ms or null), cats: ["OTT", …], byProduct, idx }
- */
-/** (update 252) What the AI summary is given: the headline numbers, each part of the game, the trend, the strengths
- *  and what's costing strokes, the best and toughest rounds. Not every round (that's what made each summary cost
- *  about 3 cents). */
-export function aiDigest(a) {
-  const pick = (o, ks) => (o ? Object.fromEntries(ks.filter((k) => o[k] != null).map((k) => [k, o[k]])) : null);
-  const rd = (x) => ({ event: x.event, date: String(x.date || "").slice(0, 10), round: x.roundNo, sg: x.value });
-  return {
-    player: a.me?.label, from: a.from ? String(new Date(a.from).toISOString()).slice(0, 10) : null, to: a.to ? String(new Date(a.to).toISOString()).slice(0, 10) : null,
-    tour: a.tour || null, comparedWith: a.compared, minRounds: a.minRounds,
-    overall: pick(a.overall, ["value", "rounds", "rank", "of", "fieldAvg"]),
-    byCategory: (a.byCat || []).map((c) => pick(c, ["name", "value", "rank", "of", "fieldAvg"])),
-    trendByCategory: (a.catTrend || []).map((t) => ({ cat: t.cat, change: t.change })),
-    form: a.form ? pick(a.form, ["first", "last"]) : null, halves: a.halves ? pick(a.halves, ["n", "early", "late"]) : null,
-    strengths: (a.elite || []).map((e) => e.title), rising: (a.rising || []).map((r) => r.title),
-    costingStrokes: (a.focus || []).slice(0, 4).map((f) => ({ title: f.title, detail: f.detail })),
-    bestEvents: (a.peaks || []).slice(0, 3).map(rd), toughestEvents: (a.valleys || []).slice(0, 3).map(rd), // (update 547)
-  };
-}
 // (update 556) a trend, the last stretch first: "Last 12 rounds gained +0.54 per round. 12 rounds before that gained +0.17 per round."
 const gl = (v) => (v != null && v < 0 ? `lost ${Math.abs(v).toFixed(2)}` : `gained ${fmtSG(v)}`);
 const trendWords = (n, w, t) => `Last ${n} ${w} ${gl(t.late)} per round. ${n} ${w} before that ${gl(t.early)} per round.`;
@@ -1797,35 +1773,6 @@ export async function makePlayerReport({ key, label, tour: tour0 = null, year = 
   return { bytes: out.bytes, name, rounds: out.a.overall.rounds };
 }
 
-/** (update 698) Compare → time frames of one player (seasons, the last 20 rounds against the 20 before, dates of your own):
- *  the season comparison report. frames: [{ label, keys: Set of round keys, from, to (ms), years: ["2025"] | null }]. */
-export async function makeFrameCompareReport({ key, label, frames: frames0, onStep = () => {} }) {
-  onStep("Loading the rounds\u2026");
-  const data = await loadSource("tour", key, label, { detail: true });
-  if (!data || !data.me.rounds.length) return null;
-  let field = data.field;
-  if (data.datasetId && getState().isAdmin && data.field.some((p) => p.summaryOnly) && !(await import("./fieldCache.js")).isLiteDevice()) {
-    onStep("Loading every player\u2019s rounds\u2026");
-    const full = await loadFullField(data.datasetId, data.field, data.me, data.idx).catch(() => null);
-    if (full) field = full.some((p) => p.key === key) ? full.map((p) => (p.key === key ? data.me : p)) : [data.me, ...full];
-  }
-  onStep("Working out the insights\u2026");
-  const mineKeys = new Set(data.me.rounds.map((rd) => rd.key));
-  // (a time frame's rounds found by their keys; when they don't match this data, by the dates)
-  const frames = frames0.map((f) => ({ ...f, keys: f.years?.length ? null : f.keys && [...f.keys].some((k) => mineKeys.has(k)) ? f.keys : null })).sort((p, q) => (p.from ?? 0) - (q.from ?? 0));
-  const inAny = (rd) => frames.some((f) => (f.keys ? f.keys.has(rd.key) : (() => { const t = day(rd.date); return t != null && t >= f.from && t <= f.to; })()));
-  const ownRs = data.me.rounds.filter(inAny), tours = [...new Set(ownRs.map((rd) => rd.tour || ""))], tour = tours.length === 1 ? tours[0] || null : null;
-  const cats = CATEGORIES.map(([k]) => k);
-  const from = Math.min(...frames.map((f) => f.from ?? Infinity)), to = Math.max(...frames.map((f) => f.to ?? -Infinity));
-  const a = analyzePerformance(data.me, field, { from: Number.isFinite(from) ? from : null, to: Number.isFinite(to) ? to : null, cats, byProduct: true, idx: data.idx, tour, mineKeys: new Set(ownRs.map((rd) => rd.key)) });
-  if (!a.overall.rounds) return { empty: true };
-  const compare = frames.map((f) => ({ label: f.label, keys: f.keys, from: f.from, to: f.to,
-    a: analyzePerformance(data.me, field, { from: f.from, to: f.to, cats, byProduct: false, idx: data.idx, tour, years: f.years || null, mineKeys: f.keys || null }) })).filter((q) => q.a.overall.rounds);
-  onStep("Making the PDF\u2026");
-  const bytes = buildReportPdf(a, { sourceLabel: "All rounds", logo: await loadLogo(), rangeLabel: compare.map((q) => q.label).join(" vs "), compare: compare.length > 1 ? compare : null });
-  logReportRun({ uid: getState().user?.uid, playerKey: key, source: "tour" }).catch(() => {});
-  return { bytes, name: `${String(label).replace(/[^\w -]/g, "")} comparison ${compare.map((q) => String(q.label).replace(/[^\w -]/g, "")).join(" vs ")}.pdf`.replace(/\s+/g, " ") };
-}
 
 /* ============================== the panel ============================== */
 /** "Auto-generate report" for one player. canSave: the admin can also put it in the player's reports. */

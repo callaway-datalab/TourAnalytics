@@ -12,9 +12,9 @@
  */
 import { readFor, playerAim, playerProfileFrom } from "./calRead.js"; // (update 591; 1063: Cal's targets on the maps, a player's own aim)
 import { el, mount } from "./ui.js";
-import { heatData, heatImage, withMerges, zonesOf, keyZones, buildOverlay, learnOf, pinForShot, listHeatCourses, pinLabel, pinsOn } from "./courseHeat.js";
+import { heatData, heatImage, withMerges, zonesOf, keyZones, buildOverlay, learnOf, pinForShot, pinLabel, pinsOn } from "./courseHeat.js";
 import { playerTrails, skillsOf } from "./courseShots.js";
-import { esc, toPar, sgn, ord, pageHtml, holeHtml, shell, cover2, holes2, shotsHtml } from "./courseReportPages.js"; // (update 1063: letter portrait; 1200: redesigned like Course Insights)
+import { esc, sgn, ord, pageHtml, holeHtml, shell, cover2, holes2, shotsHtml } from "./courseReportPages.js"; // (update 1063: letter portrait; 1200: redesigned like Course Insights)
 
 
 /** The button's dialog: "Filter by player?", an optional player search; then the report. */

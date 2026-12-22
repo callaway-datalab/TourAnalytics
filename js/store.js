@@ -9,9 +9,7 @@ import {
 import { auth, db, adminUids } from "./firebase-init.js";
 const notAdmin = (uid) => !adminUids.includes(uid); /* (update 1493) the admin's own use is left out of the site-usage figures (sign-ins); AI and reports still count it */
 import { getDev, putDev, devKey } from "./devCache.js";
-import {
-  chunkRows, chunkRowsZ, readChunk, parseChunk, splitString, DOC_CHUNK_CHARS, UserError, ANALYST_ROLE, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, readableSize, makeCode, isTeamKey, normRole, teamKey, norm, rosterByEmail, sameAccess,
-} from "./data.js";
+import { chunkRowsZ, readChunk, splitString, DOC_CHUNK_CHARS, UserError, ANALYST_ROLE, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, readableSize, makeCode, isTeamKey, normRole, teamKey, norm, sameAccess } from "./data.js";
 
 export { UserError };
 
@@ -160,11 +158,6 @@ export async function createTeamAccess({ name, email, role, playerKeys, labels, 
   return code;
 }
 
-/** Change which players a hand-made team member (account or unused code) works with. */
-export function setTeamPlayers(target, { role, playerKeys, labels }) {
-  const access = Object.fromEntries(playerKeys.map((k) => [k, { role: normRole(role), label: labels.get(k) || k.replace(/^c_/, "") }]));
-  return target.uid ? updateDoc(doc(db, "users", target.uid), { access }) : updateDoc(doc(db, "invites", target.code), { access });
-}
 
 export function deleteInvite(code) {
   return deleteDoc(doc(db, "invites", code));
@@ -189,13 +182,6 @@ export async function createAnalystAccess({ name, email, playerKeys, allPlayers,
   return code;
 }
 
-/** Change which players an analyst (their account, or their unused code) can see. */
-export function setAnalystPlayers(target, { playerKeys, allPlayers, labels }) {
-  const access = analystAccess(allPlayers ? [...labels.keys()] : playerKeys, labels);
-  return target.uid
-    ? updateDoc(doc(db, "users", target.uid), { access, allPlayers: !!allPlayers })
-    : updateDoc(doc(db, "invites", target.code), { access, allPlayers: !!allPlayers });
-}
 
 /**
  * The admin's Edit on Player Access (update 150): who someone is, their email, their user type and the
@@ -322,85 +308,11 @@ export function watchUsers(cb) {
 
 const ROSTER_REF = () => doc(db, "config", "teamRoster");
 
-export function watchTeamRoster(cb) {
-  return onSnapshot(ROSTER_REF(), (snap) => cb(snap.exists() ? snap.data() : { entries: [], uploadedAt: null }));
-}
 export async function getTeamRoster() {
   const snap = await getDoc(ROSTER_REF());
   return snap.exists() ? snap.data() : { entries: [], uploadedAt: null };
 }
 
-/**
- * Makes the roster the single source of truth for team access:
- *  - saves it (so the admin can download it back and so other pages can show it),
- *  - sets every team member's account to exactly the players listed for their email
- *    (someone removed from the file loses all their players),
- *  - makes sure everyone listed who hasn't signed up yet has one open access code, tied to
- *    their email and carrying their players, and retires codes nobody needs any more.
- * Player accounts are never touched.
- */
-export async function applyTeamRoster(entries, fileName = "", labels = null) {
-  const byEmail = rosterByEmail(entries, labels);
-  const [usersSnap, invitesSnap, previous] = await Promise.all([
-    getDocs(collection(db, "users")), getDocs(collection(db, "invites")), getTeamRoster(),
-  ]);
-  const ops = [(b) => b.set(ROSTER_REF(), { entries, fileName, uploadedAt: serverTimestamp() })];
-
-  // Each player's team, readable by that player: it's what the question form's checkboxes list.
-  const byPlayer = new Map();
-  for (const e of entries) {
-    if (!byPlayer.has(e.playerKey)) byPlayer.set(e.playerKey, []);
-    byPlayer.get(e.playerKey).push({ email: e.email, name: e.name, role: e.role });
-  }
-  for (const [key, members] of byPlayer) {
-    ops.push((b) => b.set(doc(db, "teams", key), { members, updatedAt: serverTimestamp() }));
-  }
-  for (const key of new Set((previous.entries || []).map((e) => e.playerKey))) {
-    if (!byPlayer.has(key)) ops.push((b) => b.delete(doc(db, "teams", key)));
-  }
-
-  const hasAccount = new Set();
-  let updated = 0;
-  usersSnap.forEach((d) => {
-    const u = d.data();
-    if (!isTeamKey(u.clientKey) || u.kind) return; // analysts and hand-made team codes aren't managed by the roster
-    const email = norm(u.email);
-    hasAccount.add(email);
-    const next = byEmail.get(email)?.access || {};
-    if (!sameAccess(u.access || {}, next)) { ops.push((b) => b.update(d.ref, { access: next })); updated++; }
-  });
-
-  const now = Date.now();
-  const openCode = new Map();
-  invitesSnap.forEach((d) => {
-    const v = d.data();
-    if (!isTeamKey(v.clientKey) || v.kind || !v.email || v.usedBy || v.revoked || (v.expiresAt && v.expiresAt.toMillis() < now)) return;
-    const email = norm(v.email);
-    if (byEmail.has(email) && !hasAccount.has(email) && !openCode.has(email)) openCode.set(email, d);
-    else ops.push((b) => b.update(d.ref, { revoked: true })); // removed from roster, already signed up, or a duplicate
-  });
-
-  let newCodes = 0;
-  for (const [email, person] of byEmail) {
-    if (hasAccount.has(email)) continue;
-    const existing = openCode.get(email);
-    if (existing) {
-      const v = existing.data();
-      if (!sameAccess(v.access || {}, person.access) || v.clientLabel !== person.name) {
-        ops.push((b) => b.update(existing.ref, { access: person.access, clientLabel: person.name }));
-      }
-    } else {
-      const code = makeCode();
-      ops.push((b) => b.set(doc(db, "invites", code), {
-        clientKey: teamKey(), clientLabel: person.name, note: "From team roster", email, access: person.access,
-        createdAt: serverTimestamp(), expiresAt: null, usedBy: null, usedAt: null, revoked: false,
-      }));
-      newCodes++;
-    }
-  }
-  await commitInChunks(ops);
-  return { people: byEmail.size, links: entries.length, updated, newCodes };
-}
 
 export const sendPasswordReset = (email) => sendPasswordResetEmail(auth, email);
 
@@ -946,9 +858,9 @@ export function getDocumentBlobUrl(docMeta) {
 }
 
 /* ============================== Attachments ============================== */
-// Files attached to a question or reply live with the conversation:
-//   threads/{threadId}/attachments/{id}           details
-//   threads/{threadId}/attachments/{id}/chunks/n  the file, in pieces
+// Files attached to a chat message live with the chat:
+//   chatRooms/{roomId}/attachments/{id}           details
+//   chatRooms/{roomId}/attachments/{id}/chunks/n  the file, in pieces
 // and the message lists them, so anyone who can read the conversation can open them.
 
 export function checkAttachments(files) {
@@ -957,25 +869,6 @@ export function checkAttachments(files) {
   if (big) throw new UserError(`${big.name} is larger than the ${readableSize(MAX_ATTACHMENT_BYTES)} limit for attachments.`);
 }
 
-async function uploadAttachments(threadId, files, uid, onProgress) {
-  const out = [];
-  const total = files.reduce((n, f) => n + f.size, 0) || 1;
-  let before = 0;
-  for (const file of files) {
-    const chunks = splitString(await fileToBase64(file), DOC_CHUNK_CHARS);
-    const ref = doc(collection(db, "threads", threadId, "attachments"));
-    await commitInChunks(
-      chunks.map((data, i) => sized((b) => b.set(doc(ref, "chunks", String(i)), { data }), data.length)),
-      onProgress && ((done, all) => onProgress(before + (file.size * done) / all, total)),
-    );
-    const meta = { name: file.name, mimeType: file.type || "application/octet-stream", sizeBytes: file.size, chunkCount: chunks.length };
-    await setDoc(ref, { ...meta, uploaderUid: uid, createdAt: serverTimestamp() });
-    out.push({ id: ref.id, ...meta });
-    before += file.size;
-    if (onProgress) onProgress(before, total);
-  }
-  return out;
-}
 
 /* (update 292) Files in a chat: chatRooms/{roomId}/attachments/{id} (+ /chunks/n), the same way as a question's. */
 export async function uploadChatFiles(roomId, files, uid, onProgress) {
@@ -1001,139 +894,19 @@ export function getChatFileUrl(roomId, att) {
   return base64ChunksToBlobUrl((i) => getDoc(doc(db, "chatRooms", roomId, "attachments", att.id, "chunks", String(i))), att.chunkCount, att.mimeType);
 }
 
-export function getAttachmentBlobUrl(threadId, att) {
-  return base64ChunksToBlobUrl(
-    (i) => getDoc(doc(db, "threads", threadId, "attachments", att.id, "chunks", String(i))), att.chunkCount, att.mimeType);
-}
 
-/* ============================== Questions ============================== */
 
-/** The team listed for a player in the roster: [{ email, name, role }]. */
-export async function getPlayerTeam(clientKey) {
-  const snap = await getDoc(doc(db, "teams", clientKey));
-  return snap.exists() ? snap.data().members || [] : [];
-}
 
-/** For a team member: questions their players chose to share with them, across all their players. */
-export function watchSharedWithMe(playerKeys, email, cb) {
-  const byPlayer = new Map();
-  const emit = () => cb([...byPlayer.values()].flat().sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)));
-  const unsubs = playerKeys.map((key) => onSnapshot(
-    collection(db, "threadShares", key, "members", norm(email), "threads"),
-    (snap) => { byPlayer.set(key, snap.docs.map((d) => ({ id: d.id, ...d.data() }))); emit(); },
-    () => { byPlayer.set(key, []); emit(); },
-  ));
-  if (!playerKeys.length) cb([]);
-  return () => unsubs.forEach((u) => u());
-}
 
-export function watchAdminThreads(cb) {
-  return onSnapshot(query(collection(db, "threads"), orderBy("updatedAt", "desc")), (snap) =>
-    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
-}
 
-/** Sorted client-side (not server-side) so no composite index is required. */
-export function watchMyThreads(uid, cb) {
-  return onSnapshot(query(collection(db, "threads"), where("uid", "==", uid)), (snap) =>
-    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0))));
-}
 
-export function watchThread(threadId, cb) {
-  return onSnapshot(doc(db, "threads", threadId), (snap) => cb(snap.exists() ? { id: snap.id, ...snap.data() } : null));
-}
 
-export function watchMessages(threadId, cb) {
-  return onSnapshot(query(collection(db, "threads", threadId, "messages"), orderBy("createdAt", "asc")), (snap) =>
-    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
-}
 
-/** sample: true marks a test question the admin sends from the player preview. It's stored under the
- *  admin's own account, so the real player never sees it. */
-export async function askQuestion({ uid, clientKey, clientLabel, askerName, askerEmail, subject, body, sample = false, shareWith = [], files = [], onProgress, about = null }) {
-  checkAttachments(files);
-  // Two sequential writes, not one batch: the message-create rule reads the parent thread to
-  // confirm ownership, and a sibling document created in the same batch isn't guaranteed visible
-  // to that read yet. Awaiting the thread's creation first makes the second write unambiguous.
-  const threadRef = doc(collection(db, "threads"));
-  await setDoc(threadRef, {
-    uid, clientKey, clientLabel, askerName, askerEmail, subject,
-    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), adminUnread: true, userUnread: false, lastFromAdmin: false,
-    ...(sample ? { sample: true } : {}),
-    // A coach / caddy / other can say which of their players the question is about.
-    ...(about ? { aboutKey: about.key, aboutLabel: about.label } : {}),
-    // Team members the player chose to include. They can read the conversation; the admin always gets it.
-    sharedWith: shareWith.map((m) => norm(m.email)),
-    sharedWithNames: shareWith.map((m) => ({ name: m.name, role: m.role })),
-  });
-  const attachments = await uploadAttachments(threadRef.id, files, uid, onProgress);
-  await addDoc(collection(db, "threads", threadRef.id, "messages"), {
-    fromAdmin: false, body, authorUid: uid, createdAt: serverTimestamp(), attachments,
-  });
-  // A small pointer per team member so it shows up in their My Questions list.
-  const shares = await Promise.allSettled(shareWith.map((m) => setDoc(
-    doc(db, "threadShares", clientKey, "members", norm(m.email), "threads", threadRef.id),
-    { subject, clientLabel, askerName, createdAt: serverTimestamp() })));
-  shares.filter((r) => r.status === "rejected").forEach((r) => console.error("Couldn't share question:", r.reason));
-  return threadRef.id;
-}
 
-export async function replyToThread(threadId, { fromAdmin, body, authorUid, authorName = "", files = [], onProgress }) {
-  checkAttachments(files);
-  const attachments = await uploadAttachments(threadId, files, authorUid, onProgress);
-  const batch = writeBatch(db);
-  batch.set(doc(collection(db, "threads", threadId, "messages")), { fromAdmin, body, authorUid, ...(authorName ? { authorName } : {}), createdAt: serverTimestamp(), attachments });
-  batch.update(doc(db, "threads", threadId), {
-    updatedAt: serverTimestamp(), adminUnread: !fromAdmin, userUnread: fromAdmin, lastFromAdmin: fromAdmin,
-    archived: false, // a new message brings a completed question back
-  });
-  await batch.commit();
-}
 
-/** Admin: forward a question to Callaway analysts ([{ uid, name }]), so they can read and answer it. */
-export function forwardThread(threadId, analysts) {
-  return updateDoc(doc(db, "threads", threadId), { forwardedTo: analysts.map((a) => a.uid), forwardedNames: analysts.map((a) => a.name) });
-}
 
-/** Analyst: the questions forwarded to you. */
-export function watchForwardedToMe(uid, cb) {
-  return onSnapshot(query(collection(db, "threads"), where("forwardedTo", "array-contains", uid)),
-    (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0))),
-    () => cb([]));
-}
 
-/** Mark a question completed (moves it to Archived) or reopen it. Completing also clears
- *  its "new" flag for whoever did it. */
-export function setThreadArchived(threadId, archived, { asAdmin }) {
-  const update = { archived, archivedAt: archived ? serverTimestamp() : null };
-  if (archived) update[asAdmin ? "adminUnread" : "userUnread"] = false;
-  return updateDoc(doc(db, "threads", threadId), update);
-}
 
-/** Delete a question for everyone: its messages, attachments and team shares, then the question. */
-export async function deleteThread(threadId) {
-  const ref = doc(db, "threads", threadId);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) return;
-  const t = snap.data();
-  const ops = (t.sharedWith || []).map((email) => (b) =>
-    b.delete(doc(db, "threadShares", t.clientKey, "members", email, "threads", threadId)));
-  const atts = await getDocs(collection(ref, "attachments"));
-  atts.forEach((a) => {
-    for (let i = 0; i < (a.data().chunkCount || 0); i++) ops.push((b) => b.delete(doc(a.ref, "chunks", String(i))));
-    ops.push((b) => b.delete(a.ref));
-  });
-  const msgs = await getDocs(collection(ref, "messages"));
-  msgs.forEach((m) => ops.push((b) => b.delete(m.ref)));
-  await commitInChunks(ops);
-  await deleteDoc(ref); // last: the rules above check ownership against it
-}
-
-export function markThreadReadByAdmin(threadId) {
-  return updateDoc(doc(db, "threads", threadId), { adminUnread: false });
-}
-export function markThreadReadByUser(threadId) {
-  return updateDoc(doc(db, "threads", threadId), { userUnread: false });
-}
 
 /* (update 281) Cal (the AI assistant) is turned on per person by the admin: calAccess/{access code} { on }.
    Keyed by the code, so it can be set before they sign up and follows them after.
@@ -1213,19 +986,3 @@ export async function myCalAccess(inviteCode) {
 }
 /** (update 305) Whether this signed-in person may message Callaway Analyst (yes unless the admin turned it off). */
 export async function myAnalystAccess(inviteCode) { return true; /* (update 892) Chat & support is open to everyone */ }
-export async function myAnalystAccessOld(inviteCode) {
-  if (!inviteCode) return true;
-  try { const s = await getDoc(doc(db, "calAccess", inviteCode)); return !(s.exists() && s.data().analyst === false); } catch { return true; }
-}
-/** (update 305) "Report an issue": a conversation with only the admin (issue_{uid}), plus the message. */
-export async function reportIssue({ uid, name, text, page }) {
-  const { adminUids } = await import("./firebase-init.js");
-  const admins = adminUids.filter((x) => x !== uid);
-  if (!admins.length) throw new Error("no admin");
-  const id = `issue_${uid}`, ref = doc(db, "chatRooms", id);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) await setDoc(ref, { type: "group", issue: true, name: "Report an issue", members: [uid, ...admins], createdBy: uid, createdAt: serverTimestamp(), lastAt: serverTimestamp(), lastText: "", lastBy: "" });
-  const body = `${text}${page ? `\n\n(Page: ${page})` : ""}`.slice(0, 2000);
-  await addDoc(collection(db, "chatRooms", id, "messages"), { uid, name: name || "", body, createdAt: serverTimestamp() });
-  await updateDoc(ref, { lastAt: serverTimestamp(), lastText: body.slice(0, 120), lastBy: uid });
-}

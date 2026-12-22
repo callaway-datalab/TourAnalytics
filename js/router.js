@@ -22,22 +22,15 @@ const ROUTES = [
   ["/leaderboards", "client", () => import("./views/leaderboards.js"), "leaderboards"],
   ["/player-stats", "client", () => import("./views/playerStats.js"), "player-stats"],
   ["/data/:id", "client", () => import("./views/dataset.js"), "dataset"],
-  // (update 160) no Performance Reports page; Course Reports are part of Course Prep
-  ["/documents", "client", () => Promise.resolve({ render: () => { location.hash = "#/dashboard"; } }), "documents"],
   ["/goals", "client", () => import("./views/goals.js"), "goals"],
-  ["/course-reports", "client", () => Promise.resolve({ render: () => { location.hash = "#/course-prep"; } }), "course-reports"],
   ["/course-prep", "signed-in", () => import("./views/practice.js").then((m) => ({ render: (main, ctx) => m.render(main, { ...ctx, coursePrep: true }) })), "course-prep"],
   ["/live", "signed-in", () => import("./views/live.js"), "live"], // (update 259: the latest tournaments, round by round)
   ["/comparisons", "signed-in", () => import("./views/comparisons.js"), "comparisons"], // (update 188)
-  ["/product-usage", "signed-in", () => Promise.resolve({ render: () => { location.hash = "#/comparisons"; } }), "product-usage"], // (update 209: product usage is in Compare)
   ["/dossier", "signed-in", () => import("./views/dossier.js"), "dossier"], // (update 815: one page per player)
   ["/course-fit", "signed-in", () => import("./views/courseFit.js"), "course-fit"], // (update 815: who suits a course)
   ["/course-edge", "signed-in", () => import("./views/courseFit.js"), "course-fit"], // (update 958: Course Edge, the new name; the old address still works)
   ["/practice-week", "signed-in", () => import("./current.js").then((m) => ({ render: () => { const k = /[?&]player=([^&]+)/.exec(location.hash); if (k) m.setCurrent({ key: decodeURIComponent(k[1]) }); m.openStatsTab("practice", "week"); } })), "practice-week"], // (update 817: a tab on Stats) // (update 815: a week of practice from the data)
   ["/practice", "signed-in", () => import("./views/practiceSimple.js"), "practice"], // (update 690: the simple practice tracker in place of the shot-by-shot one)
-  // (the old Practice Recommendations / Practice Tracking links open Practice)
-  ["/practice/recommendations", "signed-in", () => import("./views/practice.js"), "practice"],
-  ["/practice/tracking", "signed-in", () => import("./views/practice.js"), "practice"],
   // Chat (Questions before update 101: its old links open Chat)
   ["/questions", "client", () => import("./views/chat.js"), "questions"],
   ["/questions/new", "client", () => import("./views/chat.js"), "question-new"],

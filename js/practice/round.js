@@ -170,16 +170,6 @@ export function scoreName(strokes, par) {
   return d <= -3 ? "Albatross" : d === -2 ? (strokes === 1 ? "Ace" : "Eagle") : d === -1 ? (strokes === 1 ? "Ace" : "Birdie") : d === 0 ? "Par" : d === 1 ? "Bogey" : d === 2 ? "Double" : `+${d}`;
 }
 
-/** Read a said result: "150", "150 yards", "12 feet", "made it", "in the water, 160". */
-export function resultFromWords(text, wordsToNumbers, golfFix) {
-  const t = ` ${wordsToNumbers(golfFix(String(text || ""))).toLowerCase()} `;
-  if (/\b(holed|made|make|in the hole|in the cup|drained|sank|went in|chipped in|holed out)\b/.test(t) && !/\bmiss/.test(t)) return { lie: "Holed", dist: 0, unit: "ft" };
-  const m = t.match(/(\d+(?:\.\d+)?)/);
-  if (!m) return null;
-  const n = Number(m[1]);
-  const feet = /\b(feet|foot|ft|on the green)\b/.test(t), penalty = /\b(water|wet|hazard|ob|out of bounds|penalty|lost)\b/.test(t);
-  return { lie: feet ? "Green" : "Off", dist: n, unit: feet ? "ft" : "yds", ...(penalty ? { penalty: true } : {}) };
-}
 
 /* ---------------------------------------------------------------- practising only some shots (update 157) ---------------------------------------------------------------- */
 /*

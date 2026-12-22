@@ -141,4 +141,3 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
     out.hole.push({ kick: "Hole strategy", tone: "bad", title: `No. ${x.h}${pinT}: if you miss the green, don’t miss ${x.worst.lab}`, lines: [`Average score on the hole from there: ${x.worst.v.toFixed(2)} (${x.worst.n} shots), against ${x.best.v.toFixed(2)} when the miss is ${x.best.lab} (${x.best.n} shots): ${x.spread.toFixed(2)} strokes a hole`] }); }
   return out;
 }
-export const STRAT_GROUPS = [["talk", "Talking Points"], ["player", "Player Outlook"], ["skill", "Skill Importance"], ["hole", "Hole Strategy"]];

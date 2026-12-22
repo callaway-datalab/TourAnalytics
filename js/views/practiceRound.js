@@ -12,14 +12,13 @@
 import { el, mount, confirmAction } from "../ui.js";
 import { cityOf } from "../courseCities.js"; // (update 1087: every tour course's city)
 import { CATS, holeLayout, shotFor, puttFrom, teeResult, greenResult, holeSpot } from "../practice/model.js";
-import { randomHoles, courseHoles, nextShot, playShot, undoShot, pickUp, roundSummary, scoreName, holeExpected, shotSG, resultFromWords, playFiltered, filtText, YD_BUCKETS, FT_BUCKETS, FILTER_LIES } from "../practice/round.js";
+import { randomHoles, courseHoles, nextShot, playShot, undoShot, pickUp, roundSummary, scoreName, holeExpected, shotSG, playFiltered, filtText, YD_BUCKETS, FT_BUCKETS, FILTER_LIES } from "../practice/round.js";
 import { gameProgress, personalBest, targetText, passedIt, gameOf } from "../practice/games.js";
-import { wordsToNumbers, golfFix } from "../voiceShots.js";
 import { expectedStrokes } from "../roundCalc.js";
 import { trendSvg, holeSvg, greenSvg, puttSvg } from "../practice/draw.js";
 import { simImage, readyFor, simHeat, geoOf, holeTrail } from "./prepSimImage.js"; // (update 461; 1251: the pin sheet, the hole's shots on its picture)
 import { pinsOn, pinLabel } from "../courseHeat.js"; // (update 1251)
-import { SG, sgCls, tile, SpeechRec, sayKids, clubSelect, parseOff, fmtOff, offInput, lsInput, linkLS } from "./practiceShot.js";
+import { SG, sgCls, tile, clubSelect, parseOff, fmtOff, offInput, lsInput, linkLS } from "./practiceShot.js";
 
 const sumOf = (s) => roundSummary(s.holes, { noPutts: !!s.opts?.noPutts });
 const toParText = (d) => (d === 0 ? "E" : d > 0 ? `+${d}` : `−${Math.abs(d)}`);
@@ -377,20 +376,6 @@ async function drawHome(ctx) {
     historyPanel(ctx), // (update 525: no "Simulate a random course" here)
   ]);
 }
-/* (update 1212) the year pill: the same narrow pill and menu as Home's and Stats' (sgPremium's pmSel), kept here so this page doesn't load the Stats code */
-function yrPill(options, cur, onPick) {
-  const curL = (options.find(([v]) => v === cur) || options[0] || ["", ""])[1];
-  const b = el("button", { type: "button", class: "pm-pill pm-sel on", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": `Year: ${curL}` }, [el("span", { class: "pm-sel-t" }, curL), el("span", { class: "pm-caret", "aria-hidden": "true" }, "\u25be")]);
-  let menu = null; const away = (e) => { if (menu && !menu.contains(e.target) && !b.contains(e.target)) shut(); }, esc = (e) => { if (e.key === "Escape") shut(); }, onScroll = (e) => { if (menu && !menu.contains(e.target)) shut(); };
-  const shut = () => { menu?.remove(); menu = null; b.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); removeEventListener("keydown", esc, true); removeEventListener("scroll", onScroll, true); };
-  b.addEventListener("click", () => { if (menu) { shut(); return; }
-    menu = el("div", { class: "pm-menu bc-yrmenu", role: "listbox", "aria-label": "Year" }, options.map(([v, l]) => { const o = el("button", { type: "button", role: "option", class: `pm-opt${v === cur ? " on" : ""}`, "aria-selected": String(v === cur) }, l);
-      o.addEventListener("click", () => { shut(); if (v !== cur) onPick(v); }); return o; }));
-    const r = b.getBoundingClientRect(); menu.style.top = `${Math.round(r.bottom + 6)}px`; menu.style.left = `${Math.max(8, Math.min(Math.round(r.left), innerWidth - 228))}px`; menu.style.maxHeight = `${Math.max(160, Math.round(innerHeight - r.bottom - 24))}px`;
-    document.body.append(menu); b.setAttribute("aria-expanded", "true"); menu.querySelector(".pm-opt.on")?.scrollIntoView({ block: "nearest" });
-    addEventListener("pointerdown", away, true); addEventListener("keydown", esc, true); addEventListener("scroll", onScroll, true); });
-  return b;
-}
 const hero = () => el("section", { class: "panel pr-hero" }, [el("div", {}, [el("p", { class: "pr-eyebrow" }, "Play"), el("h1", {}, "Course Prep"),
   el("p", { class: "muted pr-lede" }, "A course's reports and maps, your history there, and a way to play it on the range shot by shot: after each one, how far you hit it and how far offline, scored against the Tour baselines.")])]);
 
@@ -701,69 +686,6 @@ function entryPanel(shot, { vis = null, target: tgt = null, noPutts = false } = 
 }
 const lastPreview = new WeakMap(); // shot → the red dot's spot (kept when the picture's redrawn)
 
-function resultPanel(shot, onChange, next, { noPutts = false } = {}) {
-  // (update 151) one box, "Distance left", and a Hit Green button: on → feet from the pin (0 = holed), off → yards
-  let green = shot.unit === "ft", penalty = false;
-  if (shot.result) { green = shot.result.unit === "ft"; penalty = !!shot.result.penalty; }
-  const holedAlready = shot.result?.lie === "Holed";
-  const num = el("input", { type: "text", inputmode: "decimal", class: "pr-bignum", placeholder: "0", autocomplete: "off", "aria-label": "Distance left", value: shot.result ? (holedAlready ? "0" : String(shot.result.dist)) : "" });
-  const pen = el("button", { type: "button", class: "pr-chip pr-pen", "aria-pressed": "false" }, "+1 penalty");
-  const greenBtn = el("button", { type: "button", class: "btn ghost pr-hitgreen", "aria-pressed": "false" }, "\u26F3 Hit Green");
-  const unitLbl = el("span", { class: "pr-unit" });
-  const line = el("p", { class: "pr-result", "aria-live": "polite" });
-  const nextBtn = el("button", { type: "button", class: "btn pr-next", disabled: true }, "Next shot \u203A");
-  nextBtn.addEventListener("click", () => next());
-  const result = () => {
-    const raw = String(num.value).trim().replace(",", ".");
-    if (green && raw !== "" && Number(raw) === 0) return { lie: "Holed", dist: 0, unit: "ft" };
-    const d = Number(raw);
-    if (!(d > 0)) return null;
-    return { lie: green ? "Green" : "Off", dist: d, unit: green ? "ft" : "yds", ...(penalty && !green ? { penalty: true } : {}) };
-  };
-  const update = () => {
-    greenBtn.classList.toggle("on", green); greenBtn.setAttribute("aria-pressed", String(green));
-    unitLbl.textContent = green ? "ft" : "yds";
-    pen.hidden = green; pen.classList.toggle("on", penalty); pen.setAttribute("aria-pressed", String(penalty));
-    const r = result();
-    onChange(r);
-    nextBtn.disabled = !r;
-    nextBtn.textContent = r?.lie === "Holed" || (noPutts && r?.unit === "ft") ? "Finish hole \u2713" : "Next shot \u203A";
-    if (!r) { mount(line, el("span", { class: "muted" }, green ? "On the green: how many feet from the pin? (0 = holed)" : "How many yards are left? Tap Hit Green if you're on.")); return; }
-    const sg = shotSG(shot, r);
-    mount(line, [el("span", {}, r.lie === "Holed" ? "In the hole!" : r.unit === "ft" ? `On the green, ${fmtD(r.dist, "ft")} from the pin` : `${fmtD(r.dist, r.unit)} left${r.penalty ? " \u00b7 penalty stroke" : ""}`), el("strong", { class: `pr-sgchip ${sgCls(sg)}` }, `${SG(sg)} SG`)]);
-  };
-  num.addEventListener("input", update);
-  num.addEventListener("keydown", (e) => { if (e.key === "Enter" && !nextBtn.disabled) next(); });
-  pen.addEventListener("click", () => { penalty = !penalty; update(); });
-  greenBtn.addEventListener("click", () => { green = !green; if (green) penalty = false; update(); num.focus(); });
-  const say = SpeechRec ? (() => {
-    const b = el("button", { type: "button", class: "btn ghost pr-say voice-mic" }, sayKids("Say it"));
-    b.addEventListener("click", () => {
-      const rec = new SpeechRec();
-      rec.lang = navigator.language || "en-US"; rec.maxAlternatives = 3;
-      mount(b, sayKids("Listening…")); b.dataset.listening = "1"; b.classList.add("on"); b.disabled = true;
-      rec.onresult = (e) => {
-        const alts = [...e.results[0]].map((a) => a.transcript);
-        const got = alts.map((t) => resultFromWords(t, wordsToNumbers, golfFix)).find(Boolean);
-        if (!got) { delete b.dataset.listening; b.classList.remove("on"); mount(b, sayKids(`Didn’t catch “${alts[0]}”`)); return; }
-        penalty = !!got.penalty;
-        if (got.lie === "Holed") { green = true; num.value = "0"; } else { green = got.unit === "ft"; num.value = String(got.dist); }
-        update();
-      };
-      rec.onend = () => { b.disabled = false; if (b.dataset.listening) mount(b, sayKids("Say it")); delete b.dataset.listening; b.classList.remove("on"); };
-      rec.onerror = () => { b.disabled = false; b.classList.remove("on"); delete b.dataset.listening; mount(b, sayKids("Say it")); };
-      try { rec.start(); } catch { b.disabled = false; }
-    });
-    return b;
-  })() : null;
-  update();
-  return el("div", { class: "pr-dist-entry" }, [
-    line,
-    el("div", { class: "pr-dist-row" }, [el("label", { class: "pr-dist-big" }, [el("span", { class: "rd-label" }, "Distance left"), el("div", { class: "pr-dist-in" }, [num, unitLbl])]), greenBtn]),
-    el("div", { class: "pr-actions" }, [say, pen, nextBtn]),
-    el("p", { class: "muted small pr-tip" }, "Say it like \u201c150\u201d, \u201c12 feet\u201d, \u201cmade it\u201d or \u201cwater, 160\u201d. With Hit Green on, 0 is holed. Off the green is scored as if from the fairway."),
-  ]);
-}
 
 /*
  * A random course's picture for the shot (update 153): the hole off the tee, the green on approaches and chips, the

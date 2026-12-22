@@ -25,15 +25,6 @@ export const isApproachTab = (k, par) => !!k && k === Math.max(1, Math.min(2, (p
 
 const wQuant = (pairs, q) => { const a = pairs.filter((p) => Number.isFinite(p[0])).sort((x, y) => x[0] - y[0]); const t = a.reduce((s, p) => s + p[1], 0); let c = 0; for (const [v, w] of a) { c += w; if (c >= q * t) return v; } return a.length ? a[a.length - 1][0] : null; };
 
-/**
- * The aim picture for one pin and shot. Z: the zones (after keyZones, so z.v is the field's or the player's score to
- * par); ov: the overlay buildOverlay made (its lie map finds the green). Returns null when there's too little to go on
- * (no green on the map near the pin, or under 15 shots on the green), and the heatmap stays as it is.
- */
-// (update 1506; 1507: green the best, then yellow, orange, red) strokes over the best segment where each colour ends
-export const AIM_STEPS = [0.03, 0.08, 0.15];
-export const AIM_COLS = [[48, 209, 88], [255, 214, 10], [255, 159, 10], [255, 69, 58]];
-export const aimBand = (d) => { let b = 0; while (b < AIM_STEPS.length && d > AIM_STEPS[b] + 1e-9) b++; return b; };
 export const RADAR_FT = [10, 20, 30, 40, 50, 60, 70, 80, 90]; // (update 1528: an eighth ring, to 80 ft; 1536: a ninth, to 90)
 // (update 1517: a fifth ring; 1518: seven, out to 70 ft)
 // (update 1513) sixteen directions (each of the eight cut in half), clockwise from long as the player looks at the pin

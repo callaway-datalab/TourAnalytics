@@ -83,9 +83,6 @@ function numbers(o) {
   o.f9N = o.cont.filter((c) => c.f9).length; o.fgN = o.fg.length; /* (update 1041) */
   o.label = labelOf(o);
 }
-/** (update 1036) the share of his weekend holes played in contention, in the seasons given (null: all) */
-export function contShare(o, year = null) { const xs = (o?.wk || []).filter((x) => year == null || year === "all" || String(x.year) === String(year)), h = xs.reduce((t, x) => t + x.holes, 0);
-  return h ? { pct: xs.reduce((t, x) => t + x.cont, 0) / h, cont: xs.reduce((t, x) => t + x.cont, 0), holes: h } : null; }
 
 /** (update 1007) every label and what earns it, in the order they're checked (a player gets the first that fits) */
 export const CLUTCH_TYPES = [

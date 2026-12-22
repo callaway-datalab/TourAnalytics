@@ -124,8 +124,6 @@ export function confirmAction(message) {
 // Two levels: a few headers in the top bar, each with its own row of pages under it.
 //   [label, href, routeIds, { soon, q }]  (q: a ?cat= the link needs to count as current)
 const teamCount = () => Object.keys(effectiveTeam(window.__authState || {}).teamAccess || {}).length;
-// (update 297) Course Prep and Practice: open to the admin only for now; greyed out for everyone else
-const soonFor = () => (shellKind() === "admin" ? {} : { off: true, offTitle: "Coming soon" }); // (update 298: in someone else's portal too)
 const sectionsFor = (kind) => {
   const admin = kind === "admin", player = kind === "client";
   // (update 164) Watchlist: anyone with more than one player (Home for a player, or one player's coach)
@@ -326,45 +324,6 @@ function accountMenu(state) {
   menu.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
   currentAccountMenu = { wrap, btn, menu, setOpen }; allAccountMenus.add(currentAccountMenu); /* (update 1101) the rail's and the header's menus both close */
   return wrap;
-}
-/** (update 305) "Report an issue": a short note that goes only to the admin (it lands in their Chat; they can reply there). */
-function reportIssueDialog() {
-  const st = window.__authState;
-  if (!st?.user) return;
-  document.querySelector("dialog.issue-dialog")?.remove();
-  const text = el("textarea", { rows: 5, maxLength: 1800, placeholder: "What went wrong? What were you doing when it happened?", "aria-label": "Describe the issue" });
-  const msg = el("p", { class: "muted small issue-msg", role: "status" });
-  const send = el("button", { class: "btn", type: "submit" }, "Send");
-  const cancel = el("button", { class: "btn ghost", type: "button" }, "Cancel");
-  const form = el("form", { class: "issue-form" }, [
-    el("h3", {}, "Report an issue"),
-    el("p", { class: "muted small" }, st.isAdmin ? "You’re the admin: reports from everyone arrive in your Chat, marked ⚠." : "This goes only to the admin, not to analysts or anyone else. Any reply shows in your Chat."),
-    text, msg, el("div", { class: "issue-btns" }, [cancel, send]),
-  ]);
-  const dlg = el("dialog", { class: "issue-dialog", "aria-label": "Report an issue" }, form);
-  const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
-  cancel.addEventListener("click", close);
-  dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const body = text.value.trim();
-    if (!body) { msg.textContent = "Write a line or two about what happened."; text.focus(); return; }
-    if (st.isAdmin) { msg.textContent = "As the admin you’d be sending this to yourself."; return; }
-    send.disabled = true; send.textContent = "Sending…";
-    try {
-      const { reportIssue } = await import("./store.js");
-      await reportIssue({ uid: st.user.uid, name: st.profile?.name || st.user.displayName || st.user.email || "", text: body, page: (location.hash || "#/").slice(0, 120) });
-      mount(form, [el("h3", {}, "Thanks: sent"), el("p", { class: "muted small" }, "The admin has it. If they reply, you’ll see it in Chat under “Report an issue”."),
-        el("div", { class: "issue-btns" }, el("button", { class: "btn", type: "button", onClick: close }, "Close"))]);
-    } catch {
-      msg.textContent = "Couldn’t send that. Try again in a moment.";
-      send.disabled = false; send.textContent = "Send";
-    }
-  });
-  document.body.append(dlg);
-  try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
-  text.focus();
 }
 // One set of page-wide listeners for whichever Account menu is on screen (the header is redrawn often).
 let currentAccountMenu = null;
@@ -678,24 +637,6 @@ subscribe((s) => { window.__authState = s; });
 // greyed out (and not a link) otherwise
 // (update 259) the Live Feed always has the latest tournaments to show now, so it's always open
 let liveOn = true, liveWatching = true;
-function paintLive() {
-  document.querySelectorAll("[data-live-link]").forEach((a) => {
-    a.classList.toggle("nav-off", !liveOn);
-    if (liveOn) { a.setAttribute("href", "#/live"); a.removeAttribute("aria-disabled"); a.title = "Event Feed"; }
-    else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.title = "Event Feed: no live event right now"; }
-  });
-}
-function liveLink(currentRoute) {
-  const a = el("a", { class: "live-link", dataset: { liveLink: "1" }, "aria-current": currentRoute === "live" ? "page" : null }, [icon("live"), text(" Event Feed")]);
-  if (!liveWatching) {
-    liveWatching = true;
-    Promise.all([import("https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js"), import("./firebase-init.js")])
-      .then(([fs, fi]) => fs.onSnapshot(fs.doc(fi.db, "liveFeed", "status"), (d) => { liveOn = !!(d.exists() && d.data().active); paintLive(); }, () => {}))
-      .catch(() => {});
-  }
-  setTimeout(paintLive, 0);
-  return a;
-}
 
 const loadedScripts = new Map();
 /** Loads a plain (non-module) script once and caches the promise, for UMD libraries like Chart.js. */
@@ -754,22 +695,8 @@ export function statsViewHref(v) { for (const sec of sectionsFor(shellKind())) f
 /** (update 873) the headings seen on pages (learned as pages open), for Cal's guide */
 export function learnedHeadings() { return learnedSections(); }
 
-// (update 871) the parts of pages: the ones every page has (seeded), and the headings seen on pages since (kept on this device)
-const SEED_SECTIONS = [
-  ["full", "Player Stats", "Summary"], ["full", "Player Stats", "Best Stretches", "best stretch elite stretch #1 level elite round share", ".sg-full-top"], ["full", "Player Stats", "Getting better or worse?", "trend form"],
-  ["full", "Player Stats", "SG Trends", "strokes gained trend"], ["full", "Player Stats", "SG Trends by Product", "equipment club ball"], ["full", "Player Stats", "Tournaments", "events"],
-  ["full", "Player Stats", "Best & worst tournaments", "best week worst week"], ["full", "Player Stats", "Ability vs Consistency", "steadiness"], ["full", "Player Stats", "Where you stand", "rank"],
-  ["results", "Historical", "Leaderboard", "finish"], ["results", "Historical", "Scorecard", "holes"], ["results", "Historical", "Wins and top 10s", "winners"], ["fit", "Course Edge", "Biggest edges", "toughest courses"],
-  ["compare", "Comparisons", "Players", "compare"], ["bag", "What's in the Bag", "All clubs", "witb equipment"], ["practice", "Practice & Goals", "Recommended practice", "drills"],
-];
 const IDX_KEY = "ta.siteIdx";
 function learnedSections() { try { return JSON.parse(localStorage.getItem(IDX_KEY) || "[]"); } catch { return []; } }
-function siteSections(viewHref) {
-  const out = [], seen = new Set(), push = (x) => { const k = `${x.text.toLowerCase()}|${x.page}`; if (seen.has(k) || !x.href) return; seen.add(k); out.push(x); };
-  for (const [v, page, text, alias, sel] of SEED_SECTIONS) push({ text, page, alias, href: viewHref(v), view: v, sel });
-  for (const x of learnedSections()) push(x);
-  return out;
-}
 /** open a page and scroll to a heading on it (Stats: its view, then the heading, as Home's links do) */
 export function goToSection(href, text, view = null, sel = null) {
   try { if (view) sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st: { view2: view }, ...(sel ? {} : { scroll: text }) })); sessionStorage.setItem("ta.find", JSON.stringify({ at: Date.now(), text, sel })); } catch { /* */ }

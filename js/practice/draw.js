@@ -2,7 +2,7 @@
  * Practice visuals (update 136): the made-up hole, green and putt for each shot (with the "where to aim" heat map),
  * and the small charts on the summaries. Plain SVG, sized by viewBox, so they're sharp on any screen.
  */
-import { teeValue, greenValue, puttLevels, fallOf, fallText, clockOf, FALL_SEV, fairwayX, holeSpot, startExpected, teeResult, surfaceAt } from "./model.js";
+import { teeValue, greenValue, fallOf, fallText, clockOf, FALL_SEV, fairwayX, holeSpot, startExpected, teeResult, surfaceAt } from "./model.js";
 import { expectedStrokes } from "../roundCalc.js";
 import { sceneDefs, rng, seedOf, PAL, blob, smoothPath, bunker, tree, flag, ball, vignette, pill } from "./scene.js";
 
@@ -14,12 +14,6 @@ const svgEl = (tag, attrs = {}, kids = []) => {
   return n;
 };
 const f1 = (v) => Math.round(v * 10) / 10;
-// strokes → colour for the heat map: green (best) → amber → red (worst), relative to the best spot
-function heat(v, best, worst) {
-  const t = Math.max(0, Math.min(1, (v - best) / Math.max(0.05, worst - best)));
-  const r = Math.round(48 + t * (255 - 48)), g = Math.round(209 - t * (209 - 69)), b = Math.round(88 - t * (88 - 58));
-  return `rgb(${r},${g},${b})`;
-}
 /** Convert a tap on an svg to its viewBox coordinates. */
 function svgPoint(svg, evt) {
   const pt = svg.createSVGPoint();

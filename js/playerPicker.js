@@ -15,8 +15,6 @@ const LS = "ta.lastPlayer";
 try { localStorage.removeItem(LS); } catch { /* */ }
 let lastPick = null; // { key, label }
 const remember = (p) => { lastPick = p ? { key: p.key, label: p.label } : null; };
-/** The player last chosen in a search bar, if any ({ key, label }). */
-export const lastPlayer = () => lastPick;
 
 /** Players whose display label is "<name> (<id>)" for the typed name, i.e. the same name twice or more. */
 export function sameNamePlayers(players, text) {

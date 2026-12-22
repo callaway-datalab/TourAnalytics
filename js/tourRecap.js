@@ -104,7 +104,6 @@ const STATS = [["scoring", "Scoring avg", (v) => v.toFixed(2), "per 18 holes"], 
   ["gir", "Greens in reg.", (v) => `${v.toFixed(1)}%`, "hit"], ["scramble", "Scrambling", (v) => `${v.toFixed(1)}%`, "missed greens saved"], ["putts", "Putts", (v) => v.toFixed(2), "per round"],
   ["prox", "Proximity", (v) => `${v.toFixed(1)} ft`, "approaches on the green"], ["birdiesRd", "Birdies", (v) => v.toFixed(2), "per round"]];
 const sgOf = (r) => (r.shots || []).reduce((t, x) => t + (x.sg || 0), 0);
-const catOfR = (r, c) => (r.shots || []).reduce((t, x) => t + (x.cat === c ? x.sg || 0 : 0), 0);
 const toneOf = (v) => (v >= 0.005 ? "gain" : v <= -0.005 ? "loss" : "flat");
 
 /** events: [{ key, event, end, rs }] (the stats file's rounds); open(key) opens one. */
@@ -132,23 +131,3 @@ export function seasonTiles(events) {
 const rdsOf = (e) => e.rs.filter((r) => !r.eventLevel && (r.shots || []).length);
 const fmtS = (v) => `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(2)}`;
 
-/** The season's charts under the cards: strokes gained event by event, and where the strokes go (update 1465: the numbers moved up into the cards) */
-export function tourSeason(events, open) {
-  const evs = events.filter((e) => e.rs?.length);
-  if (!evs.length) return null;
-  const out = [];
-  // event by event: strokes gained per round, stacked by part of the game; and where the strokes go over the season
-  const rowsE = evs.map((e) => { const rs = rdsOf(e); if (!rs.length) return null; const n = rs.length;
-    return { id: e.key, date: e.end || rs.at(-1)?.date || "", course: e.event, n: n * 18, sg: rs.reduce((a, r) => a + sgOf(r), 0) / n,
-      cat: Object.fromEntries(["OTT", "APP", "ARG", "PUTT"].map((c) => [c, rs.reduce((a, r) => a + catOfR(r, c), 0) / n])),
-      sums: Object.fromEntries(["OTT", "APP", "ARG", "PUTT"].map((c) => [c, rs.reduce((a, r) => a + catOfR(r, c), 0)])) }; }).filter(Boolean)
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  return import("./practiceResults.js").then((PR) => {
-    const cols = [];
-    if (rowsE.length >= 2) cols.push(PR.sgTrendBlock(rowsE, open, "Strokes gained, event by event", "per round · tap one to open it"));
-    if (rowsE.length) cols.push(PR.catBlock(rowsE.map((r) => ({ ...r, cat: r.sums })), rowsE.reduce((a, r) => a + r.n, 0), "Where the strokes go", "tournament"));
-    if (!cols.length) return null;
-    out.push(el("div", { class: "rr-cols" }, cols));
-    return el("div", { class: "rr pxr trs" }, out);
-  });
-}

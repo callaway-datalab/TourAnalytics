@@ -83,27 +83,6 @@ function yearBuilder(year) {
     },
   };
 }
-export function detailBuilder() {
-  const years = new Map();
-  return {
-    add(p) {
-      const by = new Map();
-      for (const rd of p.rounds) { const y = String(rd.year ?? ""); (by.get(y) || by.set(y, []).get(y)).push(rd); }
-      for (const [y, rs] of by) (years.get(y) || years.set(y, yearBuilder(y)).get(y)).add(p, rs);
-    },
-    finish() { return [...years].map(([year, b]) => ({ year, bytes: b.finish() })); },
-  };
-}
-/** One year's files (uncompressed bytes), each from different players, as one file. */
-export function mergeDetailYears(list) {
-  if (list.length === 1) return list[0];
-  let b = null;
-  for (const bytes of list) {
-    const ps = decodeFieldDetail(bytes);
-    for (const p of ps) { b ||= yearBuilder(p.rounds[0]?.year ?? ""); b.add(p, p.rounds); }
-  }
-  return (b || yearBuilder("")).finish();
-}
 
 /* (update 327) Compact columns. A whole field is about a million shots: as a million little objects that was more than
  * an iPhone lets a page hold, so the page was restarted ("A problem repeatedly occurred"). Now the shots (and the

@@ -49,7 +49,6 @@ export function goOf(q, nx, par, ppy = null) {
   if (nx[4] != null && nx[4] >= 40 && nx[4] <= (par === 4 ? 160 : 130) && (nx[3] === 1 || nx[3] === 2)) return "lay";
   return null;
 }
-const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const lieIn1 = (l) => ({ fairway: "in the fairway", rough: "in the rough", bunker: "in a bunker", green: "on the green", water: "in the water", tee: "on the tee box", other: "elsewhere" }[l] || "elsewhere");
 // (update 997) a circle of mixed lies ("rough+bunker"): "in the rough or a bunker"
 const LIE_NM = { fairway: "the fairway", rough: "the rough", bunker: "a bunker", water: "the water", other: "other ground", tee: "the tee box", green: "the green" };

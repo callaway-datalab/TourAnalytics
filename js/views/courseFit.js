@@ -8,11 +8,9 @@
 // less, but never turns into a loss. Fit vs a normal week: those added up. Their own record there beside it.
 // It's Stats' Course Fit tab; the old #/course-fit address opens Stats on it.
 import { el, mount } from "../ui.js";
-const theE = (n) => (/^the\s/i.test(String(n || "")) ? n : `the ${n}`); // (update 820: "The American Express", not "the The …")
 import * as PI from "../playerInsights.js";
 import { card, samp, sg2, cls } from "./insightPages.js";
-import { openStatsTab, lastName } from "../current.js";
-import { fitShotsBlock } from "./fitShotsView.js"; // (update 862)
+import { lastName } from "../current.js";
 import { courseKey } from "../sg.js"; // (update 1139)
 
 export function render() { location.hash = "#/course-prep?tab=edge"; } /* (update 1214: Course Edge is in Course Prep now) */

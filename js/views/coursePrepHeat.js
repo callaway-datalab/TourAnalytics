@@ -4,7 +4,7 @@
  * the scoring itself, birdie to bogey, as in the course report. Tap a spot for its numbers (a dot marks it). (update 461)
  * Zoom in (pinch, the wheel, or + / −) and drag to look around; the picture is redrawn sharp at each zoom.
  */
-import { el, mount, infoTip } from "../ui.js";
+import { el, mount } from "../ui.js";
 import { sameCourse } from "../sg.js";
 import { effectiveTeam } from "../preview.js";
 const CAT_NAME = { OTT: "Off-the-Tee", APP: "Approach", ARG: "Around-the-Green", PUTT: "Putting" };
@@ -18,7 +18,7 @@ import { playerTrails, LIE_NAMES, eKey, dOf } from "../courseShots.js"; // (upda
 import { BUILD_VERSION } from "../courseRaw.js"; // (update 498)
 import { clientKey } from "../data.js"; // (update 500)
 import { goOf } from "../strategy.js";
-import { lieOfTip, capCircle, shotEdge, tabPool, teeReach, distPrior, teeAim, teeAvoid } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
+import { capCircle, shotEdge, tabPool, teeReach, distPrior, teeAim, teeAvoid } from "../calFinal.js"; // (update 747: going for it or laying up, from a tapped spot)
 
 const st = { hole: 1, pin: {}, view: "field", mode: "score", shot: "1", calOn: true /* (update 1199) Cal's targets on by default */ }; // (kept while the app is open)
 

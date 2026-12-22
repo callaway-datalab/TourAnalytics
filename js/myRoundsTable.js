@@ -1,8 +1,8 @@
 // "Your rounds" table at the top of Entered Rounds: the four most recent show, the rest scroll.
 // Each row opens the round; Delete removes it (after a confirm).
-import { el, mount, confirmAction } from "./ui.js";
+import { el, confirmAction } from "./ui.js";
 import { deleteRound } from "./rounds.js";
-import { holeScore, roundHoleScore } from "./roundCalc.js";
+import { roundHoleScore } from "./roundCalc.js";
 
 const toPar = (n) => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
 

@@ -56,7 +56,6 @@ export function yearSplit(rounds) {
   const last = ys.at(-1), prev = ys.length > 1 ? ys.at(-2) : null; // (update 612: the year before the latest, not all of them)
   return { now: rounds.filter((rd) => yr(rd) === last), before: prev ? rounds.filter((rd) => yr(rd) === prev) : [], nowLabel: last, beforeLabel: prev || "" };
 }
-export const yearsLabel = (ys) => (!ys.length ? "" : ys.length === 1 || ys[0] === ys.at(-1) ? ys[0] : `${ys[0]}-${String(ys.at(-1)).slice(2)}`);
 /** The key: the latest year, the years before, tour average. */
 /** (update 613) a green ▲ or red ▼: this year against last year (nothing when there's no last year, or no change) */
 export function trendArrow(el, now, before) {

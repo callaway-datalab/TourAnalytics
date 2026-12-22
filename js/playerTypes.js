@@ -28,10 +28,6 @@ export const TYPES = [
   { id: "grinder", g: "one", n: "Grinder", c: "#8e8e93", s: S(45, 45, 45, 45), rule: "No part of the game in the tour's top 30%" },
 ];
 export const typeById = (id) => TYPES.find((t) => t.id === id);
-/* shape only: each part minus the player's own average, so the level drops out */
-const ctr = (P) => { const m = AX.reduce((t, a) => t + P[a], 0) / 4; return Object.fromEntries(AX.map((a) => [a, P[a] - m])); };
-/** how close two shapes are, 0–100 (the level ignored) */
-export const shapeFit = (P, s) => { const a = ctr(P), b = ctr(s); return Math.round(100 - AX.reduce((t, x) => t + Math.abs(a[x] - b[x]), 0) / 4); };
 /** the parts of the game in the tour's top 30%, in AX order */
 export const toolsOf = (P) => AX.filter((a) => P[a] >= TOOL);
 /** P: { OTT, APP, ARG, PUTT } as tour percentiles (0–100) → a type id */

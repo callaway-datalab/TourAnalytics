@@ -4,13 +4,13 @@
 //   #/entry/:player/:round     shot-by-shot entry, one hole at a time; then a summary
 // Built phone-first: one column, big tap targets, chip pickers instead of dropdowns, number keypads,
 // a sticky bottom bar, and every change saved automatically.
-import { el, mount, formatWhen, confirmAction, calAllowed } from "../ui.js";
+import { el, mount, confirmAction, calAllowed } from "../ui.js";
 import { getState } from "../auth.js";
 import { UserError } from "../store.js";
-import { createRound, saveHole, saveQuickHole, updateRound, deleteRound, watchRound, watchPlayerRounds, watchMyRounds, soon, localRounds } from "../rounds.js";
+import { createRound, saveHole, saveQuickHole, updateRound, deleteRound, watchRound, watchPlayerRounds, soon, localRounds } from "../rounds.js";
 import { roundRecap } from "../roundRecap.js";
-import { LIES, END_LIES, unitFor, strokesGained, holeScore, roundHoleScore, roundToPrepared, categoryOf } from "../roundCalc.js";
-import { readScorecard, readScorecardFromTaps, rotateImage, analyzeCard } from "../scorecardReader.js";
+import { LIES, END_LIES, unitFor, strokesGained, holeScore, roundHoleScore, categoryOf } from "../roundCalc.js";
+import { readScorecardFromTaps, rotateImage, analyzeCard } from "../scorecardReader.js";
 import { detectCardGrid, gridValues, splitRow } from "../cardGrid.js";
 import { tesseractEngine } from "../scorecardReader.js";
 import { courseCombobox, courseHistory } from "../courseSearch.js";
@@ -20,7 +20,7 @@ import { effectiveTeam } from "../preview.js";
 import { parseShots, golfFix, golfScore, suggestFromBag } from "../voiceShots.js";
 import { listener, isIOS, whyNothing, canListen } from "../listen.js";
 import { curHole, markHole } from "../caddie.js";
-import { fmtSG, sgColor, CATEGORIES } from "../sg.js";
+import { fmtSG, sgColor } from "../sg.js";
 
 // Short lie names for the narrow shot bands (the full words are in the band's label).
 const SHORT_LIE = { "Tee box": "Tee", Fairway: "Fwy", Rough: "Rgh", Bunker: "Bkr", Recovery: "Rec", Green: "Grn", Penalty: "Pen" };
@@ -791,7 +791,7 @@ function renderRound(main, params, flash, previewClient) {
   // Your clubs (WITB), for the optional Club on each shot.
   let bag = [];
   /* (update 1580) the round's player's bag (the admin in someone's portal: theirs, not the admin's) */
-  const bagReady = (playerKey === myEntryKey(state) ? Promise.resolve(state.user.uid) : bagOwnerOf(playerKey)).then((u) => (u ? getBag(u) : [])).catch(() => []).then((clubs = []) => {
+  const bagReady = (playerKey === myEntryKey(state) ? import("../bag.js").then((B) => B.myBagUid(state)) /* (update 1592) */ : bagOwnerOf(playerKey)).then((u) => (u ? getBag(u) : [])).catch(() => []).then((clubs = []) => {
     bag = clubs.filter((c) => !isGenericClub(c)).map((c) => ({ id: c.id || null, label: clubLabel(c), model: clubMake(c), note: c.note || "", shaft: shaftText(c), cat: c.cat, type: c.type, yards: Number(c.yards) || null })).filter((c) => c.label).sort((a, b) => clubRank(a.label) - clubRank(b.label));
     if (round && round.holes && strokes.length && holeBox?.isConnected) { chain(); drawHole(); } // (the bag arrived: suggest clubs)
     if (round && holeIdx >= 0 && bag.length) drawHole();

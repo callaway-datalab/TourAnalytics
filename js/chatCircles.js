@@ -4,7 +4,7 @@
 //   friendEmails/{email} = { uid }              so a friend can be found by their exact email
 //   chatReach/{uid}     = { uids }              a player's or team member's team and Callaway staff
 // Friends are added by people themselves (chat.js) and checked by the Firestore rules.
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db, adminUids } from "./firebase-init.js";
 import { isTeamKey } from "./data.js";
 import { getState } from "./auth.js";

@@ -34,7 +34,6 @@ const NOTES = {
 };
 // the same tour, whichever way it's written ("PGA TOUR", "PGA Tour", "R"; "Korn Ferry Tour", "H")
 const famOf = (t) => { const x = String(t || "").toLowerCase(); return /korn|^h$/.test(x) ? "kft" : /pga|^r$/.test(x) ? "pga" : x.replace(/[^a-z0-9]/g, ""); };
-const sameName = (a, b) => { const f = (x) => String(x || "").toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, ""); const x = f(a), y = f(b); return !!x && (x === y || (Math.min(x.length, y.length) >= 8 && (x.includes(y) || y.includes(x)))); };
 const entryN = (e) => { if (!e) return null; if (e.n != null) return e.n; const m = /\((?:\d+\/)?(\d+)\)\s*$/.exec(e.d || ""); return m ? +m[1] : null; };
 /** (update 264) An API tournament file (PGA_Live's format) as leaderboard rows, like board() makes from the uploaded data. */
 function boardFromApi(b, overrides) {

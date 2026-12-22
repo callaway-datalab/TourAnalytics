@@ -20,15 +20,12 @@ export const BINS = [TEE, ">220 yds", "200-220 yds", "180-200 yds", "160-180 yds
 export const GROUPS = [["Off the tee", [TEE]], ["Approach", BINS.slice(1, 9)], ["Short game", ["30-50 yds", "<30 yds"]], ["Putting", BINS.slice(11)]];
 GROUPS[1][1] = BINS.slice(1, 9).filter((b) => b !== "30-50 yds");
 export const groupOf = (b) => GROUPS.find(([, l]) => l.includes(b))?.[0] || "";
-export const isPuttBin = (b) => / ft$/.test(b);
 export const K_FIELD = 20, RECENT_N = 10, RECENT_MIN = 12;
 
 const ydBin = (d) => (d < 30 ? "<30 yds" : d < 50 ? "30-50 yds" : d < 100 ? "50-100 yds" : d < 120 ? "100-120 yds" : d < 140 ? "120-140 yds" : d < 160 ? "140-160 yds" : d < 180 ? "160-180 yds" : d < 200 ? "180-200 yds" : d < 220 ? "200-220 yds" : ">220 yds");
 const ftBin = (f) => (f < 3 ? null : f < 5 ? "3-5 ft" : f < 10 ? "5-10 ft" : f < 15 ? "10-15 ft" : f < 20 ? "15-20 ft" : f < 25 ? "20-25 ft" : ">25 ft");
 /** a distance's range: yards off the green, feet on it (putts under 3 ft: none) */
 export const binOf = (d, onGreen) => (d == null ? null : onGreen ? ftBin(d) : ydBin(d));
-/** a range's middle, in yards (feet on the green) */
-export const binMid = (b) => { if (b === TEE) return 300; const m = /(\d+)-(\d+)/.exec(b); if (m) return (Number(m[1]) + Number(m[2])) / 2; const g = /^>(\d+)/.exec(b); if (g) return Number(g[1]) + 15; const l = /^<(\d+)/.exec(b); return l ? Number(l[1]) / 2 : 0; };
 
 /* ------------------------------------------------ the stats file ------------------------------------------------ */
 /** A stats-file row's distance label ("100-125 yds", "<5 ft", ">220") as one of our ranges, by its middle. */

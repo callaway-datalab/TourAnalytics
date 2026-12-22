@@ -1,6 +1,6 @@
 // (update 1160) The new Player Stats blocks: strokes gained by category, Key Stats, Getting better or worse,
 // and Gap to a rank. Each function takes S first: the Stats page's state and helpers (see sgDashboard.js).
-import { tieRank, tieAt, shown2 } from "./rankTie.js"; // (update 1398)
+import { tieRank } from "./rankTie.js"; // (update 1398)
 import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor, gearInfo } from "./sgShared.js";
 import { officialBest, EDIT, canEditProducts, prodTable, productEditPanel } from "./sgDetail.js"; // (update 1167; 1181: the product table and Edit)
 import { statDef, fmtStat } from "./sg.js";
@@ -82,17 +82,8 @@ export function catBlock(S, f) {
   ]);
 }
 
-// ---- Key Stats: the traditional stats (not strokes gained), each with its percentile and rank ----
-const KEYS = ["scoring", "birdiesRd", "bogeysRd", "drive", "fwy", "gir", "ud", "putts"];
 const KEY_NAME = { scoring: "Scoring Avg", birdiesRd: "Birdies / Round", bogeysRd: "Bogeys / Round", drive: "Driving Distance", fwy: "Hit Fairway %", gir: "GIR % (Par 4/5)", ud: "Up & Down %", putts: "Putts / Round" }; // (update 1354: named as the other stats are)
 const memo = new WeakMap();
-function statOf(rounds, k) {
-  let m = memo.get(rounds); if (!m) memo.set(rounds, (m = new Map()));
-  if (m.has(k)) return m.get(k);
-  let t = 0, w = 0;
-  for (const rd of rounds) for (const o of rd.obs || []) if (o.k === k && !o.dist && !o.lie && Number.isFinite(o.v)) { const ww = o.w || 1; t += o.v * ww; w += ww; }
-  const v = w ? t / w : null; m.set(k, v); return v;
-}
 export function keyStats(S, f) {
   /* (update 1163) every traditional stat in the data (scoring, then each part of the game), each with its percentile and
      rank among the ranked players; a stat with distances opens to show each one */
@@ -189,69 +180,7 @@ export function trendsBlock(S, f) {
 // ======================== (update 1161) What if, Recent Performance vs Their Best, Drop the worst rounds ========================
 const totOf = (rd) => { let t = 0; for (const x of rd.shots) t += x.sg; return t; };
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-const lastName = (S) => (S.me?.label ? S.me.label.split(/\s+/).at(-1) : "This player");
 
-// ---- What if: a slider per category; the new SG: Total, where it would rank, and the stats that usually go with it ----
-const STAT_FOR = { OTT: ["fwy", "drive"], APP: ["gir"], ARG: ["ud"], PUTT: ["putts"] };
-export function whatIfBlock(S, f) {
-  if (!S.me || !S.showRanks || S.catsAvail.length < 2) return null;
-  const { mine, field } = cats(S, f);
-  const tr = S.rankAmong(field, S.me.key);
-  if (!tr.rank || tr.of < 3) return null;
-  const st = S.st; if (!st.wi || st.wi.key !== S.me.key) st.wi = { key: S.me.key };
-  const ks = pickedCats(S), now = S.perRoundOf(mine);
-  const cur = Object.fromEntries(ks.map((k) => [k, S.perRoundOf(mine, k) ?? 0]));
-  const others = tr.vals.filter((x) => x.key !== S.me.key);
-  const ranked = S.rankedField(field), labelOf = new Map(field.map((p) => [p.key, p.label || "Player"]));
-  // the field: each category against each traditional stat, a straight-line fit (for "To get there")
-  const fit = (c, k) => { const pts = ranked.map((p) => [S.perRoundOf(p.rounds, c), statOf(p.rounds, k)]).filter(([x, y]) => x != null && y != null);
-    if (pts.length < 20) return null; const mx = mean(pts.map((q) => q[0])), my = mean(pts.map((q) => q[1]));
-    let sxy = 0, sxx = 0, syy = 0; for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; }
-    if (!sxx || !syy || (sxy * sxy) / (sxx * syy) < 0.05) return null; return sxy / sxx; };
-  /* (update 1163) each slider runs from the player's worst to best stretch of 12 rounds (3 events) in that category */
-  const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const fu = formUnits(S, ordered), wn = formN(S.eventMode), wu = S.eventMode ? "events" : "rounds";
-  const range = Object.fromEntries(ks.map((k) => { let lo = Infinity, hi = -Infinity;
-    if (fu.length >= wn) for (let i = 0; i + wn <= fu.length; i++) { const v = S.perRoundOf(fu.slice(i, i + wn).flat(), k); if (v != null && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
-    if (!Number.isFinite(lo)) { lo = cur[k] - 0.5; hi = cur[k] + 0.5; }
-    return [k, [Math.min(lo, cur[k]), Math.max(hi, cur[k])]]; }));
-  const outs = {}, res = el("div", { class: "pm-wi-res" });
-  const sliders = ks.map((k) => {
-    const [lo, hi] = range[k], v0 = Math.max(lo, Math.min(hi, cur[k] + (Number(st.wi[k]) || 0))); st.wi[k] = v0 - cur[k];
-    const out = el("span", { class: "num pm-wi-v" }); outs[k] = out;
-    const r = el("input", { type: "range", min: lo.toFixed(2), max: hi.toFixed(2), step: "0.01", value: v0.toFixed(2), class: "pm-range", "aria-label": `${NAME[k]}: strokes gained per round, from their worst to their best ${wn}-${wu.slice(0, -1)} stretch` });
-    r.addEventListener("input", () => { st.wi[k] = Number(r.value) - cur[k]; if (Math.abs(st.wi[k]) < 0.005) st.wi[k] = 0; paint(); });
-    return el("label", { class: "pm-wi-row" }, [el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[k]), out]), r,
-      el("div", { class: "pm-wi-ends num" }, [el("span", {}, `Worst ${wn}: ${sgTxt(lo)}`), el("span", {}, `Now ${sgTxt(cur[k])}`), el("span", {}, `Best ${wn}: ${sgTxt(hi)}`)])]);
-  });
-  const reset = el("button", { type: "button", class: "pm-link pm-small" }, "Reset");
-  reset.addEventListener("click", () => { st.wi = { key: S.me.key }; S.draw(); });
-  function paint() {
-    let add = 0; for (const k of ks) { const d = Number(st.wi[k]) || 0; add += d; outs[k].textContent = Math.abs(d) < 0.001 ? sgTxt(cur[k]) : `${sgTxt(cur[k])} → ${sgTxt(cur[k] + d)}`; outs[k].className = `num pm-wi-v ${d > 0.001 ? "gain" : d < -0.001 ? "loss" : ""}`; }
-    const nt = now + add, nr = tieRank(others.map((x) => x.v), nt); // (update 1398: ties as shown)
-    const list = [...others.map((x) => ({ ...x, l: labelOf.get(x.key) })), { key: "__wi", v: nt, l: `${lastName(S)}, what if` }].sort((a, b) => b.v - a.v);
-    const i = list.findIndex((x) => x.key === "__wi"), lo = Math.max(0, Math.min(i - 2, list.length - 5));
-    const rows = list.slice(lo, lo + 5).map((x, j) => el("div", { class: `pm-lb${x.key === "__wi" ? " on" : ""}` }, [el("span", { class: "num" }, `#${tieAt(list, lo + j, (y) => y.v)}`), el("span", {}, x.l), el("span", { class: "num" }, sgTxt(x.v))]));
-    const nowRow = el("div", { class: "pm-lb was" }, [el("span", { class: "num" }, `#${tr.rank}`), el("span", {}, `${lastName(S)}, now`), el("span", { class: "num" }, sgTxt(now))]);
-    const ups = ks.filter((k) => (Number(st.wi[k]) || 0) > 0.001);
-    const tgD = ups.flatMap((k) => STAT_FOR[k].map((sk) => { const m = statOf(mine, sk), b = fit(k, sk); if (m == null || b == null) return null; const def = statDef(sk);
-      let t = m + b * st.wi[k]; if (def.pct) t = Math.max(0, Math.min(100, t)); return { sk, def, m, t }; }).filter(Boolean));
-    const tg = tgD.map(({ sk, def, m, t }) => el("div", { class: "pm-tg" }, [el("span", {}, KEY_NAME[sk] || def.label), el("span", { class: "num muted" }, fmtStat(def, m)), el("span", { class: "num" }, el("b", {}, `about ${fmtStat(def, t)}`))]));
-    /* (update 1162) a 4-week practice plan to get there */
-    const planBtn = ups.length ? el("button", { type: "button", class: "pm-cta" }, "Practice recommendations to get there") : null;
-    planBtn?.addEventListener("click", () => openPlan(S, { ups, cur, wi: { ...st.wi }, now, nt, nr, tr, tgD, mine, field }));
-    mount(res, [
-      el("p", { class: "pm-line" }, Math.abs(add) < 0.005 ? "Move a slider to see where it would put them." : [el("b", {}, `${totName(S)} ${sgTxt(now)} → ${sgTxt(nt)}`), ` · about #${nr} of ${tr.of} (now #${tr.rank}).`]),
-      el("div", { class: "pm-lb-list" }, [...rows, nr !== tr.rank ? nowRow : null]),
-      ups.length ? el("div", { class: "pm-get" }, [el("p", { class: "pm-kick" }, "TO GET THERE"), tg.length ? el("div", { class: "pm-tg-list" }, [el("div", { class: "pm-tg hd" }, [el("span", {}, ""), el("span", {}, "NOW"), el("span", {}, "TARGET")]), ...tg])
-        : el("p", { class: "pm-line" }, `${list2(ups.map((k) => `${LOW[k]} ${sgTxt(cur[k])} → ${sgTxt(cur[k] + st.wi[k])}`))} strokes per round.`),
-        tg.length ? el("p", { class: "pm-foot" }, "Targets: what players who gain that much more in the category usually have (a best fit across this field).") : null, planBtn]) : null,
-    ]);
-  }
-  paint();
-  return el("section", { class: "pm-block pm-wi" }, [head("WHAT IF?", "Hypothetical rankings", reset), el("p", { class: "pm-foot pm-top" }, `Strokes gained per round. Each slider runs from their worst to their best ${wn}-${wu.slice(0, -1)} stretch this season.`), el("div", { class: "pm-wi-list" }, sliders), res]);
-}
-const list2 = (a) => { const t = list(a); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 // ---- Recent Performance vs Their Best: the last N rounds against their best (rounds, contender rounds or best stretch) ----
 export function recentBestBlock(S, f) {
@@ -524,71 +453,6 @@ function goalWhy(d, tgt, whose, dist) {
     return `The target (${goalText(d)}): in ${whose}, their ${tgt.def.label}${dist ? ` from ${dist}` : ""} was ${fmtStat(tgt.def, tgt.ve)}, over ${n} ${n === 1 ? "attempt" : "attempts"}. ${d.kind === "prox" ? "Each set aims to match that average." : `At that rate, ${d.goal} of ${d.reps} in a set.`}`; }
   const what = { OTT: "fairway", APP: "proximity or greens hit", ARG: "proximity", PUTT: "putts made" }[d.cat] || "matching";
   return `No number for the drill goal: the data has no ${what} stat${dist ? ` from ${dist}` : ""} to set one from. The first set's score becomes the mark to beat.`;
-}
-function openPlan(S, x) {
-  const { ups, cur, wi, now, nt, nr, tr, tgD, mine, field } = x;
-  const ranked = S.rankedField(field), top = ranked.map((p) => ({ p, v: S.perRoundOf(p.rounds) })).filter((q) => q.v != null).sort((a, b) => b.v - a.v).slice(0, 10).map((q) => q.p);
-  const perDist = (rounds, c) => { const m = new Map(); if (!rounds.length) return m; for (const rd of rounds) for (const sh of rd.shots) if (sh.cat === c) m.set(sh.dist || "", (m.get(sh.dist || "") || 0) + sh.sg); for (const [k, v] of m) m.set(k, v / rounds.length); return m; };
-  const topRounds = top.flatMap((p) => p.rounds);
-  const tgtOf = (c, d) => { for (const re of goalStatsFor(c, d)) { let t = 0, w = 0, k0 = null; for (const rd of topRounds) for (const o of rd.obs || []) if (o.cat === c && (o.dist || null) === d && re.test(o.k) && Number.isFinite(o.v)) { t += o.v * (o.w || 1); w += o.w || 1; k0 = o.k; }
-    if (w) return { k: k0, def: statDef(k0), ve: t / w, w, exact: true }; } return null; };
-  // every distance in the categories raised: how far the player is behind the top 10 there (strokes per round), biggest first
-  const gaps = ups.flatMap((c) => { const mineD = perDist(mine, c), topD = new Map(), tps = top.map((p) => perDist(p.rounds, c));
-    for (const m of tps) for (const [k, v] of m) topD.set(k, (topD.get(k) || 0) + v / tps.length);
-    return [...new Set([...mineD.keys(), ...topD.keys()])].map((d) => ({ c, d: d || null, me: mineD.get(d) || 0, them: topD.get(d) || 0 })).map((g) => ({ ...g, room: g.them - g.me })); })
-    .filter((g) => g.room > 0.005).sort((a, b) => b.room - a.room);
-  const recs = [], seen = new Set();
-  for (const g of gaps) { if (recs.length >= 5) break; const tg = tgtOf(g.c, g.d), dr = drillFor(g.c, g.d, tg); if (!dr) continue;
-    const k = `${dr.kind}|${dr.dist || ""}|${dr.title}`; if (seen.has(k)) continue; seen.add(k); dr.from = "top 10’s rounds"; recs.push({ ...g, drill: dr, tgt: tg, order: gaps.indexOf(g) + 1 }); }
-  const canAdd = practiceOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}’s`, nm = lastName(S);
-  const N_CHECK = 8;
-  const goals = Object.fromEntries(ups.map((c) => [c, { stat: `sg${c}`, target: Math.round((cur[c] + wi[c]) * 100) / 100, measure: "round", when: "nextN", n: N_CHECK }]));
-  const items = () => recs.map((p) => ({ drill: { ...p.drill }, goal: recs.find((q) => q.c === p.c) === p ? { ...goals[p.c] } : null }));
-  const title = ups.length === 1 ? `${NAME[ups[0]]}: ${sgTxt(cur[ups[0]])} → ${sgTxt(cur[ups[0]] + wi[ups[0]])}` : ups.map((c) => `${NAME[c]} ${sgTxt(wi[c])}`).join(" · ");
-  const dlg = el("dialog", { class: "pm-plan", "aria-label": "Practice recommendations" });
-  const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
-  dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); }); // a tap outside the card (a computer)
-  const back = el("button", { type: "button", class: "pm-plan-x", "aria-label": "Close" }, "✕");
-  back.addEventListener("click", close);
-  const shut = el("button", { type: "button", class: "pm-ghost" }, "Close");
-  shut.addEventListener("click", close);
-  const status = el("p", { class: "pm-foot", "aria-live": "polite" });
-  const send = async (list, btns) => { btns.forEach((b) => { b.disabled = true; });
-    try { const { addToPlan } = await import("./practice/plan.js"); const n = await addToPlan(getState(), { items: list, playerKey: S.me.key, playerLabel: S.me.label });
-      list.forEach((y) => PLAN_ADDED.add(`${S.me.key}|${y.drill.kind}|${y.drill.dist || ""}|${y.drill.lie || ""}`));
-      const g = list.filter((y) => y.goal).length;
-      mount(status, [`Saved: ${n} ${n === 1 ? "drill" : "drills"} in ${whose} practice plan${g ? ` and ${g} ${g === 1 ? "goal" : "goals"} in Goals` : ""}. `, el("a", { class: "link", href: isMine(S.me.key) ? "#/practice?tool=PLAN" : `#/practice?tool=PLAN&player=${encodeURIComponent(S.me.key)}` }, "Open Practice →")]);
-      btns.forEach((b) => { b.textContent = "✓ Saved"; }); }
-    catch (err) { console.error(err); btns.forEach((b) => { b.disabled = false; }); mount(status, "Couldn’t save that just now. Try again."); } };
-  const save = el("button", { type: "button", class: "pm-cta", disabled: !canAdd || !recs.length }, "Save to Practice");
-  const edit = el("button", { type: "button", class: "pm-ghost", disabled: !canAdd || !recs.length }, "Edit");
-  save.addEventListener("click", () => send(items(), [save, edit]));
-  edit.addEventListener("click", () => planEditor(items(), whose, (edited) => send(edited, [save, edit])));
-  const sec = (kick, kids) => el("section", { class: "pm-plan-sec" }, [el("p", { class: "pm-kick" }, kick), ...kids]);
-  const where = (g) => `${NAME[g.c]}${g.d ? `, ${g.d}` : ""}`;
-  mount(dlg, el("div", { class: "pm-plan-in" }, [
-    el("header", { class: "pm-plan-top" }, [el("span", {}, "Practice recommendations"), el("span", { class: "muted pm-plan-who" }, S.me.label || ""), back]),
-    el("div", { class: "pm-plan-scroll" }, [
-      el("section", { class: "pm-plan-sec pm-plan-hero" }, [el("p", { class: "pm-kick" }, "FROM WHAT IF?"), el("h2", {}, title),
-        el("p", { class: "pm-line" }, [`SG: Total ${sgTxt(now)} → ${sgTxt(nt)}: about `, el("b", { class: "gain" }, `#${nr}`), ` of ${tr.of} (now #${tr.rank}).`])]),
-      sec("TARGETS", [el("div", { class: "pm-tg-list" }, [el("div", { class: "pm-tg hd" }, [el("span", {}, ""), el("span", {}, "NOW"), el("span", {}, "TARGET")]),
-        ...ups.map((c) => el("div", { class: "pm-tg" }, [el("span", {}, `${NAME[c]}, SG / round`), el("span", { class: "num muted" }, sgTxt(cur[c])), el("span", { class: "num" }, el("b", {}, sgTxt(cur[c] + wi[c])))])),
-        ...tgD.map(({ sk, def, m, t }) => el("div", { class: "pm-tg" }, [el("span", {}, KEY_NAME[sk] || def.label), el("span", { class: "num muted" }, fmtStat(def, m)), el("span", { class: "num" }, el("b", {}, `about ${fmtStat(def, t)}`))]))]),
-        tgD.length ? el("p", { class: "pm-foot" }, "Stat targets: a best fit across this field of each stat against strokes gained in its part of the game.") : null]),
-      sec("PRACTICE, MOST IMPORTANT FIRST", recs.length ? recs.map((g, i) => el("div", { class: "pm-rec" }, [
-        el("div", { class: "pm-rec-top" }, [el("span", { class: "pm-rec-n num" }, String(i + 1)), el("div", { class: "pm-rec-main" }, [
-          el("div", { class: "pm-rec-d" }, [el("span", {}, [el("b", {}, g.drill.title), el("span", { class: "muted" }, ` · ${g.drill.reps} ${g.c === "PUTT" ? "putts" : "balls"} a set`)]), el("span", { class: "pm-tag" }, goalText(g.drill))]),
-          el("div", { class: "pm-cat-sub num" }, `${where(g)}: ${sgTxt(g.me)} vs the top 10’s ${sgTxt(g.them)} per round`),
-          howBox([`Ranked by the gap to the top 10 players by SG: Total (their average), in strokes gained per round, across every distance in ${list(ups.map((c) => LOW[c]))}. This is the ${g.order === 1 ? "" : `${S.ordinal(g.order)} `}biggest gap: ${g.room.toFixed(2)} per round.`,
-            `${nm} gains ${sgTxt(g.me)} per round from here over ${mine.length} rounds; the top 10 average ${sgTxt(g.them)}.`, goalWhy(g.drill, g.tgt, "the top 10’s rounds", g.d)])])])]))
-        : [el("p", { class: "pm-line" }, `${nm} is already level with or ahead of the top 10 at every distance in ${list(ups.map((c) => LOW[c]))}.`)]),
-      sec("WHEN SAVED", [el("p", { class: "pm-line" }, [`The drills go into ${whose} practice plan, and Goals gets ${ups.length === 1 ? "a goal" : `${ups.length} goals`}: ${list(ups.map((c) => `${LOW[c]} ${sgTxt(cur[c] + wi[c])} per round`))} over the next ${N_CHECK} rounds, checked against the rounds as they come in.`])]),
-    ]),
-    el("footer", { class: "pm-plan-foot" }, [canAdd ? null : el("p", { class: "pm-foot" }, "Only the player or their coach can save these."), status, el("div", { class: "pm-plan-btns" }, [shut, edit, save])]),
-  ]));
-  document.body.append(dlg);
-  try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
 }
 
 // ======================== (update 1167) The main card's chart: the rolling 12-round average, with what each level is worth ========================

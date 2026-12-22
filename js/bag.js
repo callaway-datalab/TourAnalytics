@@ -1,7 +1,7 @@
 // What's in the bag (WITB): up to 14 clubs per person, stored at bags/{uid}.
 //   { clubs: [{ cat, type, brand, model, note }], since, history: [{ clubs, from, to }], updatedAt }
 // history ("Old bags") keeps each earlier make-up of the bag with the dates it was in use.
-import { doc, setDoc, updateDoc, onSnapshot, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+import { doc, setDoc, onSnapshot, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
 
 export const MAX_CLUBS = 14;
@@ -49,7 +49,6 @@ export const clubMake = (c) => [c?.brand, c?.model].filter((x) => x && String(x)
 export function watchBagDoc(uid, cb) {
   return onSnapshot(doc(db, "bags", uid), (s) => cb(s.exists() ? s.data() : { clubs: [], history: [] }), () => cb({ clubs: [], history: [] }));
 }
-export function watchBag(uid, cb) { return watchBagDoc(uid, (d) => cb(d.clubs || [])); }
 export async function getBag(uid) {
   // (update 1228) a copy kept on this device, for club suggestions in Data Entry with weak or no signal (at most 6 s on the server)
   const LK = `ta:bag:${uid}`, local = () => { try { return JSON.parse(localStorage.getItem(LK) || "[]"); } catch { return []; } };
@@ -60,18 +59,6 @@ export async function getBag(uid) {
     return clubs;
   } catch { return local(); }
 }
-/** Save the current bag. Pass oldBag ({ clubs, from }) to file the make-up it replaced under Old bags. */
-export function saveBag(uid, clubs, { history, since, oldBag } = {}) {
-  const next = { clubs: clubs.slice(0, MAX_CLUBS), updatedAt: serverTimestamp() };
-  if (oldBag) {
-    next.history = [{ clubs: oldBag.clubs, from: oldBag.from || null, to: new Date().toISOString().slice(0, 10) }, ...(history || [])].slice(0, 100);
-    next.since = new Date().toISOString().slice(0, 10);
-  } else {
-    if (history) next.history = history;
-    next.since = since || new Date().toISOString().slice(0, 10);
-  }
-  return setDoc(doc(db, "bags", uid), next);
-}
 /**
  * (update 183) Whose account a player's bag is under: bagOwners/{playerKey} = { uid }. A player registers it
  * themselves when they sign in (and their bag gets its playerKey), the admin's app fills in everyone, so
@@ -80,19 +67,22 @@ export function saveBag(uid, clubs, { history, since, oldBag } = {}) {
 export async function bagOwnerOf(playerKey) {
   try { const s = await getDoc(doc(db, "bagOwners", playerKey)); return s.exists() ? s.data().uid || null : null; } catch { return null; }
 }
+/** (update 1592) where your own bag is kept: your account's, except a fake user acting as a real player, who uses that player's
+    bag (the one bagOwners points to), so what's changed there is on the player's own page too */
+export async function myBagUid(state) {
+  const uid = state.user?.uid, key = state.profile?.clientKey;
+  if (!uid || !key || state.isTeam || state.isAdmin) return uid || null;
+  const { actingAs } = await import("./firebase-init.js"); if (!actingAs) return uid;
+  return (await bagOwnerOf(key)) || uid;
+}
 export async function registerBagOwner(state) {
   const key = state.profile?.clientKey, uid = state.user?.uid;
   if (!key || !uid || state.isTeam || state.profile?.kind || /^t_/.test(key)) return; // (players only)
+  /* (update 1592) a fake user never takes over a real player's bag (it uses theirs: myBagUid) */
+  try { const { actingAs } = await import("./firebase-init.js"); if (actingAs && (await bagOwnerOf(key))) return; } catch { /* */ }
   try { const o = await getDoc(doc(db, "bagOwners", key)); if (!o.exists() || o.data().uid !== uid) await setDoc(doc(db, "bagOwners", key), { uid }); } catch { /* (rules not republished yet) */ }
   try { const b = await getDoc(doc(db, "bags", uid)); if (b.exists() && b.data().playerKey !== key) await setDoc(doc(db, "bags", uid), { playerKey: key }, { merge: true }); } catch { /* */ }
 }
-/** Remove one old bag from the history. */
-export function saveBagHistory(uid, history) {
-  return updateDoc(doc(db, "bags", uid), { history });
-}
-/** The make-up of a bag, ignoring notes: used to tell whether the clubs themselves changed. */
-export const bagMakeup = (clubs) => JSON.stringify((clubs || []).filter((c) => c.cat && c.type)
-  .map((c) => [c.cat, c.type, (c.brand || "").trim().toLowerCase(), (c.model || "").trim().toLowerCase()]).sort());
 
 /* ============================== Club library ============================== */
 // Every club you've ever played lives in your library (bags/{uid}.library); the ones in your bag right

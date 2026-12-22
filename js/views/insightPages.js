@@ -5,7 +5,7 @@ import { el } from "../ui.js";
 import { getState } from "../auth.js";
 import { effectiveTeam } from "../preview.js";
 import { teamLabels, plainName } from "../names.js";
-import { currentPlayer, setCurrent } from "../current.js";
+import { currentPlayer } from "../current.js";
 
 export const sg2 = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) < 0.005 ? "0.00" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
 export const sg3 = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) < 0.0005 ? "0.000" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}`);
@@ -31,19 +31,7 @@ export async function whoCanBePicked(previewClient) {
 export const pickedFromHash = () => { const m = /[?&]player=([^&]+)/.exec(location.hash); return m ? decodeURIComponent(m[1]) : null; };
 /** (update 816) who a page opens on: yourself, the link's ?player=, the current player (picked on any page), a favorite */
 export const startKey = (who) => { const c = currentPlayer(); return who.self || pickedFromHash() || (c && (who.labels.has(c.key) || who.admin) ? c.key : null) || who.favs[0] || (!who.admin && who.labels.size === 1 ? [...who.labels.keys()][0] : null) /* (update 863: a coach or caddie with one player: them) */ || null; };
-export const setPickedInHash = (k, who = null) => { if (k && !who?.self) setCurrent({ key: k, label: who?.labels.get(k) || currentPlayer()?.label }); const base = location.hash.split("?")[0], q = new URLSearchParams(location.hash.split("?")[1] || ""); if (k) q.set("player", k); else q.delete("player"); history.replaceState(null, "", `${base}${q.toString() ? `?${q}` : ""}`); };
 
-/** the pills of the favorites, and a search over everyone (a <select> with type-ahead) */
-export function playerBar(who, current, onPick) {
-  if (who.self) return null;
-  const favs = who.favs.filter((k) => who.labels.has(k));
-  const pills = el("div", { class: "ip-pills", role: "group", "aria-label": "Favorites" }, favs.map((k) => { const on = k === current, b = el("button", { type: "button", class: `ip-pill${on ? " on" : ""}`, "aria-pressed": String(on) }, who.labels.get(k)); b.addEventListener("click", () => onPick(k)); return b; }));
-  const all = [...who.labels].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
-  const sel = el("select", { class: "ip-sel", "aria-label": "Any player" }, [el("option", { value: "" }, "Any player…"), ...all.map(([k, l]) => el("option", { value: k }, l))]);
-  if (current && !favs.includes(current)) sel.value = current;
-  sel.addEventListener("change", () => { if (sel.value) onPick(sel.value); });
-  return el("div", { class: "ip-bar" }, [pills, sel]);
-}
 export const card = (title, color, body, cls0 = "") => el("section", { class: `ip-card ${cls0}`, style: `--ipc:${color}` }, [el("p", { class: "ip-kick" }, title), ...[].concat(body)]);
 export const samp = (t) => el("p", { class: "ip-samp" }, t);
 /** (update 820) a pop-up over the page: a title, anything inside, × / Esc / a tap outside to close */

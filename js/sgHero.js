@@ -1,6 +1,6 @@
 // (sgDashboard split) The hero card: the player's headline numbers, the weekly rank chart and its popups (Form, tournaments, rank).
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
-import { CATEGORIES, applyFilters, el, fmtSG, fmtStat, getState, infoTip, mount, shortDate } from "./sgShared.js";
+import { CATEGORIES, applyFilters, el, fmtSG, fmtStat, infoTip, mount, shortDate } from "./sgShared.js";
 import { formWord, formMeaning } from "./sg.js"; // (update 670; 671: the meaning)
 import { formN } from "./defs.js"; // (update 814: the shared form window)
 import { tieAt, shown2 } from "./rankTie.js"; // (update 1398: ties as shown)
@@ -536,9 +536,6 @@ export function rollingOnly(S, ordered, { all = false } = {}) {
   for (const rd of ordered) { const k = `${rd.event}|${S.yearOf(rd)}`; if (dk(rd.date) > (ends.get(k) || "")) ends.set(k, dk(rd.date)); }
   return [...new Set(ends.values())].sort().map((d) => { const so = ordered.filter((rd) => dk(rd.date) <= d); return { date: d, avg: S.metric(so) }; }).filter((x) => x.avg != null); // (update 669: from the first event) // (update 664: the average so far, ending at their current one)
 }
-// (update 667) the graph starts once there's a full Trend's worth: 20 rounds (the DP World Tour: 5 events)
-const evKeyOf = (rd) => `${rd.event || rd.date}|${String(rd.year || String(rd.date || "").slice(0, 4))}`;
-const fullBy = (S, rs) => (S.eventView ? new Set(rs.map(evKeyOf)).size >= 3 : rs.length >= 12); /* (update 734: a Form's worth: 12 rounds, 3 events) */
 export function rankHistory(S, ordered, slicedField, now, { all = false } = {}) {
   const dk = (d) => String(d || "");
   const ranked = S.rankedField(slicedField);

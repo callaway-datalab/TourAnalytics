@@ -8,7 +8,7 @@ import { effectiveTeam } from "../preview.js";
 import { loadTourPool, whenPool } from "../tourPool.js";
 import { render as renderDataset } from "./dataset.js";
 import { teamPlayerSearch } from "../teamPlayerSelect.js";
-import { watchPlayerRounds, watchMyRounds } from "../rounds.js";
+import { watchPlayerRounds } from "../rounds.js";
 import { myRoundsTable } from "../myRoundsTable.js";
 import { myEntryKey } from "./dataEntry.js";
 import { enteredPlayers, ENTERED_IDX } from "../roundCalc.js";

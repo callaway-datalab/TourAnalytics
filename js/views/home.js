@@ -13,12 +13,12 @@ import * as PT from "../playerTypes.js"; // (update 1135)
 import * as TP from "../tourPick.js"; // (update 1124: the top bar's tour)
 import { bootLog } from "../perf.js"; // (update 1076: each step of Home in the Performance report)
 import { getState } from "../auth.js";
-import { setCurrent, currentPlayer, onCurrent, openStatsTab } from "../current.js"; // (update 817: a story's player becomes the header's player)
+import { setCurrent, currentPlayer, onCurrent } from "../current.js"; // (update 817: a story's player becomes the header's player)
 import { effectiveTeam } from "../preview.js";
 import { teamLabels, plainName } from "../names.js";
 import { detectColumns, isShotData, summaryPlayers, gearInfo, STAT_DEFS, sameCourse, courseKey } from "../sg.js";
 import { queueExplain } from "../askExplain.js";
-import { sgRounds, roundsFor, perRound } from "../compareData.js";
+import { sgRounds, perRound } from "../compareData.js";
 import { goOf } from "../strategy.js"; // (update 747)
 import { clientKey } from "../data.js";
 import { expectModel, shotSG } from "../courseExp.js"; // (update 761: expected strokes from the course's own holes) // (update 760: a course's player ids to the players' keys)
@@ -410,7 +410,8 @@ export async function render(main, { previewClient } = {}) {
   // (update 831) one player (picked in the header, or a player's own Home): no Did You Know; Ranks and Best Week in its place
   const solo = () => !!selfKey || picked.size === 1;
   const BC_SOLO = ROLE === "caddy" ? ["next", "course", "spot", "focus", "res", "bestwk", "tour", "gear", "prac"] : ["spot", "focus", "res", "bestwk", "next", "course", "tour", "gear", "prac"]; /* (update 1095: no Rankings; the skill chart has the ranks) */ /* (update 1082: the broadcast order; rankings, form and practice under More stories) */ /* (update 1084: no Form section) */
-  const orderNow = () => (solo() ? BC_SOLO : ORDER); /* (update 1065: Player Spotlight and Where to Improve above Ranks and Best Week) */ // (update 849: no Did You Know for one player: their At a glance is beside the hero)
+  const NO_TOUR = ROLE === "player" || ROLE === "caddy"; /* (update 1590) no Around the Tour for a player or a caddie */
+  const orderNow = () => (solo() ? BC_SOLO : ORDER).filter((x) => !(NO_TOUR && x === "tour")); /* (update 1065: Player Spotlight and Where to Improve above Ranks and Best Week) */ // (update 849: no Did You Know for one player: their At a glance is beside the hero)
   const CATW = { OTT: "driving", APP: "approach play", ARG: "short game", PUTT: "putting" };
   const ordN = (r) => (r === 1 ? "No. 1" : `${r}${["th", "st", "nd", "rd"][((r % 100) - 20) % 10] || ["th", "st", "nd", "rd"][r % 100] || "th"}`);
   const rkName = (c) => (c === "TOTAL" ? "strokes gained" : CATN[c].toLowerCase());
@@ -1141,7 +1142,7 @@ export async function render(main, { previewClient } = {}) {
     const crs = sorted.filter((h) => SEC_OF[h.kind] === "course" && !h.k && cgOf(h) === "hole") /* (update 1363) */, trs = sorted.filter((h) => SEC_OF[h.kind] === "tour");
     const sec = (id, title, sub, content, extra = null) => el("section", { class: "td-sec full", id: `td-${id}`, "data-sec": id }, [el("div", { class: "td-sh" }, [el("h2", {}, title), extra, sub ? el("span", {}, sub) : null]), content]);
     const chg = (() => { const b = el("button", { type: "button", class: "td-shuf td-chg" }, "Change event"); b.addEventListener("click", () => changeEvent().catch((e) => console.warn(e))); return b; })();
-    const secs = [freshPlayers(), crs.length ? sec("course", "Next Event Course Strategy", upSub(), courseGroups(crs), chg) : null, trs.length ? sec("tour", "Around the Tour", "Briefs", tourGroups(trs)) : null].filter(Boolean);
+    const secs = [freshPlayers(), crs.length ? sec("course", "Next Event Course Strategy", upSub(), courseGroups(crs), chg) : null, trs.length && !NO_TOUR ? sec("tour", "Around the Tour", "Briefs", tourGroups(trs)) : null].filter(Boolean);
     mount(feed, [el("div", { class: "td-grid" }, secs)]); /* (update 1585) no "Your game so far" with no one picked (in anyone's portal, as in the admin's): it shows once "Me" is picked */
     const go2 = (id) => document.getElementById(`td-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
     mount(secNav, secs.map((x) => { const id = x.dataset.sec, a2 = el("a", { href: "#", "data-sec": id }, x.querySelector("h2")?.textContent || id); a2.addEventListener("click", (e) => { e.preventDefault(); go2(id); }); return a2; }));
@@ -1286,7 +1287,7 @@ export async function render(main, { previewClient } = {}) {
     // (update 849) no player picked: Did You Know (the tour's leaders first, then facts), This Week, the course (nothing about one
     // player in it) and Around the Tour
     const pageRest = !multiFav && glSide.length ? sorted.filter((h) => !h.id.startsWith("gl-")) /* (update 848: on the side instead) */ : multiFav ? sorted.filter((h) => SEC_OF[h.kind] === "tour" || (SEC_OF[h.kind] === "fact" && !h.id.startsWith("gl-")) || (SEC_OF[h.kind] === "course" && !h.k && cgOf(h) !== "player") || (SEC_OF[h.kind] === "next" && !h.k)) : sorted;
-    const { secs, laid, pairRest } = buildSecs(multiFav ? ["fact", "next", "course", "tour"] : orderNow(), solo() ? pageRest.filter((h) => h !== leadM && !sideM.includes(h)) : pageRest, subjK); /* (update 1082: one player: the front page's stories not repeated below) */
+    const { secs, laid, pairRest } = buildSecs(multiFav ? ["fact", "next", "course", "tour"].filter((x) => !(NO_TOUR && x === "tour")) : orderNow(), solo() ? pageRest.filter((h) => h !== leadM && !sideM.includes(h)) : pageRest, subjK); /* (update 1082: one player: the front page's stories not repeated below) */
     // (update 1082) one player: a "More stories" strip above Rankings, Form and Practice
     /* (update 1087: no "More stories" strip; Rankings above Best Week) */
     playerBuild = (k) => buildSecs(PLAYER_IDS, sorted.filter((h) => h.k === k || (!h.k && ["course", "next"].includes(SEC_OF[h.kind]))), k, `-${String(k).replace(/[^a-z0-9]/gi, "")}`);
@@ -1838,7 +1839,7 @@ export async function render(main, { previewClient } = {}) {
         const r2 = (v) => Math.round(v * 100) / 100, myV = i >= 0 ? r2(vs[i][1]) : null, rk = i >= 0 ? 1 + vs.filter((x0) => r2(x0[1]) > myV).length : 0;
         if (i > 0 && vs.length >= 30) for (const T of [1, 10, 25]) { if (rk <= T) continue; const gap = r2(vs[T - 1][1]) - myV; if (gap > 0 && gap <= 0.12 && rk - T <= 6) {
           out.push({ id: `ap-rank-${k}`, k, x: { r: rk, T, gap }, kind: "Milestone", score: 5.3, title: `${isMe(k) ? "You're" : `${firstOf(k)} is`} ${gap.toFixed(2)} per round from ${T === 1 ? "the lead on tour" : `the tour's top ${T}`}`,
-            detail: `${ordN(rk).replace("No. ", "")} in strokes gained total in ${last} (${sg2(vs[i][1])} per round) · ${T === 1 ? `the leader, ${nameOf(vs[0][0])}` : `${ordN(T).replace("No. ", "")}, ${nameOf(vs[T - 1][0])}`}: ${sg2(vs[T - 1][1])} · of ${vs.length} players`, board: { c: "TOTAL", focus: k }, to: "Leaderboards · Rankings", run: () => toBoard({ year: yA(last), cats: [] }, "Rankings", null) }); break; } } } catch { /* */ } }
+            detail: `${ordN(rk).replace("No. ", "")} in strokes gained total in ${last} (${sg2(vs[i][1])} per round) · ${T === 1 ? `the leader, ${nameOf(vs[0][0])}` : `${ordN(T).replace("No. ", "")}, ${nameOf(vs[T - 1][0])}`}: ${sg2(vs[T - 1][1])}` /* (update 1589: no "of N players" line) */, board: { c: "TOTAL", focus: k }, to: "Leaderboards · Rankings", run: () => toBoard({ year: yA(last), cats: [] }, "Rankings", null) }); break; } } } catch { /* */ } }
     // form: the last 12 rounds against the 12 before, and each part of the game
     const fs = formSplit(rs); if (fs) { const a = fs.last, b = fs.prev, d = perRound(a) - perRound(b), FL = fs.lbl; /* (update 734: Form, as everywhere: 12 rounds; the DP World Tour 3 events) */ // (update 728: as Compare's Last 12 rounds and The 12 rounds before that)
       const FT = formTour(), fRk = !noRk() && FT.length >= 10 ? tieRank(FT.map((x0) => x0[1]), d) : null, fMed = FT.length ? FT.map((x0) => x0[1]).sort((a0, b0) => a0 - b0)[Math.floor(FT.length / 2)] : null; // (update 852)

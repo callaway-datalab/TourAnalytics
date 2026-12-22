@@ -10,7 +10,7 @@ import { playerPicker } from "../playerPicker.js";
 import { watchBagDoc, bagOwnerOf, saveLibrary, libraryFrom, newClubId, CLUB_TYPES, CLUB_CATS, MAX_CLUBS, clubLabel, clubRank, clubMake, shotUsesClub, shaftText, FLEXES, sameClub } from "../bag.js";
 import { watchPlayerRounds } from "../rounds.js";
 import { strokesGained } from "../roundCalc.js";
-import { fmtSG, sgColor } from "../sg.js";
+import { sgColor } from "../sg.js";
 import { myEntryKey } from "./dataEntry.js";
 import { effectiveTeam } from "../preview.js";
 import { uidForClient, getUserProfile } from "../store.js";
@@ -105,6 +105,7 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
   // Whose bag: your own, or (the admin in someone's portal) that player's or team member's. Theirs is shown
   // as it is: only they can change it.
   let uid = state.user.uid, entryKey = myEntryKey(state), viewing = null, caddieFor = null;
+  { const { myBagUid } = await import("../bag.js"); uid = (await myBagUid(state).catch(() => null)) || uid; } /* (update 1592) a fake user: the real player's bag */
   const team = effectiveTeam(state);
   // (update 183) anyone with players (a coach, a caddie, an analyst, the admin) can look at each player's bag;
   // only the player and their caddie can change it

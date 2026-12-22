@@ -48,24 +48,6 @@ function tiltOf({ g, w, h }) {
   return ((bi / 4 - 10) * Math.PI) / 180;
 }
 
-function tiltOfOld({ g, w, h }) {
-  const s = Math.max(1, Math.round(w / 600)); // look at a small copy
-  const W = Math.floor(w / s), H = Math.floor(h / s);
-  const pts = [];
-  for (let y = 1; y < H - 1; y++) for (let x = 0; x < W; x++) {
-    const gy = Math.abs(g[(y + 1) * s * w + x * s] - g[(y - 1) * s * w + x * s]);
-    if (gy > 0.12) pts.push(x, y);
-  }
-  let best = { a: 0, score: -1 };
-  for (let deg = -10; deg <= 10.001; deg += 0.25) {
-    const t = Math.tan((deg * Math.PI) / 180);
-    const hist = new Float32Array(H * 2 + 2);
-    for (let i = 0; i < pts.length; i += 2) { const yy = Math.round(pts[i + 1] - pts[i] * t) + H; if (yy >= 0 && yy < hist.length) hist[yy]++; }
-    let score = 0; for (const v of hist) score += v * v;
-    if (score > best.score) best = { a: (deg * Math.PI) / 180, score };
-  }
-  return best.a;
-}
 
 /**
  * Lines across the photo, found strip by strip and joined: a list of polylines [{ pts: [[along, across]…] }].

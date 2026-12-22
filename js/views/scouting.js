@@ -13,7 +13,6 @@ const tourFromBar = (list, nameOf = (x) => x) => { const g = TP.getTour(); if (g
 import * as PI from "../playerInsights.js";
 import { card, samp, sg2, ord } from "./insightPages.js";
 import { lastName } from "../current.js";
-import * as DEF from "../defs.js";
 import { defaultMinRounds } from "../sg.js";
 // (update 904) who's ranked: the same rule as Player Stats (at least 33% of the most rounds anyone played, down to a 5)
 const minRule = (most) => (most >= 15 ? defaultMinRounds(most) : Math.max(1, Math.floor(most * 0.33)));

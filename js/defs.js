@@ -29,9 +29,6 @@ export function formSplit(rounds, tourPick, eventsOf) {
   return { n: w.n, lbl: w.label, ev: w.ev, last: u.slice(-w.n).flat(), prev: u.slice(-2 * w.n, -w.n).flat() };
 }
 
-export const UNIT = {
-  sgRound: "strokes gained per round", sgShot: "strokes gained a shot", toPar: "score to par (lower is better)",
-};
 export const sg2 = (v) => (v == null || !Number.isFinite(v) ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
 export const sg3 = (v) => (v == null || !Number.isFinite(v) ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(3)}`);
 

@@ -1,5 +1,5 @@
 import { el, mount } from "../ui.js";
-import { getState, subscribe } from "../auth.js";
+import { subscribe } from "../auth.js";
 import { roleLabel } from "../data.js";
 import { effectiveTeam } from "../preview.js";
 

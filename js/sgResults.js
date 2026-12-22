@@ -29,7 +29,6 @@ const cls = (v) => (v == null ? "" : v > 0.005 ? "pos" : v < -0.005 ? "neg" : ""
 export const finCls = (p) => { const u = String(p || "").toUpperCase().trim(); if (/^(CUT|MC|WD|DQ|W\/D)$/.test(u)) return "fin-cut"; const n = Number(u.replace(/^T/, "")); if (!Number.isFinite(n) || n <= 0) return "";
   return n === 1 ? "fin-win" : n <= 10 ? "fin-t10" : n <= 25 ? "fin-t25" : n <= 50 ? "fin-t50" : "fin-low"; };
 const ord = (n) => `${n}${["th", "st", "nd", "rd"][((n % 100) - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th"}`;
-const LIES = ["tee", "fairway", "rough", "bunker", "green", "water", "other"];
 const cap = (t) => String(t || "").replace(/^./, (c) => c.toUpperCase());
 // (update 760) a tournament's name as two files may spell it ("TOUR Championship" / "The Tour Championship presented by …")
 const evMatch = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 6 && (x.includes(y) || y.includes(x)))); };

@@ -122,7 +122,6 @@ export function setBigData(rowCount) {
   try { localStorage.setItem("ta.bigData", bigData ? "1" : "0"); } catch { /* */ }
   return bigData;
 }
-export const isBigData = () => bigData;
 export function isLiteDevice() {
   if (bigData) return true;
   try { if (sessionStorage.getItem("ta.lite") === "1") return true; } catch { /* */ } // (update 1228: the lighter version, weak signal)
@@ -149,8 +148,3 @@ export async function reloadPlayerRows(datasetId, key) {
   return rows;
 }
 
-/** Forget this device's copies (e.g. on sign-out). */
-export async function clearDatasetCopies() {
-  memory.clear();
-  await idb("readwrite", (st) => { st.clear(); }).catch(() => {});
-}

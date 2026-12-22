@@ -12,7 +12,7 @@
  */
 import { el, mount, confirmAction } from "../ui.js";
 import { getState } from "../auth.js";
-import { CATS, CAT_ORDER, BUCKETS, MIXES, generateShots, distribute, scoreShot, spreadFor, withFall, fallOf, fallText, FALL_SEV, myAimText } from "../practice/model.js";
+import { CATS, CAT_ORDER, BUCKETS, MIXES, generateShots, distribute, scoreShot, spreadFor, withFall, fallOf, fallText, FALL_SEV } from "../practice/model.js";
 import { trendSvg } from "../practice/draw.js";
 import { summarize, scored, personalSpread, courseByBucket, readLaunchMonitor, resultFromMonitor } from "../practice/analysis.js";
 import { listSessions, saveSession, deleteSession, newSessionId, practiceOwner, listSpots, saveSpot, deleteSpot } from "../practice/store.js";

@@ -1,0 +1,605 @@
+rules_version = '2';
+
+// ============================================================================
+// Client Portal — Firestore security rules
+//
+// There is no server in this app: the browser talks to Firestore directly.
+// These rules ARE the access control. Read them before you trust the app.
+//
+// SETUP: replace the UID below with your admin account's UID (Firebase Console
+// -> Authentication -> your user -> "User UID"), then paste this whole file
+// into Firestore Database -> Rules and click Publish. No install needed.
+//
+// Design notes, so future edits don't reopen a hole:
+//  - `allow list` must depend on `resource.data` (or on a path segment that is
+//    fixed for the whole collection being listed) so Firestore can prove every
+//    possible result satisfies the rule. A list rule that only checks
+//    `request.auth` (with no reference to resource/path) allows listing the
+//    ENTIRE collection, not just "your own" — this file was fixed once for
+//    exactly that mistake once; don't reintroduce it.
+//  - Every `update` rule restricts which fields may change, using
+//    `affectedKeys().hasOnly([...])`, so a client can't smuggle in an extra
+//    field change alongside a legitimate one.
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // vvv  REPLACE THIS with your admin account's UID  vvv
+    function adminUids() {
+      return ['gpz41RIE02U2Jxteu8H6AGCUjCx1'];
+    }
+    // ^^^ You can list more than one: ['uid1', 'uid2']
+
+    function isSignedIn() { return request.auth != null; }
+    function isAdmin() { return isSignedIn() && request.auth.uid in adminUids(); }
+
+    // The clientKey on the caller's own user profile, or null. One extra
+    // document read per rule check; Firestore does not charge for reads
+    // performed while evaluating security rules.
+    function myClientKey() {
+      return isSignedIn()
+        ? get(/databases/$(db)/documents/users/$(request.auth.uid)).data.clientKey
+        : null;
+    }
+    function isOwnClient(clientKey) { return isSignedIn() && myClientKey() == clientKey; }
+
+    // Team members (coaches, caddies, ...). Their profile carries
+    //   access: { <playerKey>: { role: 'coach', label: 'C1001' }, ... }
+    // which ONLY the admin can write (see the users rules). teamRoleFor()
+    // returns the caller's role for that player, or '' if they have none.
+    function myAccess() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data.get('access', {}); }
+    function teamRoleFor(clientKey) {
+      return !isSignedIn() ? ''
+        : myAccess().get(clientKey, {'role': ''}).get('role', '') != '' ? myAccess().get(clientKey, {'role': ''}).get('role', '')
+        : friendRoleFor(clientKey);
+    }
+    // (update 387) Friends (accepted in Chat) can see each other's data: 'friend' when the owner of this player key
+    // (keyOwners/{key}, written by its owner) has the caller on their friends list.
+    function friendRoleFor(clientKey) {
+      let o = /databases/$(db)/documents/keyOwners/$(clientKey);
+      return exists(o) && request.auth.uid in friendsOf(get(o).data.uid) ? 'friend' : '';
+    }
+    // May the caller READ this player's data? The player themselves, or someone on their team.
+    function canView(clientKey) { return isOwnClient(clientKey) || teamRoleFor(clientKey) != ''; }
+    // A player's document opened up to the caller's role on that player's team.
+    function teamCanSeeDoc(d) {
+      return d.audienceClientKey != null && teamRoleFor(d.audienceClientKey) != ''
+        && teamRoleFor(d.audienceClientKey) in d.get('teamRoles', []);
+    }
+    function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+
+    // ------------------------------------------------------------------ //
+    // Invite codes. Doc ID is the code itself (high-entropy, unguessable),
+    // so a plain `get` by ID acts like a password: only someone who already
+    // has the code can read it. `list` is admin-only so nobody can browse
+    // the collection looking for unused codes.
+    // ------------------------------------------------------------------ //
+    // (update 281) Cal, the AI assistant, is turned on per person by the admin, by their access code.
+    // Each person can read only their own (the code on their profile); only the admin changes them.
+    match /calAccess/{code} {
+      allow get: if isAdmin() || (isSignedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid))
+        && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.get('inviteCode', null) == code);
+      allow list, write: if isAdmin();
+    }
+
+    match /invites/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      // Team-member codes made from the roster also carry `email` (the only
+      // address that may sign up with it) and `access` (their players).
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(
+             ['clientKey', 'clientLabel', 'note', 'createdAt', 'expiresAt', 'usedBy', 'usedAt', 'revoked', 'email', 'access', 'kind', 'allPlayers'])
+        && request.resource.data.get('access', {}) is map
+        && request.resource.data.clientKey is string && request.resource.data.clientKey.size() > 0
+        && request.resource.data.usedBy == null
+        && request.resource.data.revoked == false;
+
+      // Claiming a code during sign-up: a brand new account may mark exactly
+      // one still-open, non-revoked, non-expired invite as used by itself,
+      // touching only usedBy/usedAt and nothing else about the invite.
+      allow update: if isAdmin()
+        || (isSignedIn()
+            && resource.data.usedBy == null
+            && resource.data.revoked == false
+            && (resource.data.expiresAt == null || resource.data.expiresAt > request.time)
+            && changedOnly(['usedBy', 'usedAt'])
+            && request.resource.data.usedBy == request.auth.uid
+            && request.resource.data.usedAt == request.time);
+      // Unused codes, or used ones whose account has since been removed (Remove access).
+      allow delete: if isAdmin() && (resource.data.get('usedBy', null) == null
+        || !exists(/databases/$(db)/documents/users/$(resource.data.usedBy)));
+    }
+
+    // ------------------------------------------------------------------ //
+    // User profiles. A user creates their own profile once, at sign-up,
+    // and the clientKey it carries must come from the invite they claimed
+    // in the same batch — the client cannot invent a clientKey.
+    // ------------------------------------------------------------------ //
+    match /users/{uid} {
+      function claimedInvite() { return get(/databases/$(db)/documents/invites/$(request.resource.data.inviteCode)).data; }
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      // clientKey and (for team members) access must be copied exactly from
+      // the invite being claimed; a code tied to an email only works for
+      // an account with that email.
+      allow create: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'name', 'clientKey', 'clientLabel', 'inviteCode', 'createdAt', 'access', 'kind', 'allPlayers'])
+        && request.resource.data.get('kind', null) == claimedInvite().get('kind', null)
+        && request.resource.data.get('allPlayers', null) == claimedInvite().get('allPlayers', null)
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.clientKey == claimedInvite().clientKey
+        && request.resource.data.get('access', null) == claimedInvite().get('access', null)
+        && (claimedInvite().get('email', null) == null || request.auth.token.email == claimedInvite().email);
+      // A user may change only their own name. The admin may also change who they are, their email,
+      // user type and `access` (which players a team member can see). Nobody else can change `access`.
+      allow update: if (isSignedIn() && request.auth.uid == uid && changedOnly(['name']))
+        // ...their sign-in count (up by exactly one) and last sign-in time
+        || (isSignedIn() && request.auth.uid == uid && changedOnly(['signInCount', 'lastSignInAt'])
+            && request.resource.data.signInCount == resource.data.get('signInCount', 0) + 1
+            && request.resource.data.lastSignInAt == request.time)
+        // ...and its email, but only to the email they now sign in with (after a verified change).
+        || (isSignedIn() && request.auth.uid == uid && changedOnly(['name', 'email'])
+            && request.resource.data.email == request.auth.token.email)
+        // The admin: Edit on Player Access (update 150) sets who they are, their email, user type and players.
+        || (isAdmin() && changedOnly(['access', 'allPlayers', 'name', 'email', 'kind', 'clientKey', 'clientLabel'])
+            && request.resource.data.get('access', {}) is map
+            && request.resource.data.clientKey is string && request.resource.data.clientKey.size() > 0);
+      allow delete: if isAdmin(); // removes their access to client data; see README for the Auth-account caveat
+    }
+
+    // ------------------------------------------------------------------ //
+    // Per-client data. Storage path IS the security boundary: everything
+    // under clientData/{clientKey}/... belongs to that one client. Chunk
+    // docs are fetched by known sequential ID ("0","1",...), never listed,
+    // so only `get` needs to be considered for them.
+    // ------------------------------------------------------------------ //
+    match /clientData/{clientKey}/datasets/{datasetId} {
+      allow read: if isAdmin() || canView(clientKey);
+      allow write: if isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isAdmin() || canView(clientKey);
+        allow list: if isAdmin(); // admin lists chunks to delete/replace them
+        allow write: if isAdmin();
+      }
+    }
+
+    // Dataset catalogue the admin manages (one record per upload, tracks
+    // which clientKeys it was split into, for clean deletes/replacements).
+    // Not client-readable; clientData above is what clients see.
+    match /datasets/{datasetId} {
+      allow read, write: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------ //
+    // Documents (PDF/PPTX) library. Stored as base64 chunks because Cloud
+    // Storage now requires a billing account even for tiny files; Firestore
+    // does not. `audienceClientKey: null` means visible to every client.
+    // ------------------------------------------------------------------ //
+    match /documents/{docId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (resource.data.audienceClientKey == null || isOwnClient(resource.data.audienceClientKey)))
+        || (isSignedIn() && teamCanSeeDoc(resource.data));
+      allow write: if isAdmin();
+
+      // Chunk docs are fetched by known sequential ID, never listed, so this
+      // only needs to cover `get`. docId is fixed for the whole subcollection
+      // (it's a path segment here, not a queried field), so this is decidable.
+      match /chunks/{chunkId} {
+        function doc() { return get(/databases/$(db)/documents/documents/$(docId)).data; }
+        allow get: if isAdmin() || (isSignedIn() && (doc().audienceClientKey == null || isOwnClient(doc().audienceClientKey)))
+          || (isSignedIn() && teamCanSeeDoc(doc()));
+        allow list: if isAdmin(); // admin lists chunks to delete them
+        allow write: if isAdmin();
+      }
+    }
+
+    // ------------------------------------------------------------------ //
+    // Team document index. For each player document the admin opens up to
+    // a role, a copy of its details lives at
+    //   teamDocs/{playerKey}/roles/{role}/docs/{docId}
+    // so a team member can list "documents for my player and my role" with
+    // a query the rules can approve up front (path segments are fixed for
+    // the whole collection). The file itself is still read from
+    // documents/{docId}/chunks, which checks teamRoles above.
+    // ------------------------------------------------------------------ //
+    match /teamDocs/{clientKey}/roles/{role}/docs/{docId} {
+      allow read: if isAdmin() || (teamRoleFor(clientKey) != '' && teamRoleFor(clientKey) == role);
+      allow write: if isAdmin();
+    }
+
+    // Strokes-gained field stats (per player, per round, per category totals) for the rankings
+    // every player sees. Readable by anyone signed in; written by the admin.
+    match /fieldStats/{datasetId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+      match /chunks/{chunkId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
+
+    // The budget pause (update 128): set by the budget function (which writes as the server, past these rules)
+    // when this month's budget is reached; switched back off by the admin (Analyze -> Resume).
+    // While it's on, nothing is downloaded from Cloud Storage. Read by everyone signed in.
+    match /config/billing {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Uploads from Python (update 146): written by the data-import function (as the server, past these rules),
+    // one per file, with its progress and result. The admin sees the latest on Upload Data.
+    match /imports/{id} {
+      allow read: if isAdmin();
+      allow delete: if isAdmin();
+      allow create, update: if false;
+    }
+
+    // Your saved scorecards (update 135): one per course, written by Track Round as you fill in a card.
+    // Only you can read or change yours.
+    // (update 456) Strategy Maps for Course Prep: a course's zones and hole images (uploaded by the admin on Upload Data).
+    // Anyone signed in can read them; chunks are fetched by known ID.
+    match /courseHeat/{courseId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn();
+        allow list, write: if isAdmin();
+      }
+    }
+
+    match /courseCards/{uid}/cards/{cardId} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Practice (updates 136-139): sessions, games and Course Prep rounds, and the games you've made or edited.
+    // A player's are kept under their player key, so their coach (anyone on their team) and the admin can see
+    // them in Analyze; everyone else's (the admin's, a coach's own) under their account id. Only the owner writes.
+    match /practice/{owner}/{coll}/{docId} {
+      allow read, write: if isSignedIn() && (request.auth.uid == owner || isOwnClient(owner));
+      allow read: if isAdmin() || teamRoleFor(owner) != '';
+    }
+    // (update 371) A player's practice plan: the admin, and anyone on their team the admin has given Allow coaching
+    // (calAccess/{their access code}.coach), can add drills to it and take them out.
+    function coachOk() {
+      let me = /databases/$(db)/documents/users/$(request.auth.uid);
+      let code = exists(me) ? get(me).data.get('inviteCode', null) : null;
+      return code != null && exists(/databases/$(db)/documents/calAccess/$(code))
+        && get(/databases/$(db)/documents/calAccess/$(code)).data.get('coach', false) == true;
+    }
+    match /practice/{owner}/plan/{docId} {
+      allow read, write: if isAdmin() || (isSignedIn() && teamRoleFor(owner) != '' && coachOk());
+    }
+    // (update 712) Product edits: a player's product at a tournament changed by hand (Stats › SG Trends by Product › Edit).
+    // Read by every page (applied when that player's rounds are read); changed by the admin and the player's team.
+    match /productEdits/{playerKey} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || (isSignedIn() && teamRoleFor(playerKey) != '');
+    }
+    // (update 700) Launch Monitor sessions (TrackMan / GCQuad): the admin, and a coach with Allow coaching, can add
+    // them for a player and take them out, as the practice plan
+    match /practice/{owner}/lm/{docId} {
+      allow read, write: if isAdmin() || (isSignedIn() && teamRoleFor(owner) != '' && coachOk());
+    }
+
+    // Games sent to a player (update 139): a coach of that player (or the admin) sends; the player (and their
+    // team) can read; the player can dismiss one, and the sender can take theirs back.
+    match /assignedGames/{clientKey}/games/{gameId} {
+      allow read: if isAdmin() || canView(clientKey);
+      allow create: if (isAdmin() || teamRoleFor(clientKey) == 'coach')
+        && request.resource.data.fromUid == request.auth.uid && request.resource.data.game is map;
+      allow update: if false;
+      allow delete: if isAdmin() || isOwnClient(clientKey) || (isSignedIn() && resource.data.fromUid == request.auth.uid);
+    }
+
+    // A player's team, from the roster, so their question form can list it.
+    match /teams/{clientKey} {
+      allow read: if isAdmin() || isOwnClient(clientKey);
+      allow write: if isAdmin();
+    }
+
+
+    // (update 895) an analyst: the old Analyst user type, or an Employee with Analyst ticked on User Access
+    // (calAccess/{their access code}.staff, which only the admin writes)
+    function isAnalyst() {
+      return isSignedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid))
+        && (get(/databases/$(db)/documents/users/$(request.auth.uid)).data.get('kind', '') == 'analyst'
+          || (get(/databases/$(db)/documents/users/$(request.auth.uid)).data.get('kind', '') == 'employee'
+            && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.get('inviteCode', null) is string
+            && exists(/databases/$(db)/documents/calAccess/$(get(/databases/$(db)/documents/users/$(request.auth.uid)).data.inviteCode))
+            && get(/databases/$(db)/documents/calAccess/$(get(/databases/$(db)/documents/users/$(request.auth.uid)).data.inviteCode)).data.get('staff', false) == true));
+    }
+
+    // Sign-ins: one entry each time someone opens the portal signed in (weekly numbers on Player Access).
+    // (update 170) Who's answering each Callaway Analyst conversation (Working on it / Unable / Assign): only
+    // Callaway's staff (the admin and analysts) can see or change it.
+    match /chatTriage/{roomId} {
+      allow read, write: if isStaff();
+    }
+
+    // (update 170) Fake users: test accounts the admin makes and can act as. Their logins, for the admin only.
+    match /fakeUsers/{uid} {
+      allow read, write: if isAdmin();
+    }
+
+    // (update 169) each AI Insights report made: who, when, for whom; only the admin reads them (a count)
+    match /reportRuns/{id} {
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.keys().hasOnly(['uid', 'at', 'playerKey', 'source'])
+        && request.resource.data.get('playerKey', '') is string && request.resource.data.get('playerKey', '').size() <= 200
+        && request.resource.data.get('source', '') is string && request.resource.data.get('source', '').size() <= 20;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+    // (update 264) the Live Feed's PGA Tour API data (written by the live-feed function, past these rules); everyone signed in reads it
+    match /liveData/{id} {
+      allow read: if isSignedIn();
+      allow write: if false;
+      match /chunks/{chunkId} {
+        allow read: if isSignedIn();
+        allow write: if false;
+      }
+    }
+    // (update 255) each AI answer (written by the AI service, past these rules): who asked, what it cost; the admin reads them
+    match /aiCalls/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if false;
+    }
+    // (update 227) usage: one doc per person per day (seconds of active use, views and seconds by page);
+    // each person adds to their own, only the admin reads them
+    // (update 1476/1490) plus device, hours, visits, features, sections, players picked, searches, friction and journeys
+    match /usage/{id} {
+      allow create, update: if isSignedIn() && id == request.auth.uid + '_' + request.resource.data.day
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.day is string && request.resource.data.day.size() == 10
+        && request.resource.data.at == request.time
+        && request.resource.data.keys().hasOnly(['uid', 'day', 'seconds', 'pages', 'pageSec', 'paths', 'at',
+             'dev', 'hrs', 'visits', 'ev', 'sec', 'secN', 'picks', 'q', 'qx', 'fr', 'j'])
+        && request.resource.data.seconds is number;
+      allow read: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    match /signins/{id} {
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time && request.resource.data.keys().hasOnly(['uid', 'at']);
+      allow read: if isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+    // The admin's storage estimate reads attachment sizes across all questions.
+    match /{path=**}/attachments/{attachmentId} {
+      allow read: if isAdmin();
+    }
+
+    // Staff chat beyond the company channel: a directory of who's on staff (the admin and analysts), and
+    // conversations (direct messages and named groups) with their messages, readable by their members only.
+    function isStaff() { return isAdmin() || isAnalyst(); }
+    // Chat (update 101): one chat for everyone. Conversations (direct messages and named groups) are readable by
+    // their members only. Who you can bring into one:
+    //   • the admin and analysts: anyone;
+    //   • players, coaches, caddies…: Callaway staff, their own team (chatReach/{uid}.uids, kept up to date by the
+    //     admin's app) and their friends (chatFriends/{uid}.uids: both sides agree, through a friend request).
+    // chatNames/{uid} = { name, role } so people show by name; friendEmails/{email} = { uid } finds a friend by
+    // their exact email (it can be read one email at a time, never listed).
+    match /chatNames/{uid} {
+      allow get: if isSignedIn();
+      allow list: if isStaff();
+      allow write: if isAdmin() || (isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'role', 'updatedAt']) && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        // (your own role can't be changed; a new entry says what you are: analyst, team member or player)
+        && (resource != null ? request.resource.data.role == resource.data.role
+            : request.resource.data.role == (isAnalyst() ? 'analyst' : string(myClientKey()).matches('t_.*') ? 'team' : 'player')));
+    }
+    match /friendEmails/{email} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow write: if isAdmin() || (isSignedIn() && request.auth.token.email != null && email == request.auth.token.email.lower()
+        && request.resource.data.uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid']));
+    }
+    // (update 387) whose data each player key is (for friends' access) and each person's key (so a friend's app can find it).
+    // Written by the person themselves, for their own key only.
+    match /keyOwners/{key} {
+      allow get: if isSignedIn();
+      allow create, update: if isSignedIn() && isOwnClient(key) && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+    match /userKeys/{uid} {
+      allow get: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['key', 'name'])
+        && isOwnClient(request.resource.data.key);
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+    }
+    match /chatReach/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isStaff());
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+    // A friend request: friendRequests/{from}_{to}. The person asked accepts (adding each other as friends) or declines.
+    match /friendRequests/{id} {
+      allow get, list: if isSignedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.from == request.auth.uid && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid && id == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.keys().hasOnly(['from', 'to', 'createdAt']);
+      allow update: if false;
+      allow delete: if isSignedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+    match /chatFriends/{owner} {
+      function oldF() { return resource == null ? [] : resource.data.uids; }
+      function newF() { return request.resource.data.uids; }
+      function adds(x) { return !(x in oldF()) && newF().toSet() == oldF().toSet().union([x].toSet()) && newF().size() == oldF().size() + 1; }
+      function drops(x) { return newF().toSet() == oldF().toSet().difference([x].toSet()); }
+      // (read by its owner, staff, a friend on it (to unfriend) and someone the owner has asked (to accept))
+      allow get: if isSignedIn() && (request.auth.uid == owner || isStaff() || (resource != null && request.auth.uid in resource.data.uids)
+        || exists(/databases/$(db)/documents/friendRequests/$(owner + '_' + request.auth.uid)));
+      allow create, update: if isSignedIn() && request.resource.data.keys().hasOnly(['uids', 'lastAdded']) && newF() is list && newF().size() <= 500 && (
+        // accepting x's request: x goes on my list…
+        (request.auth.uid == owner && adds(request.resource.data.lastAdded)
+          && exists(/databases/$(db)/documents/friendRequests/$(request.resource.data.lastAdded + '_' + owner)))
+        // …and I go on x's list
+        || (request.auth.uid != owner && request.resource.data.lastAdded == request.auth.uid && adds(request.auth.uid)
+          && exists(/databases/$(db)/documents/friendRequests/$(owner + '_' + request.auth.uid)))
+        // removing a friend: from my list, and myself from theirs
+        || (request.auth.uid == owner && oldF().hasAll(newF()))
+        || (request.auth.uid != owner && drops(request.auth.uid)));
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == owner);
+    }
+    function reachOf(u) {
+      return exists(/databases/$(db)/documents/chatReach/$(u)) ? get(/databases/$(db)/documents/chatReach/$(u)).data.uids : [];
+    }
+    function friendsOf(u) {
+      return exists(/databases/$(db)/documents/chatFriends/$(u)) ? get(/databases/$(db)/documents/chatFriends/$(u)).data.uids : [];
+    }
+    // may the caller bring all of these people into a conversation?
+    // Callaway's analysts and the admin: anyone can message them (update 144; the list is kept by the admin's app)
+    function staffList() {
+      return adminUids().concat(exists(/databases/$(db)/documents/chatStaff/all) ? get(/databases/$(db)/documents/chatStaff/all).data.uids : []);
+    }
+    function canInvite(members) {
+      return isStaff() || reachOf(request.auth.uid).concat(friendsOf(request.auth.uid)).concat(staffList()).concat([request.auth.uid]).hasAll(members);
+    }
+    match /chatStaff/{docId} {
+      allow get: if isSignedIn();
+      allow list, write: if isAdmin();
+    }
+    function isMember(d) { return isSignedIn() && request.auth.uid in d.members; }
+    // (update 305) may the caller message Callaway Analyst? Yes unless the admin turned it off for their access code
+    // (calAccess/{code}.analyst == false). Callaway's staff always can.
+    // (update 892) Chat & support is open to everyone signed in: no per-person switch any more
+    function analystOk() {
+      return isSignedIn();
+    }
+    match /chatRooms/{roomId} {
+      // (a missing room reads as empty, so a direct message can be checked for before it's created)
+      allow get: if isSignedIn() && (resource == null || isMember(resource.data));
+      allow list: if isMember(resource.data);
+      allow create: if isSignedIn() && request.auth.uid in request.resource.data.members
+        && request.resource.data.members is list && request.resource.data.members.size() >= 2 && request.resource.data.members.size() <= 50
+        && request.resource.data.type in ['dm', 'group'] && request.resource.data.createdBy == request.auth.uid
+        && canInvite(request.resource.data.members);
+      allow update: if isMember(resource.data)
+        && (changedOnly(['lastAt', 'lastText', 'lastBy'])
+            // leaving, or (in a group) renaming / adding people the caller may bring in
+            || (resource.data.type == 'group' && changedOnly(['members', 'name', 'memberNames', 'lastAt', 'lastText', 'lastBy'])
+                && request.resource.data.members is list && request.resource.data.members.size() <= 50
+                // (fewer people: someone left; more: everyone new is someone the caller may bring in)
+                && (resource.data.members.hasAll(request.resource.data.members)
+                    || isStaff() || reachOf(request.auth.uid).concat(friendsOf(request.auth.uid)).concat(staffList()).concat(resource.data.members).hasAll(request.resource.data.members))));
+      allow delete: if isAdmin() || (resource.data.type == 'group' && resource.data.createdBy == request.auth.uid);
+      match /messages/{messageId} {
+        function room() { return get(/databases/$(db)/documents/chatRooms/$(roomId)).data; }
+        allow read: if isMember(room());
+        allow create: if isMember(room())
+          && request.resource.data.uid == request.auth.uid
+          && (room().get('callaway', false) != true || analystOk())
+          && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 2000;
+        allow update: if false;
+        allow delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      }
+      // (update 292) Files sent in this chat: everyone in it can open them; you add your own (and can remove them).
+      match /attachments/{attId} {
+        function room() { return get(/databases/$(db)/documents/chatRooms/$(roomId)).data; }
+        allow read: if isMember(room());
+        allow create: if isMember(room()) && request.resource.data.uploaderUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['name', 'mimeType', 'sizeBytes', 'chunkCount', 'uploaderUid', 'createdAt']);
+        allow update: if false;
+        allow delete: if isAdmin() || (isSignedIn() && resource.data.uploaderUid == request.auth.uid);
+        match /chunks/{chunkId} {
+          allow get: if isMember(room());
+          allow create: if isMember(room()) && request.resource.data.keys().hasOnly(['data'])
+            && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
+          allow update: if false;
+          allow delete: if isAdmin() || isMember(room());
+        }
+      }
+      // (update 176) read receipts: when each person last looked at this chat. Everyone in it can see them;
+      // you can only set your own, to now.
+      match /reads/{readerUid} {
+        function room() { return get(/databases/$(db)/documents/chatRooms/$(roomId)).data; }
+        allow read: if isMember(room());
+        allow write: if isMember(room()) && request.auth.uid == readerUid
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      }
+    }
+
+    // (update 164) Your Watchlist: the players you follow, your extra metrics and the period. Only yours.
+    // (update 168) the admin can read anyone's, to show it when previewing their portal
+    match /watchlists/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['players', 'metrics', 'metricsFor', 'period', 'source', 'updatedAt'])
+        && request.resource.data.players is list && request.resource.data.players.size() <= 200
+        && request.resource.data.metrics is list && request.resource.data.metrics.size() <= 200
+        // (update 180) a player's own metrics instead of everyone's: { playerKey: [ids] }
+        && (!('metricsFor' in request.resource.data) || (request.resource.data.metricsFor is map && request.resource.data.metricsFor.size() <= 200));
+    }
+
+    // What's in the bag: each person's own clubs (up to 14), bags/{uid}.
+    // (update 183) Where a player's bag is: bagOwners/{playerKey} = { uid }. Set by the player or the admin.
+    match /bagOwners/{key} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow write: if isAdmin() || (isOwnClient(key) && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid);
+    }
+    function isCaddieFor(k) { return teamRoleFor(k) in ['caddie', 'caddy']; }
+    // A bag: its owner reads and changes it; (update 183) anyone who can see that player can read it, and the
+    // player's caddie can change it too. playerKey says whose player it is.
+    match /bags/{uid} {
+      function okBag() {
+        return request.resource.data.clubs is list && request.resource.data.clubs.size() <= 14
+          && request.resource.data.get('history', []) is list && request.resource.data.get('history', []).size() <= 100
+          && request.resource.data.get('library', []) is list && request.resource.data.get('library', []).size() <= 300;
+      }
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == uid) || (isSignedIn() && resource == null)
+        || (isSignedIn() && resource.data.get('playerKey', null) is string && (canView(resource.data.playerKey) || isAnalyst()));
+      allow write: if okBag() && isSignedIn() && (
+        (request.auth.uid == uid && (request.resource.data.get('playerKey', null) == null || isOwnClient(request.resource.data.playerKey)))
+        // (update 1592) a fake user signed in with a player's code changes that player's bag (the one bagOwners points to)
+        || (request.resource.data.get('playerKey', null) is string && isOwnClient(request.resource.data.playerKey)
+            && get(/databases/$(db)/documents/bagOwners/$(request.resource.data.playerKey)).data.uid == uid
+            && (resource == null || resource.data.get('playerKey', null) == request.resource.data.playerKey))
+        || (request.resource.data.get('playerKey', null) is string && isCaddieFor(request.resource.data.playerKey)
+            && get(/databases/$(db)/documents/bagOwners/$(request.resource.data.playerKey)).data.uid == uid
+            && (resource == null || resource.data.get('playerKey', null) == request.resource.data.playerKey)));
+    }
+
+    // ------------------------------------------------------------------ //
+    // Rounds entered in Data Entry: entries/{playerKey}/rounds/{roundId}.
+    // Anyone who can see a player's data (the player, their team, analysts,
+    // the admin) can enter a round for them. Whoever entered a round owns it
+    // and can edit or delete it; the admin can too.
+    // ------------------------------------------------------------------ //
+    // Goals: one document per player. The player, their team and the admin can read and set them.
+    match /goals/{playerKey} {
+      allow read: if isAdmin() || canView(playerKey);
+      allow write: if isAdmin() || canView(playerKey);
+    }
+    match /entries/{playerKey}/rounds/{roundId} {
+      allow read: if isAdmin() || canView(playerKey)
+        || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isSignedIn() && (isAdmin() || canView(playerKey))
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.playerKey == playerKey
+        && request.resource.data.holes is list && request.resource.data.holes.size() <= 18;
+      allow update: if isSignedIn() && (isAdmin() || resource.data.ownerUid == request.auth.uid)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.playerKey == resource.data.playerKey;
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+    // The admin's view of every entered round (a collection-group query).
+    match /{path=**}/rounds/{roundId} {
+      allow read: if isAdmin();
+    }
+
+    // Admin-only settings, e.g. config/teamRoster (the uploaded roster file).
+    match /config/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // Nothing else is readable or writable.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

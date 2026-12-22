@@ -123,7 +123,7 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
   // at 10 shots x 3 sets and can be changed on its row (no defaults row on top)
   const CLUB_AREA = { Driver: "OTT", "Non-Driver": "APP", "Fairway Wood": "APP", Hybrid: "APP", Iron: "APP", Wedge: "ARG", Putter: "PUTT" };
   let bagP = null;
-  const myBag = () => (bagP ||= (subject.mine && state.user?.uid ? import("../bag.js").then((b) => b.getBag(state.user.uid).then((cs) => cs.map((c) => ({ id: c.id || `${c.cat}|${c.type}`, label: b.clubLabel(c), cat: c.cat, make: b.clubMake(c) })).filter((c) => c.label).sort((x, y) => b.clubRank(x.label) - b.clubRank(y.label)))).catch(() => []) : Promise.resolve([])));
+  const myBag = () => (bagP ||= (subject.mine && state.user?.uid ? import("../bag.js").then((b) => b.myBagUid(state).then((u) => b.getBag(u || state.user.uid)).then((cs) => cs.map((c) => ({ id: c.id || `${c.cat}|${c.type}`, label: b.clubLabel(c), cat: c.cat, make: b.clubMake(c) })).filter((c) => c.label).sort((x, y) => b.clubRank(x.label) - b.clubRank(y.label)))).catch(() => []) : Promise.resolve([])));
   function createSheet() {
     const picked = new Map(); // key → { key, cat, label, mode, shots, sets, minutes, club? }
     let by = "range", bag = [];

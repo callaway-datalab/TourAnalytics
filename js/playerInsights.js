@@ -130,7 +130,6 @@ export const labelsFrom = (roundLists) => Object.fromEntries(["APP", "ARG", "PUT
 
 /** the next event's course (for now the one Home names; the schedule will come later): a course with shots on record */
 export const NEXT = { name: "The American Express", re: /american express|amex\b/i, course: /pete dye stadium|pga west|la quinta/i, not: /sawgrass|tpc/i };
-export const nextCourse = (list) => (list || []).filter((c) => c.rawChunks).find((c) => (c.events || []).some((e) => NEXT.re.test(e.name)) && !NEXT.not.test(c.name)) || (list || []).filter((c) => c.rawChunks).find((c) => NEXT.course.test(c.name)) || null;
 const courseMemo = new Map();
 /** a course's profile in the data's ranges (kept for the visit) */
 export async function loadCourse(meta, labelRounds) {
@@ -188,9 +187,6 @@ export function eventRoom(field, tour, { by: byWhat = "event" } = {}) {
 }
 
 
-/** (update 820) a player's weeks at one tournament, every year in the stats file: { yr, course, rounds, sg (per round), cat {c: per round},
- *  pos (their place in that week's field by strokes gained, ties shared), of (the field in the file), cut (2 rounds or fewer while others played 4) } */
-export function eventHistory(field, key, name, tour) { return weeksHistory(field, key, (r) => evName(r.event) === name, tour); }
 /** (update 952) the same at one course (courseGroupOf), each week its tournament (ev) too */
 export function courseHistory(field, key, group, tour) { return weeksHistory(field, key, (r) => courseGroupOf(r) === group, tour); }
 function weeksHistory(field, key, pred, tour) {

@@ -5,7 +5,7 @@
 import { internalHash, hashViewOf, showPretty } from "./pageUrls.js"; // (update 1004)
 import { productEditsOf, FOUL_BALLS, isFoulKey, foulRate } from "./sg.js";
 import { savedMin, minDefault as siteMinDefault } from "./minRounds.js"; // (update 1260)
-import { careerBlocks, statBlocksCmp, getState, drillFor, drillLine, practiceOpen, goalStatsFor, isMine, favoriteKeys, el, mount, loadScript, infoTip, CATEGORIES, applyFilters, roundFilter, filterOptions, sliceTotals, sgPerRound, sgBy, trend, statTable, statTableFull, shortDate, missSplit, leavePoints, leaveHistogram, rank, gradeColor, sgColor, fmtSG, defaultMinRounds, statRounds, statAgg, statDef, fmtStat, statsIn, groupObs, gearInfo, gearLabel, gearList, distLead, localDay, LEVELS, PLAN_ADDED, PLAN_SEEN, bucketsOf, groupSplit, kv, sgn2, splitOf, sumSplit, mixWords, mixLead, MIX_CAUSE, CHART_JS, SPANS, SUMMARY, BREAKDOWNS, LEAVE_SCALE, nf1, catName, peakNote, planEditor } from "./sgShared.js";
+import { careerBlocks, favoriteKeys, el, mount, loadScript, CATEGORIES, applyFilters, roundFilter, filterOptions, rank, statRounds, statAgg, statDef, fmtStat, statsIn, gearLabel, distLead, sgn2, CHART_JS, SPANS, catName } from "./sgShared.js";
 import * as sgFilters from "./sgFilters.js";
 import * as sgHero from "./sgHero.js";
 import * as sgRankings from "./sgRankings.js"; /* (update 1199) */

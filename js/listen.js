@@ -23,16 +23,6 @@ export function whyNothing() {
   if (!diag.speech && !diag.sound) return "no sound reached it";
   return "it heard sound but no words";
 }
-// (update 955) the first try or two after the page opens often heard nothing on iPhone: the microphone wasn't awake yet. When
-// Cal opens and the site may already use the microphone (never asking for it here), it's opened for a moment and closed, so
-// the first hold or tap hears. And each try that heard nothing goes in the Performance log, with why, to see what's left.
-let warmed = false;
-export async function warmMic() {
-  if (warmed || !isIOS() || !navigator.mediaDevices?.getUserMedia) return;
-  try { const p = await navigator.permissions?.query?.({ name: "microphone" }); if (p && p.state !== "granted") return; if (!p) return; } catch { return; }
-  warmed = true;
-  try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); setTimeout(() => st.getTracks().forEach((t) => t.stop()), 150); } catch { warmed = false; }
-}
 const logMiss = (ms) => import("./perf.js").then((m) => m.bootLog(`voice: heard nothing after ${ms} ms (${whyNothing()})`)).catch(() => {});
 let startedAt = 0;
 // (update 1311) every recogniser this page has made: all let go (aborted, deaf) before each new question, so each one

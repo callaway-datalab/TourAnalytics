@@ -1,5 +1,5 @@
 // Stats → Goals (admin): pick a player (or yourself), then set and follow their goals.
-import { el, mount, subNav } from "../ui.js";
+import { el, mount } from "../ui.js";
 import { adminAllClients } from "../store.js";
 import { playerPicker } from "../playerPicker.js";
 import { goalsPanel } from "./goals.js";

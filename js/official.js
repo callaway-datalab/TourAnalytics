@@ -6,7 +6,6 @@
 import * as PI from "./playerInsights.js";
 
 let ready = false, loading = null; const subs = new Set();
-export const officialReady = () => ready;
 /** load the results (once); each place that asked to be told is drawn again when they're in */
 export function preloadOfficial() {
   if (loading) return loading;

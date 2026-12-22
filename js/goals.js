@@ -51,7 +51,6 @@ export function goalLevels(me, { x = 10 } = {}) {
 const distOrder = (d) => { const m = String(d ?? "").match(/\d+/); return m ? Number(m[0]) : 9999; };
 
 export const watchGoals = (playerKey, cb) => onSnapshot(doc(db, "goals", playerKey), (s) => cb(s.exists() ? s.data() : null), () => cb(null));
-export const saveGoals = (playerKey, skills, deadline, by) => setDoc(doc(db, "goals", playerKey), { skills, deadline: deadline || null, by: by || "", updatedAt: serverTimestamp() });
 /** Several goal sets ("challenges"), each with its own name, deadline and goals. */
 export const saveGoalSets = (playerKey, sets, by) => setDoc(doc(db, "goals", playerKey), { sets, by: by || "", updatedAt: serverTimestamp() }, { merge: true });
 /** Quick challenges ("Hit 70% fairways in my next round"), kept beside the goal sets. */

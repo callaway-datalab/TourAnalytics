@@ -1,7 +1,6 @@
 // Attach-files control and attachment links for questions and replies.
 import { el, mount, openTabNow } from "./ui.js";
 import { readableSize, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "./data.js";
-import { getAttachmentBlobUrl } from "./store.js";
 
 /** A file picker that collects up to MAX_ATTACHMENTS files. */
 export function attachPicker() {
@@ -26,7 +25,7 @@ export function attachPicker() {
 }
 
 /** Clickable chips for a message's attachments. Images and PDFs open in a new tab; others download. */
-export function attachmentLinks(threadId, attachments, flash, opener = null) { // (update 292: opener, for a chat's files)
+export function attachmentLinks(roomId, attachments, flash, opener) { // opener(att): the file's URL
   if (!attachments?.length) return null;
   return el("ul", { class: "attach-list in-message" }, attachments.map((att) => {
     const link = el("a", { href: "#" }, `\u{1F4CE} ${att.name}`);
@@ -39,7 +38,7 @@ export function attachmentLinks(threadId, attachments, flash, opener = null) { /
       const tab = viewable ? openTabNow() : null; // on the tap, so phones allow it
       link.textContent = "Opening\u2026";
       try {
-        const url = opener ? await opener(att) : await getAttachmentBlobUrl(threadId, att);
+        const url = await opener(att);
         if (viewable) {
           tab.show(url, att.name);
         } else {

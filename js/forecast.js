@@ -39,18 +39,6 @@ const tOf = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ""));
 const ageAt = (birth, year) => { const b = tOf(birth); return Number.isFinite(b) ? Number(year) + 0.5 - b : null; }; // (at the middle of the season)
 const rng = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const gauss = (r) => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-// the best value on a scale (a coarse scan, then a golden-section search around the best), optionally on a log scale
-function bestOn(f, lo, hi, { log = false, steps = 30, scan = 12 } = {}) {
-  const T = (x) => (log ? Math.exp(x) : x), a0 = log ? Math.log(lo) : lo, b0 = log ? Math.log(hi) : hi;
-  let best = a0, be = Infinity;
-  for (let i = 0; i <= scan; i++) { const x = a0 + ((b0 - a0) * i) / scan, e = f(T(x)); if (e < be) { be = e; best = x; } }
-  let a = Math.max(a0, best - (b0 - a0) / scan), b = Math.min(b0, best + (b0 - a0) / scan);
-  const g = (Math.sqrt(5) - 1) / 2;
-  let c = b - g * (b - a), d = a + g * (b - a), fc = f(T(c)), fd = f(T(d));
-  for (let i = 0; i < steps; i++) { if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = f(T(c)); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = f(T(d)); } }
-  const x = (a + b) / 2, e = f(T(x));
-  return e <= be ? { x: T(x), e } : { x: T(best), e: be };
-}
 
 /** The field in the compact form the model learns from (small enough to hand to a worker): one entry per round. */
 export function forecastInput(field) {

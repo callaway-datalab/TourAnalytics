@@ -3,13 +3,8 @@
 import { el, mount, formatWhen, confirmAction, num, subNav } from "../ui.js";
 import { sameNamePlayers } from "../playerPicker.js";
 import { plainName } from "../names.js";
-import {
-  watchInvites, watchUsers, createInvite, revokeInvite, sendPasswordReset, removeUserAccess, adminAllClients,
-  UserError, adminStats, editAccess, syncTeams, aiUsage, reportRunsList,
-  refreshInvite, deleteInvite, storageEstimate, createAnalystAccess, setAnalystPlayers, syncAllPlayersAnalysts,
-  createTeamAccess, setTeamPlayers, clearInviteExpiry, syncAccessLabels, watchCalAccess, setCalAccess, setAnalystAccess, setCoachAccess, setScoutAccess, setEquipAccess, setEvalsAccess, setQuestionsAccess, setStaffAccess, migrateAnalysts, setPlayerChatAccess,
-} from "../store.js";
-import { clientKey, formatCode, isTeamKey, roleLabel, ANALYST_ROLE } from "../data.js";
+import { watchInvites, watchUsers, createInvite, revokeInvite, sendPasswordReset, removeUserAccess, adminAllClients, UserError, adminStats, editAccess, syncTeams, aiUsage, reportRunsList, refreshInvite, deleteInvite, storageEstimate, createAnalystAccess, syncAllPlayersAnalysts, createTeamAccess, clearInviteExpiry, syncAccessLabels, watchCalAccess, setCalAccess, setAnalystAccess, setCoachAccess, setScoutAccess, setEquipAccess, setEvalsAccess, setQuestionsAccess, setStaffAccess, migrateAnalysts, setPlayerChatAccess } from "../store.js";
+import { clientKey, formatCode, isTeamKey, roleLabel } from "../data.js";
 
 // (update 895) no Analyst user type: an analyst is an Employee with Analyst ticked (its own column)
 // (update 1420) Analyst is a user type again: every player (or the ones picked), and answers Chat & support (no tick needed)

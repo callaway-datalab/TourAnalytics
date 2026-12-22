@@ -4,8 +4,6 @@
 //   A selection: { id, name, color, kind, value, f } where f is a filter (see roundsFor).
 import { CATEGORIES, statRounds, statAgg, statsIn, statDef, distLead, STAT_DEFS } from "./sg.js";
 
-export const COLORS = ["#d4b483", "#4fd1c5", "#a78bfa", "#ff7a6b", "#5ab0ff", "#a3e635", "#f472b6", "#fbbf24"];
-export const MAX_SEL = 8;
 export const SG_ROWS = [["TOTAL", "SG: Total"], ...CATEGORIES, ["T2G", "Tee to Green"]];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -24,7 +22,6 @@ const evKey = (rd) => `${rd.event}|${yearOf(rd)}`;
 // (update 195) worked out once per rounds list (everyone's rounds pooled is a lot to sort on every redraw)
 const sgMemo = new WeakMap(), sortedMemo = new WeakMap();
 export const sgRounds = (rounds) => { if (!rounds) return []; let r = sgMemo.get(rounds); if (!r) { r = statRounds(rounds, "sg").filter((rd) => rd.shots.length).sort(byDate); /* (update 547: tournament-only rows (DP World Tour) count too, one an event) */ sgMemo.set(rounds, r); } return r; };
-const sortedAll = (rounds) => { if (!rounds) return []; let r = sortedMemo.get(rounds); if (!r) { r = [...rounds].sort(byDate); sortedMemo.set(rounds, r); } return r; };
 
 /* ------------------------------------------------ what can be picked ------------------------------------------------ */
 /** The choices for each way of comparing, with how many rounds each has. */
@@ -119,19 +116,7 @@ export function includeShots(rs, inc) {
   return rs.map((rd) => ({ ...rd, shots: rd.shots.filter((x) => shotIn(x, inc)) }));
 }
 const shotIn = (x, inc) => (!inc.cats || inc.cats.has(x.cat)) && (!inc.dists || !inc.dists.has(`${x.cat}|*`) || inc.dists.has(`${x.cat}|${x.dist}`));
-/** The categories and distances in some rounds' shots, for the Include choices: [{ cat, label, dists: [..] }] */
-export function shotScope(sets) {
-  const m = new Map();
-  for (const rs of sets) for (const rd of rs) for (const x of rd.shots) {
-    if (!x.cat) continue;
-    const d = m.get(x.cat) || m.set(x.cat, new Set()).get(x.cat);
-    if (x.dist && !/^(none|null|na)$/i.test(x.dist)) d.add(x.dist);
-  }
-  return CATEGORIES.filter(([k]) => m.has(k)).map(([cat, label]) => ({ cat, label, dists: [...m.get(cat)].sort((a, b) => distLead(a) - distLead(b) || a.localeCompare(b)) }));
-}
 
-/** A window choice ("last:10", "prev:10", "year:2025", "all") as a filter. */
-export const windowFilter = (v) => (v === "all" ? {} : v.startsWith("lastev:") ? { lastEv: Number(v.slice(7)) } : v.startsWith("prevev:") ? { prevEv: Number(v.slice(7)) } : v.startsWith("last:") ? { last: Number(v.slice(5)) } : v.startsWith("prev:") ? { prev: Number(v.slice(5)) } : v.startsWith("year:") ? { years: [v.slice(5)] } : {});
 
 /* ------------------------------------------------ the numbers ------------------------------------------------ */
 /** Everything the page shows for one selection. */
@@ -167,19 +152,6 @@ export function sureWords(a, b) {
   if (na < 3 || nb < 3) return `There are too few rounds (${na} and ${nb}) to say whether that\u2019s real yet.`;
   return "";
 }
-/** Strokes gained by distance (per category), per round or a shot: { cat: [{ dist, values: [per selection], w: [...] }] } */
-export function distanceProfile(sets, per = "round") {
-  const out = {};
-  for (const [cat] of CATEGORIES) {
-    const dists = new Map();
-    sets.forEach((rs, i) => { for (const rd of rs) for (const s of rd.shots) { if (s.cat !== cat || !s.dist) continue; const d = dists.get(s.dist) || dists.set(s.dist, sets.map(() => ({ sg: 0, w: 0 }))).get(s.dist); d[i].sg += s.sg; d[i].w += s.w; } });
-    const rows = [...dists].sort((a, b) => distLead(a[0]) - distLead(b[0]) || a[0].localeCompare(b[0]))
-      .map(([dist, cells]) => ({ dist, values: cells.map((c, i) => (per === "shot" ? (c.w >= 3 ? c.sg / c.w : null) : sets[i].length && c.w ? c.sg / sets[i].length : null)), w: cells.map((c) => Math.round(c.w)) }))
-      .filter((r) => r.w.some((w) => w >= 3));
-    if (rows.length) out[cat] = rows;
-  }
-  return out;
-}
 
 /** The other stats (Fairways, GIR, Proximity …) for each selection: [{ key, label, def, values }] */
 export function statRows(allRounds, sets) {
@@ -189,25 +161,6 @@ export function statRows(allRounds, sets) {
     const values = sets.map((f) => { const r = statRounds(f, k); return r.length ? statAgg(r, false).value : null; });
     return { key: k, label: def.label, def, values };
   }).filter((r) => r.values.filter((v) => v != null).length >= 1);
-}
-/** statRows needs each selection's rounds WITH their stats: the same filter on every round (not only SG rounds). */
-export function statSets(rounds, filters) {
-  const all = sortedAll(rounds);
-  return filters.map(function one(f) {
-    f = withSeason(rounds, f);
-    if (f.clubs || f.balls) { // (update 194) a product: only the stats recorded with it (update 217: or a club with a ball)
-      const cs = f.clubs?.length ? new Set(f.clubs) : null, bs = f.balls?.length ? new Set(f.balls) : null;
-      return one({ ...f, clubs: null, balls: null }).map((rd) => { const obs = (rd.obs || []).filter((o) => comboMatch(o, cs, bs)); return { ...rd, obs, has: new Set(obs.map((o) => o.k)), shots: [] }; }).filter((rd) => rd.obs.length);
-    }
-    if (f.any) { const seen = new Set(); return f.any.flatMap((g) => one(g)).filter((rd) => (seen.has(rd) ? false : (seen.add(rd), true))); } // (update 189)
-    if (f.last || f.prev || f.lastEv || f.prevEv || f.top || f.topPct || f.bottom || f.bottomPct || f.stretch || f.except) { /* (update 254: stretch, except) */ const sg = roundsFor(rounds, f); const keys = new Set(sg.map(evKey)); const dates = new Set(sg.map((rd) => dk(rd.date))); return all.filter((rd) => keys.has(evKey(rd)) && (dates.has(dk(rd.date)) || rd.eventLevel)); }
-    const g = { ...f };
-    const set = (v) => (v && v.length ? new Set(v.map(String)) : null);
-    const years = set(g.years), events = set(g.events), courses = set(g.courses), rnds = set(g.roundNos), months = set(g.months), tours = set(g.tours);
-    return all.filter((rd) => (!years || years.has(yearOf(rd))) && (!events || events.has(evKey(rd))) && (!courses || courses.has(rd.course || ""))
-      && (!rnds || rnds.has(String(rd.roundNo || ""))) && (!months || months.has(String(monthOf(rd)))) && (!tours || tours.has(rd.tour || ""))
-      && (!g.from || dk(rd.date) >= g.from) && (!g.to || dk(rd.date) <= g.to));
-  });
 }
 
 /* (update 194) The stats for each category of shot, and at each distance: [{ cat, label, rows: [{ key, label, def, dist, values, w }] }]
@@ -285,25 +238,6 @@ export function trajectory(rounds) {
     return { n, last: perRound(last), prev: perRound(prev), ch, conf: confidence(last.map((rd) => sgOf(rd)), prev.map((rd) => sgOf(rd))), from: prev[0]?.date, to: last.at(-1)?.date };
   });
 }
-/** One sentence on the direction across time scales. */
-export function trajectoryWords(tr) {
-  if (!tr.length) return "Not enough rounds yet to compare (at least 24).";
-  const dir = (x) => (x.ch.TOTAL > 0.15 ? "up" : x.ch.TOTAL < -0.15 ? "down" : "flat");
-  const w = { up: "better", down: "worse", flat: "about the same" };
-  if (tr.length === 1) return `Over the last ${tr[0].n} rounds against the ${tr[0].n} before: ${w[dir(tr[0])]} (${fmt(tr[0].ch.TOTAL)} per round).`;
-  const groups = { up: [], down: [], flat: [] };
-  for (const x of tr) groups[dir(x)].push(x.n);
-  const list = (ns) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0, -1).join(", ")} and ${ns.at(-1)}`);
-  const only = Object.entries(groups).filter(([, ns]) => ns.length);
-  if (only.length === 1) {
-    const d = only[0][0];
-    return d === "flat" ? `About the same on every time scale (last ${list(groups.flat)} rounds).`
-      : `Getting ${w[d]} on every time scale: ${fmt(tr[0].ch.TOTAL)} per round over the last ${tr[0].n}, ${fmt(tr.at(-1).ch.TOTAL)} over the last ${tr.at(-1).n}.`;
-  }
-  // mixed: say which way each time scale went
-  const t = only.map(([d, ns]) => `${w[d]} over the last ${list(ns)} rounds`).join("; ");
-  return `${t[0].toUpperCase()}${t.slice(1)}.`;
-}
 const fmt = (v) => (v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
 
 /* ------------------------------------------------ the best conditions ------------------------------------------------ */
@@ -364,85 +298,3 @@ export function insights(sels) {
 }
 export { fmt as fmtSigned, MONTHS };
 
-/* ------------------------------------------------ (update 209) product usage ------------------------------------------------ */
-/**
- * How each product (or group of products) is used across the players in the rounds (every round must carry
- * whose it is, rd.pk: everyone's rounds pooled). sels: [{ clubs: ["Driver|Callaway Elyte", …] }].
- * A player's model at a tournament is the one they hit the most shots with there (of that kind of club).
- * Returns null when fewer than 3 players are in the rounds.
- */
-export function productUsage(rounds, sels) {
-  const rs = sgRounds(rounds).filter((rd) => rd.pk);
-  if (new Set(rs.map((rd) => rd.pk)).size < 3) return null;
-  const kindOf = (v) => (v.startsWith("Ball|") ? "Ball" : v.split("|")[0]);
-  const valOf = (s, kind) => (kind === "Ball" ? (s.ball ? `Ball|${s.ball}` : null) : s.gear && s.gear.startsWith(`${kind}|`) ? s.gear : null);
-  const cache = new Map();
-  const byKind = (kind) => {
-    if (cache.has(kind)) return cache.get(kind);
-    // player → event → { counts: Map(value → shots), date }
-    const pe = new Map(), evDate = new Map(), roundsWith = new Map(), prs = new Map(); // prs: player → each round's set of values (update 213)
-    for (const rd of rs) {
-      const ek = evKey(rd);
-      if (!evDate.has(ek) || dk(rd.date) > evDate.get(ek)) evDate.set(ek, dk(rd.date));
-      const seen = new Set();
-      (prs.get(rd.pk) || prs.set(rd.pk, []).get(rd.pk)).push(seen);
-      for (const s of rd.shots) {
-        const v = valOf(s, kind); if (!v) continue;
-        const p = pe.get(rd.pk) || pe.set(rd.pk, new Map()).get(rd.pk);
-        const e = p.get(ek) || p.set(ek, new Map()).get(ek);
-        e.set(v, (e.get(v) || 0) + (s.w || 1));
-        if (!seen.has(v)) { seen.add(v); roundsWith.set(v, (roundsWith.get(v) || 0) + 1); }
-      }
-    }
-    const main = (counts) => [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
-    const events = [...new Set([...pe.values()].flatMap((m) => [...m.keys()]))];
-    const out = { pe, evDate, events, roundsWith, main, prs };
-    cache.set(kind, out);
-    return out;
-  };
-  const pct = (a, b) => (b ? (100 * a) / b : null);
-  return sels.map((sel) => {
-    const S = new Set(sel.clubs || []);
-    if (!S.size) return null;
-    const kind = kindOf([...S][0]);
-    const { pe, evDate, events, roundsWith, main, prs } = byKind(kind);
-    const who = []; // (update 213) each player who used it: { pk, rounds, events, last, still, top }
-    let playerEvents = 0, inEvents = 0, users = new Set(), switchIn = 0, switchOut = 0, kept = 0;
-    const perEvent = new Map(events.map((e) => [e, 0]));
-    const runs = [];
-    for (const [pk, evs] of pe) {
-      const seq = [...evs].sort((a, b) => (evDate.get(a[0]) || "").localeCompare(evDate.get(b[0]) || ""));
-      let run = 0, startedBySwitch = false, prevIn = null, used = false;
-      for (const [ek, counts] of seq) {
-        const any = [...counts.keys()].some((v) => S.has(v));
-        if (any) { used = true; perEvent.set(ek, perEvent.get(ek) + 1); }
-        const isIn = S.has(main(counts));
-        playerEvents++; if (isIn) inEvents++;
-        if (isIn) { if (prevIn === false) { switchIn++; startedBySwitch = true; } run++; }
-        else { if (prevIn === true) { switchOut++; runs.push({ n: run, switched: startedBySwitch }); run = 0; startedBySwitch = false; } }
-        prevIn = isIn;
-      }
-      if (run) runs.push({ n: run, switched: startedBySwitch, ongoing: true });
-      if (used) {
-        users.add(pk);
-        const evIn = seq.filter(([, counts]) => [...counts.keys()].some((v) => S.has(v)));
-        const tally = new Map(); for (const [, counts] of evIn) for (const [v, n] of counts) if (S.has(v)) tally.set(v, (tally.get(v) || 0) + n);
-        who.push({ pk, rounds: (prs.get(pk) || []).filter((set) => [...set].some((v) => S.has(v))).length, events: evIn.length, last: evDate.get(evIn[evIn.length - 1][0]) || "", still: !!prevIn, top: [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] || null });
-      }
-      if (used && prevIn) kept++;
-    }
-    const sw = runs.filter((r) => r.switched);
-    const avg = (xs) => (xs.length ? xs.reduce((a, r) => a + r.n, 0) / xs.length : null);
-    return {
-      players: users.size,
-      perEvent: events.length ? [...perEvent.values()].reduce((a, b) => a + b, 0) / events.length : null,
-      share: pct(inEvents, playerEvents),
-      rounds: [...S].reduce((a, v) => a + (roundsWith.get(v) || 0), 0),
-      switchIn, switchOut,
-      stay: avg(sw.length ? sw : runs), staySwitched: sw.length,
-      kept: users.size ? pct(kept, users.size) : null,
-      events: events.length,
-      who: who.sort((a, b) => b.rounds - a.rounds || b.events - a.events),
-    };
-  });
-}

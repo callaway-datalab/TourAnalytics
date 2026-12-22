@@ -145,9 +145,3 @@ export function missSplit(G) {
   const N = G.length || 1, sh = G.filter((g) => g < -ON_YDS), lg = G.filter((g) => g > ON_YDS);
   return [{ k: "on", n: N - sh.length - lg.length, share: (N - sh.length - lg.length) / N, med: null }, { k: "short", n: sh.length, share: sh.length / N, med: med(sh) }, { k: "long", n: lg.length, share: lg.length / N, med: med(lg) }];
 }
-/** Shots by yds off target, 20 yds a bin: [<−50, −50 to −30, −30 to −10, on target ±10, 10–30, 30–50, >50] (shares) */
-export const GAP_BINS = ["50+ short", "30–50 short", "10–30 short", `±${ON_YDS}`, "10–30 long", "30–50 long", "50+ long"];
-export function gapBins(G) {
-  const v = GAP_BINS.map(() => 0); for (const g of G) v[g < -50 ? 0 : g < -30 ? 1 : g < -ON_YDS ? 2 : g <= ON_YDS ? 3 : g <= 30 ? 4 : g <= 50 ? 5 : 6]++;
-  const N = G.length || 1; return v.map((x) => x / N);
-}

@@ -6,7 +6,7 @@
 import { tieRank } from "./rankTie.js"; // (update 1398: ties as shown)
 import { radarSvg, groupBars } from "./miniCharts.js"; // (update 751)
 import { radar, radarKey, catVals, yearSplit, trendArrow } from "./radarChart.js"; // (update 611; 613: the arrow)
-import { el, mount, infoTip, CATEGORIES, distLead, drillFor, drillLine, practiceOpen, isMine, getState, planEditor, PLAN_ADDED, syncPlan, goalStatsFor, statDef, LEVELS } from "./sgShared.js";
+import { el, mount, infoTip, CATEGORIES, drillFor, drillLine, practiceOpen, isMine, getState, planEditor, PLAN_ADDED, syncPlan, goalStatsFor, statDef, LEVELS } from "./sgShared.js";
 import { formN } from "./defs.js"; // (update 814: the shared form window)
 
 const CAT = Object.fromEntries(CATEGORIES);

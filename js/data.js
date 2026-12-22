@@ -2,7 +2,6 @@
 
 export class UserError extends Error {}
 
-export const MAX_CHUNK_CHARS = 300000;        // JSON characters per Firestore chunk (limit is ~1 MiB per document)
 export const DOC_CHUNK_CHARS = 600000;        // base64 characters per document chunk
 /* Report types. Reports uploaded before types existed count as performance reports. */
 // (update 160) Course Maps: a PDF for one course (its "course" says which), shown in Course Prep under that course
@@ -49,69 +48,7 @@ export const roleLabel = (r) => (r === ANALYST_ROLE ? 'Callaway Analyst' : r ===
    report sent to their players. */
 export const ANALYST_ROLE = 'analyst';
 
-/* ---------- Team roster file ---------- */
-// The roster is a CSV the admin keeps: one row per team member per player.
-//   email,name,role,player_id
-//   mike@example.com,Mike Smith,Coach,C1001
-// A player_id cell may list several players separated by ";" or "|".
-// Anyone not in the roster has no team: only the player sees their own data.
-// The roster is a CSV the admin keeps: one row per player per team member.
-//   player,playerID,team member,team role,team member email
-//   Alex Moreno,10231,Mike Smith,Coach,mike@example.com
-// playerID says exactly which player (the name is for your reference); the email is how the team
-// member signs up and is recognized. Team role is Coach, Caddy or Other (any other word works too).
-// Older rosters (email,name,role,player or player_id) still upload.
-export const ROSTER_COLUMNS = ['player', 'playerID', 'team member', 'team role', 'team member email'];
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/**
- * resolvePlayer(text, isId) -> { key, label } | { error }: turns a player ID (or, without an ID, a
- * name) into a player key. Returns { entries: [{email, name, role, playerLabel, playerKey}], problems }.
- * Any problem means the file should be rejected as a whole, so a typo never silently drops access.
- */
-export function parseTeamRoster(text, resolvePlayer) {
-  const rows = parseCsv(text);
-  if (!rows.length) throw new UserError('That file is empty.');
-  const header = rows[0].map((h) => norm(h).replace(/[\s-]+/g, '_'));
-  const find = (...names) => header.findIndex((h) => names.includes(h));
-  const iEmail = find('team_member_email', 'email', 'email_address', 'e_mail');
-  const iName = find('team_member', 'team_member_name', 'name', 'full_name');
-  const iRole = find('team_role', 'role', 'title', 'position');
-  const iId = find('playerid', 'player_id', 'player_ids', 'client_id');
-  const iPlayer = find('player', 'players', 'player_name', 'player_names');
-  const missing = [[iEmail, 'team member email'], [iRole, 'team role'], [iId >= 0 ? iId : iPlayer, 'playerID']]
-    .filter(([i]) => i < 0).map(([, n]) => n);
-  if (missing.length) {
-    throw new UserError(`The roster needs these columns: ${ROSTER_COLUMNS.join(', ')}. Missing: ${missing.join(', ')}.`);
-  }
-  const resolve = resolvePlayer || ((t) => ({ key: clientKey(t), label: t }));
-  const entries = [];
-  const problems = [];
-  const seen = new Set();
-  rows.slice(1).forEach((r, n) => {
-    const line = n + 2;
-    const cell = (i) => (i < 0 ? '' : String(r[i] ?? '').trim());
-    if (r.every((v) => String(v ?? '').trim() === '')) return;
-    const email = cell(iEmail).toLowerCase();
-    const role = normRole(cell(iRole));
-    // Prefer the ID; fall back to the player's name when a row has no ID.
-    const byId = cell(iId).split(/[;|]/).map((p) => p.trim()).filter(Boolean);
-    const players = byId.length ? byId.map((t) => [t, true]) : cell(iPlayer).split(/[;|]/).map((p) => p.trim()).filter(Boolean).map((t) => [t, false]);
-    if (!EMAIL_RE.test(email)) { problems.push(`Row ${line}: "${cell(iEmail)}" isn't an email address.`); return; }
-    if (!role) { problems.push(`Row ${line}: no team role for ${email}.`); return; }
-    if (!players.length) { problems.push(`Row ${line}: no player for ${email}.`); return; }
-    const name = cell(iName) || email;
-    for (const [text, isId] of players) {
-      const hit = resolve(text, isId);
-      if (hit.error) { problems.push(`Row ${line}: ${hit.error}`); continue; }
-      const dup = `${email}|${hit.key}`;
-      if (seen.has(dup)) { problems.push(`Row ${line}: ${email} is listed for ${hit.label} more than once.`); continue; }
-      seen.add(dup);
-      entries.push({ email, name, role, playerLabel: hit.label, playerKey: hit.key });
-    }
-  });
-  return { entries, problems };
-}
 
 /** entries -> Map(email -> { name, access: { [playerKey]: { role, label } } }).
  *  labels (optional): player key -> name to show, instead of the ID in the file. */
@@ -313,28 +250,6 @@ export function parseChunk(str) {
   const rows = new Array(x.n);
   for (let r = 0; r < x.n; r++) { const row = new Array(x.w); for (let c = 0; c < x.w; c++) row[c] = cols[c][r]; rows[r] = row; }
   return rows;
-}
-export function chunkRows(rows, maxChars = MAX_CHUNK_CHARS) {
-  const chunks = [];
-  // pack a run of rows; if it comes out too big, split it in half and try again
-  const emit = (run) => {
-    if (!run.length) return;
-    const s = packRows(run);
-    if (s.length <= maxChars || run.length === 1) { chunks.push(s); return; }
-    const h = Math.ceil(run.length / 2);
-    emit(run.slice(0, h)); emit(run.slice(h));
-  };
-  let run = [], size = 0;
-  const budget = maxChars * 3; // (plain size: packing usually takes it to well under a third)
-  for (const row of rows) {
-    const n = JSON.stringify(row).length;
-    if (n + 2 > 800000) throw new UserError('One row in this file is too large to store.');
-    if (run.length && size + n + 1 > budget) { emit(run); run = []; size = 0; }
-    run.push(row); size += n + 1;
-  }
-  emit(run);
-  if (!chunks.length) chunks.push(packRows([]));
-  return chunks;
 }
 
 /* (update 399) Stored pieces, gzipped: each piece is packed as above, then compressed and saved as bytes ({ z }), about

@@ -4,24 +4,20 @@
  * green and going for it matter most, the tee miss to avoid), every hole as a tile (tap for its numbers), the shots this
  * course asks for against an average course, and where the Top 10 finishers gain. Field, or the player picked.
  */
-import { el, mount, infoTip, icon } from "../ui.js";
-import { BRAND, TAG, readCard, readFor, playerAim, playerProfileFrom } from "../calRead.js"; // (update 589)
+import { el, mount, infoTip } from "../ui.js";
+import { readFor, playerProfileFrom } from "../calRead.js"; // (update 589)
 import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel } from "../courseHeat.js";
 import { pickWho, playerData, historyBody, hereSummary } from "./coursePrepExtras.js";
-import { playerTrails, trailSG, bucketOf, ATT_B, skillsOf } from "../courseShots.js";
+import { playerTrails, trailSG, bucketOf, skillsOf } from "../courseShots.js";
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
-import { stratHtml } from "../courseReportPages.js";
-import { aggPlanHTML } from "../aggPlan.js"; // (update 1134)
 import { scoresCard, parCard, holesCard, openHoleCard, playerCard, dblRows } from "./ciCards.js"; // (update 1200: the new page)
 // (update 951) a phone: the field's lie / distance detail (about 30 MB unpacked) isn't loaded here on top of the course maps; it ran
 // the phone out of memory and iPhone reloaded the page. Only the winners' distances column, which needs it, is left out.
 const PHONE_951 = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
 
-const SC = { e: ["Eagle+", "#1f4fd1"], b: ["Birdie", "#8fd3ff"], p: ["Par", "#f2f2f2"], g: ["Bogey+", "#ff9f43"] };
 const toPar = (v) => (v == null ? "—" : v > 0 ? `+${v}` : v === 0 ? "E" : `−${Math.abs(v)}`);
 const sgn = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : `${v > 0.0049 ? "+" : v < -0.0049 ? "−" : ""}${Math.abs(v).toFixed(d)}`);
 const mean2 = (o) => (o && o[0] ? o[1] / o[0] : null);
-const ord = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
 const st = { hole: null }; // (the hole open, kept while the app is open)
 
 export async function drawInsights(ctx, course) {
@@ -172,14 +168,6 @@ function skillChart(c, kick, key = null, scale = null) { /* (update 1487) scale:
     el("div", { class: "td-legend" }, [el("span", { class: "gray" }, c.lb || "Rest of the field"), el("span", { class: "gold" }, c.la || "Top 10")])]);
 }
 
-/** (update 1066) Home's Course Strategy for this course: Talking Points, Player Outlook, Skill Importance, Hole Strategy */
-function stratSec(I, H, S, who, none, course, meta) {
-  const G = courseStrategy({ I, H, S, who, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) });
-  if (!G.talk.length && !G.hole.length) return null;
-  const box = el("div", { class: "cs-site" });
-  box.innerHTML = stratHtml(G, { only: ["talk", "hole"] }); /* (update 1068: no Player Outlook or Skill Importance) */ void none;
-  return sec("COURSE STRATEGY", [box]);
-}
 
 /** The subject's numbers (the field, or the player's own trails here) and the Top 10's (without them). */
 export function subject(I, mine, key) {
@@ -219,8 +207,6 @@ export function holeFacts(I, holeNums, yardsOf, S) {
   return out;
 }
 
-/* (update 1024) the how-it's-worked-out notes folded away behind a tap, to save scrolling */
-const safe0 = (f) => { try { return f(); } catch (err) { console.error("Expected shots", err); return el("p", { class: "muted small" }, `The expected shots couldn\u2019t load (${err?.message || err}).`); } };
 const info = (text) => (text ? el("details", { class: "ci2-info" }, [el("summary", {}, "How it\u2019s worked out"), el("p", { class: "muted small" }, text)]) : null);
 const sec = (title, kids, note = null, cls = "") => el("section", { class: `panel ci2-sec ${cls}` }, [el("h2", { class: "ci2-h" }, title), ...[].concat(kids ?? []), /* (update 1023: one element or a list; the Game plan passed one and failed) */ note ? info(note) : null]);
 
@@ -235,109 +221,11 @@ function scores(I) {
     `For the week, to par: the average of ${ev.length} ${ev.length === 1 ? "event" : "events"} here (${ev.map((e) => e.y).join(", ")}).`);
 }
 
-/* ---------------- the game plan, in plain words ---------------- */
-function plan(H, openHole) {
-  // (update 497) each part of the plan: three big cards, the hole number large, the number that matters under it
-  const top = (list, key, n = 3, min = -Infinity) => list.filter((x) => x[key] != null && x[key] > min).sort((a, b) => b[key] - a[key]).slice(0, n);
-  const agg = H.map((x) => ({ ...x, ix: x.birdie - x.bogey }));
-  const blocks = [
-    /* (update 1134) Attack and Play safe: now every hole in the game plan by hole above these */
-    ["Tee miss to avoid", "neg", "the costlier side to miss off the tee", H.filter((x) => x.miss && x.miss.by >= 0.1).sort((a, b) => b.miss.by - a.miss.by).slice(0, 3), (x) => [x.miss.worse === "left" ? "Left" : "Right", "miss", `+${x.miss.by.toFixed(2)} vs the other side`]],
-    ["Fairways matter", "", "strokes lost missing the fairway", top(H, "fwy", 3, 0.05), (x) => [x.fwy.toFixed(2), "strokes", "missing the fairway"]],
-    ["Greens matter", "", "strokes lost missing the green in regulation", top(H, "gir", 3, 0.05), (x) => [x.gir.toFixed(2), "strokes", "missing the green"]],
-    ["Go for it", "pos", "strokes saved going for it, against laying up", top(H, "go", 3, 0.05), (x) => [x.go.toFixed(2), "strokes", "saved going for it"]],
-  ].filter(([, , , list]) => list.length);
-  // (update 965) two columns (Attack beside Play safe …), each hole a short row: less empty space
-  // (update 1134) first, every hole: Attack, Play it straight, Hold back, each with the field's scoring mix (tap one for its numbers)
-  const gp = el("div", { class: "ci2-agp" }); gp.innerHTML = aggPlanHTML(agg.map((x) => ({ h: x.h, par: x.par, b: (x.birdie || 0) / 100, e: Number.isFinite(x.eagle) ? x.eagle / 100 : undefined, g: (x.bogey || 0) / 100, d2: x.d2 ?? undefined, blow: (x.d2 || 0) >= 0.06 })), { kick: "", tap: true });
-  const go = (e) => { const r = e.target.closest?.(".agp-row"); if (r) openHole(Number(r.dataset.h)); }; gp.addEventListener("click", go); gp.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(e); } });
-  return sec("GAME PLAN", [gp, blocks.length ? el("div", { class: "ci2-plan" }, blocks.map(([t, tone, sub, list, val]) => el("div", { class: `ci2-blk ${tone}` }, [
-    el("div", { class: "ci2-blk-h" }, [el("h3", {}, t), el("span", { class: "muted small" }, sub)]),
-    el("div", { class: "ci2-cards" }, list.map((x) => {
-      const [big, unit, note] = val(x);
-      const b = el("button", { type: "button", class: "ci2-big" }, [el("span", { class: "ci2-big-l" }, `Hole \u00b7 Par ${x.par}`), el("strong", { class: "ci2-big-n" }, String(x.h)),
-        el("span", { class: "ci2-big-v" }, [el("b", {}, big), ` ${unit}`]), el("span", { class: "ci2-big-s" }, note)]);
-      b.addEventListener("click", () => openHole(x.h));
-      return b;
-    }))]))) : null], "Tap a hole for its numbers.");
-}
 
-/* ---------------- (update 588) strategy: what every player's shots say to aim for and avoid, hole by hole (589: Cal's Read) ---------------- */
-function strategy(I, holeNums, toMap, meta, data, prof = null) {
-  // (update 590) each pin's own read (the miss sides only make sense to one pin); no surprises list (they're in each read)
-  const D = withMerges(meta, data);
-  const rows = holeNums.map((h) => {
-    const S = I.holes[h]?.strategy || {};
-    const pins = pinsOn(meta, D, h).map((id) => ({ id, label: pinLabel(meta, h, id), read: (() => { const rd = readFor(S, D.holes?.[h]?.pins?.[id]?.merged || [id]); return rd && prof ? playerAim(rd, prof) : rd; })() }))
-      .filter((p) => p.read && !p.read.all).sort((a, b) => b.read.r.n - a.read.r.n);
-    return { h, par: I.holes[h]?.par, pins, all: S["*"] };
-  }).filter((x) => x.pins.length || x.all?.items?.length);
-  if (!rows.length) return null;
-  const kids = [el("div", { class: "cal-read-h ci2-sg-head" }, [el("span", { class: "cal-read-ava", "aria-hidden": "true" }, icon("calface")),
-    el("div", { class: "cal-read-t" }, [el("strong", {}, BRAND), el("span", {}, "Where to aim and where to miss, hole by hole and pin by pin, from every shot played here")]), el("span", { class: "cal-read-tag" }, TAG)])];
-  kids.push(el("div", { class: "ci2-sg-holes" }, rows.map((x) => {
-    const openBtn = (pin) => { const b = el("button", { type: "button", class: "btn ghost small cal-read-open" }, pin ? "Open the map: this pin, Cal\u2019s spots circled" : "Open the map"); b.addEventListener("click", () => toMap(x.h, pin)); return b; };
-    const cards = x.pins.length ? x.pins.map((p) => readCard(p.read, `${p.label} pin`, { compact: true, foot: openBtn(p.id) }))
-      : [(() => { const rd = readFor(I.holes[x.h]?.strategy, []); return rd ? readCard(prof ? playerAim(rd, prof) : rd, "every pin", { compact: true, foot: openBtn(null) }) : null; })()].filter(Boolean);
-    const pinTxt = x.pins.length ? `${x.pins.length} ${x.pins.length === 1 ? "pin" : "pins"}: ${x.pins.map((p) => p.label).join(", ")}` : "every pin together (too few samples to any one pin)";
-    return el("details", { class: "ci2-sg-hole" }, [
-      el("summary", {}, [el("strong", {}, `Hole ${x.h}`), el("span", { class: "muted small" }, ` Par ${x.par ?? "\u2014"} \u00b7 ${pinTxt}`)]),
-      el("div", { class: "ci2-sg-pins" }, cards)]);
-  })));
-  return sec("CAL\u2019S WAY", kids, `Each pin's own read (a pin with too few samples isn't shown; a hole with none: every pin together). A tip needs at least 8 samples (past shots from that spot); under 15 it says so. Scores are the hole's average after each result. Ask Cal too: \u201chow should I play hole 2 here, back left pin?\u201d`, "ci2-calread");
-}
 
 /* ---------------- every hole as a tile; one open with its numbers ---------------- */
 const tone = (v) => { if (v == null) return "rgba(255,255,255,0.05)"; const t = Math.max(-1, Math.min(1, v / 0.35)); return t < 0 ? `rgba(61,156,255,${0.12 + 0.5 * -t})` : `rgba(255,${Math.round(159 - 90 * t)},${Math.round(67 - 9 * t)},${0.12 + 0.55 * t})`; };
-function holesBlock(H, S, name, pick, toMap, shots = null) {
-  const tiles = el("div", { class: "ci2-tiles" }, H.map((x) => {
-    const v = x.me?.n ? x.me.sum / x.me.n : null;
-    const b = el("button", { type: "button", class: `ci2-tile${st.hole === x.h ? " on" : ""}`, style: `background:${tone(v)}`, "aria-pressed": String(st.hole === x.h) }, [
-      el("span", { class: "ci2-tile-n" }, String(x.h)), el("span", { class: "ci2-tile-p" }, `Par ${x.par}`), el("strong", {}, v == null ? "—" : sgn(v)), el("span", { class: "ci2-tile-h" }, `${ord(x.hcp)} hardest`)]);
-    b.addEventListener("click", () => pick(x.h));
-    return b;
-  }));
-  const x = H.find((y) => y.h === st.hole);
-  return [el("h2", { class: "ci2-h" }, "HOLE BY HOLE"), el("p", { class: "muted small" }, `${S.field ? "The field’s" : `${name}’s`} scoring to par on each hole (blue under, orange over). Tap one.`), tiles, x ? holeDetail(x, S, name, toMap, shots) : null];
-}
-const mixRow = (label, o, par) => {
-  if (!o?.n) return null;
-  const v = o.sum / o.n, ks = ["e", "b", "p", "g"].filter((k) => o[k] > 0);
-  return el("div", { class: "ci2-mix" }, [el("span", { class: "ci2-mix-k" }, [label, el("small", {}, `${o.n} rds`)]),
-    el("span", { class: "sh-hb" }, ks.map((k) => { const p = (100 * o[k]) / o.n; return el("i", { style: `width:${p}%;background:${SC[k][1]}`, class: k === "p" ? "par" : null, title: `${SC[k][0]} ${o[k]}` }, p >= 14 ? `${Math.round(p)}%` : ""); })),
-    el("strong", { class: `ci2-mix-v ${v > 0.005 ? "neg" : v < -0.005 ? "pos" : ""}` }, `${(par + v).toFixed(2)}`)]);
-};
-function holeDetail(x, S, name, toMap, shots = null) {
-  const facts = [];
-  if (x.fwy != null) facts.push(["Fairway", x.fwy >= 0 ? `missing it costs ${x.fwy.toFixed(2)} a hole` : `missing it costs nothing extra here`]);
-  if (x.gir != null) facts.push(["Green in regulation", `missing it costs ${x.gir.toFixed(2)}`]);
-  if (x.go != null) facts.push(["Going for it", x.go >= 0 ? `saves ${x.go.toFixed(2)} on laying up` : `costs ${Math.abs(x.go).toFixed(2)} on laying up`]);
-  if (x.miss) facts.push(["Off the tee", `the ${x.miss.worse} miss costs ${x.miss.by.toFixed(2)} more than the other`]);
-  if (x.widths.length) facts.push(["Fairway width", `about ${Math.min(...x.widths.map((w) => w[1]))}–${Math.max(...x.widths.map((w) => w[1]))} yds where drives land (${x.widths[0][0]}–${x.widths.at(-1)[0]} yds out)`]);
-  const map = el("button", { type: "button", class: "btn ghost small" }, "Open in Strategy Maps →");
-  map.addEventListener("click", () => toMap(x.h));
-  return el("div", { class: "ci2-detail" }, [
-    el("div", { class: "ci2-detail-h" }, [el("h3", {}, `Hole ${x.h} · Par ${x.par}${x.yds ? ` · ${x.yds} yds` : ""}`), el("span", { class: "muted small" }, `${ord(x.hcp)} hardest`)]),
-    el("div", { class: "ci2-mixes" }, [S.field ? mixRow("Field", x.field, x.par) : mixRow(name.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1), x.me, x.par), !S.field ? mixRow("Field", x.field, x.par) : null, mixRow("Top 10", x.top, x.par),
-      el("div", { class: "sh-hl-key" }, Object.values(SC).map(([l, c]) => el("span", {}, [el("i", { style: `background:${c}` }), l])))]),
-    facts.length ? el("ul", { class: "ci2-facts" }, facts.map(([k, v]) => el("li", {}, [el("strong", {}, k), ` ${v}`]))) : null,
-    shots ? safe0(() => shots(x.h)) : null, /* (update 1025) */
-    el("div", { class: "ci2-detail-f" }, map)]);
-}
 
-/* ---------------- the shots this course asks for, against an average course ---------------- */
-function faced(S, all, name) {
-  const tour = {}; for (const c of all) for (const [b, n] of Object.entries(c.attempts || {})) tour[b] = (tour[b] || 0) + n;
-  const tt = Object.values(tour).reduce((a, b) => a + b, 0), st2 = Object.values(S.attempts).reduce((a, b) => a + b, 0);
-  if (!st2 || !tt || all.length < 2) return null;
-  const rows = ATT_B.map((b) => ({ b, here: (100 * (S.attempts[b] || 0)) / st2, avg: (100 * (tour[b] || 0)) / tt })).map((r) => ({ ...r, d: r.here - r.avg })).filter((r) => Math.abs(r.d) >= 0.5);
-  if (!rows.length) return sec("SHOTS YOU’LL FACE", [el("p", { class: "muted" }, "About the same mix of shots as an average course.")]);
-  const max = Math.max(...rows.map((r) => Math.abs(r.d)));
-  const list = (title, rs, cls) => el("div", { class: `ci2-faced ${cls}` }, [el("h3", {}, title), ...rs.map((r) => el("div", { class: "ci2-fr" }, [el("span", { class: "ci2-fr-k" }, r.b), el("span", { class: "ci2-fr-bar" }, el("i", { style: `width:${(Math.abs(r.d) / max) * 100}%` })), el("strong", {}, `${r.d > 0 ? "+" : "−"}${Math.abs(r.d).toFixed(1)}%`)]))]);
-  const more = rows.filter((r) => r.d > 0).sort((a, b) => b.d - a.d).slice(0, 6), less = rows.filter((r) => r.d < 0).sort((a, b) => a.d - b.d).slice(0, 6);
-  return sec("SHOTS YOU’LL FACE", [el("div", { class: "ci2-two" }, [more.length ? list("More often here", more, "more") : null, less.length ? list("Less often here", less, "less") : null])],
-    `${S.field ? "The field’s" : `${name}’s`} shots here by distance (not tee shots on par 4s and 5s), against the average of the ${all.length} courses with shot data: points of the share of shots. Practice the ones that come up more.`);
-}
 
 /* ---------------- (update 849) the shots you'll face: every distance, in extra (or fewer) shots per round, weighted to the player ----------------
    The course's effect on each distance: the field's shots per round here against the average course with shot data (its

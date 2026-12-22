@@ -7,7 +7,7 @@
 //   intent "field":   who leads (or trails) a tour in strokes gained or a stat, over a period, with enough rounds
 //   intent "compare": set up in Compare (the plan goes with it, so there's no second AI call)
 import { tieAt } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
-import { el, mount, icon, analystAllowed, siteLinks, statsViewHref, learnedHeadings, goToSection } from "./ui.js";
+import { el, mount, analystAllowed, siteLinks, statsViewHref, learnedHeadings, goToSection } from "./ui.js";
 import { getState } from "./auth.js";
 import { effectiveTeam } from "./preview.js";
 import { teamLabels, plainName } from "./names.js";
@@ -34,7 +34,7 @@ function caddieDeps() {
     getRound: async () => (await currentRound().catch(() => null))?.cur || null,
     listRounds: async () => { const { getState } = await import("./auth.js"), st = getState(); const { myEntryKey } = await import("./views/dataEntry.js"), { watchMyRounds } = await import("./rounds.js");
       return new Promise((res) => { let un = null, done = false; const end = (l) => { if (done) return; done = true; try { un?.(); } catch { /* */ } res(l || []); }; un = watchMyRounds(st, myEntryKey(st), (l) => { if (l.length) end(l); }); setTimeout(() => end([]), 4000); }); },
-    getBag: async () => { const { getState } = await import("./auth.js"), st = getState(), B = await import("./bag.js"); const clubs = await B.getBag(st.user?.uid).catch(() => []); return (clubs || []).map((c) => ({ id: c.id || null, label: B.clubLabel(c), model: B.clubMake(c), cat: c.cat, type: c.type, yards: Number(c.yards) || null })).filter((c) => c.label); },
+    getBag: async () => { const { getState } = await import("./auth.js"), st = getState(), B = await import("./bag.js"); const clubs = await B.getBag(await B.myBagUid(st).catch(() => st.user?.uid)).catch(() => []); return (clubs || []).map((c) => ({ id: c.id || null, label: B.clubLabel(c), model: B.clubMake(c), cat: c.cat, type: c.type, yards: Number(c.yards) || null })).filter((c) => c.label); },
     saveHole: async (pk, id, n, st) => { const m = await import("./rounds.js"); await quickW(m.saveHole(pk, id, n, st)); },
     saveQuickHole: async (pk, id, n, q) => { const m = await import("./rounds.js"); await quickW(m.saveQuickHole(pk, id, n, q)); },
     updateRound: async (pk, id, f) => { const m = await import("./rounds.js"); await quickW(m.updateRound(pk, id, f)); },

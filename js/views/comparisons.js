@@ -13,7 +13,7 @@ import * as TP from "../tourPick.js";
 import { getState } from "../auth.js";
 import { effectiveTeam } from "../preview.js";
 import { teamLabels, plainName } from "../names.js";
-import { CATEGORIES, fmtStat, statDef, gearInfo } from "../sg.js";
+import { fmtStat, statDef, gearInfo } from "../sg.js";
 import { sgRounds, stretchOf, statBlocks, products, confidence } from "../compareData.js";
 import { readAsk, matchEvents } from "../compareAsk.js";
 import { pctColor } from "../defs.js"; // (update 1248: rank colours)

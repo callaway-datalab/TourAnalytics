@@ -215,9 +215,3 @@ export async function overview(box, key, name, opts = {}) { // (update 837) opts
 
 /** (update 820) a row that opens something: a tap, or Enter */
 function clickable(n, f) { n.setAttribute("role", "button"); n.setAttribute("tabindex", "0"); n.addEventListener("click", f); n.addEventListener("keydown", (e) => { if (e.key === "Enter") f(); }); return n; }
-function drillBtn(o, key, name) {
-  const msg = el("span", { class: "muted small" }), b = el("button", { type: "button", class: "ip-act" }, `＋ Add a drill: ${o.c === "PUTT" ? "putts" : o.c === "ARG" ? "chips" : "approaches"} from ${o.d}`);
-  b.addEventListener("click", async () => { b.disabled = true; try { const [P0, { getState }] = await Promise.all([import("../practice/plan.js"), import("../auth.js")]); const n = await P0.addToPlan(getState(), { items: [{ drill: P0.drillFor(o.c, o.d) }], playerKey: key, playerLabel: name }); mount(msg, n ? "Added to the practice plan." : "It's already in the plan."); }
-    catch (e) { console.warn(e); b.disabled = false; mount(msg, "Couldn't add it (practice may not be open for this player)."); } });
-  return el("div", { class: "ip-actrow" }, [b, msg]);
-}

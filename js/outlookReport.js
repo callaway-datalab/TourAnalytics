@@ -25,7 +25,6 @@ const tone = (v) => (v == null || Math.round(v * 100) === 0 ? "" : v > 0 ? "pos"
 const ordinal = (n) => { const t = ["th", "st", "nd", "rd"], v = n % 100; return `${n}${t[(v - 20) % 10] || t[v] || t[0]}`; };
 const lastName = (n) => String(n || "").trim().split(/\s+/).at(-1);
 const yy = (y) => `’${String(y).slice(-2)}`;
-const dayMs = 864e5;
 const toT = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || "")); return m ? Date.UTC(+m[1], m[2] - 1, +m[3]) : NaN; };
 const dateTxt = (t) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 // a seeded random number and a normal draw, so the same data always gives the same odds
@@ -182,15 +181,6 @@ function groupOdds(fcs) {
   };
 }
 
-/** A small line of a player's seasons (SVG), zero marked. */
-function spark(pts, years, lo, hi) {
-  // (update 406) every card on the same seasons (so they line up), each one labelled underneath
-  const W = 220, Hh = 66, pad = 8, B = 14, n = years.length;
-  if (!pts.length || n < 2) return "";
-  const x = (yr) => pad + (years.indexOf(yr) * (W - 2 * pad)) / (n - 1), y = (v) => pad + ((hi - v) * (Hh - B - 2 * pad)) / (hi - lo || 1);
-  const line = pts.map(([yr, v]) => `${x(yr).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  return `<svg class="spark" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" aria-hidden="true"><line x1="${pad}" x2="${W - pad}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="zero"/>${pts.length > 1 ? `<polyline points="${line}" class="ln"/>` : ""}${pts.map(([yr, v]) => `<circle cx="${x(yr).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" class="${v >= 0 ? "p" : "n"}"/>`).join("")}${years.map((yr) => `<text x="${x(yr).toFixed(1)}" y="${Hh - 2}" class="ax" text-anchor="middle">${esc(yy(yr))}</text>`).join("")}</svg>`;
-}
 
 /** The projection chart: each player's last season, then the next three, with their likely ranges. */
 function projChart(fcs, lastYear, colors, names = [], Hh = 175) {

@@ -19,12 +19,6 @@ const ST = { sel: null, reps: 18, log: true, zKinds: ["tee", "app", "lay"], zOrd
 const sg2 = (v) => (v == null || !Number.isFinite(v) ? "—" : `${v > 0.004 ? "+" : v < -0.004 ? "−" : ""}${Math.abs(v).toFixed(2)}`);
 const pct = (v) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-const ICON = {
-  lab: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>',
-  zone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19c3-1 4-5 8-5s5 4 8 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="12" cy="8" rx="5" ry="3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2.4 2"/><circle cx="12" cy="8" r="1.2" fill="currentColor"/></svg>',
-  flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 0h10l-2 3.5 2 3.5H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="9" cy="21" rx="5" ry="1.3" fill="currentColor" opacity=".45"/></svg>',
-};
-const ic = (k) => { const s = el("span", { class: "sx-ic" }); s.innerHTML = ICON[k]; return s; };
 const crumb = (ctx, course, to = "prepCourse", label = null) => { const b = el("button", { type: "button", class: "link" }, `← ${label || course.name}`); b.addEventListener("click", () => ctx.go({ name: to, course })); return el("p", { class: "crumb" }, b); };
 let WHO = null; // the player picked (kept while the app is open)
 async function whoPicker(ctx, onPick) {
@@ -33,38 +27,6 @@ async function whoPicker(ctx, onPick) {
   return el("span", {}, [W.node, WHO ? el("span", { class: "sx-who-me" }, `${WHO.label}\u2019s numbers`) : null]); /* (update 1587: the top bar's player, for everyone) */
 }
 
-/* ================================================ the hub ================================================ */
-export async function drawSimHub(ctx, course) {
-  const meta = course.heat;
-  const par = (course.par || []).reduce((a, b) => a + (b || 0), 0), yds = (course.yards || []).reduce((a, b) => a + (Number(b) || 0), 0);
-  const active = (ctx.sessions || []).find((s) => s.cat === "ROUND" && s.mode === "prep" && s.status === "active" && s.course?.name === course.name && s.holes?.some((h) => !h.done));
-  const card = (k, kick, title, sub, bits, go, hot = false) => {
-    const b = el("button", { type: "button", class: `sx-mode${hot ? " hot" : ""}` }, [
-      el("div", { class: "sx-mode-top" }, [ic(k), el("span", { class: "sx-mode-k" }, kick)]),
-      el("strong", { class: "sx-mode-t" }, title), el("span", { class: "sx-mode-s" }, sub),
-      el("ul", { class: "sx-mode-b" }, bits.map((t) => el("li", {}, t))),
-      el("span", { class: "sx-mode-go" }, "Start ›"),
-    ]);
-    b.addEventListener("click", go); return b;
-  };
-  const shotLevel = !!meta?.shotLevel || !!meta?.rawChunks;
-  const resume = active ? (() => { const done = active.holes.filter((h) => h.done).length, b = el("button", { type: "button", class: "sx-resume" }, [el("span", {}, [el("strong", {}, "Round in progress"), el("span", {}, ` · thru ${done} of ${active.holes.length}`)]), el("span", {}, "Resume ›")]); b.addEventListener("click", () => ctx.go({ name: "round", session: active })); return b; })() : null;
-  const whoBox = el("div", { class: "sx-who" });
-  mount(ctx.body, [crumb(ctx, course, "prepMenu"), el("section", { class: "sx-hub" }, [
-    el("div", { class: "sx-hero" }, [
-      el("p", { class: "sx-kick" }, "Simulate Round"), el("h1", { class: "sx-h1" }, course.name),
-      el("p", { class: "sx-sub" }, [[course.par?.length ? `${course.par.length} holes` : null, par ? `Par ${par}` : null, yds ? `${yds.toLocaleString()} yds` : null, course.mapEvents].filter(Boolean).join(" · ")]),
-      whoBox,
-    ]),
-    resume,
-    el("div", { class: "sx-modes" }, [
-      shotLevel ? card("lab", "Shot Lab", "Practise the shots this course will ask of you", "Your shot mix here, ranked by what’s costing you lately, then real shots from the field’s data.", ["How many shots a round from each distance", "What to work on, and why", "The hole, the pin, the green to work with, what the field did"], () => ctx.go({ name: "simLab", course }), true) : null,
-      card("zone", "Target Zones", "Hit Cal’s optimal targets", "The tee shot’s aim, the approach’s best miss and the lay-up spot on every hole. In order or shuffled.", ["Every hole, or the ones you pick", "One random pin a hole, or every pin", "Your hit rate by shot type"], () => ctx.go({ name: "simZones", course })),
-      card("flag", "Play the Round", "Every hole, a random pin, shot by shot", "Draw a pin sheet, then play it on the range: the hole’s picture, Cal’s targets, and strokes gained on every shot.", ["A pin sheet you can re-draw", "Tap the picture where it finished", "Your card against the Tour"], () => ctx.go({ name: "simPlay", course })),
-    ]),
-  ])]);
-  if (shotLevel) whoPicker(ctx, () => {}).then((n) => mount(whoBox, n ? [el("span", { class: "sx-who-l" }, "Whose game"), n] : null)).catch(() => {});
-}
 
 /* ================================================ Shot Lab ================================================ */
 const idxMemo = new Map();

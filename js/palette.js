@@ -2,7 +2,7 @@
 // a course; Enter opens the top result. A player opens their Dossier (and becomes the current player); the small links
 // beside them open their Stats, Compare, Practice, Practice Week or Bag instead. Arrows move, Esc closes.
 import { el, mount } from "./ui.js";
-import { setCurrent, currentPlayer, openStatsTab, statsHref as statsLink } from "./current.js";
+import { setCurrent, currentPlayer, openStatsTab } from "./current.js";
 
 let pagesFn = () => [], box = null, idx = null, idxAt = 0, idxSig = "";
 /** ui.js hands over the pages this person's menus show: [{ label, href, group }] */

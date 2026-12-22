@@ -3,7 +3,7 @@
 // bottom; the full table behind a button), then the tour's stories for that stat: category leaders, hot & cold, steadiest
 // & streakiest, in the field, biggest movers, your players, best single rounds and elite rounds.
 // Takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
-import { CATEGORIES, el, fmtSG, favoriteKeys, filterOptions } from "./sgShared.js";
+import { el, fmtSG, favoriteKeys, filterOptions } from "./sgShared.js";
 import { statDef, foulRate, FOUL_BALLS } from "./sg.js";
 import { formUnits } from "./sgHero.js";
 import { formN, pctColor, pctOfRank } from "./defs.js";

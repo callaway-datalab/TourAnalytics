@@ -14,5 +14,3 @@ export const BUILTIN_COURSES = [
     holeMaps: "media/courses/torrey-pines-south",
   },
 ];
-/** The picture of a hole, or null. */
-export const holeMapUrl = (course, n, upright = false) => (course?.holeMaps ? `${course.holeMaps}/${upright ? "v" : "h"}/${n}.webp?v=2` : null);
