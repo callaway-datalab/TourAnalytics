@@ -6934,3 +6934,17 @@ html[data-theme] .sp .sp-card.on strong { color: var(--gold); }
 .td.pt-pop .pt-row > .pt-rk, .td.pt-pop .pt-row > .pt-mini { grid-row: 1 / span 2; }
 .td.pt-pop .pt-row > .pt-pcts { grid-column: 3 / -1; grid-row: 2; display: block; font-size: 0.72rem; color: var(--td-mute); font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.01em; }
 @media (max-width: 420px) { .td.pt-pop .pt-row > .pt-pcts { font-size: 0.68rem; } }
+/* (update 1596) the bar's pop-up: three lines, its right edge at the bar's right edge, so it stays on a phone's screen */
+html[data-theme] .smx .smx-bt[data-tip]::after { white-space: pre-line; text-align: left; line-height: 1.45; left: auto; right: 0; transform: none; width: max-content; max-width: calc(100vw - 24px); }
+/* (update 1596) the value (e.g. 303.9 yds) on one line */
+html[data-theme] .smx .smx-bv { white-space: nowrap; }
+@media (max-width: 560px) {
+  html[data-theme] .smx .smx-bv { font-size: 13px; }
+  html[data-theme] .smx .smx-bh, html[data-theme] .smx .smx-br, html[data-theme] .smx .smx-bars > .smx-bh, html[data-theme] .smx .smx-bars > .smx-br { grid-template-columns: max(62px, var(--smx-c1, 62px)) 74px minmax(0, 1fr) var(--smx-c4, 52px); column-gap: 8px; }
+  html[data-theme] .smx .smx-bars.smx-bars-raw > .smx-bh, html[data-theme] .smx .smx-bars.smx-bars-raw > .smx-br { grid-template-columns: max(62px, var(--smx-c1, 62px)) 80px minmax(0, 1fr) 52px; }
+}
+/* (update 1596) a phone: every Comparisons toggle fits the screen (long labels go to two lines instead of running off) */
+@media (max-width: 640px) {
+  html[data-theme] .td.cx .cx-seg { max-width: 100%; box-sizing: border-box; min-width: 0; }
+  html[data-theme] .td.cx .cx-seg .cx-seg-b { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.15; padding: 4px 4px; font-size: 12.5px; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; hyphens: auto; }
+}
