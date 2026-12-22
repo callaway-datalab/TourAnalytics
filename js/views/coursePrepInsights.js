@@ -10,15 +10,18 @@ import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel } from "../cour
 import { pickWho, playerData, historyBody, hereSummary } from "./coursePrepExtras.js";
 import { playerTrails, trailSG, bucketOf, skillsOf } from "../courseShots.js";
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
-import { scoresCard, parCard, holesCard, openHoleCard, playerCard, dblRows } from "./ciCards.js"; // (update 1200: the new page)
+import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, roundsCard, setHoleOpener } from "./ciCards.js";
+import { playsOf } from "../coursePlays.js"; // (update 1598)
+import { sameCourse } from "../sg.js"; // (update 1200: the new page)
 // (update 951) a phone: the field's lie / distance detail (about 30 MB unpacked) isn't loaded here on top of the course maps; it ran
 // the phone out of memory and iPhone reloaded the page. Only the winners' distances column, which needs it, is left out.
 const PHONE_951 = (() => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch { return false; } })();
 
 const toPar = (v) => (v == null ? "—" : v > 0 ? `+${v}` : v === 0 ? "E" : `−${Math.abs(v)}`);
 const sgn = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : `${v > 0.0049 ? "+" : v < -0.0049 ? "−" : ""}${Math.abs(v).toFixed(d)}`);
+const lastOf = (label) => String(label || "").split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) || label;
 const mean2 = (o) => (o && o[0] ? o[1] / o[0] : null);
-const st = { hole: null }; // (the hole open, kept while the app is open)
+const st = { hole: null, tab: "over" }; // (the hole open, kept while the app is open)
 
 export async function drawInsights(ctx, course) {
   const meta = course.heat;
@@ -90,16 +93,40 @@ export async function drawInsights(ctx, course) {
           const rows = sa.map((x) => ({ k: CN[x.c] || x.c, me: x.chart?.rows?.[0]?.b, top: x.chart?.rows?.[0]?.a })).filter((x) => x.me != null && x.top != null);
           if (rows.length) sm.shotCats = rows; } catch (e) { console.warn("skill totals", e); }
         histSec = sm ? playerCard(course, me, sm, () => { redo(); return wrap; }) : el("section", { class: "ci7" }, [safe("Course history", () => historyBody(course, me, pd, ui, null, redo, null))]); }
-      /* (update 1200) the new page: scores to beat, where the scoring is, hole by hole, the strategy score, then the player here
-         (or, with no player, how it's won and the field against the Top 10); cards edge to edge, no gaps */
+      /* (update 1598) one page, three tabs: Overview (the course at a glance, How it plays day to day), Holes (a tile for each,
+         the one picked on the page with its pins), and the player (or the Field with none): their history, rounds and edge here */
       const pinName = (h, p) => pinLabel(meta, h, p);
-      mount(body, [note, safe("Summary", () => summarySec(I, H, S, me && mine ? me : null, course, meta)) /* (update 1363) */, safe("Scores", () => scoresCard(I)), safe("Where the scoring is", () => parCard(I)),
-        safe("Hole by hole", () => holesCard(I, H, { me: me && mine ? me : null, mine, toMap, pinName })),
-        /* (update 1489) with a player: their dumbbells against the Top 10 here (each part of the game, then the holes and skills),
-           in place of the four charts */
-        safe("Skill importance", () => (me && (mine || sm) ? skillDbl(sm, me, course, mine ? (() => { try { return vsTop(H, S, name, first, openHole, true); } catch (e) { console.warn("vs top", e); return null; } })() : null) : null) || skillSec(I, H, S, me && mine ? me : null, course, meta)) /* (update 1368) */,
-        /* (update 1361) no Strategy score */
-        histSec, histSec ? null : fitSec, ...(histSec || (me && mine) ? [] : vt)].filter(Boolean));
+      const PL = (() => { try { return playsOf(I); } catch (e) { console.warn("how it plays", e); return null; } })();
+      const m0 = all.find((x) => x.id === meta.id) || meta, sws = all.map((x) => x.fit?.sw?.[1]).filter((v) => v != null).sort((p, q) => q - p);
+      const rank = m0.fit?.sw && sws.length >= 5 ? [sws.indexOf(m0.fit.sw[1]) + 1, sws.length] : null;
+      const S0 = me && mine ? subject(I, null, null) : S, H0 = me && mine ? holeFacts(I, holeNums, yardsOf, S0) : H;
+      const G0 = (() => { try { return courseStrategy({ I, H: H0, S: S0, who: null, course: course.name, pinName }); } catch (e) { console.warn("strategy", e); return null; } })();
+      const who2 = !me ? "Field" : /\(me\)$|^You$/.test(me.label) ? "You" : lastOf(me.label);
+      const TABS = [["over", "Overview"], ["holes", "Holes"], ["who", who2]];
+      const bar = el("div", { class: "ci8-tabs", role: "tablist" });
+      const overview = () => {
+        const talk = (G0?.talk || []).filter((x) => x.kick !== "Talking point"), full = el("div");
+        const btn = talk.length > 3 || (G0?.skill || []).length ? el("button", { type: "button", class: "ci8-more" }, "All talking points ›") : null;
+        if (btn) btn.addEventListener("click", () => { if (full.childElementCount) { mount(full, []); btn.textContent = "All talking points ›"; } else { mount(full, [safe("Summary", () => summarySec(I, H0, S0, null, course, meta, ["talk", "skill"]))]); btn.textContent = "Fewer ‹"; } });
+        const top3 = talk.length ? el("section", { class: "ci7 ci8-top3" }, [el("p", { class: "ci7-kick" }, "The week in a few lines"), el("ul", { class: "ci8-pts" }, talk.slice(0, 3).map((x) => el("li", {}, x.title))), btn, full]) : null;
+        return [top3, safe("Scores", () => scoresCard(I)), safe("How it plays", () => playsCard(PL, { rank })),
+          !PL && ctx.state?.isAdmin && meta.rawChunks ? el("section", { class: "ci7" }, [el("p", { class: "ci7-kick" }, "How it plays · day to day"), el("p", { class: "ci7-note" }, "Press Rebuild maps (Upload Data \u203a Strategy Maps) to work out how each round, hole and pin played here.")]) : null,
+          safe("Where the scoring is", () => parCard(I)), safe("What wins here", () => winsCard(G0, () => skillSec(I, H0, S0, null, course, meta)))];
+      };
+      const holes = () => [safe("Holes", () => holesExplorer(I, H, { me: me && mine ? me : null, mine, toMap, pinName, PL, pick: st.hole, onPick: (h) => { st.hole = h; } }))];
+      const player = () => {
+        if (!me) return [fitSec, ...vt].filter(Boolean).length ? [fitSec, ...vt] : [el("section", { class: "ci7" }, el("p", { class: "ci7-note" }, "Pick a player in the top bar to see their history here."))];
+        const statsHere = (pd?.rounds || []).filter((rd) => sameCourse(rd.course, course.name));
+        return [histSec, safe("Player Outlook", () => (mine ? summarySec(I, H, S, me, course, meta, ["player"]) : null)),
+          safe("Skill importance", () => (mine || sm ? skillDbl(sm, me, course, mine ? (() => { try { return vsTop(H, S, name, first, openHole, true); } catch (e) { console.warn("vs top", e); return null; } })() : null) : null)),
+          safe("Rounds here", () => (mine ? roundsCard(me, mine, PL, statsHere) : null)),
+          histSec ? null : fitSec, ...(histSec || mine ? [] : vt)];
+      };
+      const show = (t) => { st.tab = t; bar.querySelectorAll("button").forEach((b) => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+        mount(body, [note, bar, ...(t === "holes" ? holes() : t === "who" ? player() : overview()).flat().filter(Boolean)]); }; /* (the cards straight in the page: edge to edge, as before) */
+      mount(bar, TABS.map(([t, l]) => { const b = el("button", { type: "button", role: "tab", "data-t": t }, l); b.addEventListener("click", () => { show(t); bar.scrollIntoView?.({ block: "nearest" }); }); return b; }));
+      setHoleOpener((h) => { document.querySelector(".ip-popwrap")?.remove(); st.hole = Number(h); show("holes"); bar.scrollIntoView?.({ block: "start", behavior: "smooth" }); });
+      show(TABS.some(([t]) => t === st.tab) ? st.tab : "over");
       /* (update 1030) the categories open and close in place (the field file the Avg Winner columns needed isn't loaded any more:
          those columns are gone). Before, the open/close only worked once that file had loaded, so never on a phone. */
     };
@@ -118,15 +145,16 @@ export async function drawInsights(ctx, course) {
 
 /** (update 1363) the Summary: Home's Talking Points, Player Outlook and Skill Importance as bullet points (each card's headline,
  * then its numbers under it); Hole Strategy stays on Home */
-export function summarySec(I, H, S, who, course, meta) {
+export function summarySec(I, H, S, who, course, meta, only = null) { /* (update 1598) only: the groups to show */
   const G = courseStrategy({ I, H, S, who, course: course.name, pinName: (h, p) => pinLabel(meta, h, p) });
   G.talk = G.talk.filter((x) => x.kick !== "Talking point"); /* (update 1368: "… is an approach play week" repeats Skill Importance) */
   const notes = [];
   const item = (x) => el("li", {}, [el("b", {}, x.title), el("ul", {}, x.lines.filter((l) => { if (/^Index:/.test(l)) { notes.push(l); return false; } return true; }).map((l) => el("li", {}, l)))]);
   const grp = (id, t, empty) => (G[id]?.length || empty ? el("div", { class: "ci-sum-g" }, [el("h3", {}, t), G[id]?.length ? el("ul", { class: "ci-sum-l" }, G[id].map(item)) : el("p", { class: "muted small" }, empty)]) : null);
-  const kids = [grp("talk", "Talking Points"), grp("player", "Player Outlook", who ? null : "Pick a player above to see how the course plays for them."), grp("skill", "Skill Importance")].filter(Boolean);
-  if (!G.talk.length && !G.skill.length && !G.player.length) return null;
-  return sec("SUMMARY", kids, notes.length ? [...new Set(notes)].join(" ") : null, "ci-sum");
+  const on = (g) => !only || only.includes(g);
+  const kids = [on("talk") ? grp("talk", "Talking Points") : null, on("player") ? grp("player", "Player Outlook", who ? null : "Pick a player above to see how the course plays for them.") : null, on("skill") ? grp("skill", "Skill Importance") : null].filter(Boolean);
+  if (!kids.length || ((!on("talk") || !G.talk.length) && (!on("skill") || !G.skill.length) && (!on("player") || !G.player.length))) return null;
+  return sec(only?.length === 1 && only[0] === "player" ? "PLAYER OUTLOOK" : "SUMMARY", kids, notes.length ? [...new Set(notes)].join(" ") : null, "ci-sum");
 }
 
 /** (update 1368) Skill Importance as the old home page drew it: each part of the game, then the deciding parts by distance;

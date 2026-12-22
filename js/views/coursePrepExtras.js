@@ -94,7 +94,7 @@ export function drawPrepMenu(ctx, course) {
     pills.length ? el("div", { class: "cpm-pills" }, pills.map((t) => el("span", { class: "cpm-pill" }, t))) : null,
     el("div", { class: "cpm-list" }, [
       course.heat ? opt("map", "Strategy Maps", "Where to aim and what to avoid, every hole and pin", null, () => ctx.go({ name: "prepHeat", course })) : null,
-      course.heat?.shotLevel ? opt("chart", "Course Insights & History", "Scores to beat, the shots you’ll face, each hole against the Top 10, and your rounds here", null, () => ctx.go({ name: "prepInsights", course })) : null, // (update 488)
+      course.heat?.shotLevel ? opt("chart", "Course Insights", "How it plays, every hole and pin, and your rounds here", null, () => ctx.go({ name: "prepInsights", course })) : null, // (update 488)
       course.heat?.shotLevel ? null : opt("chart", "Course History", "Your numbers at this course, from the stats", null, () => ctx.go({ name: "prepHistory", course })), /* (update 849: in Course Insights when the course has shot data) */
       /* (update 510) a course only from your own rounds (not in the tour data, no hole images): just its history */
       course.heat || course.holeMaps ? opt("flag", "Simulate Round", "Play it on the range, shot by shot", null, () => ctx.go({ name: "prepCourse", course })) : null,

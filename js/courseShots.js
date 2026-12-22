@@ -11,6 +11,7 @@
  *   hole history: for each hole and pin, the scoring average and how many eagles, birdies, pars, bogeys and worse
  *   each player's own shots, stroke by stroke (their trails), stored apart so they're only read for that player
  */
+import { recordPlays, swingOf } from "./coursePlays.js"; // (update 1598)
 import { doc, setDoc } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
 import { listHeatCourses, writeChunksZ, readChunks, heatId, resetHeatList, lieName } from "./courseHeat.js";
@@ -496,10 +497,12 @@ export function courseInsights(C) {
   // (update 1018) the hole-by-hole simulation's tables (Shots you'll face): kept with Course Fit's summary, so every course's are
   // read at once (a player's driving and approach numbers come from all of them)
   let sim = null; try { sim = simTables(all.map(([k, t, qs]) => [k, t, qs]), parOf, (h) => ppy.get(h) ?? ppy.get(Number(h)) ?? null, goOf); } catch (err) { console.warn("Hole simulation tables", err); }
-  const fit = { v: 1, ...(sim ? { sim } : {}), rF: rF.size, rT: rT.size, sgF: r4o(sgF), sgT: r4o(sgT), cF, cT, holes: Object.fromEntries(Object.entries(out).map(([h, X]) => [h, { par: X.par, f: [X.field.n, X.field.sum], t: [X.top.n, X.top.sum], dbl: X.dbl, drive: X.drive, app: X.app }])), miss: missP };
+  /* (update 1598) How it plays: each round's field scoring on each hole, and the course's day-to-day swing (with Course Fit's summary, for ranking courses) */
+  let plays = null, sw = null; try { plays = recordPlays(all); sw = swingOf(plays); } catch (err) { console.warn("How it plays", err); }
+  const fit = { v: 1, ...(sim ? { sim } : {}), ...(sw ? { sw } : {}), rF: rF.size, rT: rT.size, sgF: r4o(sgF), sgT: r4o(sgT), cF, cT, holes: Object.fromEntries(Object.entries(out).map(([h, X]) => [h, { par: X.par, f: [X.field.n, X.field.sum], t: [X.top.n, X.top.sum], dbl: X.dbl, drive: X.drive, app: X.app }])), miss: missP };
   for (const P of Object.values(appR)) for (const k of Object.keys(P.r)) P.r[k] = P.r[k].replace(/\.+$/, ""); /* (update 1200: trailing empties cut) */
   for (const P of Object.values(appR)) for (const k of Object.keys(P.s || {})) P.s[k] = Array.from(P.s[k], (c) => c || "").join(","); /* (update 1209) */
-  return { appR, pinOf, events, holes: out, attempts, sg: { field: r4o(sgF), top: r4o(sgT), fieldRounds: rF.size, topRounds: rT.size, E, cat: { v: 1, field: r4o(catF), top: r4o(catT), p: Object.fromEntries([...catP].map(([k, P]) => [k, [P.r.size, r4(P.OTT), r4(P.APP), r4(P.ARG), r4(P.PUTT)]])) } }, top: [...top], fit };
+  return { appR, pinOf, events, holes: out, attempts, ...(plays ? { plays } : {}), sg: { field: r4o(sgF), top: r4o(sgT), fieldRounds: rF.size, topRounds: rT.size, E, cat: { v: 1, field: r4o(catF), top: r4o(catT), p: Object.fromEntries([...catP].map(([k, P]) => [k, [P.r.size, r4(P.OTT), r4(P.APP), r4(P.ARG), r4(P.PUTT)]])) } }, top: [...top], fit };
 }
 
 /** Reads shot rows (a slice at a time) and keeps only what the maps need. */

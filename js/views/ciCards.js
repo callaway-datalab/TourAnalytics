@@ -2,7 +2,7 @@
  * (update 1200) Course Insights, redesigned: five cards edge to edge (no gaps), each with only what matters.
  *   scoresCard   the scores to beat (for the week, and a round)
  *   parCard      where the scoring is: par 3s, 4s and 5s
- *   holesCard    every hole in one list (Attack / Play it straight / Hold back), its call; tap for its scoring, facts and
+ *   holesExplorer (update 1598) a tile for each hole (its call), the one picked with its scoring, facts, pins and
  *                where the shots were really played from
  *   stratCard    the strategy score: how close approach distances here are to the optimal for the pins played
  * The player at this course (their history and edge) follows, as before.
@@ -13,11 +13,13 @@ import { popup } from "./insightPages.js"; /* (update 1218: holes open in a smal
 import { parScoring, holeCalls, fieldHoles } from "../courseCalls.js";
 import { FROM_ROWS, fromB } from "../courseShots.js";
 import { pctColor, pctOfRank } from "../defs.js";
+import { dayWords } from "../coursePlays.js"; /* (update 1598) */
 
-let lastDraw = null;
 /** open a hole in the list and scroll to it (from the Against the Top 10 rows) */
 export function openHoleCard(h) { holePop?.(Number(h)); } /* (update 1218: a pop-up, not the row opened in the table) */
 let holePop = null;
+/** (update 1598) the page opens a hole in the Holes tab */
+export function setHoleOpener(f) { holePop = f; }
 /** (update 1218) a small pop-up with the Course Insights look */
 const ciPopup = (title, kick, kids) => { const close = popup(title, el("div", { class: "ci7 ci7-inpop" }, kids), kick); document.querySelector(".ip-popwrap")?.classList.add("ci7-popw"); return close; };
 const p2 = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) < 0.005 ? "0.00" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
@@ -75,35 +77,6 @@ export function parCard(I) {
 }
 
 /* ---------------- 3. hole by hole ---------------- */
-export function holesCard(I, H, { me = null, mine = null, toMap = null, pinName = null } = {}) {
-  const C = holeCalls(I, H, pinName); if (!C) return null;
-  const box = el("section", { class: "ci7 ci7-holes" });
-  const legend = el("div", { class: "ci7-lg" }, [["e", "Eagle+"], ["b", "Birdie"], ["p", "Par"], ["g", "Bogey"], ["d", "Double+"]].map(([k, l]) => el("span", {}, [el("i", { class: k }), l])));
-  const draw = () => {
-    const groups = [["att", "Attack", "birdie+ beats bogey+ by 10%+"], ["mid", "Play it straight", "within 10% either way"], ["hold", "Hold back", "bogey+ beats birdie+ by 10%+"]];
-    const kids = [el("p", { class: "ci7-kick" }, "Hole by hole"), el("h2", { class: "ci7-h" }, C.title), legend, note("Number: birdie+ % minus bogey+ %, the field’s · tap a hole")];
-    for (const [g, name, what] of groups) {
-      const xs = C.holes.filter((o) => o.grp === g).sort((a, b) => b.f - a.f); if (!xs.length) continue;
-      kids.push(el("p", { class: "ci7-gh", style: `color:${GC[g]}` }, [name, el("span", {}, `${xs.length} ${xs.length === 1 ? "hole" : "holes"} · ${what}`)]));
-      for (const o of xs) {
-        const open = false; /* (update 1218: the hole opens in a pop-up) */
-        const row = el("button", { type: "button", class: `ci7-row${open ? " open" : ""}${o.blow ? " blow" : ""}`, style: `--c:${GC[g]}`, "aria-expanded": String(open) }, [
-          el("span", { class: "ci7-hn" }, [`No. ${o.h}`, el("small", {}, `P${o.par}`)]),
-          el("span", { class: "ci7-mid" }, [mixBar(o.e, o.b, o.g, o.d2), el("span", { class: "ci7-call" }, [o.call.t, o.call.vt ? ` · ${o.call.vt}` : ""])]),
-          el("strong", { class: "ci7-ix num", style: `color:${GC[g]}` }, `${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)}%`),
-          el("span", { class: "ci7-car", "aria-hidden": "true" }, open ? "▾" : "▸")]);
-        row.addEventListener("click", () => showHole(o.h));
-        kids.push(row);
-      }
-    }
-    mount(box, kids);
-  };
-  const GN = { att: "Attack", mid: "Play it straight", hold: "Hold back" };
-  const showHole = (h) => { const o = C.holes.find((x) => x.h === h); if (!o) return; const g = o.grp;
-    ciPopup(`No. ${o.h} · Par ${o.par}`, "Hole by hole", [el("p", { class: "ci7-gh", style: `color:${GC[g]}` }, [GN[g] || "", el("span", {}, `${o.f >= 0 ? "+" : "−"}${Math.round(Math.abs(o.f) * 100)}% · ${o.call.t}${o.call.vt ? ` · ${o.call.vt}` : ""}`)]), legend.cloneNode(true), holeDetail(I, o, g, { me, mine, toMap })]); };
-  draw(); lastDraw = draw; holePop = showHole;
-  return box;
-}
 function holeDetail(I, o, g, { me, mine, toMap }) {
   const DB = I.holes?.[o.h]?.dbl; /* (update 1368) doubles or worse in the pop-up too: the field's [0], the Top 10's [2], a player's counted from their plays */
   const mixRow = (label, s, dd, n) => { if (!s?.n) return null; const nn = s.n, e = (s.e || 0) / nn, b = ((s.e || 0) + (s.b || 0)) / nn, gg = (s.g || 0) / nn, v = s.sum / nn, d2 = Math.min(gg, Math.max(0, (s.d ?? dd ?? 0) / nn));
@@ -210,3 +183,100 @@ export function playerCard(course, me, sm, more) {
     box]);
 }
 
+
+/* ======================= (update 1598) the redesign: Overview · Holes · the player ======================= */
+const sg2 = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : `${v > 0.0049 ? "+" : v < -0.0049 ? "−" : ""}${Math.abs(v).toFixed(d)}`);
+const rdName = (k) => { const [y, r] = String(k).split("|"); return `${y} R${r}`; };
+/** How it plays, day to day: the normal score, the swing (and its rank among the courses), and every round on record as a bar */
+export function playsCard(PL, { rank = null, mark = null } = {}) {
+  if (!PL?.rounds?.length) return null;
+  const rs = PL.rounds, mx = Math.max(0.5, ...rs.map((x) => Math.abs(x.diff))), years = [...new Set(rs.map((x) => x.y))];
+  const line = el("p", { class: "ci7-note ci8-pick" });
+  const say = (x) => mount(line, [el("b", {}, rdName(x.k)), ` · the field averaged ${x.score.toFixed(1)}: `, el("b", { class: Math.abs(x.diff) < 0.25 ? null : x.diff > 0 ? "neg" : "pos" }, dayWords(x.diff)), Math.abs(x.diff) < 0.25 ? "" : " than normal"]);
+  const bars = el("div", { class: "ci8-strip", style: `--n:${rs.length}` }, [el("i", { class: "ci8-zero" }), el("span", { class: "ci8-ax t" }, `+${mx.toFixed(1)}`), el("span", { class: "ci8-ax b" }, `−${mx.toFixed(1)}`),
+    ...rs.map((x) => { const h = (Math.abs(x.diff) / mx) * 48, b = el("button", { type: "button", class: `ci8-bar ${x.diff > 0 ? "h" : "e"}${mark === x.k ? " me" : ""}`, title: `${rdName(x.k)} · ${dayWords(x.diff)}`, "aria-label": `${rdName(x.k)}: ${dayWords(x.diff)}` },
+      el("i", { style: `height:${Math.max(1.5, h).toFixed(1)}%;${x.diff > 0 ? "bottom:50%" : "top:50%"}` }));
+      b.addEventListener("click", () => { bars.querySelectorAll(".ci8-bar.on").forEach((z) => z.classList.remove("on")); b.classList.add("on"); say(x); }); return b; })]);
+  const yrs = el("div", { class: "ci8-yrs" }, years.map((y) => el("span", { style: `flex:${rs.filter((x) => x.y === y).length}` }, y)));
+  const tiles = [["Normal", PL.normal.toFixed(1), `par ${PL.par}`, "var(--gold, #d9b66f)"], ["Swing", PL.swing != null ? `±${PL.swing.toFixed(1)}` : "—", rank ? `${ordinal(rank[0])} of ${rank[1]}` : `${rs.length} rounds`, "var(--bx-band)"],
+    PL.hardest ? ["Hardest", sg2(PL.hardest.diff, 1), rdName(PL.hardest.k), "var(--pm-loss)"] : null, PL.easiest ? ["Easiest", sg2(PL.easiest.diff, 1), rdName(PL.easiest.k), "var(--pm-gain)"] : null].filter(Boolean);
+  const mk = mark ? rs.find((x) => x.k === mark) : null; if (mk) say(mk); else mount(line, "Tap a bar for that round.");
+  return card("ci8-plays", "How it plays · day to day", null, [
+    el("div", { class: "ci7-tiles", style: `--n:${tiles.length}` }, tiles.map(([l, v, s, c]) => el("div", { class: "ci7-tile", style: `--c:${c}` }, [el("span", {}, l), el("b", { class: "num" }, v), el("small", {}, s)]))),
+    bars, yrs, line,
+    note(`Each round: the field's average score that day against the course's normal (every round here, ${years[0]}–${years.at(-1)}). Red: played harder · green: easier. Swing: how far a round usually is from normal${rank ? ` (${ordinal(rank[0])} most of the ${rank[1]} courses with shot data)` : ""}.`)]);
+}
+const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
+
+/** What wins here: the Top 10 against the field, each part of the game's total (G: courseStrategy for the field); more: the full charts */
+export function winsCard(G, more) {
+  const N = { OTT: "Off the tee", APP: "Approach", ARG: "Around the green", PUTT: "Putting" };
+  const rows = (G?.skillAll || []).map((x) => { const r = x.chart?.rows?.[0]; return r && r.a != null && r.b != null ? { k: N[x.c] || x.c, v: r.a - r.b, key: !!x.decides } : null; }).filter(Boolean).sort((a, b) => b.v - a.v);
+  if (!rows.length) return null;
+  const mx = Math.max(0.01, ...rows.map((r) => Math.abs(r.v))), box = el("div");
+  const btn = more ? el("button", { type: "button", class: "ci8-more" }, "By distance and club ›") : null;
+  if (btn) btn.addEventListener("click", () => { if (box.childElementCount) { mount(box, []); btn.textContent = "By distance and club ›"; } else { mount(box, [more()].filter(Boolean)); btn.textContent = "Hide the detail ‹"; } });
+  return card("ci8-wins", "What wins here · Top 10 against the field", null, [
+    ...rows.map((r) => el("div", { class: "ci8-sk" }, [el("span", {}, [r.k, r.key ? el("em", { class: "ci8-tag" }, "Key") : null]), el("span", { class: "ci8-t" }, el("i", { style: `width:${((Math.max(0, r.v) / mx) * 100).toFixed(1)}%` })), el("b", { class: "num" }, sg2(r.v))])),
+    note("Strokes gained a round: how much more the Top 10 finishers gained here than the rest of the field, each part of the game."), btn, box]);
+}
+
+/** The holes (a list of cards): a tile for each (its call's colour; a dot: a pin that plays much harder), and the one picked on the page with its pins */
+export function holesExplorer(I, H, { me = null, mine = null, toMap = null, pinName = null, PL = null, pick = null, onPick = null } = {}) {
+  const C = holeCalls(I, H, pinName); if (!C) return null;
+  const hs = [...C.holes].sort((a, b) => a.h - b.h), yd = new Map(H.map((x) => [x.h, x.yds]));
+  const hardPin = (h) => (PL?.pins?.[h] || []).some((p) => !p.few && p.vs >= 0.15);
+  let cur = hs.some((o) => o.h === pick) ? pick : hs.slice().sort((a, b) => b.f - a.f)[0]?.h ?? hs[0].h;
+  const grid = el("div", { class: "ci8-hg" }); let headEl = null, pinsEl = null;
+  const put = (old, nw) => { if (old?.parentNode) old.replaceWith(nw); return nw; };
+  const GN = { att: "Attack", mid: "Play it straight", hold: "Hold back" };
+  const draw = () => {
+    mount(grid, hs.map((o) => { const b = el("button", { type: "button", class: `ci8-ht${o.h === cur ? " on" : ""}`, style: `--c:${GC[o.grp]}`, "aria-pressed": String(o.h === cur), title: `No. ${o.h} · ${GN[o.grp]}` },
+      [String(o.h), el("small", {}, `P${o.par}`), hardPin(o.h) ? el("i", { title: "A pin here plays much harder" }) : null]);
+      b.addEventListener("click", () => { cur = o.h; onPick?.(cur); draw(); }); return b; }));
+    const o = hs.find((x) => x.h === cur), g = o.grp, HP = PL?.holes?.[cur];
+    const avg = o.field?.n ? o.par + o.field.sum / o.field.n : null;
+    const head = card("ci8-hole", `No. ${o.h} · par ${o.par}${yd.get(o.h) ? ` · ${yd.get(o.h)} yds` : ""}`, null, [
+      el("div", { class: "ci8-hh" }, [el("h2", { class: "ci7-h" }, avg != null ? `Avg ${avg.toFixed(2)} · ${sg2(avg - o.par)}` : `No. ${o.h}`), el("span", { class: "ci8-call", style: `--c:${GC[g]}` }, GN[g])]),
+      note([`${o.f >= 0 ? "Birdie+ beats bogey+" : "Bogey+ beats birdie+"} by ${Math.round(Math.abs(o.f) * 100)}% · ${o.call.t}${o.call.vt ? ` · ${o.call.vt}` : ""}`,
+        HP?.swing != null ? ` · swings ±${HP.swing.toFixed(2)} day to day` : "", HP?.worst && HP.worst.diff >= 0.1 ? ` · worst day ${rdName(HP.worst.k)} (${sg2(HP.worst.diff)})` : ""].join("")),
+      holeDetail(I, o, g, { me, mine, toMap: null })]);
+    headEl = put(headEl, head); pinsEl = put(pinsEl, pinsCard(o, PL, pinName, toMap));
+  };
+  draw();
+  return [card("ci8-grid", `All ${hs.length} · tap one`, null, [grid,
+    el("div", { class: "ci8-lg" }, [el("span", {}, [el("i", { style: `background:${GC.att}` }), "Attack"]), el("span", {}, [el("i", { style: `background:${GC.mid}` }), "Play it straight"]), el("span", {}, [el("i", { style: `background:${GC.hold}` }), "Hold back"]),
+      PL ? el("span", {}, [el("i", { class: "dot" }), "a pin that plays much harder"]) : null])]), headEl, pinsEl];
+}
+function pinsCard(o, PL, pinName, toMap) {
+  const xs = PL?.pins?.[o.h];
+  const map = toMap ? el("button", { type: "button", class: "ci8-link" }, "Open in Strategy Maps ›") : null;
+  if (map) map.addEventListener("click", () => toMap(o.h));
+  if (!xs?.length) return card("ci8-pins", `The pins on No. ${o.h}`, null, [note(PL ? "No pins on record for this hole." : "Each pin's scoring shows here once the maps are rebuilt (Upload Data › Strategy Maps › Rebuild maps)."), map]);
+  const rows = [...xs].sort((a, b) => b.vs - a.vs);
+  return card("ci8-pins", `The pins on No. ${o.h}`, null, [
+    el("table", { class: "ci8-tb" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Pin"), el("th", { class: "n" }, "Avg"), el("th", { class: "n" }, "vs hole"), el("th", { class: "n" }, "Birdie+"), el("th", { class: "n" }, "Scores")])),
+      el("tbody", {}, rows.map((p) => { const tr = el("tr", { class: p.few ? "few" : null, title: toMap ? "Open this pin in Strategy Maps" : null }, [el("td", {}, pinName ? pinName(o.h, p.p) : p.p), el("td", { class: "n num" }, p.avg.toFixed(2)),
+        el("td", { class: `n num ${p.few ? "" : p.vs >= 0.05 ? "neg" : p.vs <= -0.05 ? "pos" : ""}` }, sg2(p.vs)), el("td", { class: "n num" }, pct(p.birdie)), el("td", { class: "n num" }, String(p.n))]);
+        if (toMap) tr.addEventListener("click", () => toMap(o.h, p.p)); return tr; }))]),
+    note(`vs hole: the field's average on that pin against the hole's. Greyed: under ${PL.minPin} scores, too few to trust · tap a pin to open it in Strategy Maps.`), map]);
+}
+
+/** The player's rounds here: each with its score, how the day played and their strokes gained (the stats file's, against that day's field) */
+export function roundsCard(me, mine, PL, statsHere = []) {
+  const by = new Map(); for (const t of mine || []) { const k = `${t.y}|${t.r}`, a = by.get(k) || by.set(k, { k, y: t.y, r: t.r, n: 0, sc: 0, done: true }).get(k); a.n++; if (t.s == null || !t.par) a.done = false; else a.sc += t.par + t.s; }
+  const nH = Math.max(0, ...[...by.values()].map((a) => a.n));
+  const sgOf = (y, r) => { const rd = statsHere.find((x) => String(x.year) === String(y) && String(x.roundNo) === String(r) && !x.eventLevel); return rd ? rd.shots.reduce((a, q) => a + (Number(q.sg) || 0), 0) : null; };
+  const rs = [...by.values()].sort((a, b) => String(b.y).localeCompare(String(a.y)) || Number(b.r) - Number(a.r)); if (!rs.length) return null;
+  const list = el("div"), SHOW = 5; let all = false;
+  const row = (a) => { const d = PL?.roundDiff(a.k), sg = sgOf(a.y, a.r);
+    return el("div", { class: `ci8-rd${d != null && Math.abs(d) >= 0.75 ? " big" : ""}` }, [el("span", {}, rdName(a.k)), el("span", { class: "num" }, a.done && a.n === nH ? String(a.sc) : "—"),
+      el("span", { class: `ci8-day ${d == null || Math.abs(d) < 0.25 ? "" : d > 0 ? "neg" : "pos"}` }, d == null ? "—" : dayWords(d)), el("b", { class: `num ${sg == null ? "" : sg > 0.005 ? "pos" : sg < -0.005 ? "neg" : ""}` }, sg2(sg))]); };
+  const more = rs.length > SHOW ? el("button", { type: "button", class: "ci8-more" }) : null;
+  const draw = () => { mount(list, [el("div", { class: "ci8-rd hd" }, [el("span", {}, "Round"), el("span", {}, "Score"), el("span", {}, "The day"), el("span", {}, "SG")]), ...(all ? rs : rs.slice(0, SHOW)).map(row)]);
+    if (more) more.textContent = all ? "Fewer ‹" : `All ${rs.length} rounds ›`; };
+  if (more) more.addEventListener("click", () => { all = !all; draw(); });
+  draw();
+  return card("ci8-rounds", `${lastOf(me.label)}'s rounds here`, null, [list, more,
+    note(`The day: how the field scored that day against the course's normal${PL ? ` (${PL.normal.toFixed(1)})` : ""}. SG: strokes gained against that day's field (the stats file's), so a good score on a hard day counts for more.`)]);
+}

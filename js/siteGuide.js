@@ -45,7 +45,7 @@ export const FEATURES = [
     keys: "witb bag clubs equipment driver irons wedges putter ball setup what are they using" },
   { name: "Practice & Goals", where: "Play › Practice & Goals", view: "practice", what: "recommended practice from the player's opportunities, drills and goals",
     keys: "practice drills goals improve work on training plan what should i practice" },
-  { name: "Course Prep", where: "Play › Course Prep", href: "#/course-prep", what: "pick a course for Course Insights & History (scores to beat, shots you'll face, hole by hole, a player's history there) and Strategy Maps (Cal's targets, where to miss, past shots)",
+  { name: "Course Prep", where: "Play › Course Prep", href: "#/course-prep", what: "pick a course for Course Insights (scores to beat, how it plays day to day, every hole and pin, a player's history there) and Strategy Maps (Cal's targets, where to miss, past shots)",
     keys: "course insights course history strategy maps hole strategy targets where to aim where to miss pins hole by hole scores to beat course prep shots you'll face heat map past shots" },
   { name: "Enter New Round", where: "Play › Enter New Round", href: "#/entry", what: "score a round shot by shot (or quickly), including the tour's courses with Tour tees",
     keys: "enter round new round log a round record scorecard input my round" },
