@@ -73,9 +73,25 @@ export function puttBreaks(rounds) {
 
 /** The recap with its round tabs: the week, then each round. card(rd): the player's scorecard (the leaderboard's own),
  *  opened on that round, so it's shown once, here. */
-export function weekRecap({ parts, who, st, card, hero = [], hasShots, stats = [] }) {
+/** (update 1595) a round with every hole's shots, matched to the stats file's own strokes gained for it (the official numbers, against
+    the field that day, as Rankings and every other page show): each part of the game's difference is shared evenly across that part's
+    shots. Strategy Maps measures each shot against the field at this course over every round on record, so a round that played
+    easier or harder than the course's usual came out a stroke or so different from the official figure. */
+function matchOfficial(p, stats) {
+  const r = (stats || []).find((x) => !x.eventLevel && String(x.roundNo) === String(p.rd));
+  if (!r?.shots?.length || Object.keys(p.shots).length < p.holes.length) return p; // (only a whole round: the official figure covers every hole)
+  const off = { OTT: 0, APP: 0, ARG: 0, PUTT: 0 }, mine = { OTT: 0, APP: 0, ARG: 0, PUTT: 0 }, n = { OTT: 0, APP: 0, ARG: 0, PUTT: 0 };
+  for (const x of r.shots) if (x.cat in off) off[x.cat] += Number(x.sg) || 0;
+  for (const hs of Object.values(p.shots)) for (const q of hs) if (q.catFix in mine && Number.isFinite(q.sgFix)) { mine[q.catFix] += q.sgFix; n[q.catFix]++; }
+  const d = Object.fromEntries(Object.keys(off).map((c) => [c, n[c] ? (off[c] - mine[c]) / n[c] : 0]));
+  const shots = Object.fromEntries(Object.entries(p.shots).map(([h, hs]) => [h, hs.map((q) => (q.catFix in d && Number.isFinite(q.sgFix) ? { ...q, sgFix: q.sgFix + d[q.catFix] } : q))]));
+  return { ...p, shots, official: true };
+}
+
+export function weekRecap({ parts: parts0, who, st, card, hero = [], hasShots, stats = [] }) {
   const box = el("div", { class: "trr" });
-  if (!parts.length) return null;
+  if (!parts0.length) return null;
+  const parts = parts0.map((p) => matchOfficial(p, stats)), allOfficial = parts.every((p) => p.official || !Object.keys(p.shots).length);
   const tabs = [["week", parts.length > 1 ? "The week" : `Round ${parts[0].rd}`], ...(parts.length > 1 ? parts.map((p) => [String(p.rd), `Round ${p.rd}`]) : [])];
   if (!tabs.some(([v]) => v === st.trrTab)) st.trrTab = tabs[0][0];
   const draw = () => {
@@ -92,7 +108,7 @@ export function weekRecap({ parts, who, st, card, hero = [], hasShots, stats = [
       ...(() => { const rs = (stats || []).filter((r) => !r.eventLevel && (!one || String(r.roundNo) === String(one.rd))), use = rs.length ? rs : !one ? (stats || []).filter((r) => r.eventLevel) : []; const o = ottStats(use);
         return { ott: o.length ? o : null, breaks: puttBreaks(use) }; })(), // (update 1470) and each putting range's putts by break
       card: card ? card(one ? String(one.rd) : null) : false,
-      note: hasShots ? "Strokes gained here is against the field at this course (every shot on record there, from Strategy Maps); scores are from the official scorecards." : "Hole-by-hole scores from the official scorecards. Shot detail (lies, distances, strokes gained by shot) needs this week's shots in Strategy Maps.",
+      note: hasShots ? (allOfficial ? "Strokes gained here is the official figure for each round (against the field that day, as in Rankings), shared across the shots from Strategy Maps; scores are from the official scorecards." : "Strokes gained here is against the field at this course (every shot on record there, from Strategy Maps), so it can differ a little from the official round figures; scores are from the official scorecards.") : "Hole-by-hole scores from the official scorecards. Shot detail (lies, distances, strokes gained by shot) needs this week's shots in Strategy Maps.",
     }));
   };
   draw();
