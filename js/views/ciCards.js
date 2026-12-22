@@ -178,18 +178,21 @@ export function playsCard(PL, { rank = null, mark = null } = {}) {
   const rs = PL.rounds, mx = Math.max(0.5, ...rs.map((x) => Math.abs(x.diff))), years = [...new Set(rs.map((x) => x.y))];
   const line = el("p", { class: "ci7-note ci8-pick" });
   const say = (x) => mount(line, [el("b", {}, rdName(x.k)), ` · the field averaged ${x.score.toFixed(1)}: `, el("b", { class: Math.abs(x.diff) < 0.25 ? null : x.diff > 0 ? "neg" : "pos" }, dayWords(x.diff)), Math.abs(x.diff) < 0.25 ? "" : " than normal"]);
-  const bars = el("div", { class: "ci8-strip", style: `--n:${rs.length}` }, [el("i", { class: "ci8-zero" }), el("span", { class: "ci8-ax t" }, `+${mx.toFixed(1)}`), el("span", { class: "ci8-ax b" }, `−${mx.toFixed(1)}`),
+  const bars = el("div", { class: "ci8-strip", style: `--n:${rs.length}` }, [el("i", { class: "ci8-zero" }), el("span", { class: "ci8-ax t" }, (PL.normal + mx).toFixed(1)), el("span", { class: "ci8-ax z" }, PL.normal.toFixed(1)), el("span", { class: "ci8-ax b" }, (PL.normal - mx).toFixed(1)), /* (update 1603) the field's actual averages */
     ...rs.map((x) => { const h = (Math.abs(x.diff) / mx) * 48, b = el("button", { type: "button", class: `ci8-bar ${x.diff > 0 ? "h" : "e"}${mark === x.k ? " me" : ""}`, title: `${rdName(x.k)} · ${dayWords(x.diff)}`, "aria-label": `${rdName(x.k)}: ${dayWords(x.diff)}` },
       el("i", { style: `height:${Math.max(1.5, h).toFixed(1)}%;${x.diff > 0 ? "bottom:50%" : "top:50%"}` }));
       b.addEventListener("click", () => { bars.querySelectorAll(".ci8-bar.on").forEach((z) => z.classList.remove("on")); b.classList.add("on"); say(x); }); return b; })]);
   const yrs = el("div", { class: "ci8-yrs" }, years.map((y) => el("span", { style: `flex:${rs.filter((x) => x.y === y).length}` }, y)));
-  const tiles = [["Normal", PL.normal.toFixed(1), `par ${PL.par}`, "var(--gold, #d9b66f)"], ["Swing", PL.swing != null ? `±${PL.swing.toFixed(1)}` : "—", rank ? `${ordinal(rank[0])} of ${rank[1]}` : `${rs.length} rounds`, "var(--bx-band)"],
-    PL.hardest ? ["Hardest", sg2(PL.hardest.diff, 1), rdName(PL.hardest.k), "var(--pm-loss)"] : null, PL.easiest ? ["Easiest", sg2(PL.easiest.diff, 1), rdName(PL.easiest.k), "var(--pm-gain)"] : null].filter(Boolean);
+  /* (update 1603) every number said against what: the hardest and easiest days as the field's actual average, how far from normal under it */
+  const tiles = [["Normal", PL.normal.toFixed(1), ["field's average", `par ${PL.par}`], "var(--gold, #d9b66f)"],
+    ["Swing", PL.swing != null ? `±${PL.swing.toFixed(1)}` : "—", ["a usual day vs normal", rank ? `${ordinal(rank[0])} most of ${rank[1]}` : `${rs.length} rounds`], "var(--bx-band)"],
+    PL.hardest ? ["Hardest day", PL.hardest.score.toFixed(1), [`${sg2(PL.hardest.diff, 1)} vs normal`, rdName(PL.hardest.k)], "var(--pm-loss)"] : null,
+    PL.easiest ? ["Easiest day", PL.easiest.score.toFixed(1), [`${sg2(PL.easiest.diff, 1)} vs normal`, rdName(PL.easiest.k)], "var(--pm-gain)"] : null].filter(Boolean);
   const mk = mark ? rs.find((x) => x.k === mark) : null; if (mk) say(mk); else mount(line, "Tap a bar for that round.");
   return card("ci8-plays", "How it plays · day to day", null, [
-    el("div", { class: "ci7-tiles", style: `--n:${tiles.length}` }, tiles.map(([l, v, s, c]) => el("div", { class: "ci7-tile", style: `--c:${c}` }, [el("span", {}, l), el("b", { class: "num" }, v), el("small", {}, s)]))),
+    el("div", { class: "ci7-tiles", style: `--n:${tiles.length}` }, tiles.map(([l, v, s, c]) => el("div", { class: "ci7-tile", style: `--c:${c}` }, [el("span", {}, l), el("b", { class: "num" }, v), ...[].concat(s).map((x) => el("small", {}, x))]))),
     bars, yrs, line,
-    note(`Each round: the field's average score that day against the course's normal (every round here, ${years[0]}–${years.at(-1)}). Red: played harder · green: easier. Swing: how far a round usually is from normal${rank ? ` (${ordinal(rank[0])} most of the ${rank[1]} courses with shot data)` : ""}.`)]);
+    note(`Normal: the field's average score here, every round ${years[0]}–${years.at(-1)} (${PL.normal.toFixed(1)}, the dashed line). Each bar: one round, the field's average that day minus ${PL.normal.toFixed(1)} (red above: harder; green below: easier). Swing: how far a usual round is from ${PL.normal.toFixed(1)}, either way${rank ? `, the ${ordinal(rank[0])} most of the ${rank[1]} courses with shot data` : ""}.`)]);
 }
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
 

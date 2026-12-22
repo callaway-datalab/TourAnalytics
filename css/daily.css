@@ -7022,3 +7022,4 @@ html[data-theme] :is(.ci8-t, .ci8-gt) > i.neg { background: var(--pm-loss); }
 html[data-theme] .ci8-gr.key .ci8-gt i.gv { box-shadow: none; }
 @media (max-width: 560px) { html[data-theme] .ci7-sdt td.c.bar { min-width: 0; } html[data-theme] .ci7-sdt td:first-child { white-space: normal; font-size: 12px; }
   html[data-theme] .ci7-sdt thead th:not(:first-child) { padding-left: 6px !important; } html[data-theme] .ci7-sdt td.c.bar i { left: 6px; } }
+html[data-theme] .ci8-ax.z { top: 50%; color: var(--pm-soft); } /* (update 1603) */
