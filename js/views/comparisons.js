@@ -30,6 +30,9 @@ const PART = Object.fromEntries(PARTS);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /* (update 1276) a round's day as YYYY-MM-DD, whatever form the date came in */
 const dk = (d) => { if (d == null || d === "") return ""; if (typeof d === "object" && typeof d.toDate === "function") d = d.toDate(); if (d instanceof Date) return Number.isNaN(+d) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; const t = String(d); if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10); const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(t); if (m) { const y = m[3].length === 2 ? `20${m[3]}` : m[3]; return `${y}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`; } const x = new Date(t); return Number.isNaN(+x) ? t.slice(0, 10) : dk(x); };
+/* (update 1612) a "leave these out" range open at one end: "Not before 2/12/2026" (an end only) or "Not after 2/12/2026" (a start only) */
+const mdy = (x) => { const [y, m, d] = String(x).split("-"); return `${Number(m)}/${Number(d)}/${y}`; };
+const xLabel = (v) => (v.from && v.to ? `Not ${dLabel(v)}` : v.to ? `Not before ${mdy(v.to)}` : `Not after ${mdy(v.from)}`);
 const dLabel = (v) => { const f = (x) => { if (!x) return null; const [y, m, dd] = x.split("-"); return `${MONTHS[Number(m) - 1]} ${Number(dd)}, ${y}`; }; const a = f(v.from), b = f(v.to); return a && b ? (a === b ? a : `${a} \u2013 ${b}`) : a ? `From ${a}` : `To ${b}`; };
 const yearOf = (rd) => String(rd.year || dk(rd.date).slice(0, 4));
 const monthOf = (rd) => { const m = /^\d{4}-(\d{2})/.exec(dk(rd.date)); return m ? Number(m[1]) - 1 : null; };
@@ -471,24 +474,15 @@ export async function render(main) {
         const ed = editing && (editing.t === "dates" || editing.t === "xdates") ? editing : null;
         let mode = ed?.t === "xdates" ? "out" : "keep";
         const a = el("input", { type: "date", class: "cx-date", "aria-label": "From", min: first || null, max: last || null, value: ed?.v?.from || "" }), b = el("input", { type: "date", class: "cx-date", "aria-label": "To", min: first || null, max: last || null, value: ed?.v?.to || "" });
-        /* (update 1611) Excluding: dates or ranges inside the range kept that are left out (each its own "Not …" filter) */
-        const exs = [];
-        const add = (from, to) => { if (!from && !to) return; if (from && to && from > to) [from, to] = [to, from]; const v = { from: from || null, to: to || null }; close(); put(mode === "keep" ? { t: "dates", v, label: dLabel(v) } : { t: "xdates", v, label: `Not ${dLabel(v)}` });
-          if (mode === "keep") for (const x of exs) (all ? slotsAll() : [s]).forEach((y) => addChip(y, { t: "xdates", v: x, label: `Not ${dLabel(x)}`, ...(all ? { all: true } : {}) })); draw(); };
+        const add = (from, to) => { if (!from && !to) return; if (from && to && from > to) [from, to] = [to, from]; const v = { from: from || null, to: to || null }; close(); put(mode === "keep" ? { t: "dates", v, label: dLabel(v) } : { t: "xdates", v, label: xLabel(v) }); draw(); };
         const iso = (dt) => dk(dt), ago = (n) => { const d = new Date(last ? `${last}T12:00:00` : Date.now()); d.setDate(d.getDate() - n); return iso(d); };
         const modeRow = el("div", { class: "cx-seg cx-dmode", role: "group", "aria-label": "Keep or leave out" });
-        const drawMode = () => mount(modeRow, [["keep", "Include these dates"], ["out", "Leave these out"]].map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${mode === v ? " on" : ""}`, "aria-pressed": String(mode === v), onclick: () => { mode = v; drawMode(); exBox.hidden = mode !== "keep"; go.textContent = mode === "keep" ? "Add these dates" : "Leave these dates out"; } }, l)));
-        const xa = el("input", { type: "date", class: "cx-date", "aria-label": "Leave out from", min: first || null, max: last || null }), xb = el("input", { type: "date", class: "cx-date", "aria-label": "Leave out to (optional)", min: first || null, max: last || null });
-        const exList = el("div", { class: "cx-chips cx-exlist" });
-        const drawEx = () => mount(exList, exs.map((x, i) => el("span", { class: "cx-chip" }, [`Not ${dLabel(x)}`, el("button", { type: "button", class: "cx-x", "aria-label": `Keep ${dLabel(x)}`, onclick: () => { exs.splice(i, 1); drawEx(); } }, "\u00d7")])));
-        const exAdd = el("button", { type: "button", class: "cx-add", onclick: () => { let f = xa.value, t = xb.value || xa.value; if (!f && !t) { xa.focus(); return; } if (!f) f = t; if (f > t) [f, t] = [t, f]; exs.push({ from: f, to: t }); xa.value = ""; xb.value = ""; drawEx(); } }, "+ Leave out");
-        const exBox = el("div", { class: "cx-ex" }, [el("p", { class: "cx-exh" }, ["Excluding ", el("span", { class: "cx-muted" }, "(optional): a day, or a range, inside these dates to leave out")]),
-          el("div", { class: "cx-exrow" }, [el("label", { class: "cx-dl" }, ["From", xa]), el("label", { class: "cx-dl" }, ["To", xb]), exAdd]), exList]);
+        const drawMode = () => mount(modeRow, [["keep", "Include these dates"], ["out", "Leave these out"]].map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${mode === v ? " on" : ""}`, "aria-pressed": String(mode === v), onclick: () => { mode = v; drawMode(); go.textContent = mode === "keep" ? "Add these dates" : "Leave these dates out"; } }, l)));
         const go = el("button", { type: "button", class: "cx-go sm", onclick: () => { if (!a.value && !b.value) { a.focus(); return; } add(a.value, b.value || null); } }, "Add these dates");
-        drawMode(); exBox.hidden = mode !== "keep";
+        drawMode();
         const quick = last ? el("div", { class: "cx-dquick" }, [["Last 30 days", 30], ["Last 90 days", 90], ["Last 6 months", 182], ["Last 12 months", 365]].map(([l, n]) => el("button", { type: "button", class: "cx-dq", onclick: () => add(ago(n), last) }, l))) : null;
         extra = [modeRow, quick, el("p", { class: "cx-muted" }, first ? `Their rounds here run ${dLabel({ from: first, to: last })}. Add more than one range to keep (or leave out) several; for one day, pick it for both.` : "No rounds with dates here yet."),
-          el("label", { class: "cx-dl" }, ["From", a]), el("label", { class: "cx-dl" }, ["To", b]), exBox, go];
+          el("label", { class: "cx-dl" }, ["From", a]), el("label", { class: "cx-dl" }, ["To", b]), go];
       } else if (kind === "pl") {
         const m = count(rs, (rd) => rd.pk), all = [...m].map(([k, n]) => ({ k, n, l: FIELD?.names.get(k) || k })).sort((x, y) => y.n - x.n);
         const inp = el("input", { type: "search", class: "cx-find", placeholder: "Find a player", "aria-label": "Find a player" });
@@ -1255,29 +1249,40 @@ ${ends.map((e) => `<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="4.5"
   /* (update 1250) products from every player: month by month (strokes gained per shot each month), and who uses each */
   /* (update 1611) date by date: a bar for each date each box has rounds on (its strokes gained there, in the unit picked; a
      box with several rounds on one date, e.g. the top players, their average), the boxes side by side in their colours.
-     Scrolls sideways when there are many dates; tap or hover a bar for its date, tournament and value */
+     (update 1612) drawn to the panel's width, never scrolled sideways: when a bar a date would be too thin, a bar a week,
+     else a bar a month. Hover or tap a bar for its dates, tournaments and value */
   function datesN(E) {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const by = E.map((e) => { const m = new Map(); e.X.rs.forEach((rd, i) => { const d = dk(rd.date); if (!d) return; const o = m.get(d) || m.set(d, { sg: 0, w: 0, n: 0, ev: new Set() }).get(d); o.sg += e.X.per[i] || 0; o.w += e.X.perW[i] || 0; o.n++; if (rd.event) o.ev.add(rd.event); }); return m; });
-    const days = [...new Set(by.flatMap((m) => [...m.keys()]))].sort(); if (days.length < 2) return null;
+    const wk = (d) => { const t = new Date(`${d}T12:00:00`); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return dk(t); };
+    const KEY = { day: (d) => d, week: wk, month: (d) => d.slice(0, 7) };
+    const group = (unit) => { const by = E.map((e) => { const m = new Map(); e.X.rs.forEach((rd, i) => { const d = dk(rd.date); if (!d) return; const k = KEY[unit](d);
+      const o = m.get(k) || m.set(k, { sg: 0, w: 0, n: 0, ev: new Set(), a: d, b: d }).get(k); o.sg += e.X.per[i] || 0; o.w += e.X.perW[i] || 0; o.n++; if (rd.event) o.ev.add(rd.event); if (d < o.a) o.a = d; if (d > o.b) o.b = d; }); return m; });
+      return { unit, by, keys: [...new Set(by.flatMap((m) => [...m.keys()]))].sort() }; };
+    const day = group("day"); if (day.keys.length < 2) return null;
     const v = (o) => (!o ? null : S.per === "shot" ? (o.w ? o.sg / o.w : null) : o.sg / o.n);
-    const vals = days.map((d) => by.map((m) => v(m.get(d))));
-    const all = vals.flat().filter((x) => x != null); if (!all.length) return null;
-    const hi = Math.max(1e-6, ...all.map(Math.abs));
-    const k = E.length, bw = k > 2 ? 6 : 9, gw = k * bw + 6, W = Math.max(320, 30 + days.length * gw), H = 200, top = 12, bot = 26, mid = top + (H - top - bot) / 2, sc = (H - top - bot) / 2 / hi;
-    let out = `<line x1="28" x2="${W}" y1="${mid}" y2="${mid}" class="cx-dz"/>`;
-    out += `<text x="24" y="${top + 4}" class="cx-dax" text-anchor="end">${esc(fmtV(hi))}</text><text x="24" y="${mid + 4}" class="cx-dax" text-anchor="end">0</text><text x="24" y="${H - bot + 4}" class="cx-dax" text-anchor="end">${esc(fmtV(-hi))}</text>`;
-    let lastM = "";
-    days.forEach((d, j) => { const x0 = 30 + j * gw;
-      if (d.slice(0, 7) !== lastM) { lastM = d.slice(0, 7); out += `<line x1="${x0 - 3}" x2="${x0 - 3}" y1="${top}" y2="${H - bot}" class="cx-dm"/><text x="${x0}" y="${H - 8}" class="cx-dax">${MONTHS[Number(d.slice(5, 7)) - 1]?.slice(0, 3) || ""} ${d.slice(2, 4)}</text>`; }
-      vals[j].forEach((y, i) => { if (y == null) return; const h = Math.max(1, Math.abs(y) * sc), o = by[i].get(d);
-        out += `<rect x="${x0 + i * bw}" y="${y >= 0 ? mid - h : mid}" width="${bw - 1}" height="${h}" rx="1" style="fill:${E[i].col}"><title>${esc(`${E[i].tag} · ${dLabel({ from: d, to: d })}${o.ev.size ? ` · ${[...o.ev].join(", ")}` : ""}${o.n > 1 ? ` · ${o.n} rounds` : ""}: ${fmtV(y)}`)}</title></rect>`; }); });
-    const box = el("div", { class: "cx-dscroll" }); box.innerHTML = `<svg class="cx-dsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Strokes gained ${unitWord()} on each date">${out}</svg>`;
-    requestAnimationFrame(() => { box.scrollLeft = box.scrollWidth; });
-    return el("section", { class: "cx-panel cx-dates" }, [
-      el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Date by date"), el("h2", { class: "cx-h" }, `Strokes gained ${unitWord()} on each date`)])]),
-      box,
-      el("p", { class: "cx-note" }, `A bar for each date in the comparison, ${E.map((e) => e.tag).join(", ")} side by side in their colours (above the line: strokes gained; below: lost). Newest on the right; scroll back for earlier dates. Hover or tap a bar for its date and tournament.`)]);
+    const k = E.length, H = 210, top = 12, bot = 26, L = 34;
+    const svgFor = (W) => {
+      const minG = k * 2 + 1; /* the thinnest a date's bars may be: 2 px each box */
+      let G = day; for (const u of ["week", "month"]) { if ((W - L) / G.keys.length >= minG) break; G = group(u); }
+      const vals = G.keys.map((x) => G.by.map((m) => v(m.get(x)))), all = vals.flat().filter((x) => x != null); if (!all.length) return { svg: "", unit: G.unit };
+      const hi = Math.max(1e-6, ...all.map(Math.abs)), gw = (W - L) / G.keys.length, pad = Math.min(4, gw * 0.18), bw = Math.max(1, (gw - pad) / k), mid = top + (H - top - bot) / 2, sc = (H - top - bot) / 2 / hi;
+      let out = `<line x1="${L - 4}" x2="${W}" y1="${mid}" y2="${mid}" class="cx-dz"/><text x="${L - 7}" y="${top + 4}" class="cx-dax" text-anchor="end">${esc(fmtV(hi))}</text><text x="${L - 7}" y="${mid + 4}" class="cx-dax" text-anchor="end">0</text><text x="${L - 7}" y="${H - bot + 4}" class="cx-dax" text-anchor="end">${esc(fmtV(-hi))}</text>`;
+      /* month marks, as many as fit (one in every 2, 3 … when tight) */
+      const mk = []; let lastM = ""; G.keys.forEach((x, j) => { const m = (G.unit === "month" ? x : G.by.map((b) => b.get(x)).find(Boolean).a).slice(0, 7); if (m !== lastM) { lastM = m; mk.push([j, m]); } });
+      const every = Math.max(1, Math.ceil(mk.length / Math.max(1, Math.floor((W - L) / 46))));
+      mk.forEach(([j, m], n) => { const x0 = L + j * gw; out += `<line x1="${x0}" x2="${x0}" y1="${top}" y2="${H - bot}" class="cx-dm"/>`; if (n % every === 0 && x0 + 38 <= W) out += `<text x="${x0 + 2}" y="${H - 8}" class="cx-dax">${MONTHS[Number(m.slice(5, 7)) - 1] || ""} ${m.slice(2, 4)}</text>`; });
+      G.keys.forEach((x, j) => { const x0 = L + j * gw + pad / 2; vals[j].forEach((y, i) => { if (y == null) return; const h = Math.max(1, Math.abs(y) * sc), o = G.by[i].get(x), when = o.a === o.b ? dLabel({ from: o.a, to: o.a }) : dLabel({ from: o.a, to: o.b });
+        out += `<rect x="${(x0 + i * bw).toFixed(1)}" y="${(y >= 0 ? mid - h : mid).toFixed(1)}" width="${Math.max(0.8, bw - (bw > 3 ? 1 : 0)).toFixed(1)}" height="${h.toFixed(1)}" style="fill:${E[i].col}"><title>${esc(`${E[i].tag} · ${when}${o.ev.size ? ` · ${[...o.ev].join(", ")}` : ""}${o.n > 1 ? ` · ${o.n} rounds` : ""}: ${fmtV(y)}`)}</title></rect>`; }); });
+      return { svg: `<svg class="cx-dsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Strokes gained ${unitWord()} by ${G.unit === "day" ? "date" : G.unit}">${out}</svg>`, unit: G.unit };
+    };
+    const box = el("div", { class: "cx-dbox" }), h2 = el("h2", { class: "cx-h" }, `Strokes gained ${unitWord()} on each date`), note = el("p", { class: "cx-note" });
+    let lastW = 0;
+    const paint = () => { const W = Math.floor(box.clientWidth); if (!W || W === lastW) return; lastW = W; const r = svgFor(W); box.innerHTML = r.svg;
+      const per = r.unit === "day" ? "date" : r.unit; h2.textContent = `Strokes gained ${unitWord()} ${r.unit === "day" ? "on each date" : `each ${per}`}`;
+      note.textContent = `A bar for each ${per} in the comparison${r.unit === "day" ? "" : ` (too many dates for a bar each at this width; ${r.unit === "week" ? "a week" : "a month"} is its rounds together)`}, ${E.map((e) => e.tag).join(", ")} side by side in their colours: above the line strokes gained, below lost. Hover or tap a bar for its dates and tournaments.`; };
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (box.isConnected) paint(); }).observe(box);
+    requestAnimationFrame(paint);
+    return el("section", { class: "cx-panel cx-dates" }, [el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, "Date by date"), h2])]), box, note]);
   }
   function monthsN(E) {
     if (!E.every((e) => e.s.who?.kind === "prod")) return null;
