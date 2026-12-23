@@ -327,7 +327,7 @@ export function hereSummary(course, who, { rounds, field }) {
    the course (maps: this one and the others of the same course, each tournament set-up's own). Each round's strokes gained: the
    field's average on each hole that round (its map's scorecards) less the score; by part of the game, the player's own shots, the
    others' map averages. null: no shots of theirs. */
-export async function mapHerePd(course, pd, maps, { I, trails, meKey }) {
+export async function mapHerePd(course, pd, maps, { I, trails, meKey, meKeys = new Set([meKey]) }) {
   if (!pd || !trails?.length) return null;
   const [CH, CS] = await Promise.all([import("../courseHeat.js"), import("../courseShots.js")]);
   const cardsOf = new Map(); for (const m of [].concat(maps || [])) { let J = {}; if (m?.cardsChunks) try { J = JSON.parse((await CH.readChunks(m.id, "cards", m.cardsChunks)) || "{}"); } catch (e) { console.warn("map scorecards", m.name, e); } cardsOf.set(m.id, J); }
@@ -341,7 +341,7 @@ export async function mapHerePd(course, pd, maps, { I, trails, meKey }) {
   for (const [r, ps] of Object.entries(Y.rounds || {})) {
     const fa = Array.from({ length: 18 }, (_, h) => { let t = 0, n = 0; for (const a of Object.values(ps)) if (a?.[h] > 0) { t += a[h]; n++; } return n ? t / n : null; });
     faOf.set(`${mid}|${y}|${two ? Y.event : ""}|${r}`, fa); if (!two) faOf.set(`${mid}|${y}||${r}`, fa);
-    for (const [k, a] of Object.entries(ps)) { if (k === meKey || !a || a.length < 18 || a.some((v) => !(v > 0)) || fa.some((v) => v == null)) continue;
+    for (const [k, a] of Object.entries(ps)) { if (meKeys.has(k) || !a || a.length < 18 || a.some((v) => !(v > 0)) || fa.some((v) => v == null)) continue;
       const tot = a.reduce((t, v, h) => t + (fa[h] - v), 0), score = a.reduce((t, v) => t + v, 0), shots = [], cp = catP[k];
       if (cp?.[0]) ["OTT", "APP", "ARG", "PUTT"].forEach((c, i) => shots.push({ cat: c, sg: (cp[i + 1] || 0) / cp[0], w: 1 }));
       shots.push({ cat: null, sg: tot - shots.reduce((t, s) => t + s.sg, 0), w: 0 });

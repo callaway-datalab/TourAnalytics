@@ -6,8 +6,9 @@
  */
 import { el, mount, infoTip } from "../ui.js";
 import { readFor, playerProfileFrom } from "../calRead.js"; // (update 589)
-import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel } from "../courseHeat.js";
+import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel, readChunks } from "../courseHeat.js";
 import { courseKey } from "../sg.js"; // (update 1640)
+import { clientKey } from "../data.js"; // (update 1641)
 import { pickWho, playerData, historyBody, hereSummary, mapHerePd } from "./coursePrepExtras.js";
 import { playerTrails, trailSG, bucketOf, skillsOf, trailRounds } from "../courseShots.js";
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
@@ -66,8 +67,19 @@ export async function drawInsights(ctx, course) {
        the Genesis at Torrey South in 2025 next to the Farmers): the page's player numbers all come from these. The shot maps and the
        Holes tab's shots stay on this map's own (their spots are on its images). */
     let mineAll = mine ? mine.map((t) => ({ ...t, m: meta.id })) : null; const maps = [meta];
-    if (me) { const K = courseKey(meta.name || course.name), sib = (all || []).filter((m) => m.id !== meta.id && m.players?.[me.key] && courseKey(m.name) === K);
-      for (const m of sib) { const tr = await withTimeout(playerTrails(m, me.key), 20000).catch(() => null); if (tr?.trails?.length) { maps.push(m); mineAll = [...(mineAll || []), ...tr.trails.map((t) => ({ ...t, m: m.id }))]; } }
+    /* (update 1641) the same course: one name's words all in the other's ("Torrey Pines South" and "Torrey Pines Golf Course
+       (South Course)"), not two different courses there (South and North: each has a word the other hasn't); and the player
+       found by their id, else their name (a shot file with no player ids keys them by name), else the name on the map's scorecards */
+    const meKeys = new Set(me ? [me.key] : []);
+    if (me) { const W = (n) => new Set(courseKey(n).split(" ").filter(Boolean)), A = W(meta.name || course.name);
+      const same = (m) => { const B = W(m.name); if (!A.size || !B.size) return false; const aIn = [...A].every((w) => B.has(w)), bIn = [...B].every((w) => A.has(w)); return aIn || bIn; };
+      const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z\s,]/g, "").split(/[\s,]+/).filter(Boolean).sort().join(" "), myNk = nk(me.label);
+      const keyOn = async (m) => { if (m.players?.[me.key]) return me.key; const ck = clientKey(me.label); if (m.players?.[ck]) return ck;
+        if (!m.cardsChunks) return null; try { const J = JSON.parse((await readChunks(m.id, "cards", m.cardsChunks)) || "{}"); for (const Y of Object.values(J)) for (const [k, n] of Object.entries(Y.names || {})) if (nk(n) === myNk && m.players?.[k]) return k; } catch (e) { console.warn("map names", m.name, e); } return null; };
+      const sib = (all || []).filter((m) => m.id !== meta.id && m.players && same(m)), used = [];
+      for (const m of sib) { const k = await keyOn(m); if (!k) continue; const tr = await withTimeout(playerTrails(m, k), 20000).catch(() => null);
+        if (tr?.trails?.length) { maps.push(m); meKeys.add(k); used.push(`${m.name} (${m.id})`); mineAll = [...(mineAll || []), ...tr.trails.map((t) => ({ ...t, m: m.id }))]; } }
+      console.info(`Course Insights: ${me.label}'s shots from ${meta.name} (${meta.id})${used.length ? ` and ${used.join(", ")}` : ""}; same-course maps checked: ${sib.map((m) => m.name).join(", ") || "none"}`);
       if (!mine && mineAll) mine = mineAll; }
     if (tok !== drawTok) return;
     const name = me && mine ? me.label : "Field", first = me && mine ? me.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) : "the field";
@@ -145,7 +157,7 @@ export async function drawInsights(ctx, course) {
     catch (err) { console.warn("player data", err); if (tok !== drawTok) return; paint(null, null, retryBox(`${me.label}\u2019s stats file didn\u2019t load (${err?.message || err}), so their history and aim are left out. The course parts below are complete.`)); return; }
     if (tok !== drawTok) return;
     /* (update 1640) the rounds here always from the shot-by-shot data (every map of this course), as Player Outlook counts them */
-    if (mine) { const pm = await mapHerePd(course, pd, maps, { I, trails: mineAll, meKey: me.key }).catch((e) => { console.warn("map rounds", e); return null; }); if (tok !== drawTok) return; if (pm) pd = pm; }
+    if (mine) { const pm = await mapHerePd(course, pd, maps, { I, trails: mineAll, meKey: me.key, meKeys }).catch((e) => { console.warn("map rounds", e); return null; }); if (tok !== drawTok) return; if (pm) pd = pm; }
     paint(prof, pd, null);
   }
   ready = true;
