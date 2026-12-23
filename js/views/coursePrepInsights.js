@@ -224,15 +224,16 @@ export function subject(I, mine, key) {
   for (const h of Object.keys(I.holes)) { holes[h] = { ...sc(), d: 0 }; top[h] = { ...I.holes[h].top, ...(I.holes[h].dbl?.[2] != null ? { d: I.holes[h].dbl[2] } : {}) }; } /* (update 1368: doubles or worse counted) */
   const k5 = (s) => (s <= -2 ? "e" : s === -1 ? "b" : s === 0 ? "p" : "g");
   /* (update 1636) only their full rounds (all 18 holes finished), as the player section above counts them from the map's scorecards */
-  const fin = new Map(); for (const t of mine) if (t.s != null) { const k = `${t.y}|${t.r}`; (fin.get(k) || fin.set(k, new Set()).get(k)).add(Number(t.h)); }
+  const rk = (t) => `${t.y}|${t.e || ""}|${t.r}`; /* (update 1638) a round: its year, tournament and number (two events in a year here are two rounds 1) */
+  const fin = new Map(); for (const t of mine) if (t.s != null) (fin.get(rk(t)) || fin.set(rk(t), new Set()).get(rk(t))).add(Number(t.h));
   for (const t of mine) {
-    if ((fin.get(`${t.y}|${t.r}`)?.size || 0) < 18) continue;
+    if ((fin.get(rk(t))?.size || 0) < 18) continue;
     const X = I.holes[t.h]; if (!X) continue;
     const qs = [...t.shots].sort((a, b) => a[0] - b[0]), wasTop = topSet.has(`${key}|${t.y}`);
     for (const q of qs) { const b = bucketOf(q, X.par, false); if (b) att[b] = (att[b] || 0) + 1; }
     const one = {}; trailSG({ ...t, shots: qs }, X.par, I.sg.E, one);
     for (const [b, v] of Object.entries(one)) { sgS[b] = (sgS[b] || 0) + v; if (wasTop) sgMeTop[b] = (sgMeTop[b] || 0) + v; }
-    rs.add(`${t.y}|${t.r}`); if (wasTop) rsTop.add(`${t.y}|${t.r}`);
+    rs.add(rk(t)); if (wasTop) rsTop.add(rk(t));
     if (t.s == null) continue;
     const o = holes[t.h]; o.n++; o.sum += t.s; o[k5(t.s)]++; if (t.s >= 2) o.d++;
     if (wasTop) { const T = top[t.h]; T.n--; T.sum -= t.s; T[k5(t.s)]--; if (t.s >= 2 && T.d != null) T.d--; }

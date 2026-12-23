@@ -347,9 +347,9 @@ async function estCardEvents(years, have, only = null) {
   const byEv = new Map(); have.diag && (have.diag.estSrc = list.filter((c) => c.rawChunks).map((c) => ({ course: c.name, idx: c.cardsIdx || {}, chunks: c.cardsChunks || 0, built: c.builtVersion ?? null, builtAt: c.builtAt?.toDate ? c.builtAt.toDate() : null }))); /* (update 1074: what each course has, for the page to say why a finish is missing) */
   for (const c of list) {
     if (!c.cardsChunks || !c.cardsIdx) continue;
-    const want = Object.entries(c.cardsIdx).filter(([y, nm]) => ys.has(String(y)) && !done(nm, String(y)) && (!only || only(nm, String(y)))); if (!want.length) continue;
+    const want = Object.entries(c.cardsIdx).map(([ck, nm]) => [String(ck).split("|")[0], nm, ck]).filter(([y, nm]) => ys.has(y) && !done(nm, y) && (!only || only(nm, y))); if (!want.length) continue; /* (update 1638) a key "<year>|<event>": a year with two events here */
     let J = null; try { J = JSON.parse((await CH.readChunks(c.id, "cards", c.cardsChunks)) || "{}"); } catch (e) { console.warn("estimated scorecards", c.name, e); continue; }
-    for (const [y, nm] of want) { const Y = J[y]; if (!Y?.rounds) continue;
+    for (const [y, nm, ck] of want) { const Y = J[ck]; if (!Y?.rounds) continue;
       const k = `${y}|${nm}`, E = byEv.get(k) || byEv.set(k, { tid: `est|${k}`, name: nm, year: String(y), code: "R", est: true, board: [], start: null, end: null, cards: { par: Y.par, rounds: {}, names: {}, final: true } }).get(k);
       /* (update 1068) the shots' player keys ("c_<id>") back to the plain tour id the official scorecards use, so a player is one
          player across both (before, the majors' estimated finishes went to a second copy of the player the pages never read) */

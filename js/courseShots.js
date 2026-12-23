@@ -562,8 +562,8 @@ export function shotAggregator() {
         const key = ix.playerID != null && r[ix.playerID] != null && r[ix.playerID] !== "" ? clientKey(String(num(r[ix.playerID]) ?? r[ix.playerID])) : ix.player != null ? clientKey(String(r[ix.player])) : null;
         if (key) {
           const T = C.players.get(key) || C.players.set(key, { name: ix.player != null ? String(r[ix.player] ?? "") : "", trails: new Map() }).get(key);
-          const tk = `${year}|${ix.round != null ? r[ix.round] : ""}|${hole}|${cn ?? ""}`; // (update 485: and the event's courseNum)
-          const tr = T.trails.get(tk) || T.trails.set(tk, { y: year, r: ix.round != null ? String(num(r[ix.round]) ?? r[ix.round]) : "", h: hole, p: pid, par: par || null, s: null, shots: [] }).get(tk);
+          const tk = `${year}|${ev}|${ix.round != null ? r[ix.round] : ""}|${hole}|${cn ?? ""}`; // (update 485: and the event's courseNum) (update 1638: and the tournament: two in a year here, e.g. the Farmers and a U.S. Open, are two rounds 1, not one)
+          const tr = T.trails.get(tk) || T.trails.set(tk, { y: year, ...(ev ? { e: ev } : {}), r: ix.round != null ? String(num(r[ix.round]) ?? r[ix.round]) : "", h: hole, p: pid, par: par || null, s: null, shots: [] }).get(tk);
           const sk = ix.skill != null ? String(r[ix.skill] ?? "").trim() : ""; // (update 512: the shot's skill, kept 7th when the file has it)
           const td = ix.trueDist != null ? num(r[ix.trueDist]) : null; // (update 526: kept 8th, for the past shot's popup)
           tr.shots.push([st, Math.round(x * 10) / 10, Math.round(y * 10) / 10, L, dist != null ? Math.round(dist * 10) / 10 : null, v, ...(sk || td != null ? [sk || null] : []), ...(td != null ? [Math.round(td * 10) / 10] : [])]);
@@ -692,14 +692,15 @@ export async function uploadShotCourses(list, onStatus = () => {}, { into = null
       players[key] = { c: w.n, n: p.trails.length, f: safe };
     }
     // (update 1042) each event's hole-by-hole strokes, from the shots, for tournaments with no official scorecards (the majors):
-    // { "<year>": { event, par: [18], rounds: { "<rd>": { key: [18 strokes, 0 = none] } }, names: { key: name } } }; only a
-    // year with one event at the course (so its shots can't be another event's)
+    // { "<year>": { event, par: [18], rounds: { "<rd>": { key: [18 strokes, 0 = none] } }, names: { key: name } } }; (update 1638) a
+    // year with two events here, each its own: "<year>|<event>" (its shots know their tournament); one without that: left out
     let cardsN = 0; const cardsIdx = {};
     try { const yEv = new Map(); for (const e of c.events || []) for (const y of e.years || []) (yEv.get(String(y)) || yEv.set(String(y), new Set()).get(String(y))).add(e.name);
       const cards = {};
       for (const [key, p] of c.players) for (const t of p.trails || []) { const y = String(t.y), evs = yEv.get(y), h = Number(t.h);
-        if (!evs || evs.size !== 1 || !t.r || t.s == null || !t.par || !(h >= 1 && h <= 18)) continue;
-        const Y = cards[y] || (cards[y] = { event: [...evs][0], par: Array(18).fill(0), rounds: {}, names: {} }), Rd = Y.rounds[t.r] || (Y.rounds[t.r] = {}), a = Rd[key] || (Rd[key] = Array(18).fill(0));
+        if (!evs || !t.r || t.s == null || !t.par || !(h >= 1 && h <= 18)) continue;
+        const evN = evs.size === 1 ? [...evs][0] : t.e && evs.has(t.e) ? t.e : null; if (!evN) continue;
+        const ck = evs.size === 1 ? y : `${y}|${evN}`, Y = cards[ck] || (cards[ck] = { event: evN, par: Array(18).fill(0), rounds: {}, names: {} }), Rd = Y.rounds[t.r] || (Y.rounds[t.r] = {}), a = Rd[key] || (Rd[key] = Array(18).fill(0));
         a[h - 1] = t.par + t.s; if (!Y.par[h - 1]) Y.par[h - 1] = t.par; if (p.name) Y.names[key] = p.name; }
       for (const [y, Y] of Object.entries(cards)) cardsIdx[y] = Y.event;
       if (Object.keys(cards).length) cardsN = (await writeChunksZ(id, "cards", JSON.stringify(cards), old?.cardsChunks || 0)).n;

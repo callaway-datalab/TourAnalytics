@@ -979,11 +979,11 @@ function parSplit(S, rs) {
     try {
       const [CH, CS] = await Promise.all([import("./courseHeat.js"), import("./courseShots.js")]), list = (await CH.listHeatCourses().catch(() => [])) || [];
       const evNames = [...new Set(rs.map((x) => x.event).filter(Boolean))];
-      const his = list.filter((c) => c.players?.[S.me.key] && Object.entries(c.cardsIdx || {}).some(([y, nm]) => rs.some((x) => yOf(x) === String(y)) && PI.matchEventName(nm, evNames)));
+      const his = list.filter((c) => c.players?.[S.me.key] && Object.entries(c.cardsIdx || {}).some(([ck, nm]) => rs.some((x) => yOf(x) === String(ck).split("|")[0]) && PI.matchEventName(nm, evNames)));
       const maps = his.filter((c) => c.sgE); o.mapsN = his.length; o.staleN = his.length - maps.length; /* (update 1626) a map built before 790 has no expected strokes saved with it: Rebuild maps */
       for (let i = 0; i < maps.length; i += 4) { const part = maps.slice(i, i + 4), trs = await Promise.all(part.map((c) => CS.playerTrails(c, S.me.key).catch(() => null)));
         part.forEach((c, j) => { const T = trs[j]?.trails || []; const byR = new Map();
-          for (const t of T) { const nm = c.cardsIdx?.[t.y], evName = nm && PI.matchEventName(nm, evNames); if (!evName || !rdOf(evName, t.y, t.r)) continue; const rk = `${evName}|${t.y}|${Number(t.r)}`; (byR.get(rk) || byR.set(rk, []).get(rk)).push(t); }
+          for (const t of T) { const nm = (t.e && c.cardsIdx?.[`${t.y}|${t.e}`]) || c.cardsIdx?.[t.y], evName /* (update 1638: a year with two events here) */ = nm && PI.matchEventName(nm, evNames); if (!evName || !rdOf(evName, t.y, t.r)) continue; const rk = `${evName}|${t.y}|${Number(t.r)}`; (byR.get(rk) || byR.set(rk, []).get(rk)).push(t); }
           for (const [rk, ts] of byR) { const card = cardBy.get(rk); if (!card) continue; /* (update 1628) only a round the totals count */
             const done = new Map(); for (const t of ts) if (t.s != null && t.par) done.set(Number(t.h), t); if (done.size !== 18) continue; /* a full round of finished holes */
             for (const [h, t] of done) { if (![3, 4, 5].includes(t.par)) continue; const fa = card.fld[h - 1], sc = card.mine[h - 1]; if (fa == null || !(sc > 0)) continue;
