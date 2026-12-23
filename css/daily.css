@@ -7112,7 +7112,7 @@ html[data-theme] .td.cx .cx2-sb.win .cx2-vv { color: var(--c); font-weight: 800;
 /* (update 1623) Splits: the narrow layout whenever the panel itself is narrow (a computer's side-by-side columns too), not only on a phone */
 html[data-theme] .pm-block.pm-sp { container-type: inline-size; }
 html[data-theme] .pm-sp-t td.pm-sp-na { text-align: center !important; font-size: 12px; font-style: italic; }
-@container (max-width: 680px) {
+@container (max-width: 600px) {
   .pm-sp-t .pm-sp-c { display: none !important; }
   .pm-sp-t tr.pm-sp-cr { display: table-row !important; }
   .pm-sp-t tr.pm-sp-hc > td { border-bottom: 0 !important; padding-bottom: 2px !important; }
@@ -7126,3 +7126,19 @@ html[data-theme] .pm-md-none { font-size: 12px; color: var(--pm-mute); }
 html[data-theme] .smx-md { margin-top: 14px; }
 html[data-theme] .pm-md-b[style*="--c"] .pm-md-bar i.l { background: var(--c); }
 html[data-theme] .pm-md-b[style*="--c"] .pm-md-bar i.r { background: color-mix(in srgb, var(--c) 26%, var(--bx-card)); }
+/* (update 1625) Splits: the page's full width (its columns, every part of the game, on one row) */
+html[data-theme] .sg-panel:has(> .pm-block) > .pm-sp { grid-column: 1 / -1; }
+/* (update 1625) Off the tee stats › Miss distribution: the stats' own bar rows; left filled, right the rest, the tour's split a line */
+html[data-theme] .smx .smx-md { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; }
+html[data-theme] .smx .smx-mdh { margin: 0 0 6px; font: 800 11px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-soft, #c7c7cc); }
+html[data-theme] .smx .smx-mdr { cursor: default; }
+html[data-theme] .smx .smx-mdr .smx-bt i.l { background: var(--c, var(--pm-gold, #d9b871)); border-radius: 6px 0 0 6px; }
+html[data-theme] .smx .smx-mdr .smx-bt i.r { right: 0; left: auto; width: auto; background: color-mix(in srgb, var(--c, var(--pm-gold, #d9b871)) 30%, transparent); border-radius: 0 6px 6px 0; }
+html[data-theme] .smx .smx-mdr .smx-bt b { width: 2px; margin-left: -1px; background: var(--ink, #f5f5f7); z-index: 1; }
+html[data-theme] .smx .smx-mdkey { display: flex; align-items: center; justify-content: center; gap: 6px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+html[data-theme] .smx .smx-mdkey b { display: inline-block; width: 2px; height: 12px; background: var(--ink, #f5f5f7); }
+html[data-theme] .smx .smx-mdnote { margin: 0; font-size: 12px; color: var(--pm-mute, #8e8e93); }
+@media (max-width: 560px) {
+  html[data-theme] .smx .smx-bars.smx-mdbars > .smx-bh, html[data-theme] .smx .smx-bars.smx-mdbars > .smx-br { grid-template-columns: 78px 36px minmax(0, 1fr) 36px; column-gap: 8px; }
+  html[data-theme] .smx .smx-bars.smx-mdbars .smx-bd { white-space: normal; line-height: 1.2; }
+}
