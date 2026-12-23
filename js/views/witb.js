@@ -749,14 +749,13 @@ export async function render(main, { flash, previewClient, playerKey: givenKey =
 
   /* (update 1573) two tables: My Clubs (every club played, add and edit them) and My Current Bag (the active clubs, with their stock
      yardages and notes); side by side on a computer, My Current Bag first on a phone */
-  const who0 = viewing ? `${viewing}\u2019s clubs` : "My Clubs";
   const sub0 = readOnly && tourOnly ? `Every club ${viewing} has played, from the stats data.` /* (update 1633) */
     : readOnly ? `Every club ${viewing} has played. Only ${viewing} and their caddie can change them.`
     : adminEdit ? "As the admin you can change them: + puts a club in the bag, tap a club for its numbers and Edit." /* (update 1433) */
     : caddieFor ? `Every club ${viewing} has played. As their caddie you can change them: + puts a club in their bag.`
     : "Every club you\u2019ve played, from the stats data and the ones you\u2019ve added. Tap + to put one in My Current Bag; tap a club for its numbers and Edit.";
   mount(main, [
-    el("header", { class: "page-head witb-head" }, [el("h1", {}, who0), picker, el("p", { class: "muted small" }, sub0)]),
+    el("header", { class: "page-head witb-head" }, [picker, el("p", { class: "muted small" }, sub0)]), /* (update 1634: no heading, nor its gold line) */
     el("div", { class: "witb-two" }, [
       el("aside", { class: "panel bag-panel witb-bagside" }, [bagBox, status]), /* (update 1575) My Current Bag on the left */
       el("div", { class: "witb-left" }, [
