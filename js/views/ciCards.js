@@ -26,7 +26,7 @@ const p2 = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) < 0.00
 const toPar = (v) => (v == null ? "—" : v > 0 ? `+${v}` : v === 0 ? "E" : `−${Math.abs(v)}`);
 const pct = (v) => `${Math.round(v * 100)}%`;
 const lastOf = (label) => String(label || "").split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) || label;
-const GC = { att: "var(--pm-gain)", mid: "var(--bx-band)", hold: "var(--pm-loss)" };
+const GC = { att: "var(--pm-gain)", mid: "var(--ci-mid, #d1d1d6)", hold: "var(--pm-loss)" }; /* (update 1637: Play it straight light grey, not gold) */
 const card = (cls, kick, title, kids) => el("section", { class: `ci7 ${cls}` }, [el("p", { class: "ci7-kick" }, kick), title ? el("h2", { class: "ci7-h" }, title) : null, ...[].concat(kids).filter(Boolean)]);
 const note = (t) => el("p", { class: "ci7-note" }, t);
 /** a scoring-mix bar: eagle+, birdie, par, bogey, double+ (shares 0-1) */
