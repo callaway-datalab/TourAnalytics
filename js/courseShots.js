@@ -185,8 +185,8 @@ export function catOfShot(q, par) { const L = q[3], d = dOf(q); if (L === 4) ret
 export function trailRounds(trails) {
   const evs = new Map(); for (const t of trails || []) if (t.e) (evs.get(String(t.y)) || evs.set(String(t.y), new Set()).get(String(t.y))).add(t.e);
   const out = new Map();
-  for (const t of trails || []) { const y = String(t.y), e = (evs.get(y)?.size || 0) > 1 ? t.e || "" : "", k = `${y}|${e}|${t.r}`;
-    const R = out.get(k) || out.set(k, { y, e, r: String(t.r), holes: new Map() }).get(k), h = Number(t.h), o = R.holes.get(h);
+  for (const t of trails || []) { const y = String(t.y), e = (evs.get(y)?.size || 0) > 1 ? t.e || "" : "", k = `${y}|${e}|${t.r}|${t.m || ""}`; /* (update 1640: and the map it's on, t.m: each tournament set-up has its own map) */
+    const R = out.get(k) || out.set(k, { y, e, r: String(t.r), m: t.m || "", holes: new Map() }).get(k), h = Number(t.h), o = R.holes.get(h);
     if (!o || (o.s == null && t.s != null)) R.holes.set(h, t); }
   return out;
 }

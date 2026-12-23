@@ -322,26 +322,25 @@ export function hereSummary(course, who, { rounds, field }) {
   return { here: here.length, events: evs, best, edge: elsewhere.length ? perRound(here) - perRound(elsewhere) : null, cats, nTop: top10.length };
 }
 
-/* (update 1636) the rounds here from the course map's shot-by-shot data (its hole-by-hole scores, every player), in the stats file's
-   shape, so the page's player section counts the same rounds as Player Outlook: used in place of the stats file's rounds here
-   when the map has at least as many years of the player's there. Each round's strokes gained: the field's average on each hole
-   that round less the score; by part of the game, the player's own shots (adding up to the round's), the others' map averages.
-   null: keep the stats file's. */
-export async function mapHerePd(course, pd, meta, { I, trails, meKey }) {
+/* (update 1636) the rounds here from the course maps' shot-by-shot data, in the stats file's shape, so the page's player section
+   counts the same rounds as Player Outlook. (update 1640) always (not only when the map had more years), and from every map of
+   the course (maps: this one and the others of the same course, each tournament set-up's own). Each round's strokes gained: the
+   field's average on each hole that round (its map's scorecards) less the score; by part of the game, the player's own shots, the
+   others' map averages. null: no shots of theirs. */
+export async function mapHerePd(course, pd, maps, { I, trails, meKey }) {
   if (!pd || !trails?.length) return null;
   const [CH, CS] = await Promise.all([import("../courseHeat.js"), import("../courseShots.js")]);
-  let J = {}; if (meta?.cardsChunks) try { J = JSON.parse((await CH.readChunks(meta.id, "cards", meta.cardsChunks)) || "{}"); } catch (e) { console.warn("map scorecards", e); }
-  const statsHere = (pd.rounds || []).filter((rd) => sameCourse(rd.course, course.name)), sYears = new Set(statsHere.map((rd) => String(rd.year || String(rd.date || "").slice(0, 4))));
+  const cardsOf = new Map(); for (const m of [].concat(maps || [])) { let J = {}; if (m?.cardsChunks) try { J = JSON.parse((await CH.readChunks(m.id, "cards", m.cardsChunks)) || "{}"); } catch (e) { console.warn("map scorecards", m.name, e); } cardsOf.set(m.id, J); }
   const catP = I?.sg?.cat?.p || {}, E = I?.sg?.E || {}, byKey = new Map(), names = new Map();
   /* each stats round's date, by year · tournament · round, for the table */
   const dates = new Map(); for (const p of [{ rounds: pd.rounds || [] }, ...(pd.field || [])]) for (const rd of p.rounds || []) if (rd.year && rd.roundNo && rd.date) dates.set(`${rd.year}|${rd.roundNo}|${String(rd.event || "").toLowerCase()}`, rd.date);
   const dateOf = (y, r, ev) => { const lo = String(ev || "").toLowerCase(); for (const [k, d] of dates) { const [yy, rr, e] = k.split("|"); if (yy === String(y) && rr === String(r) && (e === lo || (e && lo && (e.includes(lo) || lo.includes(e))))) return d; } return String(y); };
   /* the others: their full rounds on the map's scorecards; the field's average on each hole, each round */
   const faOf = new Map(), cardEv = {};
-  for (const [ck, Y] of Object.entries(J || {})) { const y = String(ck).split("|")[0], two = String(ck).includes("|"); cardEv[y] = cardEv[y] || Y.event;
+  for (const [mid, J] of cardsOf) for (const [ck, Y] of Object.entries(J || {})) { const y = String(ck).split("|")[0], two = String(ck).includes("|"); cardEv[`${mid}|${y}`] = cardEv[`${mid}|${y}`] || Y.event;
   for (const [r, ps] of Object.entries(Y.rounds || {})) {
     const fa = Array.from({ length: 18 }, (_, h) => { let t = 0, n = 0; for (const a of Object.values(ps)) if (a?.[h] > 0) { t += a[h]; n++; } return n ? t / n : null; });
-    faOf.set(`${y}|${two ? Y.event : ""}|${r}`, fa); if (!two) faOf.set(`${y}||${r}`, fa);
+    faOf.set(`${mid}|${y}|${two ? Y.event : ""}|${r}`, fa); if (!two) faOf.set(`${mid}|${y}||${r}`, fa);
     for (const [k, a] of Object.entries(ps)) { if (k === meKey || !a || a.length < 18 || a.some((v) => !(v > 0)) || fa.some((v) => v == null)) continue;
       const tot = a.reduce((t, v, h) => t + (fa[h] - v), 0), score = a.reduce((t, v) => t + v, 0), shots = [], cp = catP[k];
       if (cp?.[0]) ["OTT", "APP", "ARG", "PUTT"].forEach((c, i) => shots.push({ cat: c, sg: (cp[i + 1] || 0) / cp[0], w: 1 }));
@@ -353,14 +352,13 @@ export async function mapHerePd(course, pd, meta, { I, trails, meKey }) {
      years); the scoring average only from rounds with all 18 holes scored */
   const holeFa = (h) => { const F = I?.holes?.[h]?.field; return F?.n ? (I.holes[h].par || 0) + F.sum / F.n : null; };
   for (const R of CS.trailRounds(trails).values()) {
-    const fa = faOf.get(`${R.y}|${R.e}|${R.r}`) || faOf.get(`${R.y}||${R.r}`) || null, into = {}; let tot = 0, score = 0, n = 0;
+    const fa = faOf.get(`${R.m}|${R.y}|${R.e}|${R.r}`) || faOf.get(`${R.m}|${R.y}||${R.r}`) || null, into = {}; let tot = 0, score = 0, n = 0;
     for (const [h, t] of R.holes) { if (t.s == null || !t.par) continue; const f = fa?.[h - 1] ?? holeFa(h); if (f == null) continue;
       const sc = t.par + t.s; tot += f - sc; score += sc; n++; CS.holeCatSG(t, f, sc, E, into); }
     const shots = Object.entries(into).map(([c, v]) => ({ cat: c, sg: v, w: 1 })); shots.push({ cat: null, sg: tot - shots.reduce((t, s) => t + s.sg, 0), w: 0 });
-    const ev = R.e || cardEv[R.y] || "";
+    const ev = R.e || cardEv[`${R.m}|${R.y}`] || "";
     (byKey.get(meKey) || byKey.set(meKey, []).get(meKey)).push({ course: course.name, event: ev, year: R.y, roundNo: Number(R.r), date: dateOf(R.y, R.r, ev), shots, obs: n === 18 ? [{ k: "scoring", v: score, w: 1 }] : [], fromMap: true }); }
   const mine = byKey.get(meKey) || []; if (!mine.length) return null;
-  const mYears = new Set(mine.map((rd) => rd.year)); if (mYears.size < sYears.size) return null; /* the stats file has more years: it stays */
   const away = (rs) => (rs || []).filter((rd) => !sameCourse(rd.course, course.name));
   const field = (pd.field || []).map((p) => ({ ...p, rounds: [...away(p.rounds), ...(byKey.get(p.key) || [])] }));
   const have = new Set(field.map((p) => p.key)); for (const [k, rs] of byKey) if (!have.has(k)) field.push({ key: k, name: names.get(k) || k, rounds: rs });
