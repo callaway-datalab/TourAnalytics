@@ -948,6 +948,17 @@ const TOUR_CODE = (t) => ({ PGA: "R", "PGA TOUR": "R", R: "R", KFT: "H", "Korn F
    (update 1624) Each part of the game on each par, from his shots in Strategy Maps (a full round of finished holes), valued against
    that course's own field (its expected strokes from each lie and distance, saved with the map by Rebuild maps).
    Read once a visit, only these tournaments. Returns { loading } while reading, then { rows, used, missing, catRounds } */
+/* (update 1628) a hole's strokes gained by part of the game that add up to its SG Total: the start is the field's average on the
+   hole that day, the end his score on the card; each shot between from the course's expected strokes (from its lie and
+   distance); a spot that can't be valued is joined to the shot before it, so no stroke goes missing */
+function holeCats(t, fieldAvg, score, E, CS, into) {
+  const qs = t.shots || []; if (!qs.length) return;
+  const V = qs.map((q, i) => { if (i === 0) return fieldAvg; const k = CS.eKey(q[3], CS.dOf(q)); return k != null && E[k] != null ? E[k] : null; });
+  let cur = 0;
+  for (let i = 1; i <= qs.length; i++) { if (i < qs.length && V[i] == null) continue;
+    const vEnd = i < qs.length ? V[i] : 0, stEnd = i < qs.length ? qs[i][0] : score + 1, c = CS.catOfShot(qs[cur], t.par);
+    into[c] = (into[c] || 0) + (V[cur] - vEnd - (stEnd - (cur === 0 ? 1 : qs[cur][0]))); cur = i; } /* (the start is stroke 1, even if the tee shot's row is missing) */
+}
 function parSplit(S, rs) {
   const who = S.me?.label; if (!who) return null;
   const yOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4));
@@ -958,7 +969,7 @@ function parSplit(S, rs) {
   const o = { loading: true }; parMemo.set(key, o);
   (async () => {
     const PI = await import("./playerInsights.js"), A = {}, add = (pp) => A[pp] || (A[pp] = { holes: 0, gain: 0, b: 0, g: 0, rounds: 0, cat: {}, catR: new Set() });
-    const me = PI.nameKey(String(who).replace(/\s*\([^)]*\)\s*$/, "")), used = new Set(), usedR = new Set();
+    const me = PI.nameKey(String(who).replace(/\s*\([^)]*\)\s*$/, "")), used = new Set(), usedR = new Set(), cardBy = new Map(); /* round → { fld, mine } (update 1628) */
     const rdOf = (evName, y, r) => rs.find((x) => x.event === evName && yOf(x) === String(y) && Number(x.roundNo) === Number(r));
     for (const [k, names] of evs) { const [code, y] = k.split("|"), list = [...names];
       const got = await PI.clutchEvents([code], [Number(y)], { only: (nm, yy) => String(yy) === y && !!PI.matchEventName(nm, list) }).catch(() => []);
@@ -971,6 +982,7 @@ function parSplit(S, rs) {
           if (ev.est) { const act = (rd.obs || []).find((x) => x.k === "scoring" && !x.dist && Number.isFinite(Number(x.v)))?.v; if (act == null || mineS.reduce((t, v) => t + v, 0) !== Math.round(Number(act))) continue; }
           const rk = `${evName}|${ev.year}|${Number(r)}`; if (usedR.has(rk)) continue; usedR.add(rk); used.add(`${evName}|${ev.year}`);
           const fld = par.map((_, h) => { let t = 0, c = 0; for (const sc of Object.values(rr)) if (sc?.[h] > 0) { t += sc[h]; c++; } return c ? t / c : null; });
+          cardBy.set(rk, { fld, mine: mineS });
           const seen = new Set();
           par.forEach((pp, h) => { if (![3, 4, 5].includes(pp)) return; const a = add(pp), v = mineS[h]; a.holes++; if (fld[h] != null) a.gain += fld[h] - v; if (v <= pp - 1) a.b++; if (v >= pp + 1) a.g++; seen.add(pp); });
           seen.forEach((pp) => A[pp].rounds++); } } }
@@ -983,8 +995,10 @@ function parSplit(S, rs) {
       for (let i = 0; i < maps.length; i += 4) { const part = maps.slice(i, i + 4), trs = await Promise.all(part.map((c) => CS.playerTrails(c, S.me.key).catch(() => null)));
         part.forEach((c, j) => { const T = trs[j]?.trails || []; const byR = new Map();
           for (const t of T) { const nm = c.cardsIdx?.[t.y], evName = nm && PI.matchEventName(nm, evNames); if (!evName || !rdOf(evName, t.y, t.r)) continue; const rk = `${evName}|${t.y}|${Number(t.r)}`; (byR.get(rk) || byR.set(rk, []).get(rk)).push(t); }
-          for (const [rk, ts] of byR) { const done = new Map(); for (const t of ts) if (t.s != null && t.par) done.set(t.h, t); if (done.size !== 18) continue; /* a full round of finished holes */
-            for (const t of done.values()) { if (![3, 4, 5].includes(t.par)) continue; const a = add(t.par); CS.trailCatSG(t, t.par, c.sgE, a.cat); a.catR.add(rk); } } }); }
+          for (const [rk, ts] of byR) { const card = cardBy.get(rk); if (!card) continue; /* (update 1628) only a round the totals count */
+            const done = new Map(); for (const t of ts) if (t.s != null && t.par) done.set(Number(t.h), t); if (done.size !== 18) continue; /* a full round of finished holes */
+            for (const [h, t] of done) { if (![3, 4, 5].includes(t.par)) continue; const fa = card.fld[h - 1], sc = card.mine[h - 1]; if (fa == null || !(sc > 0)) continue;
+              holeCats(t, fa, sc, c.sgE, CS, add(t.par).cat); add(t.par).catR.add(rk); } } }); }
     } catch (err) { console.warn("par split: shots", err); }
     const miss = new Map(); for (const rd of rs) { if (!rd.event) continue; const k = `${rd.event}|${yOf(rd)}`; if (usedR.has(`${k}|${Number(rd.roundNo)}`)) continue; miss.set(k, (miss.get(k) || 0) + 1); }
     o.loading = false; o.used = [...used]; o.missing = [...miss].map(([k, n]) => ({ name: k.replace("|", " "), n }));
@@ -1041,7 +1055,7 @@ export function splitsBlock(S, mine) {
         /* (on a phone: the parts of the game on a line of their own under the row, not in their own columns) */
         parts.length > 1 && parts.some((c) => r.cat[c] != null) ? el("tr", { class: "pm-sp-cr" }, el("td", { colspan: String(5 + parts.length) }, el("span", { class: "pm-sp-cl" }, parts.map((c) => el("span", {}, [`${CAB[c]} `, el("b", { class: r.cat[c] == null ? "" : Math.round(r.cat[c] * 100) >= 0 ? "gain" : "loss" }, sgTxt(r.cat[c]))]))))) : null])].filter(Boolean); });
   const miss = P?.missing || [], missT = miss.length ? ` Not in it: ${miss.slice(0, 4).map((m) => `${m.name} (${m.n} round${m.n === 1 ? "" : "s"})`).join(", ")}${miss.length > 4 ? ` and ${miss.length - 4} more` : ""}, with no official scorecard and no shot-by-shot holes that add up to the actual score.` : "";
-  const catNote = P?.catRounds ? ` Each part of the game by par: his shots in Strategy Maps (${P.catRounds} full round${P.catRounds === 1 ? "" : "s"} of them), each valued against that course’s field, per round.` : P?.staleN ? ` Each part of the game by par comes from his shots in Strategy Maps: ${P.staleN} of the ${P.mapsN} course map${P.mapsN === 1 ? "" : "s"} with his tournaments here were built before this split existed and need Rebuild maps.` : P?.mapsN ? ` Each part of the game by par comes from his shots in Strategy Maps: none of his rounds on the ${P.mapsN} course map${P.mapsN === 1 ? "" : "s"} here has all 18 holes finished.` : " Each part of the game by par comes from his shots in Strategy Maps: no course map has his tournaments here.";
+  const catNote = P?.catRounds ? ` Each part of the game by par: his shots in Strategy Maps (${P.catRounds} full round${P.catRounds === 1 ? "" : "s"} of them), each valued against that course’s field and starting from the field’s average on the hole, so the four add up to its SG Total${P.catRounds < Math.max(0, ...(P.rows || []).map((r) => r.n)) ? " (in those rounds: the SG Total counts every round with a scorecard)" : ""}.` : P?.staleN ? ` Each part of the game by par comes from his shots in Strategy Maps: ${P.staleN} of the ${P.mapsN} course map${P.mapsN === 1 ? "" : "s"} with his tournaments here were built before this split existed and need Rebuild maps.` : P?.mapsN ? ` Each part of the game by par comes from his shots in Strategy Maps: none of his rounds on the ${P.mapsN} course map${P.mapsN === 1 ? "" : "s"} here has all 18 holes finished.` : " Each part of the game by par comes from his shots in Strategy Maps: no course map has his tournaments here.";
   const parNote = P?.rows?.length ? `By par: every hole of ${P.used.length} tournament${P.used.length === 1 ? "" : "s"} (the official scorecards; where there are none, the majors, the shot-by-shot data’s holes for each round they add up to his actual score): SG Total is the score against the field’s average on each hole, per round.${catNote}${missT} ` : P && !P.loading ? "No scorecards for these tournaments, so no by-par split. " : "";
   return el("section", { class: "pm-block pm-sp" }, [head("SPLITS", "By round, by par and weeks in a row"),
     el("div", { class: "pm-sp-scroll" }, el("table", { class: "pm-sp-t" }, [el("thead", {}, el("tr", {}, [el("th", { class: "pm-sp-l" }, ""), el("th", { class: "num" }, "Rds"), el("th", { class: "num" }, parts.length === 4 ? "SG Total" : "SG"), ...(parts.length > 1 ? parts.map((c) => el("th", { class: "num pm-sp-c" }, CAB[c])) : []), el("th", { class: "num" }, "Birdie+ %"), el("th", { class: "num" }, "Bogey+ %")])),
