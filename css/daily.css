@@ -7049,10 +7049,7 @@ html[data-theme] .ci7-sdt td.c.bar:focus-visible { outline: 2px solid var(--bx-g
 html[data-theme] .ci7-sdt td.c.bar .ci7-pv { display: none; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); padding: 2px 6px; border-radius: 6px; background: rgba(10, 10, 11, 0.86); color: #fff; font: 800 11px var(--font-body); white-space: nowrap; z-index: 1; pointer-events: none; }
 html[data-theme] .ci7-sdt td.c.bar.show .ci7-pv { display: block; }
 @media (max-width: 560px) { html[data-theme] .ci7-sdt td.c.bar .ci7-pv { left: 8px; } }
-/* (update 1620) Player Stats › Off the tee: Miss distribution (a pill; the player's 100% left / right bar over the tour average's) */
-html[data-theme] .pm-ks-more.pm-md-pill { display: inline-flex; align-items: center; margin: 10px 0 6px; padding: 0 16px; min-height: 36px; border: 1px solid var(--bx-gold); border-radius: 999px; }
-html[data-theme] .pm-ks-more.pm-md-pill.on { background: var(--bx-gold); color: #111; }
-html[data-theme] .pm-md[hidden] { display: none !important; }
+/* (update 1620, 1624) Player Stats › Off the tee stats: Miss distribution (the player's 100% left / right bar over the tour average's) */
 html[data-theme] .pm-md { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 8px; }
 html[data-theme] .pm-md-h { margin: 0 0 4px; font: 800 11px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-soft); }
 html[data-theme] .pm-md-row { display: grid; grid-template-columns: minmax(84px, 130px) minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--bx-rule); }
@@ -7125,3 +7122,7 @@ html[data-theme] .pm-sp-t td.pm-sp-na { text-align: center !important; font-size
   .pm-sp-t thead th { white-space: normal !important; line-height: 1.25; vertical-align: bottom; }
   .pm-sp-t td.pm-sp-l { white-space: normal !important; min-width: 78px; }
 }
+html[data-theme] .pm-md-none { font-size: 12px; color: var(--pm-mute); }
+html[data-theme] .smx-md { margin-top: 14px; }
+html[data-theme] .pm-md-b[style*="--c"] .pm-md-bar i.l { background: var(--c); }
+html[data-theme] .pm-md-b[style*="--c"] .pm-md-bar i.r { background: color-mix(in srgb, var(--c) 26%, var(--bx-card)); }
