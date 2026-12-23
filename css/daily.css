@@ -7151,11 +7151,9 @@ html[data-theme] .smx .smx-mdnote { margin: 0; font-size: 12px; color: var(--pm-
 }
 /* (update 1630) a tour player's bag laid out as My Bag; the club pop-up's Edit (the admin) */
 .witb-tour-l .witb-two { margin-top: 4px; }
-.witb-tour-l .witb-bagside .wb-y small { white-space: nowrap; }
 .cp-ren { margin-top: 10px; } .cp-ren .wb-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .cp-ren .cp-ren-in { flex: 1 1 220px; min-width: 0; }
 .cp-btns .cp-act + .cp-act { margin-left: 8px; }
 .witb-tour-l .club-table.witb-tour-t td.c-make, .witb-tour-l .club-table.witb-tour-t th:first-child { text-align: left !important; }
-.witb-tour-l .witb-bagside .wb-mk { white-space: normal; }
 /* (update 1631) club pop-ups: Edit, Remove and Put in / Remove from Bag at the top, beside the name; the entered rounds with it */
 .cp-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .cp-topbar .cp-head { margin: 0; }
@@ -7165,3 +7163,14 @@ html[data-theme] .smx .smx-mdnote { margin: 0; font-size: 12px; color: var(--pm-
 /* a tour player's Current Bag: change the irons' numbers / wedges' lofts (the admin) */
 .wb-sect .wb-sedit { margin-left: 10px; font-size: 11px; letter-spacing: 0.04em; text-transform: none; }
 .witb-tour-l .wb-edit .witb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+/* (update 1632) Current Bag, condensed: one line a club (the make cut short, the yardage and its word on one line), tighter sections */
+.witb-bagside .wb-slot { padding: 4px 6px; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 8px; min-height: 0; }
+.witb-bagside .wb-c { font-size: 0.86rem; }
+.witb-bagside .wb-mk { font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.witb-bagside .wb-n { font-size: 11px; line-height: 1.25; }
+.witb-bagside .wb-y { font-size: 0.86rem; white-space: nowrap; } .witb-bagside .wb-y small { display: inline; margin-left: 3px; font-size: 9px; }
+.witb-bagside .wb-sect { margin: 6px 0 0; }
+.witb-bagside .wb-head { margin-bottom: 2px; }
+.witb-bagside .wb-ycap { margin: 0 0 2px; font-size: 11px; text-align: right; }
+.witb-bagside .wb-yb { cursor: pointer; padding: 1px 6px; border-radius: 6px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.witb-bagside .wb-yb:hover, .witb-bagside .wb-yb:focus-visible { border-color: currentColor; }
