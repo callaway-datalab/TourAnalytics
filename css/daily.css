@@ -7014,3 +7014,16 @@ html[data-theme] .td.cx .cx2-tv { display: flex; flex-wrap: wrap; align-items: b
 html[data-theme] .td.cx .cx2-tv i { font-style: normal; font-family: var(--td-sans); font-size: 11px; color: var(--td-mute); }
 @media (max-width: 960px) { html[data-theme] .td.cx .cx2-c7, html[data-theme] .td.cx .cx2-c5 { grid-column: 1 / -1; } }
 @media (max-width: 520px) { html[data-theme] .td.cx .cx2-t { font-size: 13px; } html[data-theme] .td.cx .cx2-t th, html[data-theme] .td.cx .cx2-t td { padding: 7px 4px; } html[data-theme] .td.cx .cx2-t .cx2-m { min-width: 36px; width: auto; } html[data-theme] .td.cx .cx2-t .cx2-l { white-space: normal; } html[data-theme] .td.cx .cx2-t thead th { font-size: 10px; letter-spacing: .04em; } html[data-theme] .td.cx .cx2-t .cx2-sh { display: none; } }
+/* (update 1616) left / right splits: a 100% bar a box, one under another */
+html[data-theme] .td.cx .cx2-split { display: flex; flex-direction: column; }
+html[data-theme] .td.cx .cx2-srow { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--td-rule); }
+html[data-theme] .td.cx .cx2-srow:last-child { border-bottom: 0; }
+html[data-theme] .td.cx .cx2-sl { font-size: 14px; font-weight: 600; color: var(--td-ink); }
+html[data-theme] .td.cx .cx2-sbars { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+html[data-theme] .td.cx .cx2-sb { display: flex; align-items: center; gap: 8px; min-width: 0; }
+html[data-theme] .td.cx .cx2-sbar { flex: 1; display: flex; height: 22px; border-radius: 6px; overflow: hidden; min-width: 0; }
+html[data-theme] .td.cx .cx2-sbar i { display: flex; align-items: center; font-style: normal; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+html[data-theme] .td.cx .cx2-sbar i.l { background: var(--c); color: #111; justify-content: flex-start; padding-left: 8px; }
+html[data-theme] .td.cx .cx2-sbar i.r { background: color-mix(in srgb, var(--c) 30%, var(--td-paper)); color: var(--td-ink); justify-content: flex-end; padding-right: 8px; }
+html[data-theme] .td.cx .cx2-snone { font-size: 12px; color: var(--td-mute); }
+@media (max-width: 520px) { html[data-theme] .td.cx .cx2-srow { grid-template-columns: 1fr; gap: 6px; } }

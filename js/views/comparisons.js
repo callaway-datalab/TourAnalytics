@@ -899,7 +899,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     let blocks = [];
     if (S.stats) {
       const inc = narrowed() ? { cats: new Set(onParts()), dists: new Set(onParts().flatMap((c) => (S.parts[c].d.size ? [`${c}|*`, ...[...S.parts[c].d].map((d) => `${c}|${d}`)] : []))) } : null;
-      try { blocks = statBlocks(E.map((e) => (e.obs = statRoundsOf(e.s, e.X.rs))), inc); } catch (er) { console.warn(er); }
+      try { blocks = statBlocks(E.map((e) => (e.obs = statRoundsOf(e.s, e.X.rs))), inc, { allDists: true }); /* (update 1616: a row for every distance, even one) */ } catch (er) { console.warn(er); }
     } else for (const e of E) e.obs = statRoundsOf(e.s, e.X.rs);
     const statBy = new Map(blocks.map((b) => [b.cat, b]));
     const totLabel = onParts().length === 4 && !narrowed() && S.mode !== "prod" ? "SG: Total" : "SG: shots compared";
@@ -963,20 +963,32 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     if (!pParts.includes(S.royPart)) S.royPart = pParts.includes("APP") ? "APP" : pParts[0] || null; /* (Approach first: the most distances) */
     let partP = null;
     if (S.royPart) {
-      const c = S.royPart, sk = statKeys(c);
-      if (S.royMetric !== "sg" && !sk.some(([k]) => k === S.royMetric)) S.royMetric = sgDists(c).length ? "sg" : sk[0]?.[0] || "sg";
+      const c = S.royPart, sk0 = statKeys(c);
+      /* (update 1616) a left stat with its right one (foul balls, misses): one button, a 100% bar a box of left against right */
+      const pairs = [], paired = new Set();
+      for (const [k, d0] of sk0) { if (!/left/i.test(k)) continue; const rk = k.replace(/left/i, "right"), r = sk0.find(([k2]) => k2.toLowerCase() === rk.toLowerCase());
+        if (r) { pairs.push({ id: `pair:${k}|${r[0]}`, l: k, r: r[0], label: `${d0.label.replace(/\s*\bleft\b\s*/i, " ").trim()} L / R` }); paired.add(k); paired.add(r[0]); } }
+      const sk = sk0.filter(([k]) => !paired.has(k)), pair = pairs.find((x) => x.id === S.royMetric);
+      if (S.royMetric !== "sg" && !pair && !sk.some(([k]) => k === S.royMetric)) S.royMetric = sgDists(c).length ? "sg" : sk[0]?.[0] || pairs[0]?.id || "sg";
       const sRows = (statBy.get(c)?.rows || []).filter((r) => r.dist);
       const dists = [...new Set([...sgDists(c), ...sRows.map((r) => r.dist)])].sort((x, y) => lead(x) - lead(y) || x.localeCompare(y));
-      const isSg = S.royMetric === "sg", def = isSg ? null : sk.find(([k]) => k === S.royMetric)[1];
-      const rows = dists.map((d) => ({ label: d, vals: isSg ? E.map((e) => { const o = e.X.parts[c].d.get(d); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) : (sRows.find((r) => r.key === S.royMetric && r.dist === d)?.values || E.map(() => null)) }));
+      const isSg = S.royMetric === "sg", isPair = !!pair && S.royMetric === pair.id, def = isSg || isPair ? null : sk.find(([k]) => k === S.royMetric)[1];
+      const rows = isPair ? [] : dists.map((d) => ({ label: d, vals: isSg ? E.map((e) => { const o = e.X.parts[c].d.get(d); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) : (sRows.find((r) => r.key === S.royMetric && r.dist === d)?.values || E.map(() => null)) }));
       const word = c === "PUTT" ? "putts" : "shots";
       const shots = (k) => E.map((e) => n0(e.X.parts[c].d.get(dists[k])?.w || 0)).join(" · ");
-      const metric = [["sg:round", "SG / round"], ["sg:shot", "SG / shot"], ...sk.map(([k, d0]) => [k, d0.label])];
+      const metric = [["sg:round", "SG / round"], ["sg:shot", "SG / shot"], ...sk.map(([k, d0]) => [k, d0.label]), ...pairs.map((x) => [x.id, x.label])];
+      /* the left / right split: every box's bar adds up to 100% (its share left, its share right), one under another */
+      const split = () => { const val2 = (key, d) => (statBy.get(c)?.rows || []).find((r) => r.key === key && r.dist === d)?.values;
+        const rowsP = [null, ...dists].map((d) => { const L = val2(pair.l, d), R = val2(pair.r, d); return { d, sh: E.map((_, i) => (L?.[i] == null && R?.[i] == null ? null : { l: L?.[i] || 0, r: R?.[i] || 0 })) }; }).filter((x) => x.sh.some((v) => v && v.l + v.r > 0));
+        return el("div", { class: "cx2-split" }, rowsP.map((x) => el("div", { class: "cx2-srow" }, [el("span", { class: "cx2-sl" }, x.d ?? "All"),
+          el("div", { class: "cx2-sbars" }, E.map((e, i) => { const v = x.sh[i], t = v ? v.l + v.r : 0, pl = t ? (100 * v.l) / t : 0;
+            return el("div", { class: "cx2-sb" }, [tagEl(e), t ? el("div", { class: "cx2-sbar", style: `--c:${e.col}`, role: "img", "aria-label": `${e.tag}: ${Math.round(pl)}% left, ${100 - Math.round(pl)}% right` }, [
+              el("i", { class: "l", style: `width:${pl.toFixed(1)}%` }, pl >= 12 ? `${Math.round(pl)}% L` : ""), el("i", { class: "r", style: `width:${(100 - pl).toFixed(1)}%` }, 100 - pl >= 12 ? `${100 - Math.round(pl)}% R` : "")]) : el("span", { class: "cx2-snone" }, "None")]); }))]))); };
       partP = panel("Part by part", `${PART[c]}, every distance`, [
         el("div", { class: "cx2-segs" }, [pParts.length > 1 ? seg2(pParts.map((c0) => [c0, PART[c0]]), c, (v) => { S.royPart = v; }, "Part of the game") : null,
           el("div", { class: "cx2-show" }, [el("span", { class: "cx2-showl" }, "Show"), seg2(metric, isSg ? `sg:${S.per}` : S.royMetric, (v) => { if (v.startsWith("sg:")) { S.royMetric = "sg"; S.per = v.slice(3); ls.set("ta:cmp2:per", S.per); } else S.royMetric = v; }, "Number to show")])]),
-        cmpTable({ first: "Distance", rows, fmt: isSg ? fmtV : (v) => fmtStat(def, v), higher: () => (isSg ? true : def.higher ?? null), shots: two ? shots : null }),
-        el("p", { class: "cx-note" }, `${isSg ? `Strokes gained ${unitWord()} from each distance (${MIN_W}+ ${word} to count)` : `${def.label} from each distance${def.higher === false ? " (lower is better)" : ""}`}.${two ? ` Shots: ${E[0].tag} · ${E[1].tag}.` : ""}${S.stats ? "" : " Turn on Traditional stats above for hit green %, proximity and more."}`)], "cx2-parts");
+        isPair ? split() : cmpTable({ first: "Distance", rows, fmt: isSg ? fmtV : (v) => fmtStat(def, v), higher: () => (isSg ? true : def.higher ?? null), shots: two ? shots : null }),
+        el("p", { class: "cx-note" }, `${isPair ? `${pair.label.replace(/ L \/ R$/, "")}: of each box's, the share that went left and the share that went right (each bar adds up to 100%)` : isSg ? `Strokes gained ${unitWord()} from each distance (${MIN_W}+ ${word} to count)` : `${def.label} from each distance${def.higher === false ? " (lower is better)" : ""}`}.${two && !isPair ? ` Shots: ${E[0].tag} · ${E[1].tag}.` : ""}${S.stats ? "" : " Turn on Traditional stats above for hit green %, proximity and more."}`)], "cx2-parts");
     }
     /* biggest swings: the distances with the biggest gaps */
     const sw = [];

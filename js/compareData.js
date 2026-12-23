@@ -168,7 +168,7 @@ export function statRows(allRounds, sets) {
  * goes with the category it belongs to (Driving Distance and Fairways off the tee, Make % with putting …). */
 const HOME = { drive: ["OTT"], ballSpeed: ["OTT"], fwy: ["OTT"], gir: ["OTT"], // (update 209: GIR off the tee only, as "GIR % (Par 4/5)")
   hitGreen: ["APP"], prox: ["APP"], pinHigh: ["APP"], onLine: ["APP"], ud: ["ARG"], scramble: ["ARG"], putts: ["PUTT"], make: ["PUTT"], goodLag: ["PUTT"], threePutt: ["PUTT"] };
-export function statBlocks(obsSets, inc = null) {
+export function statBlocks(obsSets, inc = null, { allDists = false } = {}) { /* (update 1616) allDists: a row for each distance even when there is only one (Compare: a driver has only "Driver") */
   const SECTIONS = [...CATEGORIES, ["ROUND", "Scoring"]];
   const cell = (list) => { let s = 0, w = 0; for (const o of list) { s += o.v * o.w; w += o.w; } return w ? { v: s / w, w } : null; };
   const homeOf = (o) => (o.cat ? [o.cat] : HOME[o.k] || ["ROUND"]);
@@ -197,7 +197,7 @@ export function statBlocks(obsSets, inc = null) {
       if (overall.every((c) => !c)) continue;
       rows.push({ key: k, label: def.label, def, dist: null, values: overall.map((c) => c?.v ?? null), w: overall.map((c) => c?.w ?? 0) });
       const dists = [...new Set(per.flatMap((list) => list.filter((o) => o.dist).map((o) => o.dist)))].sort((a, b) => distLead(a) - distLead(b) || a.localeCompare(b));
-      if (dists.length > 1 || (dists.length === 1 && per.some((l) => l.some((o) => !o.dist)))) for (const d of dists) {
+      if (dists.length > 1 || (dists.length === 1 && (allDists || per.some((l) => l.some((o) => !o.dist))))) for (const d of dists) {
         const cs = per.map((list) => cell(list.filter((o) => o.dist === d)));
         if (cs.some(Boolean)) rows.push({ key: k, label: def.label, def, dist: d, values: cs.map((c) => c?.v ?? null), w: cs.map((c) => c?.w ?? 0) });
       }
