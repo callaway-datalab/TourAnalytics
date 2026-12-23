@@ -7032,3 +7032,76 @@ html[data-theme] .ci8-gr.tot { border-bottom: 3px solid color-mix(in srgb, var(-
 html[data-theme] .ci8-gt.z0 { border-radius: 0 3px 3px 0; }
 html[data-theme] .ci8-gt i.gv { border-radius: 0 3px 3px 0; }
 html[data-theme] .ci8-gt i.neg { border-radius: 3px 0 0 3px; }
+/* (update 1620) Course history tables (Here against elsewhere, By category): a number never breaks; the shot's name wraps instead */
+html[data-theme] table.ch-t :is(td, th).num { white-space: nowrap !important; word-break: keep-all !important; overflow-wrap: normal !important; hyphens: none !important; }
+html[data-theme] table.ch-t td:first-child { overflow-wrap: anywhere; }
+@media (max-width: 520px) { html[data-theme] table.ch-t :is(td, th) { padding-left: 5px !important; padding-right: 5px !important; } html[data-theme] table.ch-t td.num { font-size: 0.86rem !important; } }
+/* (update 1620) Shots of the week: the pills on one line on a phone (smaller, and a long one shortens rather than wrapping) */
+@media (max-width: 600px) {
+  html[data-theme] .rr-shotf { flex-wrap: nowrap; gap: 6px; }
+  html[data-theme] .rr-shotf > .pm-pill { min-width: 0; flex: 0 1 auto; min-height: 36px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+  html[data-theme] .rr-shotf > .pm-sel { flex: 0 1 auto; }
+  html[data-theme] .rr-shotf > .pm-sel .pm-caret { margin-left: 4px; }
+  html[data-theme] .rr-shotf .rr-shotall { flex: none; }
+}
+/* (update 1620) Where the shots were played from: a tapped bar shows its share, on a dark chip over the bar */
+html[data-theme] .ci7-sdt td.c.bar { cursor: pointer; }
+html[data-theme] .ci7-sdt td.c.bar:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: -2px; }
+html[data-theme] .ci7-sdt td.c.bar .ci7-pv { display: none; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); padding: 2px 6px; border-radius: 6px; background: rgba(10, 10, 11, 0.86); color: #fff; font: 800 11px var(--font-body); white-space: nowrap; z-index: 1; pointer-events: none; }
+html[data-theme] .ci7-sdt td.c.bar.show .ci7-pv { display: block; }
+@media (max-width: 560px) { html[data-theme] .ci7-sdt td.c.bar .ci7-pv { left: 8px; } }
+/* (update 1620) Player Stats › Off the tee: Miss distribution (a pill; the player's 100% left / right bar over the tour average's) */
+html[data-theme] .pm-ks-more.pm-md-pill { display: inline-flex; align-items: center; margin: 10px 0 6px; padding: 0 16px; min-height: 36px; border: 1px solid var(--bx-gold); border-radius: 999px; }
+html[data-theme] .pm-ks-more.pm-md-pill.on { background: var(--bx-gold); color: #111; }
+html[data-theme] .pm-md[hidden] { display: none !important; }
+html[data-theme] .pm-md { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 8px; }
+html[data-theme] .pm-md-h { margin: 0 0 4px; font: 800 11px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-soft); }
+html[data-theme] .pm-md-row { display: grid; grid-template-columns: minmax(84px, 130px) minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--bx-rule); }
+html[data-theme] .pm-md-row:last-child { border-bottom: 0; }
+html[data-theme] .pm-md-d { font: 700 13px var(--font-body); color: var(--ink); }
+html[data-theme] .pm-md-bars { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+html[data-theme] .pm-md-b { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: center; }
+html[data-theme] .pm-md-who { font: 700 11px var(--font-body); color: var(--pm-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme] .pm-md-b.me .pm-md-who { color: var(--ink); }
+html[data-theme] .pm-md-bar { display: flex; height: 20px; border-radius: 6px; overflow: hidden; }
+html[data-theme] .pm-md-bar i { display: flex; align-items: center; font: 800 11px var(--font-body); font-style: normal; white-space: nowrap; overflow: hidden; }
+html[data-theme] .pm-md-bar i.l { background: var(--bx-gold); color: #111; padding-left: 8px; }
+html[data-theme] .pm-md-bar i.r { background: color-mix(in srgb, var(--bx-gold) 26%, var(--bx-card)); color: var(--ink); justify-content: flex-end; padding-right: 8px; }
+html[data-theme] .pm-md-b:not(.me) .pm-md-bar i.l { background: color-mix(in srgb, var(--ink) 42%, transparent); }
+html[data-theme] .pm-md-b:not(.me) .pm-md-bar i.r { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+html[data-theme] .pm-md-note { font-size: 12px; }
+@media (max-width: 520px) { html[data-theme] .pm-md-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+/* (update 1620) Player Stats › Splits: by round, by par, weeks in a row */
+html[data-theme] .pm-sp-scroll { overflow-x: auto; margin: 4px -2px 0; }
+html[data-theme] .pm-sp-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+html[data-theme] .pm-sp-t thead th { font: 700 10.5px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--pm-mute); padding: 0 8px 6px; border-bottom: 1px solid var(--bx-rule2); white-space: nowrap; text-align: right !important; background: none !important; }
+html[data-theme] .pm-sp-t :is(th, td) { padding: 8px; border-bottom: 1px solid var(--bx-rule); }
+html[data-theme] .pm-sp-t .num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+html[data-theme] .pm-sp-t .pm-sp-l { text-align: left !important; font-weight: 700; color: var(--ink); white-space: nowrap; padding-left: 0; text-transform: none; letter-spacing: 0; font-size: 13.5px; }
+html[data-theme] .pm-sp-t .pm-sp-l small { font-weight: 500; color: var(--pm-mute); }
+html[data-theme] .pm-sp-t tr.pm-sp-g th { text-align: left !important; padding: 16px 0 6px; font: 800 11px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--bx-gold); border-bottom: 1px solid var(--bx-rule2); background: none !important; }
+html[data-theme] .pm-sp-t tr.pm-sp-g th small { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--pm-mute); font-size: 11.5px; }
+html[data-theme] .pm-sp-t tbody tr:first-child.pm-sp-g th { padding-top: 6px; }
+html[data-theme] .pm-sp-t td.gain { color: var(--pm-gain, #30d158); } html[data-theme] .pm-sp-t td.loss { color: var(--pm-loss); }
+html[data-theme] .pm-sp-t td.best { font-weight: 800; }
+@media (max-width: 560px) { html[data-theme] .pm-sp-t { font-size: 12.5px; } html[data-theme] .pm-sp-t :is(th, td) { padding: 7px 4px; } html[data-theme] .pm-sp-t thead th { letter-spacing: 0.04em; font-size: 10px; } }
+html[data-theme] .pm-sp-t th { text-decoration: none !important; }
+html[data-theme] .pm-sp-t td.pm-sp-msg { text-align: left !important; font-size: 12.5px; padding: 10px 0; }
+html[data-theme] .pm-sp-t .pm-sp-l small { display: block; margin-top: 2px; font-size: 11.5px; }
+html[data-theme] .pm-sp-t tr.pm-sp-cr { display: none; }
+@media (max-width: 560px) {
+  html[data-theme] .pm-sp-t .pm-sp-c { display: none; }
+  html[data-theme] .pm-sp-t .pm-sp-l { position: static; white-space: nowrap; }
+  html[data-theme] .pm-sp-t tr.pm-sp-cr { display: table-row; }
+  html[data-theme] .pm-sp-t tr.pm-sp-hc > td { border-bottom: 0 !important; padding-bottom: 2px; }
+  html[data-theme] .pm-sp-t tr.pm-sp-cr > td { text-align: left !important; padding: 0 0 8px; }
+  html[data-theme] .pm-sp-cl { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 3px; font: 500 11px var(--font-body); color: var(--pm-mute); }
+  html[data-theme] .pm-sp-cl b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  html[data-theme] .pm-sp-t tr.pm-sp-g th { white-space: normal; }
+  html[data-theme] .pm-sp-t tr.pm-sp-g th small { display: block; margin-top: 2px; }
+}
+@media (max-width: 560px) {
+  html[data-theme] .pm-sp-t thead th { white-space: normal !important; line-height: 1.25; vertical-align: bottom; }
+  html[data-theme] .pm-sp-t td.pm-sp-l { white-space: normal; min-width: 78px; }
+  html[data-theme] .pm-sp-t :is(th, td).num { padding-left: 3px; padding-right: 3px; }
+}

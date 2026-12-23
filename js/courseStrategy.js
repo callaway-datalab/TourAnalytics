@@ -67,13 +67,16 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
       chart: { type: "agg", rows } });
   }
   // ---- Player Outlook ----
+  /* (update 1620) the rounds these come from: the map's own shot-by-shot rounds (one tournament's set-up), which can be fewer than
+     the rounds played at the course (another tournament's week there is on that tournament's map) */
+  const rdsTxt = `${S.rounds} round${S.rounds === 1 ? "" : "s"}`;
   if (mine) {
     const my = H.filter((x) => x.me?.n && x.field?.n).map((x) => ({ h: x.h, par: x.par, n: x.me.n, avg: x.me.sum / x.me.n, fa: x.field.sum / x.field.n, b: ((x.me.e || 0) + (x.me.b || 0)) / x.me.n, g: (x.me.g || 0) / x.me.n, fb: ((x.field.e || 0) + (x.field.b || 0)) / x.field.n, fg: (x.field.g || 0) / x.field.n }));
     if (my.length >= 9) {
       const sum = (f) => my.reduce((t, x) => t + f(x), 0), myTP = sum((x) => x.avg), fTP = sum((x) => x.fa), ok = my.filter((x) => x.n >= 2);
       const worst = [...ok].sort((a, b) => (b.avg - b.fa) - (a.avg - a.fa))[0], best = [...ok].sort((a, b) => (a.avg - a.fa) - (b.avg - b.fa))[0];
       out.player.push({ kick: "Player outlook", title: `How ${nm} plays for ${who.label}`,
-        lines: [`${p2(myTP)} to par per round over these ${my.length} holes (${S.rounds} rounds on record here), against the field’s ${p2(fTP)}: ${myTP <= fTP ? `${(fTP - myTP).toFixed(2)} a round better` : `${(myTP - fTP).toFixed(2)} a round worse`}`,
+        lines: [`${p2(myTP)} to par per round over these ${my.length} holes (${rdsTxt} with shot-by-shot data on this map), against the field’s ${p2(fTP)}: ${myTP <= fTP ? `${(fTP - myTP).toFixed(2)} a round better` : `${(myTP - fTP).toFixed(2)} a round worse`}`,
           `${sum((x) => x.b).toFixed(1)} birdies and ${sum((x) => x.g).toFixed(1)} bogeys a round (the field: ${sum((x) => x.fb).toFixed(1)} and ${sum((x) => x.fg).toFixed(1)})`,
           worst ? `Toughest for ${first}: No. ${worst.h} (par ${worst.par}), ${p2(worst.avg)} to par on average against the field’s ${p2(worst.fa)} (${worst.n} plays)` : null,
           best && best !== worst ? `Best for ${first}: No. ${best.h} (par ${best.par}), ${p2(best.avg)} to par against the field’s ${p2(best.fa)} (${best.n} plays)` : null].filter(Boolean),
@@ -84,7 +87,7 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
       out.player.push({ kick: "Player outlook", title: `${first}’s game here: strongest in ${CATN[g.c].toLowerCase()}`,
         lines: [`${CATN[g.c]}: ${p2(g.me)} strokes gained per round here, against ${p2(g.rest)} for the rest of the field and ${p2(g.top)} for the top 10`,
           `${CATN[l.c]}: ${p2(l.me)} per round, against the rest’s ${p2(l.rest)} and the top 10’s ${p2(l.top)}`,
-          `From ${S.rounds} rounds on record here, strokes gained against this course’s own field`],
+          `From ${rdsTxt} with shot-by-shot data on this map, strokes gained against this course’s own field`],
         chart: { type: "pair", la: "Top 10", lb: first, rows: CATS.map((c) => cat.find((x) => x.c === c)).filter(Boolean).map((x) => ({ k: CATN[x.c], a: x.top, b: x.me })) } });
     }
   }

@@ -116,7 +116,13 @@ export function fromTable(src, par, who = "field", where = "on this hole", { tit
     title ? el("p", { class: "ci7-sub" }, `Where the shots were played from · ${who}`) : null,
     el("table", { class: "ci7-sdt" }, [el("thead", {}, el("tr", {}, [el("th", {}, "From"), ...cols.map((k) => el("th", {}, `${ORD[k]} shot`))])),
       el("tbody", {}, rows.map((b) => el("tr", { class: b === TEE_CLUBS.filter((c) => rows.includes(c)).at(-1) ? "tee-end" : null }, [el("td", {}, b === "Holed" ? "Holed already" : b.replace(/(\d)-(\d)/, "$1–$2").replace("Non-", "Non\u2011")), ...cols.map((k) => { const x = v(k, b);
-        return x < MIN ? el("td", { class: "z" }, "·") : el("td", { class: "c bar", title: x < 0.01 ? "<1%" : pct(x) }, el("i", { style: `width:calc((100% - 24px) * ${(Math.max(8, Math.min(100, (100 * x) / cMax[k])) / 100).toFixed(3)});background:${hue(k, x)}` }) /* (update 1292: from the left, a gap each side) */); })])))]),
+        if (x < MIN) return el("td", { class: "z" }, "·");
+        /* (update 1620) a tap (or Enter) on a bar shows its share; again hides it */
+        const t = x < 0.01 ? "<1%" : pct(x), td = el("td", { class: "c bar", title: t, tabindex: "0", role: "button", "aria-pressed": "false", "aria-label": `${ORD[k]} shot from ${b === "Holed" ? "holed already" : b}: ${t}` },
+          [el("i", { style: `width:calc((100% - 24px) * ${(Math.max(8, Math.min(100, (100 * x) / cMax[k])) / 100).toFixed(3)});background:${hue(k, x)}` }) /* (update 1292: from the left, a gap each side) */, el("b", { class: "ci7-pv", "aria-hidden": "true" }, t)]);
+        const flip = () => { const on = !td.classList.contains("show"); td.classList.toggle("show", on); td.setAttribute("aria-pressed", String(on)); };
+        td.addEventListener("click", flip); td.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+        return td; })])))]),
     el("div", { class: "ci7-key" }, [el("span", {}, "Rare"), el("i"), el("span", {}, "Most common")]),
     note(`Each shot on its own scale, from ${who === "field" ? "the field’s" : `${who}’s`} ${n.toLocaleString()} rounds ${where}: the longer and greener the bar, the more often that shot was played from there`)]);
 }
