@@ -7112,3 +7112,16 @@ html[data-theme] .td.cx .cx2-sb.win .cx2-vbar i { background: var(--c); }
 html[data-theme] .td.cx .cx2-vz { position: absolute; top: -2px; bottom: -2px; width: 1.5px; margin-left: -0.75px; background: var(--td-mute); z-index: 1; }
 html[data-theme] .td.cx .cx2-vv { flex: none; min-width: 58px; text-align: right; font-size: 14px; font-weight: 600; color: var(--td-mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
 html[data-theme] .td.cx .cx2-sb.win .cx2-vv { color: var(--c); font-weight: 800; }
+/* (update 1623) Splits: the narrow layout whenever the panel itself is narrow (a computer's side-by-side columns too), not only on a phone */
+html[data-theme] .pm-block.pm-sp { container-type: inline-size; }
+html[data-theme] .pm-sp-t td.pm-sp-na { text-align: center !important; font-size: 12px; font-style: italic; }
+@container (max-width: 680px) {
+  .pm-sp-t .pm-sp-c { display: none !important; }
+  .pm-sp-t tr.pm-sp-cr { display: table-row !important; }
+  .pm-sp-t tr.pm-sp-hc > td { border-bottom: 0 !important; padding-bottom: 2px !important; }
+  .pm-sp-t tr.pm-sp-cr > td { text-align: left !important; padding: 0 0 8px !important; }
+  .pm-sp-cl { display: flex !important; flex-wrap: wrap; gap: 2px 10px; margin-top: 3px; font: 500 11px var(--font-body); color: var(--pm-mute); }
+  .pm-sp-cl b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pm-sp-t thead th { white-space: normal !important; line-height: 1.25; vertical-align: bottom; }
+  .pm-sp-t td.pm-sp-l { white-space: normal !important; min-width: 78px; }
+}
