@@ -196,9 +196,11 @@ export function playsCard(PL, { rank = null, mark = null } = {}) {
 }
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
 
-/** (update 1601) a bar in one colour, by its value: yellow near 0, green at the most (mx); below 0, red */
+/** (update 1618) a gain's colour by its size (f: 0 to 1 of the most): grey at 0, bright green at the most */
+export const gainCol = (f) => `color-mix(in oklab, #30d158 ${Math.round(100 * Math.max(0, Math.min(1, f)))}%, #6e6e73)`; /* an even blend: half way is half way */
+/** (update 1601) a bar in one colour, by its value: grey near 0, green at the most (mx); below 0, red */
 export const gradBar = (v, mx, style = "") => { const f = Math.min(1, Math.abs(v) / Math.max(0.001, mx)), w = f * 100;
-  const col = v >= 0 ? `color-mix(in oklab, #34c759 ${Math.round(100 * f)}%, #f2c94c)` : "var(--pm-loss)"; /* an even blend: half way is half way */
+  const col = v >= 0 ? gainCol(f) : "var(--pm-loss)";
   return el("i", { class: v >= 0 ? "gv" : "neg", style: `width:${w.toFixed(1)}%;${style};background:${col}` }); };
 /** What wins here: the Top 10 against the field, each part of the game's total (G: courseStrategy for the field); more: the full charts */
 export function winsCard(G, more) {
