@@ -6989,7 +6989,6 @@ html[data-theme] .td.cx .cx2-t.two .cx2-n.b { text-align: left !important; }
 html[data-theme] .td.cx .cx2-t:not(.two) .cx2-n { text-align: center !important; }
 html[data-theme] .td.cx .cx2-t .cx2-n.win { color: var(--c); font-weight: 800; }
 html[data-theme] .td.cx .cx2-t .cx2-m { width: 34%; min-width: 70px; text-align: center !important; }
-html[data-theme] .td.cx .cx2-t .cx2-sh { font-size: 12px; }
 html[data-theme] .td.cx .cx2-t tr.tot > * { border-top: 1px solid var(--td-rule2) !important; font-weight: 800; }
 html[data-theme] .td.cx .cx2-t tbody tr:last-child > * { border-bottom: 0 !important; }
 html[data-theme] .td.cx .cx2-bar { position: relative; height: 10px; border-radius: 5px; background: var(--td-paper); }
@@ -7013,7 +7012,7 @@ html[data-theme] .td.cx .cx2-tl { font-size: 11px; font-weight: 700; color: var(
 html[data-theme] .td.cx .cx2-tv { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-family: var(--td-head); font-size: 17px; color: var(--td-ink); }
 html[data-theme] .td.cx .cx2-tv i { font-style: normal; font-family: var(--td-sans); font-size: 11px; color: var(--td-mute); }
 @media (max-width: 960px) { html[data-theme] .td.cx .cx2-c7, html[data-theme] .td.cx .cx2-c5 { grid-column: 1 / -1; } }
-@media (max-width: 520px) { html[data-theme] .td.cx .cx2-t { font-size: 13px; } html[data-theme] .td.cx .cx2-t th, html[data-theme] .td.cx .cx2-t td { padding: 7px 4px; } html[data-theme] .td.cx .cx2-t .cx2-m { min-width: 36px; width: auto; } html[data-theme] .td.cx .cx2-t .cx2-l { white-space: normal; } html[data-theme] .td.cx .cx2-t thead th { font-size: 10px; letter-spacing: .04em; } html[data-theme] .td.cx .cx2-t .cx2-sh { display: none; } }
+@media (max-width: 520px) { html[data-theme] .td.cx .cx2-t { font-size: 13px; } html[data-theme] .td.cx .cx2-t th, html[data-theme] .td.cx .cx2-t td { padding: 7px 4px; } html[data-theme] .td.cx .cx2-t .cx2-m { min-width: 36px; width: auto; } html[data-theme] .td.cx .cx2-t .cx2-l { white-space: normal; } html[data-theme] .td.cx .cx2-t thead th { font-size: 10px; letter-spacing: .04em; } }
 /* (update 1616) left / right splits: a 100% bar a box, one under another */
 html[data-theme] .td.cx .cx2-split { display: flex; flex-direction: column; }
 html[data-theme] .td.cx .cx2-srow { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--td-rule); }
@@ -7105,3 +7104,11 @@ html[data-theme] .pm-sp-t tr.pm-sp-cr { display: none; }
   html[data-theme] .pm-sp-t td.pm-sp-l { white-space: normal; min-width: 78px; }
   html[data-theme] .pm-sp-t :is(th, td).num { padding-left: 3px; padding-right: 3px; }
 }
+/* (update 1621) Compare › Part by part: a bar a box, stacked, on one scale from 0 */
+html[data-theme] .td.cx .cx2-sl small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: var(--td-mute); font-variant-numeric: tabular-nums; }
+html[data-theme] .td.cx .cx2-vbar { position: relative; flex: 1; height: 22px; border-radius: 6px; overflow: hidden; min-width: 0; background: color-mix(in srgb, var(--c) 14%, var(--td-paper)); }
+html[data-theme] .td.cx .cx2-vbar i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c) 55%, var(--td-paper)); }
+html[data-theme] .td.cx .cx2-sb.win .cx2-vbar i { background: var(--c); }
+html[data-theme] .td.cx .cx2-vz { position: absolute; top: -2px; bottom: -2px; width: 1.5px; margin-left: -0.75px; background: var(--td-mute); z-index: 1; }
+html[data-theme] .td.cx .cx2-vv { flex: none; min-width: 58px; text-align: right; font-size: 14px; font-weight: 600; color: var(--td-mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html[data-theme] .td.cx .cx2-sb.win .cx2-vv { color: var(--c); font-weight: 800; }

@@ -66,6 +66,17 @@ const specKey = (x) => (x.t === "model" ? `m|${x.v}` : `${x.t}|${x.type}|${x.bra
 const specHit = (x, v) => { if (!v) return false; if (x.t === "model") return v === x.v; const g = gearInfo(v); return (x.type == null || g.kind === x.type) && (x.t === "type" || g.brand === x.brand); }; /* (update 1247: a brand with no type: every club and ball of it) */
 const shotVals = (x) => [x.gear, x.ball ? `Ball|${x.ball}` : null];
 /* (update 1619) a part's per-distance stats [key, def]; and its left stats with their right ones (foul balls, misses), paired */
+/* (update 1621) the card's rows (scoring stats, all distances), with each round's scoring average (Round 1 to 4) after the
+   Scoring Avg: each box's rounds that were that round of their tournament (a tournament's own summary rows aren't rounds) */
+const cardRows = (sc, E) => {
+  const rows = (sc?.rows || []).filter((r) => !r.dist && r.values.filter((v) => v != null).length >= 2), at = rows.findIndex((r) => r.key === "scoring");
+  if (at < 0) return rows;
+  const byR = [1, 2, 3, 4].map((n) => { const def = { ...rows[at].def, label: `Round ${n} Scoring Avg` };
+    const values = E.map((e) => { let t = 0, w = 0; for (const rd of e.obs || []) { if (rd.eventLevel || Number(rd.roundNo) !== n) continue;
+      for (const o of rd.obs || []) if (o.k === "scoring" && !o.dist && o.v != null && Number.isFinite(o.v)) { const ww = Number(o.w) || 1; t += o.v * ww; w += ww; } } return w ? t / w : null; });
+    return { key: `scoring:r${n}`, label: def.label, def, dist: null, values }; }).filter((r) => r.values.filter((v) => v != null).length >= 2);
+  return [...rows.slice(0, at + 1), ...byR, ...rows.slice(at + 1)];
+};
 const statKeysOf = (statBy, c) => { const m = new Map(); for (const r of statBy.get(c)?.rows || []) if (r.dist && !m.has(r.key)) m.set(r.key, r.def); return [...m]; };
 function lrPairs(sk0) {
   const pairs = [], paired = new Set();
@@ -755,7 +766,7 @@ export async function render(main) {
     const second2 = two ? E[0] : second, lead2 = two ? E[1] : top, sw = [];
     for (const c of parts) for (const [d, oa] of second2.X.parts[c].d) { const ob = lead2.X.parts[c].d.get(d); if (!ob || oa.w < 10 || ob.w < 10) continue; const a = val(oa, second2.X.n), b = val(ob, lead2.X.n); if (a != null && b != null) sw.push({ label: `${PART[c]} ${d}`, a, b, g: b - a }); }
     sw.sort((x, y) => Math.abs(y.g) - Math.abs(x.g));
-    const sc = statBy.get("ROUND"), card = S.stats && sc && !narrowed() ? sc.rows.filter((r) => !r.dist && r.values.filter((v) => v != null).length >= 2).map((r) => ({ label: r.label, higher: r.def.higher ?? null, vals: r.values, texts: r.values.map((v) => (v == null ? "—" : fmtStat(r.def, v))) })) : [];
+    const sc = statBy.get("ROUND"), card = S.stats && sc && !narrowed() ? cardRows(sc, E).map((r) => ({ label: r.label, higher: r.def.higher ?? null, vals: r.values, texts: r.values.map((v) => (v == null ? "—" : fmtStat(r.def, v))) })) : [];
     /* part by part: every distance; strokes gained and every number the screen's buttons pick from */
     const pOut = [];
     for (const c of parts) {
@@ -781,7 +792,7 @@ export async function render(main) {
     const dates = lines.some((l) => l.length >= 2) ? { unit, lines } : null;
     const same = sameEventsData(E), users = usersData(E)?.map((r) => ({ i: E.indexOf(r.e), n: r.n, pct: r.ps.length ? Math.round((100 * r.pos) / r.ps.length) : null, best: r.best })) || null;
     return {
-      mode: { pvp: "Player vs player", self: "Player vs self", prod: "Product vs product" }[S.mode], title: two ? `${E[0].name} vs ${E[1].name}` : `${E.length} ${S.mode === "prod" ? "products" : S.mode === "self" ? "versions" : "players"}`,
+      mode: { pvp: "Player vs player", self: "Player vs self", prod: "Product vs product" }[S.mode], title: `${oneWho() && S.A.who ? `${whoName(S.A.who)}: ` : ""}${two ? `${E[0].name} vs ${E[1].name}` : `${E.length} ${S.mode === "prod" ? "products" : S.mode === "self" ? "versions" : "players"}`}`, /* (update 1621) one player's boxes: the player's name first */
       scope: `Comparing ${scopeText()}.`, per: S.per, unit: unitWord(), fmt: fmtV,
       cols: E.map((e) => ({ tag: e.tag, name: e.name, color: e.hex, n: e.X.n, shots: e.X.all.w })),
       verdict: { level, top: E.indexOf(top), second: E.indexOf(second), gap: gapTxt(gTop), two, vals: E.map((e) => e.v),
@@ -933,20 +944,34 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       el("div", { class: "cx-ptop" }, [el("div", {}, [el("p", { class: "cx-eb" }, kick), title ? el("h2", { class: "cx-h" }, title) : null]), right]), ...kids]);
     const seg2 = (opts, cur, set, lab) => el("div", { class: "cx-seg", role: "group", "aria-label": lab }, opts.map(([v, l]) => el("button", { type: "button", class: `cx-seg-b${v === cur ? " on" : ""}`, "aria-pressed": String(v === cur), onclick: () => { set(v); draw(); } }, l)));
     /* a table of numbers: two boxes get A, a bar toward whoever is better, B (and the gap, or the shots); more boxes a column each */
-    const cmpTable = ({ first, rows, fmt = fmtV, higher = () => true, gap = false, shots = null }) => {
+    const cmpTable = ({ first, rows, fmt = fmtV, higher = () => true, gap = false }) => {
       const win = (vals, k) => { const h = higher(k), have = vals.map((v, i) => [v, i]).filter(([v]) => v != null); if (h == null || have.length < 2) return -1;
         have.sort((a, b) => (h ? b[0] - a[0] : a[0] - b[0])); return Math.abs(have[0][0] - have[1][0]) < 1e-9 ? -1 : have[0][1]; };
       const diffs = rows.map((r) => (two && r.vals[0] != null && r.vals[1] != null ? r.vals[1] - r.vals[0] : null));
       const mx = Math.max(1e-9, ...diffs.filter((d) => d != null).map(Math.abs));
       const cell = (r, k, i, w) => el("td", { class: `cx2-n${i === 1 && two ? " b" : ""}${w === i ? " win" : ""}`, style: `--c:${E[i].col}` }, r.vals[i] == null ? "—" : fmt(r.vals[i], k));
-      const head = two ? [el("th", { scope: "col", class: "cx2-l" }, first), el("th", { scope: "col", class: "cx2-n" }, tagEl(E[0])), el("th", { scope: "col", class: "cx2-m" }, "Who’s better"), el("th", { scope: "col", class: "cx2-n b" }, tagEl(E[1])), gap ? el("th", { scope: "col", class: "cx2-n" }, "Gap") : null, shots ? el("th", { scope: "col", class: "cx2-n cx2-sh" }, "Shots") : null]
+      const head = two ? [el("th", { scope: "col", class: "cx2-l" }, first), el("th", { scope: "col", class: "cx2-n" }, tagEl(E[0])), el("th", { scope: "col", class: "cx2-m" }, "Who’s better"), el("th", { scope: "col", class: "cx2-n b" }, tagEl(E[1])), gap ? el("th", { scope: "col", class: "cx2-n" }, "Gap") : null]
         : [el("th", { scope: "col", class: "cx2-l" }, first), ...E.map((e) => el("th", { scope: "col", class: "cx2-n" }, tagEl(e)))];
       return el("div", { class: "cx2-tw" }, el("table", { class: `cx2-t${two ? " two" : ""}` }, [el("thead", {}, el("tr", {}, head)), el("tbody", {}, rows.map((r, k) => { const w = win(r.vals, k), d = diffs[k];
         if (!two) return el("tr", { class: r.bold ? "tot" : "" }, [el("th", { scope: "row", class: "cx2-l" }, r.label), ...E.map((_, i) => cell(r, k, i, w))]);
         const bar = el("td", { class: "cx2-m" }, el("div", { class: "cx2-bar" }, d == null || w < 0 ? null : el("i", { style: `${w === 1 ? "left" : "right"}:50%;width:${Math.min(50, (Math.abs(d) / mx) * 50).toFixed(1)}%;background:${E[w].col}` })));
         return el("tr", { class: r.bold ? "tot" : "" }, [el("th", { scope: "row", class: "cx2-l" }, r.label), cell(r, k, 0, w), bar, cell(r, k, 1, w),
-          gap ? el("td", { class: `cx2-n${w >= 0 ? " win" : ""}`, style: w >= 0 ? `--c:${E[w].col}` : "" }, d == null ? "—" : w < 0 ? "0" : `${w === 1 ? "+" : "−"}${gapTxt(d)}`) : null,
-          shots ? el("td", { class: "cx2-n cx2-sh" }, shots(k)) : null]); }))]));
+          gap ? el("td", { class: `cx2-n${w >= 0 ? " win" : ""}`, style: w >= 0 ? `--c:${E[w].col}` : "" }, d == null ? "—" : w < 0 ? "0" : `${w === 1 ? "+" : "−"}${gapTxt(d)}`) : null]); }))]));
+    };
+    /* (update 1621) part by part as stacked bars, as the left / right split draws them: a distance, then a bar a box under one
+       another, all on one scale from 0 (strokes gained below 0 runs left of the 0 line); the best value in its box's colour */
+    const valBars = (rows, fmt, higher, shotsOf, word) => {
+      const all = rows.flatMap((r) => r.vals).filter((v) => v != null && Number.isFinite(v)); if (!all.length) return el("p", { class: "cx-note" }, "No numbers for these boxes here.");
+      const lo = Math.min(0, ...all), hi = Math.max(0, ...all), sp = hi - lo || 1, xp = (v) => ((v - lo) / sp) * 100, z = xp(0);
+      return el("div", { class: "cx2-split cx2-vsplit" }, rows.filter((r) => r.vals.some((v) => v != null)).map((r) => { const k = rows.indexOf(r);
+        const have = r.vals.map((v, i) => [v, i]).filter(([v]) => v != null && Number.isFinite(v)).sort((a, b) => (higher ? b[0] - a[0] : a[0] - b[0]));
+        const best = higher == null || have.length < 2 || fmt(have[0][0]) === fmt(have[1][0]) ? -1 : have[0][1], sh = shotsOf ? shotsOf(k) : null;
+        return el("div", { class: "cx2-srow" }, [el("span", { class: "cx2-sl" }, [r.label, sh && sh.some((n) => n) ? el("small", {}, `${sh.map(n0).join(" · ")} ${word}`) : null]),
+          el("div", { class: "cx2-sbars" }, E.map((e, i) => { const v = r.vals[i], ok = v != null && Number.isFinite(v);
+            return el("div", { class: `cx2-sb${i === best ? " win" : ""}`, style: `--c:${e.col}` }, [tagEl(e), el("div", { class: "cx2-vbar", role: "img", "aria-label": `${e.tag}: ${ok ? fmt(v) : "none"}` }, [
+              lo < 0 ? el("span", { class: "cx2-vz", style: `left:${z.toFixed(1)}%` }) : null,
+              ok ? el("i", { style: `left:${Math.min(z, xp(v)).toFixed(1)}%;width:${Math.max(0.6, Math.abs(xp(v) - z)).toFixed(1)}%` }) : null]),
+              el("b", { class: "cx2-vv" }, ok ? fmt(v) : "—")]); }))]); }));
     };
     /* the verdict */
     const gTop = top.v - second.v, level = Math.abs(gTop) < (S.per === "shot" ? 0.0005 : 0.005);
@@ -986,7 +1011,6 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       const isSg = S.royMetric === "sg", isPair = !!pair && S.royMetric === pair.id, def = isSg || isPair ? null : sk.find(([k]) => k === S.royMetric)[1];
       const rows = isPair ? [] : dists.map((d) => ({ label: d, vals: isSg ? E.map((e) => { const o = e.X.parts[c].d.get(d); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) : (sRows.find((r) => r.key === S.royMetric && r.dist === d)?.values || E.map(() => null)) }));
       const word = c === "PUTT" ? "putts" : "shots";
-      const shots = (k) => E.map((e) => n0(e.X.parts[c].d.get(dists[k])?.w || 0)).join(" · ");
       const metric = [["sg:round", "SG / round"], ["sg:shot", "SG / shot"], ...sk.map(([k, d0]) => [k, d0.label]), ...pairs.map((x) => [x.id, x.label])];
       /* the left / right split: every box's bar adds up to 100% (its share left, its share right), one under another */
       const split = () => { const val2 = (key, d) => (statBy.get(c)?.rows || []).find((r) => r.key === key && r.dist === d)?.values;
@@ -998,8 +1022,8 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       partP = panel("Part by part", `${PART[c]}, every distance`, [
         el("div", { class: "cx2-segs" }, [pParts.length > 1 ? seg2(pParts.map((c0) => [c0, PART[c0]]), c, (v) => { S.royPart = v; }, "Part of the game") : null,
           el("div", { class: "cx2-show" }, [el("span", { class: "cx2-showl" }, "Show"), seg2(metric, isSg ? `sg:${S.per}` : S.royMetric, (v) => { if (v.startsWith("sg:")) { S.royMetric = "sg"; S.per = v.slice(3); ls.set("ta:cmp2:per", S.per); } else S.royMetric = v; }, "Number to show")])]),
-        isPair ? split() : cmpTable({ first: "Distance", rows, fmt: isSg ? fmtV : (v) => fmtStat(def, v), higher: () => (isSg ? true : def.higher ?? null), shots: two ? shots : null }),
-        el("p", { class: "cx-note" }, `${isPair ? `${pair.label.replace(/ L \/ R$/, "")}: of each box's, the share that went left and the share that went right (each bar adds up to 100%)` : isSg ? `Strokes gained ${unitWord()} from each distance (${MIN_W}+ ${word} to count)` : `${def.label} from each distance${def.higher === false ? " (lower is better)" : ""}`}.${two && !isPair ? ` Shots: ${E[0].tag} · ${E[1].tag}.` : ""}${S.stats ? "" : " Turn on Traditional stats above for hit green %, proximity and more."}`)], "cx2-parts");
+        isPair ? split() : valBars(rows, isSg ? fmtV : (v) => fmtStat(def, v), isSg ? true : def.higher ?? null, (k) => E.map((e) => e.X.parts[c].d.get(dists[k])?.w || 0), word),
+        el("p", { class: "cx-note" }, `${isPair ? `${pair.label.replace(/ L \/ R$/, "")}: of each box's, the share that went left and the share that went right (each bar adds up to 100%)` : isSg ? `Strokes gained ${unitWord()} from each distance (${MIN_W}+ ${word} to count)` : `${def.label} from each distance${def.higher === false ? " (lower is better)" : ""}`}.${!isPair && isSg ? ` Under each distance: its ${word}, ${E.map((e) => e.tag).join(" · ")}.` : ""}${S.stats ? "" : " Turn on Traditional stats above for hit green %, proximity and more."}`)], "cx2-parts");
     }
     /* biggest swings: the distances with the biggest gaps */
     const sw = [];
@@ -1009,7 +1033,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       el("span", { class: "cx2-swl" }, [el("b", {}, `${PART[x.c]} ${x.d}`), el("small", {}, `${second2.tag} ${fmtV(x.a)} · ${lead2.tag} ${fmtV(x.b)}`)]), el("span", { class: "cx2-swv", style: `color:${w.col}` }, `${w.tag} +${gapTxt(x.g)}`)]); })),
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}: the distances where ${second2.tag} and ${lead2.tag} differ most (10+ shots each).`)]) : null;
     /* the card, as tiles */
-    const sc = statBy.get("ROUND"), srows = S.stats && sc && !narrowed() ? sc.rows.filter((r) => !r.dist && r.values.filter((v) => v != null).length >= 2) : [];
+    const sc = statBy.get("ROUND"), srows = S.stats && sc && !narrowed() ? cardRows(sc, E) : [];
     const cardP = srows.length ? panel("The card", "Scoring", [el("div", { class: "cx2-tiles" }, srows.map((r) => { const h = r.def.higher, have = r.values.map((v, i) => [v, i]).filter(([v]) => v != null).sort((a, b) => (h ? b[0] - a[0] : a[0] - b[0]));
       const best = h == null || have.length < 2 || have[0][0] === have[1][0] ? -1 : have[0][1];
       return el("div", { class: "cx2-tile" }, [el("span", { class: "cx2-tl" }, r.label), el("span", { class: "cx2-tv" }, r.values.flatMap((v, i) => [i ? el("i", {}, "vs") : null, el("b", { style: i === best ? `color:${E[i].col}` : "" }, v == null ? "—" : fmtStat(r.def, v))]))]); }))]) : null;
