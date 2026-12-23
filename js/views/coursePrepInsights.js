@@ -70,16 +70,24 @@ export async function drawInsights(ctx, course) {
     /* (update 1641) the same course: one name's words all in the other's ("Torrey Pines South" and "Torrey Pines Golf Course
        (South Course)"), not two different courses there (South and North: each has a word the other hasn't); and the player
        found by their id, else their name (a shot file with no player ids keys them by name), else the name on the map's scorecards */
-    const meKeys = new Set(me ? [me.key] : []);
+    const meKeys = new Set(me ? [me.key] : []); let mapsNote = null;
     if (me) { const W = (n) => new Set(courseKey(n).split(" ").filter(Boolean)), A = W(meta.name || course.name);
       const same = (m) => { const B = W(m.name); if (!A.size || !B.size) return false; const aIn = [...A].every((w) => B.has(w)), bIn = [...B].every((w) => A.has(w)); return aIn || bIn; };
       const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z\s,]/g, "").split(/[\s,]+/).filter(Boolean).sort().join(" "), myNk = nk(me.label);
-      const keyOn = async (m) => { if (m.players?.[me.key]) return me.key; const ck = clientKey(me.label); if (m.players?.[ck]) return ck;
-        if (!m.cardsChunks) return null; try { const J = JSON.parse((await readChunks(m.id, "cards", m.cardsChunks)) || "{}"); for (const Y of Object.values(J)) for (const [k, n] of Object.entries(Y.names || {})) if (nk(n) === myNk && m.players?.[k]) return k; } catch (e) { console.warn("map names", m.name, e); } return null; };
-      const sib = (all || []).filter((m) => m.id !== meta.id && m.players && same(m)), used = [];
-      for (const m of sib) { const k = await keyOn(m); if (!k) continue; const tr = await withTimeout(playerTrails(m, k), 20000).catch(() => null);
-        if (tr?.trails?.length) { maps.push(m); meKeys.add(k); used.push(`${m.name} (${m.id})`); mineAll = [...(mineAll || []), ...tr.trails.map((t) => ({ ...t, m: m.id }))]; } }
-      console.info(`Course Insights: ${me.label}'s shots from ${meta.name} (${meta.id})${used.length ? ` and ${used.join(", ")}` : ""}; same-course maps checked: ${sib.map((m) => m.name).join(", ") || "none"}`);
+      /* (update 1642) every key they're under on a map (one shot file keys them by id, another by name: the same map can hold both) */
+      const keysOn = async (m) => { const ks = new Set([me.key, clientKey(me.label)].filter((k) => m.players?.[k]));
+        if (m.cardsChunks) try { const J = JSON.parse((await readChunks(m.id, "cards", m.cardsChunks)) || "{}"); for (const Y of Object.values(J)) for (const [k, n] of Object.entries(Y.names || {})) if (nk(n) === myNk && m.players?.[k]) ks.add(k); } catch (e) { console.warn("map names", m.name, e); }
+        if (m.players) for (const k of Object.keys(m.players)) { let d = k; try { d = decodeURIComponent(k.replace(/^c_/, "")); } catch {} if (nk(d) === myNk) ks.add(k); }
+        return [...ks]; };
+      const sib = (all || []).filter((m) => m.id !== meta.id && m.players && same(m)), used = [], seen = new Set((mine || []).map((t) => `${meta.id}|${t.y}|${t.e || ""}|${t.r}|${t.h}`));
+      for (const m of [meta, ...sib]) { const yrs = new Set();
+        for (const k of await keysOn(m)) { if (m.id === meta.id && k === me.key) { for (const t of mine || []) yrs.add(t.y); continue; }
+          const tr = await withTimeout(playerTrails(m, k), 20000).catch(() => null); if (!tr?.trails?.length) continue;
+          const add = tr.trails.filter((t) => { const q = `${m.id}|${t.y}|${t.e || ""}|${t.r}|${t.h}`; if (seen.has(q)) return false; seen.add(q); return true; });
+          if (!add.length) continue; if (!maps.includes(m)) maps.push(m); meKeys.add(k); add.forEach((t) => yrs.add(t.y)); mineAll = [...(mineAll || []), ...add.map((t) => ({ ...t, m: m.id }))]; }
+        used.push(`${m.name} [${(m.events || []).map((e) => `${e.name} ${(e.years || []).join("/")}`).join("; ") || (m.years || []).join("/")}]: ${yrs.size ? [...yrs].sort().join(", ") : "none of theirs"}`); }
+      console.info(`Course Insights: ${me.label}'s shots by map:\n  ${used.join("\n  ")}`);
+      if (ctx.state?.isAdmin) mapsNote = el("p", { class: "muted small" }, [el("b", {}, "Admin · shot data used: "), used.join(" · ")]); /* (update 1642) which maps, and their years of this player's */
       if (!mine && mineAll) mine = mineAll; }
     if (tok !== drawTok) return;
     const name = me && mine ? me.label : "Field", first = me && mine ? me.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) : "the field";
@@ -139,7 +147,7 @@ export async function drawInsights(ctx, course) {
         if (!me) return [fitSec, ...vt].filter(Boolean).length ? [fitSec, ...vt] : [el("section", { class: "ci7" }, el("p", { class: "ci7-note" }, "Pick a player in the top bar to see their history here."))];
         return [histSec, safe("Player Outlook", () => (mine ? summarySec(I, H, S, me, course, meta, ["player"]) : null)),
           safe("Skill importance", () => (mine || sm ? skillDbl(sm, me, course, mine ? (() => { try { return vsTop(H, S, name, first, openHole, true); } catch (e) { console.warn("vs top", e); return null; } })() : null) : null)),
-          histSec ? null : fitSec, ...(histSec || mine ? [] : vt)];
+          histSec ? null : fitSec, ...(histSec || mine ? [] : vt), mapsNote];
       };
       const show = (t) => { st.tab = t; bar.querySelectorAll("button").forEach((b) => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
         mount(body, [note, bar, ...(t === "holes" ? holes() : t === "who" ? player() : overview()).flat().filter(Boolean)]); }; /* (the cards straight in the page: edge to edge, as before) */
