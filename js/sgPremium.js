@@ -948,17 +948,6 @@ const TOUR_CODE = (t) => ({ PGA: "R", "PGA TOUR": "R", R: "R", KFT: "H", "Korn F
    (update 1624) Each part of the game on each par, from his shots in Strategy Maps (a full round of finished holes), valued against
    that course's own field (its expected strokes from each lie and distance, saved with the map by Rebuild maps).
    Read once a visit, only these tournaments. Returns { loading } while reading, then { rows, used, missing, catRounds } */
-/* (update 1628) a hole's strokes gained by part of the game that add up to its SG Total: the start is the field's average on the
-   hole that day, the end his score on the card; each shot between from the course's expected strokes (from its lie and
-   distance); a spot that can't be valued is joined to the shot before it, so no stroke goes missing */
-function holeCats(t, fieldAvg, score, E, CS, into) {
-  const qs = t.shots || []; if (!qs.length) return;
-  const V = qs.map((q, i) => { if (i === 0) return fieldAvg; const k = CS.eKey(q[3], CS.dOf(q)); return k != null && E[k] != null ? E[k] : null; });
-  let cur = 0;
-  for (let i = 1; i <= qs.length; i++) { if (i < qs.length && V[i] == null) continue;
-    const vEnd = i < qs.length ? V[i] : 0, stEnd = i < qs.length ? qs[i][0] : score + 1, c = CS.catOfShot(qs[cur], t.par);
-    into[c] = (into[c] || 0) + (V[cur] - vEnd - (stEnd - (cur === 0 ? 1 : qs[cur][0]))); cur = i; } /* (the start is stroke 1, even if the tee shot's row is missing) */
-}
 function parSplit(S, rs) {
   const who = S.me?.label; if (!who) return null;
   const yOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4));
@@ -998,7 +987,7 @@ function parSplit(S, rs) {
           for (const [rk, ts] of byR) { const card = cardBy.get(rk); if (!card) continue; /* (update 1628) only a round the totals count */
             const done = new Map(); for (const t of ts) if (t.s != null && t.par) done.set(Number(t.h), t); if (done.size !== 18) continue; /* a full round of finished holes */
             for (const [h, t] of done) { if (![3, 4, 5].includes(t.par)) continue; const fa = card.fld[h - 1], sc = card.mine[h - 1]; if (fa == null || !(sc > 0)) continue;
-              holeCats(t, fa, sc, c.sgE, CS, add(t.par).cat); add(t.par).catR.add(rk); } } }); }
+              CS.holeCatSG(t, fa, sc, c.sgE, add(t.par).cat); add(t.par).catR.add(rk); } } }); }
     } catch (err) { console.warn("par split: shots", err); }
     const miss = new Map(); for (const rd of rs) { if (!rd.event) continue; const k = `${rd.event}|${yOf(rd)}`; if (usedR.has(`${k}|${Number(rd.roundNo)}`)) continue; miss.set(k, (miss.get(k) || 0) + 1); }
     o.loading = false; o.used = [...used]; o.missing = [...miss].map(([k, n]) => ({ name: k.replace("|", " "), n }));

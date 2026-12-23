@@ -228,7 +228,7 @@ export function holesExplorer(I, H, { me = null, mine = null, toMap = null, pinN
   const C = holeCalls(I, H, pinName); if (!C) return null;
   const hs = [...C.holes].sort((a, b) => a.h - b.h), yd = new Map(H.map((x) => [x.h, x.yds]));
   const hardPin = (h) => (PL?.pins?.[h] || []).some((p) => !p.few && p.vs >= 0.15);
-  let cur = hs.some((o) => o.h === pick) ? pick : hs.slice().sort((a, b) => b.f - a.f)[0]?.h ?? hs[0].h;
+  let cur = hs.some((o) => o.h === pick) ? pick : Math.min(...hs.map((o) => o.h)); /* (update 1636) hole 1 first, not the hardest */
   const grid = el("div", { class: "ci8-hg" }); let headEl = null, pinsEl = null;
   const put = (old, nw) => { if (old?.parentNode) old.replaceWith(nw); return nw; };
   const GN = { att: "Attack", mid: "Play it straight", hold: "Hold back" };

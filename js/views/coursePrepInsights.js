@@ -7,7 +7,7 @@
 import { el, mount, infoTip } from "../ui.js";
 import { readFor, playerProfileFrom } from "../calRead.js"; // (update 589)
 import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel } from "../courseHeat.js";
-import { pickWho, playerData, historyBody, hereSummary } from "./coursePrepExtras.js";
+import { pickWho, playerData, historyBody, hereSummary, mapHerePd } from "./coursePrepExtras.js";
 import { playerTrails, trailSG, bucketOf, skillsOf } from "../courseShots.js";
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
 import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, setHoleOpener, gainCol } from "./ciCards.js";
@@ -43,7 +43,7 @@ export async function drawInsights(ctx, course) {
   const all = await listHeatCourses().catch(() => []);
   const holeNums = Object.keys(I.holes).map(Number).sort((a, b) => a - b);
   const yardsOf = (h) => data.holes?.[h]?.yards || meta.yards?.[h - 1] || null;
-  if (!holeNums.includes(st.hole)) st.hole = null;
+  st.hole = null; /* (update 1636) each visit's Holes tab starts on hole 1 (a hole tapped on the page still opens it) */
 
   // (update 999) never a blank page under the header: the course's own sections draw straight away, the player's stats file
   // loads after (30 s at most), each section is built on its own (one that fails says so; the rest still show), and any
@@ -136,6 +136,8 @@ export async function drawInsights(ctx, course) {
     try { pd = await withTimeout(playerData(me.key), 30000); prof = await playerProfileFrom(pd.rounds, me.label).catch(() => null); }
     catch (err) { console.warn("player data", err); if (tok !== drawTok) return; paint(null, null, retryBox(`${me.label}\u2019s stats file didn\u2019t load (${err?.message || err}), so their history and aim are left out. The course parts below are complete.`)); return; }
     if (tok !== drawTok) return;
+    /* (update 1636) the rounds here from the map's shot-by-shot data when it has at least as many of their years here (as Player Outlook counts) */
+    if (mine) { const pm = await mapHerePd(course, pd, meta, { I, trails: mine, meKey: me.key }).catch((e) => { console.warn("map rounds", e); return null; }); if (tok !== drawTok) return; if (pm) pd = pm; }
     paint(prof, pd, null);
   }
   ready = true;
@@ -221,7 +223,10 @@ export function subject(I, mine, key) {
   const holes = {}, top = {}, sgS = {}, sgMeTop = {}, rs = new Set(), rsTop = new Set(), att = {}, topSet = new Set(I.top || []);
   for (const h of Object.keys(I.holes)) { holes[h] = { ...sc(), d: 0 }; top[h] = { ...I.holes[h].top, ...(I.holes[h].dbl?.[2] != null ? { d: I.holes[h].dbl[2] } : {}) }; } /* (update 1368: doubles or worse counted) */
   const k5 = (s) => (s <= -2 ? "e" : s === -1 ? "b" : s === 0 ? "p" : "g");
+  /* (update 1636) only their full rounds (all 18 holes finished), as the player section above counts them from the map's scorecards */
+  const fin = new Map(); for (const t of mine) if (t.s != null) { const k = `${t.y}|${t.r}`; (fin.get(k) || fin.set(k, new Set()).get(k)).add(Number(t.h)); }
   for (const t of mine) {
+    if ((fin.get(`${t.y}|${t.r}`)?.size || 0) < 18) continue;
     const X = I.holes[t.h]; if (!X) continue;
     const qs = [...t.shots].sort((a, b) => a[0] - b[0]), wasTop = topSet.has(`${key}|${t.y}`);
     for (const q of qs) { const b = bucketOf(q, X.par, false); if (b) att[b] = (att[b] || 0) + 1; }

@@ -321,3 +321,36 @@ export function hereSummary(course, who, { rounds, field }) {
   const cats = CATEGORIES.map(([c, l]) => { const a = perRound(here, c), b = top10.length ? perRound(top10, c) : null; return { k: l, v: a != null && b != null ? a - b : null, me: a, top: b }; }).filter((x) => x.v != null); /* (update 1204: both numbers, for the dumbbells) */
   return { here: here.length, events: evs, best, edge: elsewhere.length ? perRound(here) - perRound(elsewhere) : null, cats, nTop: top10.length };
 }
+
+/* (update 1636) the rounds here from the course map's shot-by-shot data (its hole-by-hole scores, every player), in the stats file's
+   shape, so the page's player section counts the same rounds as Player Outlook: used in place of the stats file's rounds here
+   when the map has at least as many years of the player's there. Each round's strokes gained: the field's average on each hole
+   that round less the score; by part of the game, the player's own shots (adding up to the round's), the others' map averages.
+   null: keep the stats file's. */
+export async function mapHerePd(course, pd, meta, { I, trails, meKey }) {
+  if (!pd || !meta?.cardsChunks || !trails?.length) return null;
+  const [CH, CS] = await Promise.all([import("../courseHeat.js"), import("../courseShots.js")]);
+  let J = null; try { J = JSON.parse((await CH.readChunks(meta.id, "cards", meta.cardsChunks)) || "{}"); } catch (e) { console.warn("map scorecards", e); return null; }
+  const statsHere = (pd.rounds || []).filter((rd) => sameCourse(rd.course, course.name)), sYears = new Set(statsHere.map((rd) => String(rd.year || String(rd.date || "").slice(0, 4))));
+  const catP = I?.sg?.cat?.p || {}, E = I?.sg?.E || {}, byKey = new Map(), names = new Map();
+  /* each stats round's date, by year · tournament · round, for the table */
+  const dates = new Map(); for (const p of [{ rounds: pd.rounds || [] }, ...(pd.field || [])]) for (const rd of p.rounds || []) if (rd.year && rd.roundNo && rd.date) dates.set(`${rd.year}|${rd.roundNo}|${String(rd.event || "").toLowerCase()}`, rd.date);
+  const dateOf = (y, r, ev) => { const lo = String(ev || "").toLowerCase(); for (const [k, d] of dates) { const [yy, rr, e] = k.split("|"); if (yy === String(y) && rr === String(r) && (e === lo || (e && lo && (e.includes(lo) || lo.includes(e))))) return d; } return String(y); };
+  const myT = new Map(); for (const t of trails) { const k = `${t.y}|${t.r}`; (myT.get(k) || myT.set(k, new Map()).get(k)).set(Number(t.h), t); }
+  for (const [y, Y] of Object.entries(J || {})) for (const [r, ps] of Object.entries(Y.rounds || {})) {
+    const fa = Array.from({ length: 18 }, (_, h) => { let t = 0, n = 0; for (const a of Object.values(ps)) if (a?.[h] > 0) { t += a[h]; n++; } return n ? t / n : null; });
+    for (const [k, a] of Object.entries(ps)) { if (!a || a.length < 18 || a.some((v) => !(v > 0)) || fa.some((v) => v == null)) continue; /* a full round only */
+      const tot = a.reduce((t, v, h) => t + (fa[h] - v), 0), score = a.reduce((t, v) => t + v, 0), shots = [];
+      if (k === meKey) { const into = {}, T = myT.get(`${y}|${r}`); if (T) for (const [h, t] of T) if (fa[h - 1] != null && a[h - 1] > 0) CS.holeCatSG(t, fa[h - 1], a[h - 1], E, into);
+        for (const [c, v] of Object.entries(into)) shots.push({ cat: c, sg: v, w: 1 }); }
+      else { const cp = catP[k]; if (cp?.[0]) ["OTT", "APP", "ARG", "PUTT"].forEach((c, i) => shots.push({ cat: c, sg: (cp[i + 1] || 0) / cp[0], w: 1 })); }
+      shots.push({ cat: null, sg: tot - shots.reduce((t, s) => t + s.sg, 0), w: 0 }); /* (the rest: so the parts add up to the round's) */
+      (byKey.get(k) || byKey.set(k, []).get(k)).push({ course: course.name, event: Y.event || "", year: String(y), roundNo: Number(r), date: dateOf(y, r, Y.event), shots, obs: [{ k: "scoring", v: score, w: 1 }], fromMap: true });
+      if (Y.names?.[k]) names.set(k, Y.names[k]); } }
+  const mine = byKey.get(meKey) || []; if (!mine.length) return null;
+  const mYears = new Set(mine.map((rd) => rd.year)); if (mYears.size < sYears.size) return null; /* the stats file has more years: it stays */
+  const away = (rs) => (rs || []).filter((rd) => !sameCourse(rd.course, course.name));
+  const field = (pd.field || []).map((p) => ({ ...p, rounds: [...away(p.rounds), ...(byKey.get(p.key) || [])] }));
+  const have = new Set(field.map((p) => p.key)); for (const [k, rs] of byKey) if (!have.has(k)) field.push({ key: k, name: names.get(k) || k, rounds: rs });
+  return { ...pd, rounds: [...away(pd.rounds), ...mine], field, fromMap: true };
+}

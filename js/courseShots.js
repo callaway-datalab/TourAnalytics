@@ -176,6 +176,17 @@ export function eKey(L, d) {
  *  off the tee; a par 3's tee shot is an approach; on the green, putting; within 50 yds, around the green; else approach */
 export function catOfShot(q, par) { const L = q[3], d = dOf(q); if (L === 4) return "PUTT"; if (q[0] === 1 && par >= 4) return "OTT"; if (d != null && d < 50) return "ARG"; return "APP"; }
 /** (update 1078) a trail's strokes gained by part of the game (catOfShot), added into { OTT, APP, ARG, PUTT } */
+/* (update 1628) a hole's strokes gained by part of the game that add up to its SG Total: the start is the field's average on the
+   hole that day, the end his score on the card; each shot between from the course's expected strokes (from its lie and
+   distance); a spot that can't be valued is joined to the shot before it, so no stroke goes missing */
+export function holeCatSG(t, fieldAvg, score, E, into) { /* (update 1636: shared, from sgPremium) */
+  const qs = t.shots || []; if (!qs.length) return;
+  const V = qs.map((q, i) => { if (i === 0) return fieldAvg; const k = eKey(q[3], dOf(q)); return k != null && E[k] != null ? E[k] : null; });
+  let cur = 0;
+  for (let i = 1; i <= qs.length; i++) { if (i < qs.length && V[i] == null) continue;
+    const vEnd = i < qs.length ? V[i] : 0, stEnd = i < qs.length ? qs[i][0] : score + 1, c = catOfShot(qs[cur], t.par);
+    into[c] = (into[c] || 0) + (V[cur] - vEnd - (stEnd - (cur === 0 ? 1 : qs[cur][0]))); cur = i; } /* (the start is stroke 1, even if the tee shot's row is missing) */
+}
 export function trailCatSG(t, par, E, into) {
   const qs = t.shots;
   for (let i = 0; i < qs.length; i++) {
