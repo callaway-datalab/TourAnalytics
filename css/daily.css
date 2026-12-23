@@ -7156,3 +7156,12 @@ html[data-theme] .smx .smx-mdnote { margin: 0; font-size: 12px; color: var(--pm-
 .cp-btns .cp-act + .cp-act { margin-left: 8px; }
 .witb-tour-l .club-table.witb-tour-t td.c-make, .witb-tour-l .club-table.witb-tour-t th:first-child { text-align: left !important; }
 .witb-tour-l .witb-bagside .wb-mk { white-space: normal; }
+/* (update 1631) club pop-ups: Edit, Remove and Put in / Remove from Bag at the top, beside the name; the entered rounds with it */
+.cp-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.cp-topbar .cp-head { margin: 0; }
+.cp-btns.cp-top { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; justify-content: flex-end; }
+.cp-btns.cp-top .cp-act + .cp-act { margin-left: 0; }
+.cp-own { margin-top: 12px; }
+/* a tour player's Current Bag: change the irons' numbers / wedges' lofts (the admin) */
+.wb-sect .wb-sedit { margin-left: 10px; font-size: 11px; letter-spacing: 0.04em; text-transform: none; }
+.witb-tour-l .wb-edit .witb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }

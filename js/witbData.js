@@ -82,10 +82,24 @@ export function shotClubEstimator(bag) {
     const out = c ? { type: c.type, gear } : null; memo.set(s, out); return out; };
 }
 /** (update 1573) bag: the player's bag clubs ({ cat, type, yards }): the data's plain "Iron" and "Wedge" shots get a club by yardage (shotClubEstimator) */
-export async function tourBag(key, name, have = null, bag = null) { // (update 1439) have: the player's rounds already loaded (no second copy of them)
-  const est = shotClubEstimator(bag), cl = (s) => est(s)?.type || s.club || null, isEst = (s) => !!est(s), gOf = (s) => est(s)?.gear || s.gear || null;
+/* (update 1631) the admin's picked numbers (lofts) for the data's plain Iron (Wedge) of a make: each a club, its stock yardage spread
+   evenly from the long end of those shots' distances (the 90th percentile) to the short end (the 10th), longest club first */
+const IRON_ORDER = ["1i", "2i", "3i", "4i", "5i", "6i", "7i", "8i", "9i", "PW", "AW"], loftOf = (t) => parseFloat(String(t)) || 0;
+function setBag(rounds, sets) {
+  const out = [];
+  for (const [gear, types0] of Object.entries(sets || {})) { if (!types0?.length) continue; const cat = String(gear).split("|")[0]; if (cat !== "Iron" && cat !== "Wedge") continue;
+    const types = [...types0].sort((a, b) => (cat === "Iron" ? IRON_ORDER.indexOf(a) - IRON_ORDER.indexOf(b) : loftOf(a) - loftOf(b)));
+    const ds = []; for (const r of rounds) for (const s of r.shots || []) { if (s.gear !== gear || s.cat !== "APP" || !s.club) continue; const w = witbClub(s.club, cat); if (!w || w.type !== w.cat) continue; const d = distYds(s.dist); if (d) ds.push(d); }
+    ds.sort((a, b) => a - b); const q = (p) => ds[Math.min(ds.length - 1, Math.max(0, Math.round(p * (ds.length - 1))))];
+    const hi = ds.length ? q(0.9) : null, lo = ds.length ? q(0.1) : null, gi = gearInfo(gear);
+    types.forEach((t, i) => out.push({ cat, type: t, brand: gi.brand || "", model: gi.model || "", yards: hi == null ? 0 : Math.round(types.length > 1 ? hi - (i * (hi - lo)) / (types.length - 1) : (hi + lo) / 2), set: true })); }
+  return out;
+}
+export async function tourBag(key, name, have = null, bag = null, sets = null) { // (update 1631) sets: the admin's numbers / lofts for the data's plain Iron / Wedge (a player with no bag of their own) // (update 1439) have: the player's rounds already loaded (no second copy of them)
   if (!key) return null;
   const rounds = have ? have.filter((r) => r.shots?.length) : await PI.loadShots(key, name).catch(() => []); if (!rounds.length) return null;
+  const setClubs = !bag && sets ? setBag(rounds, sets) : []; if (setClubs.length) bag = setClubs;
+  const est = shotClubEstimator(bag), cl = (s) => est(s)?.type || s.club || null, isEst = (s) => !!est(s), gOf = (s) => est(s)?.gear || s.gear || null;
   const tour = [...new Set(rounds.map((r) => r.tour).filter(Boolean))].sort((a, b) => rounds.filter((r) => r.tour === b).length - rounds.filter((r) => r.tour === a).length)[0] || null;
   const mine = rounds.filter((r) => !tour || r.tour === tour), year = [...new Set(mine.map(PI.yrOf))].sort().at(-1), rs = mine.filter((r) => PI.yrOf(r) === year);
   // the clubs hit at the last 5 events (a club that comes out now and then, a 3-wood or a 60°, still shows); each club's
@@ -110,14 +124,26 @@ export async function tourBag(key, name, have = null, bag = null) { // (update 1
         wd = woodOf(lbl, kind0, gi.model), kind = wd ? wd.cat : kind0 === "Non-Driver" ? null : kind0, // (update 1284)
         k = wd ? `wood|${wd.cat}|${wd.type}|${`${gi.brand || ""} ${gi.model || ""}`.trim()}` : `${lbl}|${`${gi.brand || ""} ${gi.model || ""}`.trim()}`;
       if (!car.has(k)) { const gen = /non\W*driver/i.test(String(lbl)), w = wd || witbClub(gen ? gi.model : lbl, kind); car.set(k, { label: wd ? wd.type : gen && w?.type ? w.type : lbl, noSg: !!wd, wk: wd ? k : null, est: isEst(s) /* (update 1573: its club worked out by yardage) */, cat: w?.cat || null, type: w?.type || null, kind: kind || null, gear: gOf(s) || null, brand: gi.brand || "", model: gi.model || "", rounds: 0, sg: 0, yrs: new Set(), evs: new Map() }); } // (update 842: gear, the data's own value, for spelling fixes) // (update 831: kind: the data's own kind, e.g. Non-Driver)
-      seen.set(k, (seen.get(k) || 0) + (s.sg || 0)); shotsN.set(k, (shotsN.get(k) || 0) + (s.w || 1)); } // (update 1279: a row of the data can stand for several shots)
+      seen.set(k, (seen.get(k) || 0) + (s.sg || 0)); shotsN.set(k, (shotsN.get(k) || 0) + (s.w || 1));
+      if (s.cat === "APP") { const d = distYds(s.dist); if (d) { const o = car.get(k); o.dS = (o.dS || 0) + d * (s.w || 1); o.dW = (o.dW || 0) + (s.w || 1); } } } /* (update 1631) its approaches' distances, for a stock yardage */ // (update 1279: a row of the data can stand for several shots)
     for (const [k, v] of seen) { const o = car.get(k); o.rounds++; o.sg += v; o.shots = (o.shots || 0) + (shotsN.get(k) || 0); o.yrs.add(PI.yrOf(r));
       /* (update 1100) each tournament it was used at, for the club's pop-up */ const ek = `${PI.yrOf(r)}|${r.event || ""}`, e = o.evs.get(ek) || o.evs.set(ek, { event: PI.evName(r.event || ""), year: PI.yrOf(r), date: String(r.date || ""), rounds: 0, sg: 0, shots: 0 }).get(ek);
       e.rounds++; e.sg += v; e.shots += shotsN.get(k) || 0; if (String(r.date || "") > e.date) e.date = String(r.date || ""); } }
   // (update 1284) the woods and hybrids in the bag now: the ones hit at the last 5 events
   const woodNow = new Set(); for (const r of recentRs) for (const s of r.shots || []) { if (!s.club) continue; const gi = gOf(s) ? gearInfo(gOf(s)) : {}, wd = woodOf(s.club, gOf(s) ? String(gOf(s)).split("|")[0] : null, gi.model); if (wd) woodNow.add(`wood|${wd.cat}|${wd.type}|${`${gi.brand || ""} ${gi.model || ""}`.trim()}`); }
+  /* (update 1631) the stock yardage: off the tee, its Driving Distance; else how far its approaches had to go (the middle of each one's
+     distance range, on average); a putter none; a club of the admin's set: its share of the set's distances */
+  const drv = new Map(); for (const r of rounds) for (const o of r.obs || []) if (o.k === "drive" && o.gear && Number.isFinite(o.v) && o.v > 100) { const e = drv.get(o.gear) || drv.set(o.gear, { s: 0, w: 0 }).get(o.gear); e.s += o.v * (o.w || 1); e.w += o.w || 1; }
+  const setY = new Map(setClubs.map((c) => [`${c.type}|${`${c.brand} ${c.model}`.trim()}`, c.yards]));
+  const yardsOf = (o) => { if (o.cat === "Putter" || o.kind === "Putter") return null; const sy = setY.get(`${o.label}|${`${o.brand} ${o.model}`.trim()}`); if (sy) return sy;
+    const tee = ["Driver", "Fairway Wood", "Hybrid", "Non-Driver"].includes(o.cat) || o.kind === "Non-Driver" || o.kind === "Driver", dv = tee && o.gear ? drv.get(o.gear) : null;
+    if (dv?.w) return Math.round(dv.s / dv.w); return o.dW ? Math.round(o.dS / o.dW) : null; };
+  /* (update 1631) every club of the admin's set in the bag, one no shot was matched to too (the data's distance ranges are wide) */
+  for (const c of setClubs) { const k = `${c.type}|${`${c.brand} ${c.model}`.trim()}`; if (car.has(k)) { car.get(k).forceBag = true; continue; }
+    car.set(k, { label: c.type, noSg: false, wk: null, est: true, cat: c.cat, type: c.type, kind: c.cat, gear: `${c.cat}|${`${c.brand} ${c.model}`.trim()}`, brand: c.brand, model: c.model, rounds: 0, sg: 0, shots: 0, yrs: new Set(), evs: new Map(), forceBag: true }); }
+  for (const o of car.values()) o.yards = yardsOf(o);
   const career = [...car.values()].map((o) => { const y = [...o.yrs].sort(); if (o.noSg) { o.shots = 0; o.evs = new Map([...o.evs].map(([k0, e]) => [k0, { ...e, sg: null, shots: 0 }])); }
-    return { ...o, sg: o.rounds && !o.noSg ? o.sg / o.rounds : null, seasons: y.length > 1 ? `${y[0]}-${String(y.at(-1)).slice(2)}` : y[0] || "", last: y.at(-1) || "", inBag: o.wk ? woodNow.has(o.wk) : nowKey.has(`${o.label}|${`${o.brand} ${o.model}`.trim()}`) }; });
+    return { ...o, sg: o.rounds && !o.noSg ? o.sg / o.rounds : null, seasons: y.length > 1 ? `${y[0]}-${String(y.at(-1)).slice(2)}` : y[0] || "", last: y.at(-1) || "", inBag: o.forceBag ? true : o.wk ? woodNow.has(o.wk) : nowKey.has(`${o.label}|${`${o.brand} ${o.model}`.trim()}`) }; });
   const lblOf = (c) => (c.type && c.cat ? (c.cat === "Driver" ? (c.type === "Driver" ? "Driver" : `Driver ${c.type}`) : c.cat === "Wedge" ? (c.type === "Wedge" ? "Wedge" : `${c.type} wedge`) : c.type) : c.label);
   career.sort((a, b) => clubRank(lblOf(a)) - clubRank(lblOf(b)) || (b.inBag - a.inBag) || String(b.last).localeCompare(String(a.last)) || b.rounds - a.rounds);
   const balls = new Map(); for (const r of rounds) { const s0 = new Set(); for (const s of r.shots || []) if (s.ball) s0.add(s.ball); for (const b of s0) { const o = balls.get(b) || balls.set(b, { model: b, rounds: 0, yrs: new Set(), evs: new Map() }).get(b); o.rounds++; o.yrs.add(PI.yrOf(r)); const ek = `${PI.yrOf(r)}|${r.event || ""}`, e = o.evs.get(ek) || o.evs.set(ek, { event: PI.evName(r.event || ""), year: PI.yrOf(r), date: String(r.date || ""), rounds: 0, sg: null, shots: 0 }).get(ek); e.rounds++; if (String(r.date || "") > e.date) e.date = String(r.date || ""); } }
@@ -129,5 +155,5 @@ export async function tourBag(key, name, have = null, bag = null) { // (update 1
   for (const b of ballList) { b.dataInBag = b.inBag; if (Object.prototype.hasOwnProperty.call(ov, "Ball")) b.inBag = !!ov.Ball && ov.Ball === b.model; }
   /* (update 1577) the data's latest round (its date and how many rounds): when it changes, a new round is in, and the bag follows the Active clubs */
   const stamp = `${rounds.reduce((m, r) => (String(r.date || "") > m ? String(r.date || "") : m), "")}|${rounds.length}`;
-  return { stamp, year, tour, events: recent.map((e) => `${PI.evName(e.event)} ${e.year}`), clubs, ball, career, balls: ballList };
+  return { stamp, year, tour, events: recent.map((e) => `${PI.evName(e.event)} ${e.year}`), clubs, ball, career, balls: ballList, sets: sets || {} };
 }

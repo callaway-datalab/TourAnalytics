@@ -5,12 +5,12 @@ import { getState } from "./auth.js";
 import { setProductEdits, productEditsOf } from "./sg.js";
 
 const fsP = () => Promise.all([import("https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js"), import("./firebase-init.js")]).then(([f, i]) => ({ ...f, db: i.db }));
-let ready = null, all = new Map(), notes = new Map(), bags = new Map(); /* (update 1100) bags: playerKey → { club label: "brand model" in the bag ("" none) } */ // (update 842) notes: playerKey → { productKey: text }
+let ready = null, all = new Map(), notes = new Map(), bags = new Map(), sets = new Map(); /* (update 1631) sets: playerKey → { "Iron|Callaway Apex TCB 24": ["4i" … "PW"] }, the stats data's plain Iron / Wedge's numbers or lofts */ /* (update 1100) bags: playerKey → { club label: "brand model" in the bag ("" none) } */ // (update 842) notes: playerKey → { productKey: text }
 /** The edits, loaded (once; a page waits for this before reading any data, at most a few seconds). */
 export function editsReady() {
   if (!getState().user) return Promise.resolve();
   return (ready ||= (async () => {
-    try { const { getDocs, collection, db } = await fsP(); const s = await getDocs(collection(db, "productEdits")); all = new Map(s.docs.map((d) => [d.id, d.data().edits || []])); notes = new Map(s.docs.map((d) => [d.id, d.data().notes || {}])); bags = new Map(s.docs.map((d) => [d.id, d.data().bag || {}])); setProductEdits(all); }
+    try { const { getDocs, collection, db } = await fsP(); const s = await getDocs(collection(db, "productEdits")); all = new Map(s.docs.map((d) => [d.id, d.data().edits || []])); notes = new Map(s.docs.map((d) => [d.id, d.data().notes || {}])); bags = new Map(s.docs.map((d) => [d.id, d.data().bag || {}])); sets = new Map(s.docs.map((d) => [d.id, d.data().sets || {}])); setProductEdits(all); }
     catch (err) { console.warn("Product edits couldn't be loaded", err); ready = null; }
   })());
 }
@@ -78,5 +78,16 @@ export async function setBagSlots(playerKey, slots) {
   for (const [k, v] of Object.entries(slots)) cur[k] = v == null ? "" : String(v);
   await setDoc(ref, { bag: cur }, { merge: true });
   bags.set(playerKey, cur);
+  return cur;
+}
+/* (update 1631) What's in the Bag: the admin picks the irons' numbers (or the wedges' lofts) a tour player's plain "Iron" (or "Wedge")
+   stands for; each then gets its own shots by distance, and a stock yardage. types: [] takes it back to the data's */
+export const setsOf = (playerKey) => sets.get(playerKey) || {};
+export async function setTourSets(playerKey, gear, types) {
+  const { doc, getDoc, setDoc, db } = await fsP(), ref = doc(db, "productEdits", playerKey);
+  const snap = await getDoc(ref).catch(() => null), cur = { ...((snap?.exists() ? snap.data().sets : null) || setsOf(playerKey)) };
+  if (types?.length) cur[gear] = [...types]; else delete cur[gear];
+  await setDoc(ref, { sets: cur }, { merge: true });
+  sets.set(playerKey, cur);
   return cur;
 }
