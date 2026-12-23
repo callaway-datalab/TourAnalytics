@@ -254,9 +254,8 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     /* (update 1624) Miss distribution: for each club (All first), the share of the misses left and right, a 100% bar each side
        (and, on Player Stats, the tour's players there under it): missed fairways, then foul balls */
     if (stat === MISSD) {
-      /* a count from one club, or for "All" the file's own all-club rows when a round has them, else its clubs' rows added up (not both) */
-      const sumM = (rounds, key, d) => { let t = 0, any = false; for (const rd of rounds) { const os = (rd.obs || []).filter((o) => o.cat === part && kOf(o.k) === key && Number.isFinite(o.v));
-        const use = d !== "*" ? os.filter((o) => o.dist === d) : os.some((o) => !o.dist) ? os.filter((o) => !o.dist) : os; for (const o of use) { t += o.v; any = true; } } return any ? t : null; };
+      /* a count from one club */
+      const sumM = (rounds, key, d) => { let t = 0, any = false; for (const rd of rounds) for (const o of rd.obs || []) if (o.cat === part && o.dist === d && kOf(o.k) === key && Number.isFinite(o.v)) { t += o.v; any = true; } return any ? t : null; };
       const shareOf = (rounds, kl, kr, d) => { const L = sumM(rounds, kl, d), R = sumM(rounds, kr, d); const t = (L || 0) + (R || 0); return t ? { pl: (100 * (L || 0)) / t, L: L || 0, R: R || 0 } : null; };
       /* (update 1625) the rows as the other stats draw them: the club, its share left, one bar (left filled, right the rest) with
          (update 1626) a line at 50% (an even split), its share right */
@@ -265,8 +264,8 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         el("span", { class: "smx-bd" }, label), el("span", { class: "smx-bv num" }, v ? pc(v.pl) : "\u2014"),
         el("span", { class: "smx-bt" }, v ? [el("i", { class: "l", style: `width:${v.pl.toFixed(1)}%` }), el("i", { class: "r", style: `left:${v.pl.toFixed(1)}%` }), el("b", { style: "left:50%" })] : []),
         el("span", { class: "smx-bk num" }, v ? pc(100 - v.pl) : "")]);
-      const grp = (title, kl, kr) => { const rowsM = ["*", ...ds].flatMap((d) => { const vs = sides.map((sd) => shareOf(sd.rounds, kl, kr, d)); if (!vs.some(Boolean)) return [];
-          const nm = d === "*" ? "All" : dName(d); return two ? sides.map((sd, i) => rowEl(`${nm} \u00b7 ${sd.tag}`, vs[i], sd.col)) : [rowEl(nm, vs[0], null)]; });
+      const grp = (title, kl, kr) => { const rowsM = ds.flatMap((d) => /* (update 1627: no "All" row) */ { const vs = sides.map((sd) => shareOf(sd.rounds, kl, kr, d)); if (!vs.some(Boolean)) return [];
+          const nm = dName(d); return two ? sides.map((sd, i) => rowEl(`${nm} \u00b7 ${sd.tag}`, vs[i], sd.col)) : [rowEl(nm, vs[0], null)]; });
         return rowsM.length ? el("div", { class: "smx-mdg" }, [el("p", { class: "smx-mdh" }, title), fitC1(el("div", { class: "smx-bars smx-mdbars" }, [
           el("div", { class: "smx-bh" }, [el("span", {}, "Club"), el("span", { class: "num" }, "Left"), el("span", { class: "smx-mdkey" }, "50%"), el("span", { class: "num" }, "Right")]), ...rowsM]))]) : null; };
       /* (as the other stats: the club column as wide as its longest name, once it's on the page) */
