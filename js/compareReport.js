@@ -114,7 +114,7 @@ export function buildComparePdf(r) {
     const whole = 2 * PAD + items.reduce((t, it) => t + it.h, 0);
     if (!split && y > M + 1 && y + whole > BOT && whole <= BOT - M) newPage(); /* a panel that fits on a page of its own starts one, not split */
     while (i < items.length) {
-      const first = items[i].h + (items[i].keepNext && items[i + 1] ? items[i + 1].h + (items[i + 1].keepNext && items[i + 2] ? items[i + 2].h : 0) : 0);
+      let first = items[i].h; for (let j = i; items[j]?.keepNext && items[j + 1]; j++) first += items[j + 1].h; /* (update 1622: the whole chain kept together) */
       if (y > M + 1 && y + PAD + first > BOT - PAD) newPage();
       const piece = []; let h = PAD;
       while (i < items.length) { const it = items[i], need = it.h + (it.keepNext && items[i + 1] ? items[i + 1].h : 0); if (piece.length && y + h + need > BOT - PAD) break; piece.push(it); h += it.h; i++; }
@@ -235,9 +235,31 @@ export function buildComparePdf(r) {
     flow([headItem(M + PAD, "The card", "Scoring, continued", IW), ...Array.from({ length: Math.ceil(cardRest.length / per) }, (_, k) => ({ h: 37, draw: (yy) => cardRest.slice(k * per, k * per + per).forEach((c, j) => tileDraw(M + PAD + j * (tw + gap), yy, tw, 32, c, 10)) }))]); }
   for (const p of r.parts || []) {
     const items = [headItem(M + PAD, "Part by part", `${p.name}, every ${p.first === "Club" ? "club" : "distance"}`, IW)];
-    const rows = p.dists.map((x) => ({ label: x }));
-    const ts = planTables(IW, p.groups, { labels: p.dists });
-    ts.forEach((t, k) => { if (k) items.push(space(10)); items.push(...tableItems(t, M + PAD, rows, { first: p.first })); });
+    /* (update 1622) as the screen draws it: a distance a row, and in it each number's bars, a box under another, on one scale
+       from 0 for that number (strokes gained below 0 runs left of its 0 line); two numbers side by side, a band at a time */
+    const sgG0 = p.groups.find((g) => g.sg), bh = 9, gap = 3, rowH = n * (bh + gap) + 9, lw = 78, cg = 18, colW = (IW - lw - cg) / 2;
+    const band = (gs) => {
+      const sc = new Map(gs.map((g) => { const vs = g.vals.flat().filter((v) => v != null && Number.isFinite(v)); return [g, { lo: Math.min(0, ...vs), hi: Math.max(0, ...vs) }]; }));
+      const vw = Math.min(64, Math.max(30, ...gs.flatMap((g) => g.vals.flatMap((v, k) => v.map((x, i) => (x == null ? 0 : textWidth(g.texts ? g.texts[k][i] : fmt(x), 7.4, true)))))) + 6);
+      const hdr = { h: 14, keepNext: true, draw: (yy) => { cap(p.first, M + PAD, yy + 8, P.mute, 6.2);
+        gs.forEach((g, j) => cap(fit(`${g.label}${g.higher === false ? " (lower is better)" : ""}`, colW, 6.2, true), M + PAD + lw + j * (colW + cg), yy + 8, P.soft, 6.2));
+        d.line(M + PAD, yy + 13, M + W - PAD, yy + 13, { color: P.rule, width: 0.6 }); } };
+      const ks = p.dists.map((_, k) => k).filter((k) => gs.some((g) => g.vals[k].some((v) => v != null)));
+      return [hdr, ...ks.map((k, kk) => ({ h: rowH, hdr, keepNext: kk < 2 && kk < ks.length - 1 /* (a band's first three rows stay with its heading) */, draw: (yy) => {
+        const sh = sgG0?.shots?.[k], lab = fit(p.dists[k], lw - 8, 7.8, true), hasSh = sh && sh.some((x) => x);
+        d.text(lab, M + PAD, yy + rowH / 2 + (hasSh ? -1 : 2.5), { size: 7.8, bold: true, color: P.ink });
+        if (hasSh) d.text(fit(`${sh.map((x) => Math.round(x).toLocaleString()).join(" · ")} shots`, lw - 8, 6.2), M + PAD, yy + rowH / 2 + 8, { size: 6.2, color: P.mute });
+        gs.forEach((g, j) => { const x0 = M + PAD + lw + j * (colW + cg), bx = x0 + 13, bw = colW - 13 - vw, { lo, hi } = sc.get(g), sp = hi - lo || 1, xp = (v) => bx + ((v - lo) / sp) * bw;
+          const w = winner(g.vals[k], g.highers?.[k] ?? g.higher);
+          g.vals[k].forEach((v, i) => { const y0 = yy + 5 + i * (bh + gap), ok = v != null && Number.isFinite(v); tag(x0, y0, i, bh);
+            d.roundRect(bx, y0, bw, bh, 2.4, { fill: mix(cols[i].color, 0.14) });
+            if (ok) { const a = Math.min(xp(0), xp(v)), ww = Math.max(0.8, Math.abs(xp(v) - xp(0))); d.rect(a, y0, ww, bh, { fill: i === w ? cols[i].color : mix(cols[i].color, 0.5) }); }
+            if (lo < 0) d.rect(xp(0) - 0.4, y0 - 1, 0.8, bh + 2, { fill: P.mute });
+            d.text(ok ? (g.texts ? g.texts[k][i] : fmt(v)) : "—", x0 + colW, y0 + 7, { size: 7.4, bold: i === w, color: i === w ? tx[i] : P.soft, align: "right" }); }); });
+        if (kk < ks.length - 1) d.line(M + PAD, yy + rowH, M + W - PAD, yy + rowH, { color: P.rule, width: 0.5 });
+      } }))];
+    };
+    for (let j = 0; j < p.groups.length; j += 2) { if (j) items.push(space(10)); items.push(...band(p.groups.slice(j, j + 2))); }
     for (const s of p.splits || []) {
       items.push(space(12), { h: 12, keepNext: true, draw: (yy) => cap(`${s.label} · left / right`, M + PAD, yy + 7, P.soft) });
       const bh = 10, rowH = n * (bh + 3) + 7, lw = 80, bx = M + PAD + lw, bw = IW - lw - 14;
@@ -254,7 +276,7 @@ export function buildComparePdf(r) {
       } }));
     }
     const sgG = p.groups.find((g) => g.sg);
-    items.push(noteItem(`${sgG ? `Strokes gained ${r.unit} from each ${p.first === "Club" ? "club" : "distance"} (${r.minW}+ shots to count)${two ? "; shots: A · B" : ""}. ` : ""}${p.groups.some((g) => !g.sg) ? "Every other number as the stats file gives it; the better of each in its colour." : ""}${p.splits?.length ? " Left / right: of each one's, the share that went left and right (each bar adds up to 100%)." : ""}`, M + PAD, IW, 8));
+    items.push(noteItem(`${sgG ? `Strokes gained ${r.unit} from each ${p.first === "Club" ? "club" : "distance"} (${r.minW}+ shots to count); under each, its shots (${cols.map((c) => c.tag).join(" · ")}). ` : ""}${p.groups.some((g) => !g.sg) ? "Every other number as the stats file gives it. Each number’s bars share one scale from 0; the better one is in its colour." : ""}${p.splits?.length ? " Left / right: of each one's, the share that went left and right (each bar adds up to 100%)." : ""}`, M + PAD, IW, 8));
     flow(items);
   }
 
