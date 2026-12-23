@@ -258,18 +258,17 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       const sumM = (rounds, key, d) => { let t = 0, any = false; for (const rd of rounds) { const os = (rd.obs || []).filter((o) => o.cat === part && kOf(o.k) === key && Number.isFinite(o.v));
         const use = d !== "*" ? os.filter((o) => o.dist === d) : os.some((o) => !o.dist) ? os.filter((o) => !o.dist) : os; for (const o of use) { t += o.v; any = true; } } return any ? t : null; };
       const shareOf = (rounds, kl, kr, d) => { const L = sumM(rounds, kl, d), R = sumM(rounds, kr, d); const t = (L || 0) + (R || 0); return t ? { pl: (100 * (L || 0)) / t, L: L || 0, R: R || 0 } : null; };
-      const tourOf = (kl, kr, d) => { if (!field) return null; let l = 0, t = 0; for (const p of field) { const a = sumM(p.rounds, kl, d), b = sumM(p.rounds, kr, d); if (a != null || b != null) { l += a || 0; t += (a || 0) + (b || 0); } } return t >= 20 ? { pl: (100 * l) / t } : null; };
       /* (update 1625) the rows as the other stats draw them: the club, its share left, one bar (left filled, right the rest) with
-         the tour's split there as a line on it, its share right */
+         (update 1626) a line at 50% (an even split), its share right */
       const pc = (v) => `${Math.round(v)}%`;
-      const rowEl = (label, v, tv, col) => el("div", { class: "smx-br smx-nopop smx-mdr", style: col ? `--c:${col}` : null, role: "img", "aria-label": `${label}: ${v ? `${pc(v.pl)} left, ${pc(100 - v.pl)} right` : "none"}${tv ? `; tour ${pc(tv.pl)} left` : ""}` }, [
+      const rowEl = (label, v, col) => el("div", { class: "smx-br smx-nopop smx-mdr", style: col ? `--c:${col}` : null, role: "img", "aria-label": `${label}: ${v ? `${pc(v.pl)} left, ${pc(100 - v.pl)} right` : "none"}` }, [
         el("span", { class: "smx-bd" }, label), el("span", { class: "smx-bv num" }, v ? pc(v.pl) : "\u2014"),
-        el("span", { class: "smx-bt", ...(tv ? { "data-tip": `Tour avg: ${pc(tv.pl)} left, ${pc(100 - tv.pl)} right` } : {}) }, v ? [el("i", { class: "l", style: `width:${v.pl.toFixed(1)}%` }), el("i", { class: "r", style: `left:${v.pl.toFixed(1)}%` }), tv ? el("b", { style: `left:${tv.pl.toFixed(1)}%` }) : null] : []),
+        el("span", { class: "smx-bt" }, v ? [el("i", { class: "l", style: `width:${v.pl.toFixed(1)}%` }), el("i", { class: "r", style: `left:${v.pl.toFixed(1)}%` }), el("b", { style: "left:50%" })] : []),
         el("span", { class: "smx-bk num" }, v ? pc(100 - v.pl) : "")]);
-      const grp = (title, kl, kr) => { const rowsM = ["*", ...ds].flatMap((d) => { const vs = sides.map((sd) => shareOf(sd.rounds, kl, kr, d)), tv = !two ? tourOf(kl, kr, d) : null; if (!vs.some(Boolean)) return [];
-          const nm = d === "*" ? "All" : dName(d); return two ? sides.map((sd, i) => rowEl(`${nm} \u00b7 ${sd.tag}`, vs[i], null, sd.col)) : [rowEl(nm, vs[0], tv, null)]; });
+      const grp = (title, kl, kr) => { const rowsM = ["*", ...ds].flatMap((d) => { const vs = sides.map((sd) => shareOf(sd.rounds, kl, kr, d)); if (!vs.some(Boolean)) return [];
+          const nm = d === "*" ? "All" : dName(d); return two ? sides.map((sd, i) => rowEl(`${nm} \u00b7 ${sd.tag}`, vs[i], sd.col)) : [rowEl(nm, vs[0], null)]; });
         return rowsM.length ? el("div", { class: "smx-mdg" }, [el("p", { class: "smx-mdh" }, title), fitC1(el("div", { class: "smx-bars smx-mdbars" }, [
-          el("div", { class: "smx-bh" }, [el("span", {}, "Club"), el("span", { class: "num" }, "Left"), el("span", { class: "smx-mdkey" }, field ? [el("b", {}), " Tour avg"] : null), el("span", { class: "num" }, "Right")]), ...rowsM]))]) : null; };
+          el("div", { class: "smx-bh" }, [el("span", {}, "Club"), el("span", { class: "num" }, "Left"), el("span", { class: "smx-mdkey" }, "50%"), el("span", { class: "num" }, "Right")]), ...rowsM]))]) : null; };
       /* (as the other stats: the club column as wide as its longest name, once it's on the page) */
       function fitC1(bars) { let n = 0; const go = () => { if (!bars.isConnected || !bars.offsetWidth) { if (n++ < 60) requestAnimationFrame(go); return; } const w = Math.max(...[...bars.querySelectorAll(".smx-bd")].map((x) => Math.ceil(x.scrollWidth)), 0); if (w) bars.style.setProperty("--smx-c1", `${w + 2}px`); }; requestAnimationFrame(go); return bars; }
       const gs = [grp("Missed fairways", "missL", "missR"), grp("Foul balls", "foulL", "foulR")].filter(Boolean);
@@ -277,7 +276,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats \u00b7 ${short(stat)}`), el("h2", { class: "smx-h" }, "From every distance")]),
         segEl(), chipsEl(),
         el("div", { class: "pm-pills smx-ddrow" }, [pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); })]),
-        el("div", { class: "smx-md" }, gs.length ? [...gs, el("p", { class: "smx-mdnote" }, `Of the misses, the share left and the share right: each bar adds up to 100%.${field ? " The line: the tour's split there (the ranked players in this view)." : ""}`)] : [el("p", { class: "smx-mdnote" }, "No misses recorded left or right.")]),
+        el("div", { class: "smx-md" }, gs.length ? [...gs, el("p", { class: "smx-mdnote" }, "Of the misses, the share left and the share right: each bar adds up to 100%. The line: 50%, an even split.")] : [el("p", { class: "smx-mdnote" }, "No misses recorded left or right.")]),
       ]);
       return;
     }
