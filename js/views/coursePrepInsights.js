@@ -8,7 +8,7 @@ import { el, mount, infoTip } from "../ui.js";
 import { readFor, playerProfileFrom } from "../calRead.js"; // (update 589)
 import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel } from "../courseHeat.js";
 import { pickWho, playerData, historyBody, hereSummary, mapHerePd } from "./coursePrepExtras.js";
-import { playerTrails, trailSG, bucketOf, skillsOf } from "../courseShots.js";
+import { playerTrails, trailSG, bucketOf, skillsOf, trailRounds } from "../courseShots.js";
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
 import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, setHoleOpener, gainCol } from "./ciCards.js";
 import { playsOf } from "../coursePlays.js"; // (update 1598)
@@ -223,11 +223,11 @@ export function subject(I, mine, key) {
   const holes = {}, top = {}, sgS = {}, sgMeTop = {}, rs = new Set(), rsTop = new Set(), att = {}, topSet = new Set(I.top || []);
   for (const h of Object.keys(I.holes)) { holes[h] = { ...sc(), d: 0 }; top[h] = { ...I.holes[h].top, ...(I.holes[h].dbl?.[2] != null ? { d: I.holes[h].dbl[2] } : {}) }; } /* (update 1368: doubles or worse counted) */
   const k5 = (s) => (s <= -2 ? "e" : s === -1 ? "b" : s === 0 ? "p" : "g");
-  /* (update 1636) only their full rounds (all 18 holes finished), as the player section above counts them from the map's scorecards */
-  const rk = (t) => `${t.y}|${t.e || ""}|${t.r}`; /* (update 1638) a round: its year, tournament and number (two events in a year here are two rounds 1) */
-  const fin = new Map(); for (const t of mine) if (t.s != null) (fin.get(rk(t)) || fin.set(rk(t), new Set()).get(rk(t))).add(Number(t.h));
+  /* (update 1639) their rounds as trailRounds() groups them: the same list the player section above counts */
+  const RS = trailRounds(mine), rkOf = new Map(); for (const [k, R] of RS) for (const t of R.holes.values()) rkOf.set(t, k);
+  const rk = (t) => rkOf.get(t);
   for (const t of mine) {
-    if ((fin.get(rk(t))?.size || 0) < 18) continue;
+    if (!rkOf.has(t)) continue;
     const X = I.holes[t.h]; if (!X) continue;
     const qs = [...t.shots].sort((a, b) => a[0] - b[0]), wasTop = topSet.has(`${key}|${t.y}`);
     for (const q of qs) { const b = bucketOf(q, X.par, false); if (b) att[b] = (att[b] || 0) + 1; }

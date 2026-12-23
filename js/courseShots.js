@@ -179,6 +179,17 @@ export function catOfShot(q, par) { const L = q[3], d = dOf(q); if (L === 4) ret
 /* (update 1628) a hole's strokes gained by part of the game that add up to its SG Total: the start is the field's average on the
    hole that day, the end his score on the card; each shot between from the course's expected strokes (from its lie and
    distance); a spot that can't be valued is joined to the shot before it, so no stroke goes missing */
+/* (update 1639) a player's rounds on a map, from their trails: one list both Player Outlook and the player section above it count,
+   so the two always agree. A round: year · round number, and the tournament only in a year with two of them here (its rows name it).
+   Map key -> { y, e, r, holes: Map(hole -> trail) } */
+export function trailRounds(trails) {
+  const evs = new Map(); for (const t of trails || []) if (t.e) (evs.get(String(t.y)) || evs.set(String(t.y), new Set()).get(String(t.y))).add(t.e);
+  const out = new Map();
+  for (const t of trails || []) { const y = String(t.y), e = (evs.get(y)?.size || 0) > 1 ? t.e || "" : "", k = `${y}|${e}|${t.r}`;
+    const R = out.get(k) || out.set(k, { y, e, r: String(t.r), holes: new Map() }).get(k), h = Number(t.h), o = R.holes.get(h);
+    if (!o || (o.s == null && t.s != null)) R.holes.set(h, t); }
+  return out;
+}
 export function holeCatSG(t, fieldAvg, score, E, into) { /* (update 1636: shared, from sgPremium) */
   const qs = t.shots || []; if (!qs.length) return;
   const V = qs.map((q, i) => { if (i === 0) return fieldAvg; const k = eKey(q[3], dOf(q)); return k != null && E[k] != null ? E[k] : null; });
