@@ -1,366 +1,310 @@
-// (update 211) Compare → "Generate AI Report": a PDF of the comparison on screen, written so anyone can follow it.
-// (update 237) Premium: a dark hero with the verdict in big numbers and a mini leaderboard, a hero card for each
-// selection (its strokes gained, best and worst rounds, and a bar for each part of the game), the verdict and the
-// short version in plain English, highlight cards, then the visuals (where the strokes come from, round by round
-// spread) and the full table side by side. The AI summary, when the service is set up, is the short version.
-import { tieRank } from "./rankTie.js"; // (update 1398)
+// (update 1619) Compare → "PDF report": the results screen on light pages, the same pieces in the same order.
+// Page 1 (always whole on one page): the verdict (who's better, by how much, every box on one strokes-gained line),
+// where it came from (each part), the biggest swings and the card. Then part by part: every distance, strokes gained
+// and every other number side by side (the screen shows one at a time), left / right splits; date by date as a line
+// a box; the tournaments both played (players) or who uses them (products).
 import { PdfDoc, wrap, textWidth } from "./pdfLite.js";
-import { drawEventBars, eventBarsHeight } from "./pdfCharts.js";
 
-const P = { night: "#0a0a0b", night2: "#16201a", panel: "#141815", ink: "#1d1d1f", grey: "#5f6368", soft: "#86868b", faint: "#a1a1a6", hair: "#e3e3e8", mist: "#f5f5f7",
-  gold: "#b08d57", goldLight: "#d4b483", up: "#1e8e4a", upLight: "#7ee2a2", upTint: "#e7f5ec", down: "#d0342c", downLight: "#ff8a80", downTint: "#fdecea", warn: "#b26a00", note: "#faf6ee", track: "#eceef1" };
-const f2 = (v) => (v == null || !Number.isFinite(v) ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
-const tone = (v) => (v == null || Math.abs(v) < 0.005 ? P.grey : v > 0 ? P.up : P.down);
-// the selection colours are made for a dark screen: a deeper shade of each for text and thin lines on white
-const deepen = (hex, k = 0.62) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((x) => Math.round(x * k)); return `#${c.map((x) => x.toString(16).padStart(2, "0")).join("")}`; };
-const ord = (n) => { const t = ["th", "st", "nd", "rd"], v = n % 100; return n + (t[(v - 20) % 10] || t[v] || t[0]); };
+const P = { ink: "#1d1d1f", soft: "#5f6368", mute: "#8e8e93", rule: "#e3e3e8", panel: "#f5f5f7", gold: "#a87f2c", track: "#e3e3e8", warn: "#b26a00", white: "#ffffff" };
+const mix = (hex, k, to = 255) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((x) => Math.round(to + (x - to) * k)); return `#${c.map((x) => x.toString(16).padStart(2, "0")).join("")}`; };
+/* the box colours are made for a dark screen: a deeper shade for text on white */
+const deepen = (hex) => mix(hex, 0.72, 0);
 
 /**
- * r: { title, subtitle, summary (AI text or null), fallback, highlights: [text], lowlights: [text],
- *      sels: [{ name, color, n, events, few, sg: { TOTAL, OTT, APP, ARG, PUTT }, best, worst, median, q1, q3, sd, gaining, rounds: [sg], usualD }],
- *      cats: [[key, label]], verdict: { lines: [text] } | null,
- *      cols: [{ name, n, few }], rows: [{ group?, label, cells: [text], tones: ["up"|"down"|""] }],
- *      usage: { cols: [name], rows: [[label, ...cells]] } | null, notes: [text] }
+ * r (from Compare's reportData): { mode, title, scope, per, unit, fmt, cols: [{ tag, name, color, n, shots }],
+ *   verdict: { level, top, second, gap, two, vals, sub, sure, cap }, where: { title, rows: [{ label, vals, bold }] },
+ *   swings: [{ label, a, b, w, at, bt, gap }], card: [{ label, higher, vals, texts }],
+ *   parts: [{ name, first, dists, groups: [{ label, sg, higher, vals, texts, shots }], splits: [{ label, rows: [{ d, sh: [{ l, r }] }] }] }],
+ *   dates: { unit, lines: [[{ t, v }]] }, same: { both: [{ ev, a, b, w }], wa, wb, ties }, users: [{ i, n, pct, best }], minW }
  */
 export function buildComparePdf(r) {
   const d = new PdfDoc();
-  const M = 44, W = d.W - 2 * M, H = d.H;
-  let y = 0, page = 1;
-  const sels = r.sels || [];
-  const cap = (t, x, yy, color = P.soft, align = "left", size = 7) => d.text(String(t).toUpperCase(), x, yy, { size, bold: true, color, spacing: 1.4, align });
-  const footer = () => { d.line(M, H - 34, M + W, H - 34, { color: P.hair, width: 0.5 }); cap("Tour Analytics  ·  Comparison Report", M, H - 20, P.faint); cap(`Page ${page}`, M + W, H - 20, P.faint, "right"); };
-  const newPage = () => { footer(); d.addPage(); page++; y = 46; };
-  const need = (h) => { if (y + h > H - 50) newPage(); };
-  const section = (kicker, title, room = 60) => { y += 26; /* (update 238: a little more room between sections) */ need(40 + room); d.rect(M, y - 7, 3, 9, { fill: P.gold }); cap(kicker, M + 9, y, P.gold); y += 23; d.text(title, M, y, { size: 17, bold: true, color: P.ink }); y += 14; };
-  const badge = (text, x, yy, fill, color = "#ffffff") => {
-    const T = String(text).toUpperCase(), w = textWidth(T, 7, true) + 1.1 * (T.length - 1) + 16;
-    d.roundRect(x, yy - 10, w, 15, 7.5, { fill });
-    d.text(T, x + 8, yy, { size: 7, bold: true, spacing: 1.1, color });
-    return w;
-  };
-  // a bar from the zero line: rounded at the far end, square at zero
-  const bar = (zx, yy, w, h, v, fill) => {
-    if (v == null || !Number.isFinite(v) || w < 0.5) return;
-    const x0 = v >= 0 ? zx : zx - w, rr = Math.min(h / 2, w / 2);
-    d.roundRect(x0, yy, w, h, rr, { fill });
-    d.rect(v >= 0 ? zx : zx - Math.min(rr, w), yy, Math.min(rr, w), h, { fill });
-  };
-  /* (update 238) bold for what matters: the selections' names, the strokes-gained numbers, and the key words
-     ("unusually good", "probably real" …). **like this** in a text is bold too. */
-  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const KEY = ["unusually good", "unusually bad", "better than usual", "worse than usual", "well above their usual", "below their usual", "above their usual", "about their usual", "is best", "best overall", "trails the rest", "only just",
-    "very likely real", "probably real", "too few rounds", "most consistent", "most up and down", "a hint, not a verdict", "Most of that is"];
-  const emphRe = (() => {
-    const names = [...new Set(sels.map((q) => q.name).filter((n) => n && n.length > 1))].sort((a, b) => b.length - a.length).map(esc);
-    const parts = [...names, "[+\u2212-]\\d+\\.\\d+(?: strokes? per round)?", "\\d+\\.\\d+ strokes? per round", "\\d+(?:\\.\\d+)? (?:better|worse) than", ...KEY.map(esc)];
-    return new RegExp(`\\*\\*(.+?)\\*\\*|(${parts.join("|")})`, "g");
-  })();
-  // a text as words, each bold or not
-  const richWords = (t) => {
-    const out = [], push = (str, b) => { for (const w of str.split(/(\s+)/)) if (w) out.push({ w, b }); };
-    let last = 0;
-    for (const m of String(t).matchAll(emphRe)) { push(t.slice(last, m.index), false); push(m[1] ?? m[2], true); last = m.index + m[0].length; }
-    push(String(t).slice(last), false);
-    return out;
-  };
-  const richWrap = (t, maxW, size) => {
-    const lines = []; let line = [], w = 0;
-    for (const x of richWords(t)) {
-      const ww = textWidth(x.w, size, x.b);
-      if (/^\s+$/.test(x.w)) { if (line.length) { line.push(x); w += ww; } continue; }
-      if (w + ww > maxW && line.length) { while (line.length && /^\s+$/.test(line.at(-1).w)) line.pop(); lines.push(line); line = []; w = 0; }
-      line.push(x); w += ww;
-    }
-    if (line.length) lines.push(line);
-    return lines;
-  };
-  const richLine = (line, x, yy, size, color) => {
-    let cx = x, seg = "", b = null;
-    const flush = () => { if (seg) cx += d.text(seg, cx, yy, { size, bold: b, color: b ? P.ink : color }); seg = ""; };
-    for (const q of line) { if (q.b !== b && !/^\s+$/.test(q.w)) { flush(); b = q.b; } seg += q.w; }
-    flush();
-  };
-  const ranked = [...sels].sort((a, b) => (b.sg.TOTAL ?? -99) - (a.sg.TOTAL ?? -99));
-  const top = ranked[0], second = ranked[1];
+  const M = 36, W = d.W - 2 * M, H = d.H, BOT = H - 46, PAD = 14;
+  const cols = r.cols, n = cols.length, two = n === 2, tx = cols.map((c) => deepen(c.color)), fmt = r.fmt;
+  const gapTxt = (g) => (r.per === "shot" ? Math.abs(g).toFixed(3) : Math.abs(g).toFixed(2));
+  let y = M;
+  const newPage = () => { d.addPage(); y = M; };
+  const cap = (t, x, yy, color = P.mute, size = 6.5, align = "left") => d.text(String(t).toUpperCase(), x, yy, { size, bold: true, color, spacing: 1.1, align });
 
-  /* ---------- the hero ---------- */
-  const heroH = 262;
-  d.gradient(0, 0, d.W, heroH, P.night, P.night2, { dir: "v", steps: 60 });
-  d.gradient(0, heroH - 3, d.W, 3, P.gold, P.goldLight, { dir: "h", steps: 40 });
-  cap("Comparison Report", M, 40, P.goldLight, "left", 7.5);
-  cap(new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), M + W, 40, "#8e8e93", "right", 7);
-  const leftW = W * 0.55;
-  const tl = wrap(r.title, leftW, 22, true).slice(0, 2);
-  tl.forEach((l, i) => d.text(l, M, 70 + i * 25, { size: 22, bold: true, color: "#ffffff" }));
-  let hy = 70 + tl.length * 25 - 6;
-  wrap(r.subtitle || "", leftW, 8.5).slice(0, 2).forEach((l) => { d.text(l, M, hy, { size: 8.5, color: "#8e8e93" }); hy += 11; });
-  hy = Math.max(hy + 10, 128);
-  if (top && second) {
-    // the verdict: who's best, and by how much
-    cap("The verdict", M, hy, "#8e8e93"); hy += 16;
-    d.dot(M + 5, hy - 4, 5, top.color);
-    d.text(wrap(top.name, leftW - 14, 13, true)[0], M + 15, hy, { size: 13, bold: true, color: P.goldLight });
-    const gap = (top.sg.TOTAL ?? 0) - (second.sg.TOTAL ?? 0);
-    d.text(f2(gap), M - 3, hy + 52, { size: 50, bold: true, color: gap >= 0 ? P.upLight : P.downLight, spacing: -1.5 });
-    const gw = textWidth(f2(gap), 50, true) - 1.5 * 4;
-    wrap(`strokes per round ahead of ${second.name}${ranked.length > 2 ? `, the next best of ${ranked.length}` : ""}`, leftW - gw - 14, 9).slice(0, 3).forEach((l, i) => d.text(l, M + gw + 8, hy + 30 + i * 11.5, { size: 9, color: "#c7c7cc" }));
-  } else if (top) {
-    cap("Strokes gained per round", M, hy, "#8e8e93");
-    d.text(f2(top.sg.TOTAL), M - 3, hy + 52, { size: 54, bold: true, color: (top.sg.TOTAL ?? 0) >= 0 ? P.upLight : P.downLight, spacing: -1.5 });
-  }
-  // badges
-  let bx = M;
-  if (r.sure?.word) bx += badge(r.sure.word, bx, heroH - 22, r.sure.tone === "up" ? P.up : r.sure.tone === "warn" ? "#8a5a00" : "#3a3a3c") + 6;
-  bx += badge(`${sels.length} selection${sels.length === 1 ? "" : "s"}`, bx, heroH - 22, "#3a3a3c") + 6;
-  const totalRds = sels.reduce((t, s) => t + (s.n || 0), 0);
-  bx += badge(`${totalRds.toLocaleString()} rounds`, bx, heroH - 22, "#3a3a3c") + 6;
-  // the mini leaderboard (right)
-  {
-    const x0 = M + W * 0.6, w = W * 0.4, list = ranked.slice(0, 6), rowH = 20, top0 = 70;
-    const ht = 30 + list.length * rowH + 8;
-    d.roundRect(x0 - 12, top0 - 18, w + 12, ht, 12, { fill: P.panel });
-    cap("Leaderboard  ·  SG per round", x0, top0 - 2, "#8e8e93", "left", 6.5);
-    const max = Math.max(0.1, ...list.map((s) => Math.abs(s.sg.TOTAL ?? 0)));
-    const anyNeg = list.some((s) => (s.sg.TOTAL ?? 0) < 0), anyPos = list.some((s) => (s.sg.TOTAL ?? 0) > 0);
-    const nameW = 88, valW = 34, bw = w - nameW - valW - 12;
-    const zx = x0 + nameW + (anyNeg && anyPos ? bw / 2 : anyNeg ? bw : 0), half = anyNeg && anyPos ? bw / 2 : bw;
-    list.forEach((s, i) => {
-      const yy = top0 + 16 + i * rowH;
-      const rk0 = tieRank(ranked.map((q) => q.sg.TOTAL ?? -99), s.sg.TOTAL ?? -99); // (update 1398: ties as shown)
-      d.text(String(rk0), x0, yy, { size: 7.5, bold: true, color: rk0 === 1 ? P.goldLight : "#8e8e93" });
-      d.dot(x0 + 13, yy - 2.6, 3, s.color);
-      d.text(wrap(s.name, nameW - 22, 7.5, true)[0], x0 + 20, yy, { size: 7.5, bold: true, color: "#e5e5ea" });
-      d.roundRect(x0 + nameW, yy - 7, bw, 8, 4, { fill: "#20262a" });
-      bar(zx, yy - 7, Math.abs(s.sg.TOTAL ?? 0) / max * half, 8, s.sg.TOTAL ?? 0, s.color);
-      d.text(f2(s.sg.TOTAL), x0 + w - 4, yy, { size: 8, bold: true, color: (s.sg.TOTAL ?? 0) >= 0 ? P.upLight : P.downLight, align: "right" });
+  const fit = (t, maxW, size, bold = false) => { t = String(t); if (textWidth(t, size, bold) <= maxW) return t; while (t.length > 1 && textWidth(`${t}…`, size, bold) > maxW) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
+  const tag = (x, yTop, i, s = 10) => { d.roundRect(x, yTop, s, s, 2.4, { fill: cols[i].color }); d.text(cols[i].tag, x + s / 2, yTop + s * 0.73, { size: s * 0.62, bold: true, color: "#111111", align: "center" }); };
+  const panelBg = (x, yy, w, h) => d.roundRect(x, yy, w, h, 9, { fill: P.panel });
+  const winner = (vals, higher) => { if (higher == null) return -1; const have = vals.map((v, i) => [v, i]).filter(([v]) => v != null); if (have.length < 2) return -1;
+    have.sort((a, b) => (higher ? b[0] - a[0] : a[0] - b[0])); return Math.abs(have[0][0] - have[1][0]) < 1e-9 ? -1 : have[0][1]; };
+  /* words in colours, wrapped: segs [{ t, c, b }] */
+  const richLines = (segs, maxW, size) => {
+    const words = segs.flatMap((s) => String(s.t).split(/(\s+)/).filter(Boolean).map((w) => ({ w, c: s.c, b: s.b })));
+    const lines = []; let line = [], lw = 0;
+    for (const x of words) { const ww = textWidth(x.w, size, x.b); if (/^\s+$/.test(x.w)) { if (line.length) { line.push(x); lw += ww; } continue; }
+      if (lw + ww > maxW && line.length) { while (line.length && /^\s+$/.test(line.at(-1).w)) line.pop(); lines.push(line); line = []; lw = 0; } line.push(x); lw += ww; }
+    if (line.length) lines.push(line); return lines;
+  };
+  const richDraw = (line, x, yy, size) => { let cx = x; for (const q of line) cx += d.text(q.w, cx, yy, { size, bold: q.b, color: q.c }); };
+
+  /* ---------- who's-better tables: a row a distance (or part), a group of columns a number ----------
+     two boxes: strokes gained as A | a bar toward the better | B | the gap (or shots); any other number A | B.
+     More boxes: a column a box. The better in each row bold in its colour. */
+  /* the label column as wide as its longest label (within limits); each number column as wide as its widest number */
+  const planTables = (w, groups, { gap = false, labels = [] } = {}) => {
+    const LBL = Math.max(70, Math.min(w * 0.36, Math.max(0, ...labels.map((l) => textWidth(String(l), 7.8, true))) + 10)), avail = w - LBL, tables = []; let cur = [], used = 0;
+    const need = (g) => Math.max(0, ...g.vals.flatMap((v, k) => v.map((x, i) => (x == null ? 0 : textWidth(g.texts ? g.texts[k][i] : fmt(x), 7.8, true))))) + 8;
+    const colOf = new Map(groups.map((g) => [g, two ? Math.max(40, Math.min(76, need(g))) : Math.max(24, Math.min(60, need(g), avail / n))]));
+    const gw = (g) => (two ? (g.sg ? 2 * colOf.get(g) + 46 + 64 : 2 * colOf.get(g)) : n * colOf.get(g)) + (cur.length ? 8 : 0);
+    for (const g of groups) { const need = gw(g); if (cur.length && used + need > avail) { tables.push(cur); cur = []; used = 0; } used += gw(g); cur.push(g); }
+    if (cur.length) tables.push(cur);
+    return tables.map((gs) => {
+      const C = [];
+      gs.forEach((g, gi) => { const sep = gi > 0;
+        const cw = colOf.get(g);
+        if (two && g.sg) C.push({ g, box: 0, w: cw, sep }, { g, bar: true, w: 64 }, { g, box: 1, w: cw }, { g, extra: g.shots ? "shots" : gap ? "gap" : null, w: g.shots || gap ? 46 : 0 });
+        else cols.forEach((_, i) => C.push({ g, box: i, w: cw, sep: sep && i === 0 })); });
+      let slack = avail - C.reduce((t, c) => t + c.w + (c.sep ? 8 : 0), 0);
+      const bar = C.find((c) => c.bar); if (bar && slack > 0) { const add = Math.min(slack, 110); bar.w += add; slack -= add; }
+      const vc = C.filter((c) => !c.bar && c.w); if (slack > 0 && vc.length) for (const c of vc) c.w += slack / vc.length;
+      return { gs, C, LBL, top: gs.length > 1 || (gs[0].label && !gs[0].plain) };
     });
-    if (ranked.length > list.length) d.text(`+ ${ranked.length - list.length} more`, x0, top0 + 16 + list.length * rowH, { size: 7, color: "#8e8e93" });
-  }
-  y = heroH + 22;
-
-  /* ---------- a hero card for each selection ---------- */
-  {
-    const per = sels.length <= 2 ? sels.length : sels.length === 3 ? 3 : sels.length === 4 ? 4 : 3;
-    const gap = 10, cw = (W - gap * (per - 1)) / Math.max(1, per), cats = r.cats || [];
-    const ch = 132 + cats.length * 13 + (sels.some((s) => wrap(s.name, cw - 24, 10, true).length > 1) ? 12 : 0); // (update 515: room for a two-line name)
-    const rankOf = new Map(ranked.map((s, i) => [s, i + 1]));
-    for (let i = 0; i < ranked.length; i += per) {
-      need(ch + 10);
-      ranked.slice(i, i + per).forEach((s, j) => { /* (update 515: best to worst) */
-        const x = M + j * (cw + gap), yy = y, rk = rankOf.get(s);
-        d.roundRect(x, yy, cw, ch, 10, { fill: P.mist });
-        d.roundRect(x, yy, cw, 5, 2.5, { fill: s.color }); d.rect(x, yy + 2.5, cw, 2.5, { fill: s.color });
-        if (sels.length > 1) badge(rk === 1 ? "Best" : ord(rk), x + 12, yy + 22, rk === 1 ? P.gold : "#8e8e93");
-        const nm = wrap(s.name, cw - 24, 10, true).slice(0, 2);
-        nm.forEach((l, k) => d.text(l, x + 12, yy + (sels.length > 1 ? 40 : 24) + k * 12, { size: 10, bold: true, color: P.ink }));
-        const by = yy + (sels.length > 1 ? 40 : 24) + nm.length * 12 + 26;
-        d.text(f2(s.sg.TOTAL), x + 10, by, { size: 28, bold: true, color: tone(s.sg.TOTAL), spacing: -0.8 });
-        d.text("SG per round", x + 12, by + 12, { size: 7.5, color: P.grey });
-        d.text(`${s.n} rd${s.n === 1 ? "" : "s"}${s.events ? ` · ${s.events} event${s.events === 1 ? "" : "s"}` : ""}${s.few ? " *" : ""}`, x + cw - 12, by + 12, { size: 7.5, bold: true, color: s.few ? P.warn : P.grey, align: "right" });
-        // best / worst / gaining
-        const sy = by + 30, third = (cw - 24) / 3;
-        [["Best", f2(s.best), P.up], ["Worst", f2(s.worst), P.down], ["Gaining", s.gaining == null ? "—" : `${Math.round(s.gaining * 100)}%`, P.ink]].forEach(([l, v, c], k) => {
-          cap(l, x + 12 + k * third, sy, P.soft, "left", 6);
-          d.text(v, x + 12 + k * third, sy + 12, { size: 9.5, bold: true, color: c });
-        });
-        // each part of the game
-        if (cats.length) {
-          const max = Math.max(0.2, ...sels.flatMap((q) => cats.map(([c]) => Math.abs(q.sg[c] ?? 0))));
-          const lx = x + 12, bw = cw - 24 - 46 - 34, zx = lx + 46 + bw / 2;
-          cats.forEach(([c], k) => {
-            const ry = sy + 30 + k * 13, v = s.sg[c];
-            d.text(c, lx, ry, { size: 7, bold: true, color: P.grey });
-            d.roundRect(lx + 46, ry - 6.5, bw, 7, 3.5, { fill: P.track });
-            bar(zx, ry - 6.5, Math.abs(v ?? 0) / max * (bw / 2), 7, v ?? 0, (v ?? 0) >= 0 ? P.up : P.down);
-            d.line(zx, ry - 8, zx, ry + 2, { color: "#000000", width: 0.6 });
-            d.text(f2(v), x + cw - 12, ry, { size: 7.5, bold: true, color: tone(v), align: "right" });
-          });
-        }
-      });
-      y += ch + 10;
-    }
-  }
-
-  /* ---------- the verdict, and the short version ---------- */
-  const noteBox = (title, texts, accent, fill, size = 9.5) => {
-    const lines = texts.flatMap((t, i) => [...richWrap(t, W - 32, size), ...(i < texts.length - 1 ? [[]] : [])]);
-    const h = 30 + lines.length * size * 1.42;
-    need(h + 8);
-    d.roundRect(M, y, W, h, 10, { fill });
-    d.roundRect(M, y, 4, h, 2, { fill: accent });
-    cap(title, M + 16, y + 17, accent, "left", 7.5);
-    lines.forEach((l, i) => richLine(l, M + 16, y + 33 + i * size * 1.42, size, "#3a3a3c"));
-    y += h + 10;
   };
-  y += 4;
-  if (r.verdict?.lines?.length) noteBox("The verdict", r.verdict.lines, P.gold, P.note);
-  // (update 515: no "The short version")
-
-  /* ---------- highlights and lowlights: cards ---------- */
-  // (update 239) full width, one under the other: the insights are sentences with the stats behind them
-  {
-    const hl = r.highlights.length ? r.highlights : ["Nothing stands out above the rest."], ll = r.lowlights.length ? r.lowlights : ["No clear weak spot."];
-    const cw = W - 30, sz = 9.2, lh = 12.6;
-    const cardH = (t) => 18 + richWrap(t, cw, sz).length * lh;
-    section("Highlights", "What stands out", cardH(hl[0]) + 20);
-    const group = (title, list, accent, tint, first) => {
-      if (!first) y += 8;
-      need(20 + cardH(list[0]));
-      cap(title, M, y + 8, accent); y += 16;
-      for (const t of list) {
-        const lines = richWrap(t, cw, sz), h = 18 + lines.length * lh;
-        need(h + 6);
-        d.roundRect(M, y, W, h, 8, { fill: tint });
-        d.roundRect(M, y, 4, h, 2, { fill: accent });
-        lines.forEach((l, i) => richLine(l, M + 16, y + 15 + i * lh, sz, "#3a3a3c"));
-        y += h + 6;
-      }
-    };
-    group("Highlights", hl, P.up, P.upTint, true);
-    group("Lowlights", ll, P.down, P.downTint, false);
-  }
-
-  /* ---------- where the strokes come from: each part of the game, every selection ---------- */
-  const cats = r.cats || [];
-  if (cats.length && sels.length) {
-    const rowH = 11, blockH = 18 + sels.length * rowH + 8;
-    section("By category", "Where the strokes come from", Math.min(cats.length * blockH, 2 * blockH) + 20);
-    d.text("Strokes gained per round in each part of the game. The black line is zero (the tour baseline).", M, y + 1, { size: 8, color: P.grey });
-    y += 14;
-    const max = Math.max(0.2, ...sels.flatMap((s) => cats.map(([c]) => Math.abs(s.sg[c] ?? 0))));
-    const nameW = 130, valW = 46, bw = W - nameW - valW, zx = M + nameW + bw / 2;
-    for (const [c, l] of cats) {
-      need(blockH);
-      d.text(l, M, y + 12, { size: 11, bold: true, color: P.ink });
-      const bestV = Math.max(...sels.map((s) => s.sg[c] ?? -99));
-      y += 18;
-      d.roundRect(M + nameW - 6, y - 2, bw + 12, sels.length * rowH + 4, 6, { fill: P.mist });
-      sels.forEach((s, i) => {
-        const yy = y + i * rowH, v = s.sg[c];
-        d.dot(M + 4, yy + 4, 3, s.color);
-        d.text(wrap(s.name, nameW - 22, 7.5)[0], M + 12, yy + 7, { size: 7.5, color: P.grey });
-        bar(zx, yy + 1, Math.abs(v ?? 0) / max * (bw / 2 - 4), 7, v ?? 0, s.color);
-        d.text(f2(v), M + W, yy + 7.5, { size: 8, bold: v === bestV && sels.length > 1, color: tone(v), align: "right" });
-      });
-      d.line(zx, y - 2, zx, y + sels.length * rowH + 2, { color: "#000000", width: 0.8 });
-      y += sels.length * rowH + 10;
-    }
-  }
-
-  /* ---------- round by round: the spread of each selection ---------- */
-  if (sels.some((s) => s.rounds?.length >= 2)) {
-    const list = sels.filter((s) => s.rounds?.length);
-    const rowH = 26;
-    section("Consistency", "Round by round", list.length * rowH + 50);
-    d.text("Each line runs from the worst round to the best. The box is the middle half of the rounds, the tick the median, the dot the average.", M, y + 1, { size: 8, color: P.grey });
-    y += 16;
-    const all = list.flatMap((s) => s.rounds);
-    const lo = Math.min(-1, Math.floor(Math.min(...all))), hi = Math.max(1, Math.ceil(Math.max(...all)));
-    const nameW = 130, sw = W - nameW - 60, X = (v) => M + nameW + ((v - lo) / (hi - lo)) * sw;
-    const top0 = y;
-    d.roundRect(M + nameW - 8, top0 - 4, sw + 16, list.length * rowH + 24, 8, { fill: P.mist });
-    for (let t = lo; t <= hi; t++) { if ((hi - lo) > 10 && t % 2) continue; d.line(X(t), top0, X(t), top0 + list.length * rowH, { color: t === 0 ? "#000000" : P.hair, width: t === 0 ? 0.8 : 0.5, dash: t === 0 ? null : [1.5, 2] }); d.text(t > 0 ? `+${t}` : String(t).replace("-", "−"), X(t), top0 + list.length * rowH + 12, { size: 6.5, color: P.soft, align: "center" }); }
-    list.forEach((s, i) => {
-      const yy = top0 + i * rowH + rowH / 2, dc = deepen(s.color);
-      d.dot(M + 4, yy - 2.5, 3, s.color);
-      d.text(wrap(s.name, nameW - 22, 8, true)[0], M + 12, yy, { size: 8, bold: true, color: P.ink });
-      d.line(X(s.worst), yy - 2.5, X(s.best), yy - 2.5, { color: dc, width: 1 });
-      if (s.q1 != null && s.q3 != null) d.roundRect(X(s.q1), yy - 8, Math.max(2, X(s.q3) - X(s.q1)), 11, 3, { fill: s.color });
-      if (s.median != null) d.line(X(s.median), yy - 9, X(s.median), yy + 4, { color: "#ffffff", width: 1.6 });
-      d.dot(X(s.sg.TOTAL ?? 0), yy - 2.5, 3.2, P.ink);
-      d.text(s.sd == null ? "" : `±${s.sd.toFixed(1)}`, M + W, yy, { size: 8, bold: true, color: P.grey, align: "right" });
-    });
-    cap("Swing", M + W, top0 - 8, P.soft, "right", 6);
-    y = top0 + list.length * rowH + 22;
-  }
-
-  /* ---------- the numbers: side by side ---------- */
-  const table = (cols, rows, kicker, title, note) => {
-    section(kicker, title, 80);
-    const n = cols.length, labelW = Math.min(170, W * 0.34), cw = (W - labelW) / Math.max(1, n);
-    const xs = cols.map((_, i) => M + labelW + cw * (i + 1) - 8);
-    // (update 515) headings wrapped as they're drawn (capitals, spaced out), so a long product name never runs into the next
-    const capW = (t) => textWidth(t.toUpperCase(), 7, true) + 1.1 * Math.max(0, t.length - 1);
-    const capWrap = (t, maxW) => { const out = []; let line = ""; for (const wd of String(t).split(/\s+/)) { const tryL = line ? `${line} ${wd}` : wd; if (capW(tryL) <= maxW || !line) line = tryL; else { out.push(line); line = wd; } } if (line) out.push(line);
-      return out.flatMap((l) => { if (capW(l) <= maxW) return [l]; const parts = []; let cur = ""; for (const ch of l) { if (capW(cur + ch) > maxW && cur) { parts.push(cur); cur = ch; } else cur += ch; } if (cur) parts.push(cur); return parts; }); };
-    const heads = cols.map((c) => capWrap(`${c.name}${c.few ? " *" : ""}`, cw - 14).slice(0, 5));
-    const hh = Math.max(...heads.map((h) => h.length)) * 9 + 14;
-    const head = () => {
-      d.roundRect(M, y, W, hh, 6, { fill: P.night });
-      heads.forEach((h, i) => { if (cols[i].color) d.dot(xs[i] - textWidth(h[0].toUpperCase(), 7, true) - 1.1 * h[0].length - 6, y + 12.5, 2.6, cols[i].color); h.forEach((l, j) => d.text(l.toUpperCase(), xs[i], y + 15 + j * 9, { size: 7, bold: true, spacing: 1.1, color: cols[i].few ? "#ffb74d" : "#e5e5ea", align: "right" })); });
-      y += hh + 2;
-    };
-    need(hh + 40); head();
-    let zebra = false;
-    for (const row of rows) {
-      if (row.group) { if (y + 40 > H - 50) { newPage(); head(); } y += 16; cap(row.group, M + 4, y, P.gold, "left", 7.5); y += 5; zebra = false; continue; }
-      // (update 515) a long label or cell wraps onto more lines (the row grows) rather than running into the next column
-      const lab = wrap(row.label, labelW - 12, 9, !row.sub).slice(0, 3), cells = row.cells.map((c) => wrap(String(c), cw - 10, 9, true).slice(0, 4));
-      const lines = Math.max(lab.length, ...cells.map((c) => c.length)), rh = 16 + (lines - 1) * 10.5;
-      if (y + rh + 1 > H - 50) { newPage(); head(); }
-      if (zebra) d.rect(M, y, W, rh, { fill: "#fafafc" });
-      zebra = !zebra;
-      lab.forEach((l, k) => d.text(l, M + (row.sub ? 14 : 4), y + 11 + k * 10.5, { size: row.sub ? 8.5 : 9, bold: !row.sub, color: row.sub ? P.grey : P.ink }));
-      cells.forEach((cl, i) => {
-        const t = row.tones?.[i];
-        if ((t === "up" || t === "down") && cl.length === 1) { const tw = textWidth(cl[0], 9, true) + 10; d.roundRect(xs[i] - tw + 5, y + 2.5, tw, 12, 6, { fill: t === "up" ? P.upTint : P.downTint }); }
-        cl.forEach((l, k) => d.text(l, xs[i], y + 11 + k * 10.5, { size: 9, bold: t === "up" || t === "down", color: t === "up" ? P.up : t === "down" ? P.down : P.ink, align: "right" }));
-      });
-      y += rh;
-    }
-    if (note) { y += 12; for (const l of wrap(note, W, 8)) { need(12); d.text(l, M, y, { size: 8, color: P.warn }); y += 11; } }
-    y += 10;
+  const RH = 15;
+  const tableItems = (t, x, rows, { first }) => {
+    const LBL = t.LBL;
+    const hdrH = (t.top ? 12 : 0) + 15;
+    const xs = []; let cx = x + LBL; for (const c of t.C) { if (c.sep) cx += 8; xs.push(cx); cx += c.w; }
+    const mx = new Map(t.gs.map((g) => [g, Math.max(1e-9, ...rows.map((_, k) => (g.vals[k][0] != null && g.vals[k][1] != null ? Math.abs(g.vals[k][1] - g.vals[k][0]) : 0)))]));
+    const hdr = { h: hdrH, keepNext: true, draw: (yy) => {
+      if (t.top) t.gs.forEach((g) => { const ci = t.C.map((c, j) => (c.g === g ? j : -1)).filter((j) => j >= 0), a = xs[ci[0]], b = xs[ci.at(-1)] + t.C[ci.at(-1)].w;
+        if (g.label) cap(fit(g.label, b - a, 6.2, true), (a + b) / 2, yy + 7, P.soft, 6.2, "center"); });
+      const y2 = yy + (t.top ? 12 : 0);
+      cap(first, x, y2 + 9, P.mute, 6.2);
+      t.C.forEach((c, j) => { if (!c.w) return; const r0 = xs[j] + c.w - 3;
+        if (c.box != null) tag(r0 - 10, y2 + 1.5, c.box, 10);
+        else if (c.bar) cap("Who’s better", xs[j] + c.w / 2, y2 + 9, P.mute, 6.2, "center");
+        else if (c.extra) cap(c.extra === "gap" ? "Gap" : "Shots", r0, y2 + 9, P.mute, 6.2, "right"); });
+      d.line(x, yy + hdrH - 1.5, x + LBL + t.C.reduce((s, c) => s + c.w + (c.sep ? 8 : 0), 0), yy + hdrH - 1.5, { color: P.rule, width: 0.7 });
+    } };
+    const wEnd = x + LBL + t.C.reduce((s, c) => s + c.w + (c.sep ? 8 : 0), 0);
+    const items = rows.map((row, k) => ({ h: RH, hdr, draw: (yy) => {
+      const bold = row.bold, by = yy + RH - 4.6;
+      if (bold) d.line(x, yy + 0.5, wEnd, yy + 0.5, { color: "#c7c7cc", width: 1 });
+      d.text(fit(row.label, LBL - 6, 7.8, true), x, by, { size: 7.8, bold: true, color: P.ink });
+      const wins = new Map(t.gs.map((g) => [g, winner(g.vals[k], g.highers ? g.highers[k] : g.higher)]));
+      t.C.forEach((c, j) => { if (!c.w) return; const g = c.g, vals = g.vals[k], w = wins.get(g), r0 = xs[j] + c.w - 3;
+        if (c.sep) d.line(xs[j] - 4, yy + 2, xs[j] - 4, yy + RH - 2, { color: P.rule, width: 0.6 });
+        if (c.box != null) { const v = vals[c.box], t0 = v == null ? "—" : g.texts ? g.texts[k][c.box] : fmt(v), win = w === c.box;
+          d.text(fit(t0, c.w - 4, 7.8, win), r0, by, { size: 7.8, bold: win || bold, color: win ? tx[c.box] : bold ? P.ink : P.soft, align: "right" }); }
+        else if (c.bar) { const bx = xs[j] + 6, bw = c.w - 12, mid = bx + bw / 2, ty = yy + RH / 2 - 2.2;
+          d.rect(bx, ty, bw, 4.4, { fill: P.track });
+          if (w >= 0 && vals[0] != null && vals[1] != null) { const L = Math.min(bw / 2, (Math.abs(vals[1] - vals[0]) / mx.get(g)) * (bw / 2));
+            if (w === 1) d.bar(mid, ty, L, 4.4, 1.5, "right", { fill: cols[1].color }); else d.bar(mid - L, ty, L, 4.4, 1.5, "left", { fill: cols[0].color }); }
+          d.line(mid, ty - 1.6, mid, ty + 6, { color: P.mute, width: 0.6 }); }
+        else if (c.extra === "gap") { const g0 = vals[0] != null && vals[1] != null ? vals[1] - vals[0] : null;
+          d.text(g0 == null ? "—" : w < 0 ? "Level" : `${cols[w].tag} +${g.gapTexts ? g.gapTexts[k] : gapTxt(g0)}`, r0, by, { size: 7.8, bold: true, color: w < 0 ? P.soft : tx[w], align: "right" }); }
+        else if (c.extra === "shots") d.text(g.shots[k].join(" · "), r0, by, { size: 6.6, color: P.mute, align: "right" }); });
+      if (!bold && k < rows.length - 1) d.line(x, yy + RH, wEnd, yy + RH, { color: P.rule, width: 0.5 });
+    } }));
+    return [hdr, ...items];
   };
-  table(r.cols, r.rows, "The numbers", "Side by side", r.cols.some((c) => c.few) ? `* Only a few rounds (${r.cols.filter((c) => c.few).map((c) => `${c.name}: ${c.n}`).join(", ")}), so differences against ${r.cols.filter((c) => c.few).length === 1 ? "it" : "them"} may just be chance.` : null);
-  if (r.usage) table(r.usage.cols.map((name) => ({ name })), r.usage.rows.map(([label, ...cells]) => ({ label, cells })), "Products", "Who uses them, and for how long", null);
-
-  /* ---------- (update 515) products: every event, coloured by the product used in it ---------- */
-  for (const ch of r.eventCharts || []) {
-    const h = eventBarsHeight(W, ch.bars, ch.legend, { gap: 18 });
-    section("By event", ch.title, h + 10);
-    d.text(ch.note || "Strokes gained per round in each tournament, the bar colored by the product used most in it.", M, y + 1, { size: 8, color: P.grey });
-    y += 10; need(h);
-    y += drawEventBars(d, M, y, W, ch.bars, ch.legend, { ink: P.ink, grey: P.grey, hair: P.hair, gap: 18 }); /* (update 516: more room between the bars and the names) */
-  }
-
-  /* ---------- (update 1257) the shot map: every distance against every lie, a grid a stat; each cell the best side there ---------- */
-  if (r.shotMap?.grids?.length) {
-    const SM = r.shotMap, cols0 = r.cols, many = cols0.length > 2;
-    const tint = (hex, k = 0.16) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((x) => Math.round(255 - (255 - x) * k)); return `#${c.map((x) => x.toString(16).padStart(2, "0")).join("")}`; };
-    const key = () => { let x = M; for (const [i, c] of [...cols0.entries()].sort((p0, q0) => String(SM.tags[p0[0]]).localeCompare(String(SM.tags[q0[0]])))) { const t = `${SM.tags[i]}  ${c.name}`; const w = textWidth(t, 8, true) + 22; if (x + w > M + W) { y += 13; x = M; } d.dot(x + 4, y - 2.8, 3.2, c.color || P.gold); d.text(t, x + 11, y, { size: 8, bold: true, color: P.ink }); x += w; } y += 8; };
-    section("Shot map", "Every stat by distance and lie", 120);
-    for (const l of wrap(`Distance down the side, lie across the top. Each cell names the better side from there${many ? " (its letter and number, with how many sides had enough shots)" : ", the better number bold in its colour"}; a side needs 5+ shots to count. Strokes gained a shot is against the tour baseline (0 = tour average).`, W, 8)) { d.text(l, M, y, { size: 8, color: P.grey }); y += 11; }
-    y += 4; key();
-    for (const g of SM.grids) {
-      const nc = g.cols.length, labelW = 58, cw = (W - labelW) / nc, rh = many ? 22 : 24, hh = 16;
-      const gh = 22 + hh + g.rows.length * (rh + 2);
-      if (y + Math.min(gh, 22 + hh + 3 * (rh + 2)) > H - 50) newPage();
-      y += 14; d.text(`${g.partName}  ·  ${g.label}`, M, y, { size: 10.5, bold: true, color: P.ink }); y += 8;
-      const headRow = () => { cap(g.unit || "", M, y + 10, P.soft, "left", 6.5); g.cols.forEach((c, j) => cap(c, M + labelW + cw * j + cw / 2, y + 10, j === 0 ? P.gold : P.soft, "center", 6.5)); y += hh; };
-      headRow();
-      g.cells.forEach((row, ri) => {
-        if (y + rh > H - 50) { newPage(); headRow(); }
-        d.text(g.rows[ri], M + 2, y + rh / 2 + 3, { size: 8.5, bold: true, color: ri === 0 ? P.gold : P.ink });
-        row.forEach((c, j) => {
-          const x = M + labelW + cw * j + 1.5, w = cw - 3, cx = x + w / 2, win = c.win, col = win != null ? cols0[win].color || P.gold : null;
-          d.roundRect(x, y, w, rh, 4, { fill: col ? tint(col, j === 0 || ri === 0 ? 0.22 : 0.16) : c.none ? "#fbfbfd" : "#f3f3f6" });
-          if (c.none) { d.text("·", cx, y + rh / 2 + 3, { size: 9, color: P.faint, align: "center" }); return; }
-          if (many) {
-            if (win == null) { d.text(c.few ? "too few" : "—", cx, y + rh / 2 + 3, { size: 7.5, color: P.faint, align: "center" }); return; }
-            const t = `${SM.tags[win]}  ${c.texts[win]}`;
-            d.text(t, cx, y + 10, { size: 8.5, bold: true, color: deepen(col, 0.7), align: "center" });
-            d.text(`best of ${c.ranked}`, cx, y + 18.5, { size: 6, color: P.soft, align: "center" });
-          } else {
-            c.texts.forEach((t, i) => d.text(`${SM.tags[i]} ${t}`, cx, y + 10 + i * 9.5, { size: 7.8, bold: win === i, color: win === i ? deepen(cols0[i].color || P.gold, 0.7) : c.n[i] >= 5 ? P.grey : P.faint, align: "center" }));
-          }
-        });
-        y += rh + 2;
-      });
+  const tableH = (t, rows) => (t.top ? 12 : 0) + 15 + rows.length * RH;
+  const noteLines = (t, w) => wrap(t, w, 6.8);
+  const noteItem = (t, x, w, top = 5) => { const L = noteLines(t, w); return { h: top + L.length * 9, draw: (yy) => L.forEach((l, i) => d.text(l, x, yy + top + 6 + i * 9, { size: 6.8, color: P.mute })) }; };
+  const headItem = (x, kick, title, w) => { const T = title ? wrap(title, w, 12, true).slice(0, 2) : []; return { h: 12 + T.length * 15 + (T.length ? 4 : 0), keepNext: true, draw: (yy) => { cap(kick, x, yy + 6, P.gold, 6.5); T.forEach((l, i) => d.text(l, x, yy + 22 + i * 15, { size: 12, bold: true, color: P.ink })); } }; };
+  const space = (h) => ({ h, draw: () => {} });
+  /* a panel from items, across pages when it must (a table's header again on the next) */
+  const flow = (items0, gapAfter = 10, { split = false } = {}) => {
+    const items = [...items0]; let i = 0;
+    const whole = 2 * PAD + items.reduce((t, it) => t + it.h, 0);
+    if (!split && y > M + 1 && y + whole > BOT && whole <= BOT - M) newPage(); /* a panel that fits on a page of its own starts one, not split */
+    while (i < items.length) {
+      const first = items[i].h + (items[i].keepNext && items[i + 1] ? items[i + 1].h + (items[i + 1].keepNext && items[i + 2] ? items[i + 2].h : 0) : 0);
+      if (y > M + 1 && y + PAD + first > BOT - PAD) newPage();
+      const piece = []; let h = PAD;
+      while (i < items.length) { const it = items[i], need = it.h + (it.keepNext && items[i + 1] ? items[i + 1].h : 0); if (piece.length && y + h + need > BOT - PAD) break; piece.push(it); h += it.h; i++; }
+      h += PAD; panelBg(M, y, W, h); let yy = y + PAD; for (const it of piece) { it.draw(yy); yy += it.h; } y += h;
+      if (i < items.length) { newPage(); if (items[i].hdr) items.splice(i, 0, items[i].hdr); }
     }
-    y += 6;
+    y += gapAfter;
+  };
+
+  /* ================= page 1: masthead, the verdict, where it came from + swings, the card ================= */
+  {
+    cap(`${r.mode} · Comparison report`, M, y + 7, P.gold, 6.8);
+    const T = wrap(r.title, W - 130, 20, true).slice(0, 2);
+    T.forEach((l, i) => d.text(l, M, y + 29 + i * 22, { size: 20, bold: true, color: P.ink }));
+    let yy = y + 29 + (T.length - 1) * 22 + 13;
+    const sc = wrap(r.scope || "", W - 130, 7.8).slice(0, 2); sc.forEach((l) => { d.text(l, M, yy, { size: 7.8, color: P.soft }); yy += 10; });
+    d.text(new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), M + W, y + 21, { size: 7, color: P.mute, align: "right" });
+    d.text(`${cols.reduce((t, c) => t + (c.n || 0), 0).toLocaleString()} rounds · ${Math.round(cols.reduce((t, c) => t + (c.shots || 0), 0)).toLocaleString()} shots`, M + W, y + 31, { size: 7, color: P.mute, align: "right" });
+    y = yy + 2; d.rect(M, y, W, 1.4, { fill: P.gold }); y += 10;
+  }
+  const V = r.verdict, IW = W - 2 * PAD;
+  {
+    const per = Math.min(n, 4), gap = 7, cw = (IW - gap * (per - 1)) / per, idRows = Math.ceil(n / per), idH = 30;
+    const lead = V.level ? null : V.top, tcol = lead == null ? P.ink : tx[lead];
+    const hlSegs = V.level ? [{ t: "Dead level", c: P.ink, b: true }] : V.two
+      ? [{ t: cols[lead].name, c: tcol, b: true }, { t: " is ", c: P.ink, b: true }, { t: `${V.gap} strokes`, c: tcol, b: true }, { t: ` ${r.unit} better`, c: P.ink, b: true }]
+      : [{ t: cols[lead].name, c: tcol, b: true }, { t: " leads by ", c: P.ink, b: true }, { t: `${V.gap} strokes`, c: tcol, b: true }, { t: ` ${r.unit} over ${cols[V.second].name}`, c: P.ink, b: true }];
+    const HL = richLines(hlSegs, IW, 17).slice(0, 3), SUB = richLines([{ t: V.sub ? `${V.sub} ` : "", c: P.soft }, { t: V.sure || "", c: P.ink, b: true }], IW, 8.2).slice(0, 3);
+    const lineH = 58, h = PAD + 12 + idRows * (idH + 6) + 4 + HL.length * 20 + 4 + SUB.length * 11 + 4 + lineH + 12 + PAD - 6;
+    panelBg(M, y, W, h);
+    let yy = y + PAD; cap("The verdict", M + PAD, yy + 6, P.gold); yy += 12;
+    cols.forEach((c, i) => { const x = M + PAD + (i % per) * (cw + gap), y0 = yy + Math.floor(i / per) * (idH + 6);
+      d.roundRect(x, y0, cw, idH, 6, { stroke: c.color, lineWidth: 1, fill: P.white });
+      d.dot(x + 15, y0 + idH / 2, 8.5, c.color); d.dot(x + 15, y0 + idH / 2, 7.3, P.white);
+      d.text(c.tag, x + 15, y0 + idH / 2 + 2.8, { size: 8, bold: true, color: tx[i], align: "center" });
+      d.text(fit(c.name, cw - 36, 8.6, true), x + 29, y0 + 13, { size: 8.6, bold: true, color: P.ink });
+      d.text(fit(`${Math.round(c.n).toLocaleString()} round${c.n === 1 ? "" : "s"} · ${Math.round(c.shots).toLocaleString()} shots${c.n < 5 ? " · only a few rounds" : ""}`, cw - 36, 6.8), x + 29, y0 + 23, { size: 6.8, color: c.n < 5 ? P.warn : P.soft }); });
+    yy += idRows * (idH + 6) + 4;
+    HL.forEach((l, i) => richDraw(l, M + PAD, yy + 15 + i * 20, 17)); yy += HL.length * 20 + 4;
+    SUB.forEach((l, i) => richDraw(l, M + PAD, yy + 8 + i * 11, 8.2)); yy += SUB.length * 11 + 4;
+    /* the number line: every box on one strokes-gained line, 0 marked */
+    const vs = V.vals.filter((v) => v != null); let lo = Math.min(0, ...vs), hi = Math.max(0, ...vs); const pd = (hi - lo) * 0.12 || 0.5; lo -= pd; hi += pd;
+    const x0 = M + PAD + 24, x1 = M + W - PAD - 24, X = (v) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0), ay = yy + 24;
+    d.line(M + PAD, ay, M + W - PAD, ay, { color: P.rule, width: 1.4 });
+    const by = cols.map((c, i) => ({ i, v: V.vals[i] })).filter((o) => o.v != null).sort((a, b) => a.v - b.v);
+    if (by.length > 1) d.rect(X(by[0].v), ay - 1.8, X(by.at(-1).v) - X(by[0].v), 3.6, { fill: mix(cols[lead ?? by.at(-1).i].color, 0.45) });
+    d.line(X(0), ay - 8, X(0), ay + 8, { color: P.soft, width: 0.8 }); d.text("0", X(0), ay + 15, { size: 6, color: P.mute, align: "center" });
+    by.forEach((o, k) => { const x = X(o.v); d.dot(x, ay, 4.2, P.white); d.dot(x, ay, 3.2, cols[o.i].color);
+      const up = k % 2 === 1 || by.length === 1 ? true : false, t = fmt(o.v), tw = textWidth(t, 11, true) + 3 + textWidth(cols[o.i].tag, 6.5, true);
+      const lx = Math.max(M + PAD, Math.min(M + W - PAD - tw, x - tw / 2)), ly = up ? ay - 10 : ay + 23;
+      d.text(t, lx, ly, { size: 11, bold: true, color: tx[o.i] }); d.text(cols[o.i].tag, lx + textWidth(t, 11, true) + 3, ly, { size: 6.5, bold: true, color: P.soft }); });
+    yy += lineH;
+    d.text(V.cap, M + W / 2, yy + 4, { size: 6.6, color: P.mute, align: "center" });
+    y += h + 8;
+  }
+  /* where it came from | the biggest swings */
+  {
+    const sw = r.swings || [], hasSw = sw.length > 0, gapC = 8, stack = n > 3, lw = hasSw && !stack ? W * 0.57 : W, rw = stack ? W : W - lw - gapC;
+    const grp = { label: "", plain: true, sg: true, higher: true, vals: r.where.rows.map((x) => x.vals), texts: null };
+    const [t] = planTables(lw - 2 * PAD, [grp], { gap: two, labels: r.where.rows.map((x) => x.label) });
+    const note = `Strokes gained ${r.unit} in each part.${two ? " Gap: who is better, and by how much." : " The best in each row in its colour."}`;
+    const nl = noteLines(note, lw - 2 * PAD), hdL = 12 + 19;
+    const hL = PAD + hdL + tableH(t, r.where.rows) + 5 + nl.length * 9 + PAD;
+    const swC = stack ? 2 : 1, swH = 26, hR = hasSw ? PAD + hdL + Math.ceil(sw.length / swC) * swH + 5 + (stack ? 9 : 18) + PAD : 0, h = stack ? hL : Math.max(hL, hR);
+    panelBg(M, y, lw, h);
+    headItem(M + PAD, "Where it came from", r.where.title, lw - 2 * PAD).draw(y + PAD);
+    let yy = y + PAD + hdL; for (const it of tableItems(t, M + PAD, r.where.rows, { first: "Part" })) { it.draw(yy); yy += it.h; }
+    nl.forEach((l, i) => d.text(l, M + PAD, yy + 11 + i * 9, { size: 6.8, color: P.mute }));
+    if (hasSw) {
+      if (stack) y += h + 8; /* many boxes: where it came from takes the width, the swings under it */
+      const x = stack ? M : M + lw + gapC, hh = stack ? hR : h, y0 = y; panelBg(x, y0, rw, hh);
+      headItem(x + PAD, "Biggest swings", "Where they differ most", rw - 2 * PAD).draw(y0 + PAD);
+      let sy = y0 + PAD + hdL;
+      const cw2 = (rw - 2 * PAD - (swC - 1) * 16) / swC;
+      sw.forEach((s, k) => { const vt = `${cols[s.w].tag} +${s.gap}`, vw = textWidth(vt, 10, true), cx = x + PAD + (k % swC) * (cw2 + 16), ry = sy + Math.floor(k / swC) * swH;
+        d.text(fit(s.label, cw2 - vw - 8, 8.4, true), cx, ry + 10, { size: 8.4, bold: true, color: P.ink });
+        d.text(`${cols[s.at].tag} ${fmt(s.a)} · ${cols[s.bt].tag} ${fmt(s.b)}`, cx, ry + 19.5, { size: 6.6, color: P.mute });
+        d.text(vt, cx + cw2, ry + 14, { size: 10, bold: true, color: tx[s.w], align: "right" });
+        if (Math.floor(k / swC) < Math.ceil(sw.length / swC) - 1) d.line(cx, ry + swH - 1, cx + cw2, ry + swH - 1, { color: P.rule, width: 0.5 }); });
+      sy += Math.ceil(sw.length / swC) * swH;
+      wrap(`Strokes gained ${r.unit}: the distances where ${two ? "A and B" : `${cols[sw[0].at].tag} and ${cols[sw[0].bt].tag}`} differ most (10+ shots each).`, rw - 2 * PAD, 6.8).slice(0, stack ? 1 : 2).forEach((l, i) => d.text(l, x + PAD, sy + 11 + i * 9, { size: 6.8, color: P.mute }));
+    }
+    y += stack && hasSw ? hR + 8 : h + 8;
+  }
+  /* the card: as many tiles a row as it takes to fit the rest of the page */
+  const tileDraw = (x, yy, w, th, c, vs) => {
+    d.roundRect(x, yy, w, th, 5, { fill: P.white, stroke: P.rule, lineWidth: 0.6 });
+    cap(fit(c.label.toUpperCase(), w - 12, vs * 0.62, true), x + 6, yy + th * 0.36, P.mute, vs * 0.62);
+    const best = winner(c.vals, c.higher), sep = two ? " vs " : " · ";
+    let size = vs; const total = (s) => c.texts.reduce((t, q, i) => t + textWidth(q, s, true) + (i ? textWidth(sep, s * 0.7) : 0), 0);
+    while (size > 5.5 && total(size) > w - 12) size -= 0.5;
+    let cx = x + 6; const ly = yy + th - th * 0.24;
+    c.texts.forEach((q, i) => { if (i) cx += d.text(sep, cx, ly, { size: size * 0.7, color: P.mute }); cx += d.text(q, cx, ly, { size, bold: true, color: i === best ? tx[i] : P.ink }); });
+  };
+  let cardRest = [];
+  if (r.card?.length && !two) { /* (3+ boxes: a table, a column a box, so every number shows whose it is; on to page 2 only if it must) */
+    const g = { label: "", plain: true, highers: r.card.map((c) => c.higher), vals: r.card.map((c) => c.vals), texts: r.card.map((c) => c.texts) };
+    const ts = planTables(IW, [g], { labels: r.card.map((c) => c.label) }), items = [headItem(M + PAD, "The card", "Scoring", IW)];
+    ts.forEach((t, k) => { if (k) items.push(space(10)); items.push(...tableItems(t, M + PAD, r.card.map((c) => ({ label: c.label })), { first: "Stat" })); });
+    const room = Math.floor((BOT - 2 * PAD - y - 31 - (ts[0].top ? 12 : 0) - 15) / RH); /* at least 4 rows here, else it starts the next page */
+    if (room < Math.min(4, r.card.length)) newPage();
+    flow(items, 8, { split: true });
+  } else if (r.card?.length) {
+    const tiles = r.card, avail = BOT - y - 2 * PAD - 31, opts = two ? [4, 5, 6] : n <= 4 ? [3, 4] : [2, 3];
+    let per = opts.at(-1), th = 26, vs = 9;
+    for (const p of opts) { if (Math.ceil(tiles.length / p) * 38 <= avail) { per = p; th = 32; vs = 10.5; break; } }
+    if (th === 26) { const rows = Math.floor((avail + 5) / (th + 5)); cardRest = tiles.slice(rows * per); }
+    const shown = tiles.slice(0, tiles.length - cardRest.length), gap = 6, tw = (IW - gap * (per - 1)) / per, rowsN = Math.ceil(shown.length / per);
+    const h = PAD + 31 + rowsN * (th + (th === 32 ? 6 : 5)) - 5 + PAD;
+    panelBg(M, y, W, h); headItem(M + PAD, "The card", "Scoring", IW).draw(y + PAD);
+    shown.forEach((c, k) => tileDraw(M + PAD + (k % per) * (tw + gap), y + PAD + 31 + Math.floor(k / per) * (th + (th === 32 ? 6 : 5)), tw, th, c, vs));
+    y += h + 8;
   }
 
-  /* (update 516: no "How to read this") */
-  footer();
+  /* ================= part by part ================= */
+  if (d.pages.length === 1) newPage();
+  if (cardRest.length) { const per = two ? 5 : 3, gap = 6, tw = (IW - gap * (per - 1)) / per;
+    flow([headItem(M + PAD, "The card", "Scoring, continued", IW), ...Array.from({ length: Math.ceil(cardRest.length / per) }, (_, k) => ({ h: 37, draw: (yy) => cardRest.slice(k * per, k * per + per).forEach((c, j) => tileDraw(M + PAD + j * (tw + gap), yy, tw, 32, c, 10)) }))]); }
+  for (const p of r.parts || []) {
+    const items = [headItem(M + PAD, "Part by part", `${p.name}, every ${p.first === "Club" ? "club" : "distance"}`, IW)];
+    const rows = p.dists.map((x) => ({ label: x }));
+    const ts = planTables(IW, p.groups, { labels: p.dists });
+    ts.forEach((t, k) => { if (k) items.push(space(10)); items.push(...tableItems(t, M + PAD, rows, { first: p.first })); });
+    for (const s of p.splits || []) {
+      items.push(space(12), { h: 12, keepNext: true, draw: (yy) => cap(`${s.label} · left / right`, M + PAD, yy + 7, P.soft) });
+      const bh = 10, rowH = n * (bh + 3) + 7, lw = 80, bx = M + PAD + lw, bw = IW - lw - 14;
+      s.rows.forEach((row, k) => items.push({ h: rowH, draw: (yy) => {
+        d.text(fit(row.d, lw - 8, 7.8, true), M + PAD, yy + rowH / 2 + 2.5, { size: 7.8, bold: true, color: P.ink });
+        row.sh.forEach((v, i) => { const y0 = yy + 3 + i * (bh + 3); tag(bx, y0, i, bh);
+          const t = v ? v.l + v.r : 0, x = bx + 14;
+          if (!t) { d.text("None", x, y0 + 7.5, { size: 6.6, color: P.mute }); return; }
+          const pl = v.l / t, lwid = bw * pl;
+          d.roundRect(x, y0, bw, bh, 2.5, { fill: mix(cols[i].color, 0.3) }); if (lwid > 0.5) d.bar(x, y0, lwid, bh, 2.5, "left", { fill: cols[i].color });
+          if (pl >= 0.12) d.text(`${Math.round(pl * 100)}% L`, x + 5, y0 + 7.2, { size: 6.4, bold: true, color: "#111111" });
+          if (1 - pl >= 0.12) d.text(`${100 - Math.round(pl * 100)}% R`, x + bw - 5, y0 + 7.2, { size: 6.4, bold: true, color: P.ink, align: "right" }); });
+        if (k < s.rows.length - 1) d.line(M + PAD, yy + rowH, M + W - PAD, yy + rowH, { color: P.rule, width: 0.5 });
+      } }));
+    }
+    const sgG = p.groups.find((g) => g.sg);
+    items.push(noteItem(`${sgG ? `Strokes gained ${r.unit} from each ${p.first === "Club" ? "club" : "distance"} (${r.minW}+ shots to count)${two ? "; shots: A · B" : ""}. ` : ""}${p.groups.some((g) => !g.sg) ? "Every other number as the stats file gives it; the better of each in its colour." : ""}${p.splits?.length ? " Left / right: of each one's, the share that went left and right (each bar adds up to 100%)." : ""}`, M + PAD, IW, 8));
+    flow(items);
+  }
+
+  /* ================= date by date: a line a box ================= */
+  if (r.dates) {
+    const L = r.dates.lines, all = L.flat(), ts = all.map((p) => p.t), t0 = Math.min(...ts), t1 = Math.max(...ts), vs = all.map((p) => p.v);
+    const nice = (lo, hi) => { const span = hi - lo || 1, raw = span / 4, mag = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw) || raw;
+      const a = Math.floor(lo / st) * st, b = Math.ceil(hi / st) * st, out = []; for (let v = a; v <= b + st / 2; v += st) out.push(Math.round(v / st) * st); return { lo: a, hi: b, ticks: out, st }; };
+    const yr = nice(Math.min(0, ...vs), Math.max(0, ...vs)), ch = 150, axL = 34;
+    const unitW = { date: "on each date", week: "each week", month: "each month" }[r.dates.unit];
+    const legend = { h: 16, draw: (yy) => { let x = M + PAD; cols.forEach((c, i) => { const t = fit(c.name, 150, 7.6, true), w = 12 + textWidth(t, 7.6, true) + 14; if (x + w > M + W - PAD) return; tag(x, yy + 2, i, 9); d.text(t, x + 12, yy + 9.2, { size: 7.6, bold: true, color: P.ink }); x += w; }); } };
+    const chart = { h: ch + 18, draw: (yy) => {
+      const X0 = M + PAD + axL, X1 = M + W - PAD - 4, Y = (v) => yy + ch - ((v - yr.lo) / (yr.hi - yr.lo || 1)) * ch, X = (t) => (t1 > t0 ? X0 + ((t - t0) / (t1 - t0)) * (X1 - X0) : (X0 + X1) / 2);
+      for (const v of yr.ticks) { const zy = Y(v), z = Math.abs(v) < 1e-9; d.line(X0, zy, X1, zy, { color: z ? P.soft : P.rule, width: z ? 0.9 : 0.5, dash: z ? null : [1.5, 2] });
+        d.text(z ? "0" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(yr.st < 0.01 ? 3 : yr.st < 0.1 ? 2 : 1)}`, X0 - 5, zy + 2.4, { size: 6.2, color: P.mute, align: "right" }); }
+      const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const s = new Date(t0); let m = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), 1)), lastX = -1e9;
+      while (m.getTime() <= t1) { const x = X(m.getTime()); if (x >= X0 - 1) { d.line(x, yy, x, yy + ch, { color: P.rule, width: 0.4 }); if (x - lastX >= 42 && x + 20 <= X1 + 10) { d.text(`${MON[m.getUTCMonth()]} ${String(m.getUTCFullYear()).slice(2)}`, x + 2, yy + ch + 11, { size: 6.2, color: P.mute }); lastX = x; } }
+        m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1)); }
+      L.forEach((pts, i) => { if (!pts.length) return; const xy = pts.map((p) => [X(p.t), Y(p.v)]);
+        d.polyline(xy, { color: cols[i].color, width: 1.5 }); if (pts.length <= 45) for (const [x, y0] of xy) d.dot(x, y0, 1.7, cols[i].color); });
+    } };
+    flow([headItem(M + PAD, r.dates.unit === "date" ? "Date by date" : r.dates.unit === "week" ? "Week by week" : "Month by month", `Strokes gained ${r.unit} ${unitW}`, IW), legend, space(4), chart,
+      noteItem(`A line for each, in their colours, with a point for each ${r.dates.unit}: above 0 strokes gained, below lost.${r.dates.unit === "date" ? "" : ` (Too many dates for a point each: a ${r.dates.unit} is its rounds together.)`}`, M + PAD, IW)]);
+  }
+
+  /* ================= the same tournaments (players) ================= */
+  if (r.same?.both?.length && two) {
+    const S0 = r.same, rows = S0.both.slice(0, 12);
+    const g = { label: "", plain: true, sg: true, higher: true, vals: rows.map((x) => [x.a, x.b]), texts: rows.map((x) => [x.a, x.b].map((v) => `${v >= 0.005 ? "+" : v <= -0.005 ? "−" : ""}${Math.abs(v).toFixed(2)}`)), gapTexts: rows.map((x) => Math.abs(x.a - x.b).toFixed(2)) };
+    const [t] = planTables(IW, [g], { gap: true, labels: rows.map((x) => x.ev) });
+    flow([headItem(M + PAD, "Same tournament", `Head to head where both played: ${cols[0].tag} ${S0.wa} · ${cols[1].tag} ${S0.wb}${S0.ties ? ` · ${S0.ties} tie${S0.ties > 1 ? "s" : ""}` : ""}`, IW),
+      ...tableItems(t, M + PAD, rows.map((x) => ({ label: x.ev })), { first: "Tournament" }),
+      noteItem(`Strokes gained per round in each tournament they both played${S0.both.length > rows.length ? ` (the latest ${rows.length} of ${S0.both.length})` : ""}.`, M + PAD, IW, 8)]);
+  }
+  /* ================= who uses them (products) ================= */
+  if (r.users?.length) {
+    flow([headItem(M + PAD, "Who uses them", "Players, and who it works for", IW),
+      ...r.users.map((u, k) => ({ h: 34, draw: (yy) => { tag(M + PAD, yy + 3, u.i, 10); d.text(fit(cols[u.i].name, IW - 20, 8.6, true), M + PAD + 15, yy + 11, { size: 8.6, bold: true, color: P.ink });
+        d.text(`${u.n} player${u.n === 1 ? "" : "s"}${u.pct != null ? ` · ${u.pct}% of them gain strokes with it` : ""}`, M + PAD + 15, yy + 21, { size: 7.2, color: P.soft });
+        if (u.best?.length) d.text(fit(`Best with it: ${u.best.join(", ")}`, IW - 15, 7), M + PAD + 15, yy + 30, { size: 7, color: P.mute });
+        if (k < r.users.length - 1) d.line(M + PAD, yy + 33.5, M + W - PAD, yy + 33.5, { color: P.rule, width: 0.5 }); } })),
+      noteItem("Best with it: strokes gained per shot with that product, among players who hit it enough to count (40+ shots).", M + PAD, IW, 8)]);
+  }
+
+  /* footers, now the page count is known */
+  const N = d.pages.length;
+  d.pages.forEach((ops, i) => { d.ops = ops;
+    d.line(M, H - 30, M + W, H - 30, { color: P.rule, width: 0.6 });
+    cap("Tour Analytics · Comparison report", M, H - 18, P.mute, 6.2);
+    cap(`${fit(r.title, 260, 6.2, true)} · Page ${i + 1} of ${N}`, M + W, H - 18, P.mute, 6.2, "right"); });
   return d.output();
 }

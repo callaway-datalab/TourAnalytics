@@ -25,7 +25,7 @@ export function toWinAnsi(str) {
   }
   return out;
 }
-const charW = (c, bold) => (c >= 32 && c <= 126 ? (bold ? W_BOLD : W_REG)[c - 32] : c === 0x95 ? 350 : c === 0x96 ? 556 : c === 0x97 ? 1000 : c === 0x85 ? 1000 : 556);
+const charW = (c, bold) => (c >= 32 && c <= 126 ? (bold ? W_BOLD : W_REG)[c - 32] : c === 0x95 ? 350 : c === 0xb7 ? 278 : c === 0x96 ? 556 : c === 0x97 ? 1000 : c === 0x85 ? 1000 : 556);
 
 export function textWidth(str, size, bold = false) {
   return toWinAnsi(str).reduce((t, c) => t + charW(c, bold), 0) * size / 1000;
