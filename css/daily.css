@@ -7027,3 +7027,8 @@ html[data-theme] .td.cx .cx2-sbar i.l { background: var(--c); color: #111; justi
 html[data-theme] .td.cx .cx2-sbar i.r { background: color-mix(in srgb, var(--c) 30%, var(--td-paper)); color: var(--td-ink); justify-content: flex-end; padding-right: 8px; }
 html[data-theme] .td.cx .cx2-snone { font-size: 12px; color: var(--td-mute); }
 @media (max-width: 520px) { html[data-theme] .td.cx .cx2-srow { grid-template-columns: 1fr; gap: 6px; } }
+/* (update 1617) Where the Top 10 gain: a clear line under each total; bars square where they start (at 0) */
+html[data-theme] .ci8-gr.tot { border-bottom: 3px solid color-mix(in srgb, var(--ink) 30%, transparent); padding-bottom: 12px; margin-bottom: 6px; }
+html[data-theme] .ci8-gt.z0 { border-radius: 0 3px 3px 0; }
+html[data-theme] .ci8-gt i.gv { border-radius: 0 3px 3px 0; }
+html[data-theme] .ci8-gt i.neg { border-radius: 3px 0 0 3px; }

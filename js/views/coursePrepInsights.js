@@ -10,7 +10,7 @@ import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel } from "../cour
 import { pickWho, playerData, historyBody, hereSummary } from "./coursePrepExtras.js";
 import { playerTrails, trailSG, bucketOf, skillsOf } from "../courseShots.js";
 import { courseStrategy } from "../courseStrategy.js"; // (update 1066: Home's Course Strategy here too)
-import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, setHoleOpener, gradBar } from "./ciCards.js";
+import { scoresCard, parCard, openHoleCard, playerCard, dblRows, playsCard, winsCard, holesExplorer, setHoleOpener } from "./ciCards.js";
 import { playsOf } from "../coursePlays.js"; // (update 1598)
 import { holeCalls, parScoring } from "../courseCalls.js"; // (update 1200: the new page)
 // (update 951) a phone: the field's lie / distance detail (about 30 MB unpacked) isn't loaded here on top of the course maps; it ran
@@ -199,6 +199,8 @@ function skillDbl(sm, who, course, pair) {
   return sec("SKILL IMPORTANCE \u2013 PERFORMANCE VS TOP 10 FINISHERS", [d ? el("div", { class: "ci2-vcol ci-dparts" }, [el("h3", { class: "ci2-sub" }, "Parts of the game \u00b7 strokes gained a round"), d]) : null, pair].filter(Boolean),
     `${who.label} (filled) against the Top 10 finishers at ${course.name} (hollow), each season’s own Top 10 · strokes gained a round · green: ahead, red: behind · tap a hole to open it`, "ci-sk");
 }
+/* (update 1617) a gap's colour by its size: red at 0, yellow half way, green at the most (below 0: red) */
+const rygOf = (f) => { f = Math.max(0, Math.min(1, f)); return f <= 0.5 ? `color-mix(in oklab, #f2c94c ${Math.round(200 * f)}%, var(--pm-loss))` : `color-mix(in oklab, #34c759 ${Math.round(200 * (f - 0.5))}%, #f2c94c)`; };
 function skillChart(c, kick, key = null, scale = null) { /* (update 1598) one bar a row: the gap (how much more the Top 10 gain a round), on a
    scale shared across the four parts (the totals on one, every distance or club on another); the two numbers under the row's name */
   const rows = (c.rows || []).filter((r) => r.a != null && r.b != null); if (!rows.length) return null;
@@ -209,7 +211,7 @@ function skillChart(c, kick, key = null, scale = null) { /* (update 1598) one ba
       return el("div", { class: `ci8-gr${i === 0 ? " tot" : ""}${key && r.k === key ? " key" : ""}` }, [
         el("span", { class: "ci8-gl" }, [el("b", {}, r.k), key && r.k === key ? el("em", { class: "ci8-tag" }, "Key") : null]),
         el("b", { class: `ci8-gv num ${g >= 0.005 ? "up" : g <= -0.005 ? "dn" : ""}` }, f2(g)),
-        el("span", { class: "ci8-gt", style: `--z:${Z}%` }, g >= 0 ? gradBar(g, m, `left:${Z}%;width:${w.toFixed(1)}%`) : el("i", { class: "neg", style: `left:${(Z - w).toFixed(1)}%;width:${w.toFixed(1)}%` })),
+        el("span", { class: `ci8-gt${Z ? "" : " z0"}`, style: `--z:${Z}%` }, g >= 0 ? el("i", { class: "gv", style: `left:${Z}%;width:${w.toFixed(1)}%;background:${rygOf(g / m)}` }) : el("i", { class: "neg", style: `left:${(Z - w).toFixed(1)}%;width:${w.toFixed(1)}%` })),
         el("small", { class: "ci8-gn" }, `Top 10 ${f2(r.a)} · ${c.lb === "Rest of the field" ? "field" : c.lb} ${f2(r.b)}`)]); })]);
 }
 
