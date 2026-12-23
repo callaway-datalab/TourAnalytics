@@ -553,10 +553,13 @@ service cloud.firestore {
           && request.resource.data.get('history', []) is list && request.resource.data.get('history', []).size() <= 100
           && request.resource.data.get('library', []) is list && request.resource.data.get('library', []).size() <= 300;
       }
-      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == uid) || (isSignedIn() && resource == null)
+      // (update 1633) p_<playerKey>: the bag the admin keeps for a player with no account of their own; anyone signed in reads it
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == uid) || (isSignedIn() && resource == null) || (isSignedIn() && uid.matches('p_.+'))
         || (isSignedIn() && resource.data.get('playerKey', null) is string && (canView(resource.data.playerKey) || isAnalyst()));
       allow write: if okBag() && isSignedIn() && (
-        (request.auth.uid == uid && (request.resource.data.get('playerKey', null) == null || isOwnClient(request.resource.data.playerKey)))
+        // (update 1633) the admin changes anyone's bag (the same page as their own: add clubs, numbers and lofts, stock yardages)
+        isAdmin()
+        || (request.auth.uid == uid && (request.resource.data.get('playerKey', null) == null || isOwnClient(request.resource.data.playerKey)))
         // (update 1592) a fake user signed in with a player's code changes that player's bag (the one bagOwners points to)
         || (request.resource.data.get('playerKey', null) is string && isOwnClient(request.resource.data.playerKey)
             && get(/databases/$(db)/documents/bagOwners/$(request.resource.data.playerKey)).data.uid == uid

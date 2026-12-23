@@ -10,7 +10,7 @@ let ready = null, all = new Map(), notes = new Map(), bags = new Map(), sets = n
 export function editsReady() {
   if (!getState().user) return Promise.resolve();
   return (ready ||= (async () => {
-    try { const { getDocs, collection, db } = await fsP(); const s = await getDocs(collection(db, "productEdits")); all = new Map(s.docs.map((d) => [d.id, d.data().edits || []])); notes = new Map(s.docs.map((d) => [d.id, d.data().notes || {}])); bags = new Map(s.docs.map((d) => [d.id, d.data().bag || {}])); sets = new Map(s.docs.map((d) => [d.id, d.data().sets || {}])); yards = new Map(s.docs.map((d) => [d.id, d.data().yards || {}])); setProductEdits(all); }
+    try { const { getDocs, collection, db } = await fsP(); const s = await getDocs(collection(db, "productEdits")); all = new Map(s.docs.map((d) => [d.id, d.data().edits || []])); notes = new Map(s.docs.map((d) => [d.id, d.data().notes || {}])); bags = new Map(s.docs.map((d) => [d.id, d.data().bag || {}])); setProductEdits(all); }
     catch (err) { console.warn("Product edits couldn't be loaded", err); ready = null; }
   })());
 }
@@ -78,26 +78,5 @@ export async function setBagSlots(playerKey, slots) {
   for (const [k, v] of Object.entries(slots)) cur[k] = v == null ? "" : String(v);
   await setDoc(ref, { bag: cur }, { merge: true });
   bags.set(playerKey, cur);
-  return cur;
-}
-/* (update 1631) What's in the Bag: the admin picks the irons' numbers (or the wedges' lofts) a tour player's plain "Iron" (or "Wedge")
-   stands for; each then gets its own shots by distance, and a stock yardage. types: [] takes it back to the data's */
-export const setsOf = (playerKey) => sets.get(playerKey) || {};
-export const yardsOf = (playerKey) => yards.get(playerKey) || {};
-/** (update 1632) a tour player's club's stock yardage, typed in by the admin (k: "label|brand model"); 0 / empty takes it out */
-export async function setTourYards(playerKey, k, v) {
-  const { doc, getDoc, setDoc, db } = await fsP(), ref = doc(db, "productEdits", playerKey);
-  const snap = await getDoc(ref).catch(() => null), cur = { ...((snap?.exists() ? snap.data().yards : null) || yardsOf(playerKey)) };
-  if (Number(v) > 0) cur[k] = Math.round(Number(v)); else delete cur[k];
-  await setDoc(ref, { yards: cur }, { merge: true });
-  yards.set(playerKey, cur);
-  return cur;
-}
-export async function setTourSets(playerKey, gear, types) {
-  const { doc, getDoc, setDoc, db } = await fsP(), ref = doc(db, "productEdits", playerKey);
-  const snap = await getDoc(ref).catch(() => null), cur = { ...((snap?.exists() ? snap.data().sets : null) || setsOf(playerKey)) };
-  if (types?.length) cur[gear] = [...types]; else delete cur[gear];
-  await setDoc(ref, { sets: cur }, { merge: true });
-  sets.set(playerKey, cur);
   return cur;
 }
