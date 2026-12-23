@@ -78,23 +78,36 @@ function tourCard(key, name, onData, bagFn = null) { // (update 1573) bagFn: the
       const out = []; for (const xs of by.values()) { if (xs.length < 2) { out.push(...xs); continue; } out.push({ ...xs[0], label: `${xs[0].label}–${xs.at(-1).label} set`, rounds: Math.max(...xs.map((x) => x.rounds)), sg: xs.reduce((t, x) => t + (x.sg || 0) * x.rounds, 0) / Math.max(1, xs.reduce((t, x) => t + x.rounds, 0)), seasons: (() => { const y = [...new Set(xs.flatMap((x) => [...(x.yrs || [])]))].sort(); return y.length > 1 ? `${y[0]}-${String(y.at(-1)).slice(2)}` : y[0] || xs[0].seasons; })(), inBag: xs.some((x) => x.inBag), n: xs.length, members: xs, shots: xs.reduce((t, x) => t + (x.shots || 0), 0) }); }
       return out.sort(bySg); };
     // (update 1100) the label as wide as the others; "In bag" beside it (it doesn't push the label); a row opens the club's pop-up
-    const lab = (t, on) => el("strong", { class: "c-lab" }, [t, on ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null]);
+    /* (update 1629) no Club column: the brand / model, "In bag" beside it, and (the admin) a pencil to rename it at every event */
+    const nameCell = (c, ball) => { const nm = ball ? c.model : `${c.brand} ${c.model}`.trim(), gears = ball ? [c.gear] : (c.members || [c]).map((x) => x.gear);
+      const td = el("td", { class: "c-club c-make" }), paint = () => mount(td, [el("strong", { class: "c-lab" }, [nm || "\u2014", c.inBag ? el("span", { class: "tag type-player bag-tag" }, "In bag") : null]),
+        admin && gears.some(Boolean) ? (() => { const b = el("button", { type: "button", class: "witb-ren", title: "Rename (at every event)", "aria-label": `Rename ${nm}` }, "\u270e"); b.addEventListener("click", (e) => { e.stopPropagation(); edit(); }); return b; })() : null]);
+      const edit = () => { const inp = el("input", { type: "text", class: "witb-ren-in", value: nm, "aria-label": "New name" }), ok = el("button", { type: "button", class: "btn small" }, "Save"), no = el("button", { type: "button", class: "btn small ghost" }, "Cancel"), msg = el("span", { class: "muted small" });
+        const stop = (e) => e.stopPropagation(); [inp, ok, no].forEach((x) => { x.addEventListener("click", stop); x.addEventListener("keydown", stop); });
+        const save = async () => { const v = inp.value.replace(/\s+/g, " ").trim(); if (!v || v === nm) { paint(); return; } ok.disabled = no.disabled = inp.disabled = true; msg.textContent = "Saving\u2026";
+          try { const pe = await import("../productEdits.js"), kd = (g) => String(g || "").split("|")[0];
+            const renames = [...new Set(gears.filter(Boolean))].map((g) => ({ from: g, to: `${kd(g)}|${v}`, kind: kd(g) })).filter((r) => r.from !== r.to);
+            if (renames.length) { await pe.saveWitbEdits(key, { renames }, name); msg.textContent = "Saved. Reloading so every page uses the new name\u2026"; location.reload(); } else paint(); }
+          catch (err) { console.error(err); msg.textContent = "Couldn\u2019t save."; ok.disabled = no.disabled = inp.disabled = false; } };
+        ok.addEventListener("click", save); no.addEventListener("click", paint); inp.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); if (e.key === "Escape") paint(); });
+        mount(td, [el("div", { class: "witb-ren-f" }, [inp, ok, no, msg])]); inp.focus(); inp.select(); };
+      paint(); return td; };
     const open = (c, ball = false) => { const mk = ball ? c.model : `${c.brand} ${c.model}`.trim(), parts = c.members || [c];
       clubPop({ kicker: `${name}’s bag`, title: ball ? "Ball" : c.label, make: mk, inBag: c.inBag,
         tiles: [["Seasons", c.seasons || "—"], ["Rounds", String(c.rounds)], ...(ball ? [] : [["Shots", String(c.shots || parts.reduce((t, x) => t + (x.shots || 0), 0) || "—")], ["SG per round", sgF(c.sg), c.sg == null ? "" : c.sg >= 0 ? "pos" : "neg"], (() => { const v = perShot(parts); return ["SG per shot", v == null ? "—" : sgF(v, 3), v == null ? "" : v >= 0 ? "pos" : "neg"]; })()]), ["Tournaments", String((ball ? [...(c.evs || new Map()).values()] : mergeEvs(parts)).length)]],
         evs: ball ? [...(c.evs || new Map()).values()] : mergeEvs(parts), evNote: "No tournaments on record.",
         action: admin ? async (put) => { const pe = await import("../productEdits.js"); await pe.setBagSlots(key, ball ? { Ball: put ? c.model : "" } : Object.fromEntries(parts.map((x) => [x.label, put ? `${x.brand} ${x.model}`.trim() : ""]))); await load(); } : null }); };
     const rowOf = (c, ball = false) => { const tr = el("tr", { class: `club-row${c.inBag ? " in-bag" : ""}`, tabindex: "0", role: "button", title: "Tap for this club’s numbers" },
-      ball ? [el("td", { class: "c-club" }, [lab("Ball", c.inBag), el("span", { class: "mobile-make" }, c.model)]), el("td", {}, c.model), el("td", { class: "num" }, String(c.rounds)), el("td", { class: "num" }, ""), el("td", { class: "num" }, "")]
-        : [el("td", { class: "c-club" }, [lab(c.label, c.inBag), el("span", { class: "mobile-make" }, `${c.brand} ${c.model}`.trim())]), el("td", {}, `${c.brand} ${c.model}`.trim() || "—"), el("td", { class: "num" }, String(c.rounds)), sgTd(c.sg), sgTd(perShot(c.members || [c]), 3)]);
+      ball ? [nameCell(c, true), el("td", { class: "num" }, String(c.rounds)), el("td", { class: "num" }, ""), el("td", { class: "num" }, "")]
+        : [nameCell(c, false), el("td", { class: "num" }, String(c.rounds)), sgTd(c.sg), sgTd(perShot(c.members || [c]), 3)]);
       tr.addEventListener("click", () => open(c, ball)); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(c, ball); } }); return tr; };
     for (const [cat, title] of GROUPS) { const list0 = T.career.filter((c) => groupOf(c) === cat); if (!list0.length) continue; const list = cat === "Iron" ? setsOf(list0) : [...list0].sort(bySg);
-      rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "5", scope: "colgroup" }, [title, el("span", { class: "club-group-n" }, ` ${list.length}`)])));
+      rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "4", scope: "colgroup" }, [title, el("span", { class: "club-group-n" }, ` ${list.length}`)])));
       for (const c of list) rows.push(rowOf(c)); }
-    if (T.balls.length) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "5", scope: "colgroup" }, ["Balls", el("span", { class: "club-group-n" }, ` ${T.balls.length}`)])));
+    if (T.balls.length) { rows.push(el("tr", { class: "club-group" }, el("th", { colspan: "4", scope: "colgroup" }, ["Balls", el("span", { class: "club-group-n" }, ` ${T.balls.length}`)])));
       for (const b of T.balls) rows.push(rowOf(b, true)); }
     /* (update 1100: no heading or explainer) */
-    mount(box, [el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-tour-t" }, [el("thead", {}, el("tr", {}, ["Club", "Brand / model", "Rounds", "SG per round", "SG per shot"].map((h, i) => el("th", { class: i >= 2 ? "num" : null }, h)))), el("tbody", {}, rows)]))]);
+    mount(box, [el("div", { class: "table-scroll" }, el("table", { class: "plain club-table witb-tour-t" }, [el("thead", {}, el("tr", {}, ["Brand / model", "Rounds", "SG per round", "SG per shot"].map((h, i) => el("th", { class: i >= 1 ? "num" : null }, h)))), el("tbody", {}, rows)]))]);
     onData?.(T);
   }).catch((e) => { console.warn(e); box.hidden = true; onData?.(null); });
   load(); box.reload = load; /* (update 1573) again once the bag's yardages are in or change */

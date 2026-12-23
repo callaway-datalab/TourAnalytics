@@ -7141,3 +7141,15 @@ html[data-theme] .smx .smx-mdnote { margin: 0; font-size: 12px; color: var(--pm-
   html[data-theme] .smx .smx-bars.smx-mdbars > .smx-bh, html[data-theme] .smx .smx-bars.smx-mdbars > .smx-br { grid-template-columns: 78px 36px minmax(0, 1fr) 36px; column-gap: 8px; }
   html[data-theme] .smx .smx-bars.smx-mdbars .smx-bd { white-space: normal; line-height: 1.2; }
 }
+/* (update 1629) a tour player's bag: no Club column; the brand / model leads, "In bag" beside it, the admin's rename pencil */
+.club-table.witb-tour-t td.c-make { text-align: left; white-space: normal; }
+.club-table.witb-tour-t td.c-make .c-lab { white-space: normal; }
+.club-table.witb-tour-t td.c-make .c-lab .tag { position: static !important; transform: none !important; display: inline-block; vertical-align: 1px; margin: 2px 0 2px 8px !important; white-space: nowrap; }
+.club-table.witb-tour-t .witb-ren { margin-left: 8px; padding: 2px 6px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; background: none; color: var(--pm-mute, #8e8e93); font-size: 12px; line-height: 1; cursor: pointer; vertical-align: 1px; }
+.club-table.witb-tour-t .witb-ren:hover { color: var(--gold, #d9b871); border-color: currentColor; }
+.club-table.witb-tour-t .witb-ren-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.club-table.witb-tour-t .witb-ren-in { flex: 1 1 200px; min-width: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); background: transparent; color: inherit; font: inherit; }
+@media (max-width: 640px) {
+  .club-table.witb-tour-t td:nth-child(2), .club-table.witb-tour-t th:nth-child(2) { display: table-cell; }
+  .club-table.witb-tour-t td.c-make { width: auto; }
+}
