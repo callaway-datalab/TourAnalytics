@@ -69,7 +69,9 @@ export function courseStrategy({ I, H, S, who, course, pinName = null }) {
   // ---- Player Outlook ----
   /* (update 1620) the rounds these come from: the map's own shot-by-shot rounds (one tournament's set-up), which can be fewer than
      the rounds played at the course (another tournament's week there is on that tournament's map) */
-  const rdsTxt = `${S.rounds} round${S.rounds === 1 ? "" : "s"}`;
+  /* (update 1635) and which years they're from: a map can hold years the stats file doesn't (its Rounds here counts the stats file's) */
+  const yrs = Object.entries(S.rdYears || {}).sort((a, b) => a[0].localeCompare(b[0])), yrTxt = yrs.length ? `: ${yrs.map(([y, n]) => (yrs.length > 1 ? `${y} \u00d7${n}` : y)).join(", ")}` : "";
+  const rdsTxt = `${S.rounds} round${S.rounds === 1 ? "" : "s"}${yrTxt}`;
   if (mine) {
     const my = H.filter((x) => x.me?.n && x.field?.n).map((x) => ({ h: x.h, par: x.par, n: x.me.n, avg: x.me.sum / x.me.n, fa: x.field.sum / x.field.n, b: ((x.me.e || 0) + (x.me.b || 0)) / x.me.n, g: (x.me.g || 0) / x.me.n, fb: ((x.field.e || 0) + (x.field.b || 0)) / x.field.n, fg: (x.field.g || 0) / x.field.n }));
     if (my.length >= 9) {

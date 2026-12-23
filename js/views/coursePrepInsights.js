@@ -234,7 +234,8 @@ export function subject(I, mine, key) {
   }
   const topSg = {}; for (const b of new Set([...Object.keys(I.sg.top), ...Object.keys(sgMeTop)])) topSg[b] = (I.sg.top[b] || 0) - (sgMeTop[b] || 0);
   const cp = I.sg?.cat?.p?.[key]; /* (update 1078) their strokes gained by part of the game, as saved at Rebuild maps (Home reads the same) */
-  return { holes, top, sg: sgS, rounds: rs.size, topSg, topRounds: I.sg.topRounds - rsTop.size, attempts: att, field: false, ...(cp ? { cat: { rds: cp[0], OTT: cp[1], APP: cp[2], ARG: cp[3], PUTT: cp[4] } } : {}) };
+  const rdYears = {}; for (const k of rs) { const y = k.split("|")[0]; rdYears[y] = (rdYears[y] || 0) + 1; } /* (update 1635) the map's rounds of theirs, year by year */
+  return { holes, top, sg: sgS, rounds: rs.size, rdYears, topSg, topRounds: I.sg.topRounds - rsTop.size, attempts: att, field: false, ...(cp ? { cat: { rds: cp[0], OTT: cp[1], APP: cp[2], ARG: cp[3], PUTT: cp[4] } } : {}) };
 }
 
 /** Each hole's facts: scoring (field, subject, Top 10), how hard, what matters, the tee miss, fairway width. */
