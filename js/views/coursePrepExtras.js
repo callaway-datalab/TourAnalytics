@@ -352,10 +352,13 @@ export async function mapHerePd(course, pd, maps, { I, trails, meKey, meKeys = n
      years); the scoring average only from rounds with all 18 holes scored */
   const holeFa = (h) => { const F = I?.holes?.[h]?.field; return F?.n ? (I.holes[h].par || 0) + F.sum / F.n : null; };
   for (const R of CS.trailRounds(trails).values()) {
-    const fa = faOf.get(`${R.m}|${R.y}|${R.e}|${R.r}`) || faOf.get(`${R.m}|${R.y}||${R.r}`) || null, into = {}; let tot = 0, score = 0, n = 0;
+    const fa = faOf.get(`${R.m}|${R.y}|${R.e}|${R.r}`) || faOf.get(`${R.m}|${R.y}||${R.r}`) || null, into = {}, byD = {}; let tot = 0, score = 0, n = 0;
     for (const [h, t] of R.holes) { if (t.s == null || !t.par) continue; const f = fa?.[h - 1] ?? holeFa(h); if (f == null) continue;
-      const sc = t.par + t.s; tot += f - sc; score += sc; n++; CS.holeCatSG(t, f, sc, E, into); }
-    const shots = Object.entries(into).map(([c, v]) => ({ cat: c, sg: v, w: 1 })); shots.push({ cat: null, sg: tot - shots.reduce((t, s) => t + s.sg, 0), w: 0 });
+      const sc = t.par + t.s; tot += f - sc; score += sc; n++; CS.holeCatSG(t, f, sc, E, into, byD); }
+    /* (update 1649) each part of the game split by distance band (for Here against elsewhere, by shot, and By category's
+       distances); what has no band (tee shots, a shot with no distance) stays on the part of the game, so its total is unchanged */
+    const shots = Object.entries(into).flatMap(([c, v]) => { const ds = Object.entries(byD).filter(([k]) => k.startsWith(`${c}|`)).map(([k, o]) => ({ cat: c, dist: k.slice(c.length + 1), sg: o.sg, w: o.n }));
+      const rest = v - ds.reduce((t, s) => t + s.sg, 0); return [...ds, ...(ds.length && Math.abs(rest) < 1e-9 ? [] : [{ cat: c, sg: rest, w: ds.length ? 0 : 1 }])]; }); shots.push({ cat: null, sg: tot - shots.reduce((t, s) => t + s.sg, 0), w: 0 });
     const ev = R.e || cardEv[`${R.m}|${R.y}`] || "";
     (byKey.get(meKey) || byKey.set(meKey, []).get(meKey)).push({ course: course.name, event: ev, year: R.y, roundNo: Number(R.r), date: dateOf(R.y, R.r, ev), shots, obs: n === 18 ? [{ k: "scoring", v: score, w: 1 }] : [], fromMap: true }); }
   const mine = byKey.get(meKey) || []; if (!mine.length) return null;

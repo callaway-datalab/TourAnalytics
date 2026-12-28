@@ -190,13 +190,18 @@ export function trailRounds(trails) {
     if (!o || (o.s == null && t.s != null)) R.holes.set(h, t); }
   return out;
 }
-export function holeCatSG(t, fieldAvg, score, E, into) { /* (update 1636: shared, from sgPremium) */
+/* (update 1649) byDist (optional): the same strokes by part of the game and the stats file's distance band ("APP|100-120 yds",
+   "PUTT|5-10 ft"), each { sg, n }, so the map's rounds compare shot by shot with the stats file's. Tee shots on par 4s and 5s get
+   no band: the stats file has them by club (Driver, Non-Driver Woods, Non-Driver Irons), which the map's rows don't say */
+export function holeCatSG(t, fieldAvg, score, E, into, byDist = null) { /* (update 1636: shared, from sgPremium) */
   const qs = t.shots || []; if (!qs.length) return;
   const V = qs.map((q, i) => { if (i === 0) return fieldAvg; const k = eKey(q[3], dOf(q)); return k != null && E[k] != null ? E[k] : null; });
   let cur = 0;
   for (let i = 1; i <= qs.length; i++) { if (i < qs.length && V[i] == null) continue;
     const vEnd = i < qs.length ? V[i] : 0, stEnd = i < qs.length ? qs[i][0] : score + 1, c = catOfShot(qs[cur], t.par);
-    into[c] = (into[c] || 0) + (V[cur] - vEnd - (stEnd - (cur === 0 ? 1 : qs[cur][0]))); cur = i; } /* (the start is stroke 1, even if the tee shot's row is missing) */
+    const g = V[cur] - vEnd - (stEnd - (cur === 0 ? 1 : qs[cur][0])); into[c] = (into[c] || 0) + g;
+    if (byDist && c !== "OTT") { const d = dOf(qs[cur]); if (d != null) { const k = `${c}|${c === "PUTT" ? ftB(d) : ydB(d)}`, o = byDist[k] || (byDist[k] = { sg: 0, n: 0 }); o.sg += g; o.n++; } }
+    cur = i; } /* (the start is stroke 1, even if the tee shot's row is missing) */
 }
 export function trailCatSG(t, par, E, into) {
   const qs = t.shots;

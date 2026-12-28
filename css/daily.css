@@ -7233,3 +7233,9 @@ html[data-theme] .pp-tabs { padding: 3px; gap: 3px; border-radius: 10px; }
 html[data-theme] .pp-tabs > .pp-tab { min-height: 32px; padding: 4px 12px; border-radius: 8px; font-size: 11px; letter-spacing: 0.05em; }
 html[data-theme] .pp-tabs.st-whose, html[data-theme] .pp-tabs.ps-tabs2 { display: inline-grid; grid-template-columns: repeat(var(--n, 2), auto); width: auto; max-width: 100%; justify-self: start; align-self: flex-start; }
 html[data-theme] .pp-tabs.pd-cats > .pp-tab { padding: 4px 6px; font-size: 10.5px; }
+/* (update 1649) Course Insights' Overview / Holes / player toggle: the same thin line between options as the other toggles
+   (none beside the picked one) */
+html[data-theme] .ci8-tabs > button { position: relative; } /* (kept clipped, so a long name still ends in …: the line sits on the button's own edge) */
+html[data-theme] .ci8-tabs > button + button::before { content: ""; position: absolute; left: 0; top: 26%; bottom: 26%; width: 1px; background: rgba(255, 255, 255, 0.16); pointer-events: none; }
+html[data-theme="light"] .ci8-tabs > button + button::before { background: rgba(0, 0, 0, 0.18); }
+html[data-theme] :is(.ci8-tabs > button.on, .ci8-tabs > button.on + button)::before { opacity: 0; }
