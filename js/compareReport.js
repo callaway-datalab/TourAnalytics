@@ -199,6 +199,14 @@ export function buildComparePdf(r) {
     }
     y += stack && hasSw ? hR + 8 : h + 8;
   }
+  /* (update 1667) the takeaways: a bullet a line, the names and numbers in their colours */
+  if (r.takeaways?.length) {
+    const TS = 8.6, LH = 12.2, bw = IW - 12;
+    const items = [headItem(M + PAD, "Takeaways", r.takeTitle || "What stands out", IW)];
+    r.takeaways.forEach((line, k) => { const L = richLines(line.map((q) => ({ t: q.t, c: q.i != null ? tx[q.i] : q.b ? P.ink : P.soft, b: !!q.b })), bw, TS);
+      items.push({ h: L.length * LH + (k < r.takeaways.length - 1 ? 5 : 0), draw: (yy) => { d.dot(M + PAD + 3, yy + 6.2, 1.9, P.gold); L.forEach((l, i) => richDraw(l, M + PAD + 12, yy + 9 + i * LH, TS)); } }); });
+    flow(items, 8);
+  }
   /* the card: as many tiles a row as it takes to fit the rest of the page */
   const tileDraw = (x, yy, w, th, c, vs) => {
     d.roundRect(x, yy, w, th, 5, { fill: P.white, stroke: P.rule, lineWidth: 0.6 });
@@ -234,7 +242,7 @@ export function buildComparePdf(r) {
   if (cardRest.length) { const per = two ? 5 : 3, gap = 6, tw = (IW - gap * (per - 1)) / per;
     flow([headItem(M + PAD, "The card", "Scoring, continued", IW), ...Array.from({ length: Math.ceil(cardRest.length / per) }, (_, k) => ({ h: 37, draw: (yy) => cardRest.slice(k * per, k * per + per).forEach((c, j) => tileDraw(M + PAD + j * (tw + gap), yy, tw, 32, c, 10)) }))]); }
   for (const p of r.parts || []) {
-    const items = [headItem(M + PAD, "Part by part", `${p.name}, every ${p.first === "Club" ? "club" : "distance"}`, IW)];
+    const items = [headItem(M + PAD, "Part by part", p.title || `${p.name}, every ${p.first === "Club" ? "club" : "distance"}`, IW)];
     /* (update 1622) as the screen draws it: a distance a row, and in it each number's bars, a box under another, on one scale
        from 0 for that number (strokes gained below 0 runs left of its 0 line); two numbers side by side, a band at a time */
     const sgG0 = p.groups.find((g) => g.sg), bh = 9, gap = 3, rowH = n * (bh + gap) + 9, lw = 78, cg = 18, colW = (IW - lw - cg) / 2;
@@ -276,8 +284,38 @@ export function buildComparePdf(r) {
       } }));
     }
     const sgG = p.groups.find((g) => g.sg);
-    items.push(noteItem(`${sgG ? `Strokes gained ${r.unit} from each ${p.first === "Club" ? "club" : "distance"} (${r.minW}+ shots to count); under each, its shots (${cols.map((c) => c.tag).join(" · ")}). ` : ""}${p.groups.some((g) => !g.sg) ? "Every other number as the stats file gives it. Each number’s bars share one scale from 0; the better one is in its colour." : ""}${p.splits?.length ? " Left / right: of each one's, the share that went left and right (each bar adds up to 100%)." : ""}`, M + PAD, IW, 8));
+    items.push(noteItem(`${sgG ? `Strokes gained ${r.unit} from each ${p.first === "Club" ? "club" : p.first === "Break" ? "break" : "distance"} (${r.minW}+ shots to count); under each, its shots (${cols.map((c) => c.tag).join(" · ")}). ` : ""}${p.groups.some((g) => !g.sg) ? "Every other number as the stats file gives it. Each number’s bars share one scale from 0; the better one is in its colour." : ""}${p.splits?.length ? " Left / right: of each one's, the share that went left and right (each bar adds up to 100%)." : ""}`, M + PAD, IW, 8));
     flow(items);
+  }
+
+  /* ================= (update 1667) how the putts missed: a 100% bar a box, every putt then each distance ================= */
+  const PMC = ["#e0b72e", "#e07a5f", "#6fae8f", "#7d8fe0", "#a8a8ad"];
+  if (r.miss?.rows?.length) {
+    const M0 = r.miss, bh = 10, rowH = n * (bh + 3) + 7, lw = 80, bx = M + PAD + lw, bw = IW - lw - 40;
+    const key = { h: 16, draw: (yy) => { let x = M + PAD; M0.types.forEach((t, k) => { d.roundRect(x, yy + 3, 8, 8, 2, { fill: PMC[Math.min(k, 4)] }); d.text(t, x + 11, yy + 10, { size: 7.4, bold: true, color: P.ink }); x += 11 + textWidth(t, 7.4, true) + 14; }); } };
+    const rows = M0.rows.map((row, k) => ({ h: rowH, draw: (yy) => {
+      d.text(fit(row.label, lw - 8, 7.8, true), M + PAD, yy + rowH / 2 + 2.5, { size: 7.8, bold: true, color: P.ink });
+      row.sh.forEach((o, i) => { const y0 = yy + 3 + i * (bh + 3); tag(bx, y0, i, bh); const x = bx + 14, w = bw - 14;
+        if (!o) { d.text("None", x, y0 + 7.5, { size: 6.6, color: P.mute }); return; }
+        let cx = x; o.p.forEach((v, j) => { if (v <= 0) return; const ww = (w * v) / 100; d.rect(cx, y0, ww, bh, { fill: PMC[Math.min(j, 4)] }); if (v >= 11) d.text(`${Math.round(v)}%`, cx + ww / 2, y0 + 7.2, { size: 6.2, bold: true, color: "#111111", align: "center" }); cx += ww; });
+        d.text(Math.round(o.n).toLocaleString(), M + W - PAD, y0 + 7.5, { size: 6.4, color: P.mute, align: "right" }); });
+      if (k < M0.rows.length - 1) d.line(M + PAD, yy + rowH, M + W - PAD, yy + rowH, { color: P.rule, width: 0.5 });
+    } }));
+    flow([headItem(M + PAD, "Putting", "How the misses missed", IW), key, ...rows, noteItem("Of each one's missed putts, the share that finished short, long, on the high side and on the low side (each bar adds up to 100%); at the right, its missed putts.", M + PAD, IW, 8)]);
+  }
+  /* ================= (update 1667) round to round: each box's rounds, worst to best ================= */
+  if (r.cons && r.cons.filter((c) => c && c.n >= 3).length >= 2) {
+    const C = r.cons, okC = C.filter(Boolean), lo = Math.min(0, ...okC.map((c) => c.min)), hi = Math.max(0, ...okC.map((c) => c.max)), sp = hi - lo || 1;
+    const lw = 16, tw = 150, bx = M + PAD + lw, bw = IW - lw - tw - 10, X = (v) => bx + ((v - lo) / sp) * bw, rh = 24;
+    const axis = { h: 12, draw: (yy) => { for (const v of [lo, 0, hi]) d.text(v === 0 ? "0" : fmt(v), X(v), yy + 8, { size: 6.2, color: P.mute, align: v === lo ? "left" : v === hi ? "right" : "center" }); } };
+    const rows = cols.map((c, i) => ({ h: rh, draw: (yy) => { const o = C[i]; if (!o) return; const my = yy + rh / 2; tag(M + PAD, my - 5, i, 10);
+      d.line(X(0), yy + 2, X(0), yy + rh - 2, { color: P.mute, width: 0.6 });
+      d.line(X(o.min), my, X(o.max), my, { color: cols[i].color, width: 1.2 });
+      d.roundRect(X(o.q1), my - 6, Math.max(1, X(o.q3) - X(o.q1)), 12, 2.5, { fill: mix(cols[i].color, 0.4), stroke: cols[i].color, lineWidth: 0.8 });
+      d.rect(X(o.med) - 1, my - 7.5, 2, 15, { fill: deepen(cols[i].color) });
+      const tx0 = M + W - PAD - tw + 8; d.text(`${Math.round(o.gain)}%`, tx0, my - 1, { size: 9, bold: true, color: tx[i] }); d.text("of rounds gained", tx0 + textWidth(`${Math.round(o.gain)}%`, 9, true) + 3, my - 1, { size: 6.8, color: P.soft });
+      d.text(`best ${fmt(o.max)} · worst ${fmt(o.min)} · ±${o.sd.toFixed(1)}`, tx0, my + 8, { size: 6.4, color: P.mute }); } }));
+    flow([headItem(M + PAD, "Round to round", "How steady each one is", IW), axis, ...rows, noteItem("Each round's strokes gained (the shots compared): the line runs from the worst round to the best, the box is the middle half of rounds, the mark the middle round; 0 is the grey line. ± is the typical swing from one round to the next.", M + PAD, IW, 8)]);
   }
 
   /* ================= date by date: a line a box ================= */

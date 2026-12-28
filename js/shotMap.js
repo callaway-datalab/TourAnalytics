@@ -31,9 +31,9 @@ const teeRank = (t) => { const q = String(t).toLowerCase().replace(/[^a-z]/g, ""
 const lead = (s) => { const tr = teeRank(s); if (tr != null) return 20000 + tr; const m = /(\d+(?:\.\d+)?)/.exec(String(s)); const v = m ? Number(m[1]) : 9999; const t = String(s).trim(); return (/ft/i.test(t) ? 0 : 10000) + (/^</.test(t) ? v - 0.5 : /^>/.test(t) ? v + 0.5 : v); };
 const lieKey = (l) => (l == null || l === "" ? null : String(l).trim());
 // (update 1325) a putt's breaks in order: uphill, flat, downhill (then anything else), each left to right, straight, right to left
-const brkSort = (a, b) => { const sl = (x) => { const t = String(x).toLowerCase(); return /up/.test(t) ? 0 : /flat|level/.test(t) ? 1 : /down/.test(t) ? 2 : 3; }, dr = (x) => { const t = String(x).toLowerCase().replace(/[^a-z0-9]/g, ""); return /l2r|lefttoright|lr$/.test(t) ? 0 : /straight|str/.test(t) ? 1 : /r2l|righttoleft|rl$/.test(t) ? 2 : 3; };
+export const brkSort = (a, b) => { const sl = (x) => { const t = String(x).toLowerCase(); return /up/.test(t) ? 0 : /flat|level/.test(t) ? 1 : /down/.test(t) ? 2 : 3; }, dr = (x) => { const t = String(x).toLowerCase().replace(/[^a-z0-9]/g, ""); return /l2r|lefttoright|lr$/.test(t) ? 0 : /straight|str/.test(t) ? 1 : /r2l|righttoleft|rl$/.test(t) ? 2 : 3; };
   return sl(a) - sl(b) || dr(a) - dr(b) || String(a).localeCompare(String(b)); };
-const brkName = (b) => (b === "*" ? "All breaks" : String(b).replace(/[-_]+/g, " \u00b7 ").replace(/\bL2R\b/i, "L to R").replace(/\bR2L\b/i, "R to L"));
+export const brkName = (b) => (b === "*" ? "All breaks" : String(b).replace(/[-_]+/g, " \u00b7 ").replace(/\bL2R\b/i, "L to R").replace(/\bR2L\b/i, "R to L"));
 const lieRank = (l) => { const i = LIE_ORDER.indexOf(String(l).toLowerCase()); return i < 0 ? 99 : i; };
 /* (update 1665) a putt's miss type (the puttMissType column): its missed putts from one distance and break, by type */
 const PM_TYPES = ["Short", "Long", "High Side", "Low Side"];
