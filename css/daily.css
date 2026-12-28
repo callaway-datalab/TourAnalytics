@@ -7253,3 +7253,11 @@ html[data-theme] .ps > .pp-tabs.ps-tabs2:first-child { margin-top: 0; }
 html[data-theme] .pp-tabs.pd-cats { margin: 0 0 2px; } /* (+ the drills' 10px gap) */
 html[data-theme] .pp-tabs.pd-cats > .pp-tab { padding: 4px 12px; font-size: 11px; }
 @media (max-width: 520px) { html[data-theme] .pp-tabs > .pp-tab { padding: 4px 8px; letter-spacing: 0.03em; } html[data-theme] .pp-tabs.pd-cats > .pp-tab { padding: 4px 6px; font-size: 10px; } }
+/* (update 1652) one spacing for toggles and pill rows across the site: 12px between a toggle and the toggle or row of pills under
+   it, and 12px under a row of pills before what follows */
+html[data-theme] .pp .ps-head:not(:has(h1)) { display: none; } /* (Practice Sessions: a header holding only the hidden "Plan the week" link took a row and its gap) */
+html[data-theme] :is(.pp-tabs, .smx-seg, .ci8-tabs, .td-tourseg, .cx-wt) + :is(.pp-tabs, .smx-seg, .ci8-tabs, .td-tourseg, .cx-wt) { margin-top: 12px !important; }
+html[data-theme] :is(.pp-tabs, .smx-seg, .ci8-tabs, .td-tourseg, .cx-wt) + :is(.pm-pills, .pm-chips, .smx-chips, .pd-chips) { margin-top: 12px !important; }
+html[data-theme] :is(.pp-tabs, .smx-seg, .td-tourseg, .cx-wt) + :is(.pm-pills, .pm-chips, .smx-chips, .pd-chips) { margin-bottom: 12px !important; }
+html[data-theme] .smx .smx-chips { margin-top: 12px; margin-bottom: 12px; padding-bottom: 0; }
+html[data-theme] .ci2 > .ci8-tabs { margin-bottom: 12px; }
