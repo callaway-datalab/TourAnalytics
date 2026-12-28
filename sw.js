@@ -4,7 +4,7 @@
 // (update 1228) Everything Data Entry needs is saved when the app is installed or updated (not only the files already
 // opened), and a weak signal (the phone says online, nothing comes back) gets the saved copy after 4 s instead of a page
 // that sits there loading.
-const CACHE = "tour-analytics-v1664";
+const CACHE = "tour-analytics-v1665";
 const CORE = [
   "./",
   "./index.html",
@@ -42,6 +42,7 @@ const CORE = [
   "./js/productEdits.js",
   "./js/pullRefresh.js",
   "./js/roundCalc.js",
+  "./js/puttBands.js",
   "./js/rounds.js",
   "./js/router.js",
   "./js/scorecardReader.js",

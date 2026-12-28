@@ -397,7 +397,9 @@ function statsBlock(d, base) {
    one bar, its strokes gained), the same height and bar; a row opens to its shots */
 const nRdOf = (d) => (d.multi ? Math.max(1, d.done.length / 18) : 1);
 const APP_ORDER = ["<30 yds", "30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"];
-const PUTT_ORDER = ["<5 ft", "5-10 ft", "10-15 ft", "15-20 ft", "20-25 ft", ">25 ft"];
+/* (update 1665) putting ranges nearest first, whatever bands the data uses ("<3 ft", "4 ft" … "10 ft", "10-15 ft" … ">25 ft") */
+const puttLead = (k) => { const t = String(k).trim(), n = Number((/\d+(?:\.\d+)?/.exec(t) || [])[0]); return !Number.isFinite(n) ? 1e9 : /^</.test(t) ? n - 0.5 : /^>|\+/.test(t) ? n + 0.5 : n; };
+const puttSort = (a, b) => puttLead(a) - puttLead(b);
 const OTT_ORDER = ["Driver", "Non-Driver Woods", "Non-Driver", "Non-Driver Irons", "Tee shots"];
 const rangeLbl = (k) => k.replace(/-/g, "–");
 const sgTrack = (v, lim) => el("span", { class: "rr-sgtrack" }, [el("i", { class: "rr-mid" }), el("span", { class: `rr-sgfill ${sgTone(v)} ${v >= 0 ? "rr-up" : "rr-dn"}`, style: v >= 0 ? `left:50%;width:${(50 * Math.min(lim, v)) / lim}%` : `right:50%;width:${(50 * Math.min(lim, -v)) / lim}%` })]);
@@ -477,7 +479,7 @@ function puttBlock(d, breaks = null) {
   if (pt.length < 4) return null;
   const nR = nRdOf(d), groups = new Map();
   for (const x of pt) { const k = distanceBucket("PUTT", { startDist: x.from }); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
-  const rows = PUTT_ORDER.filter((k) => groups.has(k)).map((k) => { const xs = groups.get(k), made = xs.filter((x) => x.endLie === "Holed").length;
+  const rows = [...groups.keys()].sort(puttSort).map((k) => { const xs = groups.get(k), made = xs.filter((x) => x.endLie === "Holed").length;
     return { k, l: rangeLbl(k), sub: `${made}/${xs.length} holed`, v: xs.reduce((t, x) => t + (x.sg || 0), 0) / nR, xs }; });
   const lim = Math.max(0.3, ...rows.map((r) => Math.abs(r.v)));
   for (const r of rows) r.bar = sgTrack(r.v, lim); /* (update 1470: the bar is strokes gained, like approach; holed stays in the row's small text) */
@@ -495,7 +497,7 @@ function puttBlock(d, breaks = null) {
 
 /* (update 1470) best and costliest shots, or every shot (Show all, best first), picked by round, part of the game and, once a
    part is picked, its distance range and lie */
-const ORDER_OF = { OTT: OTT_ORDER, PUTT: PUTT_ORDER };
+const ORDER_OF = { OTT: OTT_ORDER };
 function shotsBlock(d, bare = false) {
   if (d.sgShots.length < 6) return null;
   const f = { rd: "", cat: "", dist: "", lie: "", all: false };
@@ -503,7 +505,7 @@ function shotsBlock(d, bare = false) {
   const body = el("div", {});
   const draw = () => {
     const inRd = d.sgShots.filter((x) => !f.rd || String(x.rdn) === f.rd), inCat = inRd.filter((x) => !f.cat || x.cat === f.cat);
-    const ds = f.cat ? [...new Set(inCat.map(bucket))] : [], ord = ORDER_OF[f.cat] || APP_ORDER; ds.sort((a, b) => ord.indexOf(a) - ord.indexOf(b));
+    const ds = f.cat ? [...new Set(inCat.map(bucket))] : [], ord = ORDER_OF[f.cat] || APP_ORDER; ds.sort(f.cat === "PUTT" ? puttSort : (a, b) => ord.indexOf(a) - ord.indexOf(b));
     const ls = f.cat ? [...new Set(inCat.filter((x) => !f.dist || bucket(x) === f.dist).map((x) => x.startLie).filter(Boolean))] : [];
     ls.sort((a, b) => (LIE_ORDER.indexOf(a) + 1 || 99) - (LIE_ORDER.indexOf(b) + 1 || 99));
     const xs = inCat.filter((x) => (!f.dist || bucket(x) === f.dist) && (!f.lie || x.startLie === f.lie));

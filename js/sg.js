@@ -1,4 +1,5 @@
-import { tieRanks } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
+import { tieRanks } from "./rankTie.js";
+import { notePuttBands } from "./puttBands.js"; // (update 1665) // (update 1398: one tie rule for every rank)
 // Strokes-gained analysis for shot-level data (one row per shot), used by Data → Analyze.
 // Column names are matched loosely (case, spaces and underscores ignored) so files from different
 // sources work without renaming. Anything missing just hides the charts that need it.
@@ -35,6 +36,7 @@ const ALIASES = {
   dogleg: ["dogleg"],
   pin: ["pinlocation", "pin", "pinposition"],
   puttBreak: ["putttotalbreak", "puttbreak", "break", "greenbreak"],
+  puttMiss: ["puttmisstype", "puttmiss", "puttmissdirection"], // (update 1665) how a putt missed: Short, Long, High Side, Low Side
   missDir: ["fwymissdirection", "missdirection", "fairwaymiss"],
   hitFwy: ["hitfwy", "fairwayhit", "hitfairway"],
   dispersion: ["dispersionleave", "lateralleave", "leftright"],
@@ -344,6 +346,9 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
   };
   // (update 1325) a putt's break ("Uphill-R2L"), from the puttBreak column: kept on putting rows only
   const brkOf = (r, cat) => { if (idx.puttBreak === undefined || cat !== "PUTT") return null; const v = get(r, "puttBreak"); return v == null || isNull(v) || String(v).trim() === "" ? null : String(v).trim(); };
+  /* (update 1665) how a putt missed, from the puttMissType column ("Short", "Long", "High Side", "Low Side"): putting rows only */
+  const PM = { short: "Short", long: "Long", highside: "High Side", high: "High Side", amateurside: "Low Side", lowside: "Low Side", low: "Low Side", proside: "High Side" };
+  const pmOf = (r, cat) => { if (idx.puttMiss === undefined || cat !== "PUTT") return null; const v = get(r, "puttMiss"); if (v == null || isNull(v)) return null; const t = String(v).trim(); if (!t) return null; return PM[t.toLowerCase().replace(/[^a-z]/g, "")] || t; };
   const hasEquip = ["club", "clubType", "clubBrand", "clubModel", "ballBrand", "ballModel"].some((f) => idx[f] !== undefined);
   for (const r of rows) {
     // the stats file: a round stat (driving distance, hit fwy % …) is kept on its round
@@ -359,8 +364,8 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
         const lie = get(r, "lie"), dist = get(r, "distanceRange");
         const rd = roundOf(r);
         const eq = hasEquip ? equip(r) : null;
-        const oc = catMemo(get(r, "category")), ob = brkOf(r, oc);
-        (rd.obs ||= []).push({ k: statKey, cat: oc, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...(ob ? { brk: ob } : {}),
+        const oc = catMemo(get(r, "category")), ob = brkOf(r, oc), opm = pmOf(r, oc);
+        (rd.obs ||= []).push({ k: statKey, cat: oc, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...(ob ? { brk: ob } : {}), ...(opm ? { pm: opm } : {}),
           v, w: aw !== null && aw > 0 ? aw : 1, file: true, ...(eq?.gear ? { gear: eq.gear } : eq?.clubCat ? { gk: eq.clubCat } : {}), ...(eq?.ball ? { ball: eq.ball } : {}) });
         continue;
       }
@@ -373,8 +378,8 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
     if (!cat || sg === null || w === null || w <= 0) continue;
     const lie = get(r, "lie"), dist = get(r, "distanceRange");
     const eq = hasEquip ? equip(r) : { club: null, clubCat: null, gear: null, ball: null };
-    const sb = brkOf(r, cat);
-    const shot = { cat, sg, w, r, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...(sb ? { brk: sb } : {}), ...eq, ...(idx.hole !== undefined ? { hole: num(get(r, "hole")) } : {}) }; // (update 514: the hole, for 3-putts by putter)
+    const sb = brkOf(r, cat), spm = pmOf(r, cat);
+    const shot = { cat, sg, w, r, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...(sb ? { brk: sb } : {}), ...(spm ? { pm: spm } : {}), ...eq, ...(idx.hole !== undefined ? { hole: num(get(r, "hole")) } : {}) }; // (update 514: the hole, for 3-putts by putter)
     const rd = roundOf(r);
     rd.shots.push(shot);
     if (shotCols) shotObs(rd, shot, r, idx);
@@ -394,6 +399,8 @@ export function prepare(rows, idx, key = null) { // (update 712) key: the player
   if (idx.date !== undefined) list.sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
   if (hasEquip) fillModels(list);
   if (key) applyProductEdits(key, list);
+  /* (update 1665) the data's putting bands, so entered putts are put in the same ones */
+  { const pb = new Set(); for (const rd of list) { for (const x of rd.shots) if (x.cat === "PUTT" && x.dist) pb.add(x.dist); for (const o of rd.obs || []) if (o.cat === "PUTT" && o.dist) pb.add(o.dist); } if (pb.size >= 3) notePuttBands(pb); }
   return list;
 }
 /* (update 712) Product edits (Stats › SG Trends by Product › Edit): a player's product at a tournament put right by hand,

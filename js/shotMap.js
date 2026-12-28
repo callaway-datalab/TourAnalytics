@@ -35,6 +35,11 @@ const brkSort = (a, b) => { const sl = (x) => { const t = String(x).toLowerCase(
   return sl(a) - sl(b) || dr(a) - dr(b) || String(a).localeCompare(String(b)); };
 const brkName = (b) => (b === "*" ? "All breaks" : String(b).replace(/[-_]+/g, " \u00b7 ").replace(/\bL2R\b/i, "L to R").replace(/\bR2L\b/i, "R to L"));
 const lieRank = (l) => { const i = LIE_ORDER.indexOf(String(l).toLowerCase()); return i < 0 ? 99 : i; };
+/* (update 1665) a putt's miss type (the puttMissType column): its missed putts from one distance and break, by type */
+const PM_TYPES = ["Short", "Long", "High Side", "Low Side"];
+function pmOf(rounds, d, b) { const by = new Map(); let n = 0;
+  for (const rd of rounds || []) for (const x of rd.shots || []) if (x.pm && x.cat === "PUTT" && x.dist === d && x.brk === b) { const w = Number(x.w) || 1; by.set(x.pm, (by.get(x.pm) || 0) + w); n += w; }
+  return { n, by }; }
 const state = { part: null, stat: null, lie: null, brk: "*" }; // (update 1325) brk: a putt's break, or "*" for every break
 
 /* (update 1263) a side's shots / observations for one part and stat, kept, so ranking against the field stays quick */
@@ -327,10 +332,27 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           el("span", { class: "smx-bk num" }, rk ? ordinal(rk.r) /* (update 1414: the rank alone) */ : c ? (c.w < MIN ? `under ${MIN} shots` : "not ranked") : "no shots")]); };
       const head = (first) => el("div", { class: `smx-bh${unranked ? " smx-bh-u" : ""}` }, [el("span", {}, first), el("span", { class: "num" }, short(stat)), unranked ? el("span", {}, "Against the tour") : el("span", { class: "smx-bhs" }, [el("span", {}, "Worst on Tour"), el("span", {}, "Avg Player on Tour") /* (update 1566) */, el("span", {}, "Best on Tour")]) /* (update 1564: the bar's ends and middle) */ /* (update 1274) */, el("span", { class: "num" }, unranked ? "" : "Rank")]);
       const byBrk = brkOn, byLie = !byBrk && ls.length > 1 && !ONE_LIE.has(part), splitW = byBrk ? "break" : "lie";
+      /* (update 1665) how the putts missed, from one distance and break: Short, Long, High Side, Low Side, each with the tour's share */
+      const missTypes = (d, x, dl) => {
+        const me = pmOf(sides[0].rounds, d, x), tour = { n: 0, by: new Map() };
+        for (const p of field || []) { const o = pmOf(p.rounds, d, x); tour.n += o.n; for (const [k, v] of o.by) tour.by.set(k, (tour.by.get(k) || 0) + v); }
+        const types = [...PM_TYPES, ...[...me.by.keys()].filter((k) => !PM_TYPES.includes(k))], pc = (v) => `${Math.round(v)}%`, cnt = (n) => String(Math.round(n));
+        const back = el("button", { type: "button", class: "link smx-back" }, "\u2039 Every break"); back.addEventListener("click", () => split(d));
+        popup(`Putting \u00b7 ${dl} \u00b7 ${brkName(x)}`, el("div", { class: "smx-pop smx-pm" }, [back,
+          el("p", { class: "smx-miss-h" }, `How the ${cnt(me.n)} missed putt${Math.round(me.n) === 1 ? "" : "s"} missed`),
+          el("div", { class: "smx-pmbar", role: "img", "aria-label": types.map((k) => `${k} ${pc((100 * (me.by.get(k) || 0)) / me.n)}`).join(", ") }, types.map((k, i) => { const v = (100 * (me.by.get(k) || 0)) / me.n; return v ? el("i", { class: `t${i}`, style: `width:${v}%` }, v >= 12 ? pc(v) : "") : null; })),
+          el("div", { class: "smx-pmrows" }, [el("div", { class: "smx-pmr smx-pmh" }, [el("span", {}, "Miss"), el("span", { class: "num" }, "Putts"), el("span", { class: "num" }, "Share"), field ? el("span", { class: "num" }, "Tour") : null]),
+            ...types.map((k, i) => { const v = me.by.get(k) || 0, t = tour.n >= 10 ? (100 * (tour.by.get(k) || 0)) / tour.n : null;
+              return el("div", { class: "smx-pmr" }, [el("span", {}, [el("b", { class: `t${i}` }), k]), el("span", { class: "num" }, cnt(v)), el("span", { class: "num" }, pc((100 * v) / me.n)), field ? el("span", { class: "num muted" }, t == null ? "\u2014" : pc(t)) : null]); })]),
+        ]), "Shot map");
+      };
       const split = (d) => {
         const keys = byBrk ? bs : ls /* (update 1650) no "All lies" / "All breaks" row: it repeats the distance's own row */, dl = `${dName(d)}${unit ? ` ${unit}` : ""}`;
         const rowsP = keys.map((x) => { const lx = byBrk ? "*" : x, bx = byBrk ? x : "*", c = cellOf(sides[0], part, stat, d, lx, bx), rk = c ? rankK(stat, c, d, lx, bx) : null;
-          const b = bar(byBrk ? brkName(x) : lName(x), c, rk, byBrk ? brkName(x) : lName(x), unranked ? tourAvg(stat, d, lx, bx) : null); b.disabled = true; if (x === "*") b.classList.add("smx-ball"); return b; });
+          const b = bar(byBrk ? brkName(x) : lName(x), c, rk, byBrk ? brkName(x) : lName(x), unranked ? tourAvg(stat, d, lx, bx) : null); b.disabled = true; if (x === "*") b.classList.add("smx-ball");
+          /* (update 1665) a break opens how its missed putts missed: short, long, high side, low side */
+          if (byBrk && pmOf(sides[0].rounds, d, x).n) { b.disabled = false; b.classList.add("smx-go"); b.addEventListener("click", () => missTypes(d, x, dl)); }
+          return b; });
         popup(`${PARTS.find(([c]) => c === part)[1]} \u00b7 ${dl} \u00b7 by ${splitW}`, el("div", { class: "smx smx-pop smx-split" }, [
           el("div", { class: "smx-bars" }, [head(byBrk ? "Break" : "Lie"), ...rowsP]),
           null /* (update 1412) no note */]), "Shot map");

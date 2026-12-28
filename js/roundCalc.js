@@ -1,4 +1,5 @@
 // Turning rounds entered in Data Entry into the same shape the stats dashboards use.
+import { puttBand } from "./puttBands.js";
 
 export const LIES = ["Tee box", "Fairway", "Rough", "Bunker", "Green"];
 export const END_LIES = ["Fairway", "Rough", "Bunker", "Green", "Holed", "Penalty"];
@@ -80,7 +81,7 @@ export function categoryOf(st, strokeIndex, par) {
 export function distanceBucket(cat, st, par) {
   const d = Number(st.startDist) || 0;
   if (cat === "OTT") { const g = st.club ? st.clubCat || clubGroupOf(st.club) : null; return !g ? "Tee shots" : g === "Driver" ? "Driver" : g === "Fairway Wood" || g === "Hybrid" ? "Non-Driver Woods" : "Non-Driver Irons"; }
-  if (cat === "PUTT") return d < 5 ? "<5 ft" : d < 10 ? "5-10 ft" : d < 15 ? "10-15 ft" : d < 20 ? "15-20 ft" : d < 25 ? "20-25 ft" : ">25 ft";
+  if (cat === "PUTT") return puttBand(d) /* (update 1665) the stats data's own bands */ ?? (d < 5 ? "<5 ft" : d < 10 ? "5-10 ft" : d < 15 ? "10-15 ft" : d < 20 ? "15-20 ft" : d < 25 ? "20-25 ft" : ">25 ft");
   return d < 30 ? "<30 yds" : d < 50 || cat === "ARG" ? "30-50 yds" : d < 100 ? "50-100 yds" : d < 120 ? "100-120 yds" : d < 140 ? "120-140 yds" : d < 160 ? "140-160 yds" : d < 180 ? "160-180 yds" : d < 200 ? "180-200 yds" : d < 220 ? "200-220 yds" : ">220 yds";
 }
 

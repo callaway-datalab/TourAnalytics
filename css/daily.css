@@ -7357,3 +7357,16 @@ html[data-theme] .ps-wt-per { margin: 0 0 10px !important; }
 html[data-theme] .ps-hd-t th { padding: 4px 4px 4px 18px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); text-align: right !important; }
 html[data-theme] .ps-hd-t th:first-child, html[data-theme] .ps-hd-t td:first-child { text-align: left !important; }
 html[data-theme] .ps-hd-t .n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; width: 1%; }
+/* (update 1665) putting: a break opens how its missed putts missed */
+html[data-theme] .smx.smx-split .smx-br.smx-go { cursor: pointer; }
+html[data-theme] .smx.smx-split .smx-br.smx-go .smx-bd::after { content: " \203A"; color: var(--smx-gold, #e7c27d); font-weight: 800; }
+html[data-theme] .smx-pm .smx-back { display: inline-block; margin: 0 0 12px; }
+html[data-theme] .smx-pm .smx-miss-h { margin: 0 0 8px; font: 800 11px var(--font-body, inherit); letter-spacing: .06em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); }
+html[data-theme] .smx-pmbar { display: flex; height: 24px; border-radius: 7px; overflow: hidden; margin: 0 0 14px; }
+html[data-theme] .smx-pmbar i { display: grid; place-items: center; min-width: 0; font: 800 11.5px var(--font-body, inherit); font-style: normal; color: #111; }
+html[data-theme] .smx-pm .t0 { background: #6aa9e9; } html[data-theme] .smx-pm .t1 { background: #e9a46a; } html[data-theme] .smx-pm .t2 { background: #b48be6; } html[data-theme] .smx-pm .t3 { background: #6fcf97; } html[data-theme] .smx-pm .t4 { background: #c7c7cc; }
+html[data-theme] .smx-pmr { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px 56px; gap: 8px; align-items: center; padding: 8px 4px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); font-size: 14px; }
+html[data-theme] .smx-pmr .num { text-align: right; font-variant-numeric: tabular-nums; }
+html[data-theme] .smx-pmr b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+html[data-theme] .smx-pmr.smx-pmh { border-top: 0; font: 800 10.5px var(--font-body, inherit); letter-spacing: .08em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); }
+html[data-theme] .smx-pmr:has(> :nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr) 56px 56px; }
