@@ -330,7 +330,7 @@ export function hereSummary(course, who, { rounds, field }) {
 export async function mapHerePd(course, pd, maps, { I, trails, meKey, meKeys = new Set([meKey]) }) {
   if (!pd || !trails?.length) return null;
   const [CH, CS] = await Promise.all([import("../courseHeat.js"), import("../courseShots.js")]);
-  const cardsOf = new Map(); for (const m of [].concat(maps || [])) { let J = {}; if (m?.cardsChunks) try { J = JSON.parse((await CH.readChunks(m.id, "cards", m.cardsChunks)) || "{}"); } catch (e) { console.warn("map scorecards", m.name, e); } cardsOf.set(m.id, m.onlyY ? Object.fromEntries(Object.entries(J).filter(([ck]) => String(ck).split("|")[0] === String(m.onlyY))) : J); } /* (update 1643: a map found by tournament: only that year) */
+  const cardsOf = new Map(); for (const m of [].concat(maps || [])) { let J = {}; if (m?.cardsChunks) try { J = JSON.parse((await CH.readChunks(m.id, "cards", m.cardsChunks)) || "{}"); } catch (e) { console.warn("map scorecards", m.name, e); } cardsOf.set(m.id, J); }
   const catP = I?.sg?.cat?.p || {}, E = I?.sg?.E || {}, byKey = new Map(), names = new Map();
   /* each stats round's date, by year · tournament · round, for the table */
   const dates = new Map(); for (const p of [{ rounds: pd.rounds || [] }, ...(pd.field || [])]) for (const rd of p.rounds || []) if (rd.year && rd.roundNo && rd.date) dates.set(`${rd.year}|${rd.roundNo}|${String(rd.event || "").toLowerCase()}`, rd.date);

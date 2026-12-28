@@ -15,7 +15,7 @@ import { recordPlays, swingOf } from "./coursePlays.js"; // (update 1598)
 import { doc, setDoc } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db } from "./firebase-init.js";
 import { listHeatCourses, writeChunksZ, readChunks, heatId, resetHeatList, lieName } from "./courseHeat.js";
-import { sameCourse } from "./sg.js";
+import { sameCourse, courseKey } from "./sg.js";
 import { clientKey } from "./data.js";
 import { strategyOf, goOf } from "./strategy.js";
 import { finalizeRead, calShots, ppyOfShots } from "./calFinal.js"; // (update 1512)
@@ -652,7 +652,10 @@ export function mapIdFor(courseNum, name, existing) {
   const bn = courseNum != null && courseNum !== "" ? String(courseNum) : "";
   const old = bn ? existing.find((x) => x.id === `c${heatId(bn)}`) || existing.find((x) => String(x.courseNum ?? "") === bn) || existing.find((x) => !x.courseNum && sameCourse(x.name, name)) || null
     : existing.find((x) => !x.courseNum && sameCourse(x.name, name)) || null;
-  return { old, id: old?.id || (bn ? `c${heatId(bn)}` : heatId(name)) };
+  /* (update 1644) else the map of the same course under another tournament's courseNum (Torrey Pines South for the Farmers and
+     for the 2025 Genesis): one map a course, every tournament's shots on it. The same name only (South and North stay apart). */
+  const same = old || existing.find((x) => x.rawChunks && courseKey(x.name) === courseKey(name) && courseKey(name)) || null;
+  return { old: same, id: same?.id || (bn ? `c${heatId(bn)}` : heatId(name)) };
 }
 /* (update 1339) a moment for the page to draw between holes, only while it's on screen: a hidden tab (another tab, the screen
    locked) slows these waits to one a second, then one a minute, which is what made a rebuild stall in the background */
@@ -685,7 +688,7 @@ export async function uploadShotCourses(list, onStatus = () => {}, { into = null
     }
     onStatus(`Saving ${c.name} (${ci + 1} of ${list.length})…`);
     // (update 485) the map already there: any of its courseNums, else the same name
-    const nums = (c.courseNums?.length ? c.courseNums : [c.courseNum]).filter((x) => x != null).map(String);
+    const nums = [...new Set([...(c.courseNums?.length ? c.courseNums : [c.courseNum]), ...((into && existing.find((x) => x.id === into)?.rawCourseNums) || [])].filter((x) => x != null).map(String))]; /* (update 1644: and every tournament's courseNum of its shots) */
     // (update 486) the map already there: the one with this courseNum (each event's map is its own, with its own images);
     // a course without courseNums, the one of the same name that has none either
     const bn = c.courseNum != null ? String(c.courseNum) : "";

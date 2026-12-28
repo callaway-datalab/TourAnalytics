@@ -43,10 +43,22 @@ export function rawCollector() {
   };
 }
 
-/** Saves a map's raw shots (replacing what it had) and marks it for building. Returns its id. */
+/** Saves a map's raw shots and marks it for building. Returns its id. (update 1644) Added to what it had: a tournament's year in
+ *  the file replaces that tournament's year on the map (an upload again of the same week); every other week stays, so all the
+ *  course's shots are built together whatever tournament they were for (before, each upload replaced the lot: the Farmers file
+ *  wiped out the 2025 Genesis at Torrey South). */
 export async function saveRaw(c, onStatus = () => {}) {
   const existing = await listHeatCourses(true);
   const { old, id } = mapIdFor(c.courseNum, c.name, existing);
+  let kept = 0;
+  if (old?.rawChunks) { onStatus(`Reading the shots ${old.name} has already…`);
+    const prev = await loadRawFeet(old), oc = old.rawCols || RAW_COLS, at = RAW_COLS.map((k) => oc.indexOf(k)), iY = RAW_COLS.indexOf("year"), iE = RAW_COLS.indexOf("tournament");
+    const wk = (y, e) => `${y ?? ""}|${String(e ?? "").trim().toLowerCase()}`, newWk = new Set(), newY = new Set();
+    for (const r of c.rows) { newWk.add(wk(r[iY], r[iE])); if (r[iE] == null) newY.add(String(r[iY] ?? "")); }
+    const keep = [];
+    for (const r0 of prev) { const r = at.map((i) => (i >= 0 ? r0[i] ?? null : null)); if (newWk.has(wk(r[iY], r[iE])) || newY.has(String(r[iY] ?? ""))) continue; keep.push(r); }
+    kept = keep.length; if (kept) c = { ...c, rows: [...keep, ...c.rows] }; }
+  const nums = [...new Set([...(old?.courseNums || []), old?.courseNum, c.courseNum].filter((x) => x != null && x !== "").map(String))];
   onStatus(`Packing ${c.name}’s ${c.rows.length.toLocaleString()} shots…`);
   const chunks = await chunkRowsZ(c.rows);
   for (const [i, z] of chunks.entries()) {
@@ -54,7 +66,7 @@ export async function saveRaw(c, onStatus = () => {}) {
     await setDoc(doc(db, "courseHeat", id, "chunks", `raw_${i}`), { z: Bytes.fromUint8Array(z) });
   }
   for (let i = chunks.length; i < (old?.rawChunks || 0); i++) await deleteDoc(doc(db, "courseHeat", id, "chunks", `raw_${i}`)).catch(() => {});
-  await setDoc(doc(db, "courseHeat", id), { name: c.name, ...(c.courseNum != null ? { courseNum: String(c.courseNum) } : {}), rawChunks: chunks.length, rawRows: c.rows.length, rawBytes: chunks.reduce((t, z) => t + z.length, 0), rawCols: RAW_COLS, rawAt: new Date(), needsBuild: true }, { merge: true });
+  await setDoc(doc(db, "courseHeat", id), { name: old?.name || c.name, ...(old?.courseNum != null ? { courseNum: String(old.courseNum) } : c.courseNum != null ? { courseNum: String(c.courseNum) } : {}), ...(nums.length ? { rawCourseNums: nums } : {}), rawKept: kept, rawChunks: chunks.length, rawRows: c.rows.length, rawBytes: chunks.reduce((t, z) => t + z.length, 0), rawCols: RAW_COLS, rawAt: new Date(), needsBuild: true }, { merge: true });
   resetHeatList();
   return id;
 }
@@ -181,6 +193,10 @@ async function buildCourse0(meta, onStatus) {
     use = rows.filter((r) => { const y = String(r[iY] ?? ""); return !all.includes(y) && !(sk[String(Number(r[iH]))] || []).map(String).includes(y); });
     onStatus(`Working out ${meta.name} (${use.length.toLocaleString()} shots, ${(rows.length - use.length).toLocaleString()} left out by year)…`); }
   if (!use.length) throw new Error(`Every shot of ${meta.name} is in a year left out.`);
+  /* (update 1644) one course: every tournament's shots on this map built together (each tournament's own courseNum would make it
+     a map of its own, and only the biggest was built) */
+  const iCN = cols.indexOf("courseNum"), cn0 = meta.courseNum ?? null;
+  if (iCN >= 0 && new Set(use.map((r) => r[iCN] ?? null)).size > 1) use = use.map((r) => { const q = r.slice(); q[iCN] = cn0; return q; });
   for (let i = 0; i < use.length; i += 100000) agg.add({ columns: cols, rows: use.slice(i, i + 100000) });
   const list = agg.finish().sort((a, b) => b.players.size - a.players.size);
   if (!list.length) throw new Error(`No usable shots for ${meta.name}.`);

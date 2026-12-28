@@ -7,7 +7,7 @@
 import { el, mount, infoTip } from "../ui.js";
 import { readFor, playerProfileFrom } from "../calRead.js"; // (update 589)
 import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel, readChunks } from "../courseHeat.js";
-import { courseKey, sameCourse as sameCourseName } from "../sg.js"; // (update 1640)
+import { courseKey } from "../sg.js"; // (update 1640)
 import { clientKey } from "../data.js"; // (update 1641)
 import { pickWho, playerData, historyBody, hereSummary, mapHerePd } from "./coursePrepExtras.js";
 import { playerTrails, trailSG, bucketOf, skillsOf, trailRounds } from "../courseShots.js";
@@ -70,16 +70,16 @@ export async function drawInsights(ctx, course) {
     /* (update 1641) the same course: one name's words all in the other's ("Torrey Pines South" and "Torrey Pines Golf Course
        (South Course)"), not two different courses there (South and North: each has a word the other hasn't); and the player
        found by their id, else their name (a shot file with no player ids keys them by name), else the name on the map's scorecards */
-    const meKeys = new Set(me ? [me.key] : []); let mapsNote = null, keysOn = null, usedL = [], seenQ = null;
+    const meKeys = new Set(me ? [me.key] : []); let mapsNote = null;
     if (me) { const W = (n) => new Set(courseKey(n).split(" ").filter(Boolean)), A = W(meta.name || course.name);
       const same = (m) => { const B = W(m.name); if (!A.size || !B.size) return false; const aIn = [...A].every((w) => B.has(w)), bIn = [...B].every((w) => A.has(w)); return aIn || bIn; };
       const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z\s,]/g, "").split(/[\s,]+/).filter(Boolean).sort().join(" "), myNk = nk(me.label);
       /* (update 1642) every key they're under on a map (one shot file keys them by id, another by name: the same map can hold both) */
-      keysOn = async (m) => { const ks = new Set([me.key, clientKey(me.label)].filter((k) => m.players?.[k]));
+      const keysOn = async (m) => { const ks = new Set([me.key, clientKey(me.label)].filter((k) => m.players?.[k]));
         if (m.cardsChunks) try { const J = JSON.parse((await readChunks(m.id, "cards", m.cardsChunks)) || "{}"); for (const Y of Object.values(J)) for (const [k, n] of Object.entries(Y.names || {})) if (nk(n) === myNk && m.players?.[k]) ks.add(k); } catch (e) { console.warn("map names", m.name, e); }
         if (m.players) for (const k of Object.keys(m.players)) { let d = k; try { d = decodeURIComponent(k.replace(/^c_/, "")); } catch {} if (nk(d) === myNk) ks.add(k); }
         return [...ks]; };
-      const sib = (all || []).filter((m) => m.id !== meta.id && m.players && same(m)), used = usedL, seen = seenQ = new Set((mine || []).map((t) => `${meta.id}|${t.y}|${t.e || ""}|${t.r}|${t.h}`));
+      const sib = (all || []).filter((m) => m.id !== meta.id && m.players && same(m)), used = [], seen = new Set((mine || []).map((t) => `${meta.id}|${t.y}|${t.e || ""}|${t.r}|${t.h}`));
       for (const m of [meta, ...sib]) { const yrs = new Set();
         for (const k of await keysOn(m)) { if (m.id === meta.id && k === me.key) { for (const t of mine || []) yrs.add(t.y); continue; }
           const tr = await withTimeout(playerTrails(m, k), 20000).catch(() => null); if (!tr?.trails?.length) continue;
@@ -87,14 +87,13 @@ export async function drawInsights(ctx, course) {
           if (!add.length) continue; if (!maps.includes(m)) maps.push(m); meKeys.add(k); add.forEach((t) => yrs.add(t.y)); mineAll = [...(mineAll || []), ...add.map((t) => ({ ...t, m: m.id }))]; }
         used.push(`${m.name} [${(m.events || []).map((e) => `${e.name} ${(e.years || []).join("/")}`).join("; ") || (m.years || []).join("/")}]: ${yrs.size ? [...yrs].sort().join(", ") : "none of theirs"}`); }
       console.info(`Course Insights: ${me.label}'s shots by map:\n  ${used.join("\n  ")}`);
-      if (ctx.state?.isAdmin) mapsNote = el("p", { class: "muted small" }, [el("b", {}, "Admin · shot data used: "), used.join(" · ")]);
-      mapsNote = ctx.state?.isAdmin ? mapsNote : null; /* (update 1642) which maps, and their years of this player's */
+      if (ctx.state?.isAdmin) mapsNote = el("p", { class: "muted small" }, [el("b", {}, "Admin · shot data used: "), used.join(" · ")]); /* (update 1642) which maps, and their years of this player's */
       if (!mine && mineAll) mine = mineAll; }
     if (tok !== drawTok) return;
     const name = me && mine ? me.label : "Field", first = me && mine ? me.label.split(" ").filter((w) => w && !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) : "the field";
     mount(sub, me && !mine ? `No shots for ${me.label} at this course: showing the field.` : `${me && mine ? me.label : "The field"} against the Top 10 finishers${I.events.length ? ` \u00b7 ${I.events.map((e) => e.y).join(", ")}` : ""}`);
-    let S = subject(I, mineAll, me && mine ? me.key : null);
-    let H = holeFacts(I, holeNums, yardsOf, S);
+    const S = subject(I, mineAll, me && mine ? me.key : null);
+    const H = holeFacts(I, holeNums, yardsOf, S);
     const openHole = (h) => openHoleCard(h); /* (update 1200) the hole list on the new page */
     const toMap = (h, pin = null) => ctx.go({ name: "prepHeat", course: { ...course, startHole: h, ...(pin ? { startPin: pin, calCircles: true } : {}) } }); // (update 592: a pin's read: that pin, Cal's circles on)
     // (update 862) how the course is won (better shots or more of them; a few holes or everywhere) and, with a player picked,
@@ -165,24 +164,6 @@ export async function drawInsights(ctx, course) {
     try { pd = await withTimeout(playerData(me.key), 30000); prof = await playerProfileFrom(pd.rounds, me.label).catch(() => null); }
     catch (err) { console.warn("player data", err); if (tok !== drawTok) return; paint(null, null, retryBox(`${me.label}\u2019s stats file didn\u2019t load (${err?.message || err}), so their history and aim are left out. The course parts below are complete.`)); return; }
     if (tok !== drawTok) return;
-    /* (update 1643) a tournament the stats file has here that no map of this course holds: the map it's on under another course's
-       name (the 2025 Genesis, moved to Torrey South from Riviera, can be saved under Riviera). Only that tournament's year of the
-       player's shots is taken from it, and Player Outlook is worked out again with them. */
-    if (keysOn && pd) { const ev = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w && !["the", "open", "championship", "invitational", "classic", "tournament", "presented", "by", "at"].includes(w)).join(" ");
-      const evSame = (a, b) => { const x = ev(a), y = ev(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
-      const have = new Set((mineAll || []).map((t) => String(t.y))), want = new Map();
-      for (const rd of pd.rounds || []) { const y = String(rd.year || String(rd.date || "").slice(0, 4)); if (rd.event && y && !have.has(y) && sameCourseName(rd.course, course.name)) want.set(`${y}|${rd.event}`, { y, e: rd.event }); }
-      let added = 0;
-      for (const { y, e } of want.values()) for (const m of all || []) { if (maps.some((x) => x.id === m.id) || !m.players || !(m.events || []).some((x) => (x.years || []).map(String).includes(y) && evSame(x.name, e))) continue;
-        const yrs = new Set();
-        for (const k of await keysOn(m)) { const tr = await withTimeout(playerTrails(m, k), 20000).catch(() => null); if (!tr?.trails?.length) continue;
-          const add = tr.trails.filter((t) => { if (String(t.y) !== y) return false; const q = `${m.id}|${t.y}|${t.e || ""}|${t.r}|${t.h}`; if (seenQ.has(q)) return false; seenQ.add(q); return true; });
-          if (!add.length) continue; if (!maps.some((x) => x.id === m.id)) maps.push({ ...m, onlyY: y }); meKeys.add(k); yrs.add(y); added += add.length; mineAll = [...(mineAll || []), ...add.map((t) => ({ ...t, m: m.id }))]; }
-        usedL.push(`${m.name} (${e} ${y}, found by tournament): ${yrs.size ? y : "none of theirs"}`); }
-      if (tok !== drawTok) return;
-      if (want.size && !added) usedL.push(`not on any map: ${[...want.values()].map((w) => `${w.e} ${w.y}`).join(", ")}`);
-      if (mapsNote) mapsNote = el("p", { class: "muted small" }, [el("b", {}, "Admin · shot data used: "), usedL.join(" · ")]);
-      if (added) { if (!mine) mine = mineAll; S = subject(I, mineAll, me.key); H = holeFacts(I, holeNums, yardsOf, S); } }
     /* (update 1640) the rounds here always from the shot-by-shot data (every map of this course), as Player Outlook counts them */
     if (mine) { const pm = await mapHerePd(course, pd, maps, { I, trails: mineAll, meKey: me.key, meKeys }).catch((e) => { console.warn("map rounds", e); return null; }); if (tok !== drawTok) return; if (pm) pd = pm; }
     paint(prof, pd, null);
