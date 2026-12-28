@@ -7352,3 +7352,8 @@ html[data-theme] .ps-timed-t .ps-tlie-col { width: 104px; }
   .ps-tclubc > .ps-tcw:first-child .ps-tcv small { white-space: normal; overflow: visible; order: 3; flex-basis: 100%; line-height: 1.25; }
   .ps-tbtn, .ps-txb { width: 32px; height: 32px; }
 }
+/* (update 1664) Where the time went: past 30 days | past year | all time, and a Shots column */
+html[data-theme] .ps-wt-per { margin: 0 0 10px !important; }
+html[data-theme] .ps-hd-t th { padding: 4px 4px 4px 18px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); text-align: right !important; }
+html[data-theme] .ps-hd-t th:first-child, html[data-theme] .ps-hd-t td:first-child { text-align: left !important; }
+html[data-theme] .ps-hd-t .n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; width: 1%; }

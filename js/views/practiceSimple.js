@@ -76,7 +76,7 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
   const pillsOn = !!(player?.key && !previewClient && player.key !== self.key && (coachPlayers === null || coachPlayers.some(([k]) => k === player.key)));
   if (pillsOn) subject = { owner: player.key, key: player.key, label: player.label || "Player", mine: false };
   const whosePills = () => (pillsOn && !noPills ? el("div", { class: "pp-tabs st-pg-pills st-pg-sub st-whose", role: "group", "aria-label": "Whose practice", style: "--n:2" }, [[false, `${player.label}\u2019s Practice`], [true, "My Practice"]].map(([v, l]) => { const on = v === !!subject.mine; const b = el("button", { type: "button", class: `pp-tab${on ? " on" : ""}`, "aria-pressed": String(on) }, l); b.addEventListener("click", () => { if (!on) open(v ? self : { owner: player.key, key: player.key, label: player.label || "Player", mine: false }); }); return b; })) : null);
-  let sessions = [], drills = [], log = [], alive = true, openId = null, tick = null, tab = only === "lm" ? "lm" : /[?&]tab=lm\b/.test(location.hash) && !lmUp ? "lm" : /[?&]tab=sessions\b/.test(location.hash) ? "sessions" : "drills"; /* (update 1656: Drills first) */ // (update 700: Launch Monitor) (update 1646: Drills)
+  let wtPer = "30", sessions = [], drills = [], log = [], alive = true, openId = null, tick = null, tab = only === "lm" ? "lm" : /[?&]tab=lm\b/.test(location.hash) && !lmUp ? "lm" : /[?&]tab=sessions\b/.test(location.hash) ? "sessions" : "drills"; /* (update 1656: Drills first) */ // (update 700: Launch Monitor) (update 1646: Drills)
   window.addEventListener("hashchange", () => { alive = false; clearInterval(tick); }, { once: true });
   async function load() {
     const [p, l] = await Promise.all([listPlan(subject.owner), listLog(subject.owner)]);
@@ -177,7 +177,6 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
       pause.addEventListener("click", async () => { const secs = bank(); s.run = null; await logIt(secs, new Map()); await save(s); await load(); draw(); });
       acts.append(all, pause);
     }
-    if (stateOf(s) === "done" && creator()) { const ag = el("button", { type: "button", class: "btn ps-big" }, "↻ Practice Again"); ag.addEventListener("click", () => practiceAgain(s, ag)); acts.appendChild(ag); }
     const del = (mine || canCoach()) ? el("button", { type: "button", class: "link danger" }, "Delete this session") : null;
     del?.addEventListener("click", () => delSession(s));
     return [back,
@@ -224,9 +223,7 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
       el("span", { class: "ps-goaltxt" }, `${n} club${n === 1 ? "" : "s"}${sh ? ` \u00b7 ${sh} shot${sh === 1 ? "" : "s"}` : ""} \u00b7 ${fmtMin(timedSecs(s) / 60)} so far \u00b7 created ${dateTxt(s.createdAt)}`),
       el("span", { class: "ps-bar" }, el("i", { style: `width:${st === "done" ? 100 : st === "prog" ? 50 : 0}%;${st === "done" ? "background:#30d158" : ""}` }))]);
     b.addEventListener("click", () => { openId = s.id; draw(); window.scrollTo(0, 0); });
-    if (st !== "done" || !creator()) return withX(s, b);
-    const again = el("button", { type: "button", class: "btn ghost ps-again" }, "\u21bb Practice Again"); again.addEventListener("click", () => practiceAgain(s, again));
-    return withX(s, el("div", { class: "ps-scard-row" }, [b, again]));
+    return withX(s, b);
   }
   function timedView(s) {
     const can = creator() && !s.done; let clubs = { bag: [], other: [] };
@@ -342,8 +339,7 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
     paint();
     const del = creator() ? el("button", { type: "button", class: "link danger ps-tdel" }, "Delete Session") : null;
     del?.addEventListener("click", () => delSession(s));
-    const again = s.done && creator() ? (() => { const b = el("button", { type: "button", class: "btn ps-big" }, "\u21bb Practice Again"); b.addEventListener("click", () => practiceAgain(s, b)); return b; })() : null;
-    return [back, el("header", { class: "ps-head ps-head-t" }, [el("h1", {}, s.title || "Range session"), el("p", { class: "muted" }, [`Created ${dateTxt(s.createdAt)} `, byPill(s)])]), box, again, del];
+    return [back, el("header", { class: "ps-head ps-head-t" }, [el("h1", {}, s.title || "Range session"), el("p", { class: "muted" }, [`Created ${dateTxt(s.createdAt)} `, byPill(s)])]), box, del];
   }
 
   /* (update 1660) delete a session (from its page or the × on its card); its logged time goes too */
@@ -378,26 +374,7 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
       el("span", { class: "ps-bar" }, el("i", { style: `width:${n ? (100 * d) / n : 0}%;${st === "done" ? "background:#30d158" : ""}` })),
     ]);
     b.addEventListener("click", () => { openId = s.id; draw(); window.scrollTo(0, 0); });
-    // (update 699) a finished session: Practice Again (a fresh copy, Not yet started)
-    if (st !== "done" || !creator()) return withX(s, b);
-    const again = el("button", { type: "button", class: "btn ghost ps-again" }, "↻ Practice Again");
-    again.addEventListener("click", () => practiceAgain(s, again));
-    return withX(s, el("div", { class: "ps-scard-row" }, [b, again]));
-  }
-  async function practiceAgain(s, btn) {
-    if (btn) btn.disabled = true;
-    /* (update 1662) a range session again: every club in the bag now, and any others it had (shots and time back to 0) */
-    if (s.timed) { const all = s.lieAll || "Grass", { bag } = await myClubs(), rows = bag.map((k) => ({ id: rowId(), club: clubRef(k), lie: lieFor(k.cat, all), shots: 0 }));
-      for (const x of rowsOf(s)) if (x.club && !rows.some((y) => y.club.name === x.club.name && y.lie === lieFor(x.club.cat, x.lie || all))) rows.push({ id: rowId(), club: { ...x.club }, lie: lieFor(x.club.cat, x.lie || all), shots: 0 });
-      const c = { ...s, id: newPlanId(), createdAt: new Date().toISOString(), range: true, rows, run: null, secs: 0, times: {}, done: false, endedAt: null, selRow: null, againOf: s.id, createdBy: whoMade() }; delete c.dists;
-      try { await save(c); flash("A fresh copy is in Not yet started.", "ok"); await load(); openId = c.id; draw(); window.scrollTo(0, 0); } catch (err) { console.error(err); if (btn) btn.disabled = false; flash("Couldn\u2019t copy the session.", "error"); }
-      return; }
-    const c = { ...s, id: newPlanId(), createdAt: new Date().toISOString(), run: null, secs: 0, againOf: s.id,
-      createdBy: subject.mine ? { self: true, name: "you" } : { uid: state.user?.uid || null, name: state.profile?.name || (state.isAdmin ? "Callaway" : "Coach") },
-      items: s.items.map((x) => ({ ...x, target: itemTarget(x, drills) || undefined, setsDone: 0, secs: 0, done: false })) };
-    if (!c.items.some((x) => x.target)) c.items.forEach((x) => delete x.target);
-    try { await save(c); flash("A fresh copy is in Not yet started.", "ok"); await load(); openId = c.id; draw(); window.scrollTo(0, 0); }
-    catch (err) { console.error(err); if (btn) btn.disabled = false; flash("Couldn’t copy the session.", "error"); }
+    return withX(s, b); /* (update 1664: no Practice Again) */
   }
   function modal(title, kids) {
     const back = el("div", { class: "ps-modal-back" }), box = el("section", { class: "ps-modal", role: "dialog", "aria-modal": "true", "aria-label": title }, [el("h2", {}, title), ...kids.filter(Boolean)]);
@@ -435,10 +412,15 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
     const wk = summary(log, sessions);
     // (update 692) each area, and in it each distance: sets done and time (a stretch's time shared across what was worked on)
     const byArea = new Map();
-    for (const e of log.filter((x) => Date.parse(x.at) >= since(30))) { const its = e.items || [], m = Number(e.minutes) || 0; if (!its.length) continue;
-      for (const x of its) { const a = AREA[x.cat] || "Other", A = byArea.get(a) || byArea.set(a, { m: 0, items: new Map() }).get(a), nm = x.byClub ? x.club : `${String(x.title || "").split(" \u00b7 ").pop() || "Practice"}${x.club ? ` (${x.club})` : ""}`; // (update 693: club practice by its club)
-        const I = A.items.get(nm) || A.items.set(nm, { m: 0, sets: 0 }).get(nm), mm = x.m != null ? Number(x.m) || 0 : m / its.length; /* (update 1656) a timed session's own time on each */ A.m += mm; I.m += mm; I.sets += Number(x.sets) || 0; } }
-    const maxA = Math.max(1, ...[...byArea.values()].map((v) => v.m)), order = [...byArea].sort((a, b) => b[1].m - a[1].m);
+    /* (update 1664) over the past 30 days, the past year or all time; the shots hit too */
+    const wtDays = { "30": 30, year: 365 }[wtPer];
+    for (const e of log.filter((x) => !wtDays || Date.parse(x.at) >= since(wtDays))) { const its = e.items || [], m = Number(e.minutes) || 0; if (!its.length) continue;
+      for (const x of its) { const a = AREA[x.cat] || "Other", A = byArea.get(a) || byArea.set(a, { m: 0, shots: 0, items: new Map() }).get(a), nm = x.byClub ? x.club : `${String(x.title || "").split(" \u00b7 ").pop() || "Practice"}${x.club ? ` (${x.club})` : ""}`; // (update 693: club practice by its club)
+        const I = A.items.get(nm) || A.items.set(nm, { m: 0, sets: 0, shots: 0 }).get(nm), mm = x.m != null ? Number(x.m) || 0 : m / its.length; /* (update 1656) a timed session's own time on each */ A.m += mm; I.m += mm; I.sets += Number(x.sets) || 0;
+        const sh = Number(x.shots) || 0; I.shots += sh; A.shots += sh; } }
+    const maxA = Math.max(1, ...[...byArea.values()].map((v) => v.m)), order = [...byArea].sort((a, b) => b[1].m - a[1].m || b[1].shots - a[1].shots);
+    const nShots = (n) => (n ? `${n} shot${n === 1 ? "" : "s"}` : "\u2013");
+    const per = el("div", { class: "pp-tabs ps-wt-per", role: "group", "aria-label": "Where the time went: over", style: "--n:3" }, [["30", "Past 30 days"], ["year", "Past year"], ["all", "All time"]].map(([v, l]) => { const b = el("button", { type: "button", class: `pp-tab${v === wtPer ? " on" : ""}`, "aria-pressed": String(v === wtPer) }, l); b.addEventListener("click", () => { if (v !== wtPer) { wtPer = v; draw(); } }); return b; }));
     const group = (st) => sessions.filter((s) => stateOf(s) === st).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const sec = (title, list, empty) => [el("p", { class: "ps-t" }, `${title} · ${list.length}`), ...(list.length ? list.map(card) : [el("p", { class: "muted small" }, empty)])];
     const back = !pillsOn && !subject.mine && (coachPlayers?.length || coachPlayers === null) ? (() => { const b = el("button", { type: "button", class: "link" }, "‹ My practice"); b.addEventListener("click", () => open(self)); return b; })() : null;
@@ -456,9 +438,12 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
       ...sec("IN PROGRESS", group("prog"), "Nothing on the go."),
       ...sec("NOT YET STARTED", group("todo"), "Nothing waiting."),
       ...sec("COMPLETED", group("done"), "None finished yet."),
-      order.length ? el("p", { class: "ps-t" }, "WHERE THE TIME WENT · LAST 30 DAYS") : null,
-      ...order.map(([a, v]) => el("details", { class: "ps-hd" }, [el("summary", { class: "ps-hb" }, [el("span", {}, [el("span", { class: "ps-caret", "aria-hidden": "true" }, "\u25B8 "), a]), el("i", { style: `width:${Math.max(4, (v.m / maxA) * 100)}%` }), el("em", {}, fmtMin(v.m))]),
-        el("table", { class: "ps-hd-t" }, el("tbody", {}, [...v.items].sort((p, q) => q[1].m - p[1].m || q[1].sets - p[1].sets).map(([nm, I]) => el("tr", {}, [el("td", {}, nm), el("td", { class: "n" }, I.sets ? `${I.sets} set${I.sets === 1 ? "" : "s"}` : ""), el("td", { class: "n" }, fmtMin(I.m))]))))])),
+      log.length ? el("p", { class: "ps-t" }, "WHERE THE TIME WENT") : null, log.length ? per : null,
+      log.length && !order.length ? el("p", { class: "muted small" }, wtPer === "year" ? "Nothing logged in the past year." : "Nothing logged in the past 30 days.") : null,
+      ...order.map(([a, v]) => { const sets = [...v.items.values()].some((I) => I.sets);
+        return el("details", { class: "ps-hd" }, [el("summary", { class: "ps-hb" }, [el("span", {}, [el("span", { class: "ps-caret", "aria-hidden": "true" }, "\u25B8 "), a]), el("i", { style: `width:${Math.max(4, (v.m / maxA) * 100)}%` }), el("em", {}, `${v.shots ? `${nShots(v.shots)} \u00b7 ` : ""}${fmtMin(v.m)}`)]),
+          el("table", { class: "ps-hd-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, ""), el("th", { class: "n" }, "Shots"), sets ? el("th", { class: "n" }, "Sets") : null, el("th", { class: "n" }, "Time")])),
+            el("tbody", {}, [...v.items].sort((p, q) => q[1].m - p[1].m || q[1].shots - p[1].shots || q[1].sets - p[1].sets).map(([nm, I]) => el("tr", {}, [el("td", {}, nm), el("td", { class: "n" }, I.shots ? String(I.shots) : "\u2013"), sets ? el("td", { class: "n" }, I.sets ? String(I.sets) : "") : null, el("td", { class: "n" }, fmtMin(I.m))])))])]); }),
     ]);
   }
   await load();
