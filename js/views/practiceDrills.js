@@ -114,7 +114,7 @@ export async function renderDrills(box, { owner, canWrite = false, flash = () =>
         el("div", { class: "pd-best" }, b && b.bestTxt !== "–" ? [el("b", {}, b.bestTxt), el("small", {}, b.bestLbl)] : [el("small", {}, mine.length ? "" : "Not tried yet")])]);
       if (canWrite) c.addEventListener("click", () => { pick = k; view = "setup"; draw(); }); return c; });
     /* (update 1647) the parts of the game: Putting's drills for now; the others greyed out until they have drills */
-    const cats = el("div", { class: "pp-tabs pd-cats", role: "group", "aria-label": "Part of the game", style: "--n:4" }, [["OTT", "Off-the-Tee"], ["APP", "Approach"], ["ARG", "Around-the-Green"], ["PUTT", "Putting"]].map(([k, l]) => {
+    const cats = el("div", { class: "pp-tabs pd-cats", role: "group", "aria-label": "Part of the game", style: "--n:4" }, [["OTT", "Off\u2011the\u2011Tee"], ["APP", "Approach"], ["ARG", "Around\u2011the\u2011Green"], ["PUTT", "Putting"]] /* (update 1651: hyphens that don't break a name over lines) */.map(([k, l]) => {
       const on = k === "PUTT"; return el("button", { type: "button", class: `pp-tab${on ? " on" : ""}`, "aria-pressed": String(on), disabled: !on, title: on ? null : "Drills coming soon" }, l); }));
     mount(box, [el("div", { class: "pd" }, [cats,
       el("p", { class: "muted small pd-lead" }, canWrite ? "Pick a drill for the practice green. Every putt is logged with what really happened, and adds to the numbers below." : `${W} putting drills.`),

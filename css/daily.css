@@ -7239,3 +7239,17 @@ html[data-theme="light"] .ci8-tabs > button + button::before { background: rgba(
 html[data-theme] :is(.ci8-tabs > button.on, .ci8-tabs > button.on + button)::before { opacity: 0; }
 /* (update 1650) From every distance: as much room under the stat pills as above them */
 html[data-theme] .smx .smx-chips { margin-bottom: 12px; }
+/* (update 1651) every toggle the same: only as wide as its labels (any number of options), and 12px between toggles stacked
+   one under another (Whose · From the data / Make your own / Goals · Practice Sessions / Launch Monitor / Drills · the part of
+   the game in Drills) */
+html[data-theme] .pp-tabs { display: grid; grid-template-columns: repeat(var(--n, 3), auto); width: fit-content; max-width: 100%; justify-self: start; align-self: flex-start; }
+html[data-theme] .pp-tabs.st-whose, html[data-theme] .pp-tabs.ps-tabs2 { display: grid; }
+html[data-theme] .pr-wrap > .prc-seg { grid-template-columns: repeat(2, auto); max-width: 100%; }
+html[data-theme] .pp .st-pg-top .pp-tabs { margin: 0; }
+html[data-theme] .pp .st-pg-top .pp-tabs + .pp-tabs { margin-top: 12px; }
+html[data-theme] .pp .st-pg-body { margin-top: 12px; }
+html[data-theme] .ps > .pp-tabs.ps-tabs2 { margin: 0 0 2px; } /* (+ the page's 10px gap: 12px) */
+html[data-theme] .ps > .pp-tabs.ps-tabs2:first-child { margin-top: 0; }
+html[data-theme] .pp-tabs.pd-cats { margin: 0 0 2px; } /* (+ the drills' 10px gap) */
+html[data-theme] .pp-tabs.pd-cats > .pp-tab { padding: 4px 12px; font-size: 11px; }
+@media (max-width: 520px) { html[data-theme] .pp-tabs > .pp-tab { padding: 4px 8px; letter-spacing: 0.03em; } html[data-theme] .pp-tabs.pd-cats > .pp-tab { padding: 4px 6px; font-size: 10px; } }
