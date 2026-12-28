@@ -283,6 +283,11 @@ service cloud.firestore {
     match /practice/{owner}/lm/{docId} {
       allow read, write: if isAdmin() || (isSignedIn() && teamRoleFor(owner) != '' && coachOk());
     }
+    // (update 1648) a player's practice log (the time and sets done in a session): a coach with Allow coaching (and the
+    // admin) runs a player's session for them, so writes it, and takes it out with the session
+    match /practice/{owner}/log/{docId} {
+      allow read, write: if isAdmin() || (isSignedIn() && teamRoleFor(owner) != '' && coachOk());
+    }
     // (update 1646) Practice › Drills (putting drills): the same, so the admin and a coach can log one for a player
     match /practice/{owner}/drills/{docId} {
       allow read, write: if isAdmin() || (isSignedIn() && teamRoleFor(owner) != '' && coachOk());

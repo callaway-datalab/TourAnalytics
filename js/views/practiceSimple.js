@@ -64,6 +64,8 @@ const itemTarget = (it, drills = []) => { if (it.target) return it.target; const
 
 export async function render(main, { flash = () => {}, previewClient = null, player = null, noPills = false } = {}) { /* (update 1180) noPills: Stats has one whose-switch at the top */ /* (update 1100) player: Stats' header player, for the pills */
   const state = getState(), team = effectiveTeam(state);
+  /* (update 1648) Coaching (User Access) checked before the page draws: the router's check can still be on its way */
+  if (!state.isAdmin && state.isTeam && !window.__taCoach && state.profile?.inviteCode) { try { window.__taCoach = !!(await (await import("../store.js")).myCoachAccess(state.profile.inviteCode)); } catch { /* not a coach */ } }
   const canCoach = () => !!state.isAdmin || !!window.__taCoach;
   const wrap = el("div", { class: "ps" });
   mount(main, wrap);
@@ -181,7 +183,8 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
 
   /* ---------------- a session, open ---------------- */
   function sessionView(s) {
-    const mine = subject.mine, running = !!s.run;
+    /* (update 1648) a coach (Coaching on User Access) runs a player's session as the player does: ticks, Start, sets, Pause */
+    const mine = subject.mine || canCoach(), running = !!s.run;
     const chosen = new Set(running ? s.run.keys : s.items.filter((x) => !itemDone(x)).map((x) => x.key));
     const back = el("button", { type: "button", class: "link" }, "‹ All sessions"); back.addEventListener("click", () => { openId = null; clearInterval(tick); draw(); });
     const sel = () => s.items.filter((x) => chosen.has(x.key) && !itemDone(x));
@@ -224,7 +227,7 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
     }
     if (stateOf(s) === "done" && creator()) { const ag = el("button", { type: "button", class: "btn ps-big" }, "↻ Practice Again"); ag.addEventListener("click", () => practiceAgain(s, ag)); acts.appendChild(ag); }
     const del = (mine || canCoach()) ? el("button", { type: "button", class: "link danger" }, "Delete this session") : null;
-    del?.addEventListener("click", async () => { if (!confirm("Delete this practice session? Its time and sets come out of your totals too.")) return;
+    del?.addEventListener("click", async () => { if (!confirm(`Delete this practice session? Its time and sets come out of ${subject.mine ? "your" : `${subject.label}\u2019s`} totals too.`)) return;
       // (update 693) its logged practice goes too (Where the time went, the week's totals, the coach view)
       for (const e of log.filter((x) => x.session === s.id)) { try { await deleteLog(subject.owner, e.id); } catch (err) { console.error(err); } }
       // (update 699) a session from Stats takes its drill (and the goal it made) out of the plan, so Stats offers "Add to Practice" again
