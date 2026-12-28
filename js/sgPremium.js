@@ -185,9 +185,16 @@ const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 /* (update 1655) the level now and the level to reach, as Practice's From the data cards show them: the skill's own stat (proximity,
    make %, ...) from that distance in each set of rounds, one bullet each, then the aim */
 function statOf(rs, c, d, k) { let t = 0, w = 0; for (const rd of rs) for (const o of rd.obs || []) if (o.cat === c && (o.dist || null) === (d || null) && o.k === k && Number.isFinite(o.v)) { t += o.v * (o.w || 1); w += o.w || 1; } return w ? t / w : null; }
-function levelBullets(c, d, sets, aimAt) { /* sets: [[label, rounds]]; aimAt: the index of the set whose level is the aim */
+/* the skill's stat in each set of rounds: { def, vs } (the first stat every set has), or null */
+function levelsOf(c, d, sets) {
   for (const re of goalStatsFor(c, d)) { const ks = new Set(); for (const [, rs] of sets) for (const rd of rs) for (const o of rd.obs || []) if (o.cat === c && (o.dist || null) === (d || null) && re.test(o.k)) ks.add(o.k);
-    for (const k of ks) { const def = statDef(k); if (!def) continue; const vs = sets.map(([, rs]) => statOf(rs, c, d, k)); if (vs.some((v) => v == null)) continue;
+    for (const k of ks) { const def = statDef(k); if (!def) continue; const vs = sets.map(([, rs]) => statOf(rs, c, d, k)); if (vs.some((v) => v == null)) continue; return { def, vs }; } }
+  return null; }
+/* (update 1657) no drill for a skill whose stat is already as good or better in the rounds to fix (proximity 39.7 ft lately against
+   47.9 ft in the best rounds): it isn't what went wrong there */
+const notTheIssue = (c, d, sets) => { const L = levelsOf(c, d, sets); if (!L) return false; const [a, b] = L.vs; return L.def.higher === false ? a <= b : a >= b; };
+function levelBullets(c, d, sets, aimAt) { /* sets: [[label, rounds]]; aimAt: the index of the set whose level is the aim */
+  { const L = levelsOf(c, d, sets); if (L) { const { def, vs } = L;
       return el("div", { class: "pm-thr" }, [el("p", { class: "pm-thr-h" }, `${def.label}${d ? ` from ${d}` : ""}`), el("ul", { class: "pm-thr-l" }, [...sets.map(([l], i) => el("li", {}, `${l}: ${fmtStat(def, vs[i])}`)), el("li", {}, `Aim: ${fmtStat(def, vs[aimAt])}, as in the ${sets[aimAt][0].replace(/^[A-Z]/, (x) => x.toLowerCase())}`)])]); } }
   return null; }
 /* (update 1655) how many recommendations to show (3 to start, up to 10) */
@@ -215,7 +222,7 @@ export function recentBestBlock(S, f) {
   // where the gap is: each category and distance, strokes gained per round
   const per = (rs) => { const m = new Map(); for (const rd of rs) for (const x of rd.shots) { const k = `${x.cat}|${x.dist || ""}`; m.set(k, (m.get(k) || 0) + x.sg); } for (const [k, v] of m) m.set(k, v / rs.length); return m; };
   const pr = per(recent), pb = per(best), keys = new Set([...pr.keys(), ...pb.keys()]);
-  const gaps = [...keys].map((k) => { const [c, d] = k.split("|"); return { c, d: d || null, r: pr.get(k) || 0, b: pb.get(k) || 0 }; }).map((x) => ({ ...x, g: x.b - x.r })).filter((x) => x.g > 0.01).sort((x, y) => y.g - x.g);
+  const gaps = [...keys].map((k) => { const [c, d] = k.split("|"); return { c, d: d || null, r: pr.get(k) || 0, b: pb.get(k) || 0 }; }).map((x) => ({ ...x, g: x.b - x.r })).filter((x) => x.g > 0.01 && !notTheIssue(x.c, x.d, [["", recent], ["", best]])).sort((x, y) => y.g - x.g);
   // the drill's goal from the best rounds' own stat at that distance, when the data has one
   const tgtOf = (c, d) => { for (const re of goalStatsFor(c, d)) { let t = 0, w = 0, k0 = null; for (const rd of best) for (const o of rd.obs || []) if (o.cat === c && (o.dist || null) === d && re.test(o.k) && Number.isFinite(o.v)) { t += o.v * (o.w || 1); w += o.w || 1; k0 = o.k; }
     if (w) return { k: k0, def: statDef(k0), ve: t / w, w, exact: true }; } return null; };
@@ -230,7 +237,11 @@ export function recentBestBlock(S, f) {
   const status = el("p", { class: "pm-foot", "aria-live": "polite" });
   const ticked = () => items.filter((x) => x.drill && !st.rbOff[x.sig]);
   const go = el("button", { type: "button", class: "pm-cta" });
-  const label = () => { const n = ticked().length; go.textContent = `Create practice session · ${n} ${n === 1 ? "drill" : "drills"}`; go.disabled = !n; };
+  /* (update 1657) a running tally: how much of the gap the ticked ones make up */
+  const tally = el("p", { class: "pm-tally", "aria-live": "polite" });
+  const label = () => { const n = ticked().length; go.textContent = `Create practice session · ${n} ${n === 1 ? "drill" : "drills"}`; go.disabled = !n;
+    const sum = ticked().reduce((t, x) => t + x.g, 0), gap = b - a;
+    mount(tally, gap > 0 ? [el("b", { class: "num" }, `${sum.toFixed(2)} of ${gap.toFixed(2)}`), ` strokes per round of the gap (${Math.round((100 * sum) / gap)}%) in the ${n} ticked`] : [el("b", { class: "num" }, sum.toFixed(2)), ` strokes per round in the ${n} ticked`]); };
   go.addEventListener("click", () => { const list = ticked().map((x) => ({ drill: { ...x.drill }, goal: null })); if (!list.length) return;
     planEditor(list, whose, async (edited) => { go.disabled = true;
       try { const { addToPlan } = await import("./practice/plan.js"); const n = await addToPlan(getState(), { items: edited, playerKey: S.me.key, playerLabel: S.me.label });
@@ -240,7 +251,7 @@ export function recentBestBlock(S, f) {
       label(); }); });
   const where = (x) => `${NAME[x.c]}${x.d ? `, ${x.d}` : ""}`;
   top.append(...[ /* (the DOM's own append writes null as text: only real nodes) */
-    el("div", { class: "pm-trio" }, [["Last " + N, a], ["Best", b], ["Gap", a - b]].map(([l, v], i) => el("div", {}, [el("div", { class: `num pm-big ${i === 2 ? (v >= 0 ? "gain" : "loss") : ""}` }, sgTxt(v)), el("div", { class: "pm-foot" }, l)]))),
+    el("div", { class: "pm-trio" }, [["Last " + N, a], ["Best " + M, b], ["Gap", a - b]].map(([l, v], i) => el("div", {}, [el("div", { class: `num pm-big ${i === 2 ? (v >= 0 ? "gain" : "loss") : ""}` }, sgTxt(v)), el("div", { class: "pm-foot" }, l)]))),
     el("p", { class: "pm-line" }, a >= b ? `The last ${N} rounds are as good as ${what}.` : `The last ${N} rounds average ${sgTxt(a)}, ${Math.abs(a - b).toFixed(2)} strokes per round short of ${what}.`),
     gaps.length ? el("div", { class: "pm-rec-hd" }, [el("p", { class: "pm-kick" }, `THE ${gaps.length === 1 ? "BIGGEST GAP" : `${gaps.length} BIGGEST GAPS`}`), maxK > 1 ? countStep(S, "rbK", items.length, maxK) : null]) : null,
     ...items.map((x) => { const on = !!x.drill && !st.rbOff[x.sig];
@@ -254,7 +265,7 @@ export function recentBestBlock(S, f) {
         el("p", { class: "pm-thr-sg muted" }, `Strokes gained per round: ${sgTxt(x.r)} over the last ${N}, against ${sgTxt(x.b)} in the best ${M}.`),
         howBox([`${where(x)}: ${sgTxt(x.r)} strokes gained per round over the last ${N} rounds, against ${sgTxt(x.b)} in ${what}. The gap, ${x.g.toFixed(2)} per round, is the ${x.order === 1 ? "" : `${S.ordinal(x.order)} `}biggest of any part of the game and distance.`,
           `Target: ${sgTxt(x.b)} per round, the average from here in ${what}.`, goalWhy(x.drill, x.tgt, what, x.d)])])]); }),
-    gaps.length && canAdd ? go : null, gaps.length && canAdd ? status : null,
+    gaps.length ? tally : null, gaps.length && canAdd ? go : null, gaps.length && canAdd ? status : null,
     gaps.length && !canAdd ? el("p", { class: "pm-foot" }, "Drills can be added to the practice plan by the player or their coach.") : null,
   ].filter((x) => x instanceof Node));
   label();
@@ -342,7 +353,7 @@ export function dropBlock(S, f, mode = "stats") {
 function dropItems(worst, kept, max) {
   const per = (rs) => { const m = new Map(); for (const rd of rs) for (const x of rd.shots) { const k = `${x.cat}|${x.dist || ""}`; m.set(k, (m.get(k) || 0) + x.sg); } for (const [k, v] of m) m.set(k, v / rs.length); return m; };
   const pw = per(worst), pk = per(kept), keys = new Set([...pw.keys(), ...pk.keys()]);
-  const gaps = [...keys].map((k) => { const [c, d] = k.split("|"); return { c, d: d || null, r: pw.get(k) || 0, b: pk.get(k) || 0 }; }).map((x) => ({ ...x, g: x.b - x.r })).filter((x) => x.g > 0.01 && NAME[x.c]).sort((x, y) => y.g - x.g);
+  const gaps = [...keys].map((k) => { const [c, d] = k.split("|"); return { c, d: d || null, r: pw.get(k) || 0, b: pk.get(k) || 0 }; }).map((x) => ({ ...x, g: x.b - x.r })).filter((x) => x.g > 0.01 && NAME[x.c] && !notTheIssue(x.c, x.d, [["", worst], ["", kept]])).sort((x, y) => y.g - x.g); /* (update 1657) */
   const tgtOf = (c, d) => { for (const re of goalStatsFor(c, d)) { let t = 0, w = 0, k0 = null; for (const rd of kept) for (const o of rd.obs || []) if (o.cat === c && (o.dist || null) === d && re.test(o.k) && Number.isFinite(o.v)) { t += o.v * (o.w || 1); w += o.w || 1; k0 = o.k; }
     if (w) return { k: k0, def: statDef(k0), ve: t / w, w, exact: true }; } return null; };
   const seen = new Set(), items = [];

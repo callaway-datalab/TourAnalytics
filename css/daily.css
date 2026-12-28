@@ -7273,3 +7273,6 @@ html[data-theme] .pm-cnt { flex-direction: row; align-items: center; gap: 8px; }
 .ps-oclub-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .ps-oclub-row .ps-oclub { flex: 1 1 auto; max-width: 260px; margin: 0; }
 .ps-timed-t td:first-child { white-space: nowrap; }
+/* (update 1657) Recent vs best: how much of the gap the ticked drills make up */
+html[data-theme] .pm-tally { margin: 14px 0 8px; font-size: 13px; color: var(--pm-soft, #c7c7cc); }
+html[data-theme] .pm-tally b { color: var(--bx-band, #e3b866); }
