@@ -7298,15 +7298,34 @@ html[data-theme] .pm-tally { margin: 14px 0 8px; font-size: 13px; color: var(--p
 html[data-theme] .pm-tally b { color: var(--bx-band, #e3b866); }
 /* (update 1658) the club: shown as its type in bold and its brand and model under it; the menu laid over it (transparent) */
 .ps-tcw { position: relative; display: inline-block; min-width: 0; max-width: 100%; }
-.ps-tcv { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--bx-rule2, #3a3a40); background: var(--bx-card, #111113); }
+.ps-tcv { display: flex; align-items: center; min-height: 30px; box-sizing: border-box; gap: 7px; min-width: 0; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--bx-rule2, #3a3a40); background: var(--bx-card, #111113); }
 .ps-tcv b { font-size: 14px; } .ps-tcv i { font-style: normal; font-size: 11px; color: var(--pm-mute, #8e8e93); align-self: center; }
-.ps-tcv small { order: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--pm-mute, #8e8e93); }
-.ps-tcv b { white-space: nowrap; } .ps-tcv i { order: 2; }
+.ps-tcv small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--pm-ink2, #c7c7cc); }
+.ps-tcv b { white-space: nowrap; }
+/* (update 1660) the club type and its brand and model: two menus side by side */
+.ps-tpair { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ps-tcw-m { max-width: 220px; }
 .ps-tcw.off .ps-tcv { border-color: transparent; background: transparent; padding-left: 0; }
 html[data-theme] .ps-tcw > select.ps-tclub-sel { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; opacity: 0; cursor: pointer; padding: 0; border: 0; }
 .ps-tcw.off > select { display: none; }
 html[data-theme] .ps-timed-t td.ps-tdist { white-space: nowrap; }
 @media (max-width: 520px) { html[data-theme] .ps-timed-t .ps-tcc { display: none; } html[data-theme] .ps-timed-t .ps-trad { width: 18px; padding-right: 0; }
-  .ps-tcv { flex-wrap: wrap; row-gap: 0; padding: 3px 7px; } .ps-tcv small { order: 3; flex-basis: 100%; max-width: 118px; font-size: 11px; } .ps-tcw { max-width: 134px; }
+  .ps-tcv { padding: 3px 7px; } .ps-tcv small { font-size: 11.5px; } .ps-tpair { flex-direction: column; align-items: flex-start; gap: 4px; } .ps-tcw, .ps-tcw-m { max-width: 140px; }
   html[data-theme] .ps-timed-t td, html[data-theme] .ps-timed-t th { padding-left: 3px; padding-right: 3px; font-size: 12px; } .ps-tcv b { font-size: 13px; }
   html[data-theme] .ps-timed-t .ps-tx { width: 22px; } .ps-txb { width: 22px; } }
+/* (update 1660) Recent vs best and Worst rounds: each gap a card, several to a line (as Season & lately's) */
+html[data-theme] .pm-gapgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+@media (max-width: 900px) { html[data-theme] .pm-gapgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { html[data-theme] .pm-gapgrid { grid-template-columns: 1fr; } }
+html[data-theme] .pm-gapgrid .pm-gaprow { gap: 10px; border: 0; border-top: 3px solid var(--bx-band, #e3b866); border-radius: 12px; background: rgba(0, 0, 0, 0.32); padding: 12px 14px; }
+html[data-theme] .pm-gapgrid .pm-gaprow input[type="checkbox"] { width: 20px; height: 20px; margin: 1px 0 0; }
+html[data-theme] .pm-gapgrid .pm-rec-d { flex-wrap: wrap; justify-content: flex-start; gap: 4px 8px; margin-top: 4px; }
+html[data-theme] .pm-gapgrid .pm-rec-d .pm-tag { white-space: normal; }
+html[data-theme] .pm-gapgrid .pm-thr { margin-top: 6px; }
+html[data-theme] .pm-gapgrid .pm-thr-h { margin: 0 0 2px; font-size: 13px; }
+html[data-theme] .pm-gapgrid .pm-thr-l { margin: 0; padding-left: 1.1em; font-size: 13px; line-height: 1.45; }
+/* (update 1660) × beside each session card: delete it */
+.ps-scard-xrow { display: flex; gap: 8px; align-items: center; }
+.ps-scard-xrow > :first-child { flex: 1; min-width: 0; }
+.ps-scard-x { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--pm-mute, #8e8e93); font-size: 22px; line-height: 1; cursor: pointer; padding: 0; }
+.ps-scard-x:hover, .ps-scard-x:focus-visible { background: rgba(255, 69, 58, 0.16); color: #ff453a; }

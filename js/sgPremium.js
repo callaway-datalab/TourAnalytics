@@ -254,7 +254,8 @@ export function recentBestBlock(S, f) {
     el("div", { class: "pm-trio" }, [["Last " + N, a], ["Best " + M, b], ["Gap", a - b]].map(([l, v], i) => el("div", {}, [el("div", { class: `num pm-big ${i === 2 ? (v >= 0 ? "gain" : "loss") : ""}` }, sgTxt(v)), el("div", { class: "pm-foot" }, l)]))),
     el("p", { class: "pm-line" }, a >= b ? `The last ${N} rounds are as good as ${what}.` : `The last ${N} rounds average ${sgTxt(a)}, ${Math.abs(a - b).toFixed(2)} strokes per round short of ${what}.`),
     gaps.length ? el("div", { class: "pm-rec-hd" }, [el("p", { class: "pm-kick" }, `THE ${gaps.length === 1 ? "BIGGEST GAP" : `${gaps.length} BIGGEST GAPS`}`), maxK > 1 ? countStep(S, "rbK", items.length, maxK) : null]) : null,
-    ...items.map((x) => { const on = !!x.drill && !st.rbOff[x.sig];
+    /* (update 1660) the gaps as cards, several to a line (as Season & lately) */
+    el("div", { class: "pm-gapgrid" }, items.map((x) => { const on = !!x.drill && !st.rbOff[x.sig];
       const cb = el("input", { type: "checkbox", checked: on, disabled: !x.drill || !canAdd, "aria-label": `Include a drill for ${where(x)}` });
       cb.addEventListener("change", () => { if (cb.checked) delete st.rbOff[x.sig]; else st.rbOff[x.sig] = 1; label(); });
       return el("label", { class: "pm-gaprow" }, [canAdd ? cb : null, el("div", {}, [
@@ -262,9 +263,7 @@ export function recentBestBlock(S, f) {
         x.drill ? el("div", { class: "pm-rec-d" }, [el("span", {}, [el("b", {}, x.drill.title), el("span", { class: "muted" }, ` \u00b7 ${x.drill.reps} ${x.c === "PUTT" ? "putts" : "balls"} a set`)]), el("span", { class: "pm-tag" }, goalText(x.drill))]) : null,
         /* (update 1655) now and the aim, as bullets (as Practice's From the data cards) */
         levelBullets(x.c, x.d, [[`Last ${N} rounds`, recent], [`Best ${M} rounds`, best]], 1),
-        el("p", { class: "pm-thr-sg muted" }, `Strokes gained per round: ${sgTxt(x.r)} over the last ${N}, against ${sgTxt(x.b)} in the best ${M}.`),
-        howBox([`${where(x)}: ${sgTxt(x.r)} strokes gained per round over the last ${N} rounds, against ${sgTxt(x.b)} in ${what}. The gap, ${x.g.toFixed(2)} per round, is the ${x.order === 1 ? "" : `${S.ordinal(x.order)} `}biggest of any part of the game and distance.`,
-          `Target: ${sgTxt(x.b)} per round, the average from here in ${what}.`, goalWhy(x.drill, x.tgt, what, x.d)])])]); }),
+        el("p", { class: "pm-thr-sg muted" }, `Strokes gained per round: ${sgTxt(x.r)} over the last ${N}, against ${sgTxt(x.b)} in the best ${M}.`)])]); })),
     gaps.length ? tally : null, gaps.length && canAdd ? go : null, gaps.length && canAdd ? status : null,
     gaps.length && !canAdd ? el("p", { class: "pm-foot" }, "Drills can be added to the practice plan by the player or their coach.") : null,
   ].filter((x) => x instanceof Node));
@@ -454,30 +453,19 @@ function dropPractice(S, worst, kept, sel) {
   label();
   const where = (x) => `${NAME[x.c]}${x.d ? `, ${x.d}` : ""}`, wN = unitsN(S, worst), kN = unitsN(S, kept);
   return [el("div", { class: "pm-rec-hd" }, [el("p", { class: "pm-kick" }, `WHERE THE ${wN} WORST ${S.eventMode ? "EVENTS" : "ROUNDS"} LOSE THE MOST`), maxK > 1 ? countStep(S, "dpK", items.length, maxK) : null]),
-    ...items.map((x) => { const cb = el("input", { type: "checkbox", checked: !!x.drill && !st.dpOff[sig(x)], disabled: !x.drill || !canAdd, "aria-label": `Include a drill for ${where(x)}` });
+    el("div", { class: "pm-gapgrid" }, items.map((x) => { const cb = el("input", { type: "checkbox", checked: !!x.drill && !st.dpOff[sig(x)], disabled: !x.drill || !canAdd, "aria-label": `Include a drill for ${where(x)}` });
       cb.addEventListener("change", () => { if (cb.checked) delete st.dpOff[sig(x)]; else st.dpOff[sig(x)] = 1; label(); });
       return el("label", { class: "pm-gaprow" }, [canAdd ? cb : null, el("div", {}, [
         el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, where(x)), el("span", { class: "num pm-cat-v loss" }, `\u2212${x.g.toFixed(2)}`)]),
         x.drill ? el("div", { class: "pm-rec-d" }, [el("span", {}, [el("b", {}, x.drill.title), el("span", { class: "muted" }, ` \u00b7 ${x.drill.reps} ${x.c === "PUTT" ? "putts" : "balls"} a set`)]), el("span", { class: "pm-tag" }, goalText(x.drill))]) : null,
         levelBullets(x.c, x.d, [[`Worst ${wN} ${S.eventMode ? "events" : "rounds"}`, worst], [`Other ${kN} ${S.eventMode ? "events" : "rounds"}`, kept]], 1), /* (update 1655) */
-        el("p", { class: "pm-thr-sg muted" }, `Strokes gained per round: ${sgTxt(x.r)} in the worst ${wN}, against ${sgTxt(x.b)} in the other ${kN}.`),
-        howBox([`Which rounds: the worst ${wN} are the rounds dropped above (without them they'd average what #${sel.t} does). The other ${kN} are all the rest of their rounds, good and ordinary, not only elite ones.`,
-          `The gap: ${where(x)} gained ${sgTxt(x.r)} strokes per round in the worst ${wN} and ${sgTxt(x.b)} in the other ${kN}. That ${x.g.toFixed(2)} difference is the ${x.order === 1 ? "" : `${S.ordinal(x.order)} `}biggest of any part of the game and distance.`,
-          goalWhy(x.drill, x.tgt, `the other ${kN} rounds`, x.d), x.drill?.goal != null && x.tgt ? "So the goal is their own normal level: the one missing in the bad rounds." : null].filter(Boolean))])]); }),
+        el("p", { class: "pm-thr-sg muted" }, `Strokes gained per round: ${sgTxt(x.r)} in the worst ${wN}, against ${sgTxt(x.b)} in the other ${kN}.`)])]); })),
     canAdd ? go : el("p", { class: "pm-foot" }, "Drills can be added to the practice plan by the player or their coach."), canAdd ? status : null].filter(Boolean);
 }
 
 // ======================== (update 1162; 1163: recommendations in order, each explained) Practice from What if? ========================
 // "How this was worked out": a tap opens it
 function howBox(lines) { return el("details", { class: "pm-how" }, [el("summary", {}, "How this was worked out"), ...lines.filter(Boolean).map((t) => el("p", {}, t))]); }
-// where a drill's goal came from (or why it has none)
-function goalWhy(d, tgt, whose, dist) {
-  if (!d) return null;
-  if (d.goal != null && tgt) { const n = Math.round(tgt.w);
-    return `The target (${goalText(d)}): in ${whose}, their ${tgt.def.label}${dist ? ` from ${dist}` : ""} was ${fmtStat(tgt.def, tgt.ve)}, over ${n} ${n === 1 ? "attempt" : "attempts"}. ${d.kind === "prox" ? "Each set aims to match that average." : `At that rate, ${d.goal} of ${d.reps} in a set.`}`; }
-  const what = { OTT: "fairway", APP: "proximity or greens hit", ARG: "proximity", PUTT: "putts made" }[d.cat] || "matching";
-  return `No number for the drill goal: the data has no ${what} stat${dist ? ` from ${dist}` : ""} to set one from. The first set's score becomes the mark to beat.`;
-}
 
 // ======================== (update 1167) The main card's chart: the rolling 12-round average, with what each level is worth ========================
 // The line: strokes gained per round over the last 12 rounds (3 events on the DP World Tour), after each round. The bands: this

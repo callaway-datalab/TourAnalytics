@@ -2151,3 +2151,6 @@ html[data-theme="light"] .ge-chip.k-hole { background: #79582d; color: #efeff1; 
 html[data-theme="light"] .sh-calkey .k-good { border-color: #5f9506; background: rgba(93, 141, 14, 0.18); }
 html[data-theme="light"] .cal-read-circ.t-good { border-color: #5f9506; }
 html[data-theme="light"] .sh-calkey .k-layup { border-color: #6f00a8; background: rgba(108, 9, 159, 0.16); }
+/* (update 1660) Recent vs best and Worst rounds cards; the × on a session card */
+html[data-theme="light"] .pm-gapgrid .pm-gaprow { background: #f6f6f7; border-top-color: #855f25; }
+html[data-theme="light"] .ps-tcv { background: #fff; border-color: #bdc0c5; }
