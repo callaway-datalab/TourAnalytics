@@ -310,9 +310,14 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
       const modelM = menu(`Brand and model of the ${t.label} for ${d.label}`, cur?.make || curName.split(" \u00b7 ").slice(1).join(" \u00b7 ") || "\u2014", mOpts, curName, (v) => { const c = t.models.find((x) => x.name === v); if (c) setClub(r, c); }, true);
       return [el("span", { class: "ps-tpair" }, [typeM, modelM])];
     };
-    const clock = el("b", { class: "ps-clock" }), box = el("div", {});
+    const box = el("div", {});
+    /* (update 1661) the selected row's own controls: Play, Pause and × (no box above the table, no Start / Pause at the bottom) */
+    const play = async (r) => { if (!r.club || s.run?.row === r.id) return; bank(); s.run = { at: new Date().toISOString(), row: r.id }; await put(); };
+    const pause = async () => { if (!s.run) return; bank(); await put(); };
+    const rowBtns = (r, d) => { const live = s.run?.row === r.id, b = (cls, txt, lbl, dis, fn) => { const x = el("button", { type: "button", class: `ps-tbtn ${cls}`, "aria-label": lbl, title: lbl, disabled: dis }, txt); x.addEventListener("click", (e) => { e.stopPropagation(); fn(); }); return x; };
+      const what = `${d.label}${r.club ? `, ${r.club.name}` : ""}`;
+      return el("span", { class: "ps-tctl" }, [b("ps-tplay", "\u25b6", `Play ${what}`, live || !r.club, () => play(r)), b("ps-tpause", "\u275a\u275a", `Pause ${what}`, !live, pause), b("ps-txb", "\u00d7", `Delete or reset ${what}`, false, () => askRow(r))]); };
     const paint = () => {
-      clock.textContent = fmtClock(timedSecs(s));
       /* (update 1659) farthest to shortest: Driver, Non-Driver, then >220 yds down to 50-75, 30-50, <30, Bunker, >25 ft down to <5 ft */
       const cats = ["OTT", "APP", "ARG", "PUTT", "OTHER"], far = (d) => { const b = RANGES.find((x) => x[0] === d.cat)?.[2] || [], i = b.indexOf(d.label); return i < 0 ? 99 : d.cat === "OTT" || d.label === "Bunker" ? i : b.length - i; };
       const rows = s.rows.map((r, i) => [r, i]).sort(([a, i], [b, j]) => { const x = distOf(s, a.dk), y = distOf(s, b.dk); return cats.indexOf(x.cat) - cats.indexOf(y.cat) || far(x) - far(y) || i - j; }).map(([r]) => r);
@@ -323,27 +328,27 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
           el("td", { class: "ps-trad" }, el("span", { class: "ps-rad", "aria-hidden": "true" })), el("td", { class: "ps-tcc" }, AREA[d.cat] || ""), el("td", { class: "ps-tdist" }, d.label),
           el("td", { class: "ps-tclubc" }, [...clubSel(r), on && can ? (() => { const a = el("button", { type: "button", class: "link ps-tadd" }, "+ another club"); a.addEventListener("click", (e) => { e.stopPropagation(); addRow(r); }); return a; })() : null]),
           el("td", { class: `n${live ? " ps-live" : ""}`, "data-r": r.id }, fmtClock(liveOf(r.id))),
-          can ? el("td", { class: "ps-tx" }, (() => { const x = el("button", { type: "button", class: "ps-txb", "aria-label": `Delete or reset ${d.label}${r.club ? `, ${r.club.name}` : ""}`, title: "Delete or reset" }, "\u00d7"); x.addEventListener("click", (e) => { e.stopPropagation(); askRow(r); }); return x; })()) : null]);
+          can ? el("td", { class: "ps-tx" }, on ? rowBtns(r, d) : null) : null]);
         if (can) { tr.addEventListener("click", () => pickRow(r.id)); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickRow(r.id); } }); }
         trs.push(tr); }
       trs.push(el("tr", { class: "ps-ttot" }, [el("td", {}), el("td", { class: "ps-tcc" }), el("td", { colspan: "2" }, "Total"), el("td", { class: "n" }, fmtClock(timedSecs(s))), can ? el("td", {}) : null]));
-      const cur = rowOf(s.run?.row || sel), cd = cur ? distOf(s, cur.dk) : null;
+      const cur = rowOf(s.run?.row || sel);
       const acts = el("div", { class: "ps-tbtns" });
-      if (can) { const sp = el("button", { type: "button", class: "btn ps-big", disabled: !cur || !cur.club }, s.run ? "\u275a\u275a Pause" : "\u25b6 Start");
-        sp.addEventListener("click", async () => { if (s.run) bank(); else if (cur?.club) s.run = { at: new Date().toISOString(), row: cur.id }; await put(); });
+      if (can) {
         const end = el("button", { type: "button", class: "btn ghost" }, "\u2713 End Session"); end.disabled = !s.run && !Object.values(s.times).some((t) => t >= 1);
-        end.addEventListener("click", async () => { bank(); s.done = true; s.endedAt = new Date().toISOString(); end.disabled = true;
+        /* (update 1661) ending it drops the rows with no time */
+        end.addEventListener("click", async () => { bank(); s.done = true; s.endedAt = new Date().toISOString(); end.disabled = true; const rows0 = s.rows;
+          s.rows = s.rows.filter((r) => (s.times[r.id] || 0) >= 1); for (const k of Object.keys(s.times)) if (!s.rows.some((r) => r.id === k)) delete s.times[k];
           const its = s.rows.filter((r) => (s.times[r.id] || 0) >= 1).map((r) => { const d = distOf(s, r.dk), t = s.times[r.id]; return { key: r.dk, title: `${AREA[d.cat] || ""} \u00b7 ${d.label}`, cat: d.cat, club: r.club?.name || "", m: Math.round((t / 60) * 10) / 10, secs: Math.round(t) }; });
           try { if (its.length) await saveLog(subject.owner, { id: newPlanId(), at: new Date().toISOString(), minutes: Math.round((s.secs || 0) / 60), session: s.id, items: its }); await save(s); await load(); flash(`Logged ${fmtMin((s.secs || 0) / 60)} on ${its.length} distance and club${its.length === 1 ? "" : "s"}.`, "ok"); draw(); }
-          catch (err) { console.error(err); s.done = false; end.disabled = false; flash("Couldn\u2019t end the session just now. Try again.", "error"); } });
-        acts.append(sp, end); }
+          catch (err) { console.error(err); s.done = false; s.rows = rows0; end.disabled = false; flash("Couldn\u2019t end the session just now. Try again.", "error"); } });
+        acts.append(end); }
       mount(box, [
-        el("div", { class: "ps-runbox" }, [el("span", {}, [el("span", { class: "muted small ps-tst" }, s.done ? "Total time" : s.run ? "Practicing" : "Paused"), cd ? el("b", { class: "ps-tnow" }, `${AREA[cd.cat] || ""} \u00b7 ${cd.label}${cur.club ? ` \u00b7 ${cur.club.name.split(" \u00b7 ")[0]}` : ""}`) : null]), clock]),
         el("div", { class: "ps-tw" }, el("table", { class: "ps-sess-t ps-timed-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, ""), el("th", { class: "ps-tcc" }, "Category"), el("th", {}, "Distance"), el("th", {}, "Club"), el("th", { class: "n" }, "Time"), can ? el("th", { class: "ps-tx" }, "") : null])), el("tbody", {}, trs)])),
         can && cur && !cur.club ? el("p", { class: "muted small" }, "Pick a club for this row to start.") : null,
         acts]);
     };
-    clearInterval(tick); tick = setInterval(() => { if (!clock.isConnected) { clearInterval(tick); return; } if (!s.run) return; clock.textContent = fmtClock(timedSecs(s)); const td = box.querySelector(`td[data-r="${CSS.escape(s.run.row)}"]`); if (td) td.textContent = fmtClock(liveOf(s.run.row)); const tt = box.querySelector(".ps-ttot .n"); if (tt) tt.textContent = fmtClock(timedSecs(s)); }, 1000);
+    clearInterval(tick); tick = setInterval(() => { if (!box.isConnected) { clearInterval(tick); return; } if (!s.run) return; const td = box.querySelector(`td[data-r="${CSS.escape(s.run.row)}"]`); if (td) td.textContent = fmtClock(liveOf(s.run.row)); const tt = box.querySelector(".ps-ttot .n"); if (tt) tt.textContent = fmtClock(timedSecs(s)); }, 1000);
     myClubs().then((c) => { clubs = c; let ch = false; if (can) for (const r of s.rows) if (!r.club) { const k = defClub(distOf(s, r.dk), c); if (k) { r.club = clubRef(k); ch = true; } } if (ch) put(); else paint(); });
     paint();
     const del = creator() ? el("button", { type: "button", class: "link danger ps-tdel" }, "Delete Session") : null;

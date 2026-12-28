@@ -7284,15 +7284,19 @@ html[data-theme] .ps-tclub { min-width: 96px; max-width: 100%; padding: 6px 8px;
 .ps-tadd { display: block; width: max-content; margin: 2px 0 0 !important; font-size: 12px; font-weight: 700; text-align: left; padding-left: 0; }
 html[data-theme] .ps-timed-t td.ps-live { color: var(--bx-band, #e3b866); font-weight: 800; }
 html[data-theme] .ps-timed-t tr.ps-ttot td { font-weight: 800; border-bottom: 0; }
-.ps-tnow { display: block; font-size: 15px; margin-top: 2px; }
-.ps-tst { display: block; }
-.ps-tbtns { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 14px; }
+.ps-tbtns { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 14px; }
 .ps-tdel { display: block; margin: 10px auto 0; }
-html[data-theme] .ps-timed-t .ps-tx { width: 26px; padding-left: 2px; padding-right: 0; text-align: right !important; }
-.ps-txb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: transparent; color: var(--pm-mute, #8e8e93); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
+html[data-theme] .ps-timed-t .ps-tx { width: 92px; padding-left: 2px; padding-right: 0; text-align: right !important; }
+/* (update 1661) the selected row's Play, Pause and × */
+.ps-tctl { display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.ps-tbtn { width: 28px; height: 28px; border: 0; border-radius: 50%; padding: 0; cursor: pointer; font-size: 13px; line-height: 1; background: rgba(255, 255, 255, 0.08); color: inherit; }
+.ps-tbtn.ps-tplay:not(:disabled), .ps-tbtn.ps-tpause:not(:disabled) { background: var(--bx-band, #e3b866); color: #111; }
+.ps-tbtn:disabled { opacity: 0.35; cursor: default; }
+.ps-tbtn.ps-tpause { font-size: 10px; letter-spacing: -2px; }
+.ps-txb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--pm-mute, #8e8e93); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
 .ps-tx-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } html[data-theme] .ps-tx-del { background: #ff453a; border-color: #ff453a; color: #fff; }
 .ps-txb:hover, .ps-txb:focus-visible { background: rgba(255, 69, 58, 0.16); color: #ff453a; }
-@media (max-width: 520px) { html[data-theme] .ps-timed-t td, html[data-theme] .ps-timed-t th { padding: 8px 5px; font-size: 13px; } .ps-tbtns { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { html[data-theme] .ps-timed-t td, html[data-theme] .ps-timed-t th { padding: 8px 5px; font-size: 13px; } }
 /* (update 1657) Recent vs best: how much of the gap the ticked drills make up */
 html[data-theme] .pm-tally { margin: 14px 0 8px; font-size: 13px; color: var(--pm-soft, #c7c7cc); }
 html[data-theme] .pm-tally b { color: var(--bx-band, #e3b866); }
@@ -7312,7 +7316,7 @@ html[data-theme] .ps-timed-t td.ps-tdist { white-space: nowrap; }
 @media (max-width: 520px) { html[data-theme] .ps-timed-t .ps-tcc { display: none; } html[data-theme] .ps-timed-t .ps-trad { width: 18px; padding-right: 0; }
   .ps-tcv { padding: 3px 7px; } .ps-tcv small { font-size: 11.5px; } .ps-tpair { flex-direction: column; align-items: flex-start; gap: 4px; } .ps-tcw, .ps-tcw-m { max-width: 140px; }
   html[data-theme] .ps-timed-t td, html[data-theme] .ps-timed-t th { padding-left: 3px; padding-right: 3px; font-size: 12px; } .ps-tcv b { font-size: 13px; }
-  html[data-theme] .ps-timed-t .ps-tx { width: 22px; } .ps-txb { width: 22px; } }
+  html[data-theme] .ps-timed-t .ps-tx { width: 30px; } .ps-tctl { flex-direction: column; gap: 3px; } }
 /* (update 1660) Recent vs best and Worst rounds: each gap a card, several to a line (as Season & lately's) */
 html[data-theme] .pm-gapgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
 @media (max-width: 900px) { html[data-theme] .pm-gapgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
