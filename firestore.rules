@@ -283,6 +283,10 @@ service cloud.firestore {
     match /practice/{owner}/lm/{docId} {
       allow read, write: if isAdmin() || (isSignedIn() && teamRoleFor(owner) != '' && coachOk());
     }
+    // (update 1646) Practice › Drills (putting drills): the same, so the admin and a coach can log one for a player
+    match /practice/{owner}/drills/{docId} {
+      allow read, write: if isAdmin() || (isSignedIn() && teamRoleFor(owner) != '' && coachOk());
+    }
 
     // Games sent to a player (update 139): a coach of that player (or the admin) sends; the player (and their
     // team) can read; the player can dismiss one, and the sender can take theirs back.

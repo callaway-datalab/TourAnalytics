@@ -28,7 +28,7 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
     const isPlayer = !st0.isAdmin && !st0.isTeam && st0.profile?.kind !== "analyst", own = await teamOwn(pv), canMine = me.own ? false : own ? me.key !== own.key : !isPlayer && !pv && me.key !== myKey;
     const inner = el("div", { class: "st-bag" }), sw = el("div", { class: "ip ip-embed st-pg-top" });
     const show = async (mine) => {
-      if (canMine) mount(sw, el("div", { class: "ip-pills st-pg-pills", role: "group", "aria-label": "Whose bag" }, [[false, `${name}’s bag`], [true, "My bag"]].map(([v, l]) => { const b = el("button", { type: "button", class: `ip-pill${v === mine ? " on" : ""}`, "aria-pressed": String(v === mine) }, l); b.addEventListener("click", () => { if (v !== mine) show(v); }); return b; })));
+      if (canMine) mount(sw, el("div", { class: "pp-tabs st-pg-pills st-whose", role: "group", "aria-label": "Whose bag", style: "--n:2" }, [[false, `${name}’s bag`], [true, "My bag"]].map(([v, l]) => { const b = el("button", { type: "button", class: `pp-tab${v === mine ? " on" : ""}`, "aria-pressed": String(v === mine) }, l); b.addEventListener("click", () => { if (v !== mine) show(v); }); return b; }))); /* (update 1646: a toggle like From the data / Make your own / Goals) */
       mount(inner, el("p", { class: "muted center" }, "Loading…"));
       try { await (await import("./views/witb.js")).render(inner, { flash, previewClient: mine && own && !own.preview ? null : pv, playerKey: mine ? null : me.key, playerLabel: name, embedded: true, mine }); }
       catch (e) { console.error(e); mount(inner, el("p", { class: "muted center" }, "Couldn’t open What’s in the Bag just now.")); } };
@@ -45,7 +45,7 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
   const st0 = window.__authState || {}, D0 = await import("./views/dataEntry.js"), own = await teamOwn(pv), myKey = own ? own.key : D0.myEntryKey(st0), myLabel = own ? own.label : D0.myName(st0);
   const both = own ? me.key !== own.key : !pv && (st0.isAdmin || st0.isTeam) && !!myKey && me.key !== myKey;
   const mineOn = () => both && !!st.pgMine;
-  const whose = el("div", { class: "ip-pills st-pg-pills", role: "group", "aria-label": "Whose practice" });
+  const whose = el("div", { class: "pp-tabs st-pg-pills st-whose", role: "group", "aria-label": "Whose practice", style: "--n:2" }); /* (update 1646: a toggle) */
   const chipRow = (label, items, cur, pick) => el("div", { class: "pm-chips", role: "group", "aria-label": label }, items.map(([v, l]) => { const b = el("button", { type: "button", class: `pm-chip${v === cur ? " on" : ""}`, "aria-pressed": String(v === cur) }, l); b.addEventListener("click", () => { if (v !== cur) pick(v); }); return b; }));
   const fromData = async (inner) => { const src = SRC.some(([v]) => v === st.pgSrc) ? st.pgSrc : "season", out = el("div", { class: "pp-src-body" });
     const head = el("div", { class: "pp-src" }, [el("p", { class: "pp-l" }, "Recommendations from"), chipRow("Recommendations from", SRC, src, (v) => { st.pgSrc = v; fromData(inner); })]);
@@ -58,7 +58,7 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
       mount(out, blk || el("p", { class: "pm-foot" }, src === "recent" ? "Not enough rounds this season to compare recent rounds with their best." : "Not enough rounds this season (8 or more) to find the worst ones.")); };
     paint(); };
   const show = async (sub) => { st.pgSub = sub;
-    if (both) mount(whose, [[false, `${name}\u2019s`], [true, "Mine"]].map(([v, l]) => { const on = v === mineOn(), b = el("button", { type: "button", class: `ip-pill${on ? " on" : ""}`, "aria-pressed": String(on) }, l); b.addEventListener("click", () => { if (!on) { st.pgMine = v; st.pgGoalsMine = v; show(st.pgSub); } }); return b; }));
+    if (both) mount(whose, [[false, `${name}\u2019s`], [true, "Mine"]].map(([v, l]) => { const on = v === mineOn(), b = el("button", { type: "button", class: `pp-tab${on ? " on" : ""}`, "aria-pressed": String(on) }, l); b.addEventListener("click", () => { if (!on) { st.pgMine = v; st.pgGoalsMine = v; show(st.pgSub); } }); return b; }));
     mount(pills, PARTS.map(([v, l]) => { const b = el("button", { type: "button", class: `pp-tab${v === sub ? " on" : ""}`, "aria-pressed": String(v === sub) }, l); b.addEventListener("click", () => { if (v !== sub) show(v); }); return b; }));
     const inner = el("div", {}); mount(body, inner);
     try {

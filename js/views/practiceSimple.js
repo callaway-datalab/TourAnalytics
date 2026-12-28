@@ -73,8 +73,8 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
   /* (update 1100) in Stats: pills for the header player's practice and mine, in place of the picker and "‹ My practice" */
   const pillsOn = !!(player?.key && !previewClient && player.key !== self.key && (coachPlayers === null || coachPlayers.some(([k]) => k === player.key)));
   if (pillsOn) subject = { owner: player.key, key: player.key, label: player.label || "Player", mine: false };
-  const whosePills = () => (pillsOn && !noPills ? el("div", { class: "ip-pills st-pg-pills st-pg-sub", role: "group", "aria-label": "Whose practice" }, [[false, `${player.label}\u2019s Practice`], [true, "My Practice"]].map(([v, l]) => { const on = v === !!subject.mine; const b = el("button", { type: "button", class: `ip-pill${on ? " on" : ""}`, "aria-pressed": String(on) }, l); b.addEventListener("click", () => { if (!on) open(v ? self : { owner: player.key, key: player.key, label: player.label || "Player", mine: false }); }); return b; })) : null);
-  let sessions = [], drills = [], log = [], alive = true, openId = null, tick = null, tab = /[?&]tab=lm\b/.test(location.hash) ? "lm" : "sessions"; // (update 700: Launch Monitor)
+  const whosePills = () => (pillsOn && !noPills ? el("div", { class: "pp-tabs st-pg-pills st-pg-sub st-whose", role: "group", "aria-label": "Whose practice", style: "--n:2" }, [[false, `${player.label}\u2019s Practice`], [true, "My Practice"]].map(([v, l]) => { const on = v === !!subject.mine; const b = el("button", { type: "button", class: `pp-tab${on ? " on" : ""}`, "aria-pressed": String(on) }, l); b.addEventListener("click", () => { if (!on) open(v ? self : { owner: player.key, key: player.key, label: player.label || "Player", mine: false }); }); return b; })) : null);
+  let sessions = [], drills = [], log = [], alive = true, openId = null, tick = null, tab = /[?&]tab=lm\b/.test(location.hash) ? "lm" : /[?&]tab=drills\b/.test(location.hash) ? "drills" : "sessions"; // (update 700: Launch Monitor) (update 1646: Drills)
   window.addEventListener("hashchange", () => { alive = false; clearInterval(tick); }, { once: true });
   async function load() {
     const [p, l] = await Promise.all([listPlan(subject.owner), listLog(subject.owner)]);
@@ -284,8 +284,17 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
     const s0 = openId && sessions.find((s) => s.id === openId);
     if (s0 && tab === "sessions") { mount(wrap, sessionView(s0)); return; }
     clearInterval(tick);
-    // (update 700) two tabs: the practice sessions, and Launch Monitor (TrackMan / GCQuad)
-    const tabs = el("div", { class: "ps-seg ps-tabs", role: "tablist" }, [["sessions", "Practice Sessions"], ["lm", "Launch Monitor"]].map(([k, l]) => { const b = el("button", { type: "button", role: "tab", "aria-selected": String(tab === k), class: tab === k ? "on" : "" }, l); b.addEventListener("click", () => { if (tab === k) return; tab = k; draw(); }); return b; }));
+    // (update 700) two tabs: the practice sessions, and Launch Monitor (TrackMan / GCQuad). (update 1646) and Drills (putting
+    // drills for the practice green), as one toggle like From the data / Make your own / Goals
+    const TABS = [["sessions", "Practice Sessions"], ["lm", "Launch Monitor"], ["drills", "Drills"]];
+    const tabs = el("div", { class: "pp-tabs ps-tabs2", role: "tablist", style: `--n:${TABS.length}` }, TABS.map(([k, l]) => { const b = el("button", { type: "button", role: "tab", "aria-selected": String(tab === k), class: `pp-tab${tab === k ? " on" : ""}` }, l); b.addEventListener("click", () => { if (tab === k) return; tab = k; draw(); }); return b; }));
+    if (tab === "drills") {
+      const back = !pillsOn && !subject.mine && (coachPlayers?.length || coachPlayers === null) ? (() => { const b = el("button", { type: "button", class: "link" }, "\u2039 My practice"); b.addEventListener("click", () => open(self)); return b; })() : null;
+      const dBox = el("div", {});
+      mount(wrap, [pillsOn ? whosePills() : subject.mine ? coachEl : null, back, pillsOn || noPills ? null : el("header", { class: "ps-head" }, el("h1", {}, subject.mine ? "My Practice" : `${subject.label}\u2019s Practice`)), tabs, dBox]);
+      import("./practiceDrills.js").then((m) => m.renderDrills(dBox, { owner: subject.owner, canWrite: creator(), flash, who: subject.mine ? "" : subject.label })).catch((err) => { console.error(err); mount(dBox, el("p", { class: "muted" }, "Couldn\u2019t open Drills.")); });
+      return;
+    }
     if (tab === "lm") {
       const back = !pillsOn && !subject.mine && (coachPlayers?.length || coachPlayers === null) ? (() => { const b = el("button", { type: "button", class: "link" }, "‹ My practice"); b.addEventListener("click", () => open(self)); return b; })() : null;
       const lmBox = el("div", { class: "lm" });
@@ -306,7 +315,7 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
     const create = creator() ? (() => { const b = el("button", { type: "button", class: "btn ps-big" }, subject.mine ? "＋ Create Practice Session" : `＋ Create a session for ${subject.label}`); b.addEventListener("click", createSheet); return b; })() : null;
     mount(wrap, [
       pillsOn ? whosePills() : subject.mine ? coachEl : null, back,
-      el("header", { class: "ps-head" }, [pillsOn || noPills ? null : el("h1", {}, subject.mine ? "My Practice" : `${subject.label}’s Practice`), el("p", { class: "muted" }, ["Honor system: check off what you’ve done. ", el("a", { class: "ps-week-link", href: `#/practice-week${subject.key ? `?player=${encodeURIComponent(subject.key)}` : ""}` }, "Plan the week from the data →")])]), // (update 815)
+      el("header", { class: "ps-head" }, [pillsOn || noPills ? null : el("h1", {}, subject.mine ? "My Practice" : `${subject.label}’s Practice`), el("p", { class: "muted" }, [el("a", { class: "ps-week-link", href: `#/practice-week${subject.key ? `?player=${encodeURIComponent(subject.key)}` : ""}` }, "Plan the week from the data →")])]), // (update 815)
       tabs,
       el("div", { class: "ps-tiles" }, [
         el("div", { class: "ps-tile" }, [el("b", {}, String(wk.days)), el("span", {}, `day${wk.days === 1 ? "" : "s"} practiced this week`)]),
