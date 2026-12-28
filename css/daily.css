@@ -7268,3 +7268,8 @@ html[data-theme] .pm-thr-sg { margin: 4px 0 0; font-size: 12px; }
 html[data-theme] .pm-rec-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
 html[data-theme] .pm-rec-hd > .pm-kick { margin: 0; }
 html[data-theme] .pm-cnt { flex-direction: row; align-items: center; gap: 8px; }
+/* (update 1656) Timed Sessions: the distance and club picks, the club typed in, the time on each */
+.ps-tchips { margin: 0 0 6px; }
+.ps-oclub-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.ps-oclub-row .ps-oclub { flex: 1 1 auto; max-width: 260px; margin: 0; }
+.ps-timed-t td:first-child { white-space: nowrap; }
