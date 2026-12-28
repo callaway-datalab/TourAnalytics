@@ -707,21 +707,24 @@ export async function render(main) {
   function core(s, rs) {
     const n = rs.length;
     const parts = {}, per = [], perW = []; /* (update 1611) perW: each round's shots, for the per-shot bars */
-    for (const c of onParts()) parts[c] = { sg: 0, w: 0, d: new Map(), l: new Map(), b: new Map(), pm: new Map(), pmD: new Map() };
+    for (const c of onParts()) parts[c] = { sg: 0, w: 0, d: new Map(), l: new Map(), ld: new Map(), b: new Map(), pm: new Map(), pmD: new Map(), per: [], perW: [] };
     for (const rd of rs) {
-      let t = 0, tw = 0;
+      let t = 0, tw = 0; const pc = {};
       for (const x of rd.shots) {
         if (!shotIn(x)) continue;
         const p = parts[x.cat]; const sg = x.sg || 0, w = x.w || 0;
         p.sg += sg; p.w += w; t += sg; tw += w;
+        const q = pc[x.cat] || (pc[x.cat] = { sg: 0, w: 0 }); q.sg += sg; q.w += w; /* (update 1668) each part's own round */
         const dd = ftJoin && x.cat === "PUTT" ? joinFt(x.dist) : x.dist;
         if (distOk(dd)) { const d = p.d.get(dd) || p.d.set(dd, { sg: 0, w: 0 }).get(dd); d.sg += sg; d.w += w; }
         /* (update 1667) putts by break, and the misses by how they missed (each distance too) */
         if (x.cat === "PUTT") { if (x.brk) { const b = p.b.get(x.brk) || p.b.set(x.brk, { sg: 0, w: 0 }).get(x.brk); b.sg += sg; b.w += w; }
           if (x.pm) { p.pm.set(x.pm, (p.pm.get(x.pm) || 0) + w); if (distOk(dd)) { const m = p.pmD.get(dd) || p.pmD.set(dd, new Map()).get(dd); m.set(x.pm, (m.get(x.pm) || 0) + w); } } }
-        if (lieOk(x.lie)) { const d = p.l.get(x.lie) || p.l.set(x.lie, { sg: 0, w: 0 }).get(x.lie); d.sg += sg; d.w += w; }
+        if (lieOk(x.lie)) { const d = p.l.get(x.lie) || p.l.set(x.lie, { sg: 0, w: 0 }).get(x.lie); d.sg += sg; d.w += w;
+          if (distOk(dd)) { const k = `${x.lie}\u0001${dd}`, o = p.ld.get(k) || p.ld.set(k, { sg: 0, w: 0 }).get(k); o.sg += sg; o.w += w; } } /* (update 1668) each lie's distances */
       }
       per.push(t); perW.push(tw);
+      for (const c of Object.keys(parts)) { parts[c].per.push(pc[c] ? pc[c].sg : null); parts[c].perW.push(pc[c] ? pc[c].w : 0); }
     }
     const all = Object.values(parts).reduce((a, p) => ({ sg: a.sg + p.sg, w: a.w + p.w }), { sg: 0, w: 0 });
     return { s, rs, n, parts, all, per, perW };
@@ -764,13 +767,21 @@ export async function render(main) {
      uses them. Everything as the screen works it out: the per round / per shot pick, the filters, the colours */
   /* ---------------- (update 1667) more to compare, for the screen and the PDF alike: how steady each box is round to round,
      putting by break, how the missed putts missed, and the takeaways in a few bullets (two boxes: head to head; more: a ranking) ---------------- */
+  /* (update 1668) round to round for each box: the worst, the middle half, the middle and the best round, how often +, the swing */
+  function consOf(E) {
+    const q = (a, p) => { if (!a.length) return null; const t = (a.length - 1) * p, i = Math.floor(t); return a[i] + (a[Math.min(a.length - 1, i + 1)] - a[i]) * (t - i); };
+    return E.map((e) => { const a = e.X.per.filter((x) => x != null).sort((x, y) => x - y), n = a.length; if (!n) return null; const m = a.reduce((t, x) => t + x, 0) / n;
+      return { n, gain: (100 * a.filter((x) => x > 0).length) / n, min: a[0], q1: q(a, 0.25), med: q(a, 0.5), q3: q(a, 0.75), max: a[n - 1], mean: m, sd: Math.sqrt(a.reduce((t, x) => t + (x - m) ** 2, 0) / n) }; });
+  }
+  /* (update 1668) a box's rounds for one part only (the rounds it played that part in, and that part's strokes gained in each) */
+  function partX(X, c) { const P = X.parts[c]; if (!P) return X; const keep = P.per.map((v, i) => (v != null ? i : -1)).filter((i) => i >= 0);
+    return { ...X, rs: keep.map((i) => X.rs[i]), per: keep.map((i) => P.per[i]), perW: keep.map((i) => P.perW[i]), n: keep.length, part: c }; }
   function extrasOf(E, sw) {
     const two = E.length === 2, nm = (e) => e.name, gT = (g) => (S.per === "shot" ? Math.abs(g).toFixed(3) : Math.abs(g).toFixed(2));
     const R = [...E].filter((e) => e.v != null).sort((a, b) => b.v - a.v);
     /* round to round: each round's strokes gained (the shots compared) */
     const q = (a, p) => { if (!a.length) return null; const t = (a.length - 1) * p, i = Math.floor(t); return a[i] + (a[Math.min(a.length - 1, i + 1)] - a[i]) * (t - i); };
-    const cons = E.map((e) => { const a = [...e.X.per].sort((x, y) => x - y), n = a.length; if (!n) return null; const m = a.reduce((t, x) => t + x, 0) / n;
-      return { n, gain: (100 * a.filter((x) => x > 0).length) / n, min: a[0], q1: q(a, 0.25), med: q(a, 0.5), q3: q(a, 0.75), max: a[n - 1], mean: m, sd: Math.sqrt(a.reduce((t, x) => t + (x - m) ** 2, 0) / n) }; });
+    const cons = consOf(E);
     /* putting by break */
     const P = (e) => e.X.parts.PUTT;
     const bKeys = [...new Set(E.flatMap((e) => (P(e) ? [...P(e).b.keys()] : [])))].sort(brkSort);
@@ -869,6 +880,14 @@ export async function render(main) {
       const val2 = (key, d) => (statBy.get(c)?.rows || []).find((r) => r.key === key && r.dist === d)?.values;
       const splits = pairs.map((pr) => ({ label: pr.label.replace(/ L \/ R$/, ""), rows: [null, ...dists].map((d) => { const L = val2(pr.l, d), Rr = val2(pr.r, d); return { d: d ?? "All", sh: E.map((_, i) => (L?.[i] == null && Rr?.[i] == null ? null : { l: L?.[i] || 0, r: Rr?.[i] || 0 })) }; }).filter((x) => x.sh.some((v) => v && v.l + v.r > 0)) })).filter((x) => x.rows.length);
       if (groups.length || splits.length) pOut.push({ name: PART[c], first: c === "OTT" && dists.every((d) => /driver|wood|iron|hybrid/i.test(d)) ? "Club" : "Distance", dists, groups, splits });
+      /* (update 1668) approach and around the green: each lie's distances too (strokes gained) */
+      if (c === "APP" || c === "ARG") { const LO = ["fairway", "rough", "sand", "bunker", "fringe", "recovery", "other"], rk = (l) => { const t = String(l).toLowerCase(), i = LO.findIndex((x) => t.includes(x)); return i < 0 ? 50 : i; };
+        const lies = [...new Set(E.flatMap((e) => [...e.X.parts[c].l.keys()]))].filter((l) => E.some((e) => (e.X.parts[c].l.get(l)?.w || 0) >= MIN_W)).sort((a2, b2) => rk(a2) - rk(b2) || a2.localeCompare(b2));
+        if (lies.length > 1) for (const l of lies) { const ds = dists.filter((d) => E.some((e) => e.X.parts[c].ld.has(`${l}\u0001${d}`))); if (!ds.length) continue;
+          const lv = E.map((e) => { const o = e.X.parts[c].l.get(l); return o && o.w >= MIN_W ? fmtV(val(o, e.X.n)) : "—"; });
+          pOut.push({ name: PART[c], title: `${PART[c]} from the ${String(l).toLowerCase()} (${E.map((e, i) => `${e.tag} ${lv[i]}`).join(" · ")})`, first: "Distance", dists: ds, splits: [],
+            groups: [{ label: `SG ${unitWord()}`, sg: true, higher: true, texts: null, vals: ds.map((d) => E.map((e) => { const o = e.X.parts[c].ld.get(`${l}\u0001${d}`); return o && o.w >= MIN_W ? val(o, e.X.n) : null; })),
+              shots: ds.map((d) => E.map((e) => Math.round(e.X.parts[c].ld.get(`${l}\u0001${d}`)?.w || 0))) }] }); } }
     }
     /* date by date: a point a date (a week, a month when there are many), a line a box */
     const wk = (d) => { const t = new Date(`${d}T12:00:00`); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return dk(t); };
@@ -957,7 +976,7 @@ export async function render(main) {
   }
   function monthsN(E) {
     if (!E.every((e) => e.s.who?.kind === "prod")) return null;
-    const M = E.map((e) => { const m = new Map(); for (const rd of e.X.rs) { const k = dk(rd.date).slice(0, 7); if (k.length < 7) continue; const o = m.get(k) || m.set(k, { sg: 0, w: 0 }).get(k); for (const x of rd.shots) { o.sg += x.sg || 0; o.w += x.w || 0; } } return m; });
+    const M = E.map((e) => { const m = new Map(); for (const rd of e.X.rs) { const k = dk(rd.date).slice(0, 7); if (k.length < 7) continue; const o = m.get(k) || m.set(k, { sg: 0, w: 0 }).get(k); for (const x of rd.shots) { if (e.X.part && x.cat !== e.X.part) continue; o.sg += x.sg || 0; o.w += x.w || 0; } } return m; });
     const keys = [...new Set(M.flatMap((m) => [...m.keys()]))].sort();
     if (keys.length < 2) return null;
     const MINS = 30, L = M.map((m) => keys.map((k, i) => { const o = m.get(k); return o && o.w >= MINS ? { i, y: o.sg / o.w } : null; }).filter(Boolean));
@@ -1113,17 +1132,29 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
           el("div", { class: "cx2-sbars" }, E.map((e, i) => { const v = x.sh[i], t = v ? v.l + v.r : 0, pl = t ? (100 * v.l) / t : 0;
             return el("div", { class: "cx2-sb" }, [tagEl(e), t ? el("div", { class: "cx2-sbar", style: `--c:${e.col}`, role: "img", "aria-label": `${e.tag}: ${Math.round(pl)}% left, ${100 - Math.round(pl)}% right` }, [
               el("i", { class: "l", style: `width:${pl.toFixed(1)}%` }, pl >= 12 ? `${Math.round(pl)}% L` : ""), el("i", { class: "r", style: `width:${(100 - pl).toFixed(1)}%` }, 100 - pl >= 12 ? `${100 - Math.round(pl)}% R` : "")]) : el("span", { class: "cx2-snone" }, "None")]); }))]))); };
-      partP = panel("Part by part", `${PART[c]}, every distance`, [
-        el("div", { class: "cx2-segs" }, [pParts.length > 1 ? seg2(pParts.map((c0) => [c0, PART[c0]]), c, (v) => { S.royPart = v; }, "Part of the game") : null,
+      /* (update 1668) approach and around the green grouped by lie: each lie's strokes gained, then its distances */
+      const LIE_ORD = ["fairway", "rough", "sand", "bunker", "fringe", "recovery", "other"], lieRk = (l) => { const t = String(l).toLowerCase(), i = LIE_ORD.findIndex((x) => t.includes(x)); return i < 0 ? 50 : i; };
+      const lies = (c === "APP" || c === "ARG") && isSg ? [...new Set(E.flatMap((e) => [...e.X.parts[c].l.keys()]))].filter((l) => E.some((e) => (e.X.parts[c].l.get(l)?.w || 0) >= MIN_W)).sort((a, b) => lieRk(a) - lieRk(b) || a.localeCompare(b)) : [];
+      const lieGroups = lies.length > 1;
+      if (!S.royLie) S.royLie = "lie";
+      const byLie = () => el("div", { class: "cx2-lies" }, lies.map((l) => { const ds = dists.filter((d) => E.some((e) => e.X.parts[c].ld.has(`${l}\u0001${d}`)));
+        const lv = (e) => { const o = e.X.parts[c].l.get(l); return o && o.w >= MIN_W ? val(o, e.X.n) : null; };
+        return el("div", { class: "cx2-lieg" }, [el("div", { class: "cx2-lieh" }, [el("b", {}, l), el("span", {}, E.map((e, i) => [i ? " · " : "", el("span", { style: `color:${e.col}` }, `${e.tag} ${lv(e) == null ? "—" : fmtV(lv(e))}`)]))]),
+          valBars(ds.map((d) => ({ label: d, vals: E.map((e) => { const o = e.X.parts[c].ld.get(`${l}\u0001${d}`); return o && o.w >= MIN_W ? val(o, e.X.n) : null; }) })), fmtV, true,
+            (k) => E.map((e) => e.X.parts[c].ld.get(`${l}\u0001${ds[k]}`)?.w || 0), word)]); }));
+      partP = panel("Part by part", `${PART[c]}, every ${lieGroups && S.royLie === "lie" ? "lie and distance" : "distance"}`, [
+        el("div", { class: "cx2-segs" }, [
           el("div", { class: "cx2-show" }, [el("span", { class: "cx2-showl" }, "Show"), seg2(metric, isSg ? `sg:${S.per}` : S.royMetric, (v) => { if (v.startsWith("sg:")) { S.royMetric = "sg"; S.per = v.slice(3); ls.set("ta:cmp2:per", S.per); } else S.royMetric = v; }, "Number to show")])]),
-        isPair ? split() : valBars(rows, isSg ? fmtV : (v) => fmtStat(def, v), isSg ? true : def.higher ?? null, (k) => E.map((e) => e.X.parts[c].d.get(dists[k])?.w || 0), word),
+        lieGroups ? el("div", { class: "cx2-show cx2-lieseg" }, [el("span", { class: "cx2-showl" }, "Group"), seg2([["lie", "By lie"], ["all", "All lies"]], S.royLie, (v) => { S.royLie = v; }, "Group by lie")]) : null,
+        isPair ? split() : lieGroups && S.royLie === "lie" ? byLie() : valBars(rows, isSg ? fmtV : (v) => fmtStat(def, v), isSg ? true : def.higher ?? null, (k) => E.map((e) => e.X.parts[c].d.get(dists[k])?.w || 0), word),
         el("p", { class: "cx-note" }, `${isPair ? `${pair.label.replace(/ L \/ R$/, "")}: of each box's, the share that went left and the share that went right (each bar adds up to 100%)` : isSg ? `Strokes gained ${unitWord()} from each distance (${MIN_W}+ ${word} to count)` : `${def.label} from each distance${def.higher === false ? " (lower is better)" : ""}`}.${!isPair && isSg ? ` Under each distance: its ${word}, ${E.map((e) => e.tag).join(" · ")}.` : ""}${S.stats ? "" : " Turn on Traditional stats above for hit green %, proximity and more."}`)], "cx2-parts");
     }
     /* biggest swings: the distances with the biggest gaps */
     const sw = [];
     for (const c of parts) for (const [d, oa] of second2.X.parts[c].d) { const ob = lead2.X.parts[c].d.get(d); if (!ob || oa.w < 10 || ob.w < 10) continue; const a = val(oa, second2.X.n), b = val(ob, lead2.X.n); if (a != null && b != null) sw.push({ c, d, a, b, g: b - a }); }
     sw.sort((x, y) => Math.abs(y.g) - Math.abs(x.g));
-    const swingP = sw.length ? panel("Biggest swings", null, [el("ul", { class: "cx2-sw" }, sw.slice(0, 4).map((x) => { const w = x.g >= 0 ? lead2 : second2; return el("li", {}, [
+    const swP = S.royPart ? sw.filter((x) => x.c === S.royPart) : sw;
+    const swingP = swP.length ? panel("Biggest swings", S.royPart ? PART[S.royPart] : null, [el("ul", { class: "cx2-sw" }, swP.slice(0, 4).map((x) => { const w = x.g >= 0 ? lead2 : second2; return el("li", {}, [
       el("span", { class: "cx2-swl" }, [el("b", {}, `${PART[x.c]} ${x.d}`), el("small", {}, `${second2.tag} ${fmtV(x.a)} · ${lead2.tag} ${fmtV(x.b)}`)]), el("span", { class: "cx2-swv", style: `color:${w.col}` }, `${w.tag} +${gapTxt(x.g)}`)]); })),
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}: the distances where ${second2.tag} and ${lead2.tag} differ most (10+ shots each).`)]) : null;
     /* the card, as tiles */
@@ -1133,12 +1164,12 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       return el("div", { class: "cx2-tile" }, [el("span", { class: "cx2-tl" }, r.label), el("span", { class: "cx2-tv" }, r.values.flatMap((v, i) => [i ? el("i", {}, "vs") : null, el("b", { style: i === best ? `color:${E[i].col}` : "" }, v == null ? "—" : fmtStat(r.def, v))]))]); }))]) : null;
     const extraP = S.mode === "prod" ? usersN(E) : sameEventsN(E);
     /* (update 1667) the takeaways, round to round, putting by break and how the putts missed */
-    const XT = extrasOf(E, sw);
+    const XT = extrasOf(E, sw), EP = S.royPart ? E.map((e) => ({ ...e, X: partX(e.X, S.royPart) })) : E, consPart = consOf(EP);
     const segs = (line) => line.map((q) => (q.i != null ? el(q.b ? "b" : "span", { style: `color:${E[q.i].col}` }, q.t) : q.b ? el("b", {}, q.t) : q.t));
     const tkP = XT.takeaways.length ? panel("Takeaways", two ? "Head to head" : "How they rank", [el("ul", { class: "cx2-tk" }, XT.takeaways.map((l) => el("li", {}, segs(l))))], "cx2-tkp") : null;
-    const consP = (() => { const C = XT.cons; if (C.filter((c) => c && c.n >= 3).length < 2) return null;
+    const consP = (() => { const C = consPart; if (C.filter((c) => c && c.n >= 3).length < 2) return null;
       const lo = Math.min(0, ...C.filter(Boolean).map((c) => c.min)), hi = Math.max(0, ...C.filter(Boolean).map((c) => c.max)), sp = hi - lo || 1, xp = (v) => ((v - lo) / sp) * 100;
-      return panel("Round to round", "How steady each one is", [
+      return panel("Round to round", `How steady each one is${S.royPart ? `, ${PART[S.royPart].toLowerCase()}` : ""}`, [
         el("div", { class: "cx2-box" }, E.map((e, i) => { const c = C[i]; if (!c) return null;
           return el("div", { class: "cx2-boxr", style: `--c:${e.col}` }, [tagEl(e),
             el("div", { class: "cx2-boxp", role: "img", "aria-label": `${e.tag}: worst ${fmtV(c.min)}, middle half ${fmtV(c.q1)} to ${fmtV(c.q3)}, best ${fmtV(c.max)}` }, [
@@ -1146,9 +1177,10 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
               el("span", { class: "cx2-bq", style: `left:${xp(c.q1).toFixed(1)}%;width:${Math.max(0.8, xp(c.q3) - xp(c.q1)).toFixed(1)}%` }), el("span", { class: "cx2-bm", style: `left:${xp(c.med).toFixed(1)}%` })]),
             el("span", { class: "cx2-boxt" }, [el("b", { style: `color:${e.col}` }, `${Math.round(c.gain)}%`), " of rounds +", el("small", {}, `best ${fmtV(c.max)} · worst ${fmtV(c.min)} · ±${c.sd.toFixed(1)}`)])]); })),
         el("p", { class: "cx-note" }, "Each round’s strokes gained (the shots compared): the line runs from the worst round to the best, the box is the middle half of rounds, the mark the middle round; 0 is the grey line. % of rounds +: the rounds that gained strokes. ± the typical swing from round to round.")]); })();
-    const breakP = XT.breaks ? panel("Putting", "By break", [valBars(XT.breaks.labels.map((l, k) => ({ label: l, vals: XT.breaks.vals[k] })), fmtV, true, (k) => XT.breaks.shots[k], "putts"),
+    const putOn = S.royPart === "PUTT";
+    const breakP = putOn && XT.breaks ? panel("Putting", "By break", [valBars(XT.breaks.labels.map((l, k) => ({ label: l, vals: XT.breaks.vals[k] })), fmtV, true, (k) => XT.breaks.shots[k], "putts"),
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()} on each break (${MIN_W}+ putts to count); under each, its putts.`)], "cx2-brk") : null;
-    const missP = XT.miss ? panel("Putting", "How the misses missed", [
+    const missP = putOn && XT.miss ? panel("Putting", "How the misses missed", [
       el("div", { class: "cx2-pmkey" }, XT.miss.types.map((t, k) => el("span", {}, [el("i", { class: `pm${Math.min(k, 4)}` }), t]))),
       el("div", { class: "cx2-split" }, XT.miss.rows.map((row) => el("div", { class: "cx2-srow" }, [el("span", { class: "cx2-sl" }, row.label),
         el("div", { class: "cx2-sbars" }, E.map((e, i) => { const o = row.sh[i];
@@ -1157,14 +1189,17 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
             o ? el("small", { class: "cx2-pmn" }, n0(o.n)) : null]); }))]))),
       el("p", { class: "cx-note" }, "Of each one’s missed putts, the share that finished short, long, on the high side and on the low side (each bar adds up to 100%); the number is its missed putts.")], "cx2-pmp") : null;
     const pair = (l, r) => (l && r ? el("div", { class: "cx2-grid" }, [el("div", { class: "cx2-c7" }, l), el("div", { class: "cx2-c5" }, r)]) : l || r);
-    const right = [S.mode === "prod" ? monthsN(E) || datesN(E) : datesN(E), swingP].filter(Boolean);
+    const right = [S.mode === "prod" ? monthsN(EP) || datesN(EP) : datesN(EP), swingP, consP].filter(Boolean);
+    /* (update 1668) the part of the game: picked here, for every section below */
+    const partBar = pParts.length > 1 ? el("section", { class: "cx-panel cx2-partbar" }, [el("p", { class: "cx-eb" }, "Part of the game · for everything below"), seg2(pParts.map((c0) => [c0, PART[c0]]), S.royPart, (v) => { S.royPart = v; }, "Part of the game")]) : null;
     return el("div", { class: "cx-out" }, [
       head, legend(E), chipsBox,
       pair(verdictP, whereP),
       tkP,
+      pair(cardP, extraP),
+      partBar,
       pair(partP, right.length ? right : null),
       breakP || missP ? el("div", { class: "cx2-grid cx2-g2" }, [breakP, missP].filter(Boolean)) : null,
-      pair(cardP, consP), extraP,
     ]);
   }
   /* (update 1615) players: the tournaments both played, and who did better in each (strokes gained per round there) */

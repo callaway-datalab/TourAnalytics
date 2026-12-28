@@ -229,18 +229,19 @@ export function buildComparePdf(r) {
     const tiles = r.card, avail = BOT - y - 2 * PAD - 31, opts = two ? [4, 5, 6] : n <= 4 ? [3, 4] : [2, 3];
     let per = opts.at(-1), th = 26, vs = 9;
     for (const p of opts) { if (Math.ceil(tiles.length / p) * 38 <= avail) { per = p; th = 32; vs = 10.5; break; } }
-    if (th === 26) { const rows = Math.floor((avail + 5) / (th + 5)); cardRest = tiles.slice(rows * per); }
+    if (th === 26) { const rows = Math.max(0, Math.floor((avail + 5) / (th + 5))); cardRest = tiles.slice(rows * per); }
     const shown = tiles.slice(0, tiles.length - cardRest.length), gap = 6, tw = (IW - gap * (per - 1)) / per, rowsN = Math.ceil(shown.length / per);
-    const h = PAD + 31 + rowsN * (th + (th === 32 ? 6 : 5)) - 5 + PAD;
-    panelBg(M, y, W, h); headItem(M + PAD, "The card", "Scoring", IW).draw(y + PAD);
-    shown.forEach((c, k) => tileDraw(M + PAD + (k % per) * (tw + gap), y + PAD + 31 + Math.floor(k / per) * (th + (th === 32 ? 6 : 5)), tw, th, c, vs));
-    y += h + 8;
+    if (shown.length) { /* (update 1668) no room for a row here: the card starts the next page (no empty heading) */
+      const h = PAD + 31 + rowsN * (th + (th === 32 ? 6 : 5)) - 5 + PAD;
+      panelBg(M, y, W, h); headItem(M + PAD, "The card", "Scoring", IW).draw(y + PAD);
+      shown.forEach((c, k) => tileDraw(M + PAD + (k % per) * (tw + gap), y + PAD + 31 + Math.floor(k / per) * (th + (th === 32 ? 6 : 5)), tw, th, c, vs));
+      y += h + 8; }
   }
 
   /* ================= part by part ================= */
   if (d.pages.length === 1) newPage();
   if (cardRest.length) { const per = two ? 5 : 3, gap = 6, tw = (IW - gap * (per - 1)) / per;
-    flow([headItem(M + PAD, "The card", "Scoring, continued", IW), ...Array.from({ length: Math.ceil(cardRest.length / per) }, (_, k) => ({ h: 37, draw: (yy) => cardRest.slice(k * per, k * per + per).forEach((c, j) => tileDraw(M + PAD + j * (tw + gap), yy, tw, 32, c, 10)) }))]); }
+    flow([headItem(M + PAD, "The card", cardRest.length === r.card.length ? "Scoring" : "Scoring, continued", IW), ...Array.from({ length: Math.ceil(cardRest.length / per) }, (_, k) => ({ h: 37, draw: (yy) => cardRest.slice(k * per, k * per + per).forEach((c, j) => tileDraw(M + PAD + j * (tw + gap), yy, tw, 32, c, 10)) }))]); }
   for (const p of r.parts || []) {
     const items = [headItem(M + PAD, "Part by part", p.title || `${p.name}, every ${p.first === "Club" ? "club" : "distance"}`, IW)];
     /* (update 1622) as the screen draws it: a distance a row, and in it each number's bars, a box under another, on one scale
