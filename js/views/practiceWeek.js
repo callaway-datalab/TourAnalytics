@@ -116,8 +116,9 @@ export async function render(main, { previewClient = null, key: key0 = null, lab
       for (const cand of [...statsOf(rs, p.c, p.d), ...statsOf(P.rs, p.c, p.d)]) { const d0 = statDef(cand.k), t0 = fieldOf(p.c, p.d, cand.k, d0); if (t0) { me = cand; def = d0; T = t0; break; } }
       if (!me) return null;
       const better = (a, b) => (T.up ? a > b + 1e-9 : a < b - 1e-9), steps = [["the tour average", T.avg], ["top 25 on tour", T.t25], ["top 10 on tour", T.t10]].filter((x) => x[1] != null);
-      // (update 954) a level they're nearly at (within 2 points of a %, or 4% of a distance) is no target: the next one up
-      const near = (v) => Math.abs(me.v - v) <= (def.pct ? 2 : 0.04 * Math.abs(v));
+      // (update 954) a level they're nearly at is no target: the next one up. (update 1655) nearly at: within 3 points of a %, or
+      // 10% of a distance (17.8 ft against the tour's 17.1 aimed at the top 25's 13.7, not the 17.1)
+      const near = (v) => Math.abs(me.v - v) <= (def.pct ? 3 : 0.1 * Math.abs(v));
       let i = steps.findIndex(([, v]) => !better(me.v, v) && Math.abs(me.v - v) > 1e-9);
       while (i >= 0 && i < steps.length - 1 && near(steps[i][1])) i++;
       const nxt = i >= 0 ? steps[i] : [`${steps.at(-1)[0]} (hold it)`, steps.at(-1)[1]];

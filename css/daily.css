@@ -7260,3 +7260,11 @@ html[data-theme] :is(.pp-tabs, .smx-seg, .ci8-tabs, .td-tourseg, .cx-wt) + :is(.
 html[data-theme] :is(.pp-tabs, .smx-seg, .td-tourseg, .cx-wt) + :is(.pm-pills, .pm-chips, .smx-chips, .pd-chips) { margin-bottom: 12px !important; }
 html[data-theme] .smx .smx-chips { margin-top: 12px; margin-bottom: 12px; padding-bottom: 0; }
 html[data-theme] .ci2 > .ci8-tabs { margin-bottom: 12px; }
+/* (update 1655) Recent vs best and Worst rounds: the level now and the aim as bullets (as From the data's cards), and how many to show */
+html[data-theme] .pm-thr { margin: 8px 0 2px; font-size: 13px; }
+html[data-theme] .pm-thr-h { margin: 0 0 2px; font-weight: 700; }
+html[data-theme] .pm-thr-l { margin: 0; padding-left: 1.1em; line-height: 1.5; }
+html[data-theme] .pm-thr-sg { margin: 4px 0 0; font-size: 12px; }
+html[data-theme] .pm-rec-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+html[data-theme] .pm-rec-hd > .pm-kick { margin: 0; }
+html[data-theme] .pm-cnt { flex-direction: row; align-items: center; gap: 8px; }
