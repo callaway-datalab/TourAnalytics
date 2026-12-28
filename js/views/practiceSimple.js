@@ -292,7 +292,7 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
       const back = !pillsOn && !subject.mine && (coachPlayers?.length || coachPlayers === null) ? (() => { const b = el("button", { type: "button", class: "link" }, "\u2039 My practice"); b.addEventListener("click", () => open(self)); return b; })() : null;
       const dBox = el("div", {});
       mount(wrap, [pillsOn ? whosePills() : subject.mine ? coachEl : null, back, pillsOn || noPills ? null : el("header", { class: "ps-head" }, el("h1", {}, subject.mine ? "My Practice" : `${subject.label}\u2019s Practice`)), tabs, dBox]);
-      import("./practiceDrills.js").then((m) => m.renderDrills(dBox, { owner: subject.owner, canWrite: creator(), flash, who: subject.mine ? "" : subject.label })).catch((err) => { console.error(err); mount(dBox, el("p", { class: "muted" }, "Couldn\u2019t open Drills.")); });
+      import("./practiceDrills.js").then((m) => m.renderDrills(dBox, { owner: subject.owner, canWrite: creator(), flash, who: subject.mine ? "" : subject.label, bag: subject.mine ? { uid: state.user?.uid || null } : { key: subject.key } })).catch((err) => { console.error(err); mount(dBox, el("p", { class: "muted" }, "Couldn\u2019t open Drills.")); });
       return;
     }
     if (tab === "lm") {

@@ -7218,3 +7218,18 @@ html[data-theme="light"] .pd-bar, html[data-theme="light"] .pd-prog i, html[data
 html[data-theme="light"] .pd-bar s { background: #5b6270; }
 html[data-theme="light"] .pd-lr i { background: #fbe1dc; color: #b3261e; }
 html[data-theme="light"] .pd-pos { color: #14812f; } html[data-theme="light"] .pd-bar i { background: #2f9e4a; }
+/* (update 1647) Drills: the part-of-the-game toggle (only Putting has drills yet), the miss rows, the club picker */
+html[data-theme] .pp-tabs.pd-cats { margin: 0 0 2px; }
+html[data-theme] .pp-tabs > .pp-tab:disabled { opacity: .38; cursor: not-allowed; }
+.pd-mnote { margin: 0 0 8px; }
+.pd-mrow { display: grid; grid-template-columns: 104px 1fr; gap: 10px; align-items: center; margin-bottom: 6px; }
+.pd-mrow .pd-lr { margin: 0; }
+.pd-mk b { display: block; font-size: 13px; font-weight: 800; } .pd-mk small { color: var(--pm-mute, #8e8e93); font-size: 10.5px; }
+.pd-in { width: 100%; margin-top: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--bx-rule2, #2c2c31); background: transparent; color: inherit; font: inherit; font-size: 14px; }
+.pd-clubf { margin: 0; }
+/* (update 1647) every toggle smaller (shorter, smaller type); the two-way whose toggles and Practice's Sessions / Launch Monitor /
+   Drills only as wide as their labels */
+html[data-theme] .pp-tabs { padding: 3px; gap: 3px; border-radius: 10px; }
+html[data-theme] .pp-tabs > .pp-tab { min-height: 32px; padding: 4px 12px; border-radius: 8px; font-size: 11px; letter-spacing: 0.05em; }
+html[data-theme] .pp-tabs.st-whose, html[data-theme] .pp-tabs.ps-tabs2 { display: inline-grid; grid-template-columns: repeat(var(--n, 2), auto); width: auto; max-width: 100%; justify-self: start; align-self: flex-start; }
+html[data-theme] .pp-tabs.pd-cats > .pp-tab { padding: 4px 6px; font-size: 10.5px; }
