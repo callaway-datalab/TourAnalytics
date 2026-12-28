@@ -7333,3 +7333,22 @@ html[data-theme] .pm-gapgrid .pm-thr-l { margin: 0; padding-left: 1.1em; font-si
 .ps-scard-xrow > :first-child { flex: 1; min-width: 0; }
 .ps-scard-x { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--pm-mute, #8e8e93); font-size: 22px; line-height: 1; cursor: pointer; padding: 0; }
 .ps-scard-x:hover, .ps-scard-x:focus-visible { background: rgba(255, 69, 58, 0.16); color: #ff453a; }
+/* (update 1663) Range Sessions: the lie (its own column on a computer, under the club on a phone) and Grass | Mat for every club */
+.ps-tlieall { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 0 0 10px; }
+html[data-theme] .ps-tlieall .pp-tabs { margin: 0 !important; }
+html[data-theme] .ps-timed-t .ps-tlie-col { width: 104px; }
+.ps-tlie .ps-tcv b { font-weight: 600; } .ps-tlie-t { font-size: 13px; }
+.ps-tlie-in { display: none; }
+@media (max-width: 520px) {
+  html[data-theme] .ps-timed-t .ps-tlie-col { display: none; }
+  .ps-tlie-in { display: block; margin-top: 5px; }
+  .ps-tlie-in .ps-tcv { padding: 2px 8px; min-height: 26px; } .ps-tlie-in .ps-tcv b { font-size: 12.5px; }
+  .ps-tlieall { justify-content: space-between; }
+  html[data-theme] .ps-timed-t td { vertical-align: top; } html[data-theme] .ps-timed-t td.ps-trad, html[data-theme] .ps-timed-t td.n { padding-top: 10px; }
+  html[data-theme] .ps-timed-t td.ps-tsh { padding-top: 5px; }
+  /* no zoom when a box is tapped on an iPhone (it zooms below 16px); brand and model wrap rather than cut off */
+  html[data-theme] input.ps-tshots { font-size: 16px; } html[data-theme] .ps-tcw > select.ps-tclub-sel, html[data-theme] select.ps-tadd-sel { font-size: 16px; }
+  .ps-tclubc > .ps-tcw:first-child { max-width: 100%; } .ps-tclubc > .ps-tcw:first-child .ps-tcv { flex-wrap: wrap; row-gap: 0; }
+  .ps-tclubc > .ps-tcw:first-child .ps-tcv small { white-space: normal; overflow: visible; order: 3; flex-basis: 100%; line-height: 1.25; }
+  .ps-tbtn, .ps-txb { width: 32px; height: 32px; }
+}

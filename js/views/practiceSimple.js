@@ -204,13 +204,16 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
     const rows = [], times = {}; for (const [k, t] of Object.entries(s.times || {})) { const [dk, club] = k.split("||"), id = rowId(); rows.push({ id, dk, club: club ? { name: club } : null }); times[id] = t; }
     s.rows = rows; s.times = times; if (s.run?.combo) { const [dk, club] = s.run.combo.split("||"); s.run = { at: s.run.at, row: rows.find((r) => r.dk === dk && r.club?.name === club)?.id || null }; if (!s.run.row) s.run = null; }
     return rows; };
+  /* (update 1663) the lie each club is hit from: Grass or Mat (Bunker too for a wedge); the putter only Green */
+  const lieOpts = (cat) => (cat === "Putter" ? ["Green"] : cat === "Wedge" ? ["Grass", "Bunker", "Mat"] : ["Grass", "Mat"]);
+  const lieFor = (cat, want) => { const o = lieOpts(cat); return o.includes(want) ? want : o[0]; };
   const shotsOf = (s) => (s.rows || []).reduce((t, r) => t + (Number(r.shots) || 0), 0);
   /* made straight away: a row for each club in the bag */
   async function createTimed(btn) {
     btn.disabled = true;
     const { bag } = await myClubs();
     const s = { id: newPlanId(), type: "session", timed: true, range: true, title: "", createdAt: new Date().toISOString(), playerKey: subject.key || "", createdBy: whoMade(),
-      rows: bag.map((c) => ({ id: rowId(), club: clubRef(c), shots: 0 })), times: {}, run: null, secs: 0, done: false, items: [] };
+      rows: bag.map((c) => ({ id: rowId(), club: clubRef(c), lie: lieFor(c.cat, "Grass"), shots: 0 })), lieAll: "Grass", times: {}, run: null, secs: 0, done: false, items: [] };
     try { await save(s); flash("Session created.", "ok"); await load(); openId = s.id; draw(); window.scrollTo(0, 0); }
     catch (err) { console.error(err); btn.disabled = false; flash(err?.code === "permission-denied" ? "Not allowed: ask the admin to tick COACHING for you on User Access." : "Couldn\u2019t create the session.", "error"); }
   }
@@ -241,15 +244,23 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
     /* another brand and model of the same club: on a row with nothing on it yet, that row's club; on one with time or shots, a new
        row (what was done stays with the club it was done with) */
     const setClub = (r, c) => { if (!c || c.name === r.club?.name) return;
-      const dup = s.rows.find((x) => x.club?.name === c.name && (x.dk || "") === (r.dk || "")); if (dup) { pickRow(dup.id); paint(); return; }
-      if (!used(r)) { r.club = clubRef(c); put(); return; }
-      const nr = { id: rowId(), dk: r.dk, club: clubRef(c), shots: 0 }; if (!nr.dk) delete nr.dk; s.rows.splice(s.rows.indexOf(r) + 1, 0, nr); const running = s.run?.row === r.id; sel = nr.id; if (running) { bank(); s.run = { at: new Date().toISOString(), row: nr.id }; } put(); };
-    const addClub = (c) => { const nr = { id: rowId(), club: clubRef(c), shots: 0 }; s.rows.push(nr); sel = nr.id; if (s.run) { bank(); s.run = { at: new Date().toISOString(), row: nr.id }; } put(); };
+      const lie = lieFor(c.cat, lieOf(r)), dup = s.rows.find((x) => x.club?.name === c.name && lieOf(x) === lie && (x.dk || "") === (r.dk || "")); if (dup) { pickRow(dup.id); paint(); return; }
+      if (!used(r)) { r.club = clubRef(c); r.lie = lie; put(); return; }
+      const nr = { id: rowId(), dk: r.dk, club: clubRef(c), lie, shots: 0 }; if (!nr.dk) delete nr.dk; s.rows.splice(s.rows.indexOf(r) + 1, 0, nr); const running = s.run?.row === r.id; sel = nr.id; if (running) { bank(); s.run = { at: new Date().toISOString(), row: nr.id }; } put(); };
+    /* a lie changed: on a row with nothing on it, that row's lie; on one with time or shots, a new row for the club from that lie */
+    const setLie = (r, lie) => { if (lie === lieOf(r)) return;
+      const dup = s.rows.find((x) => x !== r && x.club?.name === r.club?.name && lieOf(x) === lie && (x.dk || "") === (r.dk || "")); if (dup) { pickRow(dup.id); paint(); return; }
+      if (!used(r)) { r.lie = lie; put(); return; }
+      const nr = { id: rowId(), club: r.club ? { ...r.club } : null, lie, shots: 0 }; if (r.dk) nr.dk = r.dk; s.rows.splice(s.rows.indexOf(r) + 1, 0, nr); const running = s.run?.row === r.id; sel = nr.id; if (running) { bank(); s.run = { at: new Date().toISOString(), row: nr.id }; } put(); };
+    /* the switch above the table: every club with nothing on it yet to Grass or Mat (the putter stays on the green) */
+    const setAll = (lie) => { s.lieAll = lie; for (const r of s.rows) if (!used(r)) r.lie = lieFor(r.club?.cat, lie); put(); };
+    const addClub = (c) => { const nr = { id: rowId(), club: clubRef(c), lie: lieFor(c.cat, s.lieAll || "Grass"), shots: 0 }; s.rows.push(nr); sel = nr.id; if (s.run) { bank(); s.run = { at: new Date().toISOString(), row: nr.id }; } put(); };
     /* × asks: Delete (the row comes off the session) or Reset (its time and shots back to 0) */
     const clearRow = (r) => { const wasOn = s.run?.row === r.id; if (wasOn) bank(); s.secs = Math.max(0, (s.secs || 0) - (s.times[r.id] || 0)); delete s.times[r.id]; r.shots = 0; return wasOn; };
     const dropRow = (r) => { clearRow(r); const i = s.rows.indexOf(r); s.rows.splice(i, 1); if (sel === r.id) sel = s.rows[Math.min(i, s.rows.length - 1)]?.id || null; put(); };
     const resetRow = (r) => { if (clearRow(r)) s.run = { at: new Date().toISOString(), row: r.id }; put(); };
-    const nameOf = (r) => `${r.club?.name || "Club"}${r.dk ? ` \u00b7 ${distOf(s, r.dk).label}` : ""}`;
+    const lieOf = (r) => lieFor(r.club?.cat || clubOf(r)?.cat, r.lie || "Grass");
+    const nameOf = (r) => `${r.club?.name || "Club"}${r.dk ? ` \u00b7 ${distOf(s, r.dk).label}` : ""} \u00b7 ${lieOf(r)}`;
     const askRow = (r) => { const t = liveOf(r.id), n = Number(r.shots) || 0;
       const del = el("button", { type: "button", class: "btn ps-tx-del" }, "Delete"), rs = el("button", { type: "button", class: "btn ghost" }, "Reset"), no = el("button", { type: "button", class: "btn ghost" }, "Cancel");
       const done = [t >= 1 ? fmtClock(t) : "", n ? `${n} shot${n === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
@@ -267,6 +278,12 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
       sl.addEventListener("click", (e) => e.stopPropagation()); sl.addEventListener("change", () => setClub(r, models.find((x) => x.name === sl.value)));
       return [el("span", { class: "ps-tcw" }, [shown, sl]), dist];
     };
+    /* the lie: a menu shown as a small box (only Green for the putter) */
+    const lieCell = (r) => { const cur = lieOf(r), o = lieOpts(r.club?.cat || clubOf(r)?.cat);
+      if (!can || o.length < 2) return el("span", { class: "ps-tlie-t muted" }, cur);
+      const sl = el("select", { class: "ps-tclub ps-tclub-sel", "aria-label": `Lie for ${r.club?.name || "this club"}` }, o.map((v) => el("option", { value: v, selected: v === cur }, v)));
+      sl.addEventListener("click", (e) => e.stopPropagation()); sl.addEventListener("change", () => setLie(r, sl.value));
+      return el("span", { class: "ps-tcw ps-tlie" }, [el("span", { class: "ps-tcv" }, [el("b", {}, cur), el("i", { "aria-hidden": "true" }, "\u25be")]), sl]); };
     /* shots hit: typed in (kept even with no time on the clock) */
     const shotsCell = (r) => { const n = Number(r.shots) || 0; if (!can) return n ? String(n) : "\u2013";
       const i = el("input", { type: "number", inputmode: "numeric", min: "0", step: "1", class: "ps-tshots", value: n ? String(n) : "", placeholder: "0", "aria-label": `Shots hit with ${nameOf(r)}` });
@@ -286,15 +303,16 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
         const on = sel === r.id, live = s.run?.row === r.id;
         const tr = el("tr", { class: `ps-trow${on ? " sel" : ""}`, tabindex: can ? "0" : null, "aria-selected": String(on) }, [
           el("td", { class: "ps-trad" }, el("span", { class: "ps-rad", "aria-hidden": "true" })),
-          el("td", { class: "ps-tclubc" }, clubCell(r)),
+          el("td", { class: "ps-tclubc" }, [...clubCell(r), el("div", { class: "ps-tlie-in" }, lieCell(r))]), /* (phone: the lie under the club) */
+          el("td", { class: "ps-tlie-col" }, lieCell(r)),
           el("td", { class: "n ps-tsh" }, shotsCell(r)),
           el("td", { class: `n${live ? " ps-live" : ""}`, "data-r": r.id }, fmtClock(liveOf(r.id))),
           can ? el("td", { class: "ps-tx" }, on ? rowBtns(r) : null) : null]);
         if (can) { tr.addEventListener("click", () => pickRow(r.id)); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickRow(r.id); } }); }
         trs.push(tr); }
-      if (!rows.length) trs.push(el("tr", {}, el("td", { colspan: can ? "5" : "4", class: "muted" }, "No clubs in What\u2019s in the Bag yet: add one below.")));
+      if (!rows.length) trs.push(el("tr", {}, el("td", { colspan: can ? "6" : "5", class: "muted" }, "No clubs in What\u2019s in the Bag yet: add one below.")));
       const sh = shotsOf(s);
-      trs.push(el("tr", { class: "ps-ttot" }, [el("td", {}), el("td", {}, "Total"), el("td", { class: "n" }, sh ? String(sh) : "\u2013"), el("td", { class: "n" }, fmtClock(timedSecs(s))), can ? el("td", {}) : null]));
+      trs.push(el("tr", { class: "ps-ttot" }, [el("td", {}), el("td", {}, "Total"), el("td", { class: "ps-tlie-col" }), el("td", { class: "n" }, sh ? String(sh) : "\u2013"), el("td", { class: "n ps-ttime" }, fmtClock(timedSecs(s))), can ? el("td", {}) : null]));
       /* + Add a club: any club from What's in the Bag not already on the list */
       const have = new Set(s.rows.filter((r) => !r.dk).map((r) => r.club?.name)), more = all().filter((c) => !have.has(c.name));
       const add = can && more.length ? (() => { const a = el("select", { class: "ps-tadd-sel", "aria-label": "Add a club" }, [el("option", { value: "", selected: true }, "\uff0b Add a club"),
@@ -307,17 +325,19 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
         end.addEventListener("click", async () => { bank(); s.done = true; s.endedAt = new Date().toISOString(); end.disabled = true; const rows0 = s.rows;
           s.rows = s.rows.filter(used); for (const k of Object.keys(s.times)) if (!s.rows.some((r) => r.id === k)) delete s.times[k];
           const its = s.rows.map((r) => { const t = s.times[r.id] || 0, c = r.club, d = r.dk ? distOf(s, r.dk) : null;
-            return { key: d ? r.dk : `club|${c?.name || ""}`, title: d ? `${AREA[d.cat] || ""} \u00b7 ${d.label}` : c?.name || "Club", cat: d ? d.cat : AREA_OF[c?.cat] || "OTHER", club: c?.name || "", byClub: !d, m: Math.round((t / 60) * 10) / 10, secs: Math.round(t), shots: Number(r.shots) || 0 }; });
+            return { key: d ? r.dk : `club|${c?.name || ""}`, title: d ? `${AREA[d.cat] || ""} \u00b7 ${d.label}` : c?.name || "Club", cat: d ? d.cat : AREA_OF[c?.cat] || "OTHER", club: c?.name || "", lie: lieOf(r), byClub: !d, m: Math.round((t / 60) * 10) / 10, secs: Math.round(t), shots: Number(r.shots) || 0 }; });
           const sh = shotsOf(s);
           try { if (its.length) await saveLog(subject.owner, { id: newPlanId(), at: new Date().toISOString(), minutes: Math.round((s.secs || 0) / 60), session: s.id, items: its }); await save(s); await load();
             flash(`Logged ${fmtMin((s.secs || 0) / 60)}${sh ? ` and ${sh} shot${sh === 1 ? "" : "s"}` : ""} on ${its.length} club${its.length === 1 ? "" : "s"}.`, "ok"); draw(); }
           catch (err) { console.error(err); s.done = false; s.rows = rows0; end.disabled = false; flash("Couldn\u2019t end the session just now. Try again.", "error"); } });
         acts.append(end); }
-      mount(box, [
-        el("div", { class: "ps-tw" }, el("table", { class: "ps-sess-t ps-timed-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, ""), el("th", {}, "Club"), el("th", { class: "n" }, "Shots"), el("th", { class: "n" }, "Time"), can ? el("th", { class: "ps-tx" }, "") : null])), el("tbody", {}, trs)])),
+      const lieAll = s.lieAll || "Grass", allBar = can && s.rows.some((r) => lieOpts(r.club?.cat || clubOf(r)?.cat).includes("Mat")) ? el("div", { class: "ps-tlieall" }, [el("span", { class: "muted small" }, "Lie for every club"),
+        el("div", { class: "pp-tabs", role: "group", "aria-label": "Lie for every club", style: "--n:2" }, ["Grass", "Mat"].map((v) => { const b = el("button", { type: "button", class: `pp-tab${v === lieAll ? " on" : ""}`, "aria-pressed": String(v === lieAll) }, v); b.addEventListener("click", () => setAll(v)); return b; }))]) : null;
+      mount(box, [allBar,
+        el("div", { class: "ps-tw" }, el("table", { class: "ps-sess-t ps-timed-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, ""), el("th", {}, "Club"), el("th", { class: "ps-tlie-col" }, "Lie"), el("th", { class: "n" }, "Shots"), el("th", { class: "n" }, "Time"), can ? el("th", { class: "ps-tx" }, "") : null])), el("tbody", {}, trs)])),
         add, acts]);
     };
-    clearInterval(tick); tick = setInterval(() => { if (!box.isConnected) { clearInterval(tick); return; } if (!s.run) return; const td = box.querySelector(`td[data-r="${CSS.escape(s.run.row)}"]`); if (td) td.textContent = fmtClock(liveOf(s.run.row)); const tt = box.querySelector(".ps-ttot td:nth-child(4)"); if (tt) tt.textContent = fmtClock(timedSecs(s)); }, 1000);
+    clearInterval(tick); tick = setInterval(() => { if (!box.isConnected) { clearInterval(tick); return; } if (!s.run) return; const td = box.querySelector(`td[data-r="${CSS.escape(s.run.row)}"]`); if (td) td.textContent = fmtClock(liveOf(s.run.row)); const tt = box.querySelector(".ps-ttot .ps-ttime"); if (tt) tt.textContent = fmtClock(timedSecs(s)); }, 1000);
     myClubs().then((c) => { clubs = c; paint(); });
     paint();
     const del = creator() ? el("button", { type: "button", class: "link danger ps-tdel" }, "Delete Session") : null;
@@ -367,8 +387,8 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
   async function practiceAgain(s, btn) {
     if (btn) btn.disabled = true;
     /* (update 1662) a range session again: every club in the bag now, and any others it had (shots and time back to 0) */
-    if (s.timed) { const { bag } = await myClubs(), rows = bag.map((k) => ({ id: rowId(), club: clubRef(k), shots: 0 }));
-      for (const x of rowsOf(s)) if (x.club && !rows.some((y) => y.club.name === x.club.name)) rows.push({ id: rowId(), club: { ...x.club }, shots: 0 });
+    if (s.timed) { const all = s.lieAll || "Grass", { bag } = await myClubs(), rows = bag.map((k) => ({ id: rowId(), club: clubRef(k), lie: lieFor(k.cat, all), shots: 0 }));
+      for (const x of rowsOf(s)) if (x.club && !rows.some((y) => y.club.name === x.club.name && y.lie === lieFor(x.club.cat, x.lie || all))) rows.push({ id: rowId(), club: { ...x.club }, lie: lieFor(x.club.cat, x.lie || all), shots: 0 });
       const c = { ...s, id: newPlanId(), createdAt: new Date().toISOString(), range: true, rows, run: null, secs: 0, times: {}, done: false, endedAt: null, selRow: null, againOf: s.id, createdBy: whoMade() }; delete c.dists;
       try { await save(c); flash("A fresh copy is in Not yet started.", "ok"); await load(); openId = c.id; draw(); window.scrollTo(0, 0); } catch (err) { console.error(err); if (btn) btn.disabled = false; flash("Couldn\u2019t copy the session.", "error"); }
       return; }
