@@ -37,10 +37,10 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
   // (update 827) Compare, on the Stats page (it opens on the header's player, as on its own page)
   if (kind === "compare") { const inner = el("div", { class: "st-cmp" }); mount(box, inner); try { await (await import("./views/comparisons.js")).render(inner, { previewClient: pv, flash, routeId: "comparisons" }); } catch (e) { console.error(e); mount(inner, el("p", { class: "muted center" }, "Couldn’t open Compare just now.")); } return; }
   /* (update 1168) Practice & Goals: From the data (three sources of recommendations), Make your own, Goals */
-  const PARTS = [["week", "From the data"], ["practice", "Make your own"], ["goals", "Goals"]];
+  const PARTS = [["week", "From the data"], ["practice", "Make your own"], ["lm", "Launch Monitor Uploads"], ["goals", "Tournament Goals"]]; /* (update 1662) Launch Monitor Uploads up here; Tournament Goals */
   const SRC = [["season", "Season & lately"], ["recent", "Recent vs best"], ["worst", "Worst rounds"]];
   const body = el("div", { class: "st-pg-body" });
-  const pills = el("div", { class: "pp-tabs", role: "group", "aria-label": "Practice & Goals" });
+  const pills = el("div", { class: "pp-tabs", role: "group", "aria-label": "Practice & Goals", style: `--n:${PARTS.length}` });
   /* (update 1180) whose: one switch at the top for all three (the header player's or mine) */
   const st0 = window.__authState || {}, D0 = await import("./views/dataEntry.js"), own = await teamOwn(pv), myKey = own ? own.key : D0.myEntryKey(st0), myLabel = own ? own.label : D0.myName(st0);
   const both = own ? me.key !== own.key : !pv && (st0.isAdmin || st0.isTeam) && !!myKey && me.key !== myKey;
@@ -63,7 +63,7 @@ export async function fill(box, kind, me, { st, S = null, f = null }) {
     const inner = el("div", {}); mount(body, inner);
     try {
       if (sub === "week") await fromData(inner);
-      else if (sub === "practice") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: own && (mineOn() || me.key === own.key) ? own.pv : pv, flash, player: mineOn() || me.own ? null : { key: me.key, label: name }, noPills: both });
+      else if (sub === "practice" || sub === "lm") await (await import("./views/practiceSimple.js")).render(inner, { previewClient: own && (mineOn() || me.key === own.key) ? own.pv : pv, flash, player: mineOn() || me.own ? null : { key: me.key, label: name }, noPills: both, lmUp: true, only: sub === "lm" ? "lm" : null });
       else { /* (update 1100) pills: the header player's goals | My Goals; no picker, no header block */
         const G = await import("./views/goals.js");
         if (!both && (pv || !myKey || !st0.isAdmin)) { const ownKey = pv ? pv.key : myKey; if (ownKey) { G.goalsPanel(inner, { playerKey: ownKey, label: pv?.label || "My", flash, own: !pv, embedded: true }); return; } }

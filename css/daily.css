@@ -7272,7 +7272,6 @@ html[data-theme] .pm-cnt { flex-direction: row; align-items: center; gap: 8px; }
 html[data-theme] .ps-timed-t td { padding-top: 5px; padding-bottom: 5px; }
 html[data-theme] .ps-timed-t th, html[data-theme] .ps-timed-t td { text-align: left !important; vertical-align: middle; }
 html[data-theme] .ps-timed-t .n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
-html[data-theme] .ps-timed-t tr.ps-tcat td { padding: 10px 8px 3px; border-bottom: 0; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--bx-band, #e3b866); }
 html[data-theme] .ps-timed-t tr.ps-trow { cursor: pointer; }
 html[data-theme] .ps-timed-t tr.ps-trow:hover td { background: color-mix(in srgb, var(--ink, #fff) 4%, transparent); }
 html[data-theme] .ps-timed-t tr.ps-trow.sel td { background: color-mix(in srgb, var(--bx-band, #e3b866) 16%, transparent) !important; }
@@ -7281,7 +7280,6 @@ html[data-theme] .ps-timed-t tr.ps-trow.sel td:first-child { box-shadow: inset 3
 .ps-rad { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #5a5a60; vertical-align: middle; }
 tr.sel .ps-rad { border-color: var(--bx-band, #e3b866); background: radial-gradient(var(--bx-band, #e3b866) 45%, transparent 50%); }
 html[data-theme] .ps-tclub { min-width: 96px; max-width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--bx-rule2, #3a3a40); background: var(--bx-card, #111113); color: inherit; font: inherit; font-size: 13px; }
-.ps-tadd { display: block; width: max-content; margin: 2px 0 0 !important; font-size: 12px; font-weight: 700; text-align: left; padding-left: 0; }
 html[data-theme] .ps-timed-t td.ps-live { color: var(--bx-band, #e3b866); font-weight: 800; }
 html[data-theme] .ps-timed-t tr.ps-ttot td { font-weight: 800; border-bottom: 0; }
 .ps-tbtns { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 14px; }
@@ -7306,15 +7304,17 @@ html[data-theme] .pm-tally b { color: var(--bx-band, #e3b866); }
 .ps-tcv b { font-size: 14px; } .ps-tcv i { font-style: normal; font-size: 11px; color: var(--pm-mute, #8e8e93); align-self: center; }
 .ps-tcv small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--pm-ink2, #c7c7cc); }
 .ps-tcv b { white-space: nowrap; }
-/* (update 1660) the club type and its brand and model: two menus side by side */
-.ps-tpair { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.ps-tcw-m { max-width: 220px; }
+/* (update 1662) Range Sessions: a club's other brands and models (a menu), the shots typed in, + Add a club, the back link at the left */
+.ps-tdk { margin-left: 8px; font-size: 12px; }
+html[data-theme] .ps-timed-t .ps-tsh { width: 84px; }
+html[data-theme] input.ps-tshots { width: 64px; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--bx-rule2, #3a3a40); background: var(--bx-card, #111113); color: inherit; font: inherit; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+html[data-theme] select.ps-tadd-sel { display: block; margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--bx-rule2, #3a3a40); background: transparent; color: var(--bx-band, #e3b866); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+html[data-theme] .link.ps-tback { display: block; margin: 0 auto 0 0; text-align: left; padding-left: 0; }
 .ps-tcw.off .ps-tcv { border-color: transparent; background: transparent; padding-left: 0; }
 html[data-theme] .ps-tcw > select.ps-tclub-sel { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; opacity: 0; cursor: pointer; padding: 0; border: 0; }
 .ps-tcw.off > select { display: none; }
-html[data-theme] .ps-timed-t td.ps-tdist { white-space: nowrap; }
-@media (max-width: 520px) { html[data-theme] .ps-timed-t .ps-tcc { display: none; } html[data-theme] .ps-timed-t .ps-trad { width: 18px; padding-right: 0; }
-  .ps-tcv { padding: 3px 7px; } .ps-tcv small { font-size: 11.5px; } .ps-tpair { flex-direction: column; align-items: flex-start; gap: 4px; } .ps-tcw, .ps-tcw-m { max-width: 140px; }
+@media (max-width: 520px) { html[data-theme] .ps-timed-t .ps-tsh { width: 60px; } html[data-theme] input.ps-tshots { width: 50px; } html[data-theme] .ps-timed-t .ps-trad { width: 18px; padding-right: 0; }
+  .ps-tcv { padding: 3px 7px; } .ps-tcv small { font-size: 11.5px; } .ps-tcw { max-width: 150px; }
   html[data-theme] .ps-timed-t td, html[data-theme] .ps-timed-t th { padding-left: 3px; padding-right: 3px; font-size: 12px; } .ps-tcv b { font-size: 13px; }
   html[data-theme] .ps-timed-t .ps-tx { width: 30px; } .ps-tctl { flex-direction: column; gap: 3px; } }
 /* (update 1660) Recent vs best and Worst rounds: each gap a card, several to a line (as Season & lately's) */
