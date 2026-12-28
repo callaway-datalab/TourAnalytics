@@ -4,6 +4,8 @@ only uploads).
 
     from course_upload import upload_course
     upload_course(cluster_data, course=4)            # courseNum 4 (or a name: course="Torrey Pines South")
+    upload_course(cluster_data, course=[4, 12, 514]) # several at once (a tally as it goes: "2/3 Done - Harbour Town Golf Links")
+    upload_course(cluster_data)                      # every course in the data
 
 This only gets the shots onto the site: each map's raw shots (one map for each courseNum), packed and gzipped the same way
 tour_upload.py sends the stats. Nothing is worked out here. The website builds the maps from those shots (the zones, each
@@ -22,7 +24,6 @@ from __future__ import annotations
 import datetime as _dt
 import math
 import re
-import time
 
 from tour_upload import _connect, chunk_rows_z
 
@@ -118,11 +119,11 @@ def upload_course(data, course=None, key_path=None):
     data      a pandas DataFrame, or a path to a .parquet / .csv: one row per shot (year, courseNum, course, player,
               playerID, round, hole, par, pin_id, lie, strokes, shot_for, hole_out, x, y, scoring_avg, pin_x, pin_y,
               distance; tournament and distance_range optional: with distance_range, the skills against the Top 10 are that column's)
-    course    which course: its courseNum (4) or name ("Torrey Pines South": every courseNum under that name). None: all.
+    course    which course: its courseNum (4) or name ("Torrey Pines South": every courseNum under that name), or a list of
+              them. None: all.
     Replaces each map's shots. Then press Rebuild maps on Upload Data > Strategy Maps.
     Returns [{course, courseNum, id, shots}].
     """
-    t0 = time.time()
     df = _load(data)
     h = [_norm(c) for c in df.columns]
     pos = [next((h.index(_norm(n)) for n in names if _norm(n) in h), None) for names in _NAMES]
@@ -131,17 +132,24 @@ def upload_course(data, course=None, key_path=None):
         raise ValueError(f"The shot data is missing {', '.join(missing)}. Columns: {', '.join(map(str, df.columns))}")
     # (update 989) which pixel columns were found: without them the site uses x, y as pixels
     pix = {n: df.columns[pos[RAW_COLS.index(n)]] if pos[RAW_COLS.index(n)] is not None else None for n in ("x_pix", "y_pix", "pin_x_pix", "pin_y_pix")}
-    print("course_upload.py (update 989). Pixel columns: " + ", ".join(f"{n} {'found as ' + repr(c) if c is not None else 'NOT FOUND'}" for n, c in pix.items()), flush=True)
+    # (update 1669) said only when one is missing; otherwise a line a course, "1/65 Done - Torrey Pines"
+    if any(c is None for c in pix.values()):
+        print("Pixel columns NOT FOUND: " + ", ".join(n for n, c in pix.items() if c is None) + " (the site uses x, y as pixels)", flush=True)
     ccol, ncol = df.columns[pos[2]], (df.columns[pos[1]] if pos[1] is not None else None)
     if course is not None:
-        is_num = not isinstance(course, str) or re.fullmatch(r"\s*\d+(\.0+)?\s*", course)
-        if is_num and ncol is not None:
-            df = df[df[ncol].map(_cn) == _cn(course)]
-        else:
-            names = [n for n in df[ccol].dropna().astype(str).unique() if same_course(n, course) or n.strip().lower() == str(course).strip().lower()]
-            df = df[df[ccol].astype(str).isin(names)]
-        if not len(df):
-            raise ValueError(f"No shots for course {course!r} in that data.")
+        wanted = list(course) if isinstance(course, (list, tuple, set)) else [course]
+        keep = None
+        for one in wanted:
+            is_num = not isinstance(one, str) or re.fullmatch(r"\s*\d+(\.0+)?\s*", one)
+            if is_num and ncol is not None:
+                m = df[ncol].map(_cn) == _cn(one)
+            else:
+                names = [n for n in df[ccol].dropna().astype(str).unique() if same_course(n, one) or n.strip().lower() == str(one).strip().lower()]
+                m = df[ccol].astype(str).isin(names)
+            if not m.any():
+                raise ValueError(f"No shots for course {one!r} in that data.")
+            keep = m if keep is None else (keep | m)
+        df = df[keep]
     # one map for each courseNum (a course name when there's none)
     cns = df[ncol].map(_cn).tolist() if ncol is not None else [None] * len(df)
     cnames = df[ccol].tolist()
@@ -157,14 +165,14 @@ def upload_course(data, course=None, key_path=None):
     db = firestore.client(app=_connect(key_path))
     existing = [{**s.to_dict(), "id": s.id} for s in db.collection("courseHeat").stream()]
     out = []
-    for g in groups.values():
+    total = len(groups)
+    for k, g in enumerate(groups.values(), 1):
         name = max(g["names"].items(), key=lambda kv: kv[1])[0]
         label = f"{name} #{g['cn']}" if g["cn"] else name
         part = df.iloc[g["idx"]]
         cols = [part.iloc[:, p].tolist() if p is not None else [None] * len(part) for p in pos]
         rows = [[_clean(c[r]) for c in cols] for r in range(len(part))]
         old, mid = _map_id(g["cn"], name, existing)
-        print(f"Packing {label}: {len(rows):,} shots...", flush=True)
         chunks = chunk_rows_z(rows)
         base = db.collection("courseHeat").document(mid)
         for i, z in enumerate(chunks):
@@ -178,9 +186,7 @@ def upload_course(data, course=None, key_path=None):
             meta["courseNum"] = g["cn"]
         base.set(meta, merge=True)
         out.append({"course": name, "courseNum": g["cn"], "id": mid, "shots": len(rows)})
-        print(f"Saved: {label}, {len(rows):,} shots ({size / 1e6:.1f} MB packed)."
-              f"{'' if old and old.get('holes') else ' No hole images yet: upload the CourseImages zip on Upload Data.'}  ({time.time() - t0:.0f}s)", flush=True)
-    print("Now open Upload Data > Strategy Maps on the site and press Rebuild maps to build the maps from these shots.", flush=True)
+        print(f"{k}/{total} Done - {name}{'' if old and old.get('holes') else ' (no hole images yet)'}", flush=True)
     return out
 
 
