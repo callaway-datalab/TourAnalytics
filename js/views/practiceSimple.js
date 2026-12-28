@@ -4,8 +4,10 @@
 //   then "Set N complete" (the set you're on) or "All sets complete". Honour system, no shot-by-shot detail.
 // (update 1656) Timed Sessions: tick the distances to work on; while practicing, pick the distance you're on and the club, and its
 //   clock runs; switch to another (distance, club) and back and each picks up where it left off; End session logs the time on each.
+//   (update 1657) a list of rows, each a distance and a club (the club from the bag's stock yardages, changeable to any club in
+//   the bag or the library); tap a row, Start / Pause, End Session.
 //   practice/{owner}/plan/{id}  { type: "session", timed: true, title, createdAt, createdBy, dists: [{ key, cat, label }],
-//                                 times: { "<dist key>||<club>": secs }, run: { at, combo } | null, secs, done }
+//                                 rows: [{ id, dk, club: { name, cat, type } }], times: { <row id>: secs }, run: { at, row } | null, secs, done }
 //   Sessions with sets (drills sent from Stats, and the ones made before) keep their own screen.
 // Coaches see their players' practice; a coach with COACHING (Allow coaching, on User Access) can create sessions for them.
 //
@@ -126,10 +128,18 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
   }
 
   /* ---------------- create a session ---------------- */
-  // (update 1656) made as Timed Sessions (timedSheet); the clubs from the bag
+  // (update 1656) made as Timed Sessions (timedSheet). (update 1657) the clubs: the ones in the bag now, then every other club in
+  // the library (What's in the Bag's Available Clubs), each { id, name ("7i · Apex TCB"), label, make, cat, type, yards }
   let bagP = null;
-  /* (update 1656) the player's own bag too, when a coach or the admin is on their practice */
-  const myBag = () => (bagP ||= ((subject.mine ? state.user?.uid : subject.key) ? import("../bag.js").then((b) => (subject.mine ? b.myBagUid(state).then((u) => u || state.user.uid) : b.bagOwnerOf(subject.key).catch(() => null).then((u) => u || `p_${subject.key}`)).then((u) => b.getBag(u)).then((cs) => cs.map((c) => ({ id: c.id || `${c.cat}|${c.type}`, label: b.clubLabel(c), cat: c.cat, make: b.clubMake(c) })).filter((c) => c.label).sort((x, y) => b.clubRank(x.label) - b.clubRank(y.label)))).catch(() => []) : Promise.resolve([])));
+  const myClubs = () => (bagP ||= (async () => {
+    const uid0 = subject.mine ? state.user?.uid : subject.key; if (!uid0) return { bag: [], other: [] };
+    const B = await import("../bag.js"), uid = subject.mine ? (await B.myBagUid(state)) || state.user.uid : (await B.bagOwnerOf(subject.key).catch(() => null)) || `p_${subject.key}`;
+    const { getDoc, doc, db } = await fsP(); let d = {}; try { const x = await getDoc(doc(db, "bags", uid)); d = x.exists() ? x.data() : {}; } catch (err) { console.warn("timed: bag", err); }
+    const { library, inBag } = B.libraryFrom(d), now = (d.clubs || []).length ? d.clubs : inBag.map((id) => library.find((c) => c.id === id)).filter(Boolean);
+    const one = (c) => { const label = B.clubLabel(c), make = B.clubMake(c); return label ? { id: c.id || `${c.cat}|${c.type}|${make}`, name: make ? `${label} \u00b7 ${make}` : label, label, make, cat: c.cat, type: c.type, yards: Number(c.yards) || 0 } : null; };
+    const bag = now.map(one).filter(Boolean).sort((x, y) => B.clubRank(x.label) - B.clubRank(y.label)), have = new Set(bag.map((c) => c.name));
+    const other = library.filter((c) => !B.isGenericClub(c)).map(one).filter((c) => c && !have.has(c.name) && (have.add(c.name), true)).sort((x, y) => B.clubRank(x.label) - B.clubRank(y.label) || x.name.localeCompare(y.name));
+    return { bag, other }; })().catch((err) => { console.warn(err); return { bag: [], other: [] }; }));
   /* ---------------- a session, open ---------------- */
   function sessionView(s) {
     /* (update 1648) a coach (Coaching on User Access) runs a player's session as the player does: ticks, Start, sets, Pause */
@@ -191,11 +201,33 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
       acts, del];
   }
 
-  /* ---------------- (update 1656) timed sessions ---------------- */
+  /* ---------------- (update 1656) timed sessions. (update 1657) a list of rows: a distance and a club each ---------------- */
   const whoMade = () => (subject.mine ? { self: true, name: "you" } : { uid: state.user?.uid || null, name: state.profile?.name || (state.isAdmin ? "Callaway" : "Coach") });
-  const comboOf = (k) => { const [dk, club] = String(k).split("||"); return { dk, club: club || "" }; };
   const distOf = (s, dk) => (s.dists || []).find((d) => d.key === dk) || { key: dk, cat: dk.split("|")[0], label: dk.split("|").slice(1).join("|") };
   const timedSecs = (s) => (s.secs || 0) + runSecs(s);
+  const rowId = () => Math.random().toString(36).slice(2, 9);
+  const clubRef = (c) => (c ? { name: c.name, cat: c.cat || "", type: c.type || "" } : null);
+  /* the club for a distance from the bag's stock yardages: the one nearest the middle of the range; the driver off the tee, the
+     longest other wood or hybrid for Non-Driver, the putter on the green, the most lofted wedge round the green (else by yards) */
+  const midOf = (label) => { const n = String(label).match(/\d+/g)?.map(Number) || []; return /^>/.test(label) ? n[0] + 10 : /^</.test(label) ? n[0] / 2 : n.length > 1 ? (n[0] + n[1]) / 2 : n[0] || null; };
+  const loftOf = (c) => Number(String(c.type || "").replace(/[^\d.]/g, "")) || 0;
+  function clubFor(cat, label, bag) {
+    const is = (c, k) => c.cat === k;
+    if (cat === "PUTT") return bag.find((c) => is(c, "Putter")) || null;
+    if (cat === "OTT" && /^driver$/i.test(label)) return bag.find((c) => is(c, "Driver")) || null;
+    if (cat === "OTT") return bag.filter((c) => ["Fairway Wood", "Hybrid", "Non-Driver"].includes(c.cat)).sort((a, b) => loftOf(a) - loftOf(b))[0] || bag.find((c) => is(c, "Iron")) || null;
+    const wedges = bag.filter((c) => is(c, "Wedge")).sort((a, b) => loftOf(b) - loftOf(a));
+    if (cat === "ARG" && (/bunker/i.test(label) || !wedges.some((c) => c.yards))) return /bunker/i.test(label) ? wedges.find((c) => loftOf(c) >= 54 && loftOf(c) <= 58) || wedges[0] || null : wedges[0] || null;
+    const m = midOf(label), withY = bag.filter((c) => c.yards > 0 && c.cat !== "Putter");
+    if (m != null && withY.length) return [...withY].sort((a, b) => Math.abs(a.yards - m) - Math.abs(b.yards - m))[0];
+    return cat === "ARG" ? wedges[0] || null : null;
+  }
+  /* a session from 1656 (a club picked as you went): its (distance, club) pairs become rows */
+  const rowsOf = (s) => { if (Array.isArray(s.rows)) return s.rows;
+    const rows = [], times = {}; for (const [k, t] of Object.entries(s.times || {})) { const [dk, club] = k.split("||"), id = rowId(); rows.push({ id, dk, club: club ? { name: club } : null }); times[id] = t; }
+    for (const d of s.dists || []) if (!rows.some((r) => r.dk === d.key)) rows.push({ id: rowId(), dk: d.key, club: null });
+    s.rows = rows; s.times = times; if (s.run?.combo) { const [dk, club] = s.run.combo.split("||"); s.run = { at: s.run.at, row: rows.find((r) => r.dk === dk && r.club?.name === club)?.id || null }; if (!s.run.row) s.run = null; }
+    return rows; };
   function timedSheet() {
     const picked = new Map(), list = el("div", { class: "ps-create" });
     const drawList = () => mount(list, RANGES.flatMap(([cat, name, bands]) => [el("p", { class: "ps-t" }, name.toUpperCase()), el("div", { class: "pd-chips ps-tchips" }, bands.map((b) => { const key = `${cat}|${b}`, on = picked.has(key);
@@ -203,21 +235,23 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
     drawList();
     const name = el("input", { type: "text", class: "ps-in", placeholder: "Name (optional), e.g. Tuesday range" });
     const ok = el("button", { type: "button", class: "btn" }, "Create session"), cancel = el("button", { type: "button", class: "btn ghost" }, "Cancel");
-    const sheet = modal(subject.mine ? "Create Timed Session" : `Create a timed session for ${subject.label}`, [el("p", { class: "muted small" }, "Pick the distances you\u2019re going to practice. While you practice, pick the one you\u2019re on and the club, and its clock runs."), name, list, el("div", { class: "ps-btns ps-sticky" }, [ok, cancel])]);
+    const sheet = modal(subject.mine ? "Create Timed Session" : `Create a timed session for ${subject.label}`, [el("p", { class: "muted small" }, "Pick the distances to practice. Each gets the club from the bag\u2019s stock yardages, which you can change."), name, list, el("div", { class: "ps-btns ps-sticky" }, [ok, cancel])]);
     cancel.addEventListener("click", sheet.close);
     ok.addEventListener("click", async () => {
       if (!picked.size) { flash("Pick at least one distance.", "error"); return; }
-      const s = { id: newPlanId(), type: "session", timed: true, title: name.value.trim(), createdAt: new Date().toISOString(), playerKey: subject.key || "", createdBy: whoMade(), dists: [...picked.values()], times: {}, run: null, secs: 0, done: false, items: [] };
       ok.disabled = true;
+      const { bag } = await myClubs(), dists = [...picked.values()];
+      const s = { id: newPlanId(), type: "session", timed: true, title: name.value.trim(), createdAt: new Date().toISOString(), playerKey: subject.key || "", createdBy: whoMade(), dists,
+        rows: dists.map((d) => ({ id: rowId(), dk: d.key, club: clubRef(clubFor(d.cat, d.label, bag)) })), times: {}, run: null, secs: 0, done: false, items: [] };
       try { await save(s); sheet.close(); flash("Session created.", "ok"); await load(); openId = s.id; draw(); }
       catch (err) { console.error(err); ok.disabled = false; flash(err?.code === "permission-denied" ? "Not allowed: ask the admin to tick COACHING for you on User Access." : "Couldn\u2019t create the session.", "error"); }
     });
   }
   function timedCard(s) {
-    const st = stateOf(s), n = (s.dists || []).length, combos = Object.keys(s.times || {}).length;
+    const st = stateOf(s), rows = rowsOf(s), n = new Set(rows.map((r) => r.dk)).size;
     const b = el("button", { type: "button", class: `ps-scard ${st}` }, [
       el("span", { class: "ps-row" }, [el("strong", {}, s.title || [...new Set((s.dists || []).map((x) => AREA[x.cat] || "Practice"))].join(" + ") || "Timed session"), el("span", { class: "ps-pills" }, [byPill(s), el("span", { class: `ps-pill ${st}` }, st === "done" ? "Completed" : s.run ? "Practicing now" : st === "prog" ? "In progress" : "Not started")])]),
-      el("span", { class: "ps-goaltxt" }, `${n} distance${n === 1 ? "" : "s"}${combos ? ` \u00b7 ${combos} distance and club${combos === 1 ? "" : "s"}` : ""} \u00b7 ${fmtMin(timedSecs(s) / 60)} so far \u00b7 created ${dateTxt(s.createdAt)}`),
+      el("span", { class: "ps-goaltxt" }, `${n} distance${n === 1 ? "" : "s"} \u00b7 ${rows.length} club${rows.length === 1 ? "" : "s"} \u00b7 ${fmtMin(timedSecs(s) / 60)} so far \u00b7 created ${dateTxt(s.createdAt)}`),
       el("span", { class: "ps-bar" }, el("i", { style: `width:${st === "done" ? 100 : st === "prog" ? 50 : 0}%;${st === "done" ? "background:#30d158" : ""}` }))]);
     b.addEventListener("click", () => { openId = s.id; draw(); window.scrollTo(0, 0); });
     if (st !== "done" || !creator()) return b;
@@ -225,48 +259,74 @@ export async function render(main, { flash = () => {}, previewClient = null, pla
     return el("div", { class: "ps-scard-row" }, [b, again]);
   }
   function timedView(s) {
-    const can = creator() && !s.done; let cur = s.run?.combo ? comboOf(s.run.combo) : { dk: (s.dists || [])[0]?.key || "", club: "" }, bag = [], other = "";
-    s.times ||= {};
+    const can = creator() && !s.done; let clubs = { bag: [], other: [] };
+    rowsOf(s); s.times ||= {};
+    let sel = s.run?.row || s.selRow || s.rows[0]?.id || null;
     const back = el("button", { type: "button", class: "link" }, "\u2039 All sessions"); back.addEventListener("click", () => { openId = null; clearInterval(tick); draw(); });
-    /* bank the running clock into its (distance, club) and start the next one (or none) */
-    const bank = () => { if (!s.run?.at) return; const secs = runSecs(s); if (secs > 0) { s.times[s.run.combo] = (s.times[s.run.combo] || 0) + secs; s.secs = (s.secs || 0) + secs; } s.run = null; };
-    const startOn = async (combo) => { if (s.run?.combo === combo) return; bank(); if (combo) s.run = { at: new Date().toISOString(), combo }; try { await save(s); } catch (err) { console.error(err); flash("Couldn\u2019t save the time just now.", "error"); } paint(); };
-    const pickCombo = () => { const { dk, club } = cur; if (can && dk && club) startOn(`${dk}||${club}`); else paint(); };
+    const rowOf = (id) => s.rows.find((r) => r.id === id);
+    const bank = () => { if (!s.run?.at) return; const secs = runSecs(s); if (secs > 0) { s.times[s.run.row] = (s.times[s.run.row] || 0) + secs; s.secs = (s.secs || 0) + secs; } s.run = null; };
+    const put = async () => { s.selRow = sel; try { await save(s); } catch (err) { console.error(err); flash("Couldn\u2019t save just now.", "error"); } paint(); };
+    const liveOf = (id) => (s.times[id] || 0) + (s.run?.row === id ? runSecs(s) : 0);
+    /* tap a row: it's the one being practiced (the clock moves to it if it's running) */
+    const pickRow = (id) => { if (sel === id) return; sel = id; if (s.run && can) { bank(); s.run = { at: new Date().toISOString(), row: id }; put(); } else { s.selRow = id; paint(); } };
+    /* a club changed: on a row with no time yet, the row's club; on one with time, a new row for the distance with that club (the
+       time stays with the club it was spent with) */
+    const setClub = (r, c) => { if (!c || c.name === r.club?.name) return;
+      const dup = s.rows.find((x) => x.dk === r.dk && x.club?.name === c.name); if (dup) { pickRow(dup.id); paint(); return; }
+      if (!liveOf(r.id)) { r.club = clubRef(c); put(); return; }
+      const nr = { id: rowId(), dk: r.dk, club: clubRef(c) }; s.rows.splice(s.rows.indexOf(r) + 1, 0, nr); const running = s.run?.row === r.id; sel = nr.id; if (running) { bank(); s.run = { at: new Date().toISOString(), row: nr.id }; } put(); };
+    const addRow = (r) => { const used = new Set(s.rows.filter((x) => x.dk === r.dk).map((x) => x.club?.name)), next = [...clubs.bag, ...clubs.other].find((c) => !used.has(c.name)) || null;
+      const nr = { id: rowId(), dk: r.dk, club: clubRef(next) }; s.rows.splice(s.rows.indexOf(r) + 1, 0, nr); pickRow(nr.id); put(); };
+    const clubSel = (r) => {
+      const all = [...clubs.bag, ...clubs.other], cur = r.club?.name || "", known = all.some((c) => c.name === cur);
+      const opt = (c) => el("option", { value: c.name, selected: c.name === cur }, c.name);
+      const sl = el("select", { class: "ps-tclub", "aria-label": `Club for ${distOf(s, r.dk).label}`, disabled: !can }, [
+        cur ? null : el("option", { value: "", selected: true }, "Pick a club"),
+        cur && !known ? el("option", { value: cur, selected: true }, cur) : null,
+        clubs.bag.length ? el("optgroup", { label: "In the bag" }, clubs.bag.map(opt)) : null,
+        clubs.other.length ? el("optgroup", { label: "My other clubs" }, clubs.other.map(opt)) : null,
+        el("option", { value: "__new" }, "Another club\u2026")].filter(Boolean));
+      sl.addEventListener("click", (e) => e.stopPropagation()); sl.classList.add("ps-tclub-sel");
+      sl.addEventListener("change", () => { const v = sl.value; if (v === "__new") { const t = (prompt("Which club? e.g. 7i \u00b7 Apex Pro") || "").trim(); if (t) setClub(r, { name: t }); else paint(); return; }
+        setClub(r, all.find((c) => c.name === v) || { name: v }); });
+      /* (update 1658) shown as the club in bold with its brand and model under it (the menu, laid over it, still lists every club) */
+      const [lbl, ...mk] = cur.split(" \u00b7 ");
+      return [el("span", { class: `ps-tcw${can ? "" : " off"}` }, [el("span", { class: "ps-tcv" }, [el("b", {}, cur ? lbl : "Pick a club"), can ? el("i", { "aria-hidden": "true" }, "\u25be") : null, mk.length ? el("small", {}, mk.join(" \u00b7 ")) : null]), sl])];
+    };
     const clock = el("b", { class: "ps-clock" }), box = el("div", {});
-    const liveOf = (k) => (s.times[k] || 0) + (s.run?.combo === k ? runSecs(s) : 0);
     const paint = () => {
       clock.textContent = fmtClock(timedSecs(s));
-      const dChips = el("div", { class: "pd-chips" }, (s.dists || []).map((d) => { const on = cur.dk === d.key, x = el("button", { type: "button", class: `pd-chip${on ? " on" : ""}`, "aria-pressed": String(on), disabled: !can }, `${AREA[d.cat] || ""} \u00b7 ${d.label}`);
-        x.addEventListener("click", () => { cur = { dk: d.key, club: cur.club }; const used = Object.keys(s.times).map(comboOf).filter((c) => c.dk === d.key).map((c) => c.club); /* the club used here before; else the putter on a putting distance; off the green, not the putter (pick a club) */
-          const putter = bag.find((c) => c.cat === "Putter")?.label || "", isPutter = (c) => !!c && (c === putter || /putter/i.test(c));
-          if (used.length && !used.includes(cur.club)) cur.club = used.at(-1); else if (!used.length && d.cat === "PUTT" && putter && !isPutter(cur.club)) cur.club = putter; else if (!used.length && d.cat !== "PUTT" && isPutter(cur.club)) cur.club = "";
-          if (!cur.club && s.run) { startOn(null); return; } pickCombo(); }); return x; }));
-      const clubs = [...new Set([...bag.map((c) => c.label), ...Object.keys(s.times).map((k) => comboOf(k).club).filter(Boolean)])];
-      const cChips = el("div", { class: "pd-chips" }, [...clubs.map((c) => { const on = cur.club === c, x = el("button", { type: "button", class: `pd-chip${on ? " on" : ""}`, "aria-pressed": String(on), disabled: !can }, c); x.addEventListener("click", () => { cur = { ...cur, club: c }; pickCombo(); }); return x; })]);
-      const oIn = el("input", { type: "text", class: "ps-in ps-oclub", placeholder: clubs.length ? "Another club, e.g. 7i" : "The club, e.g. 7i", value: other, disabled: !can });
-      const oGo = el("button", { type: "button", class: "btn ghost", disabled: !can }, "Use"); oGo.addEventListener("click", () => { const t = oIn.value.trim(); if (!t) return; other = ""; cur = { ...cur, club: t }; pickCombo(); });
-      oIn.addEventListener("input", () => { other = oIn.value; }); oIn.addEventListener("keydown", (e) => { if (e.key === "Enter") oGo.click(); });
-      const rows = Object.keys(s.times).concat(s.run?.combo && !(s.run.combo in s.times) ? [s.run.combo] : []).map((k) => ({ k, ...comboOf(k), t: liveOf(k) })).sort((a, b) => b.t - a.t);
-      const acts = el("div", { class: "ps-btns" });
-      if (can && s.run) { const pz = el("button", { type: "button", class: "btn ghost" }, "\u23f8 Pause"); pz.addEventListener("click", () => startOn(null)); acts.append(pz); }
-      if (can && (s.run || rows.length)) { const end = el("button", { type: "button", class: "btn ps-big" }, "\u2713 End session"); end.addEventListener("click", async () => {
-        bank(); s.done = true; s.endedAt = new Date().toISOString(); end.disabled = true;
-        const its = Object.entries(s.times).filter(([, t]) => t >= 1).map(([k, t]) => { const { dk, club } = comboOf(k), d = distOf(s, dk); return { key: dk, title: `${AREA[d.cat] || ""} \u00b7 ${d.label}`, cat: d.cat, club, m: Math.round((t / 60) * 10) / 10, secs: Math.round(t) }; });
-        try { if (its.length) await saveLog(subject.owner, { id: newPlanId(), at: new Date().toISOString(), minutes: Math.round((s.secs || 0) / 60), session: s.id, items: its }); await save(s); await load(); flash(`Logged ${fmtMin((s.secs || 0) / 60)} on ${its.length} distance and club${its.length === 1 ? "" : "s"}.`, "ok"); draw(); }
-        catch (err) { console.error(err); s.done = false; end.disabled = false; flash("Couldn\u2019t end the session just now. Try again.", "error"); } }); acts.append(end); }
+      const cats = ["OTT", "APP", "ARG", "PUTT", "OTHER"], rows = [...s.rows].sort((a, b) => cats.indexOf(distOf(s, a.dk).cat) - cats.indexOf(distOf(s, b.dk).cat));
+      let last = ""; const trs = [];
+      for (const r of rows) { const d = distOf(s, r.dk); if (d.cat !== last) { last = d.cat; trs.push(el("tr", { class: "ps-tcat" }, [el("td", { class: "ps-tcc" }), el("td", { colspan: "4" }, (AREA[d.cat] || "Other").toUpperCase())])); }
+        const on = sel === r.id, live = s.run?.row === r.id;
+        const tr = el("tr", { class: `ps-trow${on ? " sel" : ""}`, tabindex: can ? "0" : null, "aria-selected": String(on) }, [
+          el("td", { class: "ps-trad" }, el("span", { class: "ps-rad", "aria-hidden": "true" })), el("td", { class: "ps-tcc" }, AREA[d.cat] || ""), el("td", { class: "ps-tdist" }, d.label),
+          el("td", { class: "ps-tclubc" }, [...clubSel(r), on && can ? (() => { const a = el("button", { type: "button", class: "link ps-tadd" }, "+ another club"); a.addEventListener("click", (e) => { e.stopPropagation(); addRow(r); }); return a; })() : null]),
+          el("td", { class: `n${live ? " ps-live" : ""}`, "data-r": r.id }, fmtClock(liveOf(r.id)))]);
+        if (can) { tr.addEventListener("click", () => pickRow(r.id)); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickRow(r.id); } }); }
+        trs.push(tr); }
+      trs.push(el("tr", { class: "ps-ttot" }, [el("td", {}), el("td", { class: "ps-tcc" }), el("td", { colspan: "2" }, "Total"), el("td", { class: "n" }, fmtClock(timedSecs(s)))]));
+      const cur = rowOf(s.run?.row || sel), cd = cur ? distOf(s, cur.dk) : null;
+      const acts = el("div", { class: "ps-tbtns" });
+      if (can) { const sp = el("button", { type: "button", class: "btn ps-big", disabled: !cur || !cur.club }, s.run ? "\u275a\u275a Pause" : "\u25b6 Start");
+        sp.addEventListener("click", async () => { if (s.run) bank(); else if (cur?.club) s.run = { at: new Date().toISOString(), row: cur.id }; await put(); });
+        const end = el("button", { type: "button", class: "btn ghost" }, "\u2713 End Session"); end.disabled = !s.run && !Object.values(s.times).some((t) => t >= 1);
+        end.addEventListener("click", async () => { bank(); s.done = true; s.endedAt = new Date().toISOString(); end.disabled = true;
+          const its = s.rows.filter((r) => (s.times[r.id] || 0) >= 1).map((r) => { const d = distOf(s, r.dk), t = s.times[r.id]; return { key: r.dk, title: `${AREA[d.cat] || ""} \u00b7 ${d.label}`, cat: d.cat, club: r.club?.name || "", m: Math.round((t / 60) * 10) / 10, secs: Math.round(t) }; });
+          try { if (its.length) await saveLog(subject.owner, { id: newPlanId(), at: new Date().toISOString(), minutes: Math.round((s.secs || 0) / 60), session: s.id, items: its }); await save(s); await load(); flash(`Logged ${fmtMin((s.secs || 0) / 60)} on ${its.length} distance and club${its.length === 1 ? "" : "s"}.`, "ok"); draw(); }
+          catch (err) { console.error(err); s.done = false; end.disabled = false; flash("Couldn\u2019t end the session just now. Try again.", "error"); } });
+        acts.append(sp, end); }
       mount(box, [
-        el("div", { class: "ps-runbox" }, [el("span", { class: "muted small" }, s.done ? "Total time" : s.run ? `Practicing \u00b7 ${distOf(s, comboOf(s.run.combo).dk).label} \u00b7 ${comboOf(s.run.combo).club}` : rows.length ? "Paused" : "Pick a distance and a club to start"), clock]),
-        s.done ? null : el("p", { class: "ps-t" }, "DISTANCE"), s.done ? null : dChips,
-        s.done ? null : el("p", { class: "ps-t" }, "CLUB"), s.done ? null : cChips, s.done || !can ? null : el("div", { class: "ps-oclub-row" }, [oIn, oGo]),
-        rows.length ? el("p", { class: "ps-t" }, "TIME ON EACH") : null,
-        rows.length ? el("div", { class: "ps-tw" }, el("table", { class: "ps-sess-t ps-timed-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, "Distance"), el("th", {}, "Club"), el("th", { class: "n" }, "Time")])),
-          el("tbody", {}, rows.map((x) => { const d = distOf(s, x.dk); return el("tr", { class: s.run?.combo === x.k ? "ps-now" : "" }, [el("td", {}, `${AREA[d.cat] || ""} \u00b7 ${d.label}`), el("td", {}, x.club), el("td", { class: "n", "data-k": x.k }, fmtClock(x.t))]); }))])) : null,
+        el("div", { class: "ps-runbox" }, [el("span", {}, [el("span", { class: "muted small ps-tst" }, s.done ? "Total time" : s.run ? "Practicing" : "Paused"), cd ? el("b", { class: "ps-tnow" }, `${AREA[cd.cat] || ""} \u00b7 ${cd.label}${cur.club ? ` \u00b7 ${cur.club.name.split(" \u00b7 ")[0]}` : ""}`) : null]), clock]),
+        el("div", { class: "ps-tw" }, el("table", { class: "ps-sess-t ps-timed-t" }, [el("thead", {}, el("tr", {}, [el("th", {}, ""), el("th", { class: "ps-tcc" }, "Category"), el("th", {}, "Distance"), el("th", {}, "Club"), el("th", { class: "n" }, "Time")])), el("tbody", {}, trs)])),
+        can && cur && !cur.club ? el("p", { class: "muted small" }, "Pick a club for this row to start.") : null,
         acts]);
     };
-    clearInterval(tick); tick = setInterval(() => { if (!clock.isConnected) { clearInterval(tick); return; } if (!s.run) return; clock.textContent = fmtClock(timedSecs(s)); const td = box.querySelector(`td[data-k="${CSS.escape(s.run.combo)}"]`); if (td) td.textContent = fmtClock(liveOf(s.run.combo)); }, 1000);
-    myBag().then((b) => { bag = b; if (!cur.club && cur.dk?.startsWith("PUTT|")) cur.club = bag.find((c) => c.cat === "Putter")?.label || ""; paint(); });
+    clearInterval(tick); tick = setInterval(() => { if (!clock.isConnected) { clearInterval(tick); return; } if (!s.run) return; clock.textContent = fmtClock(timedSecs(s)); const td = box.querySelector(`td[data-r="${CSS.escape(s.run.row)}"]`); if (td) td.textContent = fmtClock(liveOf(s.run.row)); const tt = box.querySelector(".ps-ttot .n"); if (tt) tt.textContent = fmtClock(timedSecs(s)); }, 1000);
+    myClubs().then((c) => { clubs = c; let ch = false; if (can) for (const r of s.rows) if (!r.club) { const d = distOf(s, r.dk), k = clubFor(d.cat, d.label, c.bag); if (k) { r.club = clubRef(k); ch = true; } } if (ch) put(); else paint(); });
     paint();
-    const del = creator() ? el("button", { type: "button", class: "link danger" }, "Delete this session") : null;
+    const del = creator() ? el("button", { type: "button", class: "link danger ps-tdel" }, "Delete Session") : null;
     del?.addEventListener("click", async () => { if (!confirm(`Delete this session? Its time comes out of ${subject.mine ? "your" : `${subject.label}\u2019s`} totals too.`)) return;
       clearInterval(tick); for (const e of log.filter((x) => x.session === s.id)) { try { await deleteLog(subject.owner, e.id); } catch (err) { console.error(err); } }
       await deletePlanItem(subject.owner, s.id); openId = null; await load(); draw(); });
