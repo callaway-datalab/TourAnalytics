@@ -19,6 +19,8 @@ export function notePuttBands(labels) {
 /** The data's band for a putt from d feet, or null while no stats file has been seen. */
 export function puttBand(d) {
   if (!bands.length) return null;
-  for (const b of bands) { const t = top(b); if (t.inc ? d <= t.v : d < t.v) return b; }
+  /* a foot each ("4 ft" is 3.01 to 4.00): then "<3 ft" takes 3.00 too */
+  const feet = bands.some((b) => /^\d+(?:\.\d+)?\s*ft$/i.test(String(b).trim()));
+  for (const b of bands) { const t = top(b), inc = t.inc || (feet && /^</.test(String(b).trim())); if (inc ? d <= t.v : d < t.v) return b; }
   return bands[bands.length - 1];
 }

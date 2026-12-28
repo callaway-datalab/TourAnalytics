@@ -140,6 +140,10 @@ function mergeSource(M, C) {
 const r4 = (x) => Math.round(x * 1e4) / 1e4, r1 = (x) => Math.round(x * 10) / 10;
 export const ATT_B = ["3-5 ft", "5-10 ft", "10-15 ft", "15-20 ft", "20-25 ft", ">25 ft", "<30 yds", "30-50 yds", "50-100 yds", "100-120 yds", "120-140 yds", "140-160 yds", "160-180 yds", "180-200 yds", "200-220 yds", ">220 yds"];
 export const SG_B = ["<5 ft", ...ATT_B.slice(1), "Tee shot"];
+/* (update 1666) the file now has a range for each foot inside 10 ft ("<3 ft", "4 ft" for 3.01–4.00 … "10 ft"): put back into the
+   site's "<5 ft" (up to 5.00) and "5-10 ft", so strokes gained by range, the Top 10 and the sims line up as before */
+const inTen = (sk, L) => { const m = /^(<\s*)?(\d+(?:\.\d+)?)\s*(ft|feet|')?$/i.exec(sk); if (!m || (!m[3] && L !== 4)) return sk; const n = Number(m[2]);
+  return n > 10 ? sk : n <= 5 ? "<5 ft" : "5-10 ft"; };
 /** (update 512) the skills with strokes gained: the shot file's skill column when it has one, else the distances */
 export const skillsOf = (...objs) => { const ks = new Set(); for (const o of objs) for (const k of Object.keys(o || {})) ks.add(k); return ks.size ? [...ks] : SG_B; };
 const ydB = (d) => (d < 30 ? "<30 yds" : d < 50 ? "30-50 yds" : d < 100 ? "50-100 yds" : d < 120 ? "100-120 yds" : d < 140 ? "120-140 yds" : d < 160 ? "140-160 yds" : d < 180 ? "160-180 yds" : d < 200 ? "180-200 yds" : d < 220 ? "200-220 yds" : ">220 yds");
@@ -580,7 +584,7 @@ export function shotAggregator() {
           const T = C.players.get(key) || C.players.set(key, { name: ix.player != null ? String(r[ix.player] ?? "") : "", trails: new Map() }).get(key);
           const tk = `${year}|${ev}|${ix.round != null ? r[ix.round] : ""}|${hole}|${cn ?? ""}`; // (update 485: and the event's courseNum) (update 1638: and the tournament: two in a year here, e.g. the Farmers and a U.S. Open, are two rounds 1, not one)
           const tr = T.trails.get(tk) || T.trails.set(tk, { y: year, ...(ev ? { e: ev } : {}), r: ix.round != null ? String(num(r[ix.round]) ?? r[ix.round]) : "", h: hole, p: pid, par: par || null, s: null, shots: [] }).get(tk);
-          const sk = ix.skill != null ? String(r[ix.skill] ?? "").trim() : ""; // (update 512: the shot's skill, kept 7th when the file has it)
+          const sk = ix.skill != null ? inTen(String(r[ix.skill] ?? "").trim(), L) : ""; // (update 512: the shot's skill, kept 7th when the file has it) (update 1666: a foot each inside 10 ft, back into <5 and 5-10)
           const td = ix.trueDist != null ? num(r[ix.trueDist]) : null; // (update 526: kept 8th, for the past shot's popup)
           tr.shots.push([st, Math.round(x * 10) / 10, Math.round(y * 10) / 10, L, dist != null ? Math.round(dist * 10) / 10 : null, v, ...(sk || td != null ? [sk || null] : []), ...(td != null ? [Math.round(td * 10) / 10] : [])]);
           if (score != null) tr.s = Math.round(score);
