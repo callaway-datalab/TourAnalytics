@@ -7,7 +7,6 @@
 import { el, mount, infoTip } from "../ui.js";
 import { readFor, playerProfileFrom } from "../calRead.js"; // (update 589)
 import { heatData, listHeatCourses, withMerges, pinsOn, pinLabel, readChunks } from "../courseHeat.js";
-import { courseKey } from "../sg.js"; // (update 1640)
 import { clientKey } from "../data.js"; // (update 1641)
 import { pickWho, playerData, historyBody, hereSummary, mapHerePd } from "./coursePrepExtras.js";
 import { playerTrails, trailSG, bucketOf, skillsOf, trailRounds } from "../courseShots.js";
@@ -71,8 +70,9 @@ export async function drawInsights(ctx, course) {
        (South Course)"), not two different courses there (South and North: each has a word the other hasn't); and the player
        found by their id, else their name (a shot file with no player ids keys them by name), else the name on the map's scorecards */
     const meKeys = new Set(me ? [me.key] : []); let mapsNote = null;
-    if (me) { const W = (n) => new Set(courseKey(n).split(" ").filter(Boolean)), A = W(meta.name || course.name);
-      const same = (m) => { const B = W(m.name); if (!A.size || !B.size) return false; const aIn = [...A].every((w) => B.has(w)), bIn = [...B].every((w) => A.has(w)); return aIn || bIn; };
+    /* (update 1645) the course's other maps: those with one of its courseNums (not its name) */
+    if (me) { const cns = (m) => new Set([m.courseNum, ...(m.courseNums || [])].filter((x) => x != null && x !== "").map(String)), A = cns(meta);
+      const same = (m) => { if (!A.size) return false; for (const c of cns(m)) if (A.has(c)) return true; return false; };
       const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z\s,]/g, "").split(/[\s,]+/).filter(Boolean).sort().join(" "), myNk = nk(me.label);
       /* (update 1642) every key they're under on a map (one shot file keys them by id, another by name: the same map can hold both) */
       const keysOn = async (m) => { const ks = new Set([me.key, clientKey(me.label)].filter((k) => m.players?.[k]));
