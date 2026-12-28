@@ -7082,7 +7082,6 @@ html[data-theme] .pm-sp-t td.gain { color: var(--pm-gain, #30d158); } html[data-
 html[data-theme] .pm-sp-t td.best { font-weight: 800; }
 @media (max-width: 560px) { html[data-theme] .pm-sp-t { font-size: 12.5px; } html[data-theme] .pm-sp-t :is(th, td) { padding: 7px 4px; } html[data-theme] .pm-sp-t thead th { letter-spacing: 0.04em; font-size: 10px; } }
 html[data-theme] .pm-sp-t th { text-decoration: none !important; }
-html[data-theme] .pm-sp-t td.pm-sp-msg { text-align: left !important; font-size: 12.5px; padding: 10px 0; }
 html[data-theme] .pm-sp-t .pm-sp-l small { display: block; margin-top: 2px; font-size: 11.5px; }
 html[data-theme] .pm-sp-t tr.pm-sp-cr { display: none; }
 @media (max-width: 560px) {
@@ -7111,7 +7110,6 @@ html[data-theme] .td.cx .cx2-vv { flex: none; min-width: 58px; text-align: right
 html[data-theme] .td.cx .cx2-sb.win .cx2-vv { color: var(--c); font-weight: 800; }
 /* (update 1623) Splits: the narrow layout whenever the panel itself is narrow (a computer's side-by-side columns too), not only on a phone */
 html[data-theme] .pm-block.pm-sp { container-type: inline-size; }
-html[data-theme] .pm-sp-t td.pm-sp-na { text-align: center !important; font-size: 12px; font-style: italic; }
 @container (max-width: 600px) {
   .pm-sp-t .pm-sp-c { display: none !important; }
   .pm-sp-t tr.pm-sp-cr { display: table-row !important; }
@@ -7239,3 +7237,5 @@ html[data-theme] .ci8-tabs > button { position: relative; } /* (kept clipped, so
 html[data-theme] .ci8-tabs > button + button::before { content: ""; position: absolute; left: 0; top: 26%; bottom: 26%; width: 1px; background: rgba(255, 255, 255, 0.16); pointer-events: none; }
 html[data-theme="light"] .ci8-tabs > button + button::before { background: rgba(0, 0, 0, 0.18); }
 html[data-theme] :is(.ci8-tabs > button.on, .ci8-tabs > button.on + button)::before { opacity: 0; }
+/* (update 1650) From every distance: as much room under the stat pills as above them */
+html[data-theme] .smx .smx-chips { margin-bottom: 12px; }

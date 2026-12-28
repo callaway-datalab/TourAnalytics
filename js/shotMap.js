@@ -328,7 +328,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       const head = (first) => el("div", { class: `smx-bh${unranked ? " smx-bh-u" : ""}` }, [el("span", {}, first), el("span", { class: "num" }, short(stat)), unranked ? el("span", {}, "Against the tour") : el("span", { class: "smx-bhs" }, [el("span", {}, "Worst on Tour"), el("span", {}, "Avg Player on Tour") /* (update 1566) */, el("span", {}, "Best on Tour")]) /* (update 1564: the bar's ends and middle) */ /* (update 1274) */, el("span", { class: "num" }, unranked ? "" : "Rank")]);
       const byBrk = brkOn, byLie = !byBrk && ls.length > 1 && !ONE_LIE.has(part), splitW = byBrk ? "break" : "lie";
       const split = (d) => {
-        const keys = byBrk ? ["*", ...bs] : ["*", ...ls], dl = `${dName(d)}${unit ? ` ${unit}` : ""}`;
+        const keys = byBrk ? bs : ls /* (update 1650) no "All lies" / "All breaks" row: it repeats the distance's own row */, dl = `${dName(d)}${unit ? ` ${unit}` : ""}`;
         const rowsP = keys.map((x) => { const lx = byBrk ? "*" : x, bx = byBrk ? x : "*", c = cellOf(sides[0], part, stat, d, lx, bx), rk = c ? rankK(stat, c, d, lx, bx) : null;
           const b = bar(byBrk ? brkName(x) : lName(x), c, rk, byBrk ? brkName(x) : lName(x), unranked ? tourAvg(stat, d, lx, bx) : null); b.disabled = true; if (x === "*") b.classList.add("smx-ball"); return b; });
         popup(`${PARTS.find(([c]) => c === part)[1]} \u00b7 ${dl} \u00b7 by ${splitW}`, el("div", { class: "smx smx-pop smx-split" }, [

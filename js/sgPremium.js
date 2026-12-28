@@ -936,68 +936,10 @@ export function bestWorstBlock(S, mine) {
     btn, leadRow, el("p", { class: "pm-foot" }, `${pcs.length ? `Sorted by ${sk ? `${NAME[sk] || sk} strokes gained a round` : "SG a round"}: tap a strokes-gained heading to sort by it. ` : ""}Tap a tournament for its scores, how it played out and the leaderboard. Weeks with one round on record are listed but not counted in the best or worst.`)]);
 }
 // (update 1233) Best & worst tournaments' Details: each part of the game, worst weeks to best, over the page (the tournament pop-up's frame)
-/* (update 1620) Splits: the player's numbers by round of the tournament (R1-R4), by par (as far as the data splits by par) and by
+/* (update 1620) Splits: the player's numbers by round of the tournament (R1-R4) and by (update 1650: no By par)
    how many weeks in a row they've played (the first week back after a week or more off, a 2nd week in a row, 3rd or more):
    strokes gained a round in total and in each part of the game, and birdie % and bogey % (birdie or better, bogey or worse,
    from the round's own counts or percentages in the stats file) */
-const parMemo = new Map();
-const TOUR_CODE = (t) => ({ PGA: "R", "PGA TOUR": "R", R: "R", KFT: "H", "Korn Ferry": "H", H: "H" })[String(t || "PGA")] || (/korn|kft/i.test(String(t)) ? "H" : /dp|euro|liv/i.test(String(t)) ? null : "R");
-/* (update 1620) the player's par 3s, 4s and 5s, only the rounds given (the view's): (update 1623) his real score on each hole, from
-   the official scorecards, or for a tournament with none (the majors) the shot-by-shot data's holes when they add up to his actual
-   score for the round (the stats file's). Each hole against the field's average on it; birdie or better; bogey or worse.
-   (update 1624) Each part of the game on each par, from his shots in Strategy Maps (a full round of finished holes), valued against
-   that course's own field (its expected strokes from each lie and distance, saved with the map by Rebuild maps).
-   Read once a visit, only these tournaments. Returns { loading } while reading, then { rows, used, missing, catRounds } */
-function parSplit(S, rs) {
-  const who = S.me?.label; if (!who) return null;
-  const yOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4));
-  const evs = new Map(); for (const rd of rs) { const code = TOUR_CODE(rd.tour), y = yOf(rd); if (!code || !rd.event || !/^\d{4}$/.test(y)) continue; const k = `${code}|${y}`; (evs.get(k) || evs.set(k, new Set()).get(k)).add(rd.event); }
-  if (!evs.size) return null;
-  const key = `${who}|${[...evs].map(([k, v]) => `${k}:${[...v].sort().join("/")}`).sort().join(";")}|${rs.length}`, have = parMemo.get(key);
-  if (have) return have;
-  const o = { loading: true }; parMemo.set(key, o);
-  (async () => {
-    const PI = await import("./playerInsights.js"), A = {}, add = (pp) => A[pp] || (A[pp] = { holes: 0, gain: 0, b: 0, g: 0, rounds: 0, cat: {}, catR: new Set() });
-    const me = PI.nameKey(String(who).replace(/\s*\([^)]*\)\s*$/, "")), used = new Set(), usedR = new Set(), cardBy = new Map(); /* round → { fld, mine } (update 1628) */
-    const rdOf = (evName, y, r) => rs.find((x) => x.event === evName && yOf(x) === String(y) && Number(x.roundNo) === Number(r));
-    for (const [k, names] of evs) { const [code, y] = k.split("|"), list = [...names];
-      const got = await PI.clutchEvents([code], [Number(y)], { only: (nm, yy) => String(yy) === y && !!PI.matchEventName(nm, list) }).catch(() => []);
-      const pids = new Map(PI.playerEvents(code, y, who).map((e) => [e.name, e.pid]));
-      for (const ev of got) { const C = ev.cards, par = C?.par; if (!C?.rounds || !par?.length || !par.every((p) => p > 0)) continue;
-        const pid = pids.get(ev.name) || Object.entries(C.names || {}).find(([, nm]) => PI.nameKey(nm) === me)?.[0]; if (!pid) continue;
-        const evName = PI.matchEventName(ev.name, list); /* the stats file's own name for it */
-        for (const [r, rr] of Object.entries(C.rounds)) { const mineS = rr?.[pid]; if (!mineS || mineS.length !== par.length || !mineS.every((v) => v > 0)) continue;
-          const rd = rdOf(evName, ev.year, r); if (!rd) continue; /* (update 1624) only the rounds in this view */
-          if (ev.est) { const act = (rd.obs || []).find((x) => x.k === "scoring" && !x.dist && Number.isFinite(Number(x.v)))?.v; if (act == null || mineS.reduce((t, v) => t + v, 0) !== Math.round(Number(act))) continue; }
-          const rk = `${evName}|${ev.year}|${Number(r)}`; if (usedR.has(rk)) continue; usedR.add(rk); used.add(`${evName}|${ev.year}`);
-          const fld = par.map((_, h) => { let t = 0, c = 0; for (const sc of Object.values(rr)) if (sc?.[h] > 0) { t += sc[h]; c++; } return c ? t / c : null; });
-          cardBy.set(rk, { fld, mine: mineS });
-          const seen = new Set();
-          par.forEach((pp, h) => { if (![3, 4, 5].includes(pp)) return; const a = add(pp), v = mineS[h]; a.holes++; if (fld[h] != null) a.gain += fld[h] - v; if (v <= pp - 1) a.b++; if (v >= pp + 1) a.g++; seen.add(pp); });
-          seen.forEach((pp) => A[pp].rounds++); } } }
-    /* (update 1624) the parts of the game: his shots on each course's map (his own file there, as Course Insights reads it) */
-    try {
-      const [CH, CS] = await Promise.all([import("./courseHeat.js"), import("./courseShots.js")]), list = (await CH.listHeatCourses().catch(() => [])) || [];
-      const evNames = [...new Set(rs.map((x) => x.event).filter(Boolean))];
-      const his = list.filter((c) => c.players?.[S.me.key] && Object.entries(c.cardsIdx || {}).some(([ck, nm]) => rs.some((x) => yOf(x) === String(ck).split("|")[0]) && PI.matchEventName(nm, evNames)));
-      const maps = his.filter((c) => c.sgE); o.mapsN = his.length; o.staleN = his.length - maps.length; /* (update 1626) a map built before 790 has no expected strokes saved with it: Rebuild maps */
-      for (let i = 0; i < maps.length; i += 4) { const part = maps.slice(i, i + 4), trs = await Promise.all(part.map((c) => CS.playerTrails(c, S.me.key).catch(() => null)));
-        part.forEach((c, j) => { const T = trs[j]?.trails || []; const byR = new Map();
-          for (const t of T) { const nm = (t.e && c.cardsIdx?.[`${t.y}|${t.e}`]) || c.cardsIdx?.[t.y], evName /* (update 1638: a year with two events here) */ = nm && PI.matchEventName(nm, evNames); if (!evName || !rdOf(evName, t.y, t.r)) continue; const rk = `${evName}|${t.y}|${Number(t.r)}`; (byR.get(rk) || byR.set(rk, []).get(rk)).push(t); }
-          for (const [rk, ts] of byR) { const card = cardBy.get(rk); if (!card) continue; /* (update 1628) only a round the totals count */
-            const done = new Map(); for (const t of ts) if (t.s != null && t.par) done.set(Number(t.h), t); if (done.size !== 18) continue; /* a full round of finished holes */
-            for (const [h, t] of done) { if (![3, 4, 5].includes(t.par)) continue; const fa = card.fld[h - 1], sc = card.mine[h - 1]; if (fa == null || !(sc > 0)) continue;
-              CS.holeCatSG(t, fa, sc, c.sgE, add(t.par).cat); add(t.par).catR.add(rk); } } }); }
-    } catch (err) { console.warn("par split: shots", err); }
-    const miss = new Map(); for (const rd of rs) { if (!rd.event) continue; const k = `${rd.event}|${yOf(rd)}`; if (usedR.has(`${k}|${Number(rd.roundNo)}`)) continue; miss.set(k, (miss.get(k) || 0) + 1); }
-    o.loading = false; o.used = [...used]; o.missing = [...miss].map(([k, n]) => ({ name: k.replace("|", " "), n }));
-    o.catRounds = Math.max(0, ...[3, 4, 5].map((pp) => A[pp]?.catR.size || 0));
-    o.rows = [3, 4, 5].filter((pp) => A[pp]?.holes).map((pp) => { const a = A[pp], cr = a.catR.size;
-      return { label: `Par ${pp}s`, n: a.rounds, tot: a.gain / a.rounds, cat: cr ? Object.fromEntries(Object.entries(a.cat).map(([c, v]) => [c, v / cr])) : {}, b: a.b / a.holes, g: a.g / a.holes, parN: pp }; });
-    S.draw();
-  })().catch((err) => { console.warn("par split", err); o.loading = false; o.rows = []; o.used = []; o.missing = []; o.catRounds = 0; S.draw(); });
-  return o;
-}
 export function splitsBlock(S, mine) {
   if (!S.me) return null;
   const rs0 = roundsOnly(mine || []).filter((rd) => rd.shots?.length);
@@ -1016,10 +958,6 @@ export function splitsBlock(S, mine) {
   /* by round of the tournament */
   const byR = [1, 2, 3, 4].map((r) => rowOf(`Round ${r}`, rs0.filter((rd) => Number(rd.roundNo) === r))).filter((x) => x && x.n >= 2);
   if (byR.length >= 2) groups.push({ t: "By round", rows: byR });
-  /* by par: from the official scorecards of the tournaments in this view (each hole's score against the field's average on it) */
-  const P = parSplit(S, rs0);
-  if (P?.rows?.length) groups.push({ t: "By par", rows: P.rows, par: true, note: "from the scorecards and the shot-by-shot data" });
-  else if (P?.loading) groups.push({ t: "By par", rows: [], par: true, msg: "Reading the scorecards…" });
   /* by weeks in a row: each tournament's week (from its first round), against the weeks the player played before it */
   const wkOf = (d) => { const t = Date.parse(String(d || "").slice(0, 10)); if (!Number.isFinite(t)) return null; const x = new Date(t); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return Math.round(x.getTime() / 6048e5); };
   const all = roundsOnly(S.me.rounds || []), evW = new Map();
@@ -1036,20 +974,15 @@ export function splitsBlock(S, mine) {
   const CAB = { OTT: "OTT", APP: "APP", ARG: "ARG", PUTT: "PUTT" };
   const body = groups.flatMap((g) => { const bT = bestIn(g.rows, (r) => r.tot), bB = bestIn(g.rows, (r) => r.b), bG = bestIn(g.rows, (r) => r.g, false);
     return [el("tr", { class: "pm-sp-g" }, el("th", { colspan: String(5 + parts.length), scope: "colgroup" }, [g.t, g.note ? el("small", {}, ` · ${g.note}`) : null])),
-      g.msg ? el("tr", {}, el("td", { colspan: String(5 + parts.length), class: "muted pm-sp-msg" }, g.msg)) : null,
       ...g.rows.flatMap((r) => [el("tr", { class: parts.length > 1 && parts.some((c) => r.cat[c] != null) ? "pm-sp-hc" : "" }, [el("td", { class: "pm-sp-l" }, r.label), el("td", { class: "num muted" }, String(r.n)),
-        (() => { const c = sgC(r.tot); if (r.tot != null && r.tot === bT) c.classList.add("best"); return c; })(), ...(r.parN && parts.length > 1 && parts.every((c) => r.cat[c] == null) ? [el("td", { colspan: String(parts.length), class: "pm-sp-c pm-sp-na muted" }, P?.staleN ? "Needs Rebuild maps" : "No shot-by-shot data for these rounds")] /* (update 1623) */
-          : parts.map((c) => { const t = sgC(r.cat[c]); t.classList.add("pm-sp-c"); return t; })),
+        (() => { const c = sgC(r.tot); if (r.tot != null && r.tot === bT) c.classList.add("best"); return c; })(), ...parts.map((c) => { const t = sgC(r.cat[c]); t.classList.add("pm-sp-c"); return t; }),
         el("td", { class: `num${r.b != null && r.b === bB ? " best" : ""}` }, pc(r.b)), el("td", { class: `num${r.g != null && r.g === bG ? " best" : ""}` }, pc(r.g))]),
         /* (on a phone: the parts of the game on a line of their own under the row, not in their own columns) */
         parts.length > 1 && parts.some((c) => r.cat[c] != null) ? el("tr", { class: "pm-sp-cr" }, el("td", { colspan: String(5 + parts.length) }, el("span", { class: "pm-sp-cl" }, parts.map((c) => el("span", {}, [`${CAB[c]} `, el("b", { class: r.cat[c] == null ? "" : Math.round(r.cat[c] * 100) >= 0 ? "gain" : "loss" }, sgTxt(r.cat[c]))]))))) : null])].filter(Boolean); });
-  const miss = P?.missing || [], missT = miss.length ? ` Not in it: ${miss.slice(0, 4).map((m) => `${m.name} (${m.n} round${m.n === 1 ? "" : "s"})`).join(", ")}${miss.length > 4 ? ` and ${miss.length - 4} more` : ""}, with no official scorecard and no shot-by-shot holes that add up to the actual score.` : "";
-  const catNote = P?.catRounds ? ` Each part of the game by par: his shots in Strategy Maps (${P.catRounds} full round${P.catRounds === 1 ? "" : "s"} of them), each valued against that course’s field and starting from the field’s average on the hole, so the four add up to its SG Total${P.catRounds < Math.max(0, ...(P.rows || []).map((r) => r.n)) ? " (in those rounds: the SG Total counts every round with a scorecard)" : ""}.` : P?.staleN ? ` Each part of the game by par comes from his shots in Strategy Maps: ${P.staleN} of the ${P.mapsN} course map${P.mapsN === 1 ? "" : "s"} with his tournaments here were built before this split existed and need Rebuild maps.` : P?.mapsN ? ` Each part of the game by par comes from his shots in Strategy Maps: none of his rounds on the ${P.mapsN} course map${P.mapsN === 1 ? "" : "s"} here has all 18 holes finished.` : " Each part of the game by par comes from his shots in Strategy Maps: no course map has his tournaments here.";
-  const parNote = P?.rows?.length ? `By par: every hole of ${P.used.length} tournament${P.used.length === 1 ? "" : "s"} (the official scorecards; where there are none, the majors, the shot-by-shot data’s holes for each round they add up to his actual score): SG Total is the score against the field’s average on each hole, per round.${catNote}${missT} ` : P && !P.loading ? "No scorecards for these tournaments, so no by-par split. " : "";
-  return el("section", { class: "pm-block pm-sp" }, [head("SPLITS", "By round, by par and weeks in a row"),
+  return el("section", { class: "pm-block pm-sp" }, [head("SPLITS", "By round and weeks in a row"),
     el("div", { class: "pm-sp-scroll" }, el("table", { class: "pm-sp-t" }, [el("thead", {}, el("tr", {}, [el("th", { class: "pm-sp-l" }, ""), el("th", { class: "num" }, "Rds"), el("th", { class: "num" }, parts.length === 4 ? "SG Total" : "SG"), ...(parts.length > 1 ? parts.map((c) => el("th", { class: "num pm-sp-c" }, CAB[c])) : []), el("th", { class: "num" }, "Birdie+ %"), el("th", { class: "num" }, "Bogey+ %")])),
       el("tbody", {}, parts.length > 1 ? body : body.map((tr) => { /* one part picked: its column is the SG column */ if (tr.classList.contains("pm-sp-g")) return tr; tr.children[3]?.remove(); return tr; }))])),
-    el("p", { class: "pm-foot" }, `Strokes gained per round. Birdie+ %: holes played in birdie or better; Bogey+ %: bogey or worse (from each round's counts in the stats file, else its percentages). ${parNote}The best in each group in bold.`)]);
+    el("p", { class: "pm-foot" }, `Strokes gained per round. Birdie+ %: holes played in birdie or better; Bogey+ %: bogey or worse (from each round's counts in the stats file, else its percentages). The best in each group in bold.`)]);
 }
 function bwPopup(title, content) {
   const wrap = el("div", { class: "pm-evpop pm-bwpop", role: "dialog", "aria-modal": "true", "aria-label": title });
