@@ -38,7 +38,7 @@ const lieRank = (l) => { const i = LIE_ORDER.indexOf(String(l).toLowerCase()); r
 /* (update 1665) a putt's miss type (the puttMissType column): its missed putts from one distance and break, by type */
 const PM_TYPES = ["Short", "Long", "High Side", "Low Side"];
 function pmOf(rounds, d, b) { const by = new Map(); let n = 0;
-  for (const rd of rounds || []) for (const x of rd.shots || []) if (x.pm && x.cat === "PUTT" && x.dist === d && x.brk === b) { const w = Number(x.w) || 1; by.set(x.pm, (by.get(x.pm) || 0) + w); n += w; }
+  for (const rd of rounds || []) for (const x of rd.shots || []) if (x.pm && x.cat === "PUTT" && x.dist === d && (b === "*" || x.brk === b)) { const w = Number(x.w) || 1; by.set(x.pm, (by.get(x.pm) || 0) + w); n += w; }
   return { n, by }; }
 const state = { part: null, stat: null, lie: null, brk: "*" }; // (update 1325) brk: a putt's break, or "*" for every break
 
@@ -333,10 +333,20 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       const head = (first) => el("div", { class: `smx-bh${unranked ? " smx-bh-u" : ""}` }, [el("span", {}, first), el("span", { class: "num" }, short(stat)), unranked ? el("span", {}, "Against the tour") : el("span", { class: "smx-bhs" }, [el("span", {}, "Worst on Tour"), el("span", {}, "Avg Player on Tour") /* (update 1566) */, el("span", {}, "Best on Tour")]) /* (update 1564: the bar's ends and middle) */ /* (update 1274) */, el("span", { class: "num" }, unranked ? "" : "Rank")]);
       const byBrk = brkOn, byLie = !byBrk && ls.length > 1 && !ONE_LIE.has(part), splitW = byBrk ? "break" : "lie";
       /* (update 1665) how the putts missed, from one distance and break: Short, Long, High Side, Low Side, each with the tour's share */
-      const missTypes = (d, x, dl) => {
+      /* (update 1670) the misses' bar and table, for a distance (every break, "*") or one break */
+      const pmParts = (d, x) => {
         const me = pmOf(sides[0].rounds, d, x), tour = { n: 0, by: new Map() };
         for (const p of field || []) { const o = pmOf(p.rounds, d, x); tour.n += o.n; for (const [k, v] of o.by) tour.by.set(k, (tour.by.get(k) || 0) + v); }
         const types = [...PM_TYPES, ...[...me.by.keys()].filter((k) => !PM_TYPES.includes(k))], pc = (v) => `${Math.round(v)}%`, cnt = (n) => String(Math.round(n));
+        return { me, tour, types, pc, cnt };
+      };
+      const pmBar = (d) => { const { me, types, pc, cnt } = pmParts(d, "*"); if (!me.n) return null;
+        return el("div", { class: "smx-pm smx-pmtop" }, [el("p", { class: "smx-miss-h" }, `Every break \u00b7 how the ${cnt(me.n)} missed putt${Math.round(me.n) === 1 ? "" : "s"} missed`),
+          el("div", { class: "smx-pmbar", role: "img", "aria-label": types.map((k) => `${k} ${pc((100 * (me.by.get(k) || 0)) / me.n)}`).join(", ") }, types.map((k, i) => { const v = (100 * (me.by.get(k) || 0)) / me.n; return v ? el("i", { class: `t${i}`, style: `width:${v}%`, title: `${k} ${pc(v)}` }, v >= 10 ? pc(v) : "") : null; })),
+          el("div", { class: "smx-pmkey" }, types.map((k, i) => el("span", {}, [el("b", { class: `t${i}` }), `${k} ${pc((100 * (me.by.get(k) || 0)) / me.n)}`]))),
+          el("p", { class: "smx-pmtip" }, "Tap a break for its misses.")]); };
+      const missTypes = (d, x, dl) => {
+        const { me, tour, types, pc, cnt } = pmParts(d, x);
         const back = el("button", { type: "button", class: "link smx-back" }, "\u2039 Every break"); back.addEventListener("click", () => split(d));
         popup(`Putting \u00b7 ${dl} \u00b7 ${brkName(x)}`, el("div", { class: "smx-pop smx-pm" }, [back,
           el("p", { class: "smx-miss-h" }, `How the ${cnt(me.n)} missed putt${Math.round(me.n) === 1 ? "" : "s"} missed`),
@@ -354,6 +364,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           if (byBrk && pmOf(sides[0].rounds, d, x).n) { b.disabled = false; b.classList.add("smx-go"); b.addEventListener("click", () => missTypes(d, x, dl)); }
           return b; });
         popup(`${PARTS.find(([c]) => c === part)[1]} \u00b7 ${dl} \u00b7 by ${splitW}`, el("div", { class: "smx smx-pop smx-split" }, [
+          byBrk ? pmBar(d) : null,
           el("div", { class: "smx-bars" }, [head(byBrk ? "Break" : "Lie"), ...rowsP]),
           null /* (update 1412) no note */]), "Shot map");
       };

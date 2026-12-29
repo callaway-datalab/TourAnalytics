@@ -232,6 +232,38 @@ async function chunkRowsZ(rows) {
   return out;
 }
 
+// ../../js/puttBands.js
+var KEY = "ta.puttBands";
+var bands = (() => {
+  try {
+    const a = JSON.parse(localStorage.getItem(KEY) || "[]");
+    return Array.isArray(a) ? a : [];
+  } catch {
+    return [];
+  }
+})();
+var nums = (s) => (String(s).match(/\d+(?:\.\d+)?/g) || []).map(Number);
+var lo = (s) => {
+  const t = String(s).trim(), n = nums(t);
+  return !n.length ? 1e9 : /^</.test(t) ? -1 : n[0];
+};
+var top = (s) => {
+  const t = String(s).trim(), n = nums(t);
+  if (!n.length || /^>|\+/.test(t)) return { v: Infinity, inc: true };
+  return /^</.test(t) ? { v: n[0], inc: false } : n.length > 1 ? { v: n[1], inc: false } : { v: n[0], inc: true };
+};
+function notePuttBands(labels) {
+  const ls = [...new Set([...labels].map((x) => String(x).trim()).filter((x) => /ft/i.test(x) && nums(x).length))];
+  if (!ls.length) return;
+  ls.sort((a, b) => lo(a) - lo(b) || top(a).v - top(b).v);
+  if (ls.join("|") === bands.join("|")) return;
+  bands = ls;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(ls));
+  } catch {
+  }
+}
+
 // ../../js/sg.js
 var ALIASES = {
   // The stats file: player / playerID / year / date / tour / tournament / round / category / distance / lie /
@@ -260,6 +292,8 @@ var ALIASES = {
   dogleg: ["dogleg"],
   pin: ["pinlocation", "pin", "pinposition"],
   puttBreak: ["putttotalbreak", "puttbreak", "break", "greenbreak"],
+  puttMiss: ["puttmisstype", "puttmiss", "puttmissdirection"],
+  // (update 1665) how a putt missed: Short, Long, High Side, Low Side
   missDir: ["fwymissdirection", "missdirection", "fairwaymiss"],
   hitFwy: ["hitfwy", "fairwayhit", "hitfairway"],
   dispersion: ["dispersionleave", "lateralleave", "leftright"],
@@ -355,13 +389,14 @@ var STAT_DEFS = {
   par5: { label: "Par 5 Scoring Avg", higher: false, dp: 2, help: "Average score on par 5s. Lower is better." },
   eagles: { label: "Eagles / Round", higher: true, dp: 2, help: "Eagles (or better) per round." },
   birdiesRd: { label: "Birdies / Round", higher: true, dp: 2, help: "Birdies per round." },
-  parsRd: { label: "Pars / Round", higher: null, dp: 2, help: "Pars per round. Not marked better or worse (fewer pars can mean more birdies)." },
+  parsRd: { label: "Pars / Round", higher: true, dp: 2, help: "Pars per round. Higher is better." },
+  // (update 1355: ranked, more is better)
   bogeysRd: { label: "Bogeys / Round", higher: false, dp: 2, help: "Bogeys per round. Lower is better." },
   dblBogeysRd: { label: "Double Bogeys / Round", higher: false, dp: 2, help: "Double bogeys (or worse, as the data file counts them) per round. Lower is better." },
   birdie: { label: "Birdie %", pct: true, higher: true, help: "Holes played in birdie or better." },
   parOrBetter: { label: "Par or Better %", pct: true, higher: true, help: "Holes played in par or better." },
   bogey: { label: "Bogey Avoidance", pct: true, higher: false, help: "Holes with bogey or worse, as a percentage (the PGA TOUR measure). Lower is better." },
-  gir: { label: "GIR %", pct: true, higher: true, help: "Greens hit in regulation." },
+  gir: { label: "GIR % (Par 4/5)", pct: true, higher: true, help: "Greens hit in regulation." },
   scramble: { label: "Scrambling %", pct: true, higher: true, help: "Missed the green in regulation and still made par or better." },
   putts: { label: "Putts / Round", higher: false, dp: 2, help: "Putts per 18 holes. Lower is better." },
   fwy: { label: "Hit Fairway %", pct: true, higher: true, help: "Tee shots on par 4s and 5s that finished in the fairway." },
@@ -373,6 +408,8 @@ var STAT_DEFS = {
   launchAngle: { label: "Launch Angle", unit: "\xB0", dp: 1, higher: null, help: "Average launch angle on tee shots, in degrees up from the ground." },
   sideAngle: { label: "Side Angle", unit: "\xB0", dp: 1, higher: null, help: "Average side angle on tee shots, in degrees (left of the target negative, right positive, as the data records it)." },
   apex: { label: "Apex", unit: " ft", dp: 1, higher: null, help: "Average apex (the highest point of the ball's flight) on tee shots, in feet." },
+  foulBalls: { label: "Foul Ball %", pct: true, higher: false, dp: 1, help: "Foul balls off the tee (left and right together) out of every tee shot. Lower is better." },
+  // (update 1407: a %, the total under the name) // (update 1403: the data's Foul Ball Left / Right counts, as one)
   hitGreen: { label: "Hit Green %", pct: true, higher: true, help: "Approach and around-the-green shots that finished on the green (or in the hole)." },
   pinHigh: { label: "Pin-High %", pct: true, higher: true, help: "Shots that finished pin high: within 10 ft short or long of the hole." },
   onLine: { label: "On-Line %", pct: true, higher: true, help: "Shots that finished on line: within 10 ft left or right of the hole." },
@@ -385,6 +422,23 @@ var STAT_DEFS = {
 };
 var STAT_ORDER = Object.keys(STAT_DEFS);
 var xLabels = /* @__PURE__ */ new Map();
+function fixFractions(items, get, set) {
+  const n = /* @__PURE__ */ new Map();
+  for (const { g, x } of items) {
+    const v = get(x);
+    if (!Number.isFinite(v) || v === 0) continue;
+    const c = n.get(g) || [0, 0];
+    c[0]++;
+    if (Math.abs(v) <= 1.0001) c[1]++;
+    n.set(g, c);
+  }
+  for (const { g, x } of items) {
+    const c = n.get(g);
+    if (!c || c[1] * 2 <= c[0]) continue;
+    const v = get(x);
+    if (Number.isFinite(v) && v !== 0 && Math.abs(v) <= 1.0001) set(x, v * 100);
+  }
+}
 function statDef(key) {
   if (STAT_DEFS[key]) return { key, ...STAT_DEFS[key] };
   const raw = xLabels.get(key) || String(key).replace(/^x:/, "");
@@ -499,7 +553,9 @@ function prepare(rows, idx, key = null) {
   const equip = (r) => {
     const type = known(get(r, "clubType")), club = known(get(r, "club")) ?? type;
     const src = type || club;
-    const clubCat = src ? /non[\s-]*driver/i.test(src) ? "Non-Driver" : clubMemo(src) : null;
+    const ndIron = (t) => /non[\s-]*driver/i.test(t) && /iron/i.test(t);
+    const dRange = String(get(r, "distanceRange") ?? ""), dSays = /non[\s-]*driver/i.test(dRange) ? /iron/i.test(dRange) ? "iron" : /wood|hybrid/i.test(dRange) ? "wood" : null : null;
+    const clubCat = src ? /non[\s-]*driver/i.test(src) ? (dSays ? dSays === "iron" : ndIron(src)) ? "Non-Driver Iron" : "Non-Driver" : clubMemo(src) : null;
     const brand = known(get(r, "clubBrand")), model = known(get(r, "clubModel"));
     const bb = known(get(r, "ballBrand")), bm = known(get(r, "ballModel"));
     const gear = brand && model ? `${clubCat || "Other"}|${brand} ${model}` : null, ball = bb && bm ? `${bb} ${bm}` : null;
@@ -511,6 +567,15 @@ function prepare(rows, idx, key = null) {
     if (idx.puttBreak === void 0 || cat !== "PUTT") return null;
     const v = get(r, "puttBreak");
     return v == null || isNull(v) || String(v).trim() === "" ? null : String(v).trim();
+  };
+  const PM = { short: "Short", long: "Long", highside: "High Side", high: "High Side", amateurside: "Low Side", lowside: "Low Side", low: "Low Side", proside: "High Side" };
+  const pmOf = (r, cat) => {
+    if (idx.puttMiss === void 0 || cat !== "PUTT") return null;
+    const v = get(r, "puttMiss");
+    if (v == null || isNull(v)) return null;
+    const t = String(v).trim();
+    if (!t) return null;
+    return PM[t.toLowerCase().replace(/[^a-z]/g, "")] || t;
   };
   const hasEquip = ["club", "clubType", "clubBrand", "clubModel", "ballBrand", "ballModel"].some((f) => idx[f] !== void 0);
   for (const r of rows) {
@@ -528,13 +593,14 @@ function prepare(rows, idx, key = null) {
         const lie2 = get(r, "lie"), dist2 = get(r, "distanceRange");
         const rd2 = roundOf(r);
         const eq2 = hasEquip ? equip(r) : null;
-        const oc = catMemo(get(r, "category")), ob = brkOf(r, oc);
+        const oc = catMemo(get(r, "category")), ob = brkOf(r, oc), opm = pmOf(r, oc);
         (rd2.obs ||= []).push({
           k: statKey,
           cat: oc,
           lie: isNull(lie2) ? null : String(lie2),
           dist: isNull(dist2) ? null : String(dist2),
           ...ob ? { brk: ob } : {},
+          ...opm ? { pm: opm } : {},
           v,
           w: aw !== null && aw > 0 ? aw : 1,
           file: true,
@@ -551,8 +617,8 @@ function prepare(rows, idx, key = null) {
     if (!cat || sg === null || w === null || w <= 0) continue;
     const lie = get(r, "lie"), dist = get(r, "distanceRange");
     const eq = hasEquip ? equip(r) : { club: null, clubCat: null, gear: null, ball: null };
-    const sb = brkOf(r, cat);
-    const shot = { cat, sg, w, r, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...sb ? { brk: sb } : {}, ...eq, ...idx.hole !== void 0 ? { hole: num(get(r, "hole")) } : {} };
+    const sb = brkOf(r, cat), spm = pmOf(r, cat);
+    const shot = { cat, sg, w, r, lie: isNull(lie) ? null : String(lie), dist: isNull(dist) ? null : String(dist), ...sb ? { brk: sb } : {}, ...spm ? { pm: spm } : {}, ...eq, ...idx.hole !== void 0 ? { hole: num(get(r, "hole")) } : {} };
     const rd = roundOf(r);
     rd.shots.push(shot);
     if (shotCols) shotObs(rd, shot, r, idx);
@@ -563,18 +629,22 @@ function prepare(rows, idx, key = null) {
     rd.has = new Set(rd.obs.map((o) => o.k));
     if (rd.shots.length) rd.has.add("sg");
   }
-  const fracKeys = /* @__PURE__ */ new Set(), over = /* @__PURE__ */ new Set(), fk = (rd, o) => `${o.k}${rd.tour || ""}`;
-  for (const rd of list) for (const o of rd.obs) if (o.file && statDef(o.k).pct) {
-    fracKeys.add(fk(rd, o));
-    if (Math.abs(o.v) > 1.0001) over.add(fk(rd, o));
-  }
-  if (fracKeys.size) for (const rd of list) for (const o of rd.obs) {
-    const k = fk(rd, o);
-    if (o.file && fracKeys.has(k) && !over.has(k)) o.v *= 100;
-  }
+  const fItems = [];
+  for (const rd of list) for (const o of rd.obs) if (o.file && statDef(o.k).pct) fItems.push({ g: `${o.k}${rd.tour || ""}`, x: o });
+  if (fItems.length) fixFractions(fItems, (o) => o.v, (o, v) => {
+    o.v = v;
+  });
   if (idx.date !== void 0) list.sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
   if (hasEquip) fillModels(list);
   if (key) applyProductEdits(key, list);
+  {
+    const pb = /* @__PURE__ */ new Set();
+    for (const rd of list) {
+      for (const x of rd.shots) if (x.cat === "PUTT" && x.dist) pb.add(x.dist);
+      for (const o of rd.obs || []) if (o.cat === "PUTT" && o.dist) pb.add(o.dist);
+    }
+    if (pb.size >= 3) notePuttBands(pb);
+  }
   return list;
 }
 var PEDITS = /* @__PURE__ */ new Map();
@@ -642,7 +712,7 @@ function fillModels(list) {
     if (t && (!e.t || t < e.t)) e.t = t;
   }
   events.sort((a, b) => a.t - b.t);
-  const kindOf = (o) => o.gk || (o.cat === "OTT" ? /non[\s-]*driver/i.test(String(o.dist || "")) ? "Non-Driver" : /driver/i.test(String(o.dist || "")) ? "Driver" : null : o.cat === "PUTT" ? "Putter" : null);
+  const kindOf = (o) => o.gk || (o.cat === "OTT" ? /non[\s-]*driver/i.test(String(o.dist || "")) ? /iron/i.test(String(o.dist || "")) ? "Non-Driver Iron" : "Non-Driver" : /driver/i.test(String(o.dist || "")) ? "Driver" : null : o.cat === "PUTT" ? "Putter" : null);
   if (!events.some((e) => e.rounds.some((rd) => rd.shots.some((s) => !s.gear && s.clubCat) || (rd.obs || []).some((o) => !o.gear && kindOf(o))))) return;
   for (const e of events) {
     const m = /* @__PURE__ */ new Map();
@@ -756,19 +826,21 @@ function yearBuilder(year) {
     b.set(a);
     return b;
   };
-  let sI = new Uint32Array(8 * 4096), sF = new Float32Array(2 * 4096), oI = new Uint32Array(7 * 1024), oF = new Float32Array(2 * 1024), nS = 0, nO = 0, anyBrk = false;
+  let sI = new Uint32Array(9 * 4096), sF = new Float32Array(2 * 4096), oI = new Uint32Array(8 * 1024), oF = new Float32Array(2 * 1024), nS = 0, nO = 0, anyBrk = false, anyPm = false;
   const hp = [];
   return {
     add(p, rounds) {
       const rs = [];
       for (const rd of rounds) {
         const ns = rd.shots.length, obs = rd.obs || [], no = obs.length;
-        sI = grow(sI, (nS + ns) * 8);
+        sI = grow(sI, (nS + ns) * 9);
         sF = grow(sF, (nS + ns) * 2);
-        oI = grow(oI, (nO + no) * 7);
+        oI = grow(oI, (nO + no) * 8);
         oF = grow(oF, (nO + no) * 2);
         for (const x of rd.shots) {
-          const b = nS * 8;
+          const b = nS * 9;
+          sI[b + 8] = id(x.pm);
+          if (x.pm) anyPm = true;
           sI[b] = id(x.cat);
           sI[b + 1] = id(x.lie);
           sI[b + 2] = id(x.dist);
@@ -783,7 +855,9 @@ function yearBuilder(year) {
           nS++;
         }
         for (const o of obs) {
-          const b = nO * 7;
+          const b = nO * 8;
+          oI[b + 7] = id(o.pm);
+          if (o.pm) anyPm = true;
           oI[b] = id(o.k);
           oI[b + 1] = id(o.cat);
           oI[b + 2] = id(o.lie);
@@ -803,14 +877,14 @@ function yearBuilder(year) {
     },
     finish() {
       const wide = dict.length > 65535, I = wide ? Uint32Array : Uint16Array;
-      const header = new TextEncoder().encode(JSON.stringify({ v: anyBrk ? 3 : 2, year, wide, nS, nO, dict, players: hp }));
+      const v = anyPm ? 4 : anyBrk ? 3 : 2, drop = 4 - v;
+      const header = new TextEncoder().encode(JSON.stringify({ v, year, wide, nS, nO, dict, players: hp }));
       const cols = (a, n, w) => {
-        if (anyBrk) return I.from(a.subarray(0, n * w));
-        const out2 = new I(n * (w - 1));
-        for (let i = 0; i < n; i++) for (let c = 0; c < w - 1; c++) out2[i * (w - 1) + c] = a[i * w + c];
+        const k = w - drop, out2 = new I(n * k);
+        for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) out2[i * k + c] = a[i * w + c];
         return out2;
       };
-      const parts = [cols(sI, nS, 8), sF.subarray(0, nS * 2), cols(oI, nO, 7), oF.subarray(0, nO * 2)];
+      const parts = [cols(sI, nS, 9), sF.subarray(0, nS * 2), cols(oI, nO, 8), oF.subarray(0, nO * 2)];
       const pad4 = (n) => n + 3 & ~3;
       let size = pad4(8 + header.length);
       for (const t of parts) size = pad4(size + t.byteLength);
