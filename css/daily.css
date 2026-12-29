@@ -2675,7 +2675,7 @@ html[data-theme] .cf-t td small, html[data-theme] .cf-t .cf-rds { font-weight: 5
 html[data-theme] .cf-t .ip-rk { font-weight: 900; color: var(--ip-soft); }
 /* the loading screen */
 html[data-theme] .boot-data .boot-line { display: block; font: 900 clamp(1.3rem, 4vw, 1.7rem)/1.1 var(--font-body) !important; letter-spacing: 0.02em; text-transform: uppercase; color: #f2f3f5; }
-html[data-theme] .boot-data .boot-line::after { content: ""; display: block; width: 56px; height: 5px; margin: 10px auto 10px; background: var(--bx-band); }
+html[data-theme] .boot-data .boot-line::after { content: ""; display: block; width: 56px; height: 5px; margin: 10px auto calc(0.31em + 5.5px); /* (update 1673) the same gap of ink below the dash as above it (the heading's descent space is below its letters) */ background: var(--bx-band); }
 html[data-theme] .boot-data .boot-sub { display: block; font: 800 0.72rem var(--font-body) !important; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bx-band); }
 html[data-theme="light"] .boot-data .boot-line { color: #0b0b0c; } html[data-theme="light"] .boot-data .boot-sub { color: #8a5a00; }
 /* Cal: the header icon a square gold block */
