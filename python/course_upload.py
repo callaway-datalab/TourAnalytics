@@ -6,6 +6,8 @@ only uploads).
     upload_course(cluster_data, course=4)            # courseNum 4 (or a name: course="Torrey Pines South")
     upload_course(cluster_data, course=[4, 12, 514]) # several at once (a tally as it goes: "2/3 Done - Harbour Town Golf Links")
     upload_course(cluster_data)                      # every course in the data
+    for i, cn in enumerate(nums, 1):                 # your own loop: say where it is, for the tally ("3/65 Done - …")
+        upload_course(cluster_data, course=cn, at=i, of=len(nums))
 
 This only gets the shots onto the site: each map's raw shots (one map for each courseNum), packed and gzipped the same way
 tour_upload.py sends the stats. Nothing is worked out here. The website builds the maps from those shots (the zones, each
@@ -113,7 +115,7 @@ def _load(data):
     return pd.read_parquet(p) if p.lower().endswith(".parquet") else pd.read_csv(p)
 
 
-def upload_course(data, course=None, key_path=None):
+def upload_course(data, course=None, key_path=None, at=None, of=None):
     """Upload one course's shots (or every course in `data` when course is None) to the Strategy Maps.
 
     data      a pandas DataFrame, or a path to a .parquet / .csv: one row per shot (year, courseNum, course, player,
@@ -121,6 +123,8 @@ def upload_course(data, course=None, key_path=None):
               distance; tournament and distance_range optional: with distance_range, the skills against the Top 10 are that column's)
     course    which course: its courseNum (4) or name ("Torrey Pines South": every courseNum under that name), or a list of
               them. None: all.
+    at, of    (update 1670) when you call this once a course in your own loop: this course's place and how many there are,
+              so the line reads "3/65 Done - …" (without them each call can only count its own courses: "1/1").
     Replaces each map's shots. Then press Rebuild maps on Upload Data > Strategy Maps.
     Returns [{course, courseNum, id, shots}].
     """
@@ -165,8 +169,8 @@ def upload_course(data, course=None, key_path=None):
     db = firestore.client(app=_connect(key_path))
     existing = [{**s.to_dict(), "id": s.id} for s in db.collection("courseHeat").stream()]
     out = []
-    total = len(groups)
-    for k, g in enumerate(groups.values(), 1):
+    total = of if of else len(groups)
+    for k, g in enumerate(groups.values(), (at or 1)):
         name = max(g["names"].items(), key=lambda kv: kv[1])[0]
         label = f"{name} #{g['cn']}" if g["cn"] else name
         part = df.iloc[g["idx"]]

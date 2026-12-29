@@ -343,7 +343,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       const pmBar = (d) => { const { me, types, pc, cnt } = pmParts(d, "*"); if (!me.n) return null;
         return el("div", { class: "smx-pm smx-pmtop" }, [el("p", { class: "smx-miss-h" }, `Every break \u00b7 how the ${cnt(me.n)} missed putt${Math.round(me.n) === 1 ? "" : "s"} missed`),
           el("div", { class: "smx-pmbar", role: "img", "aria-label": types.map((k) => `${k} ${pc((100 * (me.by.get(k) || 0)) / me.n)}`).join(", ") }, types.map((k, i) => { const v = (100 * (me.by.get(k) || 0)) / me.n; return v ? el("i", { class: `t${i}`, style: `width:${v}%`, title: `${k} ${pc(v)}` }, v >= 10 ? pc(v) : "") : null; })),
-          el("div", { class: "smx-pmkey" }, types.map((k, i) => el("span", {}, [el("b", { class: `t${i}` }), `${k} ${pc((100 * (me.by.get(k) || 0)) / me.n)}`]))),
+          el("div", { class: "smx-pmkey" }, types.map((k, i) => el("span", {}, [el("b", { class: `t${i}` }), `${k} ${cnt(me.by.get(k) || 0)}`]))),
           el("p", { class: "smx-pmtip" }, "Tap a break for its misses.")]); };
       const missTypes = (d, x, dl) => {
         const { me, tour, types, pc, cnt } = pmParts(d, x);
