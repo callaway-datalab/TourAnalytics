@@ -40,7 +40,16 @@ const PM_TYPES = ["Short", "Long", "High Side", "Low Side"];
 function pmOf(rounds, d, b) { const by = new Map(); let n = 0;
   for (const rd of rounds || []) for (const x of rd.shots || []) if (x.pm && x.cat === "PUTT" && x.dist === d && (b === "*" || x.brk === b)) { const w = Number(x.w) || 1; by.set(x.pm, (by.get(x.pm) || 0) + w); n += w; }
   return { n, by }; }
-const state = { part: null, stat: null, lie: null, brk: "*" }; // (update 1325) brk: a putt's break, or "*" for every break
+/* (update 1674) every missed putt with a miss type, in one pass: by distance (and each distance's breaks), and in all */
+function pmTally(rounds) { const by = new Map(), tot = new Map();
+  for (const rd of rounds || []) for (const x of rd.shots || []) { if (x.cat !== "PUTT") continue; const pm = x.pm; if (!pm || !x.dist) continue; const w = Number(x.w) || 1;
+    const o = by.get(x.dist) || by.set(x.dist, { n: 0, by: new Map(), brk: new Map() }).get(x.dist); o.n += w; o.by.set(pm, (o.by.get(pm) || 0) + w); tot.set(pm, (tot.get(pm) || 0) + w);
+    if (x.brk) { const b = o.brk.get(x.brk) || o.brk.set(x.brk, { n: 0, by: new Map() }).get(x.brk); b.n += w; b.by.set(pm, (b.by.get(pm) || 0) + w); } }
+  return { by, tot }; }
+/* the tour's (every player in the field together), worked out once a field */
+const pmTourMemo = new WeakMap();
+function pmTour(rankField) { let t = pmTourMemo.get(rankField); if (!t) { t = pmTally(rankField.flat()); pmTourMemo.set(rankField, t); } return t; }
+const state = { part: null, stat: null, lie: null, brk: "*", pmOpen: null }; // (update 1325) brk: a putt's break, or "*" for every break
 
 /* (update 1263) a side's shots / observations for one part and stat, kept, so ranking against the field stays quick */
 const LISTS = new WeakMap();
@@ -87,6 +96,7 @@ function cellOf(side, part, stat, d, l, b = "*") { // (update 1325) b: one break
 /** the distances and lies a part has for a stat (any side) */
 function axes(sides, part, stat) {
   if (stat === FOUL) return axes(sides, part, SG);
+  if (stat === MISSD && part === "PUTT") { const ds = new Set(), bs = new Set(); for (const s of sides) for (const rd of s.rounds) for (const x of rd.shots || []) if (x.cat === "PUTT" && x.pm && x.dist) { ds.add(x.dist); if (x.brk) bs.add(x.brk); } return { ds: [...ds].sort((a, b) => lead(a) - lead(b) || a.localeCompare(b)), ls: [], bs: [...bs].sort(brkSort) }; } /* (update 1674) */
   if (stat === MISSD) { const ds = new Set(); for (const s of sides) for (const rd of s.rounds) for (const o of rd.obs || []) if (o.cat === part && o.dist && MISS_KEYS.has(kOf(o.k))) ds.add(o.dist); return { ds: [...ds].sort((a, b) => lead(a) - lead(b) || a.localeCompare(b)), ls: [], bs: [] }; }
   const ds = new Set(), ls = new Set(), bs = new Set();
   for (const s of sides) for (const rd of s.rounds) {
@@ -100,11 +110,11 @@ function axes(sides, part, stat) {
 function statsFor(sides, part) {
   const ks = new Set(), any = { sg: false };
   for (const s of sides) for (const rd of s.rounds) {
-    for (const x of rd.shots || []) if (x.cat === part && x.dist) any.sg = true;
+    for (const x of rd.shots || []) if (x.cat === part && x.dist) { any.sg = true; if (x.pm && part === "PUTT") any.pm = true; } /* (update 1674) putts with a miss type */
     for (const o of rd.obs || []) if (o.cat === part && (o.dist || lieKey(o.lie)) && o.k !== "sg") { const k = kOf(o.k); if (k === "foulL" || k === "foulR") any.foul = true; else if (k === "missL" || k === "missR") any.miss = true; else if (!MISS_KEYS.has(k)) ks.add(o.k); }
   }
   if (any.foul && any.sg) ks.add(FOUL); /* (update 1342) the misses themselves: in a distance's pop-up */
-  if (any.miss || any.foul) ks.add(MISSD);
+  if (any.miss || any.foul || any.pm) ks.add(MISSD);
   const order = ["hitGreen", "pinHigh", "onLine", "prox", "fwy", FOUL, MISSD, "drive", "ballSpeed", "backSpin", "launchAngle", "sideAngle", "apex", "ud", "make", "goodLag", "threePutt"];
   return [...(any.sg ? [SGR, SG] /* (update 1336: SG/Round first) */ : []), ...[...ks].sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) || a.localeCompare(b))];  /* (update 1267) no Attempts/Rnd button */
 }
@@ -134,7 +144,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
   if (!parts.length) return null;
   const draw = () => {
     if (!parts.some(([c]) => c === state.part)) state.part = parts.find(([c]) => c === "OTT")?.[0] || parts[0][0]; /* (update 1352: Off the tee first) */
-    const part = state.part, stats = statsFor(sides, part).filter((k) => !flip || !POP_ONLY.has(k)); /* (update 1359) Stats page: no launch-number chips */
+    const part = state.part, stats = statsFor(sides, part).filter((k) => (!flip || !POP_ONLY.has(k)) && !(k === MISSD && part === "PUTT" && two)); /* (update 1359) Stats page: no launch-number chips */
     if (!stats.includes(state.stat)) state.stat = stats.includes(SGR) ? SGR : stats[0]; /* (update 1335: SG/Round first) */ /* (update 1268) strokes gained a shot first (Approach is the first part shown) */
     const stat = state.stat, def = defOf(stat), { ds, ls, bs } = axes(sides, part, stat);
     // (update 1325) Putting, one break at a time (Player Stats): the Break buttons under the lie's
@@ -258,6 +268,41 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     const chipsEl = () => el("div", { class: "smx-chips", role: "group", "aria-label": "Stat" }, stats.map((k) => { const b = el("button", { type: "button", class: `smx-chip${k === stat ? " on" : ""}`, "aria-pressed": String(k === stat) }, short(k)); b.addEventListener("click", () => { state.stat = k; draw(); }); return b; }));
     /* (update 1624) Miss distribution: for each club (All first), the share of the misses left and right, a 100% bar each side
        (and, on Player Stats, the tour's players there under it): missed fairways, then foul balls */
+    /* (update 1674) Putting › Miss distribution: a row a distance, how its missed putts missed (one 100% bar: short, long, high
+       side, low side), the tour's split the thin bar under it; tap a distance and it opens under it, a row a break */
+    if (stat === MISSD && part === "PUTT") {
+      const pcs = (v) => `${Math.round(v)}%`, cnt = (n) => String(Math.round(n));
+      const mine = pmTally(sides[0].rounds), tour = field ? pmTour(rankField) : null;
+      const types = [...PM_TYPES, ...[...mine.tot.keys()].filter((k) => !PM_TYPES.includes(k))], tIx = (k) => Math.min(types.indexOf(k), 4);
+      const barEl = (by, n, tby, minLab) => el("span", { class: "smx-pmd-st" }, [
+        el("span", { class: "smx-pmd-me", role: "img", "aria-label": types.map((k) => `${k} ${cnt(by.get(k) || 0)}`).join(", ") }, types.map((k) => { const v = (100 * (by.get(k) || 0)) / n; return v ? el("i", { class: `pm${tIx(k)}`, style: `width:${v}%`, title: `${k} ${cnt(by.get(k))} (${pcs(v)})` }, v >= minLab ? pcs(v) : "") : null; })),
+        tby && tby.n ? el("span", { class: "smx-pmd-tour", title: `Tour: ${types.map((k) => `${k} ${pcs((100 * (tby.by.get(k) || 0)) / tby.n)}`).join(", ")}` }, types.map((k) => { const v = (100 * (tby.by.get(k) || 0)) / tby.n; return v ? el("i", { class: `pm${tIx(k)}`, style: `width:${v}%` }) : null; })) : null]);
+      const phone = window.matchMedia?.("(max-width: 560px)").matches, lab = phone ? 16 : 10;
+      const rowsP = ds.flatMap((d) => { const m = mine.by.get(d); if (!m || !m.n) return [];
+        const open = state.pmOpen === d, t = tour?.by.get(d);
+        const b = el("button", { type: "button", class: `smx-br smx-pmd-r${open ? " open" : ""}`, "aria-expanded": String(open), "aria-label": `${dName(d)}${unit ? ` ${unit}` : ""}: ${cnt(m.n)} missed. ${open ? "Close" : "Open by break"}` }, [
+          el("span", { class: "smx-bd" }, dName(d)), el("span", { class: "smx-bv num" }, cnt(m.n)), barEl(m.by, m.n, t, lab), el("span", { class: "smx-pmd-chev", "aria-hidden": "true" }, "\u203a")]);
+        b.addEventListener("click", () => { state.pmOpen = open ? null : d; draw(); });
+        if (!open) return [b];
+        const brs = [...m.brk.keys()].sort(brkSort);
+        return [b, el("div", { class: "smx-pmd-sub" }, [el("p", { class: "smx-pmd-subh" }, `${dName(d)}${unit ? ` ${unit}` : ""} \u00b7 by break`),
+          ...(brs.length ? brs.map((k) => { const x = m.brk.get(k), tb = t?.brk.get(k);
+            return el("div", { class: `smx-br smx-nopop smx-pmd-b${x.n < 5 ? " few" : ""}` }, [el("span", { class: "smx-bd" }, brkName(k)), el("span", { class: "smx-bv num" }, phone ? `${cnt(x.n)} missed` : cnt(x.n)), barEl(x.by, x.n, tb, phone ? 14 : 10), phone ? null : el("span")]); })
+            : [el("p", { class: "smx-mdnote" }, "No breaks recorded from here.")])])];
+      });
+      const tot = mine.tot;
+      mount(box, [
+        el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats \u00b7 ${short(stat)}`), el("h2", { class: "smx-h" }, "From every distance")]),
+        segEl(), chipsEl(),
+        el("div", { class: "pm-pills smx-ddrow" }, [pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); })]),
+        rowsP.length ? el("div", { class: "smx-pmd" }, [
+          el("div", { class: "smx-pmd-key" }, [...types.map((k) => el("span", {}, [el("b", { class: `pm${tIx(k)}` }), `${k} ${cnt(tot.get(k) || 0)}`])), tour ? el("span", { class: "tr" }, [el("i"), "Tour"]) : null]),
+          el("div", { class: "smx-bars smx-pmd-bars" }, [el("div", { class: "smx-bh" }, [el("span", {}, unit ? unit.toUpperCase() : "Distance"), el("span", { class: "num" }, "Missed"), el("span", {}, phone ? "How they missed" : "How they missed (each bar 100%)"), el("span")]), ...rowsP]),
+          el("p", { class: "smx-mdnote" }, `Of the missed putts from each distance, the share that finished short, long, high side and low side.${tour ? " The thin bar: the tour's split from there." : ""} Tap a distance for each break; a break with under 5 misses is faded (too few to tell).`)])
+          : el("p", { class: "smx-mdnote" }, "No miss types recorded."),
+      ]);
+      return;
+    }
     if (stat === MISSD) {
       /* a count from one club */
       const sumM = (rounds, key, d) => { let t = 0, any = false; for (const rd of rounds) for (const o of rd.obs || []) if (o.cat === part && o.dist === d && kOf(o.k) === key && Number.isFinite(o.v)) { t += o.v; any = true; } return any ? t : null; };

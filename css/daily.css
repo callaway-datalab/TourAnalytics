@@ -7406,3 +7406,35 @@ html[data-theme] .smx-pmtop .smx-pmbar { margin: 0 0 8px; }
 html[data-theme] .smx-pmkey { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; font-weight: 700; }
 html[data-theme] .smx-pmkey b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 html[data-theme] .smx-pmtip { margin: 8px 0 0; font-size: 11.5px; color: var(--pm-mute, #8e8e93); }
+/* (update 1674) Putting stats › Miss distribution: a row a distance (one 100% bar of how the misses missed, the tour's the thin bar
+   under it); a distance opens under itself, a row a break */
+html[data-theme] .smx .smx-pmd { margin-top: 4px; }
+html[data-theme] .smx .smx-pmd .pm0 { background: #6aa9e9; } html[data-theme] .smx .smx-pmd .pm1 { background: #e9a46a; } html[data-theme] .smx .smx-pmd .pm2 { background: #b48be6; } html[data-theme] .smx .smx-pmd .pm3 { background: #6fcf97; } html[data-theme] .smx .smx-pmd .pm4 { background: #c7c7cc; }
+html[data-theme] .smx .smx-pmd-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 12px; font: 700 12.5px var(--font-body); }
+html[data-theme] .smx .smx-pmd-key b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+html[data-theme] .smx .smx-pmd-key .tr { color: var(--pm-mute, #8e8e93); font-weight: 600; }
+html[data-theme] .smx .smx-pmd-key .tr i { display: inline-block; width: 22px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: 2px; opacity: .55; background: linear-gradient(90deg, #6aa9e9 0 30%, #e9a46a 30% 55%, #b48be6 55% 78%, #6fcf97 78%); }
+html[data-theme] .smx .smx-pmd-bars { display: flex; flex-direction: column; gap: 6px; }
+html[data-theme] .smx .smx-pmd-bars > .smx-bh, html[data-theme] .smx .smx-pmd-bars > .smx-br, html[data-theme] .smx .smx-pmd-sub > .smx-br { grid-template-columns: 76px 62px minmax(0, 1fr) 22px; }
+html[data-theme] .smx .smx-pmd-bars > .smx-br { min-height: 50px; }
+html[data-theme] .smx .smx-pmd-r.open { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--smx-gold) 60%, transparent); }
+html[data-theme] .smx .smx-pmd-st { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+html[data-theme] .smx .smx-pmd-me { display: flex; height: 20px; border-radius: 6px; overflow: hidden; }
+html[data-theme] .smx .smx-pmd-me i { display: flex; align-items: center; justify-content: center; font: 800 11px var(--font-body); font-style: normal; color: #111; white-space: nowrap; overflow: hidden; }
+html[data-theme] .smx .smx-pmd-tour { display: flex; height: 4px; border-radius: 2px; overflow: hidden; opacity: .55; }
+html[data-theme] .smx .smx-pmd-chev { color: var(--smx-gold); font: 800 18px var(--font-body); text-align: center; transition: transform .15s; }
+html[data-theme] .smx .smx-pmd-r.open .smx-pmd-chev { transform: rotate(90deg); }
+html[data-theme] .smx .smx-pmd-sub { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px 18px; padding: 8px 0 8px 12px; border-left: 2px solid color-mix(in srgb, var(--smx-gold) 45%, transparent); }
+html[data-theme] .smx .smx-pmd-subh { margin: 0 0 2px; font: 800 10.5px var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); }
+html[data-theme] .smx .smx-pmd-sub > .smx-br { min-height: 44px; cursor: default; background: color-mix(in srgb, currentColor 4%, transparent); }
+html[data-theme] .smx .smx-pmd-sub .smx-bd { font-size: 12.5px; white-space: nowrap; }
+html[data-theme] .smx .smx-pmd-sub .few { opacity: .5; }
+html[data-theme] .smx .smx-pmd .smx-mdnote { margin-top: 12px; }
+@media (max-width: 560px) {
+  html[data-theme] .smx .smx-pmd-bars > .smx-bh, html[data-theme] .smx .smx-pmd-bars > .smx-br { grid-template-columns: 38px 50px minmax(0, 1fr) 14px; column-gap: 8px; padding: 0 8px; }
+  html[data-theme] .smx .smx-pmd-sub { margin-left: 4px; padding-left: 8px; }
+  html[data-theme] .smx .smx-pmd-sub > .smx-br { grid-template-columns: minmax(0, 1fr) auto; row-gap: 5px; padding: 8px; }
+  html[data-theme] .smx .smx-pmd-sub > .smx-br .smx-pmd-st { grid-column: 1 / -1; }
+  html[data-theme] .smx .smx-pmd-sub .smx-bd { white-space: normal; line-height: 1.2; }
+  html[data-theme] .smx .smx-pmd-me i { font-size: 10px; }
+}
