@@ -517,7 +517,7 @@ export function takeBlock(S, D) {
   // Look closer: three pop-ups, against the player at the rank picked
   const t = sel ? sel.t : targets[0], ref = refUnits(S, D, t), cats0 = pickedCats(S);
   const closer = (ref && ref.length >= 8 && cats0.length) ? el("div", { class: "pm-tk-closer" }, [el("p", { class: "pm-tk-sub" }, "Look closer"), el("div", { class: "pm-tk-cbs" }, [
-    ["Blow-ups", `which shots cause the bad ${many}`, () => popBlow(S, D, ref, t)], [`Best ${many}`, "what\u2019s theirs, not just a hot putter", () => popBest(S, D)], ["Part by part", `bad days or normal days, against #${t}`, () => popParts(S, D, ref, t)]].map(([h, s, fn]) => {
+    ["Blow-ups", `which shots cause the bad ${many}`, () => popBlow(S, D, ref, t)], [`Best ${many}`, `what\u2019s theirs, against #${t}`, () => popBest(S, D, ref, t)], ["Part by part", `bad days or normal days, against #${t}`, () => popParts(S, D, ref, t)]].map(([h, s, fn]) => {
     const b = el("button", { type: "button", class: "pm-tk-cb" }, [el("span", {}, [el("b", {}, h), el("span", {}, s)]), el("i", { "aria-hidden": "true" }, "\u203a")]); b.addEventListener("click", fn); return b; }))]) : null;
   return el("section", { class: "pm-block pm-drop pm-take" }, [H(`How many bad ${many} cost them, and where`),
     el("p", { class: "pm-line" }, [el("b", {}, lead), now]),
@@ -556,21 +556,18 @@ function popBlow(S, D, ref, t) {
         x.wl.length ? el("dt", {}, "Most of it from") : null, x.wl.length ? el("dd", {}, list(x.wl.map(([d, p]) => `${d} (${p}%)`))) : null]) : el("p", { class: "pm-tk-txt" }, `No blow-ups ${LOW[x.k]}.`),
       canP && x.n && x.ok.length && (x.kind === "much" || x.kind === "more") ? (() => { const b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice"); b.addEventListener("click", () => dropPracticePop(S, x.bl, x.ok, null, { cat: x.k, title: `Practice \u00b7 ${NAME[x.k]}`, wl: `blow-ups ${x.n}`, kl: `other ${D.n - x.n}`, about: `Where their ${x.n} blow-up ${many} ${LOW[x.k]} lose the most against the other ${D.n - x.n}, strokes gained per round.` })); return b; })() : null]))]);
 }
-/* their best 20% against the rest, part by part, beside how much other ranked players' best 20% lift in the same part */
-const LIFT = new WeakMap();
+/* their best 20% against the rest, part by part, beside how much the player at the rank picked lifts in the same part (update 1678: was all players) */
 function liftOf(units, k) { const by = units.map((rds) => ({ rds, v: partOf(rds) })).sort((a, b) => b.v - a.v), m = Math.max(1, Math.round(by.length * 0.2));
   const a = by.slice(0, m).flatMap((x) => x.rds), b = by.slice(m).flatMap((x) => x.rds); return partOf(a, k) - partOf(b, k); }
-function popBest(S, D) {
-  const ev = !!S.eventMode, many = ev ? "events" : "rounds", mine = D.byV.map((x) => x.rds), cats0 = pickedCats(S), canP = practiceOpen(S.me.key);
-  let usual = LIFT.get(D.field); if (!usual) { usual = new Map(); const ps = S.rankedField(D.field).filter((p) => p.key !== S.me.key).map((p) => formUnits(S, [...p.rounds].sort((a, b) => String(a.date).localeCompare(String(b.date))))).filter((u) => u.length >= 10);
-    for (const k of cats0) usual.set(k, ps.length ? ps.reduce((s, u) => s + liftOf(u, k), 0) / ps.length : null); usual.n = ps.length; LIFT.set(D.field, usual); }
+function popBest(S, D, ref, t) {
+  const ev = !!S.eventMode, many = ev ? "events" : "rounds", mine = D.byV.map((x) => x.rds), cats0 = pickedCats(S), canP = practiceOpen(S.me.key), who = `#${t}`, fn = firstName(S);
   const m = Math.max(1, Math.round(mine.length * 0.2)), by = mine.map((rds) => ({ rds, v: partOf(rds) })).sort((a, b) => b.v - a.v), best = by.slice(0, m).flatMap((x) => x.rds), rest = by.slice(m).flatMap((x) => x.rds);
-  const rows = cats0.map((k) => ({ k, me: liftOf(mine, k), us: usual.get(k) ?? (cats0.length > 1 ? null : liftOf(mine, k)) })).filter((x) => x.us != null).map((x) => ({ ...x, d: x.me - x.us })).sort((a, b) => b.d - a.d);
+  const rows = cats0.map((k) => ({ k, me: liftOf(mine, k), us: liftOf(ref, k) })).map((x) => ({ ...x, d: x.me - x.us })).sort((a, b) => b.d - a.d);
   const max = Math.max(0.2, ...rows.flatMap((x) => [x.me, x.us]));
-  takePop(S, `What their best ${many} do better`, "LOOK CLOSER \u00b7 BEST " + many.toUpperCase(), [el("p", { class: "pm-line" }, [`${firstName(S)}\u2019s best ${m} ${many} (top 20%) against their other ${mine.length - m}: how much better each part is. `, el("b", {}, "All players"), `: the same lift averaged over the other ${usual.n} ranked players in this selection (their own best 20% against their rest). Only lift beyond that is really ${firstName(S)}\u2019s.`]),
-    ...rows.map((x) => { const own = x.d > 0.15; return el("div", { class: "pm-tk-cat" }, [el("div", { class: "pm-tk-ct" }, [el("h4", {}, catLabel(S, x.k)), own ? tkTag("level", `${firstName(S)}: +${x.d.toFixed(2)}`) : x.d < -0.15 ? tkTag("mix", "Less than most") : tkTag("mix", "Like most players")]),
-      tkBar(firstName(S), x.me, max, "good", sgTxt(x.me)), tkBar("All players", x.us, max, "ref", sgTxt(x.us)),
-      el("p", { class: "pm-tk-txt" }, own ? `${firstName(S)}\u2019s best ${many} are ${x.me.toFixed(2)} a round better ${LOW[x.k]} than the rest: ${x.d.toFixed(2)} more than all players\u2019 average lift.` : x.d < -0.15 ? `${firstName(S)}\u2019s best ${many} lift ${LOW[x.k]} less than all players\u2019 average.` : `${firstName(S)}\u2019s best ${many} lift ${LOW[x.k]} about as much as all players\u2019 average.`),
+  takePop(S, `What their best ${many} do better`, "LOOK CLOSER \u00b7 BEST " + many.toUpperCase(), [el("p", { class: "pm-line" }, [`${fn}\u2019s best ${m} ${many} (top 20%) against their other ${mine.length - m}: how much better each part is. `, el("b", {}, refName(ref, t)), `: the same lift in their own best 20% against their rest. Only lift beyond ${who}\u2019s is really ${fn}\u2019s edge.`]),
+    ...rows.map((x) => { const own = x.d > 0.15; return el("div", { class: "pm-tk-cat" }, [el("div", { class: "pm-tk-ct" }, [el("h4", {}, catLabel(S, x.k)), own ? tkTag("level", `${fn}: +${x.d.toFixed(2)}`) : x.d < -0.15 ? tkTag("mix", `Less than ${who}`) : tkTag("mix", `Like ${who}`)]),
+      tkBar(fn, x.me, max, "good", sgTxt(x.me)), tkBar(who, x.us, max, "ref", sgTxt(x.us)),
+      el("p", { class: "pm-tk-txt" }, own ? `${fn}\u2019s best ${many} are ${x.me.toFixed(2)} a round better ${LOW[x.k]} than the rest: ${x.d.toFixed(2)} more than ${who}\u2019s best ${many} lift.` : x.d < -0.15 ? `${fn}\u2019s best ${many} lift ${LOW[x.k]} less than ${who}\u2019s do.` : `${fn}\u2019s best ${many} lift ${LOW[x.k]} about as much as ${who}\u2019s.`),
       canP && own ? (() => { const b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice"); b.addEventListener("click", () => dropPracticePop(S, rest, best, null, { cat: x.k, title: `Practice \u00b7 ${NAME[x.k]}`, wl: `other ${mine.length - m}`, kl: `best ${m}`, about: `Where their best ${m} ${many} gain the most ${LOW[x.k]} over the other ${mine.length - m}, strokes gained per round. Targets are their level in the best ${many}.` })); return b; })() : null]); }),
     el("p", { class: "pm-tk-warn" }, [el("b", {}, "Read with care: "), `everyone\u2019s best ${many} lean on a hot putter, so a big putting lift is normal.`])]);
 }
