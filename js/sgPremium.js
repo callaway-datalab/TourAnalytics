@@ -537,11 +537,13 @@ function popBlow(S, D, ref, t) {
   const rows = pickedCats(S).map((k) => { const bl = mine.filter((rds) => partOf(rds, k) <= BLOW), rb = ref.filter((rds) => partOf(rds, k) <= BLOW), rate = bl.length / mine.length, rr = rb.length / ref.length;
     const lost = bl.reduce((s, rds) => s + partOf(rds, k), 0) / (bl.length || 1), refLost = rb.reduce((s, rds) => s + partOf(rds, k), 0) / (rb.length || 1);
     /* what the extra blow-ups cost a round: the extra share of rounds, at what a blow-up costs them over a normal round in that part */
-    const normal = q(mine.map((rds) => partOf(rds, k)), 0.5), cost = Math.max(0, rate - rr) * (normal - lost);
+    /* (update 1679) shown as its own sum: the extra share of rounds with one (as shown, whole percents) times how much worse a blow-up is
+       than their normal round in that part (their middle one); the sum uses the numbers shown, so it adds up on screen */
+    const normal = q(mine.map((rds) => partOf(rds, k)), 0.5), each = Math.round((normal - lost) * 100) / 100, more = Math.max(0, Math.round(rate * 100) - Math.round(rr * 100)), cost = (more / 100) * each;
     const where = new Map(); for (const rds of bl) for (const rd of rds) for (const x of rd.shots || []) if (x.cat === k && x.sg < 0) { const d = x.dist || "Other"; where.set(d, (where.get(d) || 0) + x.sg); }
     const wt = [...where.values()].reduce((s, v) => s + v, 0), wl = [...where].sort((a, b) => a[1] - b[1]).slice(0, 2).map(([d, v]) => [distTxt(k, d), Math.round((v / (wt || -1)) * 100)]);
     const kind = rate > rr * 1.5 && rate - rr >= 0.03 ? "much" : rate > rr + 0.01 ? "more" : rate < rr - 0.01 ? "less" : "same";
-    return { k, n: bl.length, rn: rb.length, rate, rr, lost, refLost, cost, wl, kind, bl: bl.flat(), ok: mine.filter((rds) => partOf(rds, k) > BLOW).flat() }; }).sort((a, b) => b.cost - a.cost || b.rate - a.rate);
+    return { k, n: bl.length, rn: rb.length, rate, rr, lost, refLost, normal, each, more, cost, wl, kind, bl: bl.flat(), ok: mine.filter((rds) => partOf(rds, k) > BLOW).flat() }; }).sort((a, b) => b.cost - a.cost || b.rate - a.rate);
   const max = Math.max(0.05, ...rows.flatMap((x) => [x.rate, x.rr])), seen = new Set(rows.map((x) => x.kind));
   const TXT = { much: `blows up at least 1.5\u00d7 as often as ${who}: worth fixing first.`, more: `a little more often than ${who}: a small cost.`, same: `as often as ${who}: not the problem.`, less: `less often than ${who}: a strength.` };
   takePop(S, "Where the disasters come from", "LOOK CLOSER \u00b7 BLOW-UPS", [
@@ -551,8 +553,9 @@ function popBlow(S, D, ref, t) {
       tkBar(`${firstName(S)} \u00b7 ${x.n}`, x.rate, max, "bad", `${Math.round(x.rate * 100)}%`), tkBar(`${who} \u00b7 ${x.rn}`, x.rr, max, "ref", `${Math.round(x.rr * 100)}%`),
       el("p", { class: "pm-tk-cap" }, `Share of ${many} with a blow-up ${LOW[x.k]} (the count beside each name)`),
       x.n ? el("dl", { class: "pm-tk-facts" }, [
-        el("dt", {}, "A blow-up costs"), el("dd", {}, [el("b", { class: "num" }, sgTxt(x.lost)), x.rn ? ` (${who}: ${sgTxt(x.refLost)})` : ""]),
-        x.cost > 0.005 ? el("dt", {}, `Extra cost against ${who}`) : null, x.cost > 0.005 ? el("dd", {}, [el("b", { class: "num loss" }, x.cost.toFixed(2)), ` strokes a ${ev ? "round" : "round"}`]) : null,
+        el("dt", {}, "Average blow-up"), el("dd", {}, [el("b", { class: "num" }, sgTxt(x.lost)), x.rn ? ` (${who}: ${sgTxt(x.refLost)})` : ""]),
+        el("dt", {}, "Against a normal round"), el("dd", {}, [el("b", { class: "num" }, x.each.toFixed(2)), ` strokes worse (their normal round: ${sgTxt(x.normal)})`]),
+        x.more > 0 ? el("dt", {}, `Extra cost against ${who}`) : null, x.more > 0 ? el("dd", {}, [`(${Math.round(x.rate * 100)}% \u2212 ${Math.round(x.rr * 100)}%) \u00d7 ${x.each.toFixed(2)} = `, el("b", { class: "num loss" }, x.cost.toFixed(2)), " strokes a round"]) : null,
         x.wl.length ? el("dt", {}, "Most of it from") : null, x.wl.length ? el("dd", {}, list(x.wl.map(([d, p]) => `${d} (${p}%)`))) : null]) : el("p", { class: "pm-tk-txt" }, `No blow-ups ${LOW[x.k]}.`),
       canP && x.n && x.ok.length && (x.kind === "much" || x.kind === "more") ? (() => { const b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice"); b.addEventListener("click", () => dropPracticePop(S, x.bl, x.ok, null, { cat: x.k, title: `Practice \u00b7 ${NAME[x.k]}`, wl: `blow-ups ${x.n}`, kl: `other ${D.n - x.n}`, about: `Where their ${x.n} blow-up ${many} ${LOW[x.k]} lose the most against the other ${D.n - x.n}, strokes gained per round.` })); return b; })() : null]))]);
 }
