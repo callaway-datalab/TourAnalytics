@@ -9,6 +9,7 @@ import { formN, pctColor, pctOfRank } from "./defs.js";
 import { formUnits } from "./sgHero.js";
 import { shotMap } from "./shotMap.js"; // (update 1255)
 import { pmSel } from "./pmSel.js";
+import { plainName } from "./names.js"; // (update 1677)
 import { rawRound } from "./roundCalc.js"; // (update 1474) an entered round's own holes and shots
 import { roundsShotBlocks } from "./roundRecap.js"; // (update 1474)
 
@@ -439,6 +440,8 @@ function takePop(S, title, kick, kids) {
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
 }
 const tkBar = (label, v, max, cls, txt) => el("div", { class: "pm-tk-bl" }, [el("span", {}, label), el("span", { class: "pm-tk-b" }, [el("i", { class: cls, style: `width:${Math.max(1, Math.min(100, (Math.max(0, v) / (max || 1)) * 100)).toFixed(1)}%` })]), el("b", { class: `num${cls === "ref" ? " muted" : ""}` }, txt)]);
+/* (update 1677) the player's first name in the pop-ups, in place of "Them" */
+const firstName = (S) => plainName(S.me?.label).trim().split(/\s+/)[0] || "Them";
 const tkTag = (cls, t) => el("span", { class: `pm-tk-tag ${cls}` }, t);
 export function takeBlock(S, D) {
   const { mine, tr, byV, tots, n, targets, rows } = D, st = S.st;
@@ -542,10 +545,10 @@ function popBlow(S, D, ref, t) {
   const max = Math.max(0.05, ...rows.flatMap((x) => [x.rate, x.rr])), seen = new Set(rows.map((x) => x.kind));
   const TXT = { much: `blows up at least 1.5\u00d7 as often as ${who}: worth fixing first.`, more: `a little more often than ${who}: a small cost.`, same: `as often as ${who}: not the problem.`, less: `less often than ${who}: a strength.` };
   takePop(S, "Where the disasters come from", "LOOK CLOSER \u00b7 BLOW-UPS", [
-    el("p", { class: "pm-line" }, [el("b", {}, "A blow-up"), `: a ${ev ? "round (per round in an event)" : "round"} in which one part of the game loses `, el("b", {}, "1.5 strokes or more"), `. How often each part blows up for them, against ${refName(ref, t)}.`]),
+    el("p", { class: "pm-line" }, [el("b", {}, "A blow-up"), `: a ${ev ? "round (per round in an event)" : "round"} in which one part of the game loses `, el("b", {}, "1.5 strokes or more"), `. How often each part blows up for ${firstName(S)}, against ${refName(ref, t)}.`]),
     tkKey("How to read the labels", Object.keys(BLOW_T).filter((k) => seen.has(k)).map((k) => [tkTag(...BLOW_T[k]), TXT[k]])),
     ...rows.map((x) => el("div", { class: "pm-tk-cat" }, [el("div", { class: "pm-tk-ct" }, [el("h4", {}, catLabel(S, x.k)), tkTag(...(x.kind === "much" && x.rr > 0 ? ["floor", `${(x.rate / x.rr).toFixed(1)}\u00d7 as often`] : BLOW_T[x.kind]))]),
-      tkBar(`Them \u00b7 ${x.n}`, x.rate, max, "bad", `${Math.round(x.rate * 100)}%`), tkBar(`${who} \u00b7 ${x.rn}`, x.rr, max, "ref", `${Math.round(x.rr * 100)}%`),
+      tkBar(`${firstName(S)} \u00b7 ${x.n}`, x.rate, max, "bad", `${Math.round(x.rate * 100)}%`), tkBar(`${who} \u00b7 ${x.rn}`, x.rr, max, "ref", `${Math.round(x.rr * 100)}%`),
       el("p", { class: "pm-tk-cap" }, `Share of ${many} with a blow-up ${LOW[x.k]} (the count beside each name)`),
       x.n ? el("dl", { class: "pm-tk-facts" }, [
         el("dt", {}, "A blow-up costs"), el("dd", {}, [el("b", { class: "num" }, sgTxt(x.lost)), x.rn ? ` (${who}: ${sgTxt(x.refLost)})` : ""]),
@@ -560,38 +563,39 @@ function liftOf(units, k) { const by = units.map((rds) => ({ rds, v: partOf(rds)
 function popBest(S, D) {
   const ev = !!S.eventMode, many = ev ? "events" : "rounds", mine = D.byV.map((x) => x.rds), cats0 = pickedCats(S), canP = practiceOpen(S.me.key);
   let usual = LIFT.get(D.field); if (!usual) { usual = new Map(); const ps = S.rankedField(D.field).filter((p) => p.key !== S.me.key).map((p) => formUnits(S, [...p.rounds].sort((a, b) => String(a.date).localeCompare(String(b.date))))).filter((u) => u.length >= 10);
-    for (const k of cats0) usual.set(k, ps.length ? ps.reduce((s, u) => s + liftOf(u, k), 0) / ps.length : null); LIFT.set(D.field, usual); }
+    for (const k of cats0) usual.set(k, ps.length ? ps.reduce((s, u) => s + liftOf(u, k), 0) / ps.length : null); usual.n = ps.length; LIFT.set(D.field, usual); }
   const m = Math.max(1, Math.round(mine.length * 0.2)), by = mine.map((rds) => ({ rds, v: partOf(rds) })).sort((a, b) => b.v - a.v), best = by.slice(0, m).flatMap((x) => x.rds), rest = by.slice(m).flatMap((x) => x.rds);
   const rows = cats0.map((k) => ({ k, me: liftOf(mine, k), us: usual.get(k) ?? (cats0.length > 1 ? null : liftOf(mine, k)) })).filter((x) => x.us != null).map((x) => ({ ...x, d: x.me - x.us })).sort((a, b) => b.d - a.d);
   const max = Math.max(0.2, ...rows.flatMap((x) => [x.me, x.us]));
-  takePop(S, `What their best ${many} do better`, "LOOK CLOSER \u00b7 BEST " + many.toUpperCase(), [el("p", { class: "pm-line" }, [`Their best ${m} ${many} (top 20%) against the other ${mine.length - m}, beside how much `, el("b", {}, `other players\u2019 best ${many}`), ` lift in the same part. Only lift beyond the usual is really this player\u2019s.`]),
-    ...rows.map((x) => { const own = x.d > 0.15; return el("div", { class: "pm-tk-cat" }, [el("div", { class: "pm-tk-ct" }, [el("h4", {}, catLabel(S, x.k)), own ? tkTag("level", `Theirs: +${x.d.toFixed(2)}`) : x.d < -0.15 ? tkTag("mix", "Less than usual") : tkTag("mix", "Like everyone\u2019s")]),
-      tkBar("Them", x.me, max, "good", sgTxt(x.me)), tkBar("Usual lift", x.us, max, "ref", sgTxt(x.us)),
-      el("p", { class: "pm-tk-txt" }, own ? `Their best ${many} are ${x.me.toFixed(2)} a round better ${LOW[x.k]} than the rest: ${x.d.toFixed(2)} more than other players\u2019 best ${many} lift.` : x.d < -0.15 ? `Their best ${many} lift ${LOW[x.k]} less than other players\u2019 best ${many} do.` : `Their best ${many} lift ${LOW[x.k]} about as much as anyone\u2019s.`),
+  takePop(S, `What their best ${many} do better`, "LOOK CLOSER \u00b7 BEST " + many.toUpperCase(), [el("p", { class: "pm-line" }, [`${firstName(S)}\u2019s best ${m} ${many} (top 20%) against their other ${mine.length - m}: how much better each part is. `, el("b", {}, "All players"), `: the same lift averaged over the other ${usual.n} ranked players in this selection (their own best 20% against their rest). Only lift beyond that is really ${firstName(S)}\u2019s.`]),
+    ...rows.map((x) => { const own = x.d > 0.15; return el("div", { class: "pm-tk-cat" }, [el("div", { class: "pm-tk-ct" }, [el("h4", {}, catLabel(S, x.k)), own ? tkTag("level", `${firstName(S)}: +${x.d.toFixed(2)}`) : x.d < -0.15 ? tkTag("mix", "Less than most") : tkTag("mix", "Like most players")]),
+      tkBar(firstName(S), x.me, max, "good", sgTxt(x.me)), tkBar("All players", x.us, max, "ref", sgTxt(x.us)),
+      el("p", { class: "pm-tk-txt" }, own ? `${firstName(S)}\u2019s best ${many} are ${x.me.toFixed(2)} a round better ${LOW[x.k]} than the rest: ${x.d.toFixed(2)} more than all players\u2019 average lift.` : x.d < -0.15 ? `${firstName(S)}\u2019s best ${many} lift ${LOW[x.k]} less than all players\u2019 average.` : `${firstName(S)}\u2019s best ${many} lift ${LOW[x.k]} about as much as all players\u2019 average.`),
       canP && own ? (() => { const b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice"); b.addEventListener("click", () => dropPracticePop(S, rest, best, null, { cat: x.k, title: `Practice \u00b7 ${NAME[x.k]}`, wl: `other ${mine.length - m}`, kl: `best ${m}`, about: `Where their best ${m} ${many} gain the most ${LOW[x.k]} over the other ${mine.length - m}, strokes gained per round. Targets are their level in the best ${many}.` })); return b; })() : null]); }),
     el("p", { class: "pm-tk-warn" }, [el("b", {}, "Read with care: "), `everyone\u2019s best ${many} lean on a hot putter, so a big putting lift is normal.`])]);
 }
 /* each part's bad day (1 round in 10 is worse), normal day (the middle round) and good day (1 in 10 is better), against the player at the rank */
-const PART_T = { bad: ["floor", "Bad days"], norm: ["level", "Normal days"], both: ["floor", "Bad and normal days"], low: ["mix", "Slightly behind"], ok: ["fine", "Strength"] };
+const PART_T = { bad: ["floor", "Bad days"], norm: ["level", "Normal days"], both: ["floor", "Bad and normal days"], low: ["mix", "Slightly behind"], aheadBad: ["mix", "Ahead, but bad days"], ok: ["fine", "Strength"] };
 function popParts(S, D, ref, t) {
   const ev = !!S.eventMode, one = ev ? "event" : "round", many = ev ? "events" : "rounds", mine = D.byV.map((x) => x.rds), canP = practiceOpen(S.me.key), who = `#${t}`;
   const rows = pickedCats(S).map((k) => { const a = mine.map((rds) => partOf(rds, k)), b = ref.map((rds) => partOf(rds, k)), me = [q(a, 0.1), q(a, 0.5), q(a, 0.9)], gh = [q(b, 0.1), q(b, 0.5), q(b, 0.9)];
     const mean = a.reduce((s, v) => s + v, 0) / a.length - b.reduce((s, v) => s + v, 0) / b.length, fl = me[0] - gh[0], ty = me[1] - gh[1];
-    const kind = fl >= -0.05 && ty >= -0.05 ? "ok" : fl < -0.2 && ty >= -0.1 ? "bad" : ty < -0.1 && fl >= -0.2 ? "norm" : fl < -0.2 && ty < -0.1 ? "both" : "low";
+    /* (update 1677) ahead on average: a strength, unless the bad days still go clearly lower; behind: which kind of day is lower */
+    const kind = mean >= 0 ? (fl < -0.2 ? "aheadBad" : "ok") : fl >= -0.05 && ty >= -0.05 ? "low" : fl < -0.2 && ty >= -0.1 ? "bad" : ty < -0.1 && fl >= -0.2 ? "norm" : fl < -0.2 && ty < -0.1 ? "both" : "low";
     return { k, me, gh, mean, kind }; }).sort((x, y) => x.mean - y.mean);
   const lo = Math.min(...rows.flatMap((x) => [x.me[0], x.gh[0]]), -0.5), hi = Math.max(...rows.flatMap((x) => [x.me[2], x.gh[2]]), 0.5), X = (v) => (((v - lo) / (hi - lo)) * 100).toFixed(1);
   const seen = new Set(rows.map((x) => x.kind)), behind = (x) => `${(-x.mean).toFixed(2)} strokes a ${one} behind ${who}`;
-  const TXT = { bad: `normal days match ${who}, but the bad days go much lower: fewer blow-ups would close it.`, norm: `even a normal day is below ${who}\u2019s: raise the everyday level.`, both: `bad days and normal days are both lower.`, low: `a little behind ${who}, but close.`, ok: `as good as ${who} or better on most days.` };
-  const say = (x) => x.kind === "ok" ? `As good as ${who} or better: ${sgTxt(x.mean)} a ${one} on average.` : x.kind === "bad" ? `Their normal day is like ${who}\u2019s, but their bad day is ${(x.gh[0] - x.me[0]).toFixed(2)} lower. ${behind(x)}.`
+  const TXT = { bad: `normal days match ${who}, but the bad days go much lower: fewer blow-ups would close it.`, norm: `even a normal day is below ${who}\u2019s: raise the everyday level.`, both: `bad days and normal days are both lower.`, low: `a little behind ${who} on average, but close.`, aheadBad: `better than ${who} on average, but the bad days go clearly lower.`, ok: `as good as ${who} or better on average.` };
+  const say = (x) => x.kind === "ok" ? `${(x.mean).toFixed(2)} strokes a ${one} ahead of ${who} on average.` : x.kind === "aheadBad" ? `${x.mean.toFixed(2)} strokes a ${one} ahead of ${who} on average, but their bad day is ${(x.gh[0] - x.me[0]).toFixed(2)} lower.` : x.kind === "bad" ? `Their normal day is like ${who}\u2019s, but their bad day is ${(x.gh[0] - x.me[0]).toFixed(2)} lower. ${behind(x)}.`
     : x.kind === "norm" ? `Their normal day is ${(x.gh[1] - x.me[1]).toFixed(2)} below ${who}\u2019s. ${behind(x)}.` : x.kind === "both" ? `Bad day ${(x.gh[0] - x.me[0]).toFixed(2)} lower and normal day ${(x.gh[1] - x.me[1]).toFixed(2)} lower than ${who}\u2019s. ${behind(x)}.`
     : `${x.mean < 0 ? behind(x) : `${x.mean.toFixed(2)} strokes a ${one} ahead of ${who}`}.`;
   /* the key's own small drawing: their bar (bad day to good day, a tick at the normal day) under the other player's thin one */
   const demo = el("div", { class: "pm-tk-trk demo" }, [el("span", { class: "rg gh", style: "left:18%;width:62%" }), el("span", { class: "md gh", style: "left:50%" }), el("span", { class: "rg me", style: "left:6%;width:70%" }), el("span", { class: "md", style: "left:44%" }),
     el("span", { class: "lb l" }, "bad day"), el("span", { class: "lb m" }, "normal day"), el("span", { class: "lb r" }, "good day")]);
   takePop(S, `Bad days or normal days?`, "LOOK CLOSER \u00b7 PART BY PART", [
-    el("p", { class: "pm-line" }, [`For each part of the game, three kinds of ${one} for them against ${refName(ref, t)}, in strokes gained:`]),
+    el("p", { class: "pm-line" }, [`For each part of the game, three kinds of ${one} for ${firstName(S)} against ${refName(ref, t)}, in strokes gained:`]),
     el("dl", { class: "pm-tk-facts defs" }, [el("dt", {}, "Bad day"), el("dd", {}, `only 1 ${one} in 10 is worse`), el("dt", {}, "Normal day"), el("dd", {}, `their middle ${one}`), el("dt", {}, "Good day"), el("dd", {}, `only 1 ${one} in 10 is better`)]),
-    el("div", { class: "pm-tk-how" }, [el("p", { class: "pm-tk-how-h" }, "How to read the bars"), demo, el("p", { class: "pm-tk-cap" }, [el("b", {}, "Coloured bar"), `: them, from a bad day to a good day; the white tick is a normal day. `, el("b", {}, "Thin grey bar"), `: ${who}. Further right is better.`]),
+    el("div", { class: "pm-tk-how" }, [el("p", { class: "pm-tk-how-h" }, "How to read the bars"), demo, el("p", { class: "pm-tk-cap" }, [el("b", {}, "Coloured bar"), `: ${firstName(S)}, from a bad day to a good day; the white tick is a normal day. `, el("b", {}, "Thin grey bar"), `: ${who}. Further right is better.`]),
       el("p", { class: "pm-tk-how-h sp" }, "What the labels mean"), ...Object.keys(PART_T).filter((k) => seen.has(k)).map((k) => el("div", { class: "pm-tk-how-r" }, [tkTag(...PART_T[k]), el("span", {}, TXT[k])]))]),
     ...rows.map((x) => el("div", { class: "pm-tk-cat" }, [el("div", { class: "pm-tk-ct" }, [el("h4", {}, catLabel(S, x.k)), tkTag(...PART_T[x.kind])]),
       el("div", { class: "pm-tk-trk" }, [el("span", { class: "ax" }), el("span", { class: "z", style: `left:${X(0)}%` }), el("span", { class: "rg gh", style: `left:${X(x.gh[0])}%;width:${(X(x.gh[2]) - X(x.gh[0])).toFixed(1)}%` }), el("span", { class: "md gh", style: `left:${X(x.gh[1])}%` }),
