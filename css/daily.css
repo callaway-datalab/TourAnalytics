@@ -7568,7 +7568,7 @@ html[data-theme] .pm-pt-info .pm-pt-btns { display: flex; flex-wrap: wrap; gap: 
 html[data-theme] .pm-pt-info .pm-pt-btns .pm-pt-from { margin: 0; }
 /* (update 1685) each tab's rank under its value */
 html[data-theme] .pm-ptab .pm-ptab-rk { font-size: 10.5px; font-weight: 700; color: var(--pm-mute); }
-html[data-theme] .pm-ptab.on .pm-ptab-rk { background: #0b0b0c; padding: 1px 5px; border-radius: 6px; } /* (update 1686) the rank keeps the hero card's colour, readable on the gold */
+html[data-theme] .pm-ptab.on .pm-ptab-rk { background: #161618; padding: 1px 5px; border-radius: 6px; } /* (update 1686) the rank keeps the hero card's colour, readable on the gold */
 @media (max-width: 760px) { html[data-theme] .pm-ptab .pm-ptab-rk { font-size: 9.5px; line-height: 1.1; } }
 /* (update 1685) the top row pulled up into the space the page leaves above it, as the old filter pills were (less gap under the site's bar) */
 html[data-theme] .pm-on .sg-panel > .pm-ptabs { margin-top: -14px !important; margin-bottom: 12px !important; }
@@ -7576,12 +7576,7 @@ html[data-theme] .pm-on .sg-panel > .pm-ptabs { margin-top: -14px !important; ma
 /* (update 1686) the bar is the tap target for its tour numbers: a taller invisible hit area */
 html[data-theme] .smx .smx-br .smx-bt[data-tip] { cursor: pointer; }
 html[data-theme] .smx .smx-br .smx-bt[data-tip]::before { content: ""; position: absolute; left: -4px; right: -4px; top: -14px; bottom: -14px; }
-/* (update 1687) Player Stats: one background, the cards' charcoal, everywhere: the tab row, the hero card's stat boxes and the page behind */
-html[data-theme] .pm-ptabs, html[data-theme="light"] .pm-ptabs { background: var(--bx-card); }
-html[data-theme] .pm-hero-chips .hero-chip { background: var(--bx-card); }
-html[data-theme] body:has(.pm-on), html[data-theme] main:has(.pm-on), html[data-theme] .pm-on { background: var(--bx-card); }
-html[data-theme] body:has(.pm-on)::before, html[data-theme] body:has(.pm-on)::after { background: var(--bx-card); filter: none; }
-html[data-theme]:has(.pm-on) { background: var(--bx-card); }
+
 /* (update 1687) Compare: floor to ceiling, part by part */
 html[data-theme] .td.cx .cx2-fl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 760px) { html[data-theme] .td.cx .cx2-fl { grid-template-columns: 1fr; } }
@@ -7596,3 +7591,15 @@ html[data-theme] .td.cx .cx2-flnum { width: 100%; margin-top: 10px; border-colla
 html[data-theme] .td.cx .cx2-flnum th { padding: 0 0 4px; font: 700 10.5px var(--font-body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--td-mute, #8e8e93); text-align: right; }
 html[data-theme] .td.cx .cx2-flnum td { padding: 4px 0; text-align: right; border-top: 1px solid var(--td-rule); }
 html[data-theme] .td.cx .cx2-flnum th:first-child, html[data-theme] .td.cx .cx2-flnum td:first-child { text-align: left; width: 32px; }
+/* (update 1689) one background for the whole site (dark): the cards' charcoal, #161618, for the page, the site bar, the bottom
+   menu, the phone's status-bar strip and every panel that was black (no darkened course photo behind) */
+html[data-theme="dark"] { --bg: #161618; --bx-paper: #161618; background: #161618; }
+html[data-theme="dark"] .td, html[data-theme="dark"] .td.bc { --td-paper: #161618; }
+html[data-theme="dark"] .ip { --ip-card2: #161618; }
+html[data-theme="dark"] body { background: #161618; }
+html[data-theme="dark"] body::before, html[data-theme="dark"] body::after { background: #161618; filter: none; }
+html[data-theme="dark"] .rail, html[data-theme="dark"] .botbar { background: #161618 !important; }
+html[data-theme="dark"]::after { background: #161618; }
+html[data-theme="dark"] .sg-card, html[data-theme="dark"] .sg-selection .facts.glance > div, html[data-theme="dark"] table.stats tbody tr:nth-child(odd) td, html[data-theme="dark"] table.rankings tbody tr:nth-child(odd) td { background: #161618; }
+html[data-theme="dark"] body:has(#app > .boot-msg)::before, html[data-theme="dark"] body:has(#app > .boot-msg)::after { background: #161618; filter: none; }
+html[data-theme="dark"] .boot-cover, html[data-theme="dark"] .boot-cover-bg, html[data-theme="dark"] .boot-cover::after { background: #161618; filter: none; }
