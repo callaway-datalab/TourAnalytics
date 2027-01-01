@@ -3607,7 +3607,6 @@ html[data-theme] .pm-sw.gain, html[data-theme] .pm-fill.gain { background: var(-
 html[data-theme] .pm-sw.loss, html[data-theme] .pm-fill.loss { background: var(--pm-loss); }
 /* category rows: a bar left or right of a zero line */
 html[data-theme] .pm-cat { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--bx-rule); padding: 10px 0; min-height: 44px; cursor: pointer; border-radius: 0; }
-html[data-theme] .pm-cat.static { cursor: default; }
 html[data-theme] .pm-cat:not(.static):hover .pm-cat-name, html[data-theme] .pm-cat.on .pm-cat-name { color: var(--bx-gold); }
 html[data-theme] .pm-cat.on { box-shadow: inset 3px 0 0 var(--bx-band); padding-left: 10px; }
 html[data-theme] .pm-cat-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -7539,3 +7538,29 @@ html[data-theme] .pm-tk-pop .pm-kick { margin: 0 0 2px; }
   html[data-theme] .pm-tk-facts { gap: 4px 10px; font-size: 12px; }
   html[data-theme] .pm-tk-add { min-height: 34px; padding: 0 14px; font-size: 12.5px; }
 }
+/* (update 1681) Player Stats in five pages: the tab row (all five always fit: five equal columns; on a phone a long name takes
+   two lines with its strokes gained under it), stuck under the site's top bar as the page scrolls */
+html[data-theme] .pm-ptabs { position: sticky; top: var(--pt-top, 0px); z-index: 6; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 12px; padding: 8px 0 10px; background: var(--bx-paper, #0b0b0c); border-bottom: 1px solid var(--bx-rule); }
+html[data-theme] .pm-ptabs:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html[data-theme] .pm-ptabs:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-theme] .pm-ptab { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--bx-rule2); border-radius: 12px; background: transparent; color: var(--pm-soft); font: 700 13.5px/1.2 var(--font-body); text-align: center; cursor: pointer; }
+html[data-theme] .pm-ptab i { font-style: normal; font-weight: 800; font-size: 12px; }
+html[data-theme] .pm-ptab.on { background: var(--bx-band); border-color: var(--bx-band); color: #0b0b0c; }
+html[data-theme] .pm-ptab.on i { color: #0b0b0c; }
+@media (hover: hover) { html[data-theme] .pm-ptab:not(.on):hover { border-color: var(--bx-gold); color: var(--ink); } }
+@media (max-width: 700px) {
+  html[data-theme] .pm-ptabs { gap: 4px; }
+  html[data-theme] .pm-ptab { flex-direction: column; gap: 3px; padding: 7px 3px 6px; font-size: 11.5px; border-radius: 10px; }
+  html[data-theme] .pm-ptab span { min-height: 2.4em; display: flex; align-items: center; }
+  html[data-theme] .pm-ptab i { font-size: 11px; }
+}
+html[data-theme="light"] .pm-ptabs { background: var(--bx-paper, #f4f4f5); }
+html[data-theme] .pm-cat-car { color: var(--bx-gold); font-weight: 800; }
+/* a part's page: its drills */
+html[data-theme] .pm-pdr-r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--bx-rule); }
+html[data-theme] .pm-pdr-r b { display: block; font-size: 14px; }
+html[data-theme] .pm-pdr-r > div > span { font-size: 12.5px; color: var(--pm-soft); }
+html[data-theme] .pm-pdr-g { font-weight: 800; }
+html[data-theme] .pm-pdr-r .pm-tk-add { margin: 0; }
+@media (max-width: 560px) { html[data-theme] .pm-pdr-r { grid-template-columns: minmax(0, 1fr) auto; } html[data-theme] .pm-pdr-r .pm-tk-add { grid-column: 1 / -1; justify-self: start; } }
+html[data-theme] .sg-panel:has(> .pm-block) > .pm-keys-part { grid-column: 1 / -1; }

@@ -137,10 +137,10 @@ function rawScale(k, part) {
   if (defOf(k).pct) return [0, 100, false];
   return null; // (another stat from the file: its own values set the scale)
 }
-export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "", rankField = null, ordinal = null, flip = false, raw = false }) {
+export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "", rankField = null, ordinal = null, flip = false, raw = false, only = null }) {
   const box = el("section", { class: `smx ${cls}` });
   const two = sides.length >= 2, many = sides.length > 2; /* (update 1256) three or more (battle royale): each cell shows the leader */
-  const parts = PARTS.filter(([c]) => statsFor(sides, c).length);
+  const parts = PARTS.filter(([c]) => (!only || c === only) && statsFor(sides, c).length); /* (update 1681) only: one part (Player Stats' part pages) */
   if (!parts.length) return null;
   const draw = () => {
     if (!parts.some(([c]) => c === state.part)) state.part = parts.find(([c]) => c === "OTT")?.[0] || parts[0][0]; /* (update 1352: Off the tee first) */
@@ -264,7 +264,8 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         el("span", { class: "smx-corner" }, unit), ...cols.map((l) => el("span", { class: `smx-ch${l === "*" ? " all" : ""}` }, lName(l))),
         ...rows.flatMap((d, ri) => [el("span", { class: `smx-rh${d === "*" ? " all" : ""}` }, dName(d)), ...cols.map((_, ci) => cell(ri, ci))]),
       ]);
-    const segEl = () => el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; }));
+    /* (update 1681) one part only (Player Stats' part pages): no part switch */
+    const segEl = () => parts.length < 2 ? null : el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; }));
     const chipsEl = () => el("div", { class: "smx-chips", role: "group", "aria-label": "Stat" }, stats.map((k) => { const b = el("button", { type: "button", class: `smx-chip${k === stat ? " on" : ""}`, "aria-pressed": String(k === stat) }, short(k)); b.addEventListener("click", () => { state.stat = k; draw(); }); return b; }));
     /* (update 1624) Miss distribution: for each club (All first), the share of the misses left and right, a 100% bar each side
        (and, on Player Stats, the tour's players there under it): missed fairways, then foul balls */
@@ -436,7 +437,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     }
     mount(box, [
       el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, kick), el("h2", { class: "smx-h" }, title)]),
-      el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; })),
+      parts.length < 2 ? null : el("div", { class: "smx-seg", role: "group", "aria-label": "Part of the game" }, parts.map(([c, n]) => { const b = el("button", { type: "button", class: `smx-sb${c === part ? " on" : ""}`, "aria-pressed": String(c === part) }, n); b.addEventListener("click", () => { state.part = c; draw(); }); return b; })),
       el("div", { class: "smx-chips", role: "group", "aria-label": "Stat" }, stats.map((k) => { const b = el("button", { type: "button", class: `smx-chip${k === stat ? " on" : ""}`, "aria-pressed": String(k === stat) }, short(k)); b.addEventListener("click", () => { state.stat = k; draw(); }); return b; })),
       brkChips,
       two ? el("div", { class: "smx-key" }, sides.map((s, i) => el("span", { class: many ? "" : i ? "b" : "a", style: many ? `color:${s.col}` : null }, [el("span", { class: "smx-tag", style: `--c:${s.col}` }, s.tag), ` ${s.name}`])))

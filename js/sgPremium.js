@@ -62,11 +62,13 @@ export function catBlock(S, f) {
   const items = rows.map((x) => {
     const on = S.st.cats.length === 1 && S.st.cats[0] === x.k, pb = pctBetter(x.rank, x.of);
     /* (update 1194) not a button any more; the rank line in the rank slider's colour for that percentile */
-    const b = el("div", { class: `pm-cat static${on ? " on" : ""}`, "aria-label": `${NAME[x.k]}: ${sgTxt(x.v)} strokes per round${x.rank ? `, ranked ${S.ordinal(x.rank)} of ${x.of}` : ""}.` }, [
-      el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, NAME[x.k]), el("span", { class: `pm-cat-v num ${x.v >= 0 ? "gain" : "loss"}` }, sgTxt(x.v))]),
+    /* (update 1681) a card opens that part's page */
+    const b = el("button", { type: "button", class: `pm-cat pm-cat-go${on ? " on" : ""}`, "aria-label": `${NAME[x.k]}: ${sgTxt(x.v)} strokes per round${x.rank ? `, ranked ${S.ordinal(x.rank)} of ${x.of}` : ""}. Open its page.` }, [
+      el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, [NAME[x.k], el("span", { class: "pm-cat-car", "aria-hidden": "true" }, " \u203a")]), el("span", { class: `pm-cat-v num ${x.v >= 0 ? "gain" : "loss"}` }, sgTxt(x.v))]),
       bar(x.v),
       el("div", { class: "pm-cat-sub", style: S.showRanks && x.rank && x.of > 1 ? `color:${pctColor(pctOfRank(x.rank, x.of))}` : null }, [S.showRanks && x.rank ? `${S.ordinal(x.rank)} of ${x.of}` : "", pb != null && S.showRanks ? ` · better than ${pb}%` : ""]),
     ]);
+    b.addEventListener("click", () => goPart(S, x.k, true));
     return b;
   });
   const gains = rows.filter((x) => x.v >= 0.005).sort((a, b) => b.v - a.v), losses = rows.filter((x) => x.v <= -0.005).sort((a, b) => a.v - b.v);
@@ -96,6 +98,7 @@ export function keyStats(S, f) {
   const nc = narrowCats(S), pk = pickedCats(S); /* (update 1225) a part of the game picked: only its stats, no scoring */
   const blocks = [...m.blocks].filter((b) => order.includes(b.cat) && (!nc || pk.includes(b.cat))).sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat));
   const st = S.st; if (!st.ksOpen || typeof st.ksOpen !== "object") st.ksOpen = {};
+  const isOpen = (id) => st.ksOpen[id] ?? nc; /* (update 1681) a part's page: every stat's distances open to start */
   const rowOf = (b, x) => { const v = x.values[0]; if (v == null || !Number.isFinite(v)) return null;
     const others = x.values.slice(1).filter((y) => y != null && Number.isFinite(y)); let rank = null, of = others.length + 1;
     if (x.def.higher != null && others.length >= 10) rank = tieRank(others, v, { higher: x.def.higher !== false, shown: (y) => fmtStat(x.def, y) }); // (update 1398: ties as shown)
@@ -114,17 +117,17 @@ export function keyStats(S, f) {
       const subs = []; for (let k = i + 1; k < b.rows.length && b.rows[k].dist && b.rows[k].key === x.key; k++) subs.push(b.rows[k]);
       const r = rowOf(b, x); if (!r) continue; out.push(r);
       const sr = subs.map((y) => rowOf(b, y)).filter(Boolean);
-      if (sr.length) { const id = `${b.cat}|${x.key}`, box = el("div", { class: "pm-ks-subs", hidden: !st.ksOpen[id] }, sr);
-        const t = el("button", { type: "button", class: "pm-ks-more", "aria-expanded": String(!!st.ksOpen[id]) }, `${st.ksOpen[id] ? "Hide" : "By distance"} (${sr.length})`);
-        t.addEventListener("click", () => { st.ksOpen[id] = !st.ksOpen[id]; box.hidden = !st.ksOpen[id]; t.setAttribute("aria-expanded", String(!!st.ksOpen[id])); t.textContent = `${st.ksOpen[id] ? "Hide" : "By distance"} (${sr.length})`; });
+      if (sr.length) { const id = `${b.cat}|${x.key}`, box = el("div", { class: "pm-ks-subs", hidden: !isOpen(id) }, sr);
+        const t = el("button", { type: "button", class: "pm-ks-more", "aria-expanded": String(!!isOpen(id)) }, `${isOpen(id) ? "Hide" : "By distance"} (${sr.length})`);
+        t.addEventListener("click", () => { st.ksOpen[id] = !isOpen(id); box.hidden = !st.ksOpen[id]; t.setAttribute("aria-expanded", String(!!st.ksOpen[id])); t.textContent = `${st.ksOpen[id] ? "Hide" : "By distance"} (${sr.length})`; });
         out.push(t, box); } }
     return out.length ? el("div", { class: "pm-ks-sec", dataset: { sec: b.cat } }, [el("p", { class: "pm-ks-h" }, SEC[b.cat]), ...out]) : null; }).filter(Boolean);
   /* (update 1263) Scoring Stats: scoring only, no "Scoring" subheader and no "Show additional stats" (a part of the game
      picked still shows its own stats) */
   const shown = nc ? secs : secs.filter((x) => x.dataset.sec === "ROUND");
-  if (!nc) shown.forEach((x) => x.querySelector(":scope > .pm-ks-h")?.remove());
-  return el("section", { class: "pm-block pm-keys" }, [
-    head(nc ? "KEY STATS" : "SCORING STATS", null, S.showRanks ? el("span", { class: "pm-unit" }, "rank") : null),
+  if (!nc || pk.length === 1) shown.forEach((x) => x.querySelector(":scope > .pm-ks-h")?.remove()); /* (update 1681) a part's page: its name is in the heading already */
+  return el("section", { class: `pm-block pm-keys${nc ? " pm-keys-part" : ""}` }, [ /* (update 1681) a part's page: the whole width */
+    head(nc ? (pk.length === 1 ? `EVERY ${(NAME[pk[0]] || pk[0]).toUpperCase()} STAT` : "KEY STATS") : "SCORING STATS", null, S.showRanks ? el("span", { class: "pm-unit" }, "rank") : null),
     shown.length ? el("div", { class: "pm-key-list" }, shown) : el("p", { class: "pm-line muted" }, nc ? "No traditional stats for this part of the game in this data." : "No scoring stats in this data."),
   ]);
 }
@@ -606,6 +609,55 @@ function popParts(S, D, ref, t) {
         if (!worse.length || !better.length) return null;
         b.addEventListener("click", () => dropPracticePop(S, worse.flat(), better.flat(), null, { cat: x.k, title: `Practice \u00b7 ${NAME[x.k]}`, wl: `lower ${worse.length}`, kl: `other ${better.length}`, about: `Where their ${worse.length} lower ${many} ${LOW[x.k]} lose the most against the other ${better.length}, strokes gained per round.` })); return b; })() : null]))]);
 }
+// ======================== (update 1681) Player Stats in five pages: Overall, then one page for each part of the game ========================
+// A tab row under the season pills; each tab shows its strokes gained a round. A part's tab narrows the page to that part (the
+// same as picking it under Filters), so every section below follows it; the page then shows that part's own sections.
+export const PART_TABS = [["", "Overall"], ["OTT", "Off the tee"], ["APP", "Approach"], ["ARG", "Around the green"], ["PUTT", "Putting"]];
+export const partTab = (S) => (S.st.cats.length === 1 ? S.st.cats[0] : S.st.cats.length ? null : "");
+/* switch page; when the row is stuck at the top (or a card below was tapped), the new page opens at its top */
+export function goPart(S, k, toTop = false) {
+  const row = document.querySelector(".pm-ptabs"), top = parseFloat(row?.style.getPropertyValue("--pt-top")) || 0, stuck = row ? row.getBoundingClientRect().top <= top + 1 : false;
+  S.st.cats = k ? [k] : []; S.draw();
+  /* where the row sits in the page when it isn't stuck: just under what comes before it (a stuck row's own place is the top) */
+  if (toTop || stuck) setTimeout(() => { const r = document.querySelector(".pm-ptabs"); if (!r) return; const pv = r.previousElementSibling, at = pv ? pv.getBoundingClientRect().bottom : r.parentElement.getBoundingClientRect().top;
+    window.scrollTo({ top: Math.max(0, window.scrollY + at - (parseFloat(r.style.getPropertyValue("--pt-top")) || 0)), behavior: "auto" }); }, 80);
+}
+/* the site's top bar stays at the top of a phone: the row sticks just under it */
+function ptTop(row) { const rail = document.querySelector(".rail"); let b = 0;
+  if (rail) { const cs = getComputedStyle(rail); if (cs.position === "fixed" || cs.position === "sticky") { const r = rail.getBoundingClientRect(), stuck = cs.position === "sticky" ? Math.max(r.top, parseFloat(cs.top) || 0) : r.top; if (r.height < 200) b = stuck + r.height; } }
+  row.style.setProperty("--pt-top", `${Math.max(0, Math.round(b))}px`); }
+export function partTabs(S, f) {
+  if (!S.me || S.catsAvail.length < 2) return null;
+  const mine = S.nz(applyFilters(S.me.rounds, { ...f, cats: [] })); if (!mine.length) return null;
+  const have = new Set(S.catsAvail.map(([k]) => k)), cur = partTab(S);
+  const row = el("nav", { class: "pm-ptabs", "aria-label": "Part of the game" }, PART_TABS.filter(([k]) => !k || have.has(k)).map(([k, n]) => { const v = S.perRoundOf(mine, k || null), on = k === cur;
+    const b = el("button", { type: "button", class: `pm-ptab${on ? " on" : ""}`, "aria-pressed": String(on) }, [el("span", {}, n), v == null ? null : el("i", { class: `num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))]);
+    b.addEventListener("click", () => { if (!on) goPart(S, k); }); return b; }));
+  requestAnimationFrame(() => { if (row.isConnected) ptTop(row); });
+  if (!window.__ptTop) { window.__ptTop = true; const go = () => { const r = document.querySelector(".pm-ptabs"); if (r) ptTop(r); }; addEventListener("resize", go); addEventListener("scroll", go, { passive: true }); }
+  return row;
+}
+/* (update 1681) a part's page: drills for it, from where their worst rounds in that part lose the most against the others */
+export function partDrills(S, f) {
+  const k = partTab(S); if (!S.me || !k) return null;
+  const { mine } = cats(S, f), ev = !!S.eventMode, many = ev ? "events" : "rounds";
+  if (mine.length < 10) return null;
+  const by = [...mine].map((rd) => ({ rd, v: (rd.shots || []).reduce((t, x) => t + (x.cat === k ? x.sg : 0), 0) })).sort((a, b) => a.v - b.v), m = Math.max(2, Math.round(by.length * 0.2));
+  const worst = by.slice(0, m).map((x) => x.rd), rest = by.slice(m).map((x) => x.rd);
+  const items = dropItems(worst, rest, 3, k).filter((x) => x.drill); if (!items.length) return null;
+  const canAdd = practiceOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}\u2019s`, status = el("p", { class: "pm-foot", "aria-live": "polite" });
+  const add = (x, b) => planEditor([{ drill: { ...x.drill }, goal: null }], whose, async (edited) => { b.disabled = true;
+    try { const { addToPlan } = await import("./practice/plan.js"); const n = await addToPlan(getState(), { items: edited, playerKey: S.me.key, playerLabel: S.me.label });
+      edited.forEach((y) => PLAN_ADDED.add(`${S.me.key}|${y.drill.kind}|${y.drill.dist || ""}|${y.drill.lie || ""}`));
+      mount(status, [`Added ${n} ${n === 1 ? "drill" : "drills"} to ${whose} practice plan. `, el("a", { class: "link", href: isMine(S.me.key) ? "#/practice?tool=PLAN" : `#/practice?tool=PLAN&player=${encodeURIComponent(S.me.key)}` }, "Open Practice \u2192")]); }
+    catch (err) { console.error(err); mount(status, "Couldn\u2019t add that just now. Try again."); b.disabled = false; } });
+  return el("section", { class: "pm-block pm-pdr" }, [head("PRACTICE", `Drills for ${LOW[k]}`),
+    el("p", { class: "pm-line" }, `Where their worst ${m} ${many} ${LOW[k]} lose the most against the other ${rest.length}, strokes gained a round.`),
+    ...items.map((x) => { const b = canAdd ? el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice") : null; b?.addEventListener("click", () => add(x, b));
+      return el("div", { class: "pm-pdr-r" }, [el("div", {}, [el("b", {}, whereOf(x)), el("span", {}, [x.drill.title, el("span", { class: "muted" }, ` \u00b7 ${goalText(x.drill)}`)])]), el("span", { class: "num loss pm-pdr-g" }, `\u2212${x.g.toFixed(2)}`), b]); }),
+    canAdd ? status : el("p", { class: "pm-foot" }, "Drills can be added to the practice plan by the player or their coach.")]);
+}
+
 // ======================== (update 1162; 1163: recommendations in order, each explained) Practice from What if? ========================
 // "How this was worked out": a tap opens it
 function howBox(lines) { return el("details", { class: "pm-how" }, [el("summary", {}, "How this was worked out"), ...lines.filter(Boolean).map((t) => el("p", {}, t))]); }
@@ -740,11 +792,7 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
   const q = (sel) => heroEl.querySelector(sel), chips = [...heroEl.querySelectorAll(".hero-chip")];
   const rankChip = q(".rank-chip"), formChip = chips.find((b) => /^Form:/.test(b.textContent)), chart = q(".hero-chart"), foot = q(".hero-foot"), ins = q(".hero-insights");
   const st = S.st, open = () => { st.panelOpen = true; S.draw(); };
-  /* (update 1165) no name block (the top bar names the player); the season and the category are drop-downs; Filters opens the rest */
-  /* (update 1166) the drop-downs are our own pill menus, not the phone's picker */
-  const sel = pmSel;
-  const cCur = [...st.cats].join("+");
-  const catSel = S.catsAvail.length < 2 ? null : sel("Category", "", [["", "All categories"], ...S.catsAvail.map(([k]) => [k, NAME[k] || k]), ...(st.cats.length > 1 ? [[cCur, st.cats.map((k) => NAME[k] || k).join(" + ")]] : [])], cCur, (v) => { st.cats = v ? v.split("+") : []; S.draw(); });
+  /* (update 1165) no name block (the top bar names the player); the season is a drop-down; Filters opens the rest (update 1681: the part of the game is the tab row) */
   const pageHead = pmPageHead(S, opt); /* (update 1203: shared with the Rankings page) */
   const v = S.metric(mine), r = S.rankAmong(slicedField, S.me.key);
   const kick = `${st.cats.length ? st.cats.map((k) => [NAME[k] || k, ...distsOf(S, k)].join(" \u00b7 ")).join(" + ").toUpperCase() : "SG: TOTAL"} · PER ROUND`; /* (update 1225: the distances picked too) */
@@ -828,7 +876,7 @@ export function shotMapBlock(S, mine, f) {
   let rankField = null;
   if (S.showRanks && f) { try { const { field } = cats(S, f); rankField = S.rankedField(field).filter((p) => p.key !== S.me.key).map((p) => p.rounds).filter((r) => r?.length); } catch { rankField = null; } }
   if (S.opts?.tourPool?.rounds?.length && (S.opts.entered || !rankField?.length)) rankField = S.opts.tourPool.rounds; /* (update 1434) entered rounds: ranked among the tour's players, as the tour's shot map */
-  return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, rankField, ordinal: S.ordinal, flip: true, raw: !!S.opts?.entered || mine.every((r) => r.tour === "Practice") /* (update 1453: "Me": the values as bars, not ranks; (update 1454) and the Stats page's Practice tour, where the entered rounds join the tour file's dashboard without "entered") */, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block pm-smap" }); /* (update 1265) lies down the side, distances across; full width */
+  return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, rankField, ordinal: S.ordinal, flip: true, only: partTab(S) || null, /* (update 1681) a part's page: that part only */ raw: !!S.opts?.entered || mine.every((r) => r.tour === "Practice") /* (update 1453: "Me": the values as bars, not ranks; (update 1454) and the Stats page's Practice tour, where the entered rounds join the tour file's dashboard without "entered") */, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block pm-smap" }); /* (update 1265) lies down the side, distances across; full width */
 }
 // ---- SG trends by product: a bar a round / event / month / year; bars since the last change of product in gold ----
 export function productBlock(S, mine) {
