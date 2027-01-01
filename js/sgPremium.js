@@ -1,7 +1,7 @@
 // (update 1160) The new Player Stats blocks: strokes gained by category, Key Stats, Getting better or worse,
 // and Gap to a rank. Each function takes S first: the Stats page's state and helpers (see sgDashboard.js).
 import { tieRank } from "./rankTie.js"; // (update 1398)
-import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor, gearInfo } from "./sgShared.js";
+import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceAddOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor, gearInfo } from "./sgShared.js";
 import { officialBest, EDIT, canEditProducts, prodTable, productEditPanel } from "./sgDetail.js"; // (update 1167; 1181: the product table and Edit)
 import { statDef, fmtStat } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
@@ -209,7 +209,7 @@ export function recentBestBlock(S, f) {
     if (dr) dr.from = mode === "stretch" ? "best stretch" : "best rounds"; items.push({ ...x, drill: dr, sig: `${S.me.key}|${x.c}|${x.d || ""}` }); }
   const maxK = Math.min(10, new Set(gaps.map((x) => { const dr = drillFor(x.c, x.d, null); return dr ? `${dr.kind}|${dr.dist || ""}|${dr.title}` : `${x.c}|${x.d}`; })).size);
   gaps.length = items.length;
-  const canAdd = practiceOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}’s`;
+  const canAdd = practiceAddOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}’s`;
   const status = el("p", { class: "pm-foot", "aria-live": "polite" });
   const ticked = () => items.filter((x) => x.drill && !st.rbOff[x.sig]);
   const go = el("button", { type: "button", class: "pm-cta" });
@@ -375,7 +375,7 @@ function dropPractice(S, worst, kept, sel) {
   const st = S.st, K = Math.max(1, Math.min(10, Number(st.dpK) || 3)); /* (update 1655) as many as picked (3 to start) */
   const items = dropItems(worst, kept, K), maxK = dropItems(worst, kept, 10).length;
   if (!items.length) return []; if (!st.dpOff || typeof st.dpOff !== "object") st.dpOff = {};
-  const canAdd = practiceOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}\u2019s`;
+  const canAdd = practiceAddOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}\u2019s`;
   const sig = (x) => `${S.me.key}|${x.c}|${x.d || ""}`, ticked = () => items.filter((x) => x.drill && !st.dpOff[sig(x)]);
   const status = el("p", { class: "pm-foot", "aria-live": "polite" }), go = el("button", { type: "button", class: "pm-cta" });
   const label = () => { const n = ticked().length; go.textContent = `Create practice session \u00b7 ${n} ${n === 1 ? "drill" : "drills"}`; go.disabled = !n; };
@@ -458,7 +458,7 @@ export function takeBlock(S, D) {
   const chart = sized("pm-drop-c", (w) => drawChart(Math.max(280, w)));
   const key = el("div", { class: "pm-key" }, [el("span", { class: "pm-sw loss" }), `${Many} to drop`, el("span", { class: "pm-sw mid" }), `${Many} kept`]);
   // each part of the game: the better rounds against the worse, per round, with its own + Practice
-  const canP = practiceOpen(S.me.key);
+  const canP = practiceAddOpen(S.me.key);
   const pcs = lo.length && hi.length ? pickedCats(S) : [];
   /* (update 1683) one part (its own page): a row for each distance in it, strokes gained per round there in the kept and the dropped rounds */
   const byDist = pcs.length === 1, pk0 = pcs[0];

@@ -6,7 +6,7 @@
 import { tieRank } from "./rankTie.js"; // (update 1398: ties as shown)
 import { radarSvg, groupBars } from "./miniCharts.js"; // (update 751)
 import { radar, radarKey, catVals, yearSplit, trendArrow } from "./radarChart.js"; // (update 611; 613: the arrow)
-import { el, mount, infoTip, CATEGORIES, drillFor, drillLine, practiceOpen, isMine, getState, planEditor, PLAN_ADDED, syncPlan, goalStatsFor, statDef, LEVELS } from "./sgShared.js";
+import { el, mount, infoTip, CATEGORIES, drillFor, drillLine, practiceAddOpen, isMine, getState, planEditor, PLAN_ADDED, syncPlan, goalStatsFor, statDef, LEVELS } from "./sgShared.js";
 import { formN } from "./defs.js"; // (update 814: the shared form window)
 
 const CAT = Object.fromEntries(CATEGORIES);
@@ -111,7 +111,7 @@ export function focusView(S, mine, slicedField, f = {}, everyYear = null) {
   const bs = buckets(recent, on).filter((b) => b.att >= 0.5); // (shots they face at least every other round)
   const losses = bs.filter((b) => b.perRd < -0.02).sort((a, b) => a.perRd - b.perRd).slice(0, 3);
   const gains = bs.filter((b) => b.perRd > 0.02).sort((a, b) => b.perRd - a.perRd).slice(0, 2);
-  const canAdd = practiceOpen(me.key);
+  const canAdd = practiceAddOpen(me.key);
   // (update 472) where a drill's goal comes from (update 473: their best stretch first, below): their "Best on Tour" rounds for that part of the game (the best of
   // their rounds that together rank #1, as in Elite Round Share), if there are 5 or more; else "Contender", then
   // "Tour Championship", then "Signature event"; none of those with 5 rounds: their best 10 rounds. The first of those

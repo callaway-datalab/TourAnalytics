@@ -1,6 +1,6 @@
 // (sgDashboard split) The Path table: the last N rounds against a level's rounds (or the rest, or the best stretch), with what-ifs.
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
-import { CATEGORIES, LEVELS, MIX_CAUSE, PLAN_ADDED, PLAN_SEEN, syncPlan, bucketsOf, distLead, drillFor, drillLine, el, fmtStat, getState, goalStatsFor, groupSplit, infoTip, isMine, kv, mixLead, mount, planEditor, practiceOpen, sgn2, statDef } from "./sgShared.js";
+import { CATEGORIES, LEVELS, MIX_CAUSE, PLAN_ADDED, PLAN_SEEN, syncPlan, bucketsOf, distLead, drillFor, drillLine, el, fmtStat, getState, goalStatsFor, groupSplit, infoTip, isMine, kv, mixLead, mount, planEditor, practiceAddOpen, sgn2, statDef } from "./sgShared.js";
 
 /* (update 338) Path back to Elite: the player's last N rounds (10 to start; changeable) against their elite rounds. The gap
  * in strokes, where it comes from (biggest first) with a target in plain stats for each, what hurts in their other rounds
@@ -161,7 +161,7 @@ export function pathBack(S, elite, season, cat, lv = null, { rest = false, best 
   // (update 342) where Practice is open: add a drill (or all of them) to the practice plan, with a goal for each
   const shown = there ? [] : prios.flatMap((p) => p.drills);
   const sig = (x) => `${S.me?.key}|${x.drill.kind}|${x.drill.dist || ""}|${x.drill.lie || ""}`;
-  const canAdd = practiceOpen(S.me?.key); // (update 371: the admin, or a coach of this player with Allow coaching)
+  const canAdd = practiceAddOpen(S.me?.key); // (update 1690: the player themselves, or a coach of this player with Allow coaching)
   const mineNow = isMine(S.me?.key);
   const whose = mineNow || !S.me?.label ? "your" : `${S.me.label}\u2019s`;
   const status = el("p", { class: "muted small bs-plan-status" });
