@@ -161,7 +161,7 @@ export function pathBack(S, elite, season, cat, lv = null, { rest = false, best 
   // (update 342) where Practice is open: add a drill (or all of them) to the practice plan, with a goal for each
   const shown = there ? [] : prios.flatMap((p) => p.drills);
   const sig = (x) => `${S.me?.key}|${x.drill.kind}|${x.drill.dist || ""}|${x.drill.lie || ""}`;
-  const canAdd = practiceAddOpen(S.me?.key); // (update 1690: the player themselves, or a coach of this player with Allow coaching)
+  const canAdd = practiceAddOpen(S.me?.key); // (update 1691: the admin, the player themselves, or a coach of this player with Allow coaching)
   const mineNow = isMine(S.me?.key);
   const whose = mineNow || !S.me?.label ? "your" : `${S.me.label}\u2019s`;
   const status = el("p", { class: "muted small bs-plan-status" });

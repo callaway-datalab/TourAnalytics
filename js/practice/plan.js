@@ -44,9 +44,9 @@ export function planOwner(state) {
 export const practiceOpen = (playerKey = null) => !!window.__taCanPractice
   || (!!playerKey && playerKey === window.__taSelfKey) // (update 372: your own stats, into your own plan)
   || (!!playerKey && !!window.__taCoach && (window.__taTeamKeys || []).includes(playerKey));
-/** (update 1690) "+ Practice" and "Create practice session" on the stats pages: only the player themselves, or someone with
- *  Allow coaching for a player they work with (not the admin for everyone: a tour player's plan is read by no one). */
-export const practiceAddOpen = (playerKey = null) => !!playerKey && (playerKey === window.__taSelfKey || (!!window.__taCoach && (window.__taTeamKeys || []).includes(playerKey)));
+/** (update 1690) "+ Practice" and "Create practice session" on the stats pages: the player themselves, someone with Allow
+ *  coaching for a player they work with, or (update 1691) the admin (not while previewing a portal). */
+export const practiceAddOpen = (playerKey = null) => !!playerKey && (!!window.__taCanPractice || playerKey === window.__taSelfKey || (!!window.__taCoach && (window.__taTeamKeys || []).includes(playerKey)));
 /** Is this player the person looking (their own stats)? */
 export const isMine = (playerKey) => !!playerKey && playerKey === window.__taSelfKey;
 /** (update 371) Whose plan a drill goes to: your own (your own stats), else that player's (practice/{playerKey}/plan). */
