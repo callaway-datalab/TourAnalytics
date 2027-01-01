@@ -514,15 +514,17 @@ export function takeBlock(S, D) {
   const rowsEl = parts.map((x, i) => el("div", { class: `pm-tk-row${i === 0 && x.g > 0 ? " top" : ""}` }, [el("div", {}, [el("h4", {}, catLabel(S, x.k)), practiceBtn(x.k)]),
     el("div", { class: "pm-tk-pair" }, [ln(x.a, "mid"), ln(x.b, "bad")]), el("div", { class: "pm-tk-gap num" }, [x.g.toFixed(2), el("small", {}, `a ${one}`)])]));
   const tot = parts.reduce((t, x) => t + Math.max(0, x.g), 0), top = parts[0];
-  const say = top && top.g > 0 && tot > 0 ? el("p", { class: "pm-tk-say" }, [el("b", {}, catLabel(S, top.k)), ` is where the bad ${many} go wrong the most: ${Math.round((top.g / tot) * 100)}% of the gap.`, canP ? " Each part\u2019s + Practice adds drills for it." : ""]) : null;
-  const panel = parts.length ? el("div", {}, [el("div", { class: "pm-tk-sub" }, [el("span", {}, `Where the bad ${many} go wrong`), el("em", {}, `per ${one}`)]),
+  /* (update 1682) a part's own page: one part, so no "where it goes wrong most" line, and its row is "Kept against dropped" */
+  const solo = parts.length === 1;
+  const say = !solo && top && top.g > 0 && tot > 0 ? el("p", { class: "pm-tk-say" }, [el("b", {}, catLabel(S, top.k)), ` is where the bad ${many} go wrong the most: ${Math.round((top.g / tot) * 100)}% of the gap.`, canP ? " Each part\u2019s + Practice adds drills for it." : ""]) : null;
+  const panel = parts.length ? el("div", {}, [el("div", { class: "pm-tk-sub" }, [el("span", {}, solo ? "Kept against dropped" : `Where the bad ${many} go wrong`), el("em", {}, `per ${one}`)]),
     el("div", { class: "pm-tk-lg" }, [el("span", {}, [el("i", { class: "mid" }), `Kept ${hiN}`]), el("span", {}, [el("i", { class: "bad" }), `Dropped ${loN}`])]), ...rowsEl, say]) : null;
   // Look closer: three pop-ups, against the player at the rank picked
   const t = sel ? sel.t : targets[0], ref = refUnits(S, D, t), cats0 = pickedCats(S);
   const closer = (ref && ref.length >= 8 && cats0.length) ? el("div", { class: "pm-tk-closer" }, [el("p", { class: "pm-tk-sub" }, "Look closer"), el("div", { class: "pm-tk-cbs" }, [
-    ["Blow-ups", `which shots cause the bad ${many}`, () => popBlow(S, D, ref, t)], [`Best ${many}`, `what\u2019s theirs, against #${t}`, () => popBest(S, D, ref, t)], ["Part by part", `bad days or normal days, against #${t}`, () => popParts(S, D, ref, t)]].map(([h, s, fn]) => {
+    ["Blow-ups", `which shots cause the bad ${many}`, () => popBlow(S, D, ref, t)], [`Best ${many}`, `what\u2019s theirs, against #${t}`, () => popBest(S, D, ref, t)], ["Part by part", `bad days or normal days, against #${t}`, () => popParts(S, D, ref, t)]].filter((x) => cats0.length > 1 || x[0] !== "Part by part") /* (update 1682) one part's page: no Part by part */.map(([h, s, fn]) => {
     const b = el("button", { type: "button", class: "pm-tk-cb" }, [el("span", {}, [el("b", {}, h), el("span", {}, s)]), el("i", { "aria-hidden": "true" }, "\u203a")]); b.addEventListener("click", fn); return b; }))]) : null;
-  return el("section", { class: "pm-block pm-drop pm-take" }, [H(`How many bad ${many} cost them, and where`),
+  return el("section", { class: "pm-block pm-drop pm-take" }, [H(partTab(S) ? `How many bad ${LOW[partTab(S)]} ${many} cost them` : `How many bad ${many} cost them, and where`),
     el("p", { class: "pm-line" }, [el("b", {}, lead), now]),
     el("div", { class: "pm-tk-ctl" }, [el("div", {}, [el("p", { class: "pm-stp-l" }, "Reach"), tg])]),
     el("div", { class: "pm-tk-grid" }, [el("div", {}, [tiles, el("div", { class: "pm-tk-sub" }, [el("span", {}, `Every ${one}`), el("em", {}, "worst \u2192 best")]), key, chart, info]), panel]),
@@ -612,7 +614,8 @@ function popParts(S, D, ref, t) {
 // ======================== (update 1681) Player Stats in five pages: Overall, then one page for each part of the game ========================
 // A tab row under the season pills; each tab shows its strokes gained a round. A part's tab narrows the page to that part (the
 // same as picking it under Filters), so every section below follows it; the page then shows that part's own sections.
-export const PART_TABS = [["", "Overall"], ["OTT", "Off the tee"], ["APP", "Approach"], ["ARG", "Around the green"], ["PUTT", "Putting"]];
+/* (update 1682) short names, as the Rankings page's category filters: TOTAL / OTT / APP / ARG / PUTT (the full name is the tooltip) */
+export const PART_TABS = [["", "TOTAL", "Overall"], ["OTT", "OTT", "Off the tee"], ["APP", "APP", "Approach"], ["ARG", "ARG", "Around the green"], ["PUTT", "PUTT", "Putting"]];
 export const partTab = (S) => (S.st.cats.length === 1 ? S.st.cats[0] : S.st.cats.length ? null : "");
 /* switch page; when the row is stuck at the top (or a card below was tapped), the new page opens at its top */
 export function goPart(S, k, toTop = false) {
@@ -630,32 +633,12 @@ export function partTabs(S, f) {
   if (!S.me || S.catsAvail.length < 2) return null;
   const mine = S.nz(applyFilters(S.me.rounds, { ...f, cats: [] })); if (!mine.length) return null;
   const have = new Set(S.catsAvail.map(([k]) => k)), cur = partTab(S);
-  const row = el("nav", { class: "pm-ptabs", "aria-label": "Part of the game" }, PART_TABS.filter(([k]) => !k || have.has(k)).map(([k, n]) => { const v = S.perRoundOf(mine, k || null), on = k === cur;
-    const b = el("button", { type: "button", class: `pm-ptab${on ? " on" : ""}`, "aria-pressed": String(on) }, [el("span", {}, n), v == null ? null : el("i", { class: `num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))]);
+  const row = el("nav", { class: "pm-ptabs", "aria-label": "Part of the game" }, PART_TABS.filter(([k]) => !k || have.has(k)).map(([k, n, full]) => { const v = S.perRoundOf(mine, k || null), on = k === cur;
+    const b = el("button", { type: "button", class: `pm-ptab${on ? " on" : ""}`, "aria-pressed": String(on), title: full, "aria-label": `${full}${v == null ? "" : `, ${sgTxt(v)}`}` }, [el("span", {}, n), v == null ? null : el("i", { class: `num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))]);
     b.addEventListener("click", () => { if (!on) goPart(S, k); }); return b; }));
   requestAnimationFrame(() => { if (row.isConnected) ptTop(row); });
   if (!window.__ptTop) { window.__ptTop = true; const go = () => { const r = document.querySelector(".pm-ptabs"); if (r) ptTop(r); }; addEventListener("resize", go); addEventListener("scroll", go, { passive: true }); }
   return row;
-}
-/* (update 1681) a part's page: drills for it, from where their worst rounds in that part lose the most against the others */
-export function partDrills(S, f) {
-  const k = partTab(S); if (!S.me || !k) return null;
-  const { mine } = cats(S, f), ev = !!S.eventMode, many = ev ? "events" : "rounds";
-  if (mine.length < 10) return null;
-  const by = [...mine].map((rd) => ({ rd, v: (rd.shots || []).reduce((t, x) => t + (x.cat === k ? x.sg : 0), 0) })).sort((a, b) => a.v - b.v), m = Math.max(2, Math.round(by.length * 0.2));
-  const worst = by.slice(0, m).map((x) => x.rd), rest = by.slice(m).map((x) => x.rd);
-  const items = dropItems(worst, rest, 3, k).filter((x) => x.drill); if (!items.length) return null;
-  const canAdd = practiceOpen(S.me.key), whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}\u2019s`, status = el("p", { class: "pm-foot", "aria-live": "polite" });
-  const add = (x, b) => planEditor([{ drill: { ...x.drill }, goal: null }], whose, async (edited) => { b.disabled = true;
-    try { const { addToPlan } = await import("./practice/plan.js"); const n = await addToPlan(getState(), { items: edited, playerKey: S.me.key, playerLabel: S.me.label });
-      edited.forEach((y) => PLAN_ADDED.add(`${S.me.key}|${y.drill.kind}|${y.drill.dist || ""}|${y.drill.lie || ""}`));
-      mount(status, [`Added ${n} ${n === 1 ? "drill" : "drills"} to ${whose} practice plan. `, el("a", { class: "link", href: isMine(S.me.key) ? "#/practice?tool=PLAN" : `#/practice?tool=PLAN&player=${encodeURIComponent(S.me.key)}` }, "Open Practice \u2192")]); }
-    catch (err) { console.error(err); mount(status, "Couldn\u2019t add that just now. Try again."); b.disabled = false; } });
-  return el("section", { class: "pm-block pm-pdr" }, [head("PRACTICE", `Drills for ${LOW[k]}`),
-    el("p", { class: "pm-line" }, `Where their worst ${m} ${many} ${LOW[k]} lose the most against the other ${rest.length}, strokes gained a round.`),
-    ...items.map((x) => { const b = canAdd ? el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice") : null; b?.addEventListener("click", () => add(x, b));
-      return el("div", { class: "pm-pdr-r" }, [el("div", {}, [el("b", {}, whereOf(x)), el("span", {}, [x.drill.title, el("span", { class: "muted" }, ` \u00b7 ${goalText(x.drill)}`)])]), el("span", { class: "num loss pm-pdr-g" }, `\u2212${x.g.toFixed(2)}`), b]); }),
-    canAdd ? status : el("p", { class: "pm-foot" }, "Drills can be added to the practice plan by the player or their coach.")]);
 }
 
 // ======================== (update 1162; 1163: recommendations in order, each explained) Practice from What if? ========================

@@ -144,7 +144,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
   if (!parts.length) return null;
   const draw = () => {
     if (!parts.some(([c]) => c === state.part)) state.part = parts.find(([c]) => c === "OTT")?.[0] || parts[0][0]; /* (update 1352: Off the tee first) */
-    const part = state.part, stats = statsFor(sides, part).filter((k) => (!flip || !POP_ONLY.has(k)) && !(k === MISSD && part === "PUTT" && two)); /* (update 1359) Stats page: no launch-number chips */
+    const part = state.part, stats = statsFor(sides, part).filter((k) => (!flip || !POP_ONLY.has(k) || part === "OTT") && !(k === MISSD && part === "PUTT" && two)); /* (update 1359) Stats page: no launch-number chips; (update 1682) but Off the tee has them (ball speed, back spin, launch, side angle, apex) */
     if (!stats.includes(state.stat)) state.stat = stats.includes(SGR) ? SGR : stats[0]; /* (update 1335: SG/Round first) */ /* (update 1268) strokes gained a shot first (Approach is the first part shown) */
     const stat = state.stat, def = defOf(stat), { ds, ls, bs } = axes(sides, part, stat);
     // (update 1325) Putting, one break at a time (Player Stats): the Break buttons under the lie's

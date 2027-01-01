@@ -3,7 +3,6 @@
 import { tieAt } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { CATEGORIES, SUMMARY, applyFilters, el, fmtSG, infoTip, mount, rank, sgColor, sgPerRound } from "./sgShared.js";
 import { scatterSvg } from "./miniCharts.js"; // (update 750)
-import { formWord } from "./sg.js"; // (update 670)
 import { formUnits } from "./sgHero.js"; // (update 673: the same stretches as the Form pill)
 import { formN } from "./defs.js"; // (update 814: the shared form window)
 
@@ -59,62 +58,6 @@ export function rankAmong(S, slicedField, key, cat = null) {
   // (update 1395) the same shown value shares a rank (as the Rankings page): the first player on that value's place
   if (i > 0) { const shown = (v) => { try { return S.isSG?.() ? fmtSG(v) : S.fmtV(v); } catch { return String(v); } }, k = shown(vals[i].v); while (i > 0 && shown(vals[i - 1].v) === k) i--; }
   return { rank: i >= 0 ? i + 1 : null, of: vals.length, leader: vals[0] || null, vals };
-}
-export function summaryBox(S, mine, slicedField) {
-  const lines = [];
-  const cats = CATEGORIES.filter(([k]) => !S.st.cats.length || S.st.cats.includes(k));
-  const what = S.describe();
-  if (S.me && mine && mine.length) {
-    const name = S.me.label || "This player";
-    const total = S.perRoundOf(mine), r = S.rankAmong(slicedField, S.me.key);
-    lines.push(`${name} ${S.sgWord(total)} over ${mine.length} ${mine.length === 1 ? "round" : "rounds"} (${what})${r.rank && r.of > 1 ? `, ${S.ordinal(r.rank)} of ${r.of} players` : ""}.`);
-    if (cats.length > 1) {
-      const byCat = cats.map(([k, l]) => ({ l, v: S.perRoundOf(mine, k), rk: S.rankAmong(slicedField, S.me.key, k) })).filter((x) => x.v != null).sort((a, b) => b.v - a.v);
-      if (byCat.length > 1) {
-        const best = byCat[0], worst = byCat[byCat.length - 1];
-        lines.push(`Strongest: ${best.l} (${fmtSG(best.v)}${best.rk.rank && best.rk.of > 1 ? `, ${S.ordinal(best.rk.rank)}` : ""}). Weakest: ${worst.l} (${fmtSG(worst.v)}${worst.rk.rank && worst.rk.of > 1 ? `, ${S.ordinal(worst.rk.rank)}` : ""}).`);
-      }
-    } else if (cats.length === 1) {
-      // one category: its best and worst distances
-      const k = cats[0][0], m = new Map();
-      for (const rd of mine) for (const x of rd.shots) if (x.cat === k && x.dist) m.set(x.dist, (m.get(x.dist) || 0) + x.sg);
-      const ds = [...m].map(([d, t]) => ({ d, v: t / mine.length })).sort((a, b) => b.v - a.v);
-      if (ds.length > 1) lines.push(`Best from ${ds[0].d} (${fmtSG(ds[0].v)} per round); lowest from ${ds[ds.length - 1].d} (${fmtSG(ds[ds.length - 1].v)}).`);
-    }
-    // form: the last 20 rounds against the 20 before them
-    // (update 673) worked out exactly as the hero card's Form pill (the DP World Tour: by event, 5 against 5 and 20 against
-    // 20; others: 20 rounds against 20 and 50 against 50), so the two always say the same
-    const ordered = [...mine].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    const fu = formUnits(S, ordered), ev = S.eventMode, U = ev ? "events" : "rounds";
-    const n = Math.min(formN(ev), Math.floor(fu.length / 2)); // (update 694: Form, 12 against 12 (3 events against 3))
-    if (n >= (ev ? 1 : 2)) {
-      const val = (us) => S.perRoundOf(us.flat());
-      const last = val(fu.slice(-n)), prev = val(fu.slice(-2 * n, -n)), ch = last - prev;
-      // (update 670) the form word: this change and the overall direction (the last 50 against the 50 before)
-      const nL = Math.min(ev ? 12 : 48, Math.floor(fu.length / 2)), L = nL > n ? val(fu.slice(-nL)) - val(fu.slice(-2 * nL, -nL)) : null;
-      const w = formWord(ch, L)?.[0] || "Steady";
-      lines.push(Math.abs(ch) < 0.05 ? `Form: ${w}. ${fmtSG(last)} per round over the last ${n} ${U}, about the same as the ${n} before.`
-        : `Form: ${w}. ${fmtSG(last)} per round over the last ${n} ${U}, against ${fmtSG(prev)} in the ${n} before (${ch > 0 ? "better" : "worse"} by ${Math.abs(ch).toFixed(2)})${L != null ? `; ${L >= 0 ? "up" : "down"} ${Math.abs(L).toFixed(2)} over the last ${nL} against the ${nL} before` : ""}.`);
-      const sl = S.steadinessLine(ordered, Math.min(20, Math.floor(ordered.length / 2))); if (sl) lines.push(sl); // (steadiness: round to round, 20 against 20)
-    }
-  } else {
-    // no player picked: the group
-    const r = S.rankAmong(slicedField, null);
-    if (!r.of) return null;
-    const avg = r.vals.reduce((t, x) => t + x.v, 0) / r.of;
-    const lead = slicedField.find((p) => p.key === r.leader?.key);
-    const last = r.vals[r.vals.length - 1], lastP = slicedField.find((p) => p.key === last?.key);
-    lines.push(`${r.of} players (${what}). Leader: ${lead?.label || "\u2014"} (${fmtSG(r.leader.v)} per round)${r.of > 1 && lastP ? `; last: ${lastP.label} (${fmtSG(last.v)})` : ""}. Group average: ${fmtSG(avg)}.`);
-    if (cats.length > 1) {
-      const nameOf = (key) => slicedField.find((p) => p.key === key)?.label || "\u2014";
-      const spread = cats.map(([k, l]) => { const v = S.rankAmong(slicedField, null, k).vals; return v.length > 1 ? { l, hi: v[0], lo: v[v.length - 1] } : null; }).filter(Boolean).sort((a, b) => (b.hi.v - b.lo.v) - (a.hi.v - a.lo.v));
-      if (spread.length) lines.push(`Biggest gap between players: ${spread[0].l}, from ${nameOf(spread[0].hi.key)} (${fmtSG(spread[0].hi.v)}) to ${nameOf(spread[0].lo.key)} (${fmtSG(spread[0].lo.v)}) per round.`);
-    }
-    /* (update 1112) the player picked in the header: where they stand (no "pick a player" with one picked) */
-    { const pk = S.picked, i = pk ? r.vals.findIndex((x) => x.key === pk.key) : -1; if (i >= 0) lines.push(`${pk.label}: ${S.ordinal(tieAt(r.vals, i, (x) => x.v))} of ${r.of} (${fmtSG(r.vals[i].v)} per round).`); } // (update 1398)
-  }
-  if (!lines.length) return null;
-  return el("section", { class: "panel sg-summary" }, [el("h3", {}, "Summary"), ...lines.map((t) => el("p", {}, t))]);
 }
 export function longestStretches(S, slicedField, cat) {
   if (S.stretchesMemo.src !== slicedField) { S.stretchesMemo.src = slicedField; S.stretchesMemo.map = new Map(); }

@@ -1,64 +1,24 @@
 // (sgDashboard split) The category detail: stat blocks, trends, rankings, SG Trends by Product, SG by Club.
 // Each function takes S first: the Stats page's state and helpers (see sgDashboard.js), read live.
-import { tieAt, tieRanks } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
+import { tieAt } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { LEAVE_SCALE, catName, el, fmtSG, gearInfo, gearList, getState, groupObs, infoTip, leaveHistogram, leavePoints, localDay, missSplit, nf1, shortDate, sliceTotals, statAgg, trend } from "./sgShared.js";
 import { saveMin } from "./minRounds.js"; // (update 1260)
 import { formN, pctColor, pctOfRank } from "./defs.js"; // (update 814: the shared form window)
 
-/* ------------------------------ category detail ------------------------------ */
-export function detailBlocks(S, mine, slicedField) {
-  const blocks = [];
-  const cat = S.st.cats.length === 1 ? S.st.cats[0] : ""; // one category: its full detail
-  if (!cat) {
-    // (update 444) no SG by Category or SG by Lie charts: the SG Trends chart is the one chart kept
-    // (update 218) SG by Club: only with one category picked (below)
-    // (update 229) the stats table with no category: SG: Total and each category, and the scoring averages
-    blocks.unshift(S.panelBox(S.describe(), S.fullStatTable(mine, "", slicedField)), el("section", { class: "panel sg-box" }, S.fullStatTable(mine, "", slicedField, "elite")));
-  } else {
-    // (update 227) one full table, as on Compare (one column: this player): strokes gained per round in this part of the
-    // game and at each distance, then every stat recorded for it (all distances, then each distance)
-    blocks.push(S.panelBox(S.describe(), S.fullStatTable(mine, cat, slicedField)), el("section", { class: "panel sg-box" }, S.fullStatTable(mine, cat, slicedField, "elite")));
-
-    const visuals = [];
-    if (cat === "OTT") { const miss = missSplit(mine, S.idx); if (miss) visuals.push(S.panelBox("Miss Tendencies", S.missBar(miss))); }
-    if (cat === "APP" || cat === "ARG") {
-      const pts = leavePoints(mine, S.idx, cat);
-      if (pts) visuals.push(S.panelBox("Leave Distribution (ft)", S.chartBox((c) => S.scatterChart(c, pts, LEAVE_SCALE[cat]), "tall")));
-      else { const hist = leaveHistogram(mine, S.idx, cat); if (hist) visuals.push(S.panelBox("Leave Distribution (ft)", S.chartBox((c, as) => S.barChart(c, hist.map((h) => h.label), hist.map((h) => h.count), { single: "blue", title: "Shots", as }), "", `${cat}-leave`))); }
-    }
-    // (update 444) no SG by distance / lie / … bar charts
-    // (update 299) no SG by Club chart: products are on SG Trends (Show Product)
-    if (visuals.length) blocks.push(el("div", { class: "sg-grid" }, visuals));
+/* (update 1682) a part's charts on their own (Miss Tendencies, Leave Distribution): Player Stats shows only these from here, so it
+   no longer builds the full stats tables and the trend chart each time it draws */
+export function detailVisuals(S, mine) {
+  const cat = S.st.cats.length === 1 ? S.st.cats[0] : ""; if (!cat) return null;
+  const visuals = [];
+  if (cat === "OTT") { const miss = missSplit(mine, S.idx); if (miss) visuals.push(S.panelBox("Miss Tendencies", S.missBar(miss))); }
+  if (cat === "APP" || cat === "ARG") {
+    const pts = leavePoints(mine, S.idx, cat);
+    if (pts) visuals.push(S.panelBox("Leave Distribution (ft)", S.chartBox((c) => S.scatterChart(c, pts, LEAVE_SCALE[cat]), "tall")));
+    else { const hist = leaveHistogram(mine, S.idx, cat); if (hist) visuals.push(S.panelBox("Leave Distribution (ft)", S.chartBox((c, as) => S.barChart(c, hist.map((h) => h.label), hist.map((h) => h.count), { single: "blue", title: "Shots", as }), "", `${cat}-leave`))); }
   }
-
-  // (update 445) always by product (no Show Product button); the plain chart only when no shot has a product on it
-  const prodOn = mine.some((rd) => rd.shots.some((x) => x.gear || x.ball));
-  // (update 302) Show Product: its own toggle, to the right of the Round / Event / Month / Year pills
-  const toggles = el("div", { class: "trend-row" }, [
-    el("div", { class: "subnav small trend-toggles" }, [["round", "Round"], ["event", "Event"], ["month", "Month"], ["year", "Year"]].filter(([v]) => !(S.eventView && v === "round")).map(([v, l]) => { /* (update 523) */
-      const a = el("a", { href: "#", "aria-current": v === S.st.trendBy ? "page" : null }, l);
-      a.addEventListener("click", (e) => { e.preventDefault(); S.st.trendBy = v; S.draw(); });
-      return a;
-    })),
-  ]);
-  if (prodOn || mine.length) { blocks.push(S.productTrend(mine, cat, toggles)); return blocks; } // (update 857: SG Trends by Product for every year; a season without product data shows its bars in grey) void prodOn;
-  const t = trend(mine, cat || null, S.st.trendBy);
-  // Each round / event / month / year: the best result there (Top 1), the average of the best few (Top 10 …)
-  // or of everyone (All), among the players who played it, this player included (so if they had the best
-  // round, their bar meets the dot).
-  const others = S.rankedField(slicedField).filter((p) => p.key !== S.me.key);
-  const otherTrends = others.map((p) => trend(p.rounds, cat || null, S.st.trendBy));
-  // (update 308) Personal Peak: its average (the same rounds as the table) as the dot on every bar
-  const pkT = S.st.vsRank === "peak" && !S.soloTour ? S.curPeak() : null;
-  const pkV = pkT && !pkT.short ? pkT.rounds.reduce((tt, rd) => tt + rd.shots.reduce((a, x) => a + (!cat || x.cat === cat ? x.sg : 0), 0), 0) / pkT.rounds.length : null;
-  const tCompare = pkV != null ? t.map(() => pkV) : others.length ? t.map((g) => S.topMean([g.value, ...otherTrends.map((ot) => ot.find((x) => (x.id ?? x.label) === (g.id ?? g.label))?.value)])) : null;
-  const unit = { round: "round", event: "event", month: "month", year: "year" }[S.st.trendBy] || "event";
-  blocks.push(S.panelBox("SG Trends", [toggles, S.chartBox((c, as) => S.barChart(c, t.map((g) => g.label), t.map((g) => g.value), {
-    title: "SG / round", as, compare: tCompare && tCompare.some((v) => v != null) ? tCompare : null, compareLabel: S.compareName(unit),
-    shortLabels: t.map((g) => g.short),
-    tooltip: (i) => (S.st.trendBy === "round" ? t[i].event : `${t[i].rounds} ${t[i].rounds === 1 ? "round" : "rounds"}`),
-  }), "wide", "trend", { rankPick: others.length > 0 })], "full"));
-  return blocks;
+  // (update 444) no SG by distance / lie / … bar charts
+  // (update 299) no SG by Club chart: products are on SG Trends (Show Product)
+  return visuals.length ? el("div", { class: "sg-grid" }, visuals) : null;
 }
 /* ------------------------------ any other stat (Hit Green %, Putts / Round, Driving Distance ...) ------------------------------ */
 // The same page as strokes gained: the hero card (or leaderboard), a summary, the rankings, then whatever this
@@ -549,44 +509,4 @@ export function officialBest(S, r) {
   const placed = fins.filter((p) => num(p) != null).sort((a, b) => num(a) - num(b));
   if (placed.length) return placed[0] === "1" ? "Won" : placed[0];
   return fins.includes("MC") ? "MC" : fins[0];
-}
-export function bestWorstBox(S, mine) {
-  // (update 820) one row a tournament at a course, every season picked together (the PGA Championship moves: a row for
-  // each course it was played on); the Course column says where, the Years column when
-  const yrOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4)), evN = (e) => String(e || "").replace(/\s+\d{4}$/, "").trim();
-  const ckey = (c) => String(c || "").toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w && !["golf", "club", "course", "links", "gl", "gc", "cc", "country", "the", "and", "resort"].includes(w)).join(" ");
-  const ev = new Map(); for (const rd of mine || []) { if (!rd.event) continue; const k = `${evN(rd.event)}|${ckey(rd.course)}`;
-    const e = ev.get(k) || ev.set(k, { key: k, name: evN(rd.event), course: rd.course || null, rs: [], yrs: new Set(), last: null }).get(k); e.rs.push(rd); e.yrs.add(yrOf(rd)); if (!e.course && rd.course) e.course = rd.course;
-    const yk = `${rd.event}|${yrOf(rd)}`; if (!e.last || yrOf(rd) > e.last.split("|").at(-1)) e.last = yk; }
-  const CATS = [["OTT", "Off-the-Tee"], ["APP", "Approach"], ["ARG", "Around"], ["PUTT", "Putting"]];
-  // (update 777) every tournament listed (a one-round week too, marked); the best 3 and worst 3 only from weeks of 2+ rounds
-  const full = (e) => e.rs.length >= 2 || e.rs.some((r) => r.eventLevel);
-  const rows = [...ev.values()].map((e) => ({ ...e, tot: S.perRoundOf(e.rs), c: Object.fromEntries(CATS.map(([c]) => [c, S.perRoundOf(e.rs, c)])) })).sort((a, b) => b.tot - a.tot);
-  const counted = rows.filter(full); if (counted.length < 6) return null;
-  const top = counted.slice(0, 3), bot = counted.slice(-3), mean = (xs, f) => xs.reduce((t, x) => t + f(x), 0) / xs.length;
-  const diff = CATS.map(([c, l]) => ({ c, l, a: mean(top, (x) => x.c[c]), b: mean(bot, (x) => x.c[c]) })).map((x) => ({ ...x, d: x.a - x.b })).sort((a, b) => b.d - a.d);
-  const cls = (v) => (v > 0.005 ? "pos" : v < -0.005 ? "neg" : "");
-  const cell = (v, strong) => el("td", { class: `num ${cls(v)}${strong ? " strong" : ""}` }, fmtSG(v));
-  // (update 765) a tournament opens in Tournament Results
-  /* (update 1119) a real move to Results (Historical), so the header and the bottom menu light Results; the tournament goes with it */
-  const open = (r) => { try { sessionStorage.setItem("ta.statsPreset", JSON.stringify({ at: Date.now(), st: { resKey: r.last || r.key, resRound: null, resHole: null } })); location.hash = "#/historical"; window.scrollTo({ top: 0 }); return; } catch { /* */ }
-    S.st.view2 = "results"; S.st.resKey = r.last || r.key; S.st.resRound = null; S.st.resHole = null; S.draw(); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  // (update 825) sorted by any column (a tap on its heading; again to flip); the number before each name stays its rank by total
-  tieRanks(rows, (r) => r.tot); rows.forEach((r) => { r.fin = officialBest(S, r); }); // (update 1398: ties as shown)
-  const finN = (f) => (!f ? 9999 : f === "Won" ? 1 : f === "Missed cut" || f === "MC" ? 900 : /\d/.test(f) ? Number(/\d+/.exec(f)[0]) : 950); // ("T5" is 5; "Withdrew", "DQ" after a missed cut)
-  const SORT = { name: (r) => r.name.toLowerCase(), course: (r) => String(r.course || "~").toLowerCase(), years: (r) => [...r.yrs].sort().at(-1), fin: (r) => finN(r.fin), rds: (r) => r.rs.length, tot: (r) => r.tot, ...Object.fromEntries(CATS.map(([c]) => [c, (r) => r.c[c]])) };
-  const DEF_DIR = { name: 1, course: 1, years: -1, fin: 1, rds: -1, tot: -1, OTT: -1, APP: -1, ARG: -1, PUTT: -1 };
-  const bs = S.st.bwSort && SORT[S.st.bwSort.k] ? S.st.bwSort : { k: "tot", dir: -1 };
-  const shown = [...rows].sort((a, b) => { const x = SORT[bs.k](a), y = SORT[bs.k](b); return (x < y ? -1 : x > y ? 1 : 0) * bs.dir || a.rank - b.rank; });
-  const body = shown.map((r) => el("tr", { class: `bw-row${top.includes(r) ? " bw-top" : bot.includes(r) ? " bw-bot" : ""}${full(r) ? "" : " bw-one"}`, role: "button", tabindex: "0", title: `Open ${r.name} in Tournament Results`, onclick: () => open(r), onkeydown: (e) => { if (e.key === "Enter") open(r); } }, [el("td", {}, `${r.rank}. ${r.name}`), el("td", { class: "bw-course" }, r.course || "—"), el("td", { class: "muted" }, [...r.yrs].sort().map((y) => `'${y.slice(2)}`).join(", ")), el("td", { class: "num bw-fin" }, /^\d+$/.test(String(r.fin || "")) ? S.ordinal(Number(r.fin)) : r.fin || "—"), el("td", { class: "num muted", title: full(r) ? null : "One round on record: not counted in the best or worst 3" }, full(r) ? String(r.rs.length) : `${r.rs.length}*`), cell(r.tot, true), ...CATS.map(([c]) => cell(r.c[c], false))]));
-  const lead = diff[0];
-  const foot = [
-    el("tr", { class: "bw-sum" }, [el("td", {}, "Best 3, per round"), el("td", {}), el("td", {}), el("td", {}), el("td", {}), cell(mean(top, (x) => x.tot), true), ...CATS.map(([c]) => cell(diff.find((x) => x.c === c).a))]),
-    el("tr", { class: "bw-sum" }, [el("td", {}, "Worst 3, per round"), el("td", {}), el("td", {}), el("td", {}), el("td", {}), cell(mean(bot, (x) => x.tot), true), ...CATS.map(([c]) => cell(diff.find((x) => x.c === c).b))]),
-    el("tr", { class: "bw-sum bw-diff" }, [el("td", {}, "Difference"), el("td", {}), el("td", {}), el("td", {}), el("td", {}), cell(mean(top, (x) => x.tot) - mean(bot, (x) => x.tot), true), ...CATS.map(([c]) => { const x = diff.find((y) => y.c === c); return el("td", { class: `num ${x === lead ? "bw-lead" : ""}` }, fmtSG(x.d)); })])];
-  return S.panelBox("Best & worst tournaments", [
-    infoTip("Each tournament in the selection: strokes gained per round, best to worst. A week with only one round on record (marked *) is listed but not counted in the best or worst 3. The best 3 (green) and worst 3 (red) are averaged at the bottom: the part of the game with the biggest difference is what separates the good weeks from the bad. Change the season or tour in Filters to see it for another stretch."),
-    el("p", { class: "small" }, [el("strong", {}, `${lead.l === "Around" ? "Around-the-Green" : lead.l} separates the good weeks from the bad` /* (update 1569: "drives" read as driving) */), `: ${fmtSG(lead.a)} a round in the best 3, ${fmtSG(lead.b)} in the worst 3 (${fmtSG(lead.d)}).`]),
-    el("div", { class: "table-scroll" }, el("table", { class: "plain bw-t" }, [el("thead", {}, el("tr", {}, [["name", "Tournament"], ["course", "Course"], ["years", "Years"], ["fin", "Best finish"], ["rds", "Rds"], ["tot", "Total"], ...CATS].map(([k, x], i) => { const on = bs.k === k, th = el("th", { class: `${i > 2 ? "num " : ""}bw-sort${on ? " on" : ""}`, role: "button", tabindex: "0", "aria-sort": on ? (bs.dir > 0 ? "ascending" : "descending") : "none", title: `Sort by ${x}` }, [x, on ? el("span", { class: "bw-arr" }, bs.dir > 0 ? " ▲" : " ▼") : null]);
-      const go = () => { S.st.bwSort = { k, dir: on ? -bs.dir : DEF_DIR[k] || -1 }; S.draw(); }; th.addEventListener("click", go); th.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); }); return th; }))), el("tbody", {}, body), el("tfoot", {}, foot)]))], "full");
 }

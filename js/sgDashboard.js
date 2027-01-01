@@ -96,7 +96,6 @@ export function sgDashboard(container, opts) {
     get fmtV() { return fmtV; },
     get followClubs() { return followClubs; },
     get formPopup() { return formPopup; },
-    get fullStatTable() { return fullStatTable; },
     get GEAR_ORDER() { return GEAR_ORDER; },
     get groupBy() { return groupBy; },
     get heroBox() { return heroBox; },
@@ -552,7 +551,8 @@ export function sgDashboard(container, opts) {
           const ri = fv.findIndex((n) => n?.classList?.contains("fx-radar")); if (sb && ri >= 0) fv.splice(ri, 1, el("div", { class: "fx-pair" }, [fv[ri], sb])); else if (sb) fv.push(sb);
           return fv; } // (update 760: Ability vs Consistency, the player picked) // (update 611: every year, for the radar)
         // The rankings are always the first thing (Stat Averages and the charts follow).
-        const blocks = me ? detailBlocks(mine, slicedField) : [];
+        /* (update 1682) a player's page draws only the part's charts from the old detail (not its two full tables and trend chart,
+           built and then thrown away each time: most of the wait switching pages) */
         // (update 205) "Getting better or worse?" right under the hero card
         // (update 370) the stats table right under the hero card, above "Getting better or worse?"
         // (update 379) the Summary right under the hero card, above the stats table
@@ -562,14 +562,16 @@ export function sgDashboard(container, opts) {
         /* (update 1681) five pages: Overall, then one for each part of the game (a tab narrows the page to that part). The tab row
            sits under the season pills (moved out of the main card so it can stay at the top as the page scrolls). A part's page:
            its stats (every distance open), its shot map, its trend, its drills, its products */
+        const wide = (n) => { n?.classList?.add("pm-wide"); return n; }; /* (update 1682) the whole width (nothing to pair with on a part's page) */
         if (me) { const hw = sgPremium.heroPremium(S, heroBox(mine, slicedField, f, true), mine, slicedField, opt), tabs = sgPremium.partTabs(S, f);
           const ph = tabs && hw?.querySelector ? hw.querySelector(":scope > .pm-page-head") : null; ph?.remove();
-          const grid = blocks.slice(1).filter((n) => n?.classList?.contains("sg-grid")), entered = sgPremium.enteredShotBlocks(S, mine);
-          const pre = st.cats.length ? [ph, tabs, hw, sgPremium.keyStats(S, f), sgPremium.shotMapBlock(S, mine, f), sgPremium.trendsBlock(S, f), sgPremium.partDrills(S, f), sgPremium.productBlock(S, mine)]
+          const grid = [sgDetail.detailVisuals(S, mine)], entered = sgPremium.enteredShotBlocks(S, mine);
+          /* (update 1682) a part's page: no stats list; What it'll take for that part in place of the drills */
+          const pre = st.cats.length ? [ph, tabs, hw, sgPremium.shotMapBlock(S, mine, f), wide(sgPremium.trendsBlock(S, f)), sgPremium.dropBlock(S, f), sgPremium.productBlock(S, mine)]
             : [ph, tabs, hw, sgPremium.catBlock(S, f), sgPremium.keyStats(S, f), sgPremium.shotMapBlock(S, mine, f), sgPremium.trendsBlock(S, f), sgPremium.steadyBlock(S, slicedField), sgPremium.productBlock(S, mine)];
-          const post = st.cats.length ? [...entered, ...grid] : [sgPremium.dropBlock(S, f), sgPremium.bestWorstBlock(S, mine), sgPremium.splitsBlock(S, mine), ...entered, ...grid];
+          const post = st.cats.length ? [...entered, ...grid.filter(Boolean)] : [sgPremium.dropBlock(S, f), sgPremium.bestWorstBlock(S, mine), sgPremium.splitsBlock(S, mine), ...entered, ...grid];
           return sgPremium.legacy([...pre, ...post], pre.length); }
-        return [heroBox(mine, slicedField, f), me ? summaryBox(mine, slicedField) : null, blocks[0] || null, careerBox("trajectory", f), ...blocks.slice(1), me ? sgSummary.steadyBox(S, slicedField) : null, ...(!me ? tourBlocks(slicedField) : []), me && !st.cats.length ? sgDetail.bestWorstBox(S, mine) : null]; // (update 762: Best & worst tournaments at the bottom) // (update 760: Ability vs Consistency for the player too)
+        return [heroBox(mine, slicedField, f), careerBox("trajectory", f), ...tourBlocks(slicedField)]; /* (update 1682) no player here: a player returned above */ // (update 762: Best & worst tournaments at the bottom) // (update 760: Ability vs Consistency for the player too)
       })()),
       // (update 219) "Where they play their best" is on the Compare page now
     ]);
@@ -785,7 +787,6 @@ export function sgDashboard(container, opts) {
     return slicedField.filter((p) => p.rounds.length && (p.rounds.length >= minR || p.key === me?.key));
   };
   function rankAmong(...a) { return sgSummary.rankAmong(S, ...a); }
-  function summaryBox(...a) { return sgSummary.summaryBox(S, ...a); }
 
   /* ------------------------------ the whole tour (no player picked; update 142) ------------------------------ */
   // Category leaders (strokes gained), hot and cold form, the steadiest players, each tournament's best in the
@@ -806,8 +807,6 @@ export function sgDashboard(container, opts) {
   const rowMemo = new WeakMap();
   const SCORING_KEYS = ["scoring", "par3", "par4", "par5"];
   function rowVals(...a) { return sgFullTable.rowVals(S, ...a); }
-  function fullStatTable(...a) { return sgFullTable.fullStatTable(S, ...a); }
-  function detailBlocks(...a) { return sgDetail.detailBlocks(S, ...a); }
   function statBlocks(...a) { return sgDetail.statBlocks(S, ...a); }
   const avgOf = (vals) => { const v = vals.filter((x) => x != null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   function statSummary(...a) { return sgDetail.statSummary(S, ...a); }
