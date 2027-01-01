@@ -959,11 +959,11 @@ export function splitsBlock(S, mine) {
         parts.length > 1 && parts.some((c) => r.cat[c] != null) ? el("tr", { class: "pm-sp-cr" }, el("td", { colspan: String(5 + parts.length) }, el("span", { class: "pm-sp-cl" }, parts.map((c) => el("span", {}, [`${CAB[c]} `, el("b", { class: r.cat[c] == null ? "" : Math.round(r.cat[c] * 100) >= 0 ? "gain" : "loss" }, sgTxt(r.cat[c]))]))))) : null])].filter(Boolean); });
   /* (update 1684) narrow (a phone): each row's parts of the game folded away, one button shows them */
   const hasCr = parts.length > 1, open = !!S.st.spParts;
-  const tgl = hasCr ? el("button", { type: "button", class: "pm-pill ghost pm-sp-tgl", "aria-pressed": String(open) }, open ? "Hide OTT / APP / ARG / PUTT" : "Show OTT / APP / ARG / PUTT") : null;
+  const tgl = hasCr ? el("button", { type: "button", class: "pm-pill ghost pm-sp-tgl", "aria-pressed": String(open) }, open ? "Hide categories" : "Show categories") : null;
   const sec = el("section", { class: `pm-block pm-sp${open ? " pm-sp-open" : ""}` }, [head("SPLITS", "By round and weeks in a row"), tgl,
     el("div", { class: "pm-sp-scroll" }, el("table", { class: "pm-sp-t" }, [el("thead", {}, el("tr", {}, [el("th", { class: "pm-sp-l" }, ""), el("th", { class: "num" }, "Rds"), el("th", { class: "num" }, parts.length === 4 ? "SG Total" : "SG"), ...(parts.length > 1 ? parts.map((c) => el("th", { class: "num pm-sp-c" }, CAB[c])) : []), el("th", { class: "num" }, "Birdie+ %"), el("th", { class: "num" }, "Bogey+ %")])),
       el("tbody", {}, parts.length > 1 ? body : body.map((tr) => { /* one part picked: its column is the SG column */ if (tr.classList.contains("pm-sp-g")) return tr; tr.children[3]?.remove(); return tr; }))])) /* (update 1685) no note underneath */]);
-  tgl?.addEventListener("click", () => { S.st.spParts = !S.st.spParts; const on = S.st.spParts; sec.classList.toggle("pm-sp-open", on); tgl.setAttribute("aria-pressed", String(on)); tgl.textContent = on ? "Hide OTT / APP / ARG / PUTT" : "Show OTT / APP / ARG / PUTT"; });
+  tgl?.addEventListener("click", () => { S.st.spParts = !S.st.spParts; const on = S.st.spParts; sec.classList.toggle("pm-sp-open", on); tgl.setAttribute("aria-pressed", String(on)); tgl.textContent = on ? "Hide categories" : "Show categories"; });
   return sec;
 }
 function bwPopup(title, content) {

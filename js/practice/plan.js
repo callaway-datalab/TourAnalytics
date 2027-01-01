@@ -77,6 +77,8 @@ export function drillFor(cat, dist, t = null, lie = null) {
   }
   if (cat === "PUTT") {
     const ft = midOf(dist) ?? 5;
+    /* (update 1687) a long putt with no lag stat there but a make % (e.g. 20-25 ft): a makes drill with that number, not "Beat your best" */
+    if (ft > 20 && !is(/^goodLag/) && is(/^make/)) return { kind: "make", cat, dist, reps: R, ...pctGoal(), title: `Putting${at}`, what: `Putts${at}, all round the hole`, tap: ["Holed", "Missed"] };
     if (ft > 20) return { kind: "lag", cat, dist, reps: R, ...(is(/^goodLag/) ? pctGoal() : { goal: null }), title: `Lag putting${at}`, what: `Long putts${at}`, tap: ["Inside 3 ft", "Outside"] };
     return { kind: "make", cat, dist, reps: R, ...(is(/^make/) ? pctGoal() : { goal: null }), title: `${ft <= 8 ? "Short putts" : "Putting"}${at}`, what: `Putts${at}, all round the hole`, tap: ["Holed", "Missed"] };
   }
@@ -104,7 +106,7 @@ export function drillFor(cat, dist, t = null, lie = null) {
 }
 /** (update 349) Which stat sets each drill's goal (from the elite rounds), by part of the game and distance. */
 export function goalStatsFor(cat, dist) {
-  if (cat === "PUTT") return (midOf(dist) ?? 5) > 20 ? [/^goodLag$/] : [/^make$/];
+  if (cat === "PUTT") return (midOf(dist) ?? 5) > 20 ? [/^goodLag$/, /^make$/] /* (update 1687: make % when there's no lag stat) */ : [/^make$/];
   if (cat === "APP") return [/^prox$/, /^hitGreen$/, /^gir$/];
   if (cat === "ARG") return [/^prox/]; // (update 476: the short game is about proximity, not up and down)
   if (cat === "OTT") return [/^fwy$/];

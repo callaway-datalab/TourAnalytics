@@ -7576,3 +7576,9 @@ html[data-theme] .pm-on .sg-panel > .pm-ptabs { margin-top: -14px !important; ma
 /* (update 1686) the bar is the tap target for its tour numbers: a taller invisible hit area */
 html[data-theme] .smx .smx-br .smx-bt[data-tip] { cursor: pointer; }
 html[data-theme] .smx .smx-br .smx-bt[data-tip]::before { content: ""; position: absolute; left: -4px; right: -4px; top: -14px; bottom: -14px; }
+/* (update 1687) Player Stats: one background, the cards' charcoal, everywhere: the tab row, the hero card's stat boxes and the page behind */
+html[data-theme] .pm-ptabs, html[data-theme="light"] .pm-ptabs { background: var(--bx-card); }
+html[data-theme] .pm-hero-chips .hero-chip { background: var(--bx-card); }
+html[data-theme] body:has(.pm-on), html[data-theme] main:has(.pm-on), html[data-theme] .pm-on { background: var(--bx-card); }
+html[data-theme] body:has(.pm-on)::before, html[data-theme] body:has(.pm-on)::after { background: var(--bx-card); filter: none; }
+html[data-theme]:has(.pm-on) { background: var(--bx-card); }
