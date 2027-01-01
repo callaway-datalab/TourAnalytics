@@ -634,13 +634,15 @@ export function goPart(S, k, toTop = false) {
 function ptTop(row) { const rail = document.querySelector(".rail"); let b = 0;
   if (rail) { const cs = getComputedStyle(rail); if (cs.position === "fixed" || cs.position === "sticky") { const r = rail.getBoundingClientRect(), stuck = cs.position === "sticky" ? Math.max(r.top, parseFloat(cs.top) || 0) : r.top; if (r.height < 200) b = stuck + r.height; } }
   row.style.setProperty("--pt-top", `${Math.max(0, Math.round(b))}px`); }
-export function partTabs(S, f) {
+export function partTabs(S, f, lead = null) { /* (update 1684) lead: the season and Filters pills, put in the same row on the left */
   if (!S.me || S.catsAvail.length < 2) return null;
   const mine = S.nz(applyFilters(S.me.rounds, { ...f, cats: [] })); if (!mine.length) return null;
   const have = new Set(S.catsAvail.map(([k]) => k)), cur = partTab(S);
-  const row = el("nav", { class: "pm-ptabs", "aria-label": "Part of the game" }, PART_TABS.filter(([k]) => !k || have.has(k)).map(([k, n, full]) => { const v = S.perRoundOf(mine, k || null), on = k === cur;
+  const set = el("div", { class: "pm-ptab-set", role: "group", "aria-label": "Part of the game" }, PART_TABS.filter(([k]) => !k || have.has(k)).map(([k, n, full]) => { const v = S.perRoundOf(mine, k || null), on = k === cur;
     const b = el("button", { type: "button", class: `pm-ptab${on ? " on" : ""}`, "aria-pressed": String(on), title: full, "aria-label": `${full}${v == null ? "" : `, ${sgTxt(v)}`}` }, [el("span", {}, n), v == null ? null : el("i", { class: `num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))]);
     b.addEventListener("click", () => { if (!on) goPart(S, k); }); return b; }));
+  if (lead) lead.classList.add("pm-ptab-lead");
+  const row = el("nav", { class: "pm-ptabs", "aria-label": "Season, filters and part of the game" }, [lead, set]);
   requestAnimationFrame(() => { if (row.isConnected) ptTop(row); });
   if (!window.__ptTop) { window.__ptTop = true; const go = () => { const r = document.querySelector(".pm-ptabs"); if (r) ptTop(r); }; addEventListener("resize", go); addEventListener("scroll", go, { passive: true }); }
   return row;
@@ -833,7 +835,11 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
       const evB = chips.find((x) => x.tagName === "BUTTON" && /\bEvents?$/.test(x.textContent.trim()));
       const nb = el("button", { type: "button", class: b.className, title: evB ? "Show every event" : null, disabled: !evB }, b.textContent);
       if (evB) nb.addEventListener("click", () => evB.click()); return nb; });
-      return keep.length ? el("div", { class: "pm-hero-chips" }, keep) : null; })(),
+      /* (update 1684) a stat strip: each pill its number big and what it counts under it ("9" / "Top 10 in field"), so the longer
+         labels fit side by side; each still opens its pop-up */
+      keep.forEach((b) => { const m = /^([\d,]+)\u00d7?\s+(.+)$/.exec(b.textContent.trim()); if (!m) return;
+        const lab = m[2].replace(/ in the field$/i, " in field"); b.replaceChildren(el("b", { class: "num" }, m[1]), el("span", {}, lab.charAt(0).toUpperCase() + lab.slice(1))); });
+      return keep.length ? el("div", { class: "pm-hero-chips pm-stats", style: `--n:${keep.length}` }, keep) : null; })(),
     rollChart(S, mine, slicedField, chart ? () => chart.click() : null, st.cats.length ? `SG: ${st.cats.map((k) => catLabel(S, k)).join(" + ")}` : "SG: Total") || rollEmpty(S, mine, chart ? () => chart.click() : null, st.cats.length ? `SG: ${st.cats.map((k) => catLabel(S, k)).join(" + ")}` : "SG: Total"), el("div", { class: "pm-hero-foot" }, [ins, foot]),
   ]);
   return el("div", { class: "pm-hero-wrap" }, [pageHead, card, el("div", { class: "pm-hidden", hidden: true }, heroEl)]);
@@ -1077,7 +1083,7 @@ export function bestWorstBlock(S, mine) {
       b.addEventListener("click", (e) => { e.stopPropagation(); S.st.bwSort = sv === "*" ? null : sv; S.draw(); });
       return el("th", { class: c, "aria-sort": on ? "descending" : "none" }, b); }))), el("tbody", {}, body)])),
     pcs.length ? el("div", { class: "pm-pills pm-bw-sortdd" }, [pmSel("Sort by", "pm-bw-dd", [["*", "Sort: SG a round"], ...pcs.map((k) => [k, `Sort: ${NAME[k]}`])], sk || "*", (v) => { S.st.bwSort = v === "*" ? null : v; S.draw(); })]) : null, /* (update 1356: on a phone, where the part-of-the-game headings aren't shown) */
-    btn, leadRow, el("p", { class: "pm-foot" }, `${pcs.length ? `Sorted by ${sk ? `${NAME[sk] || sk} strokes gained a round` : "SG a round"}: tap a strokes-gained heading to sort by it. ` : ""}Tap a tournament for its scores, how it played out and the leaderboard. Weeks with one round on record are listed but not counted in the best or worst.`)]);
+    btn, leadRow /* (update 1684) no note underneath */]);
 }
 // (update 1233) Best & worst tournaments' Details: each part of the game, worst weeks to best, over the page (the tournament pop-up's frame)
 /* (update 1620) Splits: the player's numbers by round of the tournament (R1-R4) and by (update 1650: no By par)
@@ -1123,10 +1129,15 @@ export function splitsBlock(S, mine) {
         el("td", { class: `num${r.b != null && r.b === bB ? " best" : ""}` }, pc(r.b)), el("td", { class: `num${r.g != null && r.g === bG ? " best" : ""}` }, pc(r.g))]),
         /* (on a phone: the parts of the game on a line of their own under the row, not in their own columns) */
         parts.length > 1 && parts.some((c) => r.cat[c] != null) ? el("tr", { class: "pm-sp-cr" }, el("td", { colspan: String(5 + parts.length) }, el("span", { class: "pm-sp-cl" }, parts.map((c) => el("span", {}, [`${CAB[c]} `, el("b", { class: r.cat[c] == null ? "" : Math.round(r.cat[c] * 100) >= 0 ? "gain" : "loss" }, sgTxt(r.cat[c]))]))))) : null])].filter(Boolean); });
-  return el("section", { class: "pm-block pm-sp" }, [head("SPLITS", "By round and weeks in a row"),
+  /* (update 1684) narrow (a phone): each row's parts of the game folded away, one button shows them */
+  const hasCr = parts.length > 1, open = !!S.st.spParts;
+  const tgl = hasCr ? el("button", { type: "button", class: "pm-pill ghost pm-sp-tgl", "aria-pressed": String(open) }, open ? "Hide OTT / APP / ARG / PUTT" : "Show OTT / APP / ARG / PUTT") : null;
+  const sec = el("section", { class: `pm-block pm-sp${open ? " pm-sp-open" : ""}` }, [head("SPLITS", "By round and weeks in a row"), tgl,
     el("div", { class: "pm-sp-scroll" }, el("table", { class: "pm-sp-t" }, [el("thead", {}, el("tr", {}, [el("th", { class: "pm-sp-l" }, ""), el("th", { class: "num" }, "Rds"), el("th", { class: "num" }, parts.length === 4 ? "SG Total" : "SG"), ...(parts.length > 1 ? parts.map((c) => el("th", { class: "num pm-sp-c" }, CAB[c])) : []), el("th", { class: "num" }, "Birdie+ %"), el("th", { class: "num" }, "Bogey+ %")])),
       el("tbody", {}, parts.length > 1 ? body : body.map((tr) => { /* one part picked: its column is the SG column */ if (tr.classList.contains("pm-sp-g")) return tr; tr.children[3]?.remove(); return tr; }))])),
     el("p", { class: "pm-foot" }, `Strokes gained per round. Birdie+ %: holes played in birdie or better; Bogey+ %: bogey or worse (from each round's counts in the stats file, else its percentages). The best in each group in bold.`)]);
+  tgl?.addEventListener("click", () => { S.st.spParts = !S.st.spParts; const on = S.st.spParts; sec.classList.toggle("pm-sp-open", on); tgl.setAttribute("aria-pressed", String(on)); tgl.textContent = on ? "Hide OTT / APP / ARG / PUTT" : "Show OTT / APP / ARG / PUTT"; });
+  return sec;
 }
 function bwPopup(title, content) {
   const wrap = el("div", { class: "pm-evpop pm-bwpop", role: "dialog", "aria-modal": "true", "aria-label": title });

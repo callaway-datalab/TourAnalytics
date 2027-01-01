@@ -375,7 +375,7 @@ export function myFinishes(S, slicedField) {
     const v = i >= 0 ? e.ranked[i].v : S.metric(mine, pc);
     if (of) return { e, rank: of.num, of: of.of || e.ranked.length, official: of.text, sgRank: si >= 0 ? tieAt(allV, si, (x) => x.v, shwOf(S)) : null, sgOf: allV.length, v };
     return i < 0 ? { e, rank: null, of: e.ranked.length, official: null, sgRank: si >= 0 ? tieAt(allV, si, (x) => x.v, shwOf(S)) : null, sgOf: allV.length, v, short: true } : { e, rank: tieAt(e.ranked, i, (x) => x.v, shwOf(S)), of: e.ranked.length, sgRank: si >= 0 ? tieAt(allV, si, (x) => x.v, shwOf(S)) : null, sgOf: allV.length, v };
-  }).filter(Boolean).reverse();
+  }).filter(Boolean).map((x) => (pc ? { ...x, rank: x.sgRank, of: x.sgOf, short: false } : x)) /* (update 1684) one part: the place among everyone there (the SG rank), so the pills and the pop-up agree */.reverse();
 }
 export async function finishesPopup(S, list, what, all = []) {
   // (update 181) every tournament they finished as a bar, the wins (or top 10s) highlighted, then the list
@@ -385,12 +385,12 @@ export async function finishesPopup(S, list, what, all = []) {
   const finTxt = (x) => x.official || (x.rank ? String(x.rank) : x.short ? "Missed cut" : "\u2014"); /* (update 1165) "9", like the official "T4" / "2", not "9th of 82" */
   const chart = all.length ? renderBlocks([{ kind: "bars", fmtFn: S.fmtV, zero: S.isSG(), items: [...all].reverse().map((x) => ({ label: S.dateTxt(x.e.end), sub: `${x.e.event} \u00b7 ${finTxt(x)}${x.sgRank ? ` \u00b7 SG rank ${x.sgRank} of ${x.sgOf}` : ""}`, v: x.v, on: hit(x), tone: S.isSG() ? null : "gold" })) }]) : [];
   const table = list.length ? el("div", { class: "table-scroll hero-tourn-scroll" }, el("table", { class: "plain rankings hero-tourn" }, [
-    el("thead", {}, el("tr", {}, [el("th", {}, "Date"), el("th", {}, "Tournament"), el("th", { class: "num" }, S.isSG() ? "SG / Round" : S.def.label), el("th", { class: "num" }, pt ? "Place" : "Finish"), el("th", { class: "num", title: "Their rank that week by strokes gained per round, among everyone there (whatever rounds they played)" }, "SG rank")])),
+    el("thead", {}, el("tr", {}, [el("th", {}, "Date"), el("th", {}, "Tournament"), el("th", { class: "num" }, S.isSG() ? "SG / Round" : S.def.label), pt ? null : el("th", { class: "num" }, "Finish"), el("th", { class: "num", title: "Their rank that week by strokes gained per round, among everyone there (whatever rounds they played)" }, "SG rank")])),
     el("tbody", {}, list.map((x) => el("tr", {}, [el("td", { class: "ht-date" }, S.dateTxt(x.e.end)), el("td", { class: "ht-name" }, x.e.event),
-      el("td", { class: `num ${S.isSG() ? S.signCls(x.v) : ""}` }, S.fmtV(x.v)), el("td", { class: `num ht-win ${x.rank === 1 ? "ht-won" : ""}` }, finTxt(x)), el("td", { class: "num" }, x.sgRank ? [String(x.sgRank), el("span", { class: "ht-of" }, ` of ${x.sgOf}`)] : "\u2014")]))),
+      el("td", { class: `num ${S.isSG() ? S.signCls(x.v) : ""}` }, S.fmtV(x.v)), pt ? null : el("td", { class: `num ht-win ${x.rank === 1 ? "ht-won" : ""}` }, finTxt(x)), el("td", { class: "num" }, x.sgRank ? [String(x.sgRank), el("span", { class: "ht-of" }, ` of ${x.sgOf}`)] : "\u2014")]))),
   ])) : el("p", { class: "empty center" }, `No ${what.toLowerCase()} in this selection.`);
   S.popup(what, S.me.label, `${list.length} ${list.length === 1 ? "tournament" : "tournaments"} \u00b7 ${S.isSG() ? "strokes gained per round" : S.def.label}, newest first`, [...chart, table,
-    infoTip(pt ? `${one ? "Best in the field" : "Top 10 in the field"} in ${(S.CAT_NAME?.[S.st.cats[0]] || "this part of the game").toLowerCase()}, strokes gained per round, among the players who played every round there (not the tournament's finish).` : `${one ? "Best in the field" : "Top 10 in the field"} in ${S.isSG() ? "strokes gained per round" : S.def.label}, by the official finish where the PGA Tour's results have it, else among the players who played every round there. SG rank: their rank that week by ${S.isSG() ? "strokes gained per round" : S.def.label}, among everyone there, whatever rounds they played.`)], what);
+    infoTip(pt ? `${one ? "Best in the field" : "Top 10 in the field"} in ${(S.CAT_NAME?.[S.st.cats[0]] || "this part of the game").toLowerCase()}, strokes gained per round, among everyone who played there, whatever rounds they played (not the tournament's finish).` : `${one ? "Best in the field" : "Top 10 in the field"} in ${S.isSG() ? "strokes gained per round" : S.def.label}, by the official finish where the PGA Tour's results have it, else among the players who played every round there. SG rank: their rank that week by ${S.isSG() ? "strokes gained per round" : S.def.label}, among everyone there, whatever rounds they played.`)], what);
 }
 export function rankPopup(S) {
   S.rankShut?.();

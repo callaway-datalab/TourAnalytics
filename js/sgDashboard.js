@@ -563,12 +563,13 @@ export function sgDashboard(container, opts) {
            sits under the season pills (moved out of the main card so it can stay at the top as the page scrolls). A part's page:
            its stats (every distance open), its shot map, its trend, its drills, its products */
         const wide = (n) => { n?.classList?.add("pm-wide"); return n; }; /* (update 1682) the whole width (nothing to pair with on a part's page) */
-        if (me) { const hw = sgPremium.heroPremium(S, heroBox(mine, slicedField, f, true), mine, slicedField, opt), tabs = sgPremium.partTabs(S, f);
-          const ph = tabs && hw?.querySelector ? hw.querySelector(":scope > .pm-page-head") : null; ph?.remove();
+        if (me) { const hw = sgPremium.heroPremium(S, heroBox(mine, slicedField, f, true), mine, slicedField, opt), ph0 = hw?.querySelector?.(":scope > .pm-page-head") || null;
+          /* (update 1684) the season and Filters pills in the tab row, all on one line (the page head stays only with no tabs) */
+          const tabs = sgPremium.partTabs(S, f, ph0?.querySelector(".pm-pills") || null), ph = null; if (tabs) ph0?.remove();
           const grid = [sgDetail.detailVisuals(S, mine)], entered = sgPremium.enteredShotBlocks(S, mine);
           /* (update 1682) a part's page: no stats list; What it'll take for that part in place of the drills */
           const pre = st.cats.length ? [ph, tabs, hw, sgPremium.shotMapBlock(S, mine, f), wide(sgPremium.trendsBlock(S, f)), sgPremium.dropBlock(S, f), sgPremium.productBlock(S, mine)]
-            : [ph, tabs, hw, sgPremium.catBlock(S, f), sgPremium.keyStats(S, f), sgPremium.shotMapBlock(S, mine, f), sgPremium.trendsBlock(S, f), sgPremium.steadyBlock(S, slicedField), sgPremium.productBlock(S, mine)];
+            : [ph, tabs, hw, sgPremium.catBlock(S, f), sgPremium.keyStats(S, f), /* (update 1684) no shot map on TOTAL: each part's page has its own */ sgPremium.trendsBlock(S, f), sgPremium.steadyBlock(S, slicedField), sgPremium.productBlock(S, mine)];
           const post = st.cats.length ? [...entered, ...grid.filter(Boolean)] : [sgPremium.dropBlock(S, f), sgPremium.bestWorstBlock(S, mine), sgPremium.splitsBlock(S, mine), ...entered, ...grid];
           return sgPremium.legacy([...pre, ...post], pre.length); }
         return [heroBox(mine, slicedField, f), careerBox("trajectory", f), ...tourBlocks(slicedField)]; /* (update 1682) no player here: a player returned above */ // (update 762: Best & worst tournaments at the bottom) // (update 760: Ability vs Consistency for the player too)

@@ -117,6 +117,8 @@ export function sessionOptions(S, rounds) {
 }
 export function filterBar(S, opt, { bare = false } = {}) {
   const noLD = !S.opts.practice, rkLD = !!(S.opts.rankPage && !S.me); /* (update 1399) Rankings: its own Distance / Lie pills keep theirs */ if (noLD && !rkLD && (S.st.lie?.length || S.st.dist?.length)) { S.st.lie = []; S.st.dist = []; queueMicrotask(() => S.draw()); } /* (update 1276) a lie or distance picked before stays off */
+  /* (update 1684) Player Stats: no Club or Product filter either (one picked before goes off) */
+  const noCG = !!S.me && !S.opts.practice; if (noCG && (S.st.club?.length || S.st.gear?.length)) { S.st.club = []; S.st.gear = []; queueMicrotask(() => S.draw()); }
   const span = el("select", { "aria-label": "Span" }, SPANS.map(([v, l]) => el("option", { value: v, selected: String(S.st.span) === v }, l)));
   // (a span reaches back across years, so it shows every year: the year pills would cut it short)
   span.addEventListener("change", () => { S.st.span = Number(span.value); if (S.st.span > 0) { S.st.year = []; S.st.yearKept = []; } S.draw(); });
@@ -153,10 +155,10 @@ export function filterBar(S, opt, { bare = false } = {}) {
     !noLD && (opt.lie.length || (S.opts.entered && S.isSG())) ? S.multi("Lie", "lie", simple(opt.lie), "All lies", { plural: "lies", empty: "No lies in this selection yet." }) : null,
     !noLD && (distOpts.length || (S.opts.entered && S.isSG())) ? S.multi("Distance", "dist", distOpts, "All distances", { plural: "distances", fmt: (v) => v.split("|").slice(1).join("|"), empty: "No distances in this selection yet." }) : null,
     // Club: from Data Entry shots (WITB clubs) or a club column in an uploaded file.
-    S.isSG() ? S.multi("Club", "club", S.clubOptions(opt), opt.club.length ? "All clubs" : "No club data", { plural: "clubs",
+    S.isSG() && !noCG ? S.multi("Club", "club", S.clubOptions(opt), opt.club.length ? "All clubs" : "No club data", { plural: "clubs",
       empty: "No clubs in this data yet. Clubs come from shots entered with a Club (Data Entry) or a \u201cclub\u201d column in an uploaded file." }) : null,
     // (update 210) Product: a club model (brand and model) or a ball, under its kind of club
-    S.isSG() && opt.gear.length ? S.multi("Product", "gear", opt.gear.map((v) => { const g = gearInfo(v); return { value: v, label: `${g.brand} ${g.model}`.trim(), group: g.kind === "Ball" ? "Golf Ball" : g.kind }; })
+    S.isSG() && !noCG && opt.gear.length ? S.multi("Product", "gear", opt.gear.map((v) => { const g = gearInfo(v); return { value: v, label: `${g.brand} ${g.model}`.trim(), group: g.kind === "Ball" ? "Golf Ball" : g.kind }; })
       .sort((a, b) => S.GEAR_ORDER.indexOf(a.group) - S.GEAR_ORDER.indexOf(b.group) || a.label.localeCompare(b.label)), "All products", { plural: "products", fmt: (v) => gearLabel(v) }) : null,
     reset,
   ]);

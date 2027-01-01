@@ -311,7 +311,8 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       /* (update 1625) the rows as the other stats draw them: the club, its share left, one bar (left filled, right the rest) with
          (update 1626) a line at 50% (an even split), its share right */
       const pc = (v) => `${Math.round(v)}%`;
-      const rowEl = (label, v, col) => el("div", { class: "smx-br smx-nopop smx-mdr", style: col ? `--c:${col}` : null, role: "img", "aria-label": `${label}: ${v ? `${pc(v.pl)} left, ${pc(100 - v.pl)} right` : "none"}` }, [
+      /* (update 1684) the bigger side lit: its number and its part of the bar */
+      const rowEl = (label, v, col) => el("div", { class: `smx-br smx-nopop smx-mdr${!v ? "" : Math.round(v.pl) > 50 ? " lw" : Math.round(v.pl) < 50 ? " rw" : ""}`, style: col ? `--c:${col}` : null, role: "img", "aria-label": `${label}: ${v ? `${pc(v.pl)} left, ${pc(100 - v.pl)} right` : "none"}` }, [
         el("span", { class: "smx-bd" }, label), el("span", { class: "smx-bv num" }, v ? pc(v.pl) : "\u2014"),
         el("span", { class: "smx-bt" }, v ? [el("i", { class: "l", style: `width:${v.pl.toFixed(1)}%` }), el("i", { class: "r", style: `left:${v.pl.toFixed(1)}%` }), el("b", { style: "left:50%" })] : []),
         el("span", { class: "smx-bk num" }, v ? pc(100 - v.pl) : "")]);
