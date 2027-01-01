@@ -313,10 +313,10 @@ export function dropBlock(S, f, mode = "stats") {
 
 // (update 1165) Drop the worst rounds: what goes wrong in the rounds that would be dropped, against the rounds kept,
 // by part of the game and distance (strokes gained per round), the 3 biggest as drills
-function dropItems(worst, kept, max, cat = null) { /* (update 1675) cat: one part of the game only */
+function dropItems(worst, kept, max, cat = null, dist = null) { /* (update 1675) cat: one part of the game only; (update 1683) dist: one distance in it */
   const per = (rs) => { const m = new Map(); for (const rd of rs) for (const x of rd.shots) { const k = `${x.cat}|${x.dist || ""}`; m.set(k, (m.get(k) || 0) + x.sg); } for (const [k, v] of m) m.set(k, v / rs.length); return m; };
   const pw = per(worst), pk = per(kept), keys = new Set([...pw.keys(), ...pk.keys()]);
-  const gaps = [...keys].map((k) => { const [c, d] = k.split("|"); return { c, d: d || null, r: pw.get(k) || 0, b: pk.get(k) || 0 }; }).map((x) => ({ ...x, g: x.b - x.r })).filter((x) => x.g > 0.01 && NAME[x.c] && (!cat || x.c === cat) && !notTheIssue(x.c, x.d, [["", worst], ["", kept]])).sort((x, y) => y.g - x.g); /* (update 1657) */
+  const gaps = [...keys].map((k) => { const [c, d] = k.split("|"); return { c, d: d || null, r: pw.get(k) || 0, b: pk.get(k) || 0 }; }).map((x) => ({ ...x, g: x.b - x.r })).filter((x) => x.g > 0.01 && NAME[x.c] && (!cat || x.c === cat) && (dist == null || x.d === dist) && !notTheIssue(x.c, x.d, [["", worst], ["", kept]])).sort((x, y) => y.g - x.g); /* (update 1657) */
   const tgtOf = (c, d) => { for (const re of goalStatsFor(c, d)) { let t = 0, w = 0, k0 = null; for (const rd of kept) for (const o of rd.obs || []) if (o.cat === c && (o.dist || null) === d && re.test(o.k) && Number.isFinite(o.v)) { t += o.v * (o.w || 1); w += o.w || 1; k0 = o.k; }
     if (w) return { k: k0, def: statDef(k0), ve: t / w, w, exact: true }; } return null; };
   const seen = new Set(), items = [];
@@ -329,8 +329,8 @@ function dropItems(worst, kept, max, cat = null) { /* (update 1675) cat: one par
 const whereOf = (x) => `${NAME[x.c]}${!x.d ? "" : /^par \d$/i.test(x.d) ? ` on ${x.d.toLowerCase()}s` : ` ${String(x.d).replace(/ ft$/, "\u2032")}`}`;
 /* (update 1443) how many rounds, or events on the DP World Tour */
 const unitsN = (S, rds) => (S.eventMode ? formUnits(S, rds).length : rds.length);
-function dropPracticePop(S, worst, kept, sel, o = {}) { /* (update 1675) o: { cat (one part of the game), title, about, wl, kl } */
-  const items = dropItems(worst, kept, 5, o.cat || null).filter((x) => x.drill);
+function dropPracticePop(S, worst, kept, sel, o = {}) { /* (update 1675) o: { cat (one part of the game), dist (update 1683: one distance), title, about, wl, kl } */
+  const items = dropItems(worst, kept, 5, o.cat || null, o.dist ?? null).filter((x) => x.drill);
   const whose = isMine(S.me.key) || !S.me.label ? "your" : `${S.me.label}\u2019s`;
   const dlg = el("dialog", { class: "dp-dialog pm-pp" }); document.body.appendChild(dlg);
   const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
@@ -501,23 +501,28 @@ export function takeBlock(S, D) {
   const key = el("div", { class: "pm-key" }, [el("span", { class: "pm-sw loss" }), `${Many} to drop`, el("span", { class: "pm-sw mid" }), `${Many} kept`]);
   // each part of the game: the better rounds against the worse, per round, with its own + Practice
   const canP = practiceOpen(S.me.key);
-  const parts = (lo.length && hi.length ? pickedCats(S) : []).map((k) => ({ k, a: S.perRoundOf(hi, k), b: S.perRoundOf(lo, k) })).filter((x) => x.a != null && x.b != null).map((x) => ({ ...x, g: x.a - x.b })).sort((x, y) => y.g - x.g);
+  const pcs = lo.length && hi.length ? pickedCats(S) : [];
+  /* (update 1683) one part (its own page): a row for each distance in it, strokes gained per round there in the kept and the dropped rounds */
+  const byDist = pcs.length === 1, pk0 = pcs[0];
+  const distRows = () => { const per = (rs) => { const m = new Map(); for (const rd of rs) for (const x of rd.shots) if (x.cat === pk0 && x.dist) m.set(x.dist, (m.get(x.dist) || 0) + x.sg); for (const [d, v] of m) m.set(d, v / rs.length); return m; };
+    const A = per(hi), B = per(lo); return [...new Set([...A.keys(), ...B.keys()])].map((d) => ({ k: pk0, d, lab: distTxt(pk0, d), a: A.get(d) || 0, b: B.get(d) || 0 })); };
+  const parts = (byDist ? distRows() : pcs.map((k) => ({ k, a: S.perRoundOf(hi, k), b: S.perRoundOf(lo, k) }))).filter((x) => x.a != null && x.b != null).map((x) => ({ ...x, g: x.a - x.b })).sort((x, y) => y.g - x.g);
   /* each bar from the middle; room kept at both ends for its number (42px), so the numbers never run into the names or the gap */
   const span = Math.max(0.3, ...parts.flatMap((x) => [Math.abs(x.a), Math.abs(x.b)])), U = "(50% - 42px)";
   const ln = (v, cls) => { const f = Math.abs(v) / span, w = `max(1px, calc(${f.toFixed(3)} * ${U}))`;
     return el("div", { class: "pm-tk-ln" }, [el("span", { class: "z" }), el("i", { class: cls, style: v >= 0 ? `left:50%;width:${w}` : `right:50%;width:${w}` }), el("em", { class: "num", style: v >= 0 ? `left:calc(50% + ${f.toFixed(3)} * ${U} + 5px)` : `right:calc(50% + ${f.toFixed(3)} * ${U} + 5px)` }, sgN(v))]); };
   const wl = `worst ${loN}`, kl = `other ${hiN}`;
-  const practiceBtn = (k) => { if (!canP) return null; const b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice");
-    b.addEventListener("click", () => dropPracticePop(S, lo, hi, sel, { cat: k, title: `Practice \u00b7 ${NAME[k]}`, wl, kl,
-      about: `Where their worst ${loN} ${many} lose the most ${LOW[k]} against the other ${hiN}, strokes gained per round. Targets are their level in the other ${many}.` }));
+  const practiceBtn = (k, d = null) => { if (!canP) return null; const b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice");
+    b.addEventListener("click", () => dropPracticePop(S, lo, hi, sel, { cat: k, dist: d, title: `Practice \u00b7 ${NAME[k]}${d ? ` ${distTxt(k, d)}` : ""}`, wl, kl,
+      about: `Where their worst ${loN} ${many} lose the most ${LOW[k]}${d ? ` from ${distTxt(k, d)}` : ""} against the other ${hiN}, strokes gained per round. Targets are their level in the other ${many}.` }));
     return b; };
-  const rowsEl = parts.map((x, i) => el("div", { class: `pm-tk-row${i === 0 && x.g > 0 ? " top" : ""}` }, [el("div", {}, [el("h4", {}, catLabel(S, x.k)), practiceBtn(x.k)]),
+  const rowsEl = parts.map((x, i) => el("div", { class: `pm-tk-row${i === 0 && x.g > 0 ? " top" : ""}` }, [el("div", {}, [el("h4", {}, x.lab || catLabel(S, x.k)), practiceBtn(x.k, x.d || null)]),
     el("div", { class: "pm-tk-pair" }, [ln(x.a, "mid"), ln(x.b, "bad")]), el("div", { class: "pm-tk-gap num" }, [x.g.toFixed(2), el("small", {}, `a ${one}`)])]));
   const tot = parts.reduce((t, x) => t + Math.max(0, x.g), 0), top = parts[0];
-  /* (update 1682) a part's own page: one part, so no "where it goes wrong most" line, and its row is "Kept against dropped" */
+  /* (update 1682) one row: no "where it goes wrong most" line; (update 1683) a part's page: its distances */
   const solo = parts.length === 1;
-  const say = !solo && top && top.g > 0 && tot > 0 ? el("p", { class: "pm-tk-say" }, [el("b", {}, catLabel(S, top.k)), ` is where the bad ${many} go wrong the most: ${Math.round((top.g / tot) * 100)}% of the gap.`, canP ? " Each part\u2019s + Practice adds drills for it." : ""]) : null;
-  const panel = parts.length ? el("div", {}, [el("div", { class: "pm-tk-sub" }, [el("span", {}, solo ? "Kept against dropped" : `Where the bad ${many} go wrong`), el("em", {}, `per ${one}`)]),
+  const say = !solo && top && top.g > 0 && tot > 0 ? el("p", { class: "pm-tk-say" }, [el("b", {}, byDist ? `${NAME[pk0]} ${top.lab}` : catLabel(S, top.k)), ` is where the bad ${many} go wrong the most: ${Math.round((top.g / tot) * 100)}% of the gap.`, canP ? ` Each ${byDist ? "distance" : "part"}\u2019s + Practice adds drills for it.` : ""]) : null;
+  const panel = parts.length ? el("div", {}, [el("div", { class: "pm-tk-sub" }, [el("span", {}, byDist ? `Where the bad ${many} go wrong, by distance` : solo ? "Kept against dropped" : `Where the bad ${many} go wrong`), el("em", {}, `per ${one}`)]),
     el("div", { class: "pm-tk-lg" }, [el("span", {}, [el("i", { class: "mid" }), `Kept ${hiN}`]), el("span", {}, [el("i", { class: "bad" }), `Dropped ${loN}`])]), ...rowsEl, say]) : null;
   // Look closer: three pop-ups, against the player at the rank picked
   const t = sel ? sel.t : targets[0], ref = refUnits(S, D, t), cats0 = pickedCats(S);
