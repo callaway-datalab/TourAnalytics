@@ -242,6 +242,24 @@ export function buildComparePdf(r) {
   if (d.pages.length === 1) newPage();
   if (cardRest.length) { const per = two ? 5 : 3, gap = 6, tw = (IW - gap * (per - 1)) / per;
     flow([headItem(M + PAD, "The card", cardRest.length === r.card.length ? "Scoring" : "Scoring, continued", IW), ...Array.from({ length: Math.ceil(cardRest.length / per) }, (_, k) => ({ h: 37, draw: (yy) => cardRest.slice(k * per, k * per + per).forEach((c, j) => tileDraw(M + PAD + j * (tw + gap), yy, tw, 32, c, 10)) }))]); }
+  /* ================= (update 1687) floor to ceiling: each part, each box's bad day to good day, a tick at its normal day ================= */
+  if (r.floors?.parts?.length) {
+    const F = r.floors, sp = F.max - F.min || 1, lw = 16, nw = 64, bx = M + PAD + lw, bw = IW - lw - 3 * nw - 14, X = (v) => bx + ((v - F.min) / sp) * bw, rh = 15;
+    const f2 = (v) => `${v > 0.005 ? "+" : v < -0.005 ? "\u2212" : ""}${Math.abs(v).toFixed(2)}`, K = ["lo", "md", "hi"], nx = (j) => M + W - PAD - (2 - j) * nw;
+    const items = [headItem(M + PAD, "Floor to ceiling", "Bad, normal and good days, part by part", IW)];
+    F.parts.forEach((p, pi) => {
+      const best = K.map((k) => { const v = p.rows.map((x) => x[k]), m = Math.max(...v); return v.filter((x) => Math.abs(x - m) < 0.005).length === 1 ? m : null; });
+      items.push({ h: 16, keepNext: true, draw: (yy) => { d.text(p.name, M + PAD, yy + 10, { size: 8.6, bold: true, color: P.ink }); ["Bad day", "Normal day", "Good day"].forEach((l, j) => cap(l, nx(j), yy + 10, P.mute, 6, "right")); } });
+      p.rows.forEach((x, k) => items.push({ h: rh + (k === p.rows.length - 1 && pi < F.parts.length - 1 ? 8 : 0), keepNext: k < p.rows.length - 1, draw: (yy) => { const my = yy + rh / 2, c = cols[x.i].color;
+        tag(M + PAD, my - 5, x.i, 10); d.line(X(0), yy, X(0), yy + rh, { color: P.mute, width: 0.6 });
+        d.roundRect(X(x.lo), my - 3, Math.max(2, X(x.hi) - X(x.lo)), 6, 3, { fill: c });
+        d.rect(X(x.md) - 1.2, my - 5.5, 2.4, 11, { fill: P.ink });
+        K.forEach((kk, j) => { const b = best[j] != null && Math.abs(x[kk] - best[j]) < 0.005; d.text(f2(x[kk]), nx(j), my + 3, { size: 7.8, bold: b, color: b ? tx[x.i] : P.ink, align: "right" }); });
+        if (k === p.rows.length - 1 && pi < F.parts.length - 1) d.line(M + PAD, yy + rh + 4, M + W - PAD, yy + rh + 4, { color: P.rule, width: 0.5 }); } }));
+    });
+    items.push(noteItem("Strokes gained a round in each part of the game. Bad day: only 1 round in 10 is worse. Normal day: the middle round. Good day: only 1 round in 10 is better. Each bar runs from the bad day to the good day, the dark tick is the normal day; 0 is the grey line, further right is better. The best in each column is bold in its colour. A box needs 5 rounds in a part to show.", M + PAD, IW, 8));
+    flow(items);
+  }
   for (const p of r.parts || []) {
     const items = [headItem(M + PAD, "Part by part", p.title || `${p.name}, every ${p.first === "Club" ? "club" : "distance"}`, IW)];
     /* (update 1622) as the screen draws it: a distance a row, and in it each number's bars, a box under another, on one scale

@@ -7582,3 +7582,17 @@ html[data-theme] .pm-hero-chips .hero-chip { background: var(--bx-card); }
 html[data-theme] body:has(.pm-on), html[data-theme] main:has(.pm-on), html[data-theme] .pm-on { background: var(--bx-card); }
 html[data-theme] body:has(.pm-on)::before, html[data-theme] body:has(.pm-on)::after { background: var(--bx-card); filter: none; }
 html[data-theme]:has(.pm-on) { background: var(--bx-card); }
+/* (update 1687) Compare: floor to ceiling, part by part */
+html[data-theme] .td.cx .cx2-fl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { html[data-theme] .td.cx .cx2-fl { grid-template-columns: 1fr; } }
+html[data-theme] .td.cx .cx2-flp { padding: 12px 14px; border: 1px solid var(--td-rule); border-radius: 14px; background: color-mix(in srgb, var(--td-ink) 3%, transparent); min-width: 0; }
+html[data-theme] .td.cx .cx2-flp h4 { margin: 0 0 10px; font: 800 14px var(--font-body); }
+html[data-theme] .td.cx .cx2-flt { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 4px 0; }
+html[data-theme] .td.cx .cx2-flt .z { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--td-ink) 35%, transparent); }
+html[data-theme] .td.cx .cx2-flr { position: relative; height: 10px; }
+html[data-theme] .td.cx .cx2-flr .rg { position: absolute; top: 1px; bottom: 1px; border-radius: 999px; background: var(--c); }
+html[data-theme] .td.cx .cx2-flr .md { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
+html[data-theme] .td.cx .cx2-flnum { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 12.5px; }
+html[data-theme] .td.cx .cx2-flnum th { padding: 0 0 4px; font: 700 10.5px var(--font-body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--td-mute, #8e8e93); text-align: right; }
+html[data-theme] .td.cx .cx2-flnum td { padding: 4px 0; text-align: right; border-top: 1px solid var(--td-rule); }
+html[data-theme] .td.cx .cx2-flnum th:first-child, html[data-theme] .td.cx .cx2-flnum td:first-child { text-align: left; width: 32px; }

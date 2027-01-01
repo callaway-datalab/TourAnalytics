@@ -768,6 +768,16 @@ export async function render(main) {
   /* ---------------- (update 1667) more to compare, for the screen and the PDF alike: how steady each box is round to round,
      putting by break, how the missed putts missed, and the takeaways in a few bullets (two boxes: head to head; more: a ranking) ---------------- */
   /* (update 1668) round to round for each box: the worst, the middle half, the middle and the best round, how often +, the swing */
+  /* (update 1687) floor to ceiling: for each part of the game, each box's bad day (only 1 round in 10 worse), normal day (the
+     middle round) and good day (only 1 in 10 better), strokes gained a round in that part; a box needs 5 rounds there */
+  function floorsOf(E, parts) {
+    const q = (a, p) => { const t = (a.length - 1) * p, i = Math.floor(t); return a[i] + (a[Math.min(a.length - 1, i + 1)] - a[i]) * (t - i); };
+    const out = parts.map((c) => ({ c, name: PART[c], rows: E.map((e, i) => { const a = (e.X.parts[c]?.per || []).filter((x) => x != null).sort((x, y) => x - y);
+      return a.length >= 5 ? { i, n: a.length, lo: q(a, 0.1), md: q(a, 0.5), hi: q(a, 0.9) } : null; }).filter(Boolean) })).filter((p) => p.rows.length >= 2);
+    if (!out.length) return null;
+    const all = out.flatMap((p) => p.rows.flatMap((x) => [x.lo, x.hi]));
+    return { parts: out, min: Math.min(-0.5, ...all), max: Math.max(0.5, ...all) };
+  }
   function consOf(E) {
     const q = (a, p) => { if (!a.length) return null; const t = (a.length - 1) * p, i = Math.floor(t); return a[i] + (a[Math.min(a.length - 1, i + 1)] - a[i]) * (t - i); };
     return E.map((e) => { const a = e.X.per.filter((x) => x != null).sort((x, y) => x - y), n = a.length; if (!n) return null; const m = a.reduce((t, x) => t + x, 0) / n;
@@ -912,6 +922,7 @@ export async function render(main) {
       where: { title: level ? "Part by part" : `The ${gapTxt(gTop)}, part by part`, rows: where },
       swings: sw.slice(0, 4).map((x) => ({ ...x, w: x.g >= 0 ? E.indexOf(lead2) : E.indexOf(second2), at: E.indexOf(second2), bt: E.indexOf(lead2), gap: gapTxt(x.g) })),
       card, parts: pOut, dates, same, users, minW: MIN_W,
+      floors: floorsOf(E, parts), /* (update 1687) */
       takeaways: XT.takeaways, takeTitle: two ? "Head to head" : "How they rank", cons: XT.cons, miss: XT.miss,
     };
   }
@@ -1177,6 +1188,18 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
               el("span", { class: "cx2-bq", style: `left:${xp(c.q1).toFixed(1)}%;width:${Math.max(0.8, xp(c.q3) - xp(c.q1)).toFixed(1)}%` }), el("span", { class: "cx2-bm", style: `left:${xp(c.med).toFixed(1)}%` })]),
             el("span", { class: "cx2-boxt" }, [el("b", { style: `color:${e.col}` }, `${Math.round(c.gain)}%`), " of rounds +", el("small", {}, `best ${fmtV(c.max)} · worst ${fmtV(c.min)} · ±${c.sd.toFixed(1)}`)])]); })),
         el("p", { class: "cx-note" }, "Each round’s strokes gained (the shots compared): the line runs from the worst round to the best, the box is the middle half of rounds, the mark the middle round; 0 is the grey line. % of rounds +: the rounds that gained strokes. ± the typical swing from round to round.")]); })();
+    /* (update 1687) floor to ceiling, part by part: each box's bar from its bad day to its good day, a white tick at its normal day */
+    const floorP = (() => { const F = floorsOf(E, parts); if (!F) return null; const sp = F.max - F.min, xp = (v) => (((v - F.min) / sp) * 100).toFixed(1);
+      const f2 = (v) => `${v > 0.005 ? "+" : v < -0.005 ? "\u2212" : ""}${Math.abs(v).toFixed(2)}`, L = ["Bad day", "Normal day", "Good day"], K = ["lo", "md", "hi"];
+      return panel("Floor to ceiling", "Bad, normal and good days, part by part", [
+        el("div", { class: "cx2-fl" }, F.parts.map((p) => { const best = K.map((k) => { const v = p.rows.map((x) => x[k]), m = Math.max(...v); return v.filter((x) => Math.abs(x - m) < 0.005).length === 1 ? m : null; });
+          return el("div", { class: "cx2-flp" }, [el("h4", {}, p.name),
+            el("div", { class: "cx2-flt", role: "img", "aria-label": p.rows.map((x) => `${E[x.i].tag}: bad day ${f2(x.lo)}, normal day ${f2(x.md)}, good day ${f2(x.hi)}`).join("; ") }, [
+              el("span", { class: "z", style: `left:${xp(0)}%` }),
+              ...p.rows.map((x) => el("div", { class: "cx2-flr" }, [el("span", { class: "rg", style: `--c:${E[x.i].col};left:${xp(x.lo)}%;width:${Math.max(0.8, xp(x.hi) - xp(x.lo)).toFixed(1)}%` }), el("span", { class: "md", style: `left:${xp(x.md)}%` })]))]),
+            el("table", { class: "cx2-flnum num" }, [el("thead", {}, el("tr", {}, [el("th", {}, ""), ...L.map((l) => el("th", {}, l))])),
+              el("tbody", {}, p.rows.map((x) => el("tr", {}, [el("td", {}, tagEl(E[x.i])), ...K.map((k, j) => el("td", best[j] != null && Math.abs(x[k] - best[j]) < 0.005 ? { style: `color:${E[x.i].col};font-weight:800` } : {}, f2(x[k])))])))])]); })),
+        el("p", { class: "cx-note" }, `Strokes gained a round in each part of the game. Bad day: only 1 round in 10 is worse. Normal day: the middle round. Good day: only 1 round in 10 is better. Each bar runs from the bad day to the good day, the white tick is the normal day; 0 is the grey line, further right is better. The best in each column is in its colour. A box needs 5 rounds in a part to show.`)], "cx2-flpn"); })();
     const putOn = S.royPart === "PUTT";
     const breakP = putOn && XT.breaks ? panel("Putting", "By break", [valBars(XT.breaks.labels.map((l, k) => ({ label: l, vals: XT.breaks.vals[k] })), fmtV, true, (k) => XT.breaks.shots[k], "putts"),
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()} on each break (${MIN_W}+ putts to count); under each, its putts.`)], "cx2-brk") : null;
@@ -1196,6 +1219,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
       head, legend(E), chipsBox,
       pair(verdictP, whereP),
       tkP,
+      floorP,
       pair(cardP, extraP),
       partBar,
       pair(partP, right.length ? right : null),
