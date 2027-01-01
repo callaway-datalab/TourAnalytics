@@ -7,7 +7,7 @@
 // sides: [{ name, tag, col, rounds }], rounds with .shots (cat, lie, dist, sg, w) and .obs (k, cat, lie, dist, v, w).
 import { el, mount } from "./ui.js";
 import { pmSel } from "./pmSel.js"; // (update 1333: the dropdown pills on phones)
-import { statDef, fmtStat } from "./sg.js";
+import { statDef, fmtStat, breakParts } from "./sg.js";
 
 const PARTS = [["OTT", "Off the tee"], ["APP", "Approach"], ["ARG", "Around the green"], ["PUTT", "Putting"]];
 const MIN = 5; // a cell needs this many shots to be coloured
@@ -49,7 +49,7 @@ function pmTally(rounds) { const by = new Map(), tot = new Map();
 /* the tour's (every player in the field together), worked out once a field */
 const pmTourMemo = new WeakMap();
 function pmTour(rankField) { let t = pmTourMemo.get(rankField); if (!t) { t = pmTally(rankField.flat()); pmTourMemo.set(rankField, t); } return t; }
-const state = { part: null, stat: null, lie: null, brk: "*", pmOpen: null }; // (update 1325) brk: a putt's break, or "*" for every break
+const state = { part: null, stat: null, lie: null, brk: "*", pmOpen: null, split: null }; // (update 1325) brk: a putt's break, or "*" for every break
 
 /* (update 1263) a side's shots / observations for one part and stat, kept, so ranking against the field stays quick */
 const LISTS = new WeakMap();
@@ -429,12 +429,44 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         const popHas = part === "OTT" || statsFor(sides, part).some((k) => POP_ONLY.has(k) && cellOf(sides[0], part, k, d, l));
         if (c && (byBrk || byLie)) b.addEventListener("click", () => split(d)); else if (c && popHas) b.addEventListener("click", () => detail(d, l)); else { b.disabled = true; b.classList.add("smx-nopop"); }
         return b; };
+      /* (update 1692) "Show lies" (Approach, Around the green): under each distance its All bar and a bar for each lie;
+         "Show break" (Putting): a grid, a row a distance and a column a break (uphill and downhill, each left to right,
+         straight and right to left), each box its number, rank and the tour's colour */
+      const spOk = byBrk || byLie, spOn = spOk && !!state.split?.[part]; /* on or off for each part of the game */
+      const spBtn = () => (!spOk ? null : (() => { const b = el("button", { type: "button", class: `pm-pill smx-sptgl${spOn ? " on" : ""}`, "aria-pressed": String(spOn) }, `${spOn ? "Hide" : "Show"} ${byBrk ? "break" : "lies"}`);
+        b.addEventListener("click", () => { state.split = { ...(state.split || {}), [part]: !spOn }; draw(); }); return b; })()); /* one under the chips (wide screens), one beside the stat pill (phones) */
+      const lieCards = () => dRows.map((d) => el("div", { class: "smx-lc" }, [el("h4", {}, `${dName(d)}${unit ? ` ${unit}` : ""}`),
+        ...["*", ...ls].map((x) => { const c = cellOf(sides[0], part, stat, d, x); if (!c && x !== "*") return null; const rk = c ? rankK(stat, c, d, x) : null;
+          const b = bar(x === "*" ? "All" : lName(x), c, rk, `${dName(d)} \u00b7 ${x === "*" ? "every lie" : lName(x)}`, unranked ? tourAvg(stat, d, x) : null);
+          b.classList.add("smx-nopop"); if (x === "*") b.classList.add("smx-lall"); return b; })]));
+      const brkGrid = () => {
+        const P = bs.map((x) => ({ x, ...breakParts(x) })), SL = ["Uphill", "Downhill", "Level"], DR = ["Left to right", "Straight", "Right to left", "Double breaking"];
+        const DS = { "Left to right": "L\u2192R", Straight: "Str", "Right to left": "R\u2192L", "Double breaking": "Dbl" };
+        const paired = P.every((q) => q.slope && q.dir), slopes = paired ? SL.filter((v) => P.some((q) => q.slope === v)) : [null];
+        const dirs = paired ? DR.filter((v) => P.some((q) => q.dir === v)) : null;
+        const colsG = paired ? slopes.flatMap((sl) => dirs.map((dr) => ({ sl, dr, x: P.find((q) => q.slope === sl && q.dir === dr)?.x || null, lab: DS[dr] }))) : P.map((q) => ({ x: q.x, lab: brkName(q.x) }));
+        const info = el("div", { class: "smx-ginfo", "aria-live": "polite" }), cells = [];
+        const cell = (d, g) => { if (!g.x) return el("td", {}, el("span", { class: "smx-gc none" }, "\u2014"));
+          const c = cellOf(sides[0], part, stat, d, "*", g.x); if (!c) return el("td", {}, el("span", { class: "smx-gc none" }, "\u2014"));
+          const rk = rankK(stat, c, d, "*", g.x), few = c.w < MIN, h = !few && rk?.sc ? hue(valPos(c.v, rk.sc)) : null, nm = brkName(g.x), dl = `${dName(d)}${unit ? ` ${unit}` : ""}`;
+          const b = el("button", { type: "button", class: `smx-gc${few ? " few" : ""}`, style: h == null ? null : `background:hsl(${h} 70% 45% / 0.24);color:hsl(${h} 80% 68%)`, "aria-label": `${dl}, ${nm}: ${fmtOf(stat, c.v)}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` },
+            [fmtOf(stat, c.v), el("small", {}, few ? `${Math.round(c.w)} putt${Math.round(c.w) === 1 ? "" : "s"}` : rk ? ordinal(rk.r) : "")]);
+          b.addEventListener("click", () => { const on = !b.classList.contains("sel"); cells.forEach((x) => x.classList.remove("sel")); if (!on) { mount(info, null); return; } b.classList.add("sel");
+            const more = pmOf(sides[0].rounds, d, g.x).n ? (() => { const a = el("button", { type: "button", class: "link smx-glink" }, "How the misses missed \u203a"); a.addEventListener("click", () => missTypes(d, g.x, dl)); return a; })() : null;
+            mount(info, [el("b", {}, `${dl} \u00b7 ${nm}`), ` ${fmtOf(stat, c.v)}${rk ? ` \u00b7 ${ordinal(rk.r)}` : ""}${few ? ` \u00b7 under ${MIN} putts` : ""}`,
+              rk?.sc ? el("span", { class: "smx-gt" }, `Worst on Tour ${fmtOf(stat, rk.sc.worst)} \u00b7 Avg Player ${fmtOf(stat, rk.sc.med)} \u00b7 Best ${fmtOf(stat, rk.sc.best)}`) : null, more]); });
+          cells.push(b); return el("td", {}, b); };
+        const thead = el("thead", {}, [paired && slopes.length > 1 ? el("tr", {}, [el("th", {}), ...slopes.map((sl) => el("th", { class: "grp", colspan: String(dirs.length) }, sl))]) : null,
+          el("tr", {}, [el("th", {}, unit || "Dist"), ...colsG.map((g) => el("th", {}, paired && slopes.length === 1 ? `${g.sl} ${g.lab}` : g.lab))])]);
+        return [el("div", { class: "smx-gwrap" }, el("table", { class: "smx-grid num" }, [thead, el("tbody", {}, dRows.map((d) => el("tr", {}, [el("th", { scope: "row" }, dName(d)), ...colsG.map((g) => cell(d, g))])))])),
+          info, el("p", { class: "smx-gnote" }, `Coloured from the tour's worst (red) to best (green). Faded: under ${MIN} putts. Tap a box for the tour's worst, average and best.`)];
+      };
       mount(box, [
         el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats \u00b7 ${short(stat)}`) /* (update 1273: no "Shot map") */, el("h2", { class: "smx-h" }, "From every distance")]),
-        segEl(), chipsEl(),
+        segEl(), chipsEl(), spOk ? el("div", { class: "smx-sprow" }, spBtn()) : null,
         /* (update 1333) phones: the stat as a dropdown pill (as the year pill), in place of the row of chips */
-        el("div", { class: "pm-pills smx-ddrow" }, [pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); })]),
-        fitFirst(el("div", { class: "smx-bars" }, [head(unit || "Distance"), ...dRows.map(rowEl)])),
+        el("div", { class: "pm-pills smx-ddrow" }, [pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); }), spBtn()]),
+        ...(spOn && byBrk ? brkGrid() : [fitFirst(el("div", { class: `smx-bars${spOn ? " smx-lcs" : ""}` }, [head(spOn ? "Lie" : unit || "Distance"), ...(spOn ? lieCards() : dRows.map(rowEl))]))]),
         null /* (update 1412) no note */,
       ]);
       return;
