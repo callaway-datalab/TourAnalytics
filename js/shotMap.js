@@ -49,7 +49,7 @@ function pmTally(rounds) { const by = new Map(), tot = new Map();
 /* the tour's (every player in the field together), worked out once a field */
 const pmTourMemo = new WeakMap();
 function pmTour(rankField) { let t = pmTourMemo.get(rankField); if (!t) { t = pmTally(rankField.flat()); pmTourMemo.set(rankField, t); } return t; }
-const state = { part: null, stat: null, lie: null, brk: "*", pmOpen: null, split: null }; // (update 1325) brk: a putt's break, or "*" for every break
+const state = { part: null, stat: null, lie: null, brk: "*", pmOpen: null, split: null, brkView: null }; // (update 1325) brk: a putt's break, or "*" for every break
 
 /* (update 1263) a side's shots / observations for one part and stat, kept, so ranking against the field stays quick */
 const LISTS = new WeakMap();
@@ -439,12 +439,46 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         ...["*", ...ls].map((x) => { const c = cellOf(sides[0], part, stat, d, x); if (!c && x !== "*") return null; const rk = c ? rankK(stat, c, d, x) : null;
           const b = bar(x === "*" ? "All" : lName(x), c, rk, `${dName(d)} \u00b7 ${x === "*" ? "every lie" : lName(x)}`, unranked ? tourAvg(stat, d, x) : null);
           b.classList.add("smx-nopop"); if (x === "*") b.classList.add("smx-lall"); return b; })]));
-      const brkGrid = () => {
+      const brkCols = () => {
         const P = bs.map((x) => ({ x, ...breakParts(x) })), SL = ["Uphill", "Downhill", "Level"], DR = ["Left to right", "Straight", "Right to left", "Double breaking"];
         const DS = { "Left to right": "L\u2192R", Straight: "Str", "Right to left": "R\u2192L", "Double breaking": "Dbl" };
         const paired = P.every((q) => q.slope && q.dir), slopes = paired ? SL.filter((v) => P.some((q) => q.slope === v)) : [null];
         const dirs = paired ? DR.filter((v) => P.some((q) => q.dir === v)) : null;
         const colsG = paired ? slopes.flatMap((sl) => dirs.map((dr) => ({ sl, dr, x: P.find((q) => q.slope === sl && q.dir === dr)?.x || null, lab: DS[dr] }))) : P.map((q) => ({ x: q.x, lab: brkName(q.x) }));
+        return { paired, slopes, dirs, colsG };
+      };
+      /* (update 1693) Show break, against the tour: a small chart for each break, a bar for each distance, how far above (green) or below (red) the tour's average player */
+      const brkVs = () => {
+        const { colsG } = brkCols(), lower = def.higher === false, info = el("div", { class: "smx-ginfo", "aria-live": "polite" }), dl = (d) => `${dName(d)}${unit ? ` ${unit}` : ""}`;
+        const pts = /%/.test(short(stat)) || /%/.test(stat), dp = Math.min(4, ((fmtOf(stat, 1.23456).match(/\.(\d+)/) || [, ""])[1].length) + 1) /* one more place than the stat, so a small gap isn't 0 */,
+          gapF = (g) => `${g >= 0 ? "+" : "\u2212"}${Math.abs(g).toFixed(pts ? 1 : dp)}${pts ? " pts" : ""}`;
+        const cards = colsG.filter((g) => g.x).map((g) => {
+          const rows = dRows.map((d) => { const c = cellOf(sides[0], part, stat, d, "*", g.x); if (!c) return { d, c: null };
+            const rk = rankK(stat, c, d, "*", g.x), avg = rk?.sc?.med ?? tourAvg(stat, d, "*", g.x); if (avg == null) return { d, c, rk };
+            const gap = (c.v - avg) * (lower ? -1 : 1); return { d, c, rk, avg, gap, few: c.w < MIN }; });
+          const ok = rows.filter((q) => q.gap != null && !q.few), wt = ok.reduce((t, q) => t + q.c.w, 0), mean = wt ? ok.reduce((t, q) => t + q.gap * q.c.w, 0) / wt : null;
+          return { g, rows, mean, nm: g.sl ? `${g.sl} ${g.lab}` : g.lab };
+        }).filter((k) => k.rows.some((q) => q.c));
+        const top = Math.max(1e-9, ...cards.flatMap((k) => k.rows.filter((q) => q.gap != null).map((q) => Math.abs(q.gap))));
+        const all = [];
+        const tiles = cards.map((k) => {
+          const b = el("button", { type: "button", class: "smx-vc", "aria-label": `${k.nm}: ${k.mean == null ? "not enough putts" : `${gapF(k.mean)} against the tour's average player`}` }, [
+            el("h4", {}, [el("span", {}, k.nm), k.mean == null ? null : el("span", { class: k.mean >= 0 ? "up" : "dn" }, gapF(k.mean))]),
+            el("div", { class: "smx-vbars" }, k.rows.map((q) => el("div", { class: `smx-vcol${q.few ? " few" : ""}` }, [
+              el("div", { class: "smx-vtr" }, q.gap == null ? null : el("i", { class: q.gap >= 0 ? "up" : "dn", style: `height:${Math.max(2, (50 * Math.abs(q.gap)) / top)}%` })),
+              el("small", {}, dName(q.d))])))]);
+          b.addEventListener("click", () => { const on = !b.classList.contains("sel"); all.forEach((x) => x.classList.remove("sel")); if (!on) { mount(info, null); return; } b.classList.add("sel");
+            mount(info, [el("b", { class: "smx-vh" }, k.nm), el("div", { class: "smx-vt" }, [
+              el("div", { class: "smx-vr smx-vrh" }, [el("span", {}, unit || "Distance"), el("span", {}, short(stat)), el("span", {}, "Tour avg"), el("span", {}, "Gap"), el("span", {}, "Rank")]),
+              ...k.rows.filter((q) => q.c).map((q) => el("div", { class: `smx-vr${q.few ? " few" : ""}` }, [el("span", {}, dl(q.d)), el("span", {}, fmtOf(stat, q.c.v)), el("span", {}, q.avg == null ? "\u2014" : fmtOf(stat, q.avg)),
+                el("span", { class: q.gap == null || q.few ? "" : q.gap >= 0 ? "up" : "dn" }, q.few ? "few" : q.gap == null ? "\u2014" : gapF(q.gap)), el("span", {}, q.rk ? ordinal(q.rk.r) : "\u2014")]))])]); });
+          all.push(b); return b; });
+        return [el("div", { class: "smx-vkey" }, [el("span", {}, [el("b", { class: "up" }), "Better than the tour's average player"]), el("span", {}, [el("b", { class: "dn" }), "Worse"])]),
+          el("div", { class: "smx-vs" }, tiles), info,
+          el("p", { class: "smx-gnote" }, `A bar for each distance (${unit || "shortest first"}). Top right: the gap across every distance, by putts. Faded: under ${MIN} putts. Tap a chart for its numbers.`)];
+      };
+      const brkGrid = () => {
+        const { paired, slopes, dirs, colsG } = brkCols();
         const info = el("div", { class: "smx-ginfo", "aria-live": "polite" }), cells = [];
         const cell = (d, g) => { if (!g.x) return el("td", {}, el("span", { class: "smx-gc none" }, "\u2014"));
           const c = cellOf(sides[0], part, stat, d, "*", g.x); if (!c) return el("td", {}, el("span", { class: "smx-gc none" }, "\u2014"));
@@ -466,7 +500,8 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         segEl(), chipsEl(), spOk ? el("div", { class: "smx-sprow" }, spBtn()) : null,
         /* (update 1333) phones: the stat as a dropdown pill (as the year pill), in place of the row of chips */
         el("div", { class: "pm-pills smx-ddrow" }, [pmSel("Stat", "smx-dd", stats.map((k) => [k, short(k)]), stat, (v) => { state.stat = v; draw(); }), spBtn()]),
-        ...(spOn && byBrk ? brkGrid() : [fitFirst(el("div", { class: `smx-bars${spOn ? " smx-lcs" : ""}` }, [head(spOn ? "Lie" : unit || "Distance"), ...(spOn ? lieCards() : dRows.map(rowEl))]))]),
+        spOn && byBrk ? el("div", { class: "smx-seg smx-vsw", role: "group", "aria-label": "Break view" }, [["vs", "Against the tour"], ["grid", "Grid"]].map(([v, n]) => { const on = (state.brkView || "vs") === v, b = el("button", { type: "button", class: `smx-sb${on ? " on" : ""}`, "aria-pressed": String(on) }, n); b.addEventListener("click", () => { state.brkView = v; draw(); }); return b; })) : null,
+        ...(spOn && byBrk ? ((state.brkView || "vs") === "grid" ? brkGrid() : brkVs()) : [fitFirst(el("div", { class: `smx-bars${spOn ? " smx-lcs" : ""}` }, [head(spOn ? "Lie" : unit || "Distance"), ...(spOn ? lieCards() : dRows.map(rowEl))]))]),
         null /* (update 1412) no note */,
       ]);
       return;
