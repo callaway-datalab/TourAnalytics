@@ -5,11 +5,10 @@ import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, prac
 import { officialBest, EDIT, canEditProducts, prodTable, productEditPanel } from "./sgDetail.js"; // (update 1167; 1181: the product table and Edit)
 import { statDef, fmtStat } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
-import { formN, pctColor, pctOfRank } from "./defs.js";
+import { formN } from "./defs.js";
 import { formUnits } from "./sgHero.js";
 import { shotMap } from "./shotMap.js"; // (update 1255)
 import { pmSel } from "./pmSel.js";
-import { plainName } from "./names.js"; // (update 1677)
 import { rawRound } from "./roundCalc.js"; // (update 1474) an entered round's own holes and shots
 import { roundsShotBlocks } from "./roundRecap.js"; // (update 1474)
 
@@ -45,45 +44,6 @@ const catLabel = (S, k) => { const ds = distsOf(S, k); return `${NAME[k] || k}${
 const totName = (S) => (narrowCats(S) ? `SG: ${S.st.cats.map((k) => catLabel(S, k)).join(" + ")}` : "SG: Total");
 const head = (kick, title, extra = null) => el("div", { class: "pm-head" }, [el("div", {}, [el("p", { class: "pm-kick" }, kick), title ? el("h3", { class: "pm-title" }, title) : null]), extra]);
 
-// ---- Strokes gained by category: bars left (loss) or right (gain) of zero, tap to open that category ----
-export function catBlock(S, f) {
-  if (!S.me || S.catsAvail.length < 2) return null;
-  const { mine, field } = cats(S, f);
-  if (!mine.length) return null;
-  const rows = pickedCats(S).map((k) => {
-    const v = S.perRoundOf(mine, k), r = S.rankAmong(field, S.me.key, k);
-    return { k, v, rank: r.rank, of: r.of };
-  }).filter((x) => x.v != null && Number.isFinite(x.v));
-  if (rows.length < 2) return null;
-  const total = S.perRoundOf(mine), tr = S.rankAmong(field, S.me.key);
-  const max = Math.max(0.5, ...rows.map((x) => Math.abs(x.v)));
-  const bar = (v) => { const w = Math.min(50, (Math.abs(v) / max) * 50);
-    return el("div", { class: "pm-zbar", "aria-hidden": "true" }, [el("span", { class: "pm-zero" }), el("span", { class: `pm-fill ${v >= 0 ? "gain" : "loss"}`, style: v >= 0 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%` })]); };
-  const items = rows.map((x) => {
-    const on = S.st.cats.length === 1 && S.st.cats[0] === x.k, pb = pctBetter(x.rank, x.of);
-    /* (update 1194) not a button any more; the rank line in the rank slider's colour for that percentile */
-    /* (update 1681) a card opens that part's page */
-    const b = el("button", { type: "button", class: `pm-cat pm-cat-go${on ? " on" : ""}`, "aria-label": `${NAME[x.k]}: ${sgTxt(x.v)} strokes per round${x.rank ? `, ranked ${S.ordinal(x.rank)} of ${x.of}` : ""}. Open its page.` }, [
-      el("div", { class: "pm-cat-top" }, [el("span", { class: "pm-cat-name" }, [NAME[x.k], el("span", { class: "pm-cat-car", "aria-hidden": "true" }, " \u203a")]), el("span", { class: `pm-cat-v num ${x.v >= 0 ? "gain" : "loss"}` }, sgTxt(x.v))]),
-      bar(x.v),
-      el("div", { class: "pm-cat-sub", style: S.showRanks && x.rank && x.of > 1 ? `color:${pctColor(pctOfRank(x.rank, x.of))}` : null }, [S.showRanks && x.rank ? `${S.ordinal(x.rank)} of ${x.of}` : "", pb != null && S.showRanks ? ` · better than ${pb}%` : ""]),
-    ]);
-    b.addEventListener("click", () => goPart(S, x.k, true));
-    return b;
-  });
-  const gains = rows.filter((x) => x.v >= 0.005).sort((a, b) => b.v - a.v), losses = rows.filter((x) => x.v <= -0.005).sort((a, b) => a.v - b.v);
-  const who = S.me.label ? S.me.label.split(/\s+/).at(-1) : "This player";
-  const line = !losses.length && gains.length
-    ? `Gains in every part of the game. ${NAME[gains[0].k]} is the biggest (${sgTxt(gains[0].v)} per round).`
-    : !gains.length ? `${who} loses strokes in every part of the game; ${LOW[losses[0].k]} costs the most (${sgTxt(losses[0].v)} per round).`
-      : `Gains ${list(gains.map((x) => `${LOW[x.k]} (${sgTxt(x.v)})`))}, then gives back ${list(losses.map((x) => `${LOW[x.k]} (${sgTxt(x.v)})`))}.`;
-  return el("section", { class: "pm-block pm-cats" }, [
-    head("STROKES GAINED BY CATEGORY", "Where the strokes come from", el("span", { class: "pm-unit" }, "strokes per round")),
-    el("div", { class: "pm-key" }, [el("span", { class: "pm-sw gain" }), "Gain", el("span", { class: "pm-sw loss" }), "Loss"]),
-    el("div", { class: "pm-cat-list" }, items),
-    /* (update 1265) no "= SG: Total" line */
-  ]);
-}
 
 const KEY_NAME = { scoring: "Scoring Avg", birdiesRd: "Birdies / Round", bogeysRd: "Bogeys / Round", drive: "Driving Distance", fwy: "Hit Fairway %", gir: "GIR % (Par 4/5)", ud: "Up & Down %", putts: "Putts / Round" }; // (update 1354: named as the other stats are)
 const memo = new WeakMap();
@@ -205,6 +165,7 @@ function levelBullets(c, d, sets, aimAt) { /* sets: [[label, rounds]]; aimAt: th
 const countStep = (S, key, n, max) => { const m = el("button", { type: "button", class: "pm-step", "aria-label": "Fewer recommendations", disabled: n <= 1 }, "\u2212"), p = el("button", { type: "button", class: "pm-step", "aria-label": "More recommendations", disabled: n >= max }, "+");
   m.addEventListener("click", () => { S.st[key] = n - 1; S.draw(); }); p.addEventListener("click", () => { S.st[key] = n + 1; S.draw(); });
   return el("div", { class: "pm-stp pm-cnt" }, [el("span", { class: "pm-stp-l" }, "Recommendations"), el("div", { class: "pm-stepper" }, [m, el("span", { class: "num" }, String(n)), p])]); };
+
 
 // ---- Recent Performance vs Their Best: the last 12 rounds against their best 12 (update 1655: always 12 and 12) ----
 export function recentBestBlock(S, f) {
@@ -429,23 +390,9 @@ function dropPractice(S, worst, kept, sel) {
 
 // ======================== (update 1675) What it'll take: Drop the worst rounds and Elite rounds as one ========================
 // a rank to reach (#1 / #5 / #10 ...) and how many of their worst rounds stand in the way; each part of the game with its own
-// + Practice; Look closer opens blow-ups, best rounds and part by part, each in a pop-up
+// + Practice
 // (update 1676) the "More good rounds" way taken out: great rounds are mostly hot putting weeks, not something to practise toward
 const q = (xs, p) => { const a = [...xs].sort((x, y) => x - y); if (!a.length) return null; const i = (a.length - 1) * p, lo = Math.floor(i); return a[lo] + (a[Math.min(a.length - 1, lo + 1)] - a[lo]) * (i - lo); };
-const partOf = (rds, k) => { let t = 0; for (const rd of rds) for (const x of rd.shots || []) if (!k || x.cat === k) t += x.sg; return t / (rds.length || 1); };
-const refUnits = (S, D, t) => { const key = D.tr.vals[t - 1]?.key, p = key && S.rankedField(D.field).find((x) => x.key === key); if (!p) return null; const u = formUnits(S, [...p.rounds].sort((a, b) => String(a.date).localeCompare(String(b.date)))); u.label = p.label || ""; return u; };
-function takePop(S, title, kick, kids) {
-  const dlg = el("dialog", { class: "dp-dialog pm-pp pm-tk-pop" }); document.body.appendChild(dlg);
-  const close = () => { try { dlg.close(); } catch { /* */ } dlg.remove(); };
-  dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); }); dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
-  const x0 = el("button", { type: "button", class: "pm-pp-x", "aria-label": "Close" }, "\u00d7"); x0.addEventListener("click", close);
-  mount(dlg, [el("div", { class: "pm-pp-h" }, [el("div", {}, [el("p", { class: "pm-kick" }, kick), el("h3", { tabindex: "-1", autofocus: "" }, title)]), x0]), ...kids.filter(Boolean)]);
-  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
-}
-const tkBar = (label, v, max, cls, txt) => el("div", { class: "pm-tk-bl" }, [el("span", {}, label), el("span", { class: "pm-tk-b" }, [el("i", { class: cls, style: `width:${Math.max(1, Math.min(100, (Math.max(0, v) / (max || 1)) * 100)).toFixed(1)}%` })]), el("b", { class: `num${cls === "ref" ? " muted" : ""}` }, txt)]);
-/* (update 1677) the player's first name in the pop-ups, in place of "Them" */
-const firstName = (S) => plainName(S.me?.label).trim().split(/\s+/)[0] || "Them";
-const tkTag = (cls, t) => el("span", { class: `pm-tk-tag ${cls}` }, t);
 export function takeBlock(S, D) {
   const { mine, tr, byV, tots, n, targets, rows } = D, st = S.st;
   const ev = !!S.eventMode, one = ev ? "event" : "round", many = ev ? "events" : "rounds", Many = ev ? "Events" : "Rounds";
@@ -524,98 +471,13 @@ export function takeBlock(S, D) {
   const say = !solo && top && top.g > 0 && tot > 0 ? el("p", { class: "pm-tk-say" }, [el("b", {}, byDist ? `${NAME[pk0]} ${top.lab}` : catLabel(S, top.k)), ` is where the bad ${many} go wrong the most: ${Math.round((top.g / tot) * 100)}% of the gap.`, canP ? ` Each ${byDist ? "distance" : "part"}\u2019s + Practice adds drills for it.` : ""]) : null;
   const panel = parts.length ? el("div", {}, [el("div", { class: "pm-tk-sub" }, [el("span", {}, byDist ? `Where the bad ${many} go wrong, by distance` : solo ? "Kept against dropped" : `Where the bad ${many} go wrong`), el("em", {}, `per ${one}`)]),
     el("div", { class: "pm-tk-lg" }, [el("span", {}, [el("i", { class: "mid" }), `Kept ${hiN}`]), el("span", {}, [el("i", { class: "bad" }), `Dropped ${loN}`])]), ...rowsEl, say]) : null;
-  // Look closer: three pop-ups, against the player at the rank picked
-  const t = sel ? sel.t : targets[0], ref = refUnits(S, D, t), cats0 = pickedCats(S);
-  const closer = (ref && ref.length >= 8 && cats0.length) ? el("div", { class: "pm-tk-closer" }, [el("p", { class: "pm-tk-sub" }, "Look closer"), el("div", { class: "pm-tk-cbs" }, [
-    ["Blow-ups", `which shots cause the bad ${many}`, () => popBlow(S, D, ref, t)], [`Best ${many}`, `what\u2019s theirs, against #${t}`, () => popBest(S, D, ref, t)], ["Part by part", `bad days or normal days, against #${t}`, () => popParts(S, D, ref, t)]].filter((x) => cats0.length > 1 || x[0] !== "Part by part") /* (update 1682) one part's page: no Part by part */.map(([h, s, fn]) => {
-    const b = el("button", { type: "button", class: "pm-tk-cb" }, [el("span", {}, [el("b", {}, h), el("span", {}, s)]), el("i", { "aria-hidden": "true" }, "\u203a")]); b.addEventListener("click", fn); return b; }))]) : null;
   return el("section", { class: "pm-block pm-drop pm-take" }, [H(partTab(S) ? `How many bad ${LOW[partTab(S)]} ${many} cost them` : `How many bad ${many} cost them, and where`),
     el("p", { class: "pm-line" }, [el("b", {}, lead), now]),
     el("div", { class: "pm-tk-ctl" }, [el("div", {}, [el("p", { class: "pm-stp-l" }, "Reach"), tg])]),
     el("div", { class: "pm-tk-grid" }, [el("div", {}, [tiles, el("div", { class: "pm-tk-sub" }, [el("span", {}, `Every ${one}`), el("em", {}, "worst \u2192 best")]), key, chart, info]), panel]),
-    closer, el("p", { class: "pm-foot" }, `${narrowCats(S) ? `${totName(S)}, s` : "S"}trokes gained per ${one}. Other players\u2019 averages stay as they are.`)]);
+    /* (update 1685) no Look closer pop-ups, no note */]);
 }
-/* (update 1676) each pop-up opens with how to read it: what every label means, the labels it shows only */
-const tkKey = (title, items) => el("div", { class: "pm-tk-how" }, [el("p", { class: "pm-tk-how-h" }, title), ...items.filter(Boolean).map(([tag, txt]) => el("div", { class: "pm-tk-how-r" }, [tag, el("span", {}, txt)]))]);
-const refName = (ref, t) => `#${t}${ref.label ? ` (${ref.label})` : ""}`;
 const distTxt = (k, d) => (k === "PUTT" && /^[<>]?\d+(\.\d+)?$/.test(String(d)) ? `${d} ft` : String(d).replace("-", "\u2013"));
-/* a blow-up: a part of the game losing 1.5+ strokes in a round (per round in an event); how often, against the player at the rank */
-const BLOW = -1.5;
-const BLOW_T = { much: ["floor", "Much more often"], more: ["mix", "A bit more often"], same: ["fine", "About the same"], less: ["fine", "Less often"] };
-function popBlow(S, D, ref, t) {
-  const ev = !!S.eventMode, many = ev ? "events" : "rounds", mine = D.byV.map((x) => x.rds), canP = practiceOpen(S.me.key), who = `#${t}`;
-  const rows = pickedCats(S).map((k) => { const bl = mine.filter((rds) => partOf(rds, k) <= BLOW), rb = ref.filter((rds) => partOf(rds, k) <= BLOW), rate = bl.length / mine.length, rr = rb.length / ref.length;
-    const lost = bl.reduce((s, rds) => s + partOf(rds, k), 0) / (bl.length || 1), refLost = rb.reduce((s, rds) => s + partOf(rds, k), 0) / (rb.length || 1);
-    /* what the extra blow-ups cost a round: the extra share of rounds, at what a blow-up costs them over a normal round in that part */
-    /* what the extra blow-ups cost a round (orders the parts; not shown since update 1680): the extra share of rounds with one,
-       times how much worse a blow-up is than their normal round in that part (their middle one) */
-    const normal = q(mine.map((rds) => partOf(rds, k)), 0.5), cost = Math.max(0, rate - rr) * (normal - lost);
-    const where = new Map(); for (const rds of bl) for (const rd of rds) for (const x of rd.shots || []) if (x.cat === k && x.sg < 0) { const d = x.dist || "Other"; where.set(d, (where.get(d) || 0) + x.sg); }
-    const wt = [...where.values()].reduce((s, v) => s + v, 0), wl = [...where].sort((a, b) => a[1] - b[1]).slice(0, 2).map(([d, v]) => [distTxt(k, d), Math.round((v / (wt || -1)) * 100)]);
-    const kind = rate > rr * 1.5 && rate - rr >= 0.03 ? "much" : rate > rr + 0.01 ? "more" : rate < rr - 0.01 ? "less" : "same";
-    return { k, n: bl.length, rn: rb.length, rate, rr, lost, refLost, cost, wl, kind, bl: bl.flat(), ok: mine.filter((rds) => partOf(rds, k) > BLOW).flat() }; }).sort((a, b) => b.cost - a.cost || b.rate - a.rate);
-  const max = Math.max(0.05, ...rows.flatMap((x) => [x.rate, x.rr])), seen = new Set(rows.map((x) => x.kind));
-  const TXT = { much: `blows up at least 1.5\u00d7 as often as ${who}: worth fixing first.`, more: `a little more often than ${who}: a small cost.`, same: `as often as ${who}: not the problem.`, less: `less often than ${who}: a strength.` };
-  takePop(S, "Where the disasters come from", "LOOK CLOSER \u00b7 BLOW-UPS", [
-    el("p", { class: "pm-line" }, [el("b", {}, "A blow-up"), `: a ${ev ? "round (per round in an event)" : "round"} in which one part of the game loses `, el("b", {}, "1.5 strokes or more"), `. How often each part blows up for ${firstName(S)}, against ${refName(ref, t)}.`]),
-    tkKey("How to read the labels", Object.keys(BLOW_T).filter((k) => seen.has(k)).map((k) => [tkTag(...BLOW_T[k]), TXT[k]])),
-    ...rows.map((x) => el("div", { class: "pm-tk-cat" }, [el("div", { class: "pm-tk-ct" }, [el("h4", {}, catLabel(S, x.k)), tkTag(...(x.kind === "much" && x.rr > 0 ? ["floor", `${(x.rate / x.rr).toFixed(1)}\u00d7 as often`] : BLOW_T[x.kind]))]),
-      tkBar(`${firstName(S)} \u00b7 ${x.n}`, x.rate, max, "bad", `${Math.round(x.rate * 100)}%`), tkBar(`${who} \u00b7 ${x.rn}`, x.rr, max, "ref", `${Math.round(x.rr * 100)}%`),
-      el("p", { class: "pm-tk-cap" }, `Share of ${many} with a blow-up ${LOW[x.k]} (the count beside each name)`),
-      x.n ? el("dl", { class: "pm-tk-facts" }, [
-        el("dt", {}, "Average blow-up"), el("dd", {}, [el("b", { class: "num" }, sgTxt(x.lost)), x.rn ? ` (${who}: ${sgTxt(x.refLost)})` : ""]),
-        x.wl.length ? el("dt", {}, "Most of it from") : null, x.wl.length ? el("dd", {}, list(x.wl.map(([d, p]) => `${d} (${p}%)`))) : null]) : el("p", { class: "pm-tk-txt" }, `No blow-ups ${LOW[x.k]}.`),
-      canP && x.n && x.ok.length && (x.kind === "much" || x.kind === "more") ? (() => { const b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice"); b.addEventListener("click", () => dropPracticePop(S, x.bl, x.ok, null, { cat: x.k, title: `Practice \u00b7 ${NAME[x.k]}`, wl: `blow-ups ${x.n}`, kl: `other ${D.n - x.n}`, about: `Where their ${x.n} blow-up ${many} ${LOW[x.k]} lose the most against the other ${D.n - x.n}, strokes gained per round.` })); return b; })() : null]))]);
-}
-/* their best 20% against the rest, part by part, beside how much the player at the rank picked lifts in the same part (update 1678: was all players) */
-function liftOf(units, k) { const by = units.map((rds) => ({ rds, v: partOf(rds) })).sort((a, b) => b.v - a.v), m = Math.max(1, Math.round(by.length * 0.2));
-  const a = by.slice(0, m).flatMap((x) => x.rds), b = by.slice(m).flatMap((x) => x.rds); return partOf(a, k) - partOf(b, k); }
-function popBest(S, D, ref, t) {
-  const ev = !!S.eventMode, many = ev ? "events" : "rounds", mine = D.byV.map((x) => x.rds), cats0 = pickedCats(S), canP = practiceOpen(S.me.key), who = `#${t}`, fn = firstName(S);
-  const m = Math.max(1, Math.round(mine.length * 0.2)), by = mine.map((rds) => ({ rds, v: partOf(rds) })).sort((a, b) => b.v - a.v), best = by.slice(0, m).flatMap((x) => x.rds), rest = by.slice(m).flatMap((x) => x.rds);
-  const rows = cats0.map((k) => ({ k, me: liftOf(mine, k), us: liftOf(ref, k) })).map((x) => ({ ...x, d: x.me - x.us })).sort((a, b) => b.d - a.d);
-  const max = Math.max(0.2, ...rows.flatMap((x) => [x.me, x.us]));
-  takePop(S, `What their best ${many} do better`, "LOOK CLOSER \u00b7 BEST " + many.toUpperCase(), [el("p", { class: "pm-line" }, [`${fn}\u2019s best ${m} ${many} (top 20%) against their other ${mine.length - m}: how much better each part is. `, el("b", {}, refName(ref, t)), `: the same lift in their own best 20% against their rest. Only lift beyond ${who}\u2019s is really ${fn}\u2019s edge.`]),
-    ...rows.map((x) => { const own = x.d > 0.15; return el("div", { class: "pm-tk-cat" }, [el("div", { class: "pm-tk-ct" }, [el("h4", {}, catLabel(S, x.k)), own ? tkTag("level", `${fn}: +${x.d.toFixed(2)}`) : x.d < -0.15 ? tkTag("mix", `Less than ${who}`) : tkTag("mix", `Like ${who}`)]),
-      tkBar(fn, x.me, max, "good", sgTxt(x.me)), tkBar(who, x.us, max, "ref", sgTxt(x.us)),
-      el("p", { class: "pm-tk-txt" }, own ? `${fn}\u2019s best ${many} are ${x.me.toFixed(2)} a round better ${LOW[x.k]} than the rest: ${x.d.toFixed(2)} more than ${who}\u2019s best ${many} lift.` : x.d < -0.15 ? `${fn}\u2019s best ${many} lift ${LOW[x.k]} less than ${who}\u2019s do.` : `${fn}\u2019s best ${many} lift ${LOW[x.k]} about as much as ${who}\u2019s.`),
-      canP && own ? (() => { const b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice"); b.addEventListener("click", () => dropPracticePop(S, rest, best, null, { cat: x.k, title: `Practice \u00b7 ${NAME[x.k]}`, wl: `other ${mine.length - m}`, kl: `best ${m}`, about: `Where their best ${m} ${many} gain the most ${LOW[x.k]} over the other ${mine.length - m}, strokes gained per round. Targets are their level in the best ${many}.` })); return b; })() : null]); }),
-    el("p", { class: "pm-tk-warn" }, [el("b", {}, "Read with care: "), `everyone\u2019s best ${many} lean on a hot putter, so a big putting lift is normal.`])]);
-}
-/* each part's bad day (1 round in 10 is worse), normal day (the middle round) and good day (1 in 10 is better), against the player at the rank */
-const PART_T = { bad: ["floor", "Bad days"], norm: ["level", "Normal days"], both: ["floor", "Bad and normal days"], low: ["mix", "Slightly behind"], aheadBad: ["mix", "Ahead, but bad days"], ok: ["fine", "Strength"] };
-function popParts(S, D, ref, t) {
-  const ev = !!S.eventMode, one = ev ? "event" : "round", many = ev ? "events" : "rounds", mine = D.byV.map((x) => x.rds), canP = practiceOpen(S.me.key), who = `#${t}`;
-  const rows = pickedCats(S).map((k) => { const a = mine.map((rds) => partOf(rds, k)), b = ref.map((rds) => partOf(rds, k)), me = [q(a, 0.1), q(a, 0.5), q(a, 0.9)], gh = [q(b, 0.1), q(b, 0.5), q(b, 0.9)];
-    const mean = a.reduce((s, v) => s + v, 0) / a.length - b.reduce((s, v) => s + v, 0) / b.length, fl = me[0] - gh[0], ty = me[1] - gh[1];
-    /* (update 1677) ahead on average: a strength, unless the bad days still go clearly lower; behind: which kind of day is lower */
-    const kind = mean >= 0 ? (fl < -0.2 ? "aheadBad" : "ok") : fl >= -0.05 && ty >= -0.05 ? "low" : fl < -0.2 && ty >= -0.1 ? "bad" : ty < -0.1 && fl >= -0.2 ? "norm" : fl < -0.2 && ty < -0.1 ? "both" : "low";
-    return { k, me, gh, mean, kind }; }).sort((x, y) => x.mean - y.mean);
-  const lo = Math.min(...rows.flatMap((x) => [x.me[0], x.gh[0]]), -0.5), hi = Math.max(...rows.flatMap((x) => [x.me[2], x.gh[2]]), 0.5), X = (v) => (((v - lo) / (hi - lo)) * 100).toFixed(1);
-  const seen = new Set(rows.map((x) => x.kind)), behind = (x) => `${(-x.mean).toFixed(2)} strokes a ${one} behind ${who}`;
-  const TXT = { bad: `normal days match ${who}, but the bad days go much lower: fewer blow-ups would close it.`, norm: `even a normal day is below ${who}\u2019s: raise the everyday level.`, both: `bad days and normal days are both lower.`, low: `a little behind ${who} on average, but close.`, aheadBad: `better than ${who} on average, but the bad days go clearly lower.`, ok: `as good as ${who} or better on average.` };
-  const say = (x) => x.kind === "ok" ? `${(x.mean).toFixed(2)} strokes a ${one} ahead of ${who} on average.` : x.kind === "aheadBad" ? `${x.mean.toFixed(2)} strokes a ${one} ahead of ${who} on average, but their bad day is ${(x.gh[0] - x.me[0]).toFixed(2)} lower.` : x.kind === "bad" ? `Their normal day is like ${who}\u2019s, but their bad day is ${(x.gh[0] - x.me[0]).toFixed(2)} lower. ${behind(x)}.`
-    : x.kind === "norm" ? `Their normal day is ${(x.gh[1] - x.me[1]).toFixed(2)} below ${who}\u2019s. ${behind(x)}.` : x.kind === "both" ? `Bad day ${(x.gh[0] - x.me[0]).toFixed(2)} lower and normal day ${(x.gh[1] - x.me[1]).toFixed(2)} lower than ${who}\u2019s. ${behind(x)}.`
-    : `${x.mean < 0 ? behind(x) : `${x.mean.toFixed(2)} strokes a ${one} ahead of ${who}`}.`;
-  /* the key's own small drawing: their bar (bad day to good day, a tick at the normal day) under the other player's thin one */
-  const demo = el("div", { class: "pm-tk-trk demo" }, [el("span", { class: "rg gh", style: "left:18%;width:62%" }), el("span", { class: "md gh", style: "left:50%" }), el("span", { class: "rg me", style: "left:6%;width:70%" }), el("span", { class: "md", style: "left:44%" }),
-    el("span", { class: "lb l" }, "bad day"), el("span", { class: "lb m" }, "normal day"), el("span", { class: "lb r" }, "good day")]);
-  takePop(S, `Bad days or normal days?`, "LOOK CLOSER \u00b7 PART BY PART", [
-    el("p", { class: "pm-line" }, [`For each part of the game, three kinds of ${one} for ${firstName(S)} against ${refName(ref, t)}, in strokes gained:`]),
-    el("dl", { class: "pm-tk-facts defs" }, [el("dt", {}, "Bad day"), el("dd", {}, `only 1 ${one} in 10 is worse`), el("dt", {}, "Normal day"), el("dd", {}, `their middle ${one}`), el("dt", {}, "Good day"), el("dd", {}, `only 1 ${one} in 10 is better`)]),
-    el("div", { class: "pm-tk-how" }, [el("p", { class: "pm-tk-how-h" }, "How to read the bars"), demo, el("p", { class: "pm-tk-cap" }, [el("b", {}, "Coloured bar"), `: ${firstName(S)}, from a bad day to a good day; the white tick is a normal day. `, el("b", {}, "Thin grey bar"), `: ${who}. Further right is better.`]),
-      el("p", { class: "pm-tk-how-h sp" }, "What the labels mean"), ...Object.keys(PART_T).filter((k) => seen.has(k)).map((k) => el("div", { class: "pm-tk-how-r" }, [tkTag(...PART_T[k]), el("span", {}, TXT[k])]))]),
-    ...rows.map((x) => el("div", { class: "pm-tk-cat" }, [el("div", { class: "pm-tk-ct" }, [el("h4", {}, catLabel(S, x.k)), tkTag(...PART_T[x.kind])]),
-      el("div", { class: "pm-tk-trk" }, [el("span", { class: "ax" }), el("span", { class: "z", style: `left:${X(0)}%` }), el("span", { class: "rg gh", style: `left:${X(x.gh[0])}%;width:${(X(x.gh[2]) - X(x.gh[0])).toFixed(1)}%` }), el("span", { class: "md gh", style: `left:${X(x.gh[1])}%` }),
-        el("span", { class: "rg me", style: `left:${X(x.me[0])}%;width:${(X(x.me[2]) - X(x.me[0])).toFixed(1)}%` }), el("span", { class: "md", style: `left:${X(x.me[1])}%` })]),
-      el("div", { class: "pm-tk-nums num" }, ["Bad day", "Normal day", "Good day"].map((l, i) => el("span", {}, [el("small", {}, l), el("b", { class: x.me[i] < x.gh[i] - 0.2 ? "loss" : "" }, sgTxt(x.me[i])), el("small", {}, `${who}: ${sgTxt(x.gh[i])}`)]))),
-      el("p", { class: "pm-tk-txt" }, say(x)),
-      canP && x.kind !== "ok" ? (() => { const typ = x.me[1], b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice");
-        /* bad days: the rounds under halfway from their bad day to their normal day, against the rest; normal days: the rounds under the other player's normal day against those above */
-        const cut = x.kind === "norm" ? x.gh[1] : (x.me[0] + typ) / 2, worse = mine.filter((rds) => partOf(rds, x.k) < cut), better = mine.filter((rds) => partOf(rds, x.k) >= cut);
-        if (!worse.length || !better.length) return null;
-        b.addEventListener("click", () => dropPracticePop(S, worse.flat(), better.flat(), null, { cat: x.k, title: `Practice \u00b7 ${NAME[x.k]}`, wl: `lower ${worse.length}`, kl: `other ${better.length}`, about: `Where their ${worse.length} lower ${many} ${LOW[x.k]} lose the most against the other ${better.length}, strokes gained per round.` })); return b; })() : null]))]);
-}
 // ======================== (update 1681) Player Stats in five pages: Overall, then one page for each part of the game ========================
 // A tab row under the season pills; each tab shows its strokes gained a round. A part's tab narrows the page to that part (the
 // same as picking it under Filters), so every section below follows it; the page then shows that part's own sections.
@@ -638,8 +500,10 @@ export function partTabs(S, f, lead = null) { /* (update 1684) lead: the season 
   if (!S.me || S.catsAvail.length < 2) return null;
   const mine = S.nz(applyFilters(S.me.rounds, { ...f, cats: [] })); if (!mine.length) return null;
   const have = new Set(S.catsAvail.map(([k]) => k)), cur = partTab(S);
+  /* (update 1685) each tab's rank under its value, among the same field as the main card (every part of the game in) */
+  const fld = S.showRanks ? S.sliceOnce("allcats", { ...S.lastRankF, cats: [] }) : null, rkOf = (k) => { if (!fld) return null; const r = S.rankAmong(fld, S.me.key, k || null); return r?.rank ? `#${r.rank}` : null; };
   const set = el("div", { class: "pm-ptab-set", role: "group", "aria-label": "Part of the game" }, PART_TABS.filter(([k]) => !k || have.has(k)).map(([k, n, full]) => { const v = S.perRoundOf(mine, k || null), on = k === cur;
-    const b = el("button", { type: "button", class: `pm-ptab${on ? " on" : ""}`, "aria-pressed": String(on), title: full, "aria-label": `${full}${v == null ? "" : `, ${sgTxt(v)}`}` }, [el("span", {}, n), v == null ? null : el("i", { class: `num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v))]);
+    const b = el("button", { type: "button", class: `pm-ptab${on ? " on" : ""}`, "aria-pressed": String(on), title: full, "aria-label": `${full}${v == null ? "" : `, ${sgTxt(v)}`}` }, [el("span", {}, n), v == null ? null : el("i", { class: `num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v)), (() => { const rk = rkOf(k); return rk ? el("small", { class: "num pm-ptab-rk" }, rk) : null; })()]);
     b.addEventListener("click", () => { if (!on) goPart(S, k); }); return b; }));
   if (lead) lead.classList.add("pm-ptab-lead");
   const row = el("nav", { class: "pm-ptabs", "aria-label": "Season, filters and part of the game" }, [lead, set]);
@@ -649,8 +513,6 @@ export function partTabs(S, f, lead = null) { /* (update 1684) lead: the season 
 }
 
 // ======================== (update 1162; 1163: recommendations in order, each explained) Practice from What if? ========================
-// "How this was worked out": a tap opens it
-function howBox(lines) { return el("details", { class: "pm-how" }, [el("summary", {}, "How this was worked out"), ...lines.filter(Boolean).map((t) => el("p", {}, t))]); }
 
 // ======================== (update 1167) The main card's chart: the rolling 12-round average, with what each level is worth ========================
 // The line: strokes gained per round over the last 12 rounds (3 events on the DP World Tour), after each round. The bands: this
@@ -923,7 +785,13 @@ export function productBlock(S, mine) {
   const oneBtn = (g) => { const off = skipped(g), b = el("button", { type: "button", class: "pm-pt-from" }, off ? `Bring back this ${by === "round" ? "round" : "event"}` : `Ignore this ${by === "round" ? "round" : "event"}`); b.addEventListener("click", (e) => { e.stopPropagation(); setSkip(g, !off); }); return b; };
   const toBtn = (g) => { const b = el("button", { type: "button", class: "pm-pt-from" }, "Ignore after"); b.addEventListener("click", (e) => { e.stopPropagation(); setTo(g); }); return b; };
   const say = (i) => { const g = list[i]; if (!g) { mount(info, noProd || cutAt > 0 || endAt < list.length - 1 ? null : el("span", { class: "pm-pt-hint" }, "Tap a bar to ignore what came before or after it")); return; }
-    mount(info, [el("b", {}, lab(g)), ` · ${g.rs.length} ${g.rs.length === 1 ? "round" : "rounds"}: `, el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` · ${nameOf(g.top)}`, noProd || i === cutAt || i > endAt ? null : fromBtn(g), noProd || i === endAt || i < cutAt ? null : toBtn(g), noProd || i < cutAt || i > endAt ? null : oneBtn(g)]); };
+    /* (update 1685) three lines: when and where (date · tournament · round), then strokes gained a round · the product, then the buttons */
+    const n = g.rs.length, rN = g.rs[0]?.roundNo, evN = g.ev || g.rs[0]?.event || "", nR = `${n} ${n === 1 ? "round" : "rounds"}`;
+    const l1 = (by === "round" ? [shortD(g.d), evN, rN ? `Round ${rN}` : null] : by === "event" ? [evN || shortD(g.d), shortD(g.d), nR] : [lab(g), nR]).filter(Boolean);
+    const btns = [noProd || i === cutAt || i > endAt ? null : fromBtn(g), noProd || i === endAt || i < cutAt ? null : toBtn(g), noProd || i < cutAt || i > endAt ? null : oneBtn(g)].filter(Boolean);
+    mount(info, [el("span", { class: "pm-pt-l1" }, l1.map((t, k) => (k ? ` \u00b7 ${t}` : el("b", {}, t)))),
+      el("span", { class: "pm-pt-l2" }, [el("b", { class: g.v >= 0 ? "gain" : "loss" }, `${sgTxt(g.v)} per round`), noProd ? "" : ` \u00b7 ${nameOf(g.top)}`]),
+      btns.length ? el("span", { class: "pm-pt-btns" }, btns) : null]); };
   say(-1);
   const chart = sized("pm-pt", (W) => {
     const H = 230, T = 22, B = H - 22, mx = Math.max(0.5, ...list.map((g) => g.v)), mn = Math.min(0, ...list.map((g) => g.v)), y = (v) => T + ((mx - v) / (mx - mn || 1)) * (B - T); // (update 1468: taller, 150 → 230)
@@ -979,50 +847,6 @@ export function productBlock(S, mine) {
 }
 const mon = (d) => { const t = Date.parse(String(d).length === 7 ? `${d}-15` : d); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }) : String(d); };
 
-// ---- Ability vs consistency: the top 20 by average (and this player), average across, steadiness up ----
-export function steadyBlock(S, slicedField) {
-  if (!S.me) return null;
-  const cat = S.st.cats.length === 1 ? S.st.cats[0] : null;
-  const pts = S.rankedField(slicedField).map((p) => { const vs = roundsOnly(p.rounds).map((rd) => S.perRoundOf([rd], cat)).filter((v) => v != null && Number.isFinite(v));
-    return vs.length >= 8 ? { p, x: avg(vs), y: S.sdOf(vs) } : null; }).filter((o) => o && o.y != null).sort((a, b) => b.x - a.x);
-  const me = pts.find((o) => o.p.key === S.me.key); if (!me || pts.length < 6) return null;
-  const top = pts.slice(0, 100), inTop = top.includes(me), shown = inTop ? top : [...top, me], others = top.filter((o) => o !== me);
-  const med = (xs) => { const a = [...xs].sort((u, v) => u - v); return a.length ? a[Math.floor(a.length / 2)] : 0; };
-  const mx = med(top.map((o) => o.x)), my = med(top.map((o) => o.y)), steadier = others.filter((o) => o.y > me.y).length;
-  void steadier; /* (update 1193) the line above the chart is just "vs Top 100" */
-  const info = el("p", { class: "pm-drop-info", "aria-live": "polite" }, `Swing of ±${me.y.toFixed(2)} per round against the top 100's typical ±${my.toFixed(2)}. Tap a dot.`);
-  const nm = (o) => (o.p.label || o.p.name || "").split(/\s+/).at(-1);
-  let pick = null; /* (update 1181) the tapped dot: white with a black ring, drawn on top */
-  /* (update 1329) the chart fills the card's height (as tall as the card beside it), with values on both axes */
-  const chart = el("div", { class: "pm-sc pm-sc-fill" });
-  const drawSc = (W, Hbox) => {
-    const H = Math.round(Math.max(200, Hbox || Math.min(230, W * 0.55))), L = 40, Rt = 10, T = 22, B = H - 34;
-    const xs = shown.map((o) => o.x), ys = shown.map((o) => o.y);
-    const nice = (lo, hi, n) => { const raw = (hi - lo || 1) / n, m = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 2.5, 5, 10].map((k) => k * m).find((k) => k >= raw) || raw; return st; };
-    const sx = nice(Math.min(...xs), Math.max(...xs), Math.max(3, Math.round(W / 110))), sy = nice(Math.min(...ys), Math.max(...ys), Math.max(3, Math.round(H / 60)));
-    const x0 = Math.floor(Math.min(...xs) / sx) * sx, x1 = Math.ceil(Math.max(...xs) / sx) * sx, y0 = Math.floor(Math.min(...ys) / sy) * sy, y1 = Math.ceil(Math.max(...ys) / sy) * sy;
-    const X = (v) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - Rt), Y = (v) => T + ((v - y0) / (y1 - y0 || 1)) * (B - T);
-    const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
-    const dp = (st) => (st >= 1 ? 0 : st >= 0.1 ? 1 : 2);
-    for (let v = x0; v <= x1 + 1e-9; v += sx) { const xx = X(v); s.append(sv("line", { x1: xx, x2: xx, y1: T, y2: B, class: "pm-sc-grid" }), sv("text", { x: xx, y: B + 14, "text-anchor": "middle", class: "pm-sc-ax" }, `${v > 1e-9 ? "+" : v < -1e-9 ? "\u2212" : ""}${Math.abs(v).toFixed(dp(sx))}`)); }
-    for (let v = y0; v <= y1 + 1e-9; v += sy) { const yy = Y(v); s.append(sv("line", { x1: L, x2: W - Rt, y1: yy, y2: yy, class: "pm-sc-grid" }), sv("text", { x: L - 6, y: yy + 3.5, "text-anchor": "end", class: "pm-sc-ax" }, `\u00b1${v.toFixed(dp(sy))}`)); }
-    s.append(sv("line", { x1: X(mx), x2: X(mx), y1: T, y2: B, class: "pm-sc-q" }), sv("line", { x1: L, x2: W - Rt, y1: Y(my), y2: Y(my), class: "pm-sc-q" }),
-      sv("text", { x: L, y: 12, class: "pm-roll-t" }, "\u2191 Steadier (lower round-to-round swings)"), sv("text", { x: W - Rt, y: H - 2, "text-anchor": "end", class: "pm-roll-t" }, "Better (Higher SG per round) \u2192"));
-    const hits = [];
-    shown.filter((o) => o !== me).forEach((o) => { const c = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 4, class: "pm-sc-d" }), h = sv("circle", { cx: X(o.x), cy: Y(o.y), r: 12, fill: "transparent", class: "pm-hit" });
-      h.addEventListener("click", () => { pick = o; mount(info, [el("b", {}, o.p.label || ""), `: ${sgTxt(o.x)} per round, swing ±${o.y.toFixed(2)}`]); chart.redraw(); }); s.append(c); hits.push(h); });
-    if (pick && pick !== me) s.append(sv("circle", { cx: X(pick.x), cy: Y(pick.y), r: 6, class: "pm-sc-pick" }));
-    const cx = X(me.x), cy = Y(me.y), right = cx > W * 0.65;
-    /* (update 1193) the player's own dot can be tapped too (its target drawn last, on top) */
-    const mh = sv("circle", { cx, cy, r: 14, fill: "transparent", class: "pm-hit" });
-    mh.addEventListener("click", () => { pick = me; mount(info, [el("b", {}, me.p.label || ""), `: ${sgTxt(me.x)} per round, swing \u00b1${me.y.toFixed(2)} (the top 100's typical \u00b1${my.toFixed(2)})`]); chart.redraw(); });
-    s.append(sv("circle", { cx, cy, r: 6.5, class: `pm-sc-me${pick === me ? " on" : ""}` }), sv("text", { x: right ? cx - 10 : cx + 10, y: cy + 4, "text-anchor": right ? "end" : "start", class: "pm-roll-v" }, nm(me)), ...hits, mh);
-    return s; };
-  { const go = () => { const W = Math.round(chart.clientWidth || 300); if (W > 40) chart.replaceChildren(drawSc(W, chart.clientHeight)); };
-    chart.redraw = go; watchSize(chart, [chart], go); requestAnimationFrame(go); }
-  return el("section", { class: "pm-block pm-steady" }, [head(`ABILITY vs CONSISTENCY (SG: ${cat ? NAME[cat] || cat : "Total"})`, null) /* (update 1326: which strokes gained) */, el("p", { class: "pm-sc-line" }, ["vs Top 100", el("br"), `(avg ability: ${sgTxt(avg(top.map((o) => o.x)))} SG/Rnd & avg consistency: \u00b1${avg(top.map((o) => o.y)).toFixed(2)} SG/Rnd)`]), /* (update 1198: the averages on a line of their own) */ /* (update 1194: the axes\u2019 averages) */ chart, info,
-    howBox([`Each dot is one of the 100 best players by average in this selection${inTop ? "" : `, plus ${S.me.label || "this player"}`}, with 8 or more rounds.`, "Across: strokes gained per round. Up: steadier (a smaller round-to-round swing, the standard deviation of their rounds). The lines are the top 100's middle values."])]);
-}
 
 // ---- Best & worst tournaments: the best 3 and worst 3 weeks (every one behind a button) ----
 export function bestWorstBlock(S, mine) {
@@ -1116,7 +940,7 @@ export function splitsBlock(S, mine) {
   for (const w of weeks) run.set(w, run.has(w - 1) ? run.get(w - 1) + 1 : 1);
   const runOf = (rd) => { const w = evW.get(`${rd.event}|${rd.year || String(rd.date || "").slice(0, 4)}`); return w == null ? null : run.get(w); };
   const byW = [[1, "First week back"], [2, "2nd week in a row"], [3, "3rd+ week in a row"]].map(([k, l]) => rowOf(l, rs0.filter((rd) => { const r = runOf(rd); return r != null && (k === 3 ? r >= 3 : r === k); }))).filter((x) => x && x.n >= 2);
-  if (byW.length >= 2) groups.push({ t: "Weeks in a row", rows: byW, note: "First week back: the first tournament after a week or more off" });
+  if (byW.length >= 2) groups.push({ t: "Weeks in a row", rows: byW }); /* (update 1685) no note */
   if (!groups.length) return null;
   const pc = (v) => (v == null ? "—" : `${(100 * v).toFixed(1)}%`), sgC = (v) => el("td", { class: `num ${v == null ? "" : Math.round(v * 100) >= 0 ? "gain" : "loss"}` }, sgTxt(v));
   /* the best in each group: bold (strokes gained and birdie % higher, bogey % lower) */
@@ -1134,8 +958,7 @@ export function splitsBlock(S, mine) {
   const tgl = hasCr ? el("button", { type: "button", class: "pm-pill ghost pm-sp-tgl", "aria-pressed": String(open) }, open ? "Hide OTT / APP / ARG / PUTT" : "Show OTT / APP / ARG / PUTT") : null;
   const sec = el("section", { class: `pm-block pm-sp${open ? " pm-sp-open" : ""}` }, [head("SPLITS", "By round and weeks in a row"), tgl,
     el("div", { class: "pm-sp-scroll" }, el("table", { class: "pm-sp-t" }, [el("thead", {}, el("tr", {}, [el("th", { class: "pm-sp-l" }, ""), el("th", { class: "num" }, "Rds"), el("th", { class: "num" }, parts.length === 4 ? "SG Total" : "SG"), ...(parts.length > 1 ? parts.map((c) => el("th", { class: "num pm-sp-c" }, CAB[c])) : []), el("th", { class: "num" }, "Birdie+ %"), el("th", { class: "num" }, "Bogey+ %")])),
-      el("tbody", {}, parts.length > 1 ? body : body.map((tr) => { /* one part picked: its column is the SG column */ if (tr.classList.contains("pm-sp-g")) return tr; tr.children[3]?.remove(); return tr; }))])),
-    el("p", { class: "pm-foot" }, `Strokes gained per round. Birdie+ %: holes played in birdie or better; Bogey+ %: bogey or worse (from each round's counts in the stats file, else its percentages). The best in each group in bold.`)]);
+      el("tbody", {}, parts.length > 1 ? body : body.map((tr) => { /* one part picked: its column is the SG column */ if (tr.classList.contains("pm-sp-g")) return tr; tr.children[3]?.remove(); return tr; }))])) /* (update 1685) no note underneath */]);
   tgl?.addEventListener("click", () => { S.st.spParts = !S.st.spParts; const on = S.st.spParts; sec.classList.toggle("pm-sp-open", on); tgl.setAttribute("aria-pressed", String(on)); tgl.textContent = on ? "Hide OTT / APP / ARG / PUTT" : "Show OTT / APP / ARG / PUTT"; });
   return sec;
 }

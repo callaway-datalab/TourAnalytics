@@ -3614,7 +3614,6 @@ html[data-theme] .pm-cat-name { font-size: 14px; font-weight: 700; }
 html[data-theme] .pm-cat-v { font-size: 16px; font-weight: 900; }
 html[data-theme] .pm-cat-sub { display: flex; align-items: center; font-size: 12px; color: var(--pm-mute); margin-top: 4px; min-height: 14px; }
 
-html[data-theme] .pm-zbar { position: relative; height: 10px; margin-top: 6px; background: color-mix(in srgb, var(--bx-rule) 55%, transparent); border-radius: 3px; }
 html[data-theme] .pm-zbar .pm-zero { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--pm-mute); }
 html[data-theme] .pm-fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
 
@@ -5937,7 +5936,6 @@ html[data-theme] .td.cx .cx-all1 { border: 0; background: none; padding: 0 2px 0
 @media (max-width: 640px) { html[data-theme] .td.cx .cx-v2 .cx-every-h { display: none; } }
 
 /* (update 1329) Ability vs Consistency: the chart fills the card (as tall as the card beside it), values on both axes */
-html[data-theme] .pm-steady { display: flex; flex-direction: column; }
 html[data-theme] .pm-steady > .pm-sc-fill { flex: 1 1 auto; position: relative; min-height: 220px; }
 html[data-theme] .pm-steady > .pm-sc-fill > svg { position: absolute; inset: 0; }
 html[data-theme] .pm-sc-grid { stroke: var(--bx-rule); stroke-width: 0.6; }
@@ -7453,26 +7451,9 @@ html[data-theme] .pm-tk-gap { text-align: right; font: 800 16px var(--font-body)
 html[data-theme] .pm-tk-gap small { display: block; font: 600 10.5px var(--font-body); color: var(--pm-mute); }
 html[data-theme] .pm-tk-say { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--bx-gold) 35%, transparent); background: color-mix(in srgb, var(--bx-gold) 7%, transparent); font-size: 13.5px; color: var(--pm-soft); }
 html[data-theme] .pm-tk-say b { color: var(--ink); }
-html[data-theme] .pm-tk-closer { margin: 16px 0 0; padding: 14px 0 0; border-top: 1px solid var(--bx-rule); }
-html[data-theme] .pm-tk-cbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-html[data-theme] .pm-tk-cb { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--bx-rule2); border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); color: var(--ink); text-align: left; font: inherit; cursor: pointer; min-width: 0; }
-html[data-theme] .pm-tk-cb > span { min-width: 0; }
-html[data-theme] .pm-tk-cb b { display: block; font: 800 13.5px var(--font-body); }
-html[data-theme] .pm-tk-cb > span > span { display: block; font-size: 11.5px; color: var(--pm-mute); }
-html[data-theme] .pm-tk-cb i { margin-left: auto; font: 800 18px var(--font-body); font-style: normal; color: var(--bx-gold); }
 html[data-theme] .pm-tk-cat { padding: 10px 12px; margin: 0 0 8px; border: 1px solid var(--bx-rule); border-radius: 14px; background: color-mix(in srgb, var(--ink) 3%, transparent); }
 html[data-theme] .pm-tk-ct { display: flex; align-items: center; gap: 8px; margin: 0 0 7px; }
 html[data-theme] .pm-tk-ct h4 { margin: 0; font: 800 14px var(--font-body); }
-html[data-theme] .pm-tk-tag { margin-left: auto; padding: 3px 7px; border-radius: 6px; font: 800 9.5px var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
-html[data-theme] .pm-tk-tag.floor { color: var(--tk-bad); background: color-mix(in srgb, var(--tk-bad) 14%, transparent); }
-html[data-theme] .pm-tk-tag.level { color: var(--bx-gold); background: color-mix(in srgb, var(--bx-gold) 14%, transparent); }
-html[data-theme] .pm-tk-tag.fine { color: var(--tk-good); background: color-mix(in srgb, var(--tk-good) 14%, transparent); }
-html[data-theme] .pm-tk-tag.mix { color: var(--pm-soft); background: color-mix(in srgb, var(--ink) 8%, transparent); }
-html[data-theme] .pm-tk-bl { display: grid; grid-template-columns: 76px minmax(0, 1fr) 46px; gap: 8px; align-items: center; margin: 3px 0; font-size: 11.5px; color: var(--pm-soft); }
-html[data-theme] .pm-tk-b { position: relative; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; }
-html[data-theme] .pm-tk-b i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
-html[data-theme] .pm-tk-b i.bad { background: var(--tk-bad); } html[data-theme] .pm-tk-b i.good { background: var(--tk-good); } html[data-theme] .pm-tk-b i.ref { background: var(--pm-mute); }
-html[data-theme] .pm-tk-bl > b { text-align: right; font-weight: 800; }
 html[data-theme] .pm-tk-txt { margin: 6px 0 0; font-size: 12.5px; color: var(--pm-soft); }
 html[data-theme] .pm-tk-txt b { color: var(--ink); }
 html[data-theme] .pm-tk-cat .pm-tk-add { margin-top: 8px; }
@@ -7492,19 +7473,8 @@ html[data-theme] .pm-tk-nums span:nth-child(2) { text-align: center; } html[data
 html[data-theme] .pm-tk-nums b { color: var(--ink); } html[data-theme] .pm-tk-nums b.loss { color: var(--tk-bad); }
 html[data-theme] .pm-tk-warn { margin: 8px 0 0; padding: 9px 11px; border-left: 3px solid var(--bx-gold); border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--ink) 4%, transparent); font-size: 12px; color: var(--pm-soft); }
 html[data-theme] .pm-tk-warn b { color: var(--ink); }
-html[data-theme] .pm-tk-pop { width: min(560px, calc(100vw - 24px)); padding-top: 0; }
 html[data-theme] .pm-tk-pop .pm-pp-h { position: sticky; top: 0; z-index: 2; padding: 16px 0 8px; margin-bottom: 2px; background: var(--panel, #1c1c1e); }
 html[data-theme="light"] .pm-tk-pop .pm-pp-h { background: var(--panel, #e8e9eb); }
-html[data-theme] .pm-tk-how { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--bx-gold) 6%, transparent); border: 1px solid color-mix(in srgb, var(--bx-gold) 25%, transparent); }
-html[data-theme] .pm-tk-how-h { margin: 0 0 6px; font: 800 10.5px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-mute); }
-html[data-theme] .pm-tk-how-h.sp { margin-top: 12px; }
-html[data-theme] .pm-tk-how-r { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: start; margin: 5px 0; font-size: 12.5px; line-height: 1.35; color: var(--pm-soft); }
-html[data-theme] .pm-tk-how-r .pm-tk-tag { margin: 1px 0 0; justify-self: start; white-space: normal; text-align: left; }
-html[data-theme] .pm-tk-cap { margin: 4px 0 0; font-size: 11px; line-height: 1.35; color: var(--pm-mute); }
-html[data-theme] .pm-tk-cap b { color: var(--pm-soft); }
-html[data-theme] .pm-tk-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 0; font-size: 12.5px; color: var(--pm-soft); }
-html[data-theme] .pm-tk-facts dt { color: var(--pm-mute); } html[data-theme] .pm-tk-facts dd { margin: 0; } html[data-theme] .pm-tk-facts b { color: var(--ink); } html[data-theme] .pm-tk-facts b.loss { color: var(--tk-bad); }
-html[data-theme] .pm-tk-facts.defs { margin: 0 0 10px; } html[data-theme] .pm-tk-facts.defs dt { color: var(--ink); font-weight: 700; }
 html[data-theme] .pm-tk-trk.demo { height: 44px; margin: 2px 0 0; }
 html[data-theme] .pm-tk-trk .lb { position: absolute; top: 30px; font-size: 10.5px; color: var(--pm-soft); white-space: nowrap; }
 html[data-theme] .pm-tk-trk .lb.l { left: 0; } html[data-theme] .pm-tk-trk .lb.m { left: 44%; transform: translateX(-50%); } html[data-theme] .pm-tk-trk .lb.r { right: 0; }
@@ -7512,7 +7482,6 @@ html[data-theme] .pm-tk-pop .pm-pp-h { align-items: flex-start; }
 html[data-theme] .pm-tk-pop .pm-kick { margin: 0 0 2px; }
 @media (max-width: 760px) {
   html[data-theme] .pm-tk-grid { grid-template-columns: 1fr; gap: 18px; }
-  html[data-theme] .pm-tk-cbs { grid-template-columns: 1fr; gap: 6px; }
 }
 @media (max-width: 560px) {
   html[data-theme] .pm-tk-ctl { display: block; }
@@ -7527,15 +7496,9 @@ html[data-theme] .pm-tk-pop .pm-kick { margin: 0 0 2px; }
   html[data-theme] .pm-tk-row { grid-template-columns: 96px minmax(0, 1fr) 44px; gap: 8px; }
   html[data-theme] .pm-tk-row h4 { font-size: 12.5px; }
   html[data-theme] .pm-tk-gap { font-size: 14px; }
-  html[data-theme] .pm-tk-pop { width: calc(100vw - 12px); max-height: calc(100dvh - 24px); padding: 0 12px 14px; border-radius: 16px; }
   html[data-theme] .pm-tk-pop .pm-pp-h { padding: 12px 0 6px; }
-  html[data-theme] .pm-tk-pop h3 { font-size: 17px; line-height: 1.25; }
   html[data-theme] .pm-tk-pop .pm-line { font-size: 13px; }
-  html[data-theme] .pm-tk-how { padding: 9px 10px; }
-  html[data-theme] .pm-tk-how-r { grid-template-columns: 1fr; gap: 3px; margin: 8px 0; }
   html[data-theme] .pm-tk-cat { padding: 10px; }
-  html[data-theme] .pm-tk-bl { grid-template-columns: 70px minmax(0, 1fr) 36px; }
-  html[data-theme] .pm-tk-facts { gap: 4px 10px; font-size: 12px; }
   html[data-theme] .pm-tk-add { min-height: 34px; padding: 0 14px; font-size: 12.5px; }
 }
 /* (update 1681) Player Stats in five pages: the tab row (all five always fit: five equal columns; on a phone a long name takes
@@ -7574,7 +7537,7 @@ html[data-theme] .sg-panel:has(> .pm-block) > .pm-wide { grid-column: 1 / -1; }
 /* (update 1684) Splits, narrow: the parts of the game under each row folded away until the button shows them */
 html[data-theme] .pm-sp-tgl { display: none; }
 @container (max-width: 600px) {
-  .pm-sp-tgl { display: inline-flex !important; min-height: 30px; padding: 0 12px !important; font-size: 12px !important; margin: 0 0 8px; }
+  .pm-sp-tgl { display: inline-flex !important; align-items: center; justify-content: center; height: 32px; min-height: 0 !important; line-height: 1 !important; white-space: nowrap; padding: 0 14px !important; font-size: 12px !important; margin: 2px 0 10px; box-sizing: border-box; } /* (update 1685) centred, one line */
   .pm-sp:not(.pm-sp-open) .pm-sp-t tr.pm-sp-cr { display: none !important; }
   .pm-sp:not(.pm-sp-open) .pm-sp-t tr.pm-sp-hc > td { border-bottom: 1px solid var(--bx-rule) !important; padding-bottom: 7px !important; }
 }
@@ -7594,3 +7557,18 @@ html[data-theme] .pm-hero-chips.pm-stats .hero-chip { display: flex !important; 
 html[data-theme] .pm-hero-chips.pm-stats .hero-chip b { font-size: 19px; font-weight: 900; letter-spacing: -0.01em; color: var(--ink); }
 html[data-theme] .pm-hero-chips.pm-stats .hero-chip span { font-size: 10px; font-weight: 700; letter-spacing: 0.05em !important; text-transform: uppercase; color: var(--pm-soft); }
 @media (min-width: 641px) { html[data-theme] .pm-hero-chips.pm-stats .hero-chip { padding: 8px 8px !important; } html[data-theme] .pm-hero-chips.pm-stats .hero-chip span { font-size: 10.5px; } }
+/* (update 1685) What it'll take's bars: square where they meet zero, rounded only at their far end */
+html[data-theme] .pm-tk-ln i[style^="left:50%"] { border-radius: 0 3px 3px 0; }
+html[data-theme] .pm-tk-ln i[style^="right:50%"] { border-radius: 3px 0 0 3px; }
+/* (update 1685) SG Trends by product: a bar's detail on three lines */
+html[data-theme] .pm-pt-info .pm-pt-l1, html[data-theme] .pm-pt-info .pm-pt-l2 { display: block; }
+html[data-theme] .pm-pt-info .pm-pt-l2 { margin-top: 2px; }
+html[data-theme] .pm-pt-info .pm-pt-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+html[data-theme] .pm-pt-info .pm-pt-btns .pm-pt-from { margin: 0; }
+/* (update 1685) each tab's rank under its value */
+html[data-theme] .pm-ptab .pm-ptab-rk { font-size: 10.5px; font-weight: 700; color: var(--pm-mute); }
+html[data-theme] .pm-ptab.on .pm-ptab-rk { color: rgba(11, 11, 12, 0.7); }
+@media (max-width: 760px) { html[data-theme] .pm-ptab .pm-ptab-rk { font-size: 9.5px; line-height: 1.1; } }
+/* (update 1685) the top row pulled up into the space the page leaves above it, as the old filter pills were (less gap under the site's bar) */
+html[data-theme] .pm-on .sg-panel > .pm-ptabs { margin-top: -14px !important; margin-bottom: 12px !important; }
+@media (max-width: 760px) { html[data-theme] .pm-ptabs { padding-top: 8px; padding-bottom: 8px; } html[data-theme] .pm-ptab-lead .pm-sel, html[data-theme] .pm-ptab-lead .pm-pill { height: 24px; } html[data-theme] main .pm-ptab-lead .pm-sel select { height: 24px !important; } }
