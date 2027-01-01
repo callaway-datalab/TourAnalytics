@@ -372,11 +372,14 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
             el("span", { class: "smx-bu" }, ta != null ? `Tour avg ${fmtOf(stat, ta)}${dt}` : "No tour average from here"), el("span", { class: "smx-bk num" }, c ? (c.w < MIN ? `under ${MIN} shots` : "") : "no shots")]); }
         /* (update 1564) the bar by the value, not the rank: the tour's worst there at the left, its median at the middle line, its best at the right */
         const p = rk?.sc && c ? valPos(c.v, rk.sc) : null, h = p == null ? null : hue(p);
-        return el("button", { type: "button", class: `smx-br${p == null ? " few" : ""}`, "aria-label": `${aria}, ${c ? fmtOf(stat, c.v) : "no shots"}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` }, [
+        /* (update 1686) the tour's worst / average / best shows only when the bar is tapped (a phone kept it "hovered" after the stat menu closed) */
+        /* a tap on the bar itself: the rest of the row still opens the distance's pop-up */
+        const tipRow = (b) => { const bt = rk?.sc && b.querySelector(".smx-bt"); if (bt) bt.addEventListener("click", (e) => { e.stopPropagation(); const on = !b.classList.contains("tip"); b.closest(".smx")?.querySelectorAll(".smx-br.tip").forEach((x) => x.classList.remove("tip")); b.classList.toggle("tip", on); }); return b; };
+        return tipRow(el("button", { type: "button", class: `smx-br${p == null ? " few" : ""}`, "aria-label": `${aria}, ${c ? fmtOf(stat, c.v) : "no shots"}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` }, [
           el("span", { class: "smx-bd" }, label),
           el("span", { class: "smx-bv num", style: h == null ? null : `color:hsl(${h} 80% 68%)` }, c ? fmtOf(stat, c.v) : "\u2014"),
           el("span", { class: "smx-bt", ...(rk?.sc ? { "data-tip": `Worst on Tour ${fmtOf(stat, rk.sc.worst)}\nAvg Player on Tour ${fmtOf(stat, rk.sc.med)}\nBest on Tour ${fmtOf(stat, rk.sc.best)}` /* (update 1596: three lines, so it fits a phone) */ /* (update 1566: relabelled) (update 1569: worst first, as the bar runs) */ /* (update 1565: on hover, the tour's worst, median and best from here) */ } : {}) }, [el("i", { style: p == null ? "width:0" : `width:${Math.max(2, Math.round(p * 100))}%;background:hsl(${h} 62% 46%)` }), el("b")]),
-          el("span", { class: "smx-bk num" }, rk ? ordinal(rk.r) /* (update 1414: the rank alone) */ : c ? (c.w < MIN ? `under ${MIN} shots` : "not ranked") : "no shots")]); };
+          el("span", { class: "smx-bk num" }, rk ? ordinal(rk.r) /* (update 1414: the rank alone) */ : c ? (c.w < MIN ? `under ${MIN} shots` : "not ranked") : "no shots")])); };
       const head = (first) => el("div", { class: `smx-bh${unranked ? " smx-bh-u" : ""}` }, [el("span", {}, first), el("span", { class: "num" }, short(stat)), unranked ? el("span", {}, "Against the tour") : el("span", { class: "smx-bhs" }, [el("span", {}, "Worst on Tour"), el("span", {}, "Avg Player on Tour") /* (update 1566) */, el("span", {}, "Best on Tour")]) /* (update 1564: the bar's ends and middle) */ /* (update 1274) */, el("span", { class: "num" }, unranked ? "" : "Rank")]);
       const byBrk = brkOn, byLie = !byBrk && ls.length > 1 && !ONE_LIE.has(part), splitW = byBrk ? "break" : "lie";
       /* (update 1665) how the putts missed, from one distance and break: Short, Long, High Side, Low Side, each with the tour's share */

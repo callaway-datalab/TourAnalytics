@@ -6680,7 +6680,7 @@ html[data-theme="light"] .sh-calrow-l > .sh-shot-row .seg.seg-sm { background: r
 html[data-theme="light"] .sh-calrow-l > .sh-shot-row .seg.seg-sm .seg-btn:not(.on) { color: #5c5c62; }
 /* (update 1565) a bar's hover note: the tour's worst, median and best from that distance */
 html[data-theme] .smx .smx-bt[data-tip]::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); padding: 5px 9px; border-radius: 8px; background: #2c2c2e; border: 1px solid rgba(255,255,255,0.14); color: #f5f5f7; font: 600 12px/1.2 var(--td-sans, system-ui); white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.4); pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 5; }
-html[data-theme] .smx .smx-br:hover .smx-bt[data-tip]::after { opacity: 1; }
+/* (update 1686) a tap opens it; hover only with a mouse */ @media (hover: hover) { html[data-theme] .smx .smx-br:hover .smx-bt[data-tip]::after { opacity: 1; } } html[data-theme] .smx .smx-br.tip .smx-bt[data-tip]::after { opacity: 1; }
 html[data-theme="light"] .smx .smx-bt[data-tip]::after { background: #fff; color: #111; border-color: rgba(0,0,0,0.14); }
 /* (update 1573) WITB: My Clubs (the table) and My Bag (the active clubs, stock yardages and notes) side by side; My Bag first on a phone */
 .witb-two { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
@@ -7417,10 +7417,10 @@ html[data-theme] .pm-take .pm-sw.loss { background: var(--tk-bad); }
 html[data-theme] .sg-panel:has(> .pm-block) > .pm-drop.pm-take { grid-column: 1 / -1; } /* the whole width, as the mock-up */
 html[data-theme] .pm-tk-ctl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; margin: 4px 0 14px; }
 html[data-theme] .pm-tk-ctl .pm-stp-l { margin: 0 0 5px; }
-html[data-theme] .pm-tk-tgs { display: flex; flex-wrap: wrap; gap: 6px; }
+html[data-theme] .pm-tk-tgs { display: flex; flex-wrap: nowrap; gap: 6px; } /* (update 1686) one line */
 html[data-theme] .pm-tk-tg { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 12px; border: 1px solid var(--bx-rule2); border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer; text-align: left; font: inherit; }
-html[data-theme] .pm-tk-tg b { font: 800 15px var(--font-body); }
-html[data-theme] .pm-tk-tg span { font-size: 11.5px; color: var(--pm-mute); white-space: nowrap; }
+html[data-theme] .pm-tk-tg b { font: 800 13.5px var(--font-body); }
+html[data-theme] .pm-tk-tg span { font-size: 10.5px; color: var(--pm-mute); white-space: nowrap; }
 html[data-theme] .pm-tk-tg em { font-style: normal; } html[data-theme] .pm-tk-tg em::before { content: "\00a0\00b7\00a0"; }
 html[data-theme] .pm-tk-tg.on { border-color: var(--bx-gold); background: color-mix(in srgb, var(--bx-gold) 12%, transparent); }
 html[data-theme] .pm-tk-tg.on b { color: var(--bx-gold); }
@@ -7486,9 +7486,10 @@ html[data-theme] .pm-tk-pop .pm-kick { margin: 0 0 2px; }
 @media (max-width: 560px) {
   html[data-theme] .pm-tk-ctl { display: block; }
   html[data-theme] .pm-tk-ctl > div { margin-bottom: 10px; }
-  html[data-theme] .pm-tk-tgs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  html[data-theme] .pm-tk-tg { padding: 6px 8px; min-width: 0; }
-  html[data-theme] .pm-tk-tg span { font-size: 10.5px; }
+  html[data-theme] .pm-tk-tgs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; } /* (update 1686) every rank on one line, smaller */
+  html[data-theme] .pm-tk-tg { padding: 4px 7px; min-width: 0; border-radius: 9px; gap: 0; }
+  html[data-theme] .pm-tk-tg b { font-size: 12.5px; }
+  html[data-theme] .pm-tk-tg span { font-size: 9.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   html[data-theme] .pm-tk-tg em { display: block; } html[data-theme] .pm-tk-tg em::before { content: none; }
   html[data-theme] .pm-tk-tile { padding: 8px; }
   html[data-theme] .pm-tk-tile > b { font-size: 18px; }
@@ -7558,8 +7559,8 @@ html[data-theme] .pm-hero-chips.pm-stats .hero-chip b { font-size: 19px; font-we
 html[data-theme] .pm-hero-chips.pm-stats .hero-chip span { font-size: 10px; font-weight: 700; letter-spacing: 0.05em !important; text-transform: uppercase; color: var(--pm-soft); }
 @media (min-width: 641px) { html[data-theme] .pm-hero-chips.pm-stats .hero-chip { padding: 8px 8px !important; } html[data-theme] .pm-hero-chips.pm-stats .hero-chip span { font-size: 10.5px; } }
 /* (update 1685) What it'll take's bars: square where they meet zero, rounded only at their far end */
-html[data-theme] .pm-tk-ln i[style^="left:50%"] { border-radius: 0 3px 3px 0; }
-html[data-theme] .pm-tk-ln i[style^="right:50%"] { border-radius: 3px 0 0 3px; }
+html[data-theme] .pm-tk-ln i.pos { border-radius: 0 3px 3px 0; }
+html[data-theme] .pm-tk-ln i.neg { border-radius: 3px 0 0 3px; }
 /* (update 1685) SG Trends by product: a bar's detail on three lines */
 html[data-theme] .pm-pt-info .pm-pt-l1, html[data-theme] .pm-pt-info .pm-pt-l2 { display: block; }
 html[data-theme] .pm-pt-info .pm-pt-l2 { margin-top: 2px; }
@@ -7567,8 +7568,11 @@ html[data-theme] .pm-pt-info .pm-pt-btns { display: flex; flex-wrap: wrap; gap: 
 html[data-theme] .pm-pt-info .pm-pt-btns .pm-pt-from { margin: 0; }
 /* (update 1685) each tab's rank under its value */
 html[data-theme] .pm-ptab .pm-ptab-rk { font-size: 10.5px; font-weight: 700; color: var(--pm-mute); }
-html[data-theme] .pm-ptab.on .pm-ptab-rk { color: rgba(11, 11, 12, 0.7); }
+html[data-theme] .pm-ptab.on .pm-ptab-rk { background: #0b0b0c; padding: 1px 5px; border-radius: 6px; } /* (update 1686) the rank keeps the hero card's colour, readable on the gold */
 @media (max-width: 760px) { html[data-theme] .pm-ptab .pm-ptab-rk { font-size: 9.5px; line-height: 1.1; } }
 /* (update 1685) the top row pulled up into the space the page leaves above it, as the old filter pills were (less gap under the site's bar) */
 html[data-theme] .pm-on .sg-panel > .pm-ptabs { margin-top: -14px !important; margin-bottom: 12px !important; }
 @media (max-width: 760px) { html[data-theme] .pm-ptabs { padding-top: 8px; padding-bottom: 8px; } html[data-theme] .pm-ptab-lead .pm-sel, html[data-theme] .pm-ptab-lead .pm-pill { height: 24px; } html[data-theme] main .pm-ptab-lead .pm-sel select { height: 24px !important; } }
+/* (update 1686) the bar is the tap target for its tour numbers: a taller invisible hit area */
+html[data-theme] .smx .smx-br .smx-bt[data-tip] { cursor: pointer; }
+html[data-theme] .smx .smx-br .smx-bt[data-tip]::before { content: ""; position: absolute; left: -4px; right: -4px; top: -14px; bottom: -14px; }

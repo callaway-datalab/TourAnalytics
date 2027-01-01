@@ -24,6 +24,17 @@ const pbCol = (pb) => { const G = document.documentElement.dataset.theme === "li
   for (let i = 1; i < G.length; i++) if (v <= G[i][0]) { const [a, ca] = G[i - 1], [b, cb] = G[i], t = (v - a) / (b - a || 1); return `rgb(${ca.map((c, j) => Math.round(c + (cb[j] - c) * t)).join(",")})`; }
   return `rgb(${G.at(-1)[1].join(",")})`; };
 const pctBetter = (rank, of) => (rank && of > 1 ? Math.round(((of - rank) / (of - 1)) * 100) : null);
+/* (update 1686, from the hero card) the colour of a percentile: red at the bottom through yellow at the middle to green at the top; the tabs' ranks wear it too */
+function rankRgb(p) {
+  const light = document.documentElement.dataset.theme === "light";
+  /* (update 1188) five zones by percentile, with a short blend between them: red the bottom 10%, orange to 40%, yellow the
+     middle 20%, yellow-green to the top 40%, green the top 10% */
+  const Z = light ? { r: [200, 30, 30], o: [235, 110, 10], y: [222, 170, 0], yg: [125, 185, 25], g: [20, 150, 60] }
+    : { r: [235, 55, 50], o: [255, 140, 30], y: [255, 205, 20], yg: [165, 220, 50], g: [48, 209, 88] };
+  const stops = [[0, Z.r], [4, Z.r], [25, Z.o], [50, Z.y], [75, Z.yg], [96, Z.g], [100, Z.g]]; /* (update 1189: smooth, each colour at its zone's middle) */
+  let i = 1; while (i < stops.length - 1 && p > stops[i][0]) i++; const [p0, c0] = stops[i - 1], [p1, c1] = stops[i], t = p1 === p0 ? 0 : Math.max(0, Math.min(1, (p - p0) / (p1 - p0)));
+  return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * t)).join(",")})`;
+}
 const shortD = (d) => { const t = Date.parse(String(d || "").slice(0, 10)); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }) : ""; };
 const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
@@ -457,7 +468,7 @@ export function takeBlock(S, D) {
   /* each bar from the middle; room kept at both ends for its number (42px), so the numbers never run into the names or the gap */
   const span = Math.max(0.3, ...parts.flatMap((x) => [Math.abs(x.a), Math.abs(x.b)])), U = "(50% - 42px)";
   const ln = (v, cls) => { const f = Math.abs(v) / span, w = `max(1px, calc(${f.toFixed(3)} * ${U}))`;
-    return el("div", { class: "pm-tk-ln" }, [el("span", { class: "z" }), el("i", { class: cls, style: v >= 0 ? `left:50%;width:${w}` : `right:50%;width:${w}` }), el("em", { class: "num", style: v >= 0 ? `left:calc(50% + ${f.toFixed(3)} * ${U} + 5px)` : `right:calc(50% + ${f.toFixed(3)} * ${U} + 5px)` }, sgN(v))]); };
+    return el("div", { class: "pm-tk-ln" }, [el("span", { class: "z" }), el("i", { class: `${cls} ${v >= 0 ? "pos" : "neg"}`, style: v >= 0 ? `left:50%;width:${w}` : `right:50%;width:${w}` }), el("em", { class: "num", style: v >= 0 ? `left:calc(50% + ${f.toFixed(3)} * ${U} + 5px)` : `right:calc(50% + ${f.toFixed(3)} * ${U} + 5px)` }, sgN(v))]); };
   const wl = `worst ${loN}`, kl = `other ${hiN}`;
   const practiceBtn = (k, d = null) => { if (!canP) return null; const b = el("button", { type: "button", class: "pm-addp pm-tk-add" }, "+ Practice");
     b.addEventListener("click", () => dropPracticePop(S, lo, hi, sel, { cat: k, dist: d, title: `Practice \u00b7 ${NAME[k]}${d ? ` ${distTxt(k, d)}` : ""}`, wl, kl,
@@ -501,9 +512,9 @@ export function partTabs(S, f, lead = null) { /* (update 1684) lead: the season 
   const mine = S.nz(applyFilters(S.me.rounds, { ...f, cats: [] })); if (!mine.length) return null;
   const have = new Set(S.catsAvail.map(([k]) => k)), cur = partTab(S);
   /* (update 1685) each tab's rank under its value, among the same field as the main card (every part of the game in) */
-  const fld = S.showRanks ? S.sliceOnce("allcats", { ...S.lastRankF, cats: [] }) : null, rkOf = (k) => { if (!fld) return null; const r = S.rankAmong(fld, S.me.key, k || null); return r?.rank ? `#${r.rank}` : null; };
+  const fld = S.showRanks ? S.sliceOnce("allcats", { ...S.lastRankF, cats: [] }) : null, rkOf = (k) => { if (!fld) return null; const r = S.rankAmong(fld, S.me.key, k || null); return r?.rank ? { t: `#${r.rank}`, c: r.of > 1 ? rankRgb(((r.of - r.rank) / (r.of - 1)) * 100) : null } : null; };
   const set = el("div", { class: "pm-ptab-set", role: "group", "aria-label": "Part of the game" }, PART_TABS.filter(([k]) => !k || have.has(k)).map(([k, n, full]) => { const v = S.perRoundOf(mine, k || null), on = k === cur;
-    const b = el("button", { type: "button", class: `pm-ptab${on ? " on" : ""}`, "aria-pressed": String(on), title: full, "aria-label": `${full}${v == null ? "" : `, ${sgTxt(v)}`}` }, [el("span", {}, n), v == null ? null : el("i", { class: `num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v)), (() => { const rk = rkOf(k); return rk ? el("small", { class: "num pm-ptab-rk" }, rk) : null; })()]);
+    const b = el("button", { type: "button", class: `pm-ptab${on ? " on" : ""}`, "aria-pressed": String(on), title: full, "aria-label": `${full}${v == null ? "" : `, ${sgTxt(v)}`}` }, [el("span", {}, n), v == null ? null : el("i", { class: `num ${v >= 0 ? "gain" : "loss"}` }, sgTxt(v)), (() => { const rk = rkOf(k); return rk ? el("small", { class: "num pm-ptab-rk", style: rk.c ? `color:${rk.c}` : null }, rk.t) : null; })()]);
     b.addEventListener("click", () => { if (!on) goPart(S, k); }); return b; }));
   if (lead) lead.classList.add("pm-ptab-lead");
   const row = el("nav", { class: "pm-ptabs", "aria-label": "Season, filters and part of the game" }, [lead, set]);
@@ -660,14 +671,7 @@ export function heroPremium(S, heroEl, mine, slicedField, opt = null) {
       const gx = g(x), gw = g(worst), gm = g(med), gb = g(best), cl = (t) => Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0.5));
       return gx <= gm ? 50 * (gm === gw ? 1 : cl((gx - gw) / (gm - gw))) : 50 + 50 * (gb === gm ? 1 : cl((gx - gm) / (gb - gm))); };
     const at = posOf(v), pctl = ((of - r.rank) / Math.max(1, of - 1)) * 100; /* (update 1187) the player's percentile: their colour */
-    const light = document.documentElement.dataset.theme === "light";
-    /* (update 1188) five zones by percentile, with a short blend between them: red the bottom 10%, orange to 40%, yellow the
-       middle 20%, yellow-green to the top 40%, green the top 10% */
-    const Z = light ? { r: [200, 30, 30], o: [235, 110, 10], y: [222, 170, 0], yg: [125, 185, 25], g: [20, 150, 60] }
-      : { r: [235, 55, 50], o: [255, 140, 30], y: [255, 205, 20], yg: [165, 220, 50], g: [48, 209, 88] };
-    const stops = [[0, Z.r], [4, Z.r], [25, Z.o], [50, Z.y], [75, Z.yg], [96, Z.g], [100, Z.g]]; /* (update 1189: smooth, each colour at its zone's middle) */
-    const colAt = (p) => { let i = 1; while (i < stops.length - 1 && p > stops[i][0]) i++; const [p0, c0] = stops[i - 1], [p1, c1] = stops[i], t = p1 === p0 ? 0 : Math.max(0, Math.min(1, (p - p0) / (p1 - p0)));
-      return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * t)).join(",")})`; };
+    const colAt = rankRgb; /* (update 1686) shared with the tabs' ranks */
     /* (update 1187) the bar's colours by percentile: each 5% of the field gets its colour where that player's number sits,
        so the colours bunch up where most players are and stretch out where few are */
     const grad = (() => { if (vs.length < 3 || best === worst) return null; const st = [];
