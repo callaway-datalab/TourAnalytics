@@ -7755,3 +7755,8 @@ html[data-theme] .ip-pop > .ip-pop-x { position: sticky !important; top: 0 !impo
   html[data-theme] .pm-ptab i { font-size: calc(13.8px * var(--dz, 1)); }
   html[data-theme] .pm-ptab .pm-ptab-rk { font-size: calc(12.6px * var(--dz, 1)); }
 }
+
+/* (update 1716) the season pill's text matches the category tabs at every width */
+html[data-theme] main .pm-ptab-lead .pm-sel, html[data-theme] main .pm-ptab-lead .pm-sel .pm-sel-t { font-size: calc(12.5px * var(--dz, 1)) !important; }
+@media (max-width: 760px) { html[data-theme] main .pm-ptab-lead .pm-sel, html[data-theme] main .pm-ptab-lead .pm-sel .pm-sel-t { font-size: calc(10.5px * var(--dz, 1)) !important; } }
+@media (min-width: 1100px) { html[data-theme] main .pm-ptab-lead .pm-sel, html[data-theme] main .pm-ptab-lead .pm-sel .pm-sel-t { font-size: calc(15px * var(--dz, 1)) !important; } }
