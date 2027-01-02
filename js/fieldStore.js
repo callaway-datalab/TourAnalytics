@@ -48,8 +48,14 @@ export function activeTour() { try { return localStorage.getItem(LS_TOUR); } cat
    in December, which took lie and distance off phones. Guarded: before such a season is read the phone notes it; if the page
    dies reading it (out of memory) the next load sees the note and stays with by-category ranks for that file */
 const PHONE_SEASON_MAX = 12 * 1048576, BIG_TRY = "ta.detailBigTry", BIG_FAIL = "ta.detailBigFail";
-try { const t = localStorage.getItem(BIG_TRY); if (t) { localStorage.setItem(BIG_FAIL, t); localStorage.removeItem(BIG_TRY); } } catch { /* */ }
-const bigFailed = (sig) => { try { return localStorage.getItem(BIG_FAIL) === sig; } catch { return false; } };
+/* (update 1699) a try left over means the page died while reading the big season: out of memory. But closing the app, a refresh or an
+   update's reload mid-read left it too, and the phone gave up on the season for good. Now leaving the page clears it (an out-of-memory
+   crash runs no code, so only that leaves it), the flags set before this are forgotten (the "v2|" mark), and the note offers Try again */
+try { const t = localStorage.getItem(BIG_TRY); if (t) { localStorage.setItem(BIG_FAIL, `v2|${t}`); localStorage.removeItem(BIG_TRY); } } catch { /* */ }
+try { addEventListener("pagehide", () => { try { localStorage.removeItem(BIG_TRY); } catch { /* */ } }); } catch { /* */ }
+const bigFailed = (sig) => { try { return localStorage.getItem(BIG_FAIL) === `v2|${sig}`; } catch { return false; } };
+/** (update 1699) let this phone try the big season again */
+export const retryBig = () => { try { localStorage.removeItem(BIG_FAIL); } catch { /* */ } };
 const PHONE_PACKED_MAX = 5 * 1048576; // (a phone: at most this much packed detail, about 40 MB once unpacked; update 542: 5 MB, as 2025 alone (4.2 MB) loaded fine)
 
 /* ---------------- budget pause ---------------- */

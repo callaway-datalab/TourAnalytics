@@ -507,8 +507,14 @@ export function goPart(S, k, toTop = false) {
 function ptTop(row) { const rail = document.querySelector(".rail"); let b = 0;
   if (rail) { const cs = getComputedStyle(rail); if (cs.position === "fixed" || cs.position === "sticky") { const r = rail.getBoundingClientRect(), stuck = cs.position === "sticky" ? Math.max(r.top, parseFloat(cs.top) || 0) : r.top; if (r.height < 200) b = stuck + r.height; } }
   row.style.setProperty("--pt-top", `${Math.max(0, Math.round(b))}px`);
-  /* (update 1698) at the top of the page the row sits right under the site bar, as when it sticks: whatever space the page puts over it is taken back */
-  if (b > 0 && window.scrollY <= 2) { const extra = row.getBoundingClientRect().top - b, cur = parseFloat(row.style.marginTop) || 0; if (Math.abs(extra) > 0.5) row.style.setProperty("margin-top", `${Math.round(cur - extra)}px`, "important"); } }
+  return b; }
+/* (update 1698) at the top of the page the row sits right under the site bar, as when it sticks: the space the page puts over it is taken back.
+   (update 1699) measured only when the row is drawn or the screen changes size, never while scrolling (a phone's bounce past the top read as
+   more space and pulled the page up, again and again), from no pull at all each time, and never more than 40px */
+function ptPull(row) { if (!row.isConnected) return; const b = ptTop(row); if (!(b > 0)) return;
+  const top = row.getBoundingClientRect().top; if (top <= b + 1 || window.scrollY < 0) return; row.dataset.ptp = "1"; /* stuck under the bar: nothing to measure, the pull kept as it is */
+  const cur = parseFloat(row.style.marginTop) || 0, extra = Math.round(top + Math.max(0, window.scrollY) - cur - b); /* the space over it with no pull, wherever the page is scrolled */
+  const want = extra > 0 && extra <= 40 ? -extra : 0; if (want !== cur) { if (want) row.style.setProperty("margin-top", `${want}px`, "important"); else row.style.removeProperty("margin-top"); } }
 export function partTabs(S, f, lead = null) { /* (update 1684) lead: the season and Filters pills, put in the same row on the left */
   if (!S.me || S.catsAvail.length < 2) return null;
   const mine = S.nz(applyFilters(S.me.rounds, { ...f, cats: [] })); if (!mine.length) return null;
@@ -520,8 +526,8 @@ export function partTabs(S, f, lead = null) { /* (update 1684) lead: the season 
     b.addEventListener("click", () => { if (!on) goPart(S, k); }); return b; }));
   if (lead) lead.classList.add("pm-ptab-lead");
   const row = el("nav", { class: "pm-ptabs", "aria-label": "Season, filters and part of the game" }, [lead, set]);
-  requestAnimationFrame(() => { if (row.isConnected) ptTop(row); });
-  if (!window.__ptTop) { window.__ptTop = true; const go = () => { const r = document.querySelector(".pm-ptabs"); if (r) ptTop(r); }; addEventListener("resize", go); addEventListener("scroll", go, { passive: true }); }
+  requestAnimationFrame(() => ptPull(row));
+  if (!window.__ptTop) { window.__ptTop = true; const go = () => { const r = document.querySelector(".pm-ptabs"); if (!r) return; if (r.dataset.ptp) ptTop(r); else ptPull(r); /* a row drawn while stuck: measured once, the first time it isn't */ }; addEventListener("resize", () => { const r = document.querySelector(".pm-ptabs"); if (r) ptPull(r); }); addEventListener("scroll", go, { passive: true }); }
   return row;
 }
 

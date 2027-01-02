@@ -7,7 +7,7 @@ import { internalHash, hashViewOf } from "../pageUrls.js"; // (update 1004)
 import { el, mount, num, relocateSectionNav } from "../ui.js";
 import { adminAllClients, watchAdminDatasets, publishFieldStats, fieldStatsSource, getFieldStats } from "../store.js";
 import { loadDatasetPlayers, loadErrorText, reloadPlayerRows, isLiteDevice, setBigData } from "../fieldCache.js";
-import { publishFieldDetail, detailSource, getFieldDetail, unpauseOnce, activeTour } from "../fieldStore.js";
+import { publishFieldDetail, detailSource, getFieldDetail, unpauseOnce, activeTour, retryBig } from "../fieldStore.js";
 import { playerPicker } from "../playerPicker.js";
 import { detectColumns, isShotData, prepare, buildFieldSummary, summaryPlayers } from "../sg.js";
 import { sgDashboard } from "../sgDashboard.js";
@@ -336,6 +336,8 @@ export async function render(main, { flash, routeId }) {
       })()
       : "Couldn\u2019t load the lie and distance detail, so rankings don\u2019t break down by lie or distance.";
     drawLite(ds, idx, fieldPlayers, note, why === "paused");
+    if (/^phone:tooBig\|.*\|crashed$/.test(String(why))) { /* (update 1699) Try again: the phone reads the season once more */
+      const again = el("button", { type: "button", class: "link" }, "Try again"); again.addEventListener("click", () => { retryBig(); location.reload(); }); status.append(" ", again); }
     if (why === undefined && ranked && detailHere() && (dashState.tour?.[0] ?? activeTour()) !== "Practice") holdOn(); /* (update 1412) */
     // (update 569) asked for once the dashboard has drawn and picked its tour and seasons (its first word on the tour asks
     // for it; this is the fallback): no load of the last-used tour's detail before switching to this player's
