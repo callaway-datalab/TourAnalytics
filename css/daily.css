@@ -7740,3 +7740,18 @@ html[data-theme] .ip-pop > .ip-pop-x { position: sticky !important; top: 0 !impo
 @media (min-width: 1800px) and (hover: hover) and (pointer: fine) { :root { --dz: 1.18; } }
 @media (min-width: 2100px) and (hover: hover) and (pointer: fine) { :root { --dz: 1.26; } }
 @media (min-width: 2500px) and (hover: hover) and (pointer: fine) { :root { --dz: 1.36; } }
+
+/* (update 1715) desktop: the season and Filters pills and the TOTAL / OTT / APP / ARG / PUTT tabs 20% bigger (from 1100px: narrower
+   windows keep the smaller size, which is what fits there) */
+@media (min-width: 1100px) {
+  html[data-theme] .pm-ptab-lead .pm-sel, html[data-theme] .pm-ptab-lead .pm-pill { height: 43px; }
+  html[data-theme] .pm-ptabs .pm-ptab-lead { gap: 7px; }
+  html[data-theme] main .pm-ptab-lead .pm-sel select { height: 41px !important; padding: 0 29px 0 14px !important; font-size: calc(15px * var(--dz, 1)) !important; max-width: 116px; }
+  html[data-theme] .pm-ptab-lead .pm-caret { right: 11px; font-size: calc(12px * var(--dz, 1)); }
+  html[data-theme] .pm-ptab-lead .pm-pill.ghost { padding: 0 14px; font-size: calc(15px * var(--dz, 1)); }
+  html[data-theme] .pm-ptab-lead .pm-sel.pm-pill { padding-left: 36px !important; padding-right: 36px !important; }
+  html[data-theme] .pm-ptab-set { gap: 7px; }
+  html[data-theme] .pm-ptab { gap: 7px; padding: 7px; border-radius: 12px; font-size: calc(15px * var(--dz, 1)); }
+  html[data-theme] .pm-ptab i { font-size: calc(13.8px * var(--dz, 1)); }
+  html[data-theme] .pm-ptab .pm-ptab-rk { font-size: calc(12.6px * var(--dz, 1)); }
+}
