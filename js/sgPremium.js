@@ -3,7 +3,7 @@
 import { tieRank } from "./rankTie.js"; // (update 1398)
 import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceAddOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor, gearInfo } from "./sgShared.js";
 import { officialBest, EDIT, canEditProducts, prodTable, productEditPanel } from "./sgDetail.js"; // (update 1167; 1181: the product table and Edit)
-import { statDef, fmtStat } from "./sg.js";
+import { statDef, fmtStat, statRounds } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
 import { formN } from "./defs.js";
 import { formUnits } from "./sgHero.js";
@@ -1039,4 +1039,62 @@ export function legacy(list, from) { list.forEach((n, i) => { if (i >= from && n
   const soon = () => { if (!q) q = requestAnimationFrame(run); };
   try { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); } catch { /* */ }
   addEventListener("resize", soon, { passive: true });
+}
+
+/* (update 1705) Year over year: each stat as a strip, one dot a season (left worse, right better), the picked season gold and a
+   tick for every other season together; on the right, where the picked season ranks among them. Tap a row for what each dot is.
+   TOTAL: strokes gained overall and in each part; a part's page: its strokes gained, then the stats that explain it */
+const YOY_STATS = { OTT: ["drive", "fwy", "ballSpeed"], APP: ["prox", "hitGreen", "pinHigh", "onLine"], ARG: ["ud", "prox", "hitGreen"], PUTT: ["make", "goodLag", "threePutt"] };
+const YOY_HOME = { drive: "OTT", fwy: "OTT", ballSpeed: "OTT", ud: "ARG", make: "PUTT", goodLag: "PUTT", threePutt: "PUTT" }; // (a value with no part in the file is that part's)
+const YOY_LABEL = { drive: "Distance", fwy: "Fairway %", ballSpeed: "Ball speed", prox: "Proximity", hitGreen: "Hit green %", pinHigh: "Pin high %", onLine: "On line %", ud: "Up & down %", make: "Make %", goodLag: "Good lag %", threePutt: "3-putt %" };
+const yoyOpen = new Set();
+export function yoyBlock(S, f) {
+  if (!S.me) return null;
+  const pick = String((f.year || [])[0] ?? ""); if (!pick || (f.year || []).length !== 1) return null;
+  const yrOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4));
+  const all = roundsOnly(S.nz(applyFilters(S.me.rounds, { ...f, cats: [], year: [], span: 0, months: 0 })) || []);
+  const bySeason = new Map(); for (const rd of all) { const y = yrOf(rd); if (/^\d{4}$/.test(y)) (bySeason.get(y) || bySeason.set(y, []).get(y)).push(rd); }
+  if (!bySeason.has(pick) || bySeason.size < 2) return null;
+  const part = partTab(S), parts = S.catsAvail.map(([k]) => k);
+  /* a stat's value over some rounds: strokes gained a round, or the stat's attempt-weighted average in that part */
+  const sgOf = (c) => ({ key: `sg:${c || ""}`, label: part ? "Strokes gained" : c || "Total", sub: part ? "a round" : null, hi: true, fmt: (v) => fmtSG(v),
+    val: (rs) => { const r = rs.filter((rd) => rd.shots?.length); return r.length ? { v: S.perRoundOf(r, c), n: r.length } : null; } });
+  const statOf = (k, c) => { const d = statDef(k); return { key: k, label: YOY_LABEL[k] || d.label, sub: d.pct ? null : (d.unit || "").trim() || null, hi: d.higher, fmt: (v) => fmtStat(d, v),
+    val: (rs) => { let s = 0, w = 0; const rds = new Set();
+      for (const rd of statRounds(rs, k) || []) { const mine = rd.shots.filter((o) => o.cat === c), use = mine.length ? mine : YOY_HOME[k] === c ? rd.shots.filter((o) => o.cat == null && (o.dist == null || o.dist === "")) : [];
+        for (const o of use) if (Number.isFinite(o.v) && o.w) { s += o.v * o.w; w += o.w; rds.add(rd.key ?? rd); } }
+      return w ? { v: s / w, n: rds.size } : null; } }; };
+  const defs = part ? [sgOf(part), ...(YOY_STATS[part] || []).map((k) => statOf(k, part))] : [sgOf(null), ...parts.map((c) => sgOf(c))];
+  const years = [...bySeason.keys()].sort((a, b) => b.localeCompare(a)), others = years.filter((y) => y !== pick).flatMap((y) => bySeason.get(y));
+  const rows = defs.map((d) => {
+    const seas = years.map((y) => ({ y, ...(d.val(bySeason.get(y)) || {}) })).filter((x) => x.v != null && Number.isFinite(x.v));
+    const me = seas.find((x) => x.y === pick), oth = d.val(others);
+    if (!me || seas.length < 2) return null;
+    const better = (a, b) => (d.hi === false ? a < b : a > b);
+    const place = 1 + seas.filter((x) => x.y !== pick && better(x.v, me.v)).length, n = seas.length;
+    const word = place === 1 ? "best" : place === n ? "worst" : place <= 3 && place <= n / 2 ? `${place === 2 ? "2nd" : "3rd"} best` : n - place + 1 <= 3 && place > n / 2 ? `${n - place + 1 === 2 ? "2nd" : "3rd"} worst` : `${place} of ${n}`;
+    return { d, seas, me, oth, word, tone: place === 1 ? "gain" : place === n ? "loss" : "" };
+  }).filter(Boolean);
+  if (!rows.length) return null;
+  const pos = (r, v) => { const vs = [...r.seas.map((x) => x.v), ...(r.oth ? [r.oth.v] : [])], lo = Math.min(...vs), hi = Math.max(...vs), t = hi > lo ? (v - lo) / (hi - lo) : 0.5;
+    return `${(6 + 88 * (r.d.hi === false ? 1 - t : t)).toFixed(1)}%`; };
+  const rowEl = (r) => {
+    const k = `${part}|${r.d.key}`, open = yoyOpen.has(k);
+    const strip = el("span", { class: "pm-yoy-strip", "aria-hidden": "true" }, [
+      ...r.seas.filter((x) => x.y !== pick).map((x) => el("i", { class: "pm-yoy-d", style: `left:${pos(r, x.v)}` })),
+      r.oth ? el("i", { class: "pm-yoy-o", style: `left:${pos(r, r.oth.v)}` }) : null,
+      el("i", { class: "pm-yoy-d me", style: `left:${pos(r, r.me.v)}` })]);
+    const btn = el("button", { type: "button", class: "pm-yoy-t", "aria-expanded": String(open) }, [
+      el("span", { class: "pm-yoy-n" }, [r.d.label, r.d.sub ? el("small", {}, r.d.sub) : null]), strip,
+      el("span", { class: `pm-yoy-v ${r.tone}` }, [r.word, el("small", {}, r.d.fmt(r.me.v))])]);
+    const list = el("div", { class: "pm-yoy-list" }, [
+      ...r.seas.map((x) => el("div", { class: `pm-yoy-li${x.y === pick ? " me" : ""}` }, [el("i", { class: `pm-yoy-d${x.y === pick ? " me" : ""}` }), el("b", {}, x.y), el("span", {}, `${x.n} rd${x.n === 1 ? "" : "s"}`), el("strong", {}, r.d.fmt(x.v))])),
+      r.oth ? el("div", { class: "pm-yoy-li oth" }, [el("i", { class: "pm-yoy-o" }), el("b", {}, "Others together"), el("span", {}, `${r.oth.n} rds`), el("strong", {}, r.d.fmt(r.oth.v))]) : null]);
+    const row = el("div", { class: `pm-yoy-row${open ? " open" : ""}` }, [btn, list]);
+    btn.addEventListener("click", () => { const on = !row.classList.contains("open"); row.classList.toggle("open", on); btn.setAttribute("aria-expanded", String(on)); if (on) yoyOpen.add(k); else yoyOpen.delete(k); });
+    return row;
+  };
+  const key = el("div", { class: "pm-yoy-key" }, [el("span", {}, [el("i", { class: "pm-yoy-d me" }), pick]), el("span", {}, [el("i", { class: "pm-yoy-d" }), "Other seasons"]), el("span", {}, [el("i", { class: "pm-yoy-o" }), "Others together"])]);
+  return el("section", { class: "pm-block pm-yoy" }, [head("YEAR OVER YEAR", `${pick} among their seasons`), part ? null : el("p", { class: "pm-yoy-note top" }, "Strokes gained a round."), key, ...rows.map(rowEl),
+    el("div", { class: "pm-yoy-ax", "aria-hidden": "true" }, [el("span", {}, "worse"), el("span", {}, "better")]), el("p", { class: "pm-yoy-note" }, "Tap a row to see each season.")]);
 }

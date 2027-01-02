@@ -569,7 +569,7 @@ export function sgDashboard(container, opts) {
           /* (update 1682) a part's page: no stats list; What it'll take for that part in place of the drills */
           const pre = st.cats.length ? [ph, tabs, hw, sgPremium.shotMapBlock(S, mine, f), /* (update 1700) no Getting better or worse on a part's page: Total has it */ sgPremium.dropBlock(S, f), sgPremium.productBlock(S, mine)]
             : [ph, tabs, hw, /* (update 1685) no Where the strokes come from: the tabs have each part */ sgPremium.keyStats(S, f), /* (update 1684) no shot map on TOTAL: each part's page has its own */ sgPremium.trendsBlock(S, f), /* (update 1685) no Ability vs Consistency */ sgPremium.productBlock(S, mine)];
-          const post = st.cats.length ? [...entered, ...grid.filter(Boolean)] : [sgPremium.dropBlock(S, f), sgPremium.bestWorstBlock(S, mine), sgPremium.splitsBlock(S, mine), ...entered, ...grid];
+          const post = st.cats.length ? [...entered, ...grid.filter(Boolean), sgPremium.yoyBlock(S, f)] : [sgPremium.dropBlock(S, f), sgPremium.bestWorstBlock(S, mine), sgPremium.splitsBlock(S, mine), ...entered, ...grid, sgPremium.yoyBlock(S, f)]; /* (update 1705) Year over year at the bottom */
           return sgPremium.legacy([...pre, ...post], pre.length); }
         return [heroBox(mine, slicedField, f), careerBox("trajectory", f), ...tourBlocks(slicedField)]; /* (update 1682) no player here: a player returned above */ // (update 762: Best & worst tournaments at the bottom) // (update 760: Ability vs Consistency for the player too)
       })()),
