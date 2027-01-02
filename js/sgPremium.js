@@ -506,7 +506,9 @@ export function goPart(S, k, toTop = false) {
 /* the site's top bar stays at the top of a phone: the row sticks just under it */
 function ptTop(row) { const rail = document.querySelector(".rail"); let b = 0;
   if (rail) { const cs = getComputedStyle(rail); if (cs.position === "fixed" || cs.position === "sticky") { const r = rail.getBoundingClientRect(), stuck = cs.position === "sticky" ? Math.max(r.top, parseFloat(cs.top) || 0) : r.top; if (r.height < 200) b = stuck + r.height; } }
-  row.style.setProperty("--pt-top", `${Math.max(0, Math.round(b))}px`); }
+  row.style.setProperty("--pt-top", `${Math.max(0, Math.round(b))}px`);
+  /* (update 1698) at the top of the page the row sits right under the site bar, as when it sticks: whatever space the page puts over it is taken back */
+  if (b > 0 && window.scrollY <= 2) { const extra = row.getBoundingClientRect().top - b, cur = parseFloat(row.style.marginTop) || 0; if (Math.abs(extra) > 0.5) row.style.setProperty("margin-top", `${Math.round(cur - extra)}px`, "important"); } }
 export function partTabs(S, f, lead = null) { /* (update 1684) lead: the season and Filters pills, put in the same row on the left */
   if (!S.me || S.catsAvail.length < 2) return null;
   const mine = S.nz(applyFilters(S.me.rounds, { ...f, cats: [] })); if (!mine.length) return null;

@@ -7669,3 +7669,13 @@ html[data-theme] .pm-roll-k { white-space: nowrap; font-size: 10.5px; letter-spa
   .td-crop.on.td-hole-c { width: min(100%, calc(460px * var(--ar))); }
   .td .td-hole { max-height: 460px; }
 }
+/* (update 1698) the row of filters and tabs: the same space over and under it as between its pills; its background the width of the screen (nothing shows beside it when it sticks) */
+html[data-theme] .pm-on .sg-panel > .pm-ptabs { padding-top: 6px !important; padding-bottom: 6px !important; box-shadow: 0 0 0 100vmax var(--bx-paper, #161618); clip-path: inset(0 -100vmax); }
+@media (max-width: 760px) { html[data-theme] .pm-on .sg-panel > .pm-ptabs { padding-top: 3px !important; padding-bottom: 3px !important; } }
+/* the season menu's years in the middle */
+.pm-menu[aria-label="Season"] .pm-opt { text-align: center; justify-content: center; }
+/* the grid's colours stronger */
+html[data-theme] .smx .smx-gc[style*="--h"] { background: hsl(var(--h) 78% 40% / 0.62); color: hsl(var(--h) 100% 86%); }
+html[data-theme] .smx .smx-gc[style*="--h"] small { color: hsl(var(--h) 60% 88% / 0.85); }
+html[data-theme="light"] .smx .smx-gc[style*="--h"] { background: hsl(var(--h) 70% 50% / 0.5); color: hsl(var(--h) 90% 18%); }
+html[data-theme="light"] .smx .smx-gc[style*="--h"] small { color: hsl(var(--h) 60% 20% / 0.85); }

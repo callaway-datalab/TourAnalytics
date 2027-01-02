@@ -449,7 +449,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         const info = el("div", { class: "smx-ginfo", "aria-live": "polite" }), cells = [];
         const cell = (d, g) => { if (!g.x) return el("td", {}, el("span", { class: "smx-gc none" }, "\u2014"));
           const lx = byBrk ? "*" : g.x, bx = byBrk ? g.x : "*", c = cellOf(sides[0], part, stat, d, lx, bx); if (!c) return el("td", {}, el("span", { class: "smx-gc none" }, "\u2014"));
-          const rk = rankK(stat, c, d, lx, bx), few = c.w < MIN, h = !few && rk?.sc ? hue(valPos(c.v, rk.sc)) : null, nm = byBrk ? brkName(g.x) : lName(g.x), dl = `${dName(d)}${unit ? ` ${unit}` : ""}`;
+          const rk = rankK(stat, c, d, lx, bx), few = c.w < MIN, h = !few && rk && rk.of > 1 ? hue((rk.of - rk.r) / (rk.of - 1)) : null /* (update 1698) by rank on tour, so the boxes spread from red to green */, nm = byBrk ? brkName(g.x) : lName(g.x), dl = `${dName(d)}${unit ? ` ${unit}` : ""}`;
           const b = el("button", { type: "button", class: `smx-gc${few ? " few" : ""}`, style: h == null ? null : `--h:${h}`, "aria-label": `${dl}, ${nm}: ${fmtOf(stat, c.v)}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` },
             [fmtOf(stat, c.v), el("small", {}, few ? `${Math.round(c.w)} ${what}${Math.round(c.w) === 1 ? "" : "s"}` : rk ? ordinal(rk.r) : "")]);
           b.addEventListener("click", () => { const on = !b.classList.contains("sel"); cells.forEach((x) => x.classList.remove("sel")); if (!on) { mount(info, null); return; } b.classList.add("sel");
@@ -460,7 +460,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         const thead = el("thead", {}, [paired && slopes.length > 1 ? el("tr", {}, [el("th", {}), ...slopes.map((sl) => el("th", { class: "grp", colspan: String(dirs.length) }, sl))]) : null,
           el("tr", {}, [el("th", {}, unit || "Dist"), ...colsG.map((g) => el("th", {}, paired && slopes.length === 1 ? `${g.sl} ${g.lab}` : g.lab))])]);
         return [el("div", { class: "smx-gwrap" }, el("table", { class: "smx-grid num" }, [thead, el("tbody", {}, dRows.map((d) => el("tr", {}, [el("th", { scope: "row" }, dName(d)), ...colsG.map((g) => cell(d, g))])))])),
-          info, el("p", { class: "smx-gnote" }, `Coloured from the tour's worst (red) to best (green). Faded: under ${MIN} ${what}s. Tap a box for the tour's worst, average and best.`)];
+          info, el("p", { class: "smx-gnote" }, `Coloured by rank on tour, from the bottom (red) to the top (green). Faded: under ${MIN} ${what}s. Tap a box for the tour's worst, average and best.`)];
       };
       mount(box, [
         el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats \u00b7 ${short(stat)}`) /* (update 1273: no "Shot map") */, el("h2", { class: "smx-h" }, "From every distance")]),
