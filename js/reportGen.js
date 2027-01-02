@@ -193,7 +193,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       ["Wedge", "Wedges", STATS.APP], ["Putter", "Putters", STATS.PUTT], ["Ball", "Balls", []]]; // (update 522: a ball: strokes gained in each part of the game instead)
     // (update 522) the strokes gained shown for each kind: its own part of the game (a ball: the total, then each part)
     const SGC = { Driver: [["SG OTT / Rd", "OTT"]], "Non-Driver": [["SG OTT / Rd", "OTT"]], "Non-Driver Iron": [["SG OTT / Rd", "OTT"]], "Fairway Wood": [["SG APP / Rd", "APP"]], Hybrid: [["SG APP / Rd", "APP"]], Iron: [["SG APP / Rd", "APP"]],
-      Wedge: [["SG ARG / Rd", "ARG"]], Putter: [["SG PUTT / Rd", "PUTT"]], Ball: [["SG Total / Rd", null], ["SG OTT / Rd", "OTT"], ["SG APP / Rd", "APP"], ["SG ARG / Rd", "ARG"], ["SG PUTT / Rd", "PUTT"]] };
+      Wedge: [["SG ARG / Rd", "ARG"]], Putter: [["SG PUTT / Rd", "PUTT"]], Ball: [...(cats.length > 1 ? [["SG Total / Rd", null]] : []), ...cats.map((c) => [`SG ${c} / Rd`, c])] }; /* (update 1704) a ball: the report's parts of the game only */
     const ofShot = (s) => [s.gear, s.ball ? `Ball|${s.ball}` : null].filter(Boolean);
     const m = new Map();
     for (const rd of mine) {
@@ -368,14 +368,17 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   const lieOf = (l) => { const q = String(l || "").toLowerCase(); return q.includes("fairway") ? "Fairway" : q.includes("rough") ? "Rough" : q.includes("bunker") || q.includes("sand") ? "Bunker" : null; };
   // (the bands follow the data's own buckets: 100-120 and 120-140 make 100-140 yds, and so on)
   const BANDS = [["50-100 yds", 50, 100], ["100-140 yds", 100, 140], ["140-180 yds", 140, 180], ["180-220 yds", 180, 220], [">220 yds", 220, Infinity]];
-  const present = statsIn([myAll]).filter((k) => k !== "sg");
+  /* (update 1704) a report on some parts of the game (the Stats page's part tab): only their stats; the ones no part owns (Scoring Avg, birdies …) with the whole report only */
+  const allParts = cats.length === CATEGORIES.length, partOn = (c) => allParts || cats.includes(c);
+  const ownCats = (k) => new Set(statRounds(myAll, k).flatMap((rd) => rd.shots.map((o) => o.cat).filter(Boolean)));
+  const present = statsIn([myAll]).filter((k) => k !== "sg" && (allParts || [...ownCats(k)].some((c) => cats.includes(c))));
   // Approach by distance: Hit Green %, Proximity, Pin-High % and On-Line % in five distance bands
   // (a bucket in the data goes in the band its middle falls in: 200-225 yds -> 180-220 yds)
   // (all four rows whenever the data has any of them; one the data doesn't have says so)
-  const gridOn = ["hitGreen", "prox", "pinHigh", "onLine"].some((k) => present.includes(k));
+  const gridOn = (partOn("APP") || partOn("ARG")) && ["hitGreen", "prox", "pinHigh", "onLine"].some((k) => present.includes(k));
   const grid = !gridOn ? [] : ["hitGreen", "prox", "pinHigh", "onLine"].map((k) => {
     if (!present.includes(k)) return { key: k, def: statDef(k), cells: [], overall: null, missing: true };
-    const cells = BANDS.map(([lab, lo, hi]) => entryFor(k, (o) => { const d = distOf(o.dist); return !!d && (o.cat === "APP" || o.cat === "ARG") && d.yds >= lo && d.yds < hi; }, `${statDef(k).label} \u00b7 ${lab}`));
+    const cells = BANDS.map(([lab, lo, hi]) => entryFor(k, (o) => { const d = distOf(o.dist); return !!d && (o.cat === "APP" || o.cat === "ARG") && partOn(o.cat) && d.yds >= lo && d.yds < hi; }, `${statDef(k).label} \u00b7 ${lab}`));
     // (a stat with no distances in the data: its row shows its overall value instead)
     return { key: k, def: statDef(k), cells, overall: cells.some(Boolean) ? null : entryFor(k) };
   });
@@ -391,12 +394,12 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     const dv = (rounds, k) => statAgg(statRounds(rounds, k)).value;
     const pts = othersAll.map((p) => ({ d: dv(p.rounds, "drive"), f: dv(p.rounds, "fwy") })).filter((q) => q.d != null && q.f != null && Number.isFinite(q.d) && Number.isFinite(q.f));
     const mePt = { d: dv(myAll, "drive"), f: dv(myAll, "fwy") };
-    return { scoring: scoring.length >= 3 && scField != null ? { events: scoring, fieldAvg: scField } : null, drive: pts.length >= 5 && mePt.d != null && mePt.f != null ? { pts, me: mePt } : null };
+    return { scoring: allParts && scoring.length >= 3 && scField != null ? { events: scoring, fieldAvg: scField } : null, drive: partOn("OTT") && pts.length >= 5 && mePt.d != null && mePt.f != null ? { pts, me: mePt } : null };
   })();
   const UD_BANDS = [["<30 yds", 0, 30], ["30-50 yds", 30, 50]], UD_LIES = ["Fairway", "Rough", "Bunker"];
   let udGrid = null, puttGrid = null;
   // (update 704) the short game by Proximity (from each lie, inside 30 yds and 30-50 yds); Up & Down % only when there's no proximity there
-  if (present.includes("prox")) {
+  if (present.includes("prox") && partOn("ARG")) {
     const cells = UD_BANDS.map(([band, lo, hi]) => UD_LIES.map((lie) => entryFor("prox", (o) => { const d = distOf(o.dist); return !!d && o.cat !== "PUTT" && o.cat !== "OTT" && d.yds >= lo && d.yds < hi && lieOf(o.lie) === lie; }, `Proximity \u00b7 ${band} \u00b7 ${lie}`)));
     if (cells.flat().some(Boolean)) udGrid = { bands: UD_BANDS.map(([b]) => b), lies: UD_LIES, cells, stat: "prox", title: "Short game \u00b7 Proximity" };
   }
@@ -411,7 +414,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   const teeRows = ["Driver", "Non-Driver", "Non-Driver Woods", "Non-Driver Irons"].filter((kd) => teeKinds.has(kd));
   const teeSplit = teeKinds.has("Driver") && teeRows.length > 1;
   // (GIR % goes here too; a stat the data doesn't split by club shows on an "All" row, with everyone's overall value)
-  const teeGrid = ["drive", "ballSpeed", "fwy", "gir", ...LAUNCH].filter((k) => present.includes(k)).map((k) => { // (update 1352: + the launch numbers, a second row of the grid)
+  const teeGrid = !partOn("OTT") ? [] : ["drive", "ballSpeed", "fwy", "gir", ...LAUNCH].filter((k) => present.includes(k)).map((k) => { // (update 1352: + the launch numbers, a second row of the grid)
     // (update 633) GIR % by club: its rows aren't marked as tee shots in the data (the Stats page reads them by their
     // Driver / Non-Driver distance alone), so for GIR the club is enough
     const split = teeSplit ? teeRows.map((kind) => entryFor(k, (o) => (k === "gir" || o.cat === "OTT") && kindOf(o.dist) === kind, `${statDef(k).label} \u00b7 ${kind}`)) : [];
@@ -437,13 +440,13 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
     // (update 1373) the value shown is the total, not a round's
     return { key: which, def: { key: which, label, higher: false, dp: 0 }, value: m.t, rate, total: m.t, rounds: m.n, rank, of: rank ? everyone.length : null, fieldAvg: vals.length ? mean(vals) * m.n : null /* (update 1382: the tour's rate over as many rounds) */ };
   };
-  const foulCols = [["foulL", "Foul Balls Left"], ["foulR", "Foul Balls Right"]].filter(([w]) => missKeys.some((k) => missOf(k) === w));
+  const foulCols = !partOn("OTT") ? [] : [["foulL", "Foul Balls Left"], ["foulR", "Foul Balls Right"]].filter(([w]) => missKeys.some((k) => missOf(k) === w));
   const foulGrid = foulCols.map(([w, lab]) => {
     const split = teeSplit ? teeRows.map((kind) => foulEntry(w, (o) => kindOf(o.dist) === kind, `${lab} · ${kind}`)) : [];
     return { key: w, def: { key: w, label: lab, higher: false, dp: 0 }, cells: split.some(Boolean) ? split : split.map(() => null), all: foulEntry(w, null, lab) };
   });
   const missSplit = (() => {
-    if (!missKeys.some((k) => /^miss/.test(missOf(k)))) return null;
+    if (!partOn("OTT") || !missKeys.some((k) => /^miss/.test(missOf(k)))) return null;
     const L = missSum(myAll, "missL").t, Rt = missSum(myAll, "missR").t; if (!(L + Rt)) return null;
     let fl = 0, ft = 0; for (const p of othersAll) { const a0 = missSum(p.rounds, "missL").t, b0 = missSum(p.rounds, "missR").t; fl += a0; ft += a0 + b0; }
     const fL = missSum(myAll, "foulL").t, fR = missSum(myAll, "foulR").t;
@@ -451,7 +454,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
   })();
   const teeAllRow = !teeSplit || teeGrid.some((g) => !g.cells.some(Boolean));
   // Scoring by par: "Par 3 Scoring Avg" … in the data, or Scoring Avg rows marked Par 3 / 4 / 5
-  const parScoring = [3, 4, 5].map((n) => {
+  const parScoring = [3, 4, 5].map((n) => { if (!allParts) return null;
     const k = `par${n}`, label = `Par ${n} Scoring Avg`;
     if (present.includes(k)) return entryFor(k);
     if (!present.includes("scoring")) return null;
@@ -490,7 +493,7 @@ export function analyzePerformance(me, field, { from = null, to = null, cats: ca
       const far = entryFor(k, (o) => { const d = distOf(o.dist); return !!d && (d.ftLo >= 25 || d.ftMid > 25); }, "Good Lag % \u00b7 25+ ft");
       if (far) { basics.push(far); continue; }
     }
-    const e = entryFor(k);
+    const e = allParts ? entryFor(k) : entryFor(k, (o) => !o.cat || cats.includes(o.cat)); /* (update 1704) a part's report: its own values of a shared stat (Hit Green %) */
     if (e) basics.push(e);
   }
   // (update 1261) no shot map pages in the player report (the comparison report keeps its own)
@@ -618,7 +621,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const b10 = a.overall.top10, season = a.overall.value, x0 = Math.max(M + W * 0.47, bx - 16 + 10) /* (update 1442) right of the pills (a long form word ran them under it) */, w = M + W + 12 - x0, top = logo ? 62 : 50, ht = logo ? 140 : 152; /* (update 1380: taller, down to the pills: no empty space under it) */ /* (update 1187: its title level with Performance Report) */ /* (update 1186) bigger, the right half of the hero, no box behind it */
     const all = [...vals, ...(b10 != null ? [b10] : []), ...(season != null ? [season] : [])];
     const lo = Math.floor((Math.min(...all) - 0.15) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.15) * 2) / 2, Y = (v) => top + ((hi - v) / (hi - lo || 1)) * ht, L = 16, pw = w - 12 - L;
-    cap(`SG: Total \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0 + 16, top - 10, "#8e8e93", "left", 6.5);
+    cap(`SG: ${a.cats.length === CATEGORIES.length ? "Total" : a.cats.map((k) => CAT_NAME[k]).join(" + ")} \u00b7 Rolling ${n}-${a.rollByEvent ? "event" : "round"} avg`, x0 + 16, top - 10, "#8e8e93", "left", 6.5); /* (update 1704) a part's report: that part */
     if (b10 != null && b10 < hi) d.rect(x0 + L, top, pw, Math.max(0, Y(b10) - top), { fill: "#1c3322" });
     if (lo < 0) { const y0 = Math.max(top, Math.min(top + ht, Y(0))); d.rect(x0 + L, y0, pw, top + ht - y0, { fill: "#34191b" }); }
     const step = hi - lo > 3 ? 1 : 0.5; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) d.text(`${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`, x0 + L - 4, Y(v) + 2.2, { size: 6, color: "#8e8e93", align: "right" });
@@ -895,7 +898,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     for (const l of wrap(`Each bar is one ${U}${U === "event" ? " (strokes gained per round there)" : ""} (green = gained strokes, red = lost). The gold line is the rolling average of the last ${formN(isDP)} ${U}s: when it rises, the player is playing better.${CMP ? ` The vertical dashed line separates the ${FR}s.` : ""}`, W, 8)) { d.text(l, M, y + 6, { size: 8, color: P.grey }); y += 10; }
     y -= 10;
     y += 14;
-    formChart(a.cats.length === CATEGORIES.length ? "SG: Total" : `SG: Total \u00b7 ${a.cats.map((k) => CAT_NAME[k]).join(", ")}`, fs.map((q) => q.value), fs); // (no best / worst dots)
+    formChart(a.cats.length === CATEGORIES.length ? "SG: Total" : `SG: ${a.cats.map((k) => CAT_NAME[k]).join(" + ")}`, fs.map((q) => q.value), fs); // (no best / worst dots)
   }
 
   /* (update 571, 572) the Basic Stats page's lower half (a short page): on the left, the Off-the-Tee stats as two cards stacked
