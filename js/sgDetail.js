@@ -3,7 +3,7 @@
 import { tieAt } from "./rankTie.js"; // (update 1398: one tie rule for every rank)
 import { LEAVE_SCALE, catName, el, fmtSG, gearInfo, gearList, getState, groupObs, infoTip, leaveHistogram, leavePoints, localDay, missSplit, nf1, shortDate, sliceTotals, statAgg, trend } from "./sgShared.js";
 import { saveMin } from "./minRounds.js"; // (update 1260)
-import { formN, pctColor, pctOfRank } from "./defs.js"; // (update 814: the shared form window)
+import { formN, rankColor } from "./defs.js"; // (update 814: the shared form window)
 
 /* (update 1682) a part's charts on their own (Miss Tendencies, Leave Distribution): Player Stats shows only these from here, so it
    no longer builds the full stats tables and the trend chart each time it draws */
@@ -198,7 +198,7 @@ export function rankingsBlock(S, slicedField, onMin = null) {
   const body = el("tbody", {}, ranked.map((r) => el("tr", {
     class: `tier-${r.rank <= third ? "top" : r.rank > ranked.length - third ? "bottom" : "mid"}` + (r.key === S.me?.key ? " me" : ""),
     "data-name": r.label.toLowerCase(),
-    style: `--tc:${pctColor(pctOfRank(r.rank, ranked.length))}`, /* (update 1194) the side colour as the rank slider's */
+    style: `--tc:${rankColor(r.rank, ranked.length)}`, /* (update 1713) by place */ /* (update 1194) the side colour as the rank slider's */
   }, [
     el("td", { class: "num" }, String(r.rank)),
     el("td", {}, S.starred(r.key, r.label)),

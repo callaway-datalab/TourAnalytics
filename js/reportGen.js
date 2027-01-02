@@ -18,7 +18,7 @@ import { watchPlayerRounds } from "./rounds.js";
 import { roundToPrepared, ENTERED_IDX } from "./roundCalc.js";
 import { PdfDoc, wrap, textWidth } from "./pdfLite.js";
 import { eventBarsOf, drawEventBars, eventBarsHeight } from "./pdfCharts.js";
-import { formN } from "./defs.js"; // (update 814: the shared form window)
+import { formN, rankColor } from "./defs.js"; // (update 814: the shared form window)
 // (update 666) no champagne / gold in the bars: that colour is the rolling-average line's
 const PROD_COLORS = ["#2f9bff", "#30d158", "#ff9f0a", "#bf5af2", "#ff453a", "#64d2ff", "#ff375f", "#5e5ce6", "#00c7be", "#a2845e"];
 
@@ -513,7 +513,9 @@ const P = {
 };
 // Rank colours (the front page's rank badge, the categories' ranks and the Basic Stats page):
 // top 10 bright green, 11-50 green, 51-100 yellow, 101-150 orange, past 150 red. [fill, text on it]
-const rankColors = (rank) => (rank <= 10 ? ["#30d158", "#0a2a12"] : rank <= 50 ? ["#1e8e4a", "#ffffff"] : rank <= 100 ? ["#f5c400", "#2a2200"] : rank <= 150 ? ["#f08a24", "#ffffff"] : ["#d0342c", "#ffffff"]);
+/* (update 1713) the site's rank colours by place (green 1st, yellow 50th, red 100th or last), as hex for the PDF, with dark or white text to read on it */
+const rankColors = (rank, of) => { const [r, g, b] = rankColor(rank, of, false).match(/\d+/g).map(Number), hx = (v) => v.toString(16).padStart(2, "0");
+  return [`#${hx(r)}${hx(g)}${hx(b)}`, 0.299 * r + 0.587 * g + 0.114 * b > 140 ? "#1a1a1a" : "#ffffff"]; };
 // the same colour for text on white (bright green and yellow darkened so they read)
 const rankInk = (rank) => (rank <= 10 ? "#1f9d47" : rank <= 50 ? "#1e8e4a" : rank <= 100 ? "#b38a00" : rank <= 150 ? "#d9741a" : "#d0342c");
 // This file's build (update 161): taken from its own URL when it's loaded with ?v= (as the Stats page does), so it
@@ -594,8 +596,8 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     .slice(0, 2).forEach((l, i) => d.text(l, M, 190 + i * 12, { size: 9.5, color: "#c7c7cc" }));
   // badges
   let bx = M;
-  if (CMP) { for (const [i, s0] of CMP.entries()) if (s0.a.overall.rank) { const [f, t] = rankColors(s0.a.overall.rank); bx += badge(`${s0.label} Rank ${s0.a.overall.rank} of ${s0.a.overall.of}`, bx, 220, f, t) + 6; } void ycol; }
-  else if (a.overall.rank) { const [f, t] = rankColors(a.overall.rank); bx += badge(`Rank ${a.overall.rank} of ${a.overall.of}`, bx, 220, f, t) + 6; }
+  if (CMP) { for (const [i, s0] of CMP.entries()) if (s0.a.overall.rank) { const [f, t] = rankColors(s0.a.overall.rank, s0.a.overall.of); bx += badge(`${s0.label} Rank ${s0.a.overall.rank} of ${s0.a.overall.of}`, bx, 220, f, t) + 6; } void ycol; }
+  else if (a.overall.rank) { const [f, t] = rankColors(a.overall.rank, a.overall.of); bx += badge(`Rank ${a.overall.rank} of ${a.overall.of}`, bx, 220, f, t) + 6; }
   if (!CMP) bx += badge(plural(a.overall.rounds, "round"), bx, 220, "#3a3a3c") + 6;
   if (!CMP && a.form) { const w = formWord(a.form.last - a.form.first, a.form.long); // (update 695: not on the comparison report) void STEADY; // (update 670: the form word)
     if (w) bx += badge(`Form: ${w[0]}`, bx, 220, w[2], "#0b0b0d") + 6; } // (update 671: the word's own colour, yellow to green or red)
@@ -1246,7 +1248,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           d.bar(Math.min(mid, x1), cy - bh / 2, len, bh, rr, g.perRound >= 0 ? "right" : "left", { fill }); } // (update 840: one shape)
         if (g.top10 != null) { const xt = X(g.top10); d.line(xt, y + 1, xt, y + rh - 1, { color: "#8e8e93", width: 0.9, dash: [1.6, 1.2] }); }
         d.text(sg(g.perRound), bx0 + bw + 6 + valW, cy + fz * 0.38, { size: fz + 0.8, bold: true, color: tone(g.perRound), align: "right" });
-        if (g.rank) { const T = `${g.rank} / ${g.of}`, ps = Math.max(5.2, fz - 1.8), pw = textWidth(T, ps, true) + ps * 1.8, ph = ps * 1.85, [fill, inkC] = rankColors(g.rank);
+        if (g.rank) { const T = `${g.rank} / ${g.of}`, ps = Math.max(5.2, fz - 1.8), pw = textWidth(T, ps, true) + ps * 1.8, ph = ps * 1.85, [fill, inkC] = rankColors(g.rank, g.of);
           d.roundRect(M + W - pw, cy - ph / 2, pw, ph, ph / 2, { fill }); d.text(T, M + W - pw / 2, cy + ps * 0.36, { size: ps, bold: true, color: inkC, align: "center" }); }
         y += rh;
       }
@@ -1363,7 +1365,7 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
           if (!b) { d.text("\u2014", xr, y + RH / 2 + 3, { size: 8 * K, color: P.faint, align: "right" }); return; }
           if (i === bestI) d.roundRect(colX(i) + 4, y + 1.5, CW - 8, RH - 3, 4, { fill: P.upTint });
           let xv = xr;
-          if (b.rank) { const T = `${b.rank}/${b.of}`, pw = textWidth(T, 5.4 * K, true) + 8 * K, [f, t] = rankColors(b.rank); d.roundRect(xr - pw, y + RH / 2 - 4.5 * K, pw, 9 * K, 4.5 * K, { fill: f }); d.text(T, xr - pw / 2, y + RH / 2 + 2 * K, { size: 5.4 * K, bold: true, color: t, align: "center" }); xv = xr - pw - 6; }
+          if (b.rank) { const T = `${b.rank}/${b.of}`, pw = textWidth(T, 5.4 * K, true) + 8 * K, [f, t] = rankColors(b.rank, b.of); d.roundRect(xr - pw, y + RH / 2 - 4.5 * K, pw, 9 * K, 4.5 * K, { fill: f }); d.text(T, xr - pw / 2, y + RH / 2 + 2 * K, { size: 5.4 * K, bold: true, color: t, align: "center" }); xv = xr - pw - 6; }
           d.text(fmtStat(b.def, b.value), xv, y + RH / 2 + 3, { size: 8.5 * K, color: i === bestI ? P.up : P.ink, align: "right" });
         });
         const v0 = vals[0], v1 = vals.at(-1);
@@ -1394,9 +1396,9 @@ export function buildReportPdf(a, { aiSummary = null, sourceLabel = "", logo = n
     const head = (title) => { y += 13; d.rect(M, y - 6.5, 3, 8, { fill: P.gold }); cap(title, M + 9, y, P.gold, "left", 6.6); y += 6; };
     const pillAt = (b, xr, yy, size = 5.6) => {
       if (!b.rank) return 0;
-      // by rank: top 10 bright green, 11-50 green, 51-100 yellow, 101-150 orange, past 150 red
+      // (update 1713) by place: green 1st, yellow 50th, red 100th or last
       const T = ordR(b.rank), w = textWidth(T, size, true) + size * 1.8, h = size * 1.85; // (update 1324: "5th": the heading says out of how many)
-      const [fill, ink] = rankColors(b.rank);
+      const [fill, ink] = rankColors(b.rank, b.of);
       d.roundRect(xr - w, yy - h * 0.76, w, h, h / 2, { fill });
       d.text(T, xr - w / 2, yy - 0.6, { size, bold: true, color: ink, align: "center" });
       return w;

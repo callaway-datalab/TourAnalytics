@@ -79,5 +79,13 @@ export function pctColor(p) {
   const [p0, c0] = stops[i - 1], [p1, c1] = stops[i], t = p1 === p0 ? 0 : Math.max(0, Math.min(1, (p - p0) / (p1 - p0)));
   return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * t)).join(",")})`;
 }
+/* (update 1713) a rank's colour by its place, not its percentile: bright green at 1st, yellow halfway, bright red at 100th and
+   below; with fewer than 100 ranked, red at last place and yellow at the middle. rankT: 0 (1st) to 1 (100th or last) */
+export const rankT = (rank, of) => { const max = Math.min(Math.max(2, of || 100), 100); return Math.max(0, Math.min(1, (rank - 1) / (max - 1))); };
+export function rankColor(rank, of, light = typeof document !== "undefined" && document.documentElement.dataset.theme === "light") {
+  const G = light ? [20, 150, 60] : [48, 209, 88], Y = light ? [190, 140, 0] : [255, 214, 10], R = light ? [200, 30, 30] : [255, 59, 48];
+  const t = rankT(rank, of), [a, b, u] = t <= 0.5 ? [G, Y, t * 2] : [Y, R, (t - 0.5) * 2];
+  return `rgb(${a.map((c, j) => Math.round(c + (b[j] - c) * u)).join(",")})`;
+}
 /** The percentile (0 the worst, 100 the best) of a rank among `of`. */
 export const pctOfRank = (rank, of) => (of > 1 ? ((of - rank) / (of - 1)) * 100 : 100);

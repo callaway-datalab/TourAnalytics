@@ -5,7 +5,7 @@
 // it, with a one-time pop-up on how Cal answers it (askExplain.js). Players see "my"; coaches and analysts their players;
 // the admin any player, and the tour.
 import { tieRank, tieAt, shown2 } from "../rankTie.js"; // (update 1398: one tie rule for every rank)
-import { pctColor, pctOfRank } from "../defs.js"; // (update 1243)
+import { rankColor } from "../defs.js"; // (update 1243; 1713: by place)
 import { el, mount, calAllowed, holdToTalk, icon, byTour } from "../ui.js";
 import { minFor, minKey } from "../minRounds.js"; // (update 1260)
 import { aggPlanHTML } from "../aggPlan.js"; // (update 1134)
@@ -1392,7 +1392,7 @@ export async function render(main, { previewClient } = {}) {
     const nmEl = me && !myName ? [el("i", {}, nm)] : ni > 0 ? [`${nw.slice(0, ni).join(" ")} `, el("i", {}, nw.slice(ni).join(" "))] : [el("i", {}, nm)];
     const blk = (big, lab, cls = "") => el("div", { class: `bc-stat${cls ? ` ${cls}` : ""}` }, [el("strong", {}, big), el("span", {}, lab)]);
     const stats = el("div", { class: "bc-stats bc-stack" }, [blk(sg2(av), `SG: Total per ${unit}`, av == null || !Number.isFinite(av) ? "gold" : av >= 0 ? "gold sgpos" : "gold sgneg"), /* (update 1243: green gaining, red losing) */
-      noRk() ? null : (() => { const b = blk(rk ? ord1(rk) : "—", rk ? `SG: Total rank of ${n}` : "Not ranked yet"); if (rk && n) b.querySelector("strong").style.color = pctColor(pctOfRank(rk, n)); return b; })() /* (update 1243: the rank in its percentile colour, as on Player Stats) */, blk(String(rs.length), `${byEv ? "Events" : "Rounds"} in ${SY}`)]);
+      noRk() ? null : (() => { const b = blk(rk ? ord1(rk) : "—", rk ? `SG: Total rank of ${n}` : "Not ranked yet"); if (rk && n) b.querySelector("strong").style.color = rankColor(rk, n); return b; })() /* (update 1243: the rank in its percentile colour, as on Player Stats) */, blk(String(rs.length), `${byEv ? "Events" : "Rounds"} in ${SY}`)]);
     const shape = skillShape(k);
     return el("section", { class: `bc-hero${shape ? " bc-has-shape" : ""}`, "aria-label": `${nm}: player spotlight` }, [/* (update 1090: no kicker) */ el("div", { class: "bc-top" }, [el("h2", { class: "bc-name" }, nmEl), /* (update 1200) the season, top right */ (() => { const ys = yearsOf(k).slice().reverse(); return ys.length ? pillSel("Season", [...ys.map((y) => [y, y]), [ALLY, "All years"]], SY, (v) => pickYear(v)) : null; })()]),
       el("div", { class: "bc-main" }, [shape, stats])]);

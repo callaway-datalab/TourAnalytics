@@ -6,7 +6,7 @@
 import { el, fmtSG, favoriteKeys, filterOptions } from "./sgShared.js";
 import { statDef, foulRate, FOUL_BALLS } from "./sg.js";
 import { formUnits } from "./sgHero.js";
-import { formN, pctColor, pctOfRank } from "./defs.js";
+import { formN, pctOfRank, rankColor } from "./defs.js";
 import { formBoard, stretchBoard } from "./sgSummary.js";
 import { pmSel, pmPageHead } from "./sgPremium.js";
 
@@ -115,7 +115,7 @@ export function rankingsPage(S, slicedField, opt = null) {
   const R = elite ? eRows.filter((x) => x.rank).map((x) => ({ p: x.p, v: x.bar, rank: x.rank, txt: x.txt, sub: x.sub }))
     : P.map((p) => ({ p, v: S.metric(p.rounds), ...(S.statKey === FOUL_BALLS ? { sub: (() => { const n = Math.round(foulRate(p.rounds).n); return `${n} foul ball${n === 1 ? "" : "s"}`; })() } : {}) })).filter((x) => x.v != null && Number.isFinite(x.v)).sort(S.byBest).map((x, i) => ({ ...x, rank: i + 1 }));
   const n = R.length, pctOf = (rank) => pctOfRank(rank, n);
-  const colOf = (rank) => (dirKnown ? pctColor(pctOf(rank)) : "var(--bx-band)");
+  const colOf = (rank) => (dirKnown ? rankColor(rank, n) : "var(--bx-band)"); /* (update 1713) by place */
   const pk = S.picked?.key || null, mine = R.find((x) => x.p.key === pk) || null;
   const uw = unitWords(S), fv = (v) => (sg ? fmtSG(v) : S.fmtV(v));
   /* (update 1393) players on the same shown value share a rank: 4 for each (the list's order stays as it was) */
@@ -164,14 +164,14 @@ export function rankingsPage(S, slicedField, opt = null) {
     const up = def.higher === false ? -1 : 1, sc = (v) => v * up;
     const lo = Math.min(...R.map((x) => sc(x.v))), hi = Math.max(...R.map((x) => sc(x.v))), span = hi - lo || 1;
     const wide = typeof innerWidth === "number" && innerWidth >= 900, B = Math.max(12, Math.min(36, Math.round((n / 5) * 1.5))), W = wide ? 820 : 360, H = wide ? 230 : 168, base = H - 16; /* (update 1276) bigger, and half as many bars again; drawn wider on a computer so its labels stay their size */
-    const bins = Array.from({ length: B }, () => ({ c: 0, ps: 0 }));
+    const bins = Array.from({ length: B }, () => ({ c: 0, rs: 0 }));
     const binOf = (v) => Math.min(B - 1, Math.max(0, Math.floor(((sc(v) - lo) / span) * B)));
-    for (const x of R) { const b = bins[binOf(x.v)]; b.c++; b.ps += pctOf(x.rank); }
+    for (const x of R) { const b = bins[binOf(x.v)]; b.c++; b.rs += x.rank; } /* (update 1713) each bar: its players' average place */
     const mx = Math.max(...bins.map((b) => b.c)), bw = W / B, meB = mine ? binOf(mine.v) : -1;
     const ns = "http://www.w3.org/2000/svg", sv = (t, a) => { const e = document.createElementNS(ns, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
     const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "rk-hist", role: "img", "aria-label": `How the ${n} players spread out` });
     bins.forEach((b, i) => { if (!b.c) return; const h = Math.max(2, (b.c / mx) * (base - 22));
-      const r = sv("rect", { x: (i * bw + 1).toFixed(1), y: (base - h).toFixed(1), width: (bw - 2).toFixed(1), height: h.toFixed(1), rx: 2, fill: dirKnown ? pctColor(b.ps / b.c) : "var(--bx-band)", opacity: mine && i !== meB ? 0.55 : 1 });
+      const r = sv("rect", { x: (i * bw + 1).toFixed(1), y: (base - h).toFixed(1), width: (bw - 2).toFixed(1), height: h.toFixed(1), rx: 2, fill: dirKnown ? rankColor(b.rs / b.c, n) : "var(--bx-band)", opacity: mine && i !== meB ? 0.55 : 1 });
       const t = sv("title", {}); t.textContent = `${b.c} ${b.c === 1 ? "player" : "players"}`; r.append(t); svg.append(r); });
     svg.append(sv("line", { x1: 0, x2: W, y1: base + 0.5, y2: base + 0.5, stroke: "var(--bx-rule2)", "stroke-width": 1 }));
     if (lo < 0 && hi > 0) { /* (update 1202) where 0 is */ const z = (-lo / span) * W;

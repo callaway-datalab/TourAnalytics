@@ -8,6 +8,7 @@
 import { el, mount } from "./ui.js";
 import { pmSel } from "./pmSel.js"; // (update 1333: the dropdown pills on phones)
 import { statDef, fmtStat, breakParts } from "./sg.js";
+import { rankT } from "./defs.js";
 
 const PARTS = [["OTT", "Off the tee"], ["APP", "Approach"], ["ARG", "Around the green"], ["PUTT", "Putting"]];
 const MIN = 5; // a cell needs this many shots to be coloured
@@ -185,7 +186,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           /* (update 1266) with a field to rank against, the colour is the rank there (top of the field green, bottom red), so 15 ft
              from 75 yds and 40 ft from 200 yds sit on the same scale. Attempts/Rnd: fewest to most among the players, in blue */
           const rk = rankOf(c, d, l), tr = rk && rk.of > 1 ? 1 - (rk.r - 1) / (rk.of - 1) : null;
-          const t = field ? (stat === ATT ? null : tr) : ok[0] ? good(c.v) : null;
+          const t = field ? (stat === ATT || !rk ? null : 1 - rankT(rk.r, rk.of) /* (update 1713) by place */) : ok[0] ? good(c.v) : null;
           if (field && stat === ATT && tr != null) { style = `background:rgba(95,178,242,${(0.07 + 0.5 * tr).toFixed(2)});color:${tr > 0.55 ? "#eaf4fd" : "#b9dcf8"}`; cls += " qty"; }
           else if (t != null) style = `--h:${hue(t)}`; else if (!ok[0]) cls += " few"; /* (update 1263) a stat with no better or worse is plain, not faded */
           const ta = unranked ? tourAvg(stat, d, l) : null;
@@ -260,7 +261,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       const dN = (d) => (dUnit ? d.replace(/\s*(yds|ft)$/i, "") : d).replace("-", "\u2013"), dFull = (d) => `${dN(d)}${dUnit ? ` ${dUnit}` : ""}`;
       const chipKs = ALL.filter((k) => k !== SG && k !== SGR && k !== ATT && k !== MISSD && !LAUNCH.has(k) && defOf(k).higher != null);
       const lnKs = part === "OTT" ? ALL.filter((k) => LAUNCH.has(k)) : [];
-      const rkH = (rk) => (rk && rk.of > 1 ? hue((rk.of - rk.r) / (rk.of - 1)) : null);
+      const rkH = (rk) => (rk && rk.of > 1 ? Math.round(120 * (1 - rankT(rk.r, rk.of))) : null); /* (update 1713) by place: green 1st, yellow 50th, red 100th (or last) */
       const byBrk = part === "PUTT" && bs.length > 0, subs = byBrk ? bs : !ONE_LIE.has(part) && ls.length > 1 ? ls : [];
       const open = state.open?.[part] ?? null;
       const pmParts = (d, x) => { const m = pmOf(me.rounds, d, x), tour = { n: 0, by: new Map() };
