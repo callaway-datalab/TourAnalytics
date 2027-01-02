@@ -7601,8 +7601,13 @@ html[data-theme="dark"] body::before, html[data-theme="dark"] body::after { back
 html[data-theme="dark"] .rail, html[data-theme="dark"] .botbar { background: #161618 !important; }
 html[data-theme="dark"]::after { background: #161618; }
 html[data-theme="dark"] .sg-card, html[data-theme="dark"] .sg-selection .facts.glance > div, html[data-theme="dark"] table.stats tbody tr:nth-child(odd) td, html[data-theme="dark"] table.rankings tbody tr:nth-child(odd) td { background: #161618; }
-html[data-theme="dark"] body:has(#app > .boot-msg)::before, html[data-theme="dark"] body:has(#app > .boot-msg)::after { background: #161618; filter: none; }
-html[data-theme="dark"] .boot-cover, html[data-theme="dark"] .boot-cover-bg, html[data-theme="dark"] .boot-cover::after { background: #161618; filter: none; }
+/* (update 1695) but the loading screens keep the driving-range photo, as before 1689 */
+html[data-theme="dark"]:is(.ta-only-loading, :has(#app > .boot-msg)) body { background: transparent; }
+html[data-theme="dark"]:is(.ta-only-loading, :has(#app > .boot-msg)) body::before { background: url("../media/background.jpg") center / cover no-repeat, #0b0d12; }
+html[data-theme="dark"]:has(#app > .boot-msg) body::before { filter: grayscale(1) brightness(0.55) contrast(1.05); }
+html[data-theme="dark"].ta-only-loading body::before { filter: grayscale(0.15) brightness(0.6) contrast(1.05); }
+html[data-theme="dark"]:is(.ta-only-loading, :has(#app > .boot-msg)) body::after { background: radial-gradient(1200px 600px at 50% -10%, rgba(200, 169, 126, 0.14), transparent 60%), linear-gradient(180deg, rgba(8, 8, 10, 0.3) 0%, rgba(8, 8, 10, 0.6) 55%, rgba(8, 8, 10, 0.82) 100%); }
+html[data-theme="dark"]:is(.ta-only-loading, :has(#app > .boot-msg)) { background: #0b0d12; }
 /* (update 1692) From every distance: Show lies / Show break */
 html[data-theme] .smx .smx-sprow { margin: 10px 0 12px; }
 @media (max-width: 640px) { html[data-theme] .smx .smx-sprow { display: none; } }
