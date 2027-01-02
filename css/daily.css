@@ -7702,3 +7702,28 @@ html[data-theme] .smx .smx-dvs .smx-dvs-rb:focus-visible { outline: 2px solid va
 .smx-lb-t > span:nth-child(-n+4) { border-top: 0; font-weight: 800; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
 .smx-lb-t > span.num { text-align: right; }
 .smx-lb-t > span.me { color: var(--bx-gold, #e3b866); font-weight: 800; }
+
+/* (update 1712) every pop-up window: never more than 75% of the screen's width or height, centred, always whole on the screen
+   (what doesn't fit scrolls inside it). Not the full-screen tools: the recap deck, the report viewer, data entry, Cal AI. */
+html[data-theme] :is(.ip-popwrap, .gx-pop-overlay, .td.td-popwrap, .ah-sheet-wrap, .ps-modal-wrap, .ax-wrap, .pal, .pm-evpop) { display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; }
+html[data-theme] :is(.ip-pop, .gx-pop, .td-pop, .ah-sheet, .ps-modal, .ax-pop, .tr-pop, .pal-card, .pm-evpop-in, .cr-dlg) {
+  box-sizing: border-box !important; max-width: 75vw !important; max-height: 75vh !important; max-height: 75dvh !important;
+  height: auto !important; margin: 0 !important; overflow-y: auto; overflow-x: hidden !important; overscroll-behavior: contain; border-radius: 16px !important; }
+html[data-theme] :is(.ip-pop, .gx-pop, .td-pop, .ah-sheet, .ps-modal, .ax-pop, .tr-pop, .pal-card) { width: 75vw !important; }
+@media (min-width: 900px) { html[data-theme] :is(.ip-pop, .gx-pop, .td-pop, .ah-sheet, .ps-modal, .ax-pop, .tr-pop, .pal-card) { width: min(760px, 75vw) !important; } }
+html[data-theme] .pm-evpop-in { width: 75vw !important; height: 75dvh !important; }
+html[data-theme] .cr-dlg { top: 50% !important; transform: translate(-50%, -50%) !important; width: min(440px, 75vw) !important; }
+html[data-theme] .hero-report-toast.hero-report-ask { max-width: 75vw !important; max-height: 75dvh !important; overflow-y: auto; box-sizing: border-box; }
+/* the Filters sheet */
+@media (max-width: 640px) { html[data-theme] .filters-panel.open .fp-body { left: 50% !important; right: auto !important; top: 50% !important; bottom: auto !important; transform: translate(-50%, -50%) !important;
+  width: min(680px, 75vw) !important; max-width: 75vw !important; max-height: 75dvh !important; box-sizing: border-box !important; border-radius: 16px !important; } }
+@media (min-width: 641px) { html[data-theme] :is(.pm-on, .rk-on) .filters-panel.open .fp-body { left: 50% !important; right: auto !important; top: 50% !important; bottom: auto !important; transform: translate(-50%, -50%) !important;
+  width: min(680px, 75vw) !important; max-width: 75vw !important; max-height: 75dvh !important; box-sizing: border-box !important; border-radius: 16px !important; } }
+/* the tooltip box on the course map */
+.sh-pop { max-width: min(calc(100% - 16px), 75vw) !important; max-height: 75vh; overflow: auto; }
+/* (update 1712) the Filters window's contents shrink to its width (nothing cut off at the side) */
+@media (max-width: 640px) { html[data-theme] .filters-panel.open .fp-body :is(.fp-sheet-head, .sg-filters) { margin-left: 0 !important; margin-right: 0 !important; width: auto !important; max-width: 100% !important; }
+  html[data-theme] .filters-panel.open .fp-body .sg-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-theme] .filters-panel.open .fp-body :is(.ms, .ms-btn, select, .fp-sheet-head > *) { min-width: 0 !important; max-width: 100% !important; } }
+/* the leaderboard's and the other pop-ups' close button: inside the window, staying at its top as it scrolls */
+html[data-theme] .ip-pop > .ip-pop-x { position: sticky !important; top: 0 !important; right: auto !important; display: block; margin: -6px -8px -36px auto !important; z-index: 3; }
