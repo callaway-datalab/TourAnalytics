@@ -3,7 +3,7 @@
 import { tieRank } from "./rankTie.js"; // (update 1398)
 import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceAddOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor, gearInfo } from "./sgShared.js";
 import { officialBest, EDIT, canEditProducts, prodTable, productEditPanel } from "./sgDetail.js"; // (update 1167; 1181: the product table and Edit)
-import { statDef, fmtStat, distLead } from "./sg.js";
+import { statDef, fmtStat } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
 import { formN } from "./defs.js";
 import { formUnits } from "./sgHero.js";
@@ -119,7 +119,7 @@ export function trendsBlock(S, f) {
   const ks = pickedCats(S);
   const rows = ks.map((k) => ({ k, a: S.perRoundOf(prev, k), b: S.perRoundOf(last, k) })).filter((x) => x.a != null && x.b != null).map((x) => ({ ...x, d: x.b - x.a }));
   const ta = S.perRoundOf(prev), tb = S.perRoundOf(last), td = tb - ta, flat = 0.05;
-  const word = Math.abs(td) < flat ? "Holding steady" : td > 0 ? "Getting better" : "Getting worse", tone = Math.abs(td) < flat ? "flat" : td > 0 ? "gain" : "loss";
+  const word = Math.abs(td) < flat ? "Holding steady" : td > 0 ? "Trending up" : "Trending down" /* (update 1709: was Getting better / worse) */, tone = Math.abs(td) < flat ? "flat" : td > 0 ? "gain" : "loss";
   const seg = el("div", { class: "seg seg-sm pm-seg", role: "group", "aria-label": "Which rounds" }, [[false, "Short-term", `Last ${Math.min(nS, n)} vs ${Math.min(nS, n)} before`], [true, "Long-term", `Last ${nL} vs ${nL} before`]].map(([lg, l, tip]) => { /* (update 1173) short-term / long-term; the rounds in the tooltip and the dates below */
     const cur = useLong === lg, dis = lg && !longOK;
     const b = el("button", { type: "button", class: `seg-btn${cur ? " on" : ""}`, "aria-pressed": String(cur), disabled: dis, title: dis ? `Needs ${2 * nL} ${unit}` : `${tip} ${unit}` }, l);
@@ -136,7 +136,7 @@ export function trendsBlock(S, f) {
   const pos = (v) => `${(((v - lo) / span) * 100).toFixed(1)}%`;
   const yr = (d) => String(d || "").slice(0, 4), rng = (u) => { const a = u[0]?.[0]?.date, b = u.at(-1)?.at(-1)?.date; return useLong || yr(a) !== yr(b) ? `${shortD(a)}, ${yr(a)} – ${shortD(b)}, ${yr(b)}` : `${shortD(a)} – ${shortD(b)}`; };
   return el("section", { class: "pm-block pm-trend" }, [
-    head("GETTING BETTER OR WORSE", null, seg),
+    head("TRENDING UP OR DOWN", null, seg),
     el("div", { class: `pm-verdict ${tone}` }, [el("span", { class: "pm-ico", "aria-hidden": "true" }, tone === "gain" ? "▲" : tone === "loss" ? "▼" : "●"), el("div", {}, [
       el("b", {}, word), el("div", { class: "num" }, `${totName(S)} ${sgTxt(ta)} → ${sgTxt(tb)} (${sgTxt(td)})`)])]),
     /* (update 1173) no bullet lines: the rows below say the same */
@@ -1054,15 +1054,12 @@ export function yoyBlock(S, f) {
   const all = roundsOnly(S.nz(applyFilters(S.me.rounds, { ...f, cats: [], year: [], span: 0, months: 0 })) || []);
   const bySeason = new Map(); for (const rd of all) { const y = yrOf(rd); if (/^\d{4}$/.test(y)) (bySeason.get(y) || bySeason.set(y, []).get(y)).push(rd); }
   if (!bySeason.has(pick) || bySeason.size < 2) return null;
-  const part = partTab(S), parts = S.catsAvail.map(([k]) => k);
-  /* a stat's value over some rounds: strokes gained a round, or the stat's attempt-weighted average in that part */
-  const sgOf = (c) => ({ key: `sg:${c || ""}`, label: part ? "All shots" : c || "Total", sub: null, hi: true, fmt: (v) => fmtSG(v),
+  if (partTab(S) !== "") return null; /* (update 1709) TOTAL only: the seasons before the picked one are by category, no distances */
+  const parts = S.catsAvail.map(([k]) => k);
+  /* strokes gained a round over some rounds, overall or in one part */
+  const sgOf = (c) => ({ key: `sg:${c || ""}`, label: c || "Total", sub: null, hi: true, fmt: (v) => fmtSG(v),
     val: (rs) => { const r = rs.filter((rd) => rd.shots?.length); return r.length ? { v: S.perRoundOf(r, c), n: r.length } : null; } });
-  /* (update 1706) a part's page: a row for each distance, its strokes gained a round (every round of the season counts, as From every distance does) */
-  const distOf = (dist) => ({ key: `d:${dist}`, label: dist, sub: /[a-z]/i.test(dist) ? null : part === "PUTT" ? "ft" : "yds", hi: true, fmt: (v) => fmtSG(v),
-    val: (rs) => { const r = rs.filter((rd) => rd.shots?.length); let t = 0, k = 0; for (const rd of r) for (const x of rd.shots) if (x.cat === part && x.dist === dist) { t += x.sg; k++; } return k ? { v: t / r.length, n: r.length } : null; } });
-  const dists = part ? [...new Set(all.flatMap((rd) => (rd.shots || []).filter((x) => x.cat === part && x.dist).map((x) => x.dist)))].sort((a, b) => (distLead(a) ?? 999) - (distLead(b) ?? 999) || String(a).localeCompare(String(b))) : [];
-  const defs = part ? [sgOf(part), ...dists.map(distOf)] : [sgOf(null), ...parts.map((c) => sgOf(c))];
+  const defs = [sgOf(null), ...parts.map((c) => sgOf(c))];
   const years = [...bySeason.keys()].sort((a, b) => b.localeCompare(a)), others = years.flatMap((y) => bySeason.get(y)); /* (update 1707) the overall average: every season, the picked one too */
   const rows = defs.map((d) => {
     const seas = years.map((y) => ({ y, ...(d.val(bySeason.get(y)) || {}) })).filter((x) => x.v != null && Number.isFinite(x.v));
@@ -1077,7 +1074,7 @@ export function yoyBlock(S, f) {
   const pos = (r, v) => { const vs = [...r.seas.map((x) => x.v), ...(r.oth ? [r.oth.v] : [])], lo = Math.min(...vs), hi = Math.max(...vs), t = hi > lo ? (v - lo) / (hi - lo) : 0.5;
     return `${(6 + 88 * (r.d.hi === false ? 1 - t : t)).toFixed(1)}%`; };
   const rowEl = (r) => {
-    const k = `${part}|${r.d.key}`, open = yoyOpen.has(k);
+    const k = r.d.key, open = yoyOpen.has(k);
     const strip = el("span", { class: "pm-yoy-strip", "aria-hidden": "true" }, [
       ...r.seas.filter((x) => x.y !== pick).map((x) => el("i", { class: "pm-yoy-d", style: `left:${pos(r, x.v)}` })),
       r.oth ? el("i", { class: "pm-yoy-o", style: `left:${pos(r, r.oth.v)}` }) : null,
@@ -1093,6 +1090,6 @@ export function yoyBlock(S, f) {
     return row;
   };
   const key = el("div", { class: "pm-yoy-key" }, [el("span", {}, [el("i", { class: "pm-yoy-d me" }), pick]), el("span", {}, [el("i", { class: "pm-yoy-d" }), "Other seasons"]), el("span", {}, [el("i", { class: "pm-yoy-o" }), "All seasons"])]);
-  return el("section", { class: "pm-block pm-yoy" }, [head("YEAR OVER YEAR", `${pick} among their seasons`), el("p", { class: "pm-yoy-note top" }, part ? "Strokes gained a round, from each distance." : "Strokes gained a round."), key, ...rows.map(rowEl),
+  return el("section", { class: "pm-block pm-yoy" }, [head("YEAR OVER YEAR", `${pick} among their seasons`), el("p", { class: "pm-yoy-note top" }, "Strokes gained a round."), key, ...rows.map(rowEl),
     el("div", { class: "pm-yoy-ax", "aria-hidden": "true" }, [el("span", {}, "worse"), el("span", {}, "better")]), el("p", { class: "pm-yoy-note" }, "Tap a row to see each season.")]);
 }

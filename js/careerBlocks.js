@@ -1,4 +1,4 @@
-// (update 194) "Getting better or worse?" and "Where they play their best": a player's whole career, at the
+// (update 194) "Trending up or down?" and "Where they play their best": a player's whole career, at the
 // bottom of the Stats page (they were on Comparisons until now). Tapping a row opens Comparisons with it.
 //   careerBlocks(rounds, { key, source, ui }) → a list of page sections (or [] when there's too little to say)
 //   ui: an object kept between redraws (which grouping tab is open).
@@ -46,7 +46,7 @@ function openTrajectory(rs, x, cols = DEFAULT_COLS) {
       { kind: "bars", fmt: "sg", items: show.map((rd, i) => ({ label: dShort(rd.date), sub: [rd.event, rd.roundNo ? `R${rd.roundNo}` : ""].filter(Boolean).join(" \u00b7 "), v: sgOfRd(rd), on: i >= n })), ref: [{ v: avg(prev, "TOTAL"), label: `Before`, from: 0, to: n }, { v: avg(last, "TOTAL"), label: `Last ${n}`, from: n, to: 2 * n }] },
       { kind: "table", title: "By category (per round)", cols: [["Category"], [`Previous ${n}`, "num"], [`Last ${n}`, "num"], ["Change", "num"]],
         rows: cols.map(([k, , l]) => ({ strong: k === "TOTAL", cells: [l, { sg: avg(prev, k) }, { sg: avg(last, k) }, { sg: avg(last, k) - avg(prev, k), arrow: true }] })) },
-    ] }) }, "Getting better or worse?");
+    ] }) }, "Trending up or down?");
 }
 // (update 281) the summary in long-term (last 48 vs the 48 before) and short-term (last 12 vs the 12 before) words
 function termWords(tr, longN = 48, shortN = 12) { // (update 694: back to 12 and 48) // (update 667: 20 and 50, as the rows (update 663 left these at 48 and 12: no row matched and it failed on "ch"))
@@ -64,7 +64,7 @@ function trajectoryBlock(rs, cols0) {
   if (!tr.length) return null;
   const cell = (v, strong = false) => el("td", { class: `num ${tone(v)} cmp-delta${strong ? " strong" : ""}` }, v == null ? "—" : `${v > 0.004 ? "▲" : v < -0.004 ? "▼" : "◆"}\u00a0${Math.abs(v).toFixed(2)}`);
   return el("section", { class: "panel cmp-sec cmp-traj career-sec" }, [
-    secHead("Getting better or worse?", "Their latest rounds against the same number just before. Tap a row to see the rounds."),
+    secHead("Trending up or down?", "Their latest rounds against the same number just before. Tap a row to see the rounds."),
     el("p", { class: "cmp-traj-words" }, termWords(tr)),
     el("div", { class: "cmp-tw" }, el("table", { class: "cmp-table cmp-traj-t" }, [
       // (update 205) just the change in each category (no Before / Latest / Change columns)
@@ -94,7 +94,7 @@ function trajectoryEvents(rs, cols0) {
   if (!tr.length) return null;
   const cell = (v, strong = false) => el("td", { class: `num ${tone(v)} cmp-delta${strong ? " strong" : ""}` }, v == null ? "\u2014" : `${v > 0.004 ? "\u25B2" : v < -0.004 ? "\u25BC" : "\u25C6"}\u00a0${Math.abs(v).toFixed(2)}`);
   return el("section", { class: "panel cmp-sec cmp-traj career-sec" }, [
-    secHead("Getting better or worse?", "Their latest events against the same number just before. Tap a row to see the events."),
+    secHead("Trending up or down?", "Their latest events against the same number just before. Tap a row to see the events."),
     el("p", { class: "cmp-traj-words" }, termWords(tr, 12, 3)),
     el("div", { class: "cmp-tw" }, el("table", { class: "cmp-table cmp-traj-t" }, [
       el("thead", {}, el("tr", {}, ["Events", ...cols.map(([, h]) => h)].map((h, i) => el("th", { class: i ? "num" : "" }, h)))),
@@ -118,7 +118,7 @@ function openTrajectoryEvents(x, cols = DEFAULT_COLS) {
         ref: [{ v: avgRds(pR, "TOTAL"), label: "Before", from: 0, to: n }, { v: avgRds(lR, "TOTAL"), label: "Latest", from: n, to: 2 * n }] },
       { kind: "table", title: "By category (per round)", cols: [["Category"], [`Previous ${n}`, "num"], [`Last ${n}`, "num"], ["Change", "num"]],
         rows: cols.map(([k, , l]) => ({ strong: k === "TOTAL", cells: [l, { sg: avgRds(pR, k) }, { sg: avgRds(lR, k) }, { sg: avgRds(lR, k) - avgRds(pR, k), arrow: true }] })) },
-    ] }) }, "Getting better or worse?");
+    ] }) }, "Trending up or down?");
 }
 
 function conditionsBlock(rs, go, ui, redraw) {
