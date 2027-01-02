@@ -270,7 +270,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
       const chip = (k, d, info) => { const c = cellOf(me, part, k, d, "*"); if (!c) return null;
         const rk = rankK(k, c, d, "*"), few = c.w < MIN, h = few ? null : rkH(rk), lab = short(k);
         const b = el("button", { type: "button", class: `smx-dvc${few ? " few" : ""}`, style: h == null ? null : `--h:${h}`, "aria-label": `${lab} ${fmtOf(k, c.v)}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}` }, [
-          el("small", {}, lab), el("b", {}, fmtOf(k, c.v)), el("i", {}, few ? `under ${MIN} shots` : [rk?.sc ? `tour ${fmtOf(k, rk.sc.med)}` : "", rk ? `${rk.sc ? " \u00b7 " : ""}${ordinal(rk.r)}` : ""].join(""))]);
+          el("small", {}, lab), el("b", {}, fmtOf(k, c.v)), el("i", {}, few ? `under ${MIN} shots` : [rk?.sc ? `tour ${fmtOf(k, rk.sc.med)}` : "", rk ? (rk.sc ? " \u00b7 " : "") : "", rk ? el("em", {}, ordinal(rk.r)) : null])]); /* (update 1706) the rank in its own colour */
         b.addEventListener("click", (e) => { e.stopPropagation(); const on = !b.classList.contains("sel"); b.parentElement.querySelectorAll(".sel").forEach((x) => x.classList.remove("sel")); if (!on || !rk?.sc) { mount(info, null); return; } b.classList.add("sel");
           mount(info, [el("b", {}, `${lab} \u00b7 ${fmtOf(k, c.v)}`), ` ${ordinal(rk.r)} of ${rk.of}`, el("span", {}, `Worst on Tour ${fmtOf(k, rk.sc.worst)} \u00b7 Avg Player ${fmtOf(k, rk.sc.med)} \u00b7 Best ${fmtOf(k, rk.sc.best)}`)]); });
         return { b, rk, lab, few }; };

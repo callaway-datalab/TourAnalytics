@@ -7622,8 +7622,12 @@ html[data-theme] .smx .smx-dvc.sel { outline: 2px solid var(--bx-gold); outline-
 html[data-theme] .smx .smx-dvc small { max-width: 100%; font: 800 9.5px var(--font-body); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.85; }
 html[data-theme] .smx .smx-dvc b { font: 800 15px var(--font-body); font-variant-numeric: tabular-nums; }
 html[data-theme] .smx .smx-dvc i { font: 600 10px var(--font-body); font-style: normal; opacity: 0.85; white-space: nowrap; }
-html[data-theme] .smx .smx-dvc[style*="--h"] { background: hsl(var(--h) 78% 40% / 0.55); color: hsl(var(--h) 100% 88%); }
-html[data-theme="light"] .smx .smx-dvc[style*="--h"] { background: hsl(var(--h) 70% 50% / 0.45); color: hsl(var(--h) 90% 16%); }
+/* (update 1706) the rank's colour fills the card, a solid shade so the text reads: white on dark, black on light */
+html[data-theme] .smx .smx-dvc[style*="--h"] { background: hsl(var(--h) 62% 30%); color: #fff; }
+html[data-theme] .smx .smx-dvc[style*="--h"] small, html[data-theme] .smx .smx-dvc[style*="--h"] i { color: #fff; opacity: 0.92; }
+html[data-theme="light"] .smx .smx-dvc[style*="--h"] { background: hsl(var(--h) 60% 66%); color: #000; }
+html[data-theme="light"] .smx .smx-dvc[style*="--h"] small, html[data-theme="light"] .smx .smx-dvc[style*="--h"] i { color: #000; opacity: 0.85; }
+html[data-theme] .smx .smx-dvc i em { font-style: normal; font-weight: 800; }
 html[data-theme] .smx .smx-dvb .smx-ginfo:not(:empty) { flex-direction: column; gap: 2px; font-size: 12.5px; }
 html[data-theme] .smx .smx-dvb .smx-ginfo span { color: var(--pm-soft, #c7c7cc); }
 html[data-theme] .smx .smx-dvh { margin: 14px 0 6px; font: 800 10.5px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); }

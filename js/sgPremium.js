@@ -3,7 +3,7 @@
 import { tieRank } from "./rankTie.js"; // (update 1398)
 import { applyFilters, el, fmtSG, statBlocksCmp, mount, getState, drillFor, practiceAddOpen, goalStatsFor, isMine, PLAN_ADDED, planEditor, gearInfo } from "./sgShared.js";
 import { officialBest, EDIT, canEditProducts, prodTable, productEditPanel } from "./sgDetail.js"; // (update 1167; 1181: the product table and Edit)
-import { statDef, fmtStat, statRounds } from "./sg.js";
+import { statDef, fmtStat, distLead } from "./sg.js";
 import { goalText } from "./practice/plan.js"; // (update 1162)
 import { formN } from "./defs.js";
 import { formUnits } from "./sgHero.js";
@@ -500,8 +500,10 @@ export function goPart(S, k, toTop = false) {
   const row = document.querySelector(".pm-ptabs"), top = parseFloat(row?.style.getPropertyValue("--pt-top")) || 0, stuck = row ? row.getBoundingClientRect().top <= top + 1 : false;
   S.st.cats = k ? [k] : []; S.draw();
   /* where the row sits in the page when it isn't stuck: just under what comes before it (a stuck row's own place is the top) */
-  if (toTop || stuck) setTimeout(() => { const r = document.querySelector(".pm-ptabs"); if (!r) return; const pv = r.previousElementSibling, at = pv ? pv.getBoundingClientRect().bottom : r.parentElement.getBoundingClientRect().top;
-    window.scrollTo({ top: Math.max(0, window.scrollY + at - (parseFloat(r.style.getPropertyValue("--pt-top")) || 0)), behavior: "auto" }); }, 80);
+  /* (update 1706) the row's own place counts its pull (the negative margin that puts it right under the site bar), and the page is
+     only ever taken up to it, never down: at the top of the page a tab no longer moved the page down by the pull */
+  if (toTop || stuck) setTimeout(() => { const r = document.querySelector(".pm-ptabs"); if (!r) return; const pv = r.previousElementSibling, at = (pv ? pv.getBoundingClientRect().bottom : r.parentElement.getBoundingClientRect().top) + (parseFloat(r.style.marginTop) || 0);
+    const want = Math.max(0, window.scrollY + at - (parseFloat(r.style.getPropertyValue("--pt-top")) || 0)); if (want < window.scrollY - 1) window.scrollTo({ top: want, behavior: "auto" }); }, 80);
 }
 /* the site's top bar stays at the top of a phone: the row sticks just under it */
 function ptTop(row) { const rail = document.querySelector(".rail"); let b = 0;
@@ -1044,9 +1046,6 @@ export function legacy(list, from) { list.forEach((n, i) => { if (i >= from && n
 /* (update 1705) Year over year: each stat as a strip, one dot a season (left worse, right better), the picked season gold and a
    tick for every other season together; on the right, where the picked season ranks among them. Tap a row for what each dot is.
    TOTAL: strokes gained overall and in each part; a part's page: its strokes gained, then the stats that explain it */
-const YOY_STATS = { OTT: ["drive", "fwy", "ballSpeed"], APP: ["prox", "hitGreen", "pinHigh", "onLine"], ARG: ["ud", "prox", "hitGreen"], PUTT: ["make", "goodLag", "threePutt"] };
-const YOY_HOME = { drive: "OTT", fwy: "OTT", ballSpeed: "OTT", ud: "ARG", make: "PUTT", goodLag: "PUTT", threePutt: "PUTT" }; // (a value with no part in the file is that part's)
-const YOY_LABEL = { drive: "Distance", fwy: "Fairway %", ballSpeed: "Ball speed", prox: "Proximity", hitGreen: "Hit green %", pinHigh: "Pin high %", onLine: "On line %", ud: "Up & down %", make: "Make %", goodLag: "Good lag %", threePutt: "3-putt %" };
 const yoyOpen = new Set();
 export function yoyBlock(S, f) {
   if (!S.me) return null;
@@ -1057,14 +1056,13 @@ export function yoyBlock(S, f) {
   if (!bySeason.has(pick) || bySeason.size < 2) return null;
   const part = partTab(S), parts = S.catsAvail.map(([k]) => k);
   /* a stat's value over some rounds: strokes gained a round, or the stat's attempt-weighted average in that part */
-  const sgOf = (c) => ({ key: `sg:${c || ""}`, label: part ? "Strokes gained" : c || "Total", sub: part ? "a round" : null, hi: true, fmt: (v) => fmtSG(v),
+  const sgOf = (c) => ({ key: `sg:${c || ""}`, label: part ? "All shots" : c || "Total", sub: null, hi: true, fmt: (v) => fmtSG(v),
     val: (rs) => { const r = rs.filter((rd) => rd.shots?.length); return r.length ? { v: S.perRoundOf(r, c), n: r.length } : null; } });
-  const statOf = (k, c) => { const d = statDef(k); return { key: k, label: YOY_LABEL[k] || d.label, sub: d.pct ? null : (d.unit || "").trim() || null, hi: d.higher, fmt: (v) => fmtStat(d, v),
-    val: (rs) => { let s = 0, w = 0; const rds = new Set();
-      for (const rd of statRounds(rs, k) || []) { const mine = rd.shots.filter((o) => o.cat === c), use = mine.length ? mine : YOY_HOME[k] === c ? rd.shots.filter((o) => o.cat == null && (o.dist == null || o.dist === "")) : [];
-        for (const o of use) if (Number.isFinite(o.v) && o.w) { s += o.v * o.w; w += o.w; rds.add(rd.key ?? rd); } }
-      return w ? { v: s / w, n: rds.size } : null; } }; };
-  const defs = part ? [sgOf(part), ...(YOY_STATS[part] || []).map((k) => statOf(k, part))] : [sgOf(null), ...parts.map((c) => sgOf(c))];
+  /* (update 1706) a part's page: a row for each distance, its strokes gained a round (every round of the season counts, as From every distance does) */
+  const distOf = (dist) => ({ key: `d:${dist}`, label: dist, sub: /[a-z]/i.test(dist) ? null : part === "PUTT" ? "ft" : "yds", hi: true, fmt: (v) => fmtSG(v),
+    val: (rs) => { const r = rs.filter((rd) => rd.shots?.length); let t = 0, k = 0; for (const rd of r) for (const x of rd.shots) if (x.cat === part && x.dist === dist) { t += x.sg; k++; } return k ? { v: t / r.length, n: r.length } : null; } });
+  const dists = part ? [...new Set(all.flatMap((rd) => (rd.shots || []).filter((x) => x.cat === part && x.dist).map((x) => x.dist)))].sort((a, b) => (distLead(a) ?? 999) - (distLead(b) ?? 999) || String(a).localeCompare(String(b))) : [];
+  const defs = part ? [sgOf(part), ...dists.map(distOf)] : [sgOf(null), ...parts.map((c) => sgOf(c))];
   const years = [...bySeason.keys()].sort((a, b) => b.localeCompare(a)), others = years.filter((y) => y !== pick).flatMap((y) => bySeason.get(y));
   const rows = defs.map((d) => {
     const seas = years.map((y) => ({ y, ...(d.val(bySeason.get(y)) || {}) })).filter((x) => x.v != null && Number.isFinite(x.v));
@@ -1072,7 +1070,7 @@ export function yoyBlock(S, f) {
     if (!me || seas.length < 2) return null;
     const better = (a, b) => (d.hi === false ? a < b : a > b);
     const place = 1 + seas.filter((x) => x.y !== pick && better(x.v, me.v)).length, n = seas.length;
-    const word = place === 1 ? "best" : place === n ? "worst" : place <= 3 && place <= n / 2 ? `${place === 2 ? "2nd" : "3rd"} best` : n - place + 1 <= 3 && place > n / 2 ? `${n - place + 1 === 2 ? "2nd" : "3rd"} worst` : `${place} of ${n}`;
+    const word = place === 1 ? "best" : place === n ? "worst" : n <= 3 ? "2nd" /* (update 1706) of three: just 2nd */ : place <= 3 && place <= n / 2 ? `${place === 2 ? "2nd" : "3rd"} best` : n - place + 1 <= 3 && place > n / 2 ? `${n - place + 1 === 2 ? "2nd" : "3rd"} worst` : `${place} of ${n}`;
     return { d, seas, me, oth, word, tone: place === 1 ? "gain" : place === n ? "loss" : "" };
   }).filter(Boolean);
   if (!rows.length) return null;
@@ -1095,6 +1093,6 @@ export function yoyBlock(S, f) {
     return row;
   };
   const key = el("div", { class: "pm-yoy-key" }, [el("span", {}, [el("i", { class: "pm-yoy-d me" }), pick]), el("span", {}, [el("i", { class: "pm-yoy-d" }), "Other seasons"]), el("span", {}, [el("i", { class: "pm-yoy-o" }), "Others together"])]);
-  return el("section", { class: "pm-block pm-yoy" }, [head("YEAR OVER YEAR", `${pick} among their seasons`), part ? null : el("p", { class: "pm-yoy-note top" }, "Strokes gained a round."), key, ...rows.map(rowEl),
+  return el("section", { class: "pm-block pm-yoy" }, [head("YEAR OVER YEAR", `${pick} among their seasons`), el("p", { class: "pm-yoy-note top" }, part ? "Strokes gained a round, from each distance." : "Strokes gained a round."), key, ...rows.map(rowEl),
     el("div", { class: "pm-yoy-ax", "aria-hidden": "true" }, [el("span", {}, "worse"), el("span", {}, "better")]), el("p", { class: "pm-yoy-note" }, "Tap a row to see each season.")]);
 }
