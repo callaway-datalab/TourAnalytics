@@ -137,7 +137,7 @@ function rawScale(k, part) {
   if (defOf(k).pct) return [0, 100, false];
   return null; // (another stat from the file: its own values set the scale)
 }
-export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "", rankField = null, ordinal = null, flip = false, raw = false, only = null }) {
+export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × lie", cls = "", rankField = null, rankNames = null, ordinal = null, flip = false, raw = false, only = null }) {
   const box = el("section", { class: `smx ${cls}` });
   const two = sides.length >= 2, many = sides.length > 2; /* (update 1256) three or more (battle royale): each cell shows the leader */
   const parts = PARTS.filter(([c]) => (!only || c === only) && statsFor(sides, c).length); /* (update 1681) only: one part (Player Stats' part pages) */
@@ -154,7 +154,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
     const cols = ONE_LIE.has(part) && ls.length ? ls : ["*", ...ls], rows = stat === "goodLag" && ds.length ? ds : ["*", ...ds]; /* (update 1267) Good lag %: no "All" distance */
     /* (update 1263) one side with a field to rank against: under each value their rank among the players with MIN+ shots
        there (Attempts/Rnd: most attempts first); else the number of shots as before */
-    const field = !two && !raw && rankField?.length && ordinal ? rankField.map((rounds) => ({ rounds })) : null;
+    const field = !two && !raw && rankField?.length && ordinal ? rankField.map((rounds, i) => ({ rounds, name: rankNames?.[i] || "" })) : null;
     const rankK = (k, c, d, l, b = B) => {
       const hi = k === ATT ? true : defOf(k).higher; if (!field || hi == null || !c || c.w < MIN) return null;
       const others = []; for (const p of field) { const o = cellOf(p, part, k, d, l, b); if (o && o.w >= MIN) others.push(o.v); }
@@ -290,6 +290,16 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           el("div", { class: "smx-pmbar", role: "img", "aria-label": types.map((k) => `${k} ${pc((100 * (m.by.get(k) || 0)) / m.n)}`).join(", ") }, types.map((k, i) => { const v = (100 * (m.by.get(k) || 0)) / m.n; return v ? el("i", { class: `t${i}`, style: `width:${v}%` }, v >= 12 ? pc(v) : "") : null; })),
           el("div", { class: "smx-pmkey" }, types.map((k, i) => el("span", {}, [el("b", { class: `t${i}` }), `${k} ${pc((100 * (m.by.get(k) || 0)) / m.n)}${tour.n >= 10 ? ` (tour ${pc((100 * (tour.by.get(k) || 0)) / tour.n)})` : ""}`])))]); };
       /* the distance by break or lie: strokes gained a round, make % (putts) or proximity, and the rank of the strokes gained */
+      /* (update 1711) a rank's leaderboard: every ranked player from there (enough attempts), best first, the player marked */
+      const boardPop = (k, d, lx, bx, where) => { const hi = k === ATT ? true : defOf(k).higher, me0 = cellOf(me, part, k, d, lx, bx);
+        const list = field.map((p) => ({ name: p.name, c: cellOf(p, part, k, d, lx, bx) })).filter((x) => x.c && x.c.w >= MIN && Number.isFinite(x.c.v));
+        if (me0) list.push({ name: sides[0].name || "Them", c: me0, me: true });
+        list.sort((a, z) => (hi === false ? a.c.v - z.c.v : z.c.v - a.c.v));
+        let r = 0; list.forEach((x, i) => { if (!i || (hi === false ? x.c.v > list[i - 1].c.v + 1e-12 : x.c.v < list[i - 1].c.v - 1e-12)) r = i + 1; x.r = r; });
+        const unit = part === "PUTT" ? "Putts" : "Shots";
+        popup(`${short(k)} \u00b7 ${d} \u00b7 ${where}`, el("div", { class: "smx-lb" }, [el("div", { class: "smx-lb-t" }, [el("span", {}, "#"), el("span", {}, "Player"), el("span", { class: "num" }, short(k)), el("span", { class: "num" }, unit),
+          ...list.flatMap((x) => [el("span", { class: x.me ? "me" : "" }, String(x.r)), el("span", { class: x.me ? "me" : "" }, x.name), el("span", { class: `num${x.me ? " me" : ""}` }, fmtOf(k, x.c.v)), el("span", { class: `num${x.me ? " me" : ""}` }, String(Math.round(x.c.w)))])]),
+          el("p", { class: "smx-dvnote" }, `Players with ${MIN}+ ${unit.toLowerCase()} from there.`)]), "Leaderboard"); };
       /* (update 1709) by lie (or break for putts): the stat picked above (strokes gained a round until a chip is tapped), its attempts and its rank on tour from there */
       const subEl = (d, k0 = null) => { if (!subs.length || !ALL.includes(SGR)) return null;
         const k = k0 && k0 !== MISSD && ALL.includes(k0) ? k0 : SGR, isSG = k === SGR || k === SG;
@@ -298,9 +308,11 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           return [el("span", { class: `smx-dvs-n${few ? " few" : ""}` }, nm?.slope && nm?.dir ? [nm.slope, el("em", {}, nm.dir)] : byBrk ? brkName(x) : lName(x)),
             el("span", { class: `num${isSG && c ? (c.v > 0 ? " up" : c.v < 0 ? " dn" : "") : ""}${few ? " few" : ""}` }, c ? fmtOf(k, c.v) : "\u2014"),
             el("span", { class: `num${few ? " few" : ""}` }, c ? String(att) : "\u2014"),
-            el("span", { class: `num smx-dvs-r${few ? " few" : ""}`, style: h == null ? null : `--h:${h}` }, few || !rk ? "\u2014" : ordinal(rk.r))]; });
-        return rowsS.length ? el("div", {}, [el("p", { class: "smx-dvh" }, [byBrk ? "By break" : "By lie", el("span", {}, ` \u00b7 ${isSG ? "SG/Rnd" : short(k)}`)]),
-          el("div", { class: "smx-dvs" }, [el("span", {}, byBrk ? "Break" : "Lie"), el("span", { class: "num" }, isSG ? "SG/Rnd" : "Value"), el("span", { class: "num" }, part === "PUTT" ? "Putts" : "Shots"), el("span", { class: "num" }, "Rank"), ...rowsS]),
+            (() => { const sp = el("span", { class: `num smx-dvs-r${few ? " few" : ""}`, style: h == null ? null : `--h:${h}` }, few || !rk ? "\u2014" : ordinal(rk.r));
+              if (few || !rk || !field.some((p) => p.name)) return sp;
+              const b = el("button", { type: "button", class: "smx-dvs-rb", "aria-label": `${ordinal(rk.r)}: the leaderboard` }, sp); b.addEventListener("click", (e) => { e.stopPropagation(); boardPop(k, d, lx, bx, byBrk ? brkName(x) : lName(x)); }); return b; })()]; });
+        return rowsS.length ? el("div", {}, [el("p", { class: "smx-dvh" }, byBrk ? "By break" : "By lie"),
+          el("div", { class: "smx-dvs" }, [el("span", {}, byBrk ? "Break" : "Lie"), el("span", { class: "num" }, isSG ? "SG/Rnd" : short(k)), el("span", { class: "num" }, part === "PUTT" ? "Putts" : "Shots"), el("span", { class: "num" }, "Rank"), ...rowsS]),
           el("p", { class: "smx-dvnote" }, isSG ? "Tap a stat above to see it from each " + (byBrk ? "break." : "lie.") : `Under ${MIN} ${part === "PUTT" ? "putts" : "shots"}: faded, no rank.`)]) : null; };
       /* off the tee: the launch numbers, each a dot on the tour's range from there (its average the dashed line); a rank where more or less is better */
       const launchEl = (d) => { const rowsL = lnKs.flatMap((k) => { const c = cellOf(me, part, k, d, "*"); if (!c) return [];
@@ -313,9 +325,7 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         return rowsL.length ? el("div", {}, [el("p", { class: "smx-dvh" }, "Launch"), el("div", { class: "smx-dvl" }, rowsL),
           el("p", { class: "smx-dvnote" }, "The dot: them, on the tour's range from lowest to highest. The dashed line: the tour's average.")]) : null; };
       const bodyEl = (d) => { const info = el("div", { class: "smx-ginfo", "aria-live": "polite" }), subBox = el("div", {}, [subEl(d)]), cs = chipKs.map((k) => chip(k, d, info, (pk) => mount(subBox, subEl(d, pk)))).filter(Boolean);
-        const rk = cs.filter((x) => x.rk && !x.few).sort((a, z) => a.rk.r / a.rk.of - z.rk.r / z.rk.of);
-        const say = rk.length >= 2 ? el("p", { class: "smx-dvsay" }, [`Best here: `, el("b", {}, rk[0].lab), ` (${ordinal(rk[0].rk.r)}). Weakest: `, el("b", {}, rk[rk.length - 1].lab), ` (${ordinal(rk[rk.length - 1].rk.r)}).`]) : null;
-        return el("div", { class: "smx-dvb" }, [say, el("div", { class: "smx-dvcs" }, [...cs.map((x) => x.b), shotsChip(d)]), info, missEl(d), subBox, launchEl(d)]); };
+        return el("div", { class: "smx-dvb" }, [/* (update 1711) no Best here / Weakest line */ el("div", { class: "smx-dvcs" }, [...cs.map((x) => x.b), shotsChip(d)]), info, missEl(d), subBox, launchEl(d)]); };
       const rowD = (d) => { const c = cellOf(me, part, top0, d, "*"), rk = c ? rankK(top0, c, d, "*") : null, on = open === d, few = !c || c.w < MIN, h = few ? null : rkH(rk);
         const t = el("button", { type: "button", class: "smx-dvt", "aria-expanded": String(on), "aria-label": `${dFull(d)}: ${c ? fmtOf(top0, c.v) : "no shots"}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}. ${on ? "Close" : "Open its stats"}` }, [
           el("b", {}, dN(d)), el("span", { class: `num smx-dvv ${c && c.v > 0 ? "up" : c && c.v < 0 ? "dn" : ""}` }, c ? fmtOf(top0, c.v) : "\u2014"),

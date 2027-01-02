@@ -743,10 +743,10 @@ export function shotMapBlock(S, mine, f) {
   if (!S.me || !mine?.length) return null;
   const pop = (t, b, k) => import("./views/insightPages.js").then((m) => m.popup(t, b, k));
   /* (update 1263) each cell's small number is now their rank among the ranked players (same field as the other ranks) */
-  let rankField = null;
-  if (S.showRanks && f) { try { const { field } = cats(S, f); rankField = S.rankedField(field).filter((p) => p.key !== S.me.key).map((p) => p.rounds).filter((r) => r?.length); } catch { rankField = null; } }
-  if (S.opts?.tourPool?.rounds?.length && (S.opts.entered || !rankField?.length)) rankField = S.opts.tourPool.rounds; /* (update 1434) entered rounds: ranked among the tour's players, as the tour's shot map */
-  return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, rankField, ordinal: S.ordinal, flip: true, only: partTab(S) || null, /* (update 1681) a part's page: that part only */ raw: !!S.opts?.entered || mine.every((r) => r.tour === "Practice") /* (update 1453: "Me": the values as bars, not ranks; (update 1454) and the Stats page's Practice tour, where the entered rounds join the tour file's dashboard without "entered") */, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block pm-smap" }); /* (update 1265) lies down the side, distances across; full width */
+  let rankField = null, rankNames = null;
+  if (S.showRanks && f) { try { const { field } = cats(S, f); const ps = S.rankedField(field).filter((p) => p.key !== S.me.key && p.rounds?.length); rankField = ps.map((p) => p.rounds); rankNames = ps.map((p) => p.label || p.name || ""); /* (update 1711) for a rank's leaderboard */ } catch { rankField = null; rankNames = null; } }
+  if (S.opts?.tourPool?.rounds?.length && (S.opts.entered || !rankField?.length)) { rankField = S.opts.tourPool.rounds; rankNames = null; } /* (update 1434) entered rounds: ranked among the tour's players, as the tour's shot map */
+  return shotMap({ sides: [{ name: S.me.label || S.me.name || "", tag: "", col: "var(--bx-band)", rounds: mine }], popup: pop, rankField, rankNames, ordinal: S.ordinal, flip: true, only: partTab(S) || null, /* (update 1681) a part's page: that part only */ raw: !!S.opts?.entered || mine.every((r) => r.tour === "Practice") /* (update 1453: "Me": the values as bars, not ranks; (update 1454) and the Stats page's Practice tour, where the entered rounds join the tour file's dashboard without "entered") */, kick: "Shot map", title: "Every stat by distance and lie", cls: "pm-block pm-smap" }); /* (update 1265) lies down the side, distances across; full width */
 }
 // ---- SG trends by product: a bar a round / event / month / year; bars since the last change of product in gold ----
 export function productBlock(S, mine) {

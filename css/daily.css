@@ -7611,8 +7611,6 @@ html[data-theme="light"] .smx .up { color: #157a35; } html[data-theme="light"] .
 html[data-theme] .smx :is(.smx-dvr, .smx-dvs-r, .smx-dvl-v, .smx-dvl-r)[style*="--h"] { color: hsl(var(--h) 80% 62%); }
 html[data-theme="light"] .smx :is(.smx-dvr, .smx-dvs-r, .smx-dvl-v, .smx-dvl-r)[style*="--h"] { color: hsl(var(--h) 85% 28%); }
 html[data-theme] .smx .smx-dvb { padding: 0 12px 12px; }
-html[data-theme] .smx .smx-dvsay { margin: 0 0 8px; font-size: 12.5px; color: var(--pm-soft, #c7c7cc); }
-html[data-theme] .smx .smx-dvsay b { color: var(--ink); }
 html[data-theme] .smx .smx-dvcs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 html[data-theme] .smx .smx-dvc { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 6px 8px 7px; border: 0; border-radius: 9px; text-align: left; font: inherit; line-height: 1.2; cursor: pointer;
   background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
@@ -7635,7 +7633,6 @@ html[data-theme] .smx .smx-dvm .smx-pmbar { height: 20px; margin: 0 0 6px; }
 html[data-theme] .smx .smx-dvm .smx-pmkey { gap: 3px 12px; font-size: 11.5px; }
 html[data-theme] .smx .smx-dvb .smx-miss { margin: 14px 0 0; padding: 0; background: none; }
 html[data-theme] .smx .smx-dvs { display: grid; grid-template-columns: minmax(0, 1fr) 68px 50px 52px; column-gap: 6px; font-size: 12.5px; }
-html[data-theme] .smx .smx-dvh > span { font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); }
 html[data-theme] .smx .smx-dvs > span { padding: 5px 0; border-top: 1px solid var(--bx-rule); line-height: 1.15; }
 html[data-theme] .smx .smx-dvs > span.num { text-align: right; font-variant-numeric: tabular-nums; }
 html[data-theme] .smx .smx-dvs > span:nth-child(-n+4) { border-top: 0; padding-top: 0; font: 800 9.5px var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); }
@@ -7694,3 +7691,14 @@ html[data-theme] .pm-yoy-li.oth b, html[data-theme] .pm-yoy-li.oth strong { colo
 html[data-theme] .pm-yoy-ax { display: flex; justify-content: space-between; margin: 2px 86px 0 94px; font-size: 10px; color: var(--pm-mute); }
 html[data-theme] .pm-yoy-note { margin: 6px 0 0; font-size: 11px; color: var(--pm-mute); }
 html[data-theme] .pm-yoy-note.top { margin: 0 0 6px; font-size: 12px; }
+
+/* (update 1711) a rank in the lie / break table opens its leaderboard */
+html[data-theme] .smx .smx-dvs .smx-dvs-rb { all: unset; box-sizing: border-box; display: flex; justify-content: flex-end; align-items: center; cursor: pointer; padding: 5px 0 5px 6px; border-top: 1px solid var(--bx-rule); }
+html[data-theme] .smx .smx-dvs .smx-dvs-rb > span { padding: 0; border: 0; text-decoration: underline dotted; text-underline-offset: 3px; }
+html[data-theme] .smx .smx-dvs .smx-dvs-rb:focus-visible { outline: 2px solid var(--bx-gold); outline-offset: 1px; border-radius: 4px; }
+.smx-lb-t { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 58px; column-gap: 0; font-size: 13px; }
+.smx-lb-t > span:not(:nth-child(4n+1)) { padding-left: 10px; }
+.smx-lb-t > span { padding: 6px 0; border-top: 1px solid var(--bx-rule, rgba(128,128,128,.25)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.smx-lb-t > span:nth-child(-n+4) { border-top: 0; font-weight: 800; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.smx-lb-t > span.num { text-align: right; }
+.smx-lb-t > span.me { color: var(--bx-gold, #e3b866); font-weight: 800; }
