@@ -7653,3 +7653,19 @@ html[data-theme="light"] { color-scheme: light; background: #d2d8cd;
 html[data-theme="light"] body { background: #d2d8cd; }
 html[data-theme="light"] .hero-insights { color: #6f4a05; border-color: rgba(111, 74, 5, 0.55); background: linear-gradient(135deg, rgba(138, 90, 0, 0.2), rgba(138, 90, 0, 0.08)); }
 html[data-theme="light"] body::before { background: linear-gradient(rgba(210, 216, 205, 0.9), rgba(210, 216, 205, 0.9)), url("../media/background.jpg") center / cover no-repeat, #d2d8cd; }
+/* (update 1697) Player Stats: the filters and the part tabs close under the site bar and over the player card (10% of the space they had) */
+main:has(.pm-on .sg-panel > .pm-ptabs) { padding-top: 0 !important; }
+html[data-theme] .pm-on .sg-panel > .pm-ptabs { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 2px !important; padding-bottom: 2px !important; border-bottom: 0; }
+/* the stat cards' labels ("Top 10 in field") on one line */
+html[data-theme] .pm-hero-chips.pm-stats .hero-chip { padding: 7px 2px !important; }
+html[data-theme] .pm-hero-chips.pm-stats .hero-chip span { white-space: nowrap; font-size: 8.5px; letter-spacing: 0.02em !important; }
+@media (min-width: 641px) { html[data-theme] .pm-hero-chips.pm-stats .hero-chip span { font-size: 10.5px; letter-spacing: 0.05em !important; } }
+/* the Season Form line on one line */
+html[data-theme] .pm-roll-k { white-space: nowrap; font-size: 10.5px; letter-spacing: 0.01em; }
+@media (min-width: 641px) { html[data-theme] .pm-roll-k { font-size: 12px; letter-spacing: 0.04em; } }
+/* Home: a hole's picture the width of the page on phones */
+@media (max-width: 640px) {
+  .td .td-holewrap { max-width: none; }
+  .td-crop.on.td-hole-c { width: min(100%, calc(460px * var(--ar))); }
+  .td .td-hole { max-height: 460px; }
+}
