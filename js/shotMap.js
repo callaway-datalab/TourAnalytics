@@ -306,13 +306,13 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         const k = k0 && k0 !== MISSD && ALL.includes(k0) ? k0 : SGR, isSG = k === SGR || k === SG;
         const rowsS = subs.flatMap((x) => { const lx = byBrk ? "*" : x, bx = byBrk ? x : "*", c0 = cellOf(me, part, SGR, d, lx, bx), c = isSG ? c0 : cellOf(me, part, k, d, lx, bx); if (!c0 && !c) return [];
           const rk = c ? rankK(k, c, d, lx, bx) : null, few = !c || c.w < MIN, h = few ? null : rkH(rk), nm = byBrk ? breakParts(x) : null, att = c ? Math.round(c.w) : 0;
-          return [el("div", { class: "smx-dvs-row" }, [el("span", { class: `smx-dvs-n${few ? " few" : ""}` }, nm?.slope && nm?.dir ? [nm.slope, el("em", {}, nm.dir)] : byBrk ? brkName(x) : lName(x)),
+          return [el("div", { class: "smx-dvs-row" }, [el("span", { class: `smx-dvs-n${few ? " few" : ""}` }, nm?.slope && nm?.dir ? `${nm.slope} \u2022 ${nm.dir.replace(/^Left to right$/, "L to R").replace(/^Right to left$/, "R to L")}` : byBrk ? brkName(x) : lName(x)), /* (update 1718) one line: "Uphill • L to R" */
             el("span", { class: `num${isSG && c ? (c.v > 0 ? " up" : c.v < 0 ? " dn" : "") : ""}${few ? " few" : ""}` }, c ? fmtOf(k, c.v) : "\u2014"),
             el("span", { class: `num smx-dvs-a${few ? " few" : ""}`, "data-u": part === "PUTT" ? (att === 1 ? "putt" : "putts") : att === 1 ? "shot" : "shots" }, c ? String(att) : "\u2014"), /* (update 1717) the unit shows on the desktop cards */
             (() => { const sp = el("span", { class: `num smx-dvs-r${few ? " few" : ""}`, style: h == null ? null : `--h:${h}` }, few || !rk ? "\u2014" : ordinal(rk.r));
               if (few || !rk || !field.some((p) => p.name)) return sp;
               const b = el("button", { type: "button", class: "smx-dvs-rb", "aria-label": `${ordinal(rk.r)}: the leaderboard` }, sp); b.addEventListener("click", (e) => { e.stopPropagation(); boardPop(k, d, lx, bx, byBrk ? brkName(x) : lName(x)); }); return b; })()])]; }); /* (update 1717) a row each: a table on phones, a card on desktop */
-        return rowsS.length ? el("div", {}, [el("p", { class: "smx-dvh" }, byBrk ? "By break" : "By lie"),
+        return rowsS.length ? el("div", {}, [el("p", { class: "smx-dvh smx-dvh-d" }, byBrk ? "By break" : "By lie") /* (update 1718) desktop only: the cards have no headings */,
           el("div", { class: "smx-dvs" }, [el("span", {}, byBrk ? "Break" : "Lie"), el("span", { class: "num" }, isSG ? "SG/Rnd" : short(k)), el("span", { class: "num" }, part === "PUTT" ? "Putts" : "Shots"), el("span", { class: "num" }, "Rank"), ...rowsS]),
           el("p", { class: "smx-dvnote" }, isSG ? "Tap a stat above to see it from each " + (byBrk ? "break." : "lie.") : `Under ${MIN} ${part === "PUTT" ? "putts" : "shots"}: faded, no rank.`)]) : null; };
       /* off the tee: the launch numbers, each a dot on the tour's range from there (its average the dashed line); a rank where more or less is better */

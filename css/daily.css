@@ -7783,3 +7783,15 @@ html[data-theme] .smx .smx-dvk { display: none; }
   html[data-theme] .smx .smx-dvs-row > .smx-dvs-a::after { content: " " attr(data-u); }
   html[data-theme] .smx .smx-dvs-row > .few { opacity: 0.5; }
 }
+
+/* (update 1718) the gold bar under the season / category toggles stays with them as the page scrolls (it was the first card's top edge),
+   full width on phones as before; the first card below loses its own so there's one bar. The lie / break table: headings on one line,
+   each column as wide as it needs; no "By lie / By break" title on phones (the table's own heading says it) */
+html[data-theme] .pm-on .sg-panel > .pm-ptabs::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--bx-band); pointer-events: none; }
+html[data-theme] .pm-on .sg-panel > .pm-ptabs { padding-bottom: 16px !important; }
+@media (max-width: 760px) { html[data-theme] .pm-on .sg-panel > .pm-ptabs::after { left: calc(50% - 50vw); right: calc(50% - 50vw); } html[data-theme] .pm-on .sg-panel > .pm-ptabs { padding-bottom: 10px !important; } }
+html[data-theme] .pm-on .sg-panel > .pm-ptabs + .pm-hero-wrap > .pm-hero, html[data-theme] .pm-on .sg-panel > .pm-ptabs + .pm-block { border-top: 0 !important; }
+@media (max-width: 1099px) { html[data-theme] .smx .smx-dvs { grid-template-columns: minmax(0, 1fr) minmax(56px, auto) minmax(44px, auto) minmax(52px, auto); } }
+html[data-theme] .smx .smx-dvs > span:nth-child(-n+4) { white-space: nowrap; }
+html[data-theme] .smx .smx-dvs-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1099px) { html[data-theme] .smx .smx-dvh-d { display: none; } }
