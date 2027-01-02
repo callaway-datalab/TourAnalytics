@@ -1063,7 +1063,7 @@ export function yoyBlock(S, f) {
     val: (rs) => { const r = rs.filter((rd) => rd.shots?.length); let t = 0, k = 0; for (const rd of r) for (const x of rd.shots) if (x.cat === part && x.dist === dist) { t += x.sg; k++; } return k ? { v: t / r.length, n: r.length } : null; } });
   const dists = part ? [...new Set(all.flatMap((rd) => (rd.shots || []).filter((x) => x.cat === part && x.dist).map((x) => x.dist)))].sort((a, b) => (distLead(a) ?? 999) - (distLead(b) ?? 999) || String(a).localeCompare(String(b))) : [];
   const defs = part ? [sgOf(part), ...dists.map(distOf)] : [sgOf(null), ...parts.map((c) => sgOf(c))];
-  const years = [...bySeason.keys()].sort((a, b) => b.localeCompare(a)), others = years.filter((y) => y !== pick).flatMap((y) => bySeason.get(y));
+  const years = [...bySeason.keys()].sort((a, b) => b.localeCompare(a)), others = years.flatMap((y) => bySeason.get(y)); /* (update 1707) the overall average: every season, the picked one too */
   const rows = defs.map((d) => {
     const seas = years.map((y) => ({ y, ...(d.val(bySeason.get(y)) || {}) })).filter((x) => x.v != null && Number.isFinite(x.v));
     const me = seas.find((x) => x.y === pick), oth = d.val(others);
@@ -1087,12 +1087,12 @@ export function yoyBlock(S, f) {
       el("span", { class: `pm-yoy-v ${r.tone}` }, [r.word, el("small", {}, r.d.fmt(r.me.v))])]);
     const list = el("div", { class: "pm-yoy-list" }, [
       ...r.seas.map((x) => el("div", { class: `pm-yoy-li${x.y === pick ? " me" : ""}` }, [el("i", { class: `pm-yoy-d${x.y === pick ? " me" : ""}` }), el("b", {}, x.y), el("span", {}, `${x.n} rd${x.n === 1 ? "" : "s"}`), el("strong", {}, r.d.fmt(x.v))])),
-      r.oth ? el("div", { class: "pm-yoy-li oth" }, [el("i", { class: "pm-yoy-o" }), el("b", {}, "Others together"), el("span", {}, `${r.oth.n} rds`), el("strong", {}, r.d.fmt(r.oth.v))]) : null]);
+      r.oth ? el("div", { class: "pm-yoy-li oth" }, [el("i", { class: "pm-yoy-o" }), el("b", {}, "All seasons"), el("span", {}, `${r.oth.n} rds`), el("strong", {}, r.d.fmt(r.oth.v))]) : null]);
     const row = el("div", { class: `pm-yoy-row${open ? " open" : ""}` }, [btn, list]);
     btn.addEventListener("click", () => { const on = !row.classList.contains("open"); row.classList.toggle("open", on); btn.setAttribute("aria-expanded", String(on)); if (on) yoyOpen.add(k); else yoyOpen.delete(k); });
     return row;
   };
-  const key = el("div", { class: "pm-yoy-key" }, [el("span", {}, [el("i", { class: "pm-yoy-d me" }), pick]), el("span", {}, [el("i", { class: "pm-yoy-d" }), "Other seasons"]), el("span", {}, [el("i", { class: "pm-yoy-o" }), "Others together"])]);
+  const key = el("div", { class: "pm-yoy-key" }, [el("span", {}, [el("i", { class: "pm-yoy-d me" }), pick]), el("span", {}, [el("i", { class: "pm-yoy-d" }), "Other seasons"]), el("span", {}, [el("i", { class: "pm-yoy-o" }), "All seasons"])]);
   return el("section", { class: "pm-block pm-yoy" }, [head("YEAR OVER YEAR", `${pick} among their seasons`), el("p", { class: "pm-yoy-note top" }, part ? "Strokes gained a round, from each distance." : "Strokes gained a round."), key, ...rows.map(rowEl),
     el("div", { class: "pm-yoy-ax", "aria-hidden": "true" }, [el("span", {}, "worse"), el("span", {}, "better")]), el("p", { class: "pm-yoy-note" }, "Tap a row to see each season.")]);
 }
