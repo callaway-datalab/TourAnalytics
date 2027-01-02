@@ -1165,7 +1165,7 @@ ${L.map((l, j) => `<g style="--c:${E[j].col}"><polyline class="cx-rn" style="str
     for (const c of parts) for (const [d, oa] of second2.X.parts[c].d) { const ob = lead2.X.parts[c].d.get(d); if (!ob || oa.w < 10 || ob.w < 10) continue; const a = val(oa, second2.X.n), b = val(ob, lead2.X.n); if (a != null && b != null) sw.push({ c, d, a, b, g: b - a }); }
     sw.sort((x, y) => Math.abs(y.g) - Math.abs(x.g));
     const swP = S.royPart ? sw.filter((x) => x.c === S.royPart) : sw;
-    const swingP = swP.length ? panel("Biggest swings", S.royPart ? PART[S.royPart] : null, [el("ul", { class: "cx2-sw" }, swP.slice(0, 4).map((x) => { const w = x.g >= 0 ? lead2 : second2; return el("li", {}, [
+    const swingP = swP.length && E.length <= 2 /* (update 1710) only when two are compared */ ? panel("Biggest swings", S.royPart ? PART[S.royPart] : null, [el("ul", { class: "cx2-sw" }, swP.slice(0, 4).map((x) => { const w = x.g >= 0 ? lead2 : second2; return el("li", {}, [
       el("span", { class: "cx2-swl" }, [el("b", {}, `${PART[x.c]} ${x.d}`), el("small", {}, `${second2.tag} ${fmtV(x.a)} · ${lead2.tag} ${fmtV(x.b)}`)]), el("span", { class: "cx2-swv", style: `color:${w.col}` }, `${w.tag} +${gapTxt(x.g)}`)]); })),
       el("p", { class: "cx-note" }, `Strokes gained ${unitWord()}: the distances where ${second2.tag} and ${lead2.tag} differ most (10+ shots each).`)]) : null;
     /* the card, as tiles */

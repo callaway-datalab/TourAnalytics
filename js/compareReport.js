@@ -172,7 +172,7 @@ export function buildComparePdf(r) {
   }
   /* where it came from | the biggest swings */
   {
-    const sw = r.swings || [], hasSw = sw.length > 0, gapC = 8, stack = n > 3, lw = hasSw && !stack ? W * 0.57 : W, rw = stack ? W : W - lw - gapC;
+    const sw = n > 2 ? [] : r.swings || [] /* (update 1710) only when two are compared */, hasSw = sw.length > 0, gapC = 8, stack = n > 3, lw = hasSw && !stack ? W * 0.57 : W, rw = stack ? W : W - lw - gapC;
     const grp = { label: "", plain: true, sg: true, higher: true, vals: r.where.rows.map((x) => x.vals), texts: null };
     const [t] = planTables(lw - 2 * PAD, [grp], { gap: two, labels: r.where.rows.map((x) => x.label) });
     const note = `Strokes gained ${r.unit} in each part.${two ? " Gap: who is better, and by how much." : " The best in each row in its colour."}`;
