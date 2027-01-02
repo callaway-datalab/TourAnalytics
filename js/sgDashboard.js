@@ -562,13 +562,12 @@ export function sgDashboard(container, opts) {
         /* (update 1681) five pages: Overall, then one for each part of the game (a tab narrows the page to that part). The tab row
            sits under the season pills (moved out of the main card so it can stay at the top as the page scrolls). A part's page:
            its stats (every distance open), its shot map, its trend, its drills, its products */
-        const wide = (n) => { n?.classList?.add("pm-wide"); return n; }; /* (update 1682) the whole width (nothing to pair with on a part's page) */
         if (me) { const hw = sgPremium.heroPremium(S, heroBox(mine, slicedField, f, true), mine, slicedField, opt), ph0 = hw?.querySelector?.(":scope > .pm-page-head") || null;
           /* (update 1684) the season and Filters pills in the tab row, all on one line (the page head stays only with no tabs) */
           const tabs = sgPremium.partTabs(S, f, ph0?.querySelector(".pm-pills") || null), ph = null; if (tabs) ph0?.remove();
           const grid = [sgDetail.detailVisuals(S, mine)], entered = sgPremium.enteredShotBlocks(S, mine);
           /* (update 1682) a part's page: no stats list; What it'll take for that part in place of the drills */
-          const pre = st.cats.length ? [ph, tabs, hw, sgPremium.shotMapBlock(S, mine, f), wide(sgPremium.trendsBlock(S, f)), sgPremium.dropBlock(S, f), sgPremium.productBlock(S, mine)]
+          const pre = st.cats.length ? [ph, tabs, hw, sgPremium.shotMapBlock(S, mine, f), /* (update 1700) no Getting better or worse on a part's page: Total has it */ sgPremium.dropBlock(S, f), sgPremium.productBlock(S, mine)]
             : [ph, tabs, hw, /* (update 1685) no Where the strokes come from: the tabs have each part */ sgPremium.keyStats(S, f), /* (update 1684) no shot map on TOTAL: each part's page has its own */ sgPremium.trendsBlock(S, f), /* (update 1685) no Ability vs Consistency */ sgPremium.productBlock(S, mine)];
           const post = st.cats.length ? [...entered, ...grid.filter(Boolean)] : [sgPremium.dropBlock(S, f), sgPremium.bestWorstBlock(S, mine), sgPremium.splitsBlock(S, mine), ...entered, ...grid];
           return sgPremium.legacy([...pre, ...post], pre.length); }

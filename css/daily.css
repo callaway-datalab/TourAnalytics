@@ -7534,7 +7534,6 @@ html[data-theme="light"] .pm-ptabs { background: var(--bx-paper, #f4f4f5); }
 html[data-theme] .pm-cat-car { color: var(--bx-gold); font-weight: 800; }
 /* a part's page: its drills */
 html[data-theme] .sg-panel:has(> .pm-block) > .pm-keys-part { grid-column: 1 / -1; }
-html[data-theme] .sg-panel:has(> .pm-block) > .pm-wide { grid-column: 1 / -1; }
 /* (update 1684) Splits, narrow: the parts of the game under each row folded away until the button shows them */
 html[data-theme] .pm-sp-tgl { display: none; }
 @container (max-width: 600px) {
@@ -7679,3 +7678,9 @@ html[data-theme] .smx .smx-gc[style*="--h"] { background: hsl(var(--h) 78% 40% /
 html[data-theme] .smx .smx-gc[style*="--h"] small { color: hsl(var(--h) 60% 88% / 0.85); }
 html[data-theme="light"] .smx .smx-gc[style*="--h"] { background: hsl(var(--h) 70% 50% / 0.5); color: hsl(var(--h) 90% 18%); }
 html[data-theme="light"] .smx .smx-gc[style*="--h"] small { color: hsl(var(--h) 60% 20% / 0.85); }
+/* (update 1700) the season pill's year in its middle (the caret on its own at the right edge) */
+html[data-theme] .pm-ptab-lead .pm-sel.pm-pill { justify-content: center; padding-left: 30px !important; padding-right: 30px !important; }
+@media (max-width: 640px) { html[data-theme] .pm-ptab-lead .pm-sel.pm-pill { padding-left: 20px !important; padding-right: 20px !important; } }
+/* (update 1700) the grid: space between the distance and its first box */
+html[data-theme] .smx .smx-grid thead tr:last-child th:first-child { width: 70px; }
+html[data-theme] .smx .smx-grid tbody th { padding-right: 8px; }
