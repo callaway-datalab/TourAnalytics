@@ -5,7 +5,7 @@
   function get() { try { return localStorage.getItem(KEY) === "light" ? "light" : "dark"; } catch (e) { return "dark"; } }
   function apply(t) {
     document.documentElement.setAttribute("data-theme", t);
-    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "light" ? "#e8ebef" : "#161618");
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "light" ? "#d2d8cd" : "#161618");
   }
   apply(get());
   window.taTheme = {
