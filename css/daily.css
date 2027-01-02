@@ -7684,3 +7684,5 @@ html[data-theme] .pm-ptab-lead .pm-sel.pm-pill { justify-content: center; paddin
 /* (update 1700) the grid: space between the distance and its first box */
 html[data-theme] .smx .smx-grid thead tr:last-child th:first-child { width: 70px; }
 html[data-theme] .smx .smx-grid tbody th { padding-right: 8px; }
+/* (update 1701) Player Stats: no empty space under the last section (the room for the bottom menu is kept: the body's own) */
+html[data-theme] main:has(.pm-on .sg-panel > .pm-ptabs) { padding-bottom: 0 !important; }
