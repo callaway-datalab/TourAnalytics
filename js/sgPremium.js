@@ -865,8 +865,12 @@ export function bestWorstBlock(S, mine) {
   if (!S.me) return null;
   const yrOf = (rd) => String(rd.year || String(rd.date || "").slice(0, 4)), evN = (e) => String(e || "").replace(/\s+\d{4}$/, "").trim();
   const ckey = (c) => String(c || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w && !["golf", "club", "course", "links", "gc", "cc", "country", "the", "and", "resort"].includes(w)).join(" ");
-  const ev = new Map(); for (const rd of mine || []) { if (!rd.event) continue; const k = `${evN(rd.event)}|${ckey(rd.course)}`;
-    const e = ev.get(k) || ev.set(k, { key: k, name: evN(rd.event), course: rd.course || null, rs: [], yrs: new Set(), last: null }).get(k); e.rs.push(rd); e.yrs.add(yrOf(rd)); if (!e.course && rd.course) e.course = rd.course;
+  /* (update 1703) a week played on more than one course (the Pebble Beach Pro-Am's Spyglass Hill round): every round of that event that year
+     under its main course (the one with the most rounds), so the week's rounds stay together */
+  const main = new Map(); for (const rd of mine || []) { if (!rd.event) continue; const wk = `${evN(rd.event)}|${yrOf(rd)}`, m = main.get(wk) || main.set(wk, new Map()).get(wk), c = ckey(rd.course); m.set(c, (m.get(c) || 0) + 1); }
+  const mainOf = (rd) => { const m = main.get(`${evN(rd.event)}|${yrOf(rd)}`); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]; };
+  const ev = new Map(); for (const rd of mine || []) { if (!rd.event) continue; const mc = mainOf(rd), k = `${evN(rd.event)}|${mc}`;
+    const e = ev.get(k) || ev.set(k, { key: k, name: evN(rd.event), course: rd.course || null, rs: [], yrs: new Set(), last: null }).get(k); e.rs.push(rd); e.yrs.add(yrOf(rd)); if (!e.course && rd.course && ckey(rd.course) === mc) e.course = rd.course;
     const yk = `${rd.event}|${yrOf(rd)}`; if (!e.last || yrOf(rd) > e.last.split("|").at(-1)) e.last = yk; }
   const rows = [...ev.values()].map((e) => ({ ...e, tot: S.metric(e.rs) })).filter((e) => e.tot != null && Number.isFinite(e.tot)).sort((a, b) => b.tot - a.tot);
   const full = (e) => e.rs.length >= 2 || e.rs.some((r) => r.eventLevel), counted0 = rows.filter(full); if (counted0.length < 4) return null;
