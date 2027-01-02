@@ -306,12 +306,12 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
         const k = k0 && k0 !== MISSD && ALL.includes(k0) ? k0 : SGR, isSG = k === SGR || k === SG;
         const rowsS = subs.flatMap((x) => { const lx = byBrk ? "*" : x, bx = byBrk ? x : "*", c0 = cellOf(me, part, SGR, d, lx, bx), c = isSG ? c0 : cellOf(me, part, k, d, lx, bx); if (!c0 && !c) return [];
           const rk = c ? rankK(k, c, d, lx, bx) : null, few = !c || c.w < MIN, h = few ? null : rkH(rk), nm = byBrk ? breakParts(x) : null, att = c ? Math.round(c.w) : 0;
-          return [el("span", { class: `smx-dvs-n${few ? " few" : ""}` }, nm?.slope && nm?.dir ? [nm.slope, el("em", {}, nm.dir)] : byBrk ? brkName(x) : lName(x)),
+          return [el("div", { class: "smx-dvs-row" }, [el("span", { class: `smx-dvs-n${few ? " few" : ""}` }, nm?.slope && nm?.dir ? [nm.slope, el("em", {}, nm.dir)] : byBrk ? brkName(x) : lName(x)),
             el("span", { class: `num${isSG && c ? (c.v > 0 ? " up" : c.v < 0 ? " dn" : "") : ""}${few ? " few" : ""}` }, c ? fmtOf(k, c.v) : "\u2014"),
-            el("span", { class: `num${few ? " few" : ""}` }, c ? String(att) : "\u2014"),
+            el("span", { class: `num smx-dvs-a${few ? " few" : ""}`, "data-u": part === "PUTT" ? (att === 1 ? "putt" : "putts") : att === 1 ? "shot" : "shots" }, c ? String(att) : "\u2014"), /* (update 1717) the unit shows on the desktop cards */
             (() => { const sp = el("span", { class: `num smx-dvs-r${few ? " few" : ""}`, style: h == null ? null : `--h:${h}` }, few || !rk ? "\u2014" : ordinal(rk.r));
               if (few || !rk || !field.some((p) => p.name)) return sp;
-              const b = el("button", { type: "button", class: "smx-dvs-rb", "aria-label": `${ordinal(rk.r)}: the leaderboard` }, sp); b.addEventListener("click", (e) => { e.stopPropagation(); boardPop(k, d, lx, bx, byBrk ? brkName(x) : lName(x)); }); return b; })()]; });
+              const b = el("button", { type: "button", class: "smx-dvs-rb", "aria-label": `${ordinal(rk.r)}: the leaderboard` }, sp); b.addEventListener("click", (e) => { e.stopPropagation(); boardPop(k, d, lx, bx, byBrk ? brkName(x) : lName(x)); }); return b; })()])]; }); /* (update 1717) a row each: a table on phones, a card on desktop */
         return rowsS.length ? el("div", {}, [el("p", { class: "smx-dvh" }, byBrk ? "By break" : "By lie"),
           el("div", { class: "smx-dvs" }, [el("span", {}, byBrk ? "Break" : "Lie"), el("span", { class: "num" }, isSG ? "SG/Rnd" : short(k)), el("span", { class: "num" }, part === "PUTT" ? "Putts" : "Shots"), el("span", { class: "num" }, "Rank"), ...rowsS]),
           el("p", { class: "smx-dvnote" }, isSG ? "Tap a stat above to see it from each " + (byBrk ? "break." : "lie.") : `Under ${MIN} ${part === "PUTT" ? "putts" : "shots"}: faded, no rank.`)]) : null; };
@@ -327,15 +327,20 @@ export function shotMap({ sides, popup, kick = "Shot map", title = "Distance × 
           el("p", { class: "smx-dvnote" }, "The dot: them, on the tour's range from lowest to highest. The dashed line: the tour's average.")]) : null; };
       const bodyEl = (d) => { const info = el("div", { class: "smx-ginfo", "aria-live": "polite" }), subBox = el("div", {}, [subEl(d)]), cs = chipKs.map((k) => chip(k, d, info, (pk) => mount(subBox, subEl(d, pk)))).filter(Boolean);
         return el("div", { class: "smx-dvb" }, [/* (update 1711) no Best here / Weakest line */ el("div", { class: "smx-dvcs" }, [...cs.map((x) => x.b), shotsChip(d)]), info, missEl(d), subBox, launchEl(d)]); };
+      /* (update 1717) desktop: a distance's main stats in its row (the first and last stat chip, then the shots), to compare without opening */
+      const keyKs = chipKs.length > 1 ? [chipKs[0], chipKs[chipKs.length - 1]] : chipKs;
+      const keyEl = (d) => { const sh = cellOf(me, part, SG, d, "*");
+        const xs = [...keyKs.map((k) => { const c = cellOf(me, part, k, d, "*"); return c ? [short(k), fmtOf(k, c.v)] : null; }), sh ? [part === "PUTT" ? "Putts" : "Shots", String(Math.round(sh.w))] : null].filter(Boolean);
+        return el("span", { class: "smx-dvk", "aria-hidden": "true" }, xs.map(([l, v]) => el("span", {}, [el("em", {}, l), v]))); };
       const rowD = (d) => { const c = cellOf(me, part, top0, d, "*"), rk = c ? rankK(top0, c, d, "*") : null, on = open === d, few = !c || c.w < MIN, h = few ? null : rkH(rk);
         const t = el("button", { type: "button", class: "smx-dvt", "aria-expanded": String(on), "aria-label": `${dFull(d)}: ${c ? fmtOf(top0, c.v) : "no shots"}${rk ? `, ${ordinal(rk.r)} of ${rk.of}` : ""}. ${on ? "Close" : "Open its stats"}` }, [
-          el("b", {}, dN(d)), el("span", { class: `num smx-dvv ${c && c.v > 0 ? "up" : c && c.v < 0 ? "dn" : ""}` }, c ? fmtOf(top0, c.v) : "\u2014"),
+          el("b", {}, dN(d)), keyEl(d), el("span", { class: `num smx-dvv ${c && c.v > 0 ? "up" : c && c.v < 0 ? "dn" : ""}` }, c ? fmtOf(top0, c.v) : "\u2014"),
           el("span", { class: "num smx-dvr", style: h == null ? null : `--h:${h}` }, rk ? ordinal(rk.r) : c ? `${Math.round(c.w)} shot${Math.round(c.w) === 1 ? "" : "s"}` : ""), el("span", { class: "smx-dvx", "aria-hidden": "true" }, "\u25be")]);
         t.addEventListener("click", () => { state.open = { ...(state.open || {}), [part]: on ? null : d }; draw(); });
         return el("div", { class: `smx-dvrow${on ? " open" : ""}${few ? " few" : ""}` }, [t, on ? bodyEl(d) : null]); };
       mount(box, [
         el("div", { class: "smx-top" }, [el("p", { class: "smx-eb" }, `${PARTS.find(([c]) => c === part)[1]} Stats`), el("h2", { class: "smx-h" }, "From every distance")]),
-        el("div", { class: "smx-dvhd" }, [el("span", {}, dUnit || (part === "OTT" ? "Club" : "Distance")), el("span", { class: "num" }, short(top0)), el("span", { class: "num" }, "Rank"), el("span")]),
+        el("div", { class: "smx-dvhd" }, [el("span", {}, dUnit || (part === "OTT" ? "Club" : "Distance")), el("span", { class: "smx-dvk" }), el("span", { class: "num" }, short(top0)), el("span", { class: "num" }, "Rank"), el("span")]),
         ...dv.map(rowD),
         el("p", { class: "smx-dvnote" }, "Tap a distance for every stat from there, each coloured by its rank on tour: green near the top, red near the bottom. Tap a stat for the tour's worst, average and best."),
       ]);

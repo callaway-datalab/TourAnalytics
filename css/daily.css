@@ -7633,10 +7633,10 @@ html[data-theme] .smx .smx-dvm .smx-pmbar { height: 20px; margin: 0 0 6px; }
 html[data-theme] .smx .smx-dvm .smx-pmkey { gap: 3px 12px; font-size: calc(11.5px * var(--dz, 1)); }
 html[data-theme] .smx .smx-dvb .smx-miss { margin: 14px 0 0; padding: 0; background: none; }
 html[data-theme] .smx .smx-dvs { display: grid; grid-template-columns: minmax(0, 1fr) 68px 50px 52px; column-gap: 6px; font-size: calc(12.5px * var(--dz, 1)); }
-html[data-theme] .smx .smx-dvs > span { padding: 5px 0; border-top: 1px solid var(--bx-rule); line-height: 1.15; }
-html[data-theme] .smx .smx-dvs > span.num { text-align: right; font-variant-numeric: tabular-nums; }
+html[data-theme] .smx :is(.smx-dvs, .smx-dvs-row) > span { padding: 5px 0; border-top: 1px solid var(--bx-rule); line-height: 1.15; }
+html[data-theme] .smx :is(.smx-dvs, .smx-dvs-row) > span.num { text-align: right; font-variant-numeric: tabular-nums; }
 html[data-theme] .smx .smx-dvs > span:nth-child(-n+4) { border-top: 0; padding-top: 0; font: 800 calc(9.5px * var(--dz, 1)) var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); }
-html[data-theme] .smx .smx-dvs > span.few { opacity: 0.5; }
+html[data-theme] .smx :is(.smx-dvs, .smx-dvs-row) > span.few { opacity: 0.5; }
 html[data-theme] .smx .smx-dvs em { display: block; font-style: normal; font-size: calc(10.5px * var(--dz, 1)); color: var(--pm-mute, #8e8e93); }
 html[data-theme] .smx .smx-dvs .up, html[data-theme] .smx .smx-dvs .dn, html[data-theme] .smx .smx-dvs-r { font-weight: 800; }
 html[data-theme] .smx .smx-dvl { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(80px, 1.3fr) 36px; gap: 7px 8px; align-items: center; font-size: calc(12px * var(--dz, 1)); }
@@ -7653,10 +7653,10 @@ html[data-theme] .smx .smx-dvlr { position: relative; overflow: visible; }
 html[data-theme] .smx .smx-dvlr > i:first-child { border-radius: 7px 0 0 7px; } html[data-theme] .smx .smx-dvlr > i:nth-child(2) { border-radius: 0 7px 7px 0; }
 html[data-theme] .smx .smx-dvlr > b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
 html[data-theme] .smx .smx-dvl-v small { display: block; font: 600 calc(10px * var(--dz, 1)) var(--font-body); color: var(--pm-mute, #8e8e93); }
-html[data-theme] .smx .smx-dvs > span { display: flex; flex-direction: column; justify-content: center; }
-html[data-theme] .smx .smx-dvs > span.num { align-items: flex-end; }
+html[data-theme] .smx :is(.smx-dvs, .smx-dvs-row) > span { display: flex; flex-direction: column; justify-content: center; }
+html[data-theme] .smx :is(.smx-dvs, .smx-dvs-row) > span.num { align-items: flex-end; }
 html[data-theme] .smx .smx-dvm .smx-pmkey { justify-content: flex-start; }
-html[data-theme] .smx .smx-dvs { column-gap: 0; } html[data-theme] .smx .smx-dvs > span.num { padding-left: 6px; }
+html[data-theme] .smx .smx-dvs { column-gap: 0; } html[data-theme] .smx :is(.smx-dvs, .smx-dvs-row) > span.num { padding-left: 6px; }
 
 /* (update 1705) Year over year: a strip a stat, tap a row for each season */
 html[data-theme] .pm-yoy-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 0 6px; font-size: calc(11px * var(--dz, 1)); color: var(--pm-mute); }
@@ -7760,3 +7760,26 @@ html[data-theme] .ip-pop > .ip-pop-x { position: sticky !important; top: 0 !impo
 html[data-theme] main .pm-ptab-lead .pm-sel, html[data-theme] main .pm-ptab-lead .pm-sel .pm-sel-t { font-size: calc(12.5px * var(--dz, 1)) !important; }
 @media (max-width: 760px) { html[data-theme] main .pm-ptab-lead .pm-sel, html[data-theme] main .pm-ptab-lead .pm-sel .pm-sel-t { font-size: calc(10.5px * var(--dz, 1)) !important; } }
 @media (min-width: 1100px) { html[data-theme] main .pm-ptab-lead .pm-sel, html[data-theme] main .pm-ptab-lead .pm-sel .pm-sel-t { font-size: calc(15px * var(--dz, 1)) !important; } }
+
+/* (update 1717) From every distance, desktop: a distance's main stats fill its row; opened, the stat chips sit on one row and the lies
+   (or breaks) become cards in a row. Phones and narrower windows: the rows as before, the lies a table (each row's box adds nothing there). */
+html[data-theme] .smx .smx-dvs-row { display: contents; }
+html[data-theme] .smx .smx-dvk { display: none; }
+@media (min-width: 1100px) {
+  html[data-theme] .smx .smx-dvhd, html[data-theme] .smx .smx-dvt { grid-template-columns: 130px minmax(0, 1fr) 84px 66px 22px; }
+  html[data-theme] .smx .smx-dvk { display: flex; gap: 34px; min-width: 0; overflow: hidden; white-space: nowrap; font: 700 calc(14px * var(--dz, 1)) var(--font-body); color: var(--pm-soft, #c7c7cc); font-variant-numeric: tabular-nums; }
+  html[data-theme] .smx .smx-dvk em { font-style: normal; font-size: calc(10px * var(--dz, 1)); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pm-mute, #8e8e93); margin-right: 8px; }
+  html[data-theme] .smx .smx-dvcs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } /* a fifth of the row each: 2 chips stay chip-sized */
+  html[data-theme] .smx .smx-dvcs:has(> :nth-child(6)) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* more than 5: still one row */
+  html[data-theme] .smx .smx-dvs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; font-size: calc(13px * var(--dz, 1)); }
+  html[data-theme] .smx .smx-dvs:has(> .smx-dvs-row:nth-of-type(5)) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* 5+ lies or breaks: one row */
+  html[data-theme] .smx .smx-dvs > span { display: none; }
+  html[data-theme] .smx .smx-dvs-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n n" "v r" "a a"; align-items: baseline; row-gap: 2px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  html[data-theme] .smx .smx-dvs-row > :is(span, button) { padding: 0 !important; border: 0 !important; display: block; }
+  html[data-theme] .smx .smx-dvs-row > span:nth-child(1) { grid-area: n; color: var(--pm-soft, #c7c7cc); font-weight: 700; }
+  html[data-theme] .smx .smx-dvs-row > span:nth-child(2) { grid-area: v; text-align: left; font-size: calc(19px * var(--dz, 1)); font-weight: 800; }
+  html[data-theme] .smx .smx-dvs-row > :nth-child(4) { grid-area: r; font-size: calc(14px * var(--dz, 1)); }
+  html[data-theme] .smx .smx-dvs-row > span.smx-dvs-a.num { grid-area: a; text-align: left; color: var(--pm-mute, #8e8e93); font-size: calc(12px * var(--dz, 1)); }
+  html[data-theme] .smx .smx-dvs-row > .smx-dvs-a::after { content: " " attr(data-u); }
+  html[data-theme] .smx .smx-dvs-row > .few { opacity: 0.5; }
+}
